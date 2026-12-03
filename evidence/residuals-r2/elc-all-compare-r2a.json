@@ -1,0 +1,181 @@
+{
+ "case": "LWI ELC g03 (EnDMC Mapper oracle A, 7.0.1; identical to 7.0.2)",
+ "oracle": "a local work folder",
+ "binary": "r2a (T-2 splice fix)",
+ "area": "EC_0101",
+ "faces": 121896,
+ "cells": 53777,
+ "parity": {
+  "stage1": {
+   "faces": 121896,
+   "faces_compared": 121896,
+   "excluded_stitch_tin_faces": 0,
+   "bitwise_faces": 121896,
+   "bitwise_rate": 1.0,
+   "bitwise_faces_all": 121896,
+   "bitwise_rate_all": 1.0,
+   "count_mismatch_faces": 0,
+   "value_mismatch_faces": 0,
+   "max_station_abs_diff": 0.0,
+   "max_elevation_abs_diff": 0.0,
+   "max_station_ulp": 0,
+   "max_elevation_ulp": 0,
+   "endpoint_only_faces": 0,
+   "mismatch_multi_tile_faces": 0,
+   "native_points": 4412610,
+   "rust_points": 4412610,
+   "facepoints_elevation_bitwise": 68997,
+   "facepoints_elevation_total": 68997,
+   "facepoints_elevation_max_abs_diff": 0.0,
+   "first_mismatches": []
+  },
+  "stage2_cell_n": {
+   "values": 53777,
+   "bitwise": 53777,
+   "max_ulp": 0,
+   "max_abs": 0.0,
+   "first_differing": []
+  },
+  "stage2_families": {
+   "Infiltration": {
+    "Maximum Deficit": {
+     "values": 52900,
+     "bitwise": 52900,
+     "max_ulp": 0,
+     "max_abs": 0.0,
+     "first_differing": []
+    },
+    "Initial Deficit": {
+     "values": 52900,
+     "bitwise": 52900,
+     "max_ulp": 0,
+     "max_abs": 0.0,
+     "first_differing": []
+    },
+    "Potential Percolation Rate": {
+     "values": 52900,
+     "bitwise": 52900,
+     "max_ulp": 0,
+     "max_abs": 0.0,
+     "first_differing": []
+    },
+    "Cell Center Classifications": {
+     "compared": 52900,
+     "equal": 52900,
+     "first_differing": []
+    },
+    "Face Center Classifications": {
+     "compared": 121896,
+     "equal": 121896,
+     "first_differing": []
+    },
+    "Properties": {
+     "rows": 1,
+     "equal": true
+    }
+   },
+   "Percent Impervious": {
+    "Percent Impervious": {
+     "values": 52900,
+     "bitwise": 52900,
+     "max_ulp": 0,
+     "max_abs": 0.0,
+     "first_differing": []
+    },
+    "Cell Center Classifications": {
+     "compared": 52900,
+     "equal": 52900,
+     "first_differing": []
+    },
+    "Face Center Classifications": {
+     "compared": 121896,
+     "equal": 121896,
+     "first_differing": []
+    },
+    "Properties": {
+     "native": "absent",
+     "rust": "absent"
+    }
+   }
+  },
+  "stage3": {
+   "faces": 121896,
+   "faces_bitwise": 121896,
+   "row_count_mismatches": 0,
+   "max_ulp": 0,
+   "faces_minimum_elevation": {
+    "values": 121896,
+    "bitwise": 121896,
+    "max_ulp": 0,
+    "max_abs": 0.0,
+    "first_differing": []
+   },
+   "faces_low_elevation_centroid": {
+    "values": 121896,
+    "bitwise": 121896,
+    "max_ulp": 0,
+    "max_abs": 0.0,
+    "first_differing": []
+   }
+  },
+  "stage4": {
+   "area": "EC_0101",
+   "cells": 53777,
+   "excluded_stitch_tin_cells": 0,
+   "volume_all": {
+    "cells": 53777,
+    "row_count_mismatch": 0,
+    "bitwise_cells": 53777,
+    "bitwise_rate": 1.0,
+    "values_compared": 1004452,
+    "values_bitwise": 1004452,
+    "max_ulp": 0,
+    "first_mismatch": null,
+    "first_row_count_mismatch": null
+   },
+   "volume": {
+    "cells": 53777,
+    "row_count_mismatch": 0,
+    "bitwise_cells": 53777,
+    "bitwise_rate": 1.0,
+    "values_compared": 1004452,
+    "values_bitwise": 1004452,
+    "max_ulp": 0,
+    "first_mismatch": null,
+    "first_row_count_mismatch": null
+   },
+   "surface_area": {
+    "compared": 53777,
+    "bitwise": 53777,
+    "bitwise_rate": 1.0,
+    "max_ulp": 0,
+    "within_1_ulp": 0,
+    "first_mismatch": null
+   },
+   "minimum_elevation_all": {
+    "compared": 53777,
+    "bitwise": 53777,
+    "bitwise_rate": 1.0,
+    "max_ulp": 0,
+    "within_1_ulp": 0,
+    "first_mismatch": null
+   },
+   "minimum_elevation": {
+    "compared": 53777,
+    "bitwise": 53777,
+    "bitwise_rate": 1.0,
+    "max_ulp": 0,
+    "within_1_ulp": 0,
+    "first_mismatch": null
+   },
+   "facepoints_elevation": {
+    "compared": 68997,
+    "bitwise": 68997,
+    "bitwise_rate": 1.0,
+    "max_ulp": 0,
+    "within_1_ulp": 0,
+    "first_mismatch": null
+   }
+  }
+ }
+}

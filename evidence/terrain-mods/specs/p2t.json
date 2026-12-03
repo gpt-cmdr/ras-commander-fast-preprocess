@@ -1,0 +1,4 @@
+{"base": "muncie-t0", "geom": "Muncie.g02", "terrain": "Terrain/Terrain.hdf", "mods": [
+ {"kind": "polygon", "name": "Rect", "elevation": 950.123, "mode": "set_value",
+  "polygon_coords": [[408060.25, 1802960.5], [408190.75, 1802960.5], [408190.75, 1803090.25], [408060.25, 1803090.25]]}
+]}

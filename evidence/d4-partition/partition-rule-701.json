@@ -1,0 +1,734 @@
+{
+ "defect": "D-4",
+ "hecras_version": "7.0.1",
+ "host": "a CLB host, 8 logical CPUs",
+ "method": "D-4 partition study: every native worker-limit run against the candidate mask partitions.",
+ "cases": {
+  "be-g01-clcmfn": {
+   "real_cells": 87039,
+   "runs": [
+    {
+     "label": "J oracle (2026-11-26)",
+     "limit": 1,
+     "source": "validation_sweep oracle step",
+     "datasets_compared": [
+      "cell_n"
+     ],
+     "vs_one-mask": {
+      "cells": 0,
+      "first": []
+     },
+     "vs_4000": {
+      "cells": 2,
+      "first": [
+       68000,
+       68001
+      ]
+     },
+     "vs_10000": {
+      "cells": 0,
+      "first": []
+     }
+    },
+    {
+     "label": "run-1-w1 (2026-11-29)",
+     "limit": 1,
+     "source": "scripts/d4_partition/native_workers.py",
+     "datasets_compared": [
+      "cell_n"
+     ],
+     "vs_one-mask": {
+      "cells": 0,
+      "first": []
+     },
+     "vs_4000": {
+      "cells": 2,
+      "first": [
+       68000,
+       68001
+      ]
+     },
+     "vs_10000": {
+      "cells": 0,
+      "first": []
+     }
+    },
+    {
+     "label": "run-2-w2 (2026-11-29)",
+     "limit": 2,
+     "source": "scripts/d4_partition/native_workers.py",
+     "datasets_compared": [
+      "cell_n"
+     ],
+     "vs_one-mask": {
+      "cells": 0,
+      "first": []
+     },
+     "vs_4000": {
+      "cells": 2,
+      "first": [
+       68000,
+       68001
+      ]
+     },
+     "vs_10000": {
+      "cells": 0,
+      "first": []
+     }
+    },
+    {
+     "label": "run-3-w4 (2026-11-29)",
+     "limit": 4,
+     "source": "scripts/d4_partition/native_workers.py",
+     "datasets_compared": [
+      "cell_n"
+     ],
+     "vs_one-mask": {
+      "cells": 0,
+      "first": []
+     },
+     "vs_4000": {
+      "cells": 2,
+      "first": [
+       68000,
+       68001
+      ]
+     },
+     "vs_10000": {
+      "cells": 0,
+      "first": []
+     }
+    },
+    {
+     "label": "run-4-w8 (2026-11-29)",
+     "limit": 8,
+     "source": "scripts/d4_partition/native_workers.py",
+     "datasets_compared": [
+      "cell_n"
+     ],
+     "vs_one-mask": {
+      "cells": 0,
+      "first": []
+     },
+     "vs_4000": {
+      "cells": 2,
+      "first": [
+       68000,
+       68001
+      ]
+     },
+     "vs_10000": {
+      "cells": 0,
+      "first": []
+     }
+    },
+    {
+     "label": "run-5-w1 (2026-11-29)",
+     "limit": 1,
+     "source": "scripts/d4_partition/native_workers.py",
+     "datasets_compared": [
+      "cell_n"
+     ],
+     "vs_one-mask": {
+      "cells": 0,
+      "first": []
+     },
+     "vs_4000": {
+      "cells": 2,
+      "first": [
+       68000,
+       68001
+      ]
+     },
+     "vs_10000": {
+      "cells": 0,
+      "first": []
+     }
+    },
+    {
+     "label": "run-6-w8 (2026-11-29)",
+     "limit": 8,
+     "source": "scripts/d4_partition/native_workers.py",
+     "datasets_compared": [
+      "cell_n"
+     ],
+     "vs_one-mask": {
+      "cells": 0,
+      "first": []
+     },
+     "vs_4000": {
+      "cells": 2,
+      "first": [
+       68000,
+       68001
+      ]
+     },
+     "vs_10000": {
+      "cells": 0,
+      "first": []
+     }
+    }
+   ]
+  },
+  "be701-clc": {
+   "real_cells": 18066,
+   "runs": [
+    {
+     "label": "fixture run1 (2026-11-22)",
+     "limit": 1,
+     "source": "scripts/stage2_fixtures.py",
+     "datasets_compared": [
+      "Infiltration/Abstraction Ratio",
+      "Infiltration/Cell Center Classifications",
+      "Infiltration/Curve Number",
+      "Infiltration/Minimum Infiltration Rate",
+      "Percent Impervious/Cell Center Classifications",
+      "Percent Impervious/Percent Impervious",
+      "cell_n"
+     ],
+     "vs_one-mask": {
+      "cells": 0,
+      "first": []
+     },
+     "vs_4000": {
+      "cells": 0,
+      "first": []
+     },
+     "vs_10000": {
+      "cells": 1,
+      "first": [
+       10000
+      ]
+     }
+    },
+    {
+     "label": "fixture run2 (2026-11-22)",
+     "limit": 1,
+     "source": "scripts/stage2_fixtures.py",
+     "datasets_compared": [
+      "Infiltration/Abstraction Ratio",
+      "Infiltration/Cell Center Classifications",
+      "Infiltration/Curve Number",
+      "Infiltration/Minimum Infiltration Rate",
+      "Percent Impervious/Cell Center Classifications",
+      "Percent Impervious/Percent Impervious",
+      "cell_n"
+     ],
+     "vs_one-mask": {
+      "cells": 0,
+      "first": []
+     },
+     "vs_4000": {
+      "cells": 0,
+      "first": []
+     },
+     "vs_10000": {
+      "cells": 1,
+      "first": [
+       10000
+      ]
+     }
+    },
+    {
+     "label": "run-1-1 (2026-11-23)",
+     "limit": 1,
+     "source": "scripts/native_benchmark.py",
+     "datasets_compared": [
+      "Infiltration/Abstraction Ratio",
+      "Infiltration/Cell Center Classifications",
+      "Infiltration/Curve Number",
+      "Infiltration/Minimum Infiltration Rate",
+      "Percent Impervious/Cell Center Classifications",
+      "Percent Impervious/Percent Impervious",
+      "cell_n"
+     ],
+     "vs_one-mask": {
+      "cells": 0,
+      "first": []
+     },
+     "vs_4000": {
+      "cells": 0,
+      "first": []
+     },
+     "vs_10000": {
+      "cells": 1,
+      "first": [
+       10000
+      ]
+     }
+    },
+    {
+     "label": "run-2-8 (2026-11-23)",
+     "limit": 8,
+     "source": "scripts/native_benchmark.py",
+     "datasets_compared": [
+      "Infiltration/Abstraction Ratio",
+      "Infiltration/Cell Center Classifications",
+      "Infiltration/Curve Number",
+      "Infiltration/Minimum Infiltration Rate",
+      "Percent Impervious/Cell Center Classifications",
+      "Percent Impervious/Percent Impervious",
+      "cell_n"
+     ],
+     "vs_one-mask": {
+      "cells": 1,
+      "first": [
+       10000
+      ]
+     },
+     "vs_4000": {
+      "cells": 1,
+      "first": [
+       10000
+      ]
+     },
+     "vs_10000": {
+      "cells": 0,
+      "first": []
+     }
+    },
+    {
+     "label": "run-3-2 (2026-11-23)",
+     "limit": 2,
+     "source": "scripts/native_benchmark.py",
+     "datasets_compared": [
+      "Infiltration/Abstraction Ratio",
+      "Infiltration/Cell Center Classifications",
+      "Infiltration/Curve Number",
+      "Infiltration/Minimum Infiltration Rate",
+      "Percent Impervious/Cell Center Classifications",
+      "Percent Impervious/Percent Impervious",
+      "cell_n"
+     ],
+     "vs_one-mask": {
+      "cells": 0,
+      "first": []
+     },
+     "vs_4000": {
+      "cells": 0,
+      "first": []
+     },
+     "vs_10000": {
+      "cells": 1,
+      "first": [
+       10000
+      ]
+     }
+    },
+    {
+     "label": "run-4-4 (2026-11-23)",
+     "limit": 4,
+     "source": "scripts/native_benchmark.py",
+     "datasets_compared": [
+      "Infiltration/Abstraction Ratio",
+      "Infiltration/Cell Center Classifications",
+      "Infiltration/Curve Number",
+      "Infiltration/Minimum Infiltration Rate",
+      "Percent Impervious/Cell Center Classifications",
+      "Percent Impervious/Percent Impervious",
+      "cell_n"
+     ],
+     "vs_one-mask": {
+      "cells": 0,
+      "first": []
+     },
+     "vs_4000": {
+      "cells": 0,
+      "first": []
+     },
+     "vs_10000": {
+      "cells": 1,
+      "first": [
+       10000
+      ]
+     }
+    },
+    {
+     "label": "run-5-8 (2026-11-23)",
+     "limit": 8,
+     "source": "scripts/native_benchmark.py",
+     "datasets_compared": [
+      "Infiltration/Abstraction Ratio",
+      "Infiltration/Cell Center Classifications",
+      "Infiltration/Curve Number",
+      "Infiltration/Minimum Infiltration Rate",
+      "Percent Impervious/Cell Center Classifications",
+      "Percent Impervious/Percent Impervious",
+      "cell_n"
+     ],
+     "vs_one-mask": {
+      "cells": 1,
+      "first": [
+       10000
+      ]
+     },
+     "vs_4000": {
+      "cells": 1,
+      "first": [
+       10000
+      ]
+     },
+     "vs_10000": {
+      "cells": 0,
+      "first": []
+     }
+    },
+    {
+     "label": "run-6-1 (2026-11-23)",
+     "limit": 1,
+     "source": "scripts/native_benchmark.py",
+     "datasets_compared": [
+      "Infiltration/Abstraction Ratio",
+      "Infiltration/Cell Center Classifications",
+      "Infiltration/Curve Number",
+      "Infiltration/Minimum Infiltration Rate",
+      "Percent Impervious/Cell Center Classifications",
+      "Percent Impervious/Percent Impervious",
+      "cell_n"
+     ],
+     "vs_one-mask": {
+      "cells": 0,
+      "first": []
+     },
+     "vs_4000": {
+      "cells": 0,
+      "first": []
+     },
+     "vs_10000": {
+      "cells": 1,
+      "first": [
+       10000
+      ]
+     }
+    },
+    {
+     "label": "run-1-8 (2026-11-29)",
+     "limit": 8,
+     "source": "scripts/native_benchmark.py",
+     "datasets_compared": [
+      "Infiltration/Abstraction Ratio",
+      "Infiltration/Cell Center Classifications",
+      "Infiltration/Curve Number",
+      "Infiltration/Minimum Infiltration Rate",
+      "Percent Impervious/Cell Center Classifications",
+      "Percent Impervious/Percent Impervious",
+      "cell_n"
+     ],
+     "vs_one-mask": {
+      "cells": 1,
+      "first": [
+       10000
+      ]
+     },
+     "vs_4000": {
+      "cells": 1,
+      "first": [
+       10000
+      ]
+     },
+     "vs_10000": {
+      "cells": 0,
+      "first": []
+     }
+    },
+    {
+     "label": "run-2-3 (2026-11-29)",
+     "limit": 3,
+     "source": "scripts/native_benchmark.py",
+     "datasets_compared": [
+      "Infiltration/Abstraction Ratio",
+      "Infiltration/Cell Center Classifications",
+      "Infiltration/Curve Number",
+      "Infiltration/Minimum Infiltration Rate",
+      "Percent Impervious/Cell Center Classifications",
+      "Percent Impervious/Percent Impervious",
+      "cell_n"
+     ],
+     "vs_one-mask": {
+      "cells": 0,
+      "first": []
+     },
+     "vs_4000": {
+      "cells": 0,
+      "first": []
+     },
+     "vs_10000": {
+      "cells": 1,
+      "first": [
+       10000
+      ]
+     }
+    },
+    {
+     "label": "run-3-5 (2026-11-29)",
+     "limit": 5,
+     "source": "scripts/native_benchmark.py",
+     "datasets_compared": [
+      "Infiltration/Abstraction Ratio",
+      "Infiltration/Cell Center Classifications",
+      "Infiltration/Curve Number",
+      "Infiltration/Minimum Infiltration Rate",
+      "Percent Impervious/Cell Center Classifications",
+      "Percent Impervious/Percent Impervious",
+      "cell_n"
+     ],
+     "vs_one-mask": {
+      "cells": 1,
+      "first": [
+       10000
+      ]
+     },
+     "vs_4000": {
+      "cells": 1,
+      "first": [
+       10000
+      ]
+     },
+     "vs_10000": {
+      "cells": 0,
+      "first": []
+     }
+    },
+    {
+     "label": "run-4-6 (2026-11-29)",
+     "limit": 6,
+     "source": "scripts/native_benchmark.py",
+     "datasets_compared": [
+      "Infiltration/Abstraction Ratio",
+      "Infiltration/Cell Center Classifications",
+      "Infiltration/Curve Number",
+      "Infiltration/Minimum Infiltration Rate",
+      "Percent Impervious/Cell Center Classifications",
+      "Percent Impervious/Percent Impervious",
+      "cell_n"
+     ],
+     "vs_one-mask": {
+      "cells": 1,
+      "first": [
+       10000
+      ]
+     },
+     "vs_4000": {
+      "cells": 1,
+      "first": [
+       10000
+      ]
+     },
+     "vs_10000": {
+      "cells": 0,
+      "first": []
+     }
+    },
+    {
+     "label": "run-5-7 (2026-11-29)",
+     "limit": 7,
+     "source": "scripts/native_benchmark.py",
+     "datasets_compared": [
+      "Infiltration/Abstraction Ratio",
+      "Infiltration/Cell Center Classifications",
+      "Infiltration/Curve Number",
+      "Infiltration/Minimum Infiltration Rate",
+      "Percent Impervious/Cell Center Classifications",
+      "Percent Impervious/Percent Impervious",
+      "cell_n"
+     ],
+     "vs_one-mask": {
+      "cells": 1,
+      "first": [
+       10000
+      ]
+     },
+     "vs_4000": {
+      "cells": 1,
+      "first": [
+       10000
+      ]
+     },
+     "vs_10000": {
+      "cells": 0,
+      "first": []
+     }
+    },
+    {
+     "label": "run-6-16 (2026-11-29)",
+     "limit": 16,
+     "source": "scripts/native_benchmark.py",
+     "datasets_compared": [
+      "Infiltration/Abstraction Ratio",
+      "Infiltration/Cell Center Classifications",
+      "Infiltration/Curve Number",
+      "Infiltration/Minimum Infiltration Rate",
+      "Percent Impervious/Cell Center Classifications",
+      "Percent Impervious/Percent Impervious",
+      "cell_n"
+     ],
+     "vs_one-mask": {
+      "cells": 72,
+      "first": [
+       7000,
+       7001,
+       7002,
+       10000,
+       15000,
+       15001,
+       18000,
+       18001,
+       18002,
+       18003,
+       18004,
+       18005
+      ]
+     },
+     "vs_4000": {
+      "cells": 72,
+      "first": [
+       7000,
+       7001,
+       7002,
+       10000,
+       15000,
+       15001,
+       18000,
+       18001,
+       18002,
+       18003,
+       18004,
+       18005
+      ]
+     },
+     "vs_10000": {
+      "cells": 71,
+      "first": [
+       7000,
+       7001,
+       7002,
+       15000,
+       15001,
+       18000,
+       18001,
+       18002,
+       18003,
+       18004,
+       18005,
+       18006
+      ]
+     }
+    },
+    {
+     "label": "run-7-8 (2026-11-29)",
+     "limit": 8,
+     "source": "scripts/native_benchmark.py",
+     "datasets_compared": [
+      "Infiltration/Abstraction Ratio",
+      "Infiltration/Cell Center Classifications",
+      "Infiltration/Curve Number",
+      "Infiltration/Minimum Infiltration Rate",
+      "Percent Impervious/Cell Center Classifications",
+      "Percent Impervious/Percent Impervious",
+      "cell_n"
+     ],
+     "vs_one-mask": {
+      "cells": 1,
+      "first": [
+       10000
+      ]
+     },
+     "vs_4000": {
+      "cells": 1,
+      "first": [
+       10000
+      ]
+     },
+     "vs_10000": {
+      "cells": 0,
+      "first": []
+     }
+    },
+    {
+     "label": "run-8-1 (2026-11-29)",
+     "limit": 1,
+     "source": "scripts/native_benchmark.py",
+     "datasets_compared": [
+      "Infiltration/Abstraction Ratio",
+      "Infiltration/Cell Center Classifications",
+      "Infiltration/Curve Number",
+      "Infiltration/Minimum Infiltration Rate",
+      "Percent Impervious/Cell Center Classifications",
+      "Percent Impervious/Percent Impervious",
+      "cell_n"
+     ],
+     "vs_one-mask": {
+      "cells": 0,
+      "first": []
+     },
+     "vs_4000": {
+      "cells": 0,
+      "first": []
+     },
+     "vs_10000": {
+      "cells": 1,
+      "first": [
+       10000
+      ]
+     }
+    },
+    {
+     "label": "run-9-2 (2026-11-29)",
+     "limit": 2,
+     "source": "scripts/native_benchmark.py",
+     "datasets_compared": [
+      "Infiltration/Abstraction Ratio",
+      "Infiltration/Cell Center Classifications",
+      "Infiltration/Curve Number",
+      "Infiltration/Minimum Infiltration Rate",
+      "Percent Impervious/Cell Center Classifications",
+      "Percent Impervious/Percent Impervious",
+      "cell_n"
+     ],
+     "vs_one-mask": {
+      "cells": 0,
+      "first": []
+     },
+     "vs_4000": {
+      "cells": 0,
+      "first": []
+     },
+     "vs_10000": {
+      "cells": 1,
+      "first": [
+       10000
+      ]
+     }
+    },
+    {
+     "label": "run-10-4 (2026-11-29)",
+     "limit": 4,
+     "source": "scripts/native_benchmark.py",
+     "datasets_compared": [
+      "Infiltration/Abstraction Ratio",
+      "Infiltration/Cell Center Classifications",
+      "Infiltration/Curve Number",
+      "Infiltration/Minimum Infiltration Rate",
+      "Percent Impervious/Cell Center Classifications",
+      "Percent Impervious/Percent Impervious",
+      "cell_n"
+     ],
+     "vs_one-mask": {
+      "cells": 0,
+      "first": []
+     },
+     "vs_4000": {
+      "cells": 0,
+      "first": []
+     },
+     "vs_10000": {
+      "cells": 1,
+      "first": [
+       10000
+      ]
+     }
+    }
+   ]
+  }
+ }
+}

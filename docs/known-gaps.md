@@ -1,0 +1,65 @@
+# Known gaps
+
+ras-commander-fast-preprocess 0.1.0 is an **experimental** release. It ships only the
+component classes whose products have been shown equal to native HEC-RAS output (see the
+[validation record](validation.md)). Every other class is **refused**: `stage1`, `stage4` and
+`all` stop with exit code 3 and a `refused` record **before they write anything**, and the
+geometry must be preprocessed by native HEC-RAS. Refusing is deliberate: the engine does not
+approximate a component it has not qualified.
+
+The qualified scope is `scope::QUALIFIED` in
+[`crates/ras-preprocess-cli/src/scope.rs`](../crates/ras-preprocess-cli/src/scope.rs). Lifting
+a refusal needs evidence that native output is reproduced, a change to `QUALIFIED`, and an
+update of this page and the validation record.
+
+`--allow-unqualified-component` (and `RAS_PREPROCESS_ALLOW_UNQUALIFIED_COMPONENTS`) exists for
+validation only. With it the engine processes the 2D tables of such a geometry and still writes
+no table for the unqualified component.
+
+## Refused component classes
+
+| Class (component id) | Refused where | Reason |
+|---|---|---|
+| 1D bridges (`bridges`) | Every geometry | The bridge family of curves (pressure, weir, WSPRO, sloped low chords, submerged curves) is not complete, and no structure table is bitwise against native HEC-RAS 7.0.2. The `bridge-htab` and `bridge-energy` subcommands are comparison diagnostics only and write no tables. |
+| 1D culverts (`culverts`) | Every geometry | Culvert families are bitwise on some single-shape fixtures only; roadway iteration, multi-group culverts and some submerged outlets are open, and no HEC-RAS plan compute has been qualified from written culvert tables. `culvert-htab` is a comparison diagnostic; its `--out` bundle is refused without `--allow-unqualified-component culverts`. |
+| Multiple openings (`multiple-openings`) | Every geometry | Not implemented: their tables depend on the bridge and culvert families above. |
+| Inline structures (`inline-structures`) | Every geometry | The connectivity and the auxiliary cross-section rows are bitwise, but the structure's own rating tables are not computed. |
+| Other structure types (`other-structures`) | Every geometry | Not implemented or compared. |
+| River reaches, cross sections, junctions (`river-reaches`, `cross-sections`, `junctions`) | Any geometry other than a 1D-only geometry labelled `HEC-RAS 7.0.2 October 2026` | The 1D tables are qualified only for HEC-RAS 7.0.2 and only without 2D flow areas. Mixed 1D/2D geometry and earlier `File Version` labels have no native comparison. |
+| Storage areas, lateral structures, SA/SA connections (`storage-areas`, `lateral-structures`, `sa-connections`) | Outside a 1D-only HEC-RAS 7.0.2 geometry with cross sections | Same 1D scope. A storage-area-only geometry (no cross sections) and SA/2D connections are not qualified. |
+| SA/SA connections with a rating family | Every geometry | Their culvert family is unqualified (see culverts). |
+| Pump stations (`pump-stations`) | Outside a HEC-RAS 7.0.2 geometry with pipe conduits | Pumps are qualified only inside 7.0.2 pipe networks. |
+| Pipe networks, conduits, nodes (`pipe-networks`, `pipe-conduits`, `pipe-nodes`) | Any geometry not labelled `HEC-RAS 7.0.2 October 2026` | The stored pipe layout changes between HEC-RAS releases; only 7.0.2 is compared. `--allow-unqualified-component` does not lift this refusal. Re-save the project in HEC-RAS 7.0.2 first. |
+
+## Refusals inside qualified classes
+
+A geometry that holds one of these is refused as a whole, before anything is written.
+
+| Item | Reason |
+|---|---|
+| Cross sections with partial lids, or a lid soffit touching the ground | Closed lids are bitwise; these forms are not reproduced. |
+| Some ineffective-flow obstruction layouts (for example Manning's n Calibration g01) | The layouts are not reproduced bitwise. |
+| A junction whose endpoint order is unknown (no plain-text `.g##` beside the HDF) | The endpoint order comes from the plain-text geometry. |
+| Storage-area association tables | Not computed. |
+| 2D-structure family of curves; the river side of lateral structures | Kept as native HEC-RAS stored them; not regenerated. |
+| Pumps with a 2D-area end but no stored centerline; pipe-node sampling on ground-line or ellipse terrain modifications | Not compared with native output. |
+| Pre-7.0.2 drop-inlet and flap-gate pipe attribute layout | HEC-RAS 7.0.2 migrates it when it writes the geometry. |
+| Terrain-modification layer types `Encroachment Polygon`, `Levee1`, `Pier`, `Tree`, `Rectangle`, `Triangle`; shape-file-Z polygons; multi-part polygons with boundary elevations, shape Z or control points; named ground-line systems whose layer has control points; boundary elevations sampled from the terrain under HEC-RAS 6.6 | Not reproduced. Each refused layer is named in the message. |
+| A non-circular ellipse whose face crossing has a zero binary32 discriminant | Native HEC-RAS throws and writes no tables; the engine reports an error. |
+| Stage 2 layers that cannot be resolved (missing association file and no `External Dependencies` copy) | Native HEC-RAS writes no tables in that case. |
+
+## Not validated
+
+Processed, but with limited or no native comparison:
+
+- HEC-RAS versions other than 7.0.1 (2D) and 7.0.2. Geometry with another `File Version`
+  label is processed with a warning; `--require-supported-version` turns the warning into an
+  error.
+- Plan computes from written tables: only a few 7.0.1 and 7.0.2 plans have been run (see the
+  validation record, section 8).
+- The 1D path writes back through Python (`scripts/xs_tables/write_back.py`, h5py); it is not
+  pure Rust end to end.
+
+See [validation.md, section 8](validation.md#8-coverage-gaps) for the full list of coverage
+gaps and [native-defects.md](native-defects.md) for the native HEC-RAS defects the engine
+reproduces by default and the opt-in corrections.

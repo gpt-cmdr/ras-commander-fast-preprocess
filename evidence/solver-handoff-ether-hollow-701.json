@@ -1,0 +1,627 @@
+{
+  "hecras_version": "7.0.1",
+  "api": "RasCmdr.compute_plan(dest_folder, force_rerun=True)",
+  "handoff": "staged .g##.hdf face tables (P1.5 seam)",
+  "cases": {
+    "ether-hollow-701": {
+      "baseline": {
+        "case": "ether-hollow-701",
+        "variant": "baseline",
+        "staged": "a local work folder",
+        "run": "a local work folder",
+        "staged_geom_sha256_before": "19d81c0dca31c9ec67055e444d42d407ed5b7baa177753e33657c46201b7a3c1",
+        "area_attrs_before": {
+          "Cell Average Size": 1232.332763671875,
+          "Cell Maximum Index": 6503,
+          "Cell Maximum Size": 9434.2236328125,
+          "Cell Minimum Area Fraction": 0.009999999776482582,
+          "Cell Minimum Size": 1089.0,
+          "Cell Volume Tolerance": 0.009999999776482582,
+          "Composite LC": 0,
+          "Connection Profile Hash": "5df6e0e2761359d3",
+          "Data Date": "22Oct2026 09:35:13",
+          "Extents": [
+            1484437.55244442,
+            1492899.55684584,
+            14577892.2303121,
+            14580779.3636454
+          ],
+          "Face Area Conveyance Ratio": 0.019999999552965164,
+          "Face Area Elevation Tolerance": 0.009999999776482582,
+          "Face Profile Tolerance": 0.009999999776482582,
+          "Infiltration Override Table Hash": "5df6e0e2761359d3",
+          "Laminar Depth": 0.20000000298023224,
+          "Manning's n": 0.07999999821186066,
+          "Min Face Length Ratio": 0.05000000074505806,
+          "Multiple Face Mann n": 0,
+          "Property Tables Last Computed": "22OCT2026 09:36:20",
+          "Terrain File Date": "22OCT2026 09:35:21",
+          "Terrain Filename": ".\\Terrain\\Terrain.hdf",
+          "Version": "1.0"
+        },
+        "wall_s": 114.86,
+        "compute_success": true,
+        "messages": {
+          "property_table_lines": [
+            "DebrisFlowArea: Mesh property tables are current."
+          ],
+          "tables_reported_current": true,
+          "tables_recomputed": false,
+          "key_lines": [
+            "Maximum iteration location\tCell\t WSEL\tERROR\tITERATIONS",
+            "Overall Volume Accounting Error in Acre Feet:          0.008014",
+            "Overall Volume Accounting Error as percentage:           0.05988",
+            "The maximum cell wsel error was     0.35",
+            "Unsteady Flow Computations\t    1:02",
+            "Complete Process\t    1:06",
+            "Unsteady Flow Computations\t19.1x",
+            "Complete Process\t18.1x"
+          ],
+          "line_count": 64
+        },
+        "plan_hdf": "a local work folder",
+        "plan_hdf_tables_equal_written": {
+          "Faces Area Elevation Info": true,
+          "Faces Area Elevation Values": true,
+          "Faces Minimum Elevation": true,
+          "Faces Low Elevation Centroid": true
+        },
+        "run_geom_tables_equal_written": {
+          "Faces Area Elevation Info": true,
+          "Faces Area Elevation Values": true,
+          "Faces Minimum Elevation": true,
+          "Faces Low Elevation Centroid": true
+        },
+        "area_attrs_after_run": {
+          "Cell Average Size": 1232.332763671875,
+          "Cell Maximum Index": 6503,
+          "Cell Maximum Size": 9434.2236328125,
+          "Cell Minimum Area Fraction": 0.009999999776482582,
+          "Cell Minimum Size": 1089.0,
+          "Cell Volume Tolerance": 0.009999999776482582,
+          "Composite LC": 0,
+          "Connection Profile Hash": "5df6e0e2761359d3",
+          "Data Date": "22Oct2026 09:35:13",
+          "Extents": [
+            1484437.55244442,
+            1492899.55684584,
+            14577892.2303121,
+            14580779.3636454
+          ],
+          "Face Area Conveyance Ratio": 0.019999999552965164,
+          "Face Area Elevation Tolerance": 0.009999999776482582,
+          "Face Profile Tolerance": 0.009999999776482582,
+          "Infiltration Override Table Hash": "5df6e0e2761359d3",
+          "Laminar Depth": 0.20000000298023224,
+          "Manning's n": 0.07999999821186066,
+          "Min Face Length Ratio": 0.05000000074505806,
+          "Multiple Face Mann n": 0,
+          "Property Tables Last Computed": "22OCT2026 09:36:20",
+          "Terrain File Date": "22OCT2026 09:35:21",
+          "Terrain Filename": ".\\Terrain\\Terrain.hdf",
+          "Version": "1.0"
+        },
+        "area_attrs_changed": []
+      },
+      "identity": {
+        "case": "ether-hollow-701",
+        "variant": "identity",
+        "staged": "a local work folder",
+        "run": "a local work folder",
+        "staged_geom_sha256_before": "19d81c0dca31c9ec67055e444d42d407ed5b7baa177753e33657c46201b7a3c1",
+        "area_attrs_before": {
+          "Cell Average Size": 1232.332763671875,
+          "Cell Maximum Index": 6503,
+          "Cell Maximum Size": 9434.2236328125,
+          "Cell Minimum Area Fraction": 0.009999999776482582,
+          "Cell Minimum Size": 1089.0,
+          "Cell Volume Tolerance": 0.009999999776482582,
+          "Composite LC": 0,
+          "Connection Profile Hash": "5df6e0e2761359d3",
+          "Data Date": "22Oct2026 09:35:13",
+          "Extents": [
+            1484437.55244442,
+            1492899.55684584,
+            14577892.2303121,
+            14580779.3636454
+          ],
+          "Face Area Conveyance Ratio": 0.019999999552965164,
+          "Face Area Elevation Tolerance": 0.009999999776482582,
+          "Face Profile Tolerance": 0.009999999776482582,
+          "Infiltration Override Table Hash": "5df6e0e2761359d3",
+          "Laminar Depth": 0.20000000298023224,
+          "Manning's n": 0.07999999821186066,
+          "Min Face Length Ratio": 0.05000000074505806,
+          "Multiple Face Mann n": 0,
+          "Property Tables Last Computed": "22OCT2026 09:36:20",
+          "Terrain File Date": "22OCT2026 09:35:21",
+          "Terrain Filename": ".\\Terrain\\Terrain.hdf",
+          "Version": "1.0"
+        },
+        "write": {
+          "backup": "a local work folder",
+          "mtime_restored": true,
+          "sha256_before": "19d81c0dca31c9ec67055e444d42d407ed5b7baa177753e33657c46201b7a3c1",
+          "sha256_after": "19d81c0dca31c9ec67055e444d42d407ed5b7baa177753e33657c46201b7a3c1"
+        },
+        "wall_s": 240.11,
+        "compute_success": true,
+        "messages": {
+          "property_table_lines": [
+            "DebrisFlowArea: Mesh property tables are current."
+          ],
+          "tables_reported_current": true,
+          "tables_recomputed": false,
+          "key_lines": [
+            "Maximum iteration location\tCell\t WSEL\tERROR\tITERATIONS",
+            "Overall Volume Accounting Error in Acre Feet:          0.008014",
+            "Overall Volume Accounting Error as percentage:           0.05988",
+            "The maximum cell wsel error was     0.35",
+            "Unsteady Flow Computations\t    2:01",
+            "Complete Process\t    2:27",
+            "Unsteady Flow Computations\t9.86x",
+            "Complete Process\t8.16x"
+          ],
+          "line_count": 64
+        },
+        "plan_hdf": "a local work folder",
+        "plan_hdf_tables_equal_written": {
+          "Faces Area Elevation Info": true,
+          "Faces Area Elevation Values": true,
+          "Faces Minimum Elevation": true,
+          "Faces Low Elevation Centroid": true
+        },
+        "run_geom_tables_equal_written": {
+          "Faces Area Elevation Info": true,
+          "Faces Area Elevation Values": true,
+          "Faces Minimum Elevation": true,
+          "Faces Low Elevation Centroid": true
+        },
+        "area_attrs_after_run": {
+          "Cell Average Size": 1232.332763671875,
+          "Cell Maximum Index": 6503,
+          "Cell Maximum Size": 9434.2236328125,
+          "Cell Minimum Area Fraction": 0.009999999776482582,
+          "Cell Minimum Size": 1089.0,
+          "Cell Volume Tolerance": 0.009999999776482582,
+          "Composite LC": 0,
+          "Connection Profile Hash": "5df6e0e2761359d3",
+          "Data Date": "22Oct2026 09:35:13",
+          "Extents": [
+            1484437.55244442,
+            1492899.55684584,
+            14577892.2303121,
+            14580779.3636454
+          ],
+          "Face Area Conveyance Ratio": 0.019999999552965164,
+          "Face Area Elevation Tolerance": 0.009999999776482582,
+          "Face Profile Tolerance": 0.009999999776482582,
+          "Infiltration Override Table Hash": "5df6e0e2761359d3",
+          "Laminar Depth": 0.20000000298023224,
+          "Manning's n": 0.07999999821186066,
+          "Min Face Length Ratio": 0.05000000074505806,
+          "Multiple Face Mann n": 0,
+          "Property Tables Last Computed": "22OCT2026 09:36:20",
+          "Terrain File Date": "22OCT2026 09:35:21",
+          "Terrain Filename": ".\\Terrain\\Terrain.hdf",
+          "Version": "1.0"
+        },
+        "area_attrs_changed": [],
+        "results_vs_baseline": {
+          "ts_wse": {
+            "shape": [
+              5,
+              10201
+            ],
+            "bitwise_equal": true,
+            "values_differing": 0,
+            "max_abs_diff": 0.0,
+            "mean_abs_diff": 0.0
+          },
+          "ts_face_velocity": {
+            "shape": [
+              5,
+              20797
+            ],
+            "bitwise_equal": true,
+            "values_differing": 0,
+            "max_abs_diff": 0.0,
+            "mean_abs_diff": 0.0
+          },
+          "max_wse": {
+            "shape": [
+              10201,
+              2
+            ],
+            "bitwise_equal": true,
+            "values_differing": 0,
+            "max_abs_diff": 0.0,
+            "mean_abs_diff": 0.0
+          },
+          "max_face_velocity": {
+            "shape": [
+              20797,
+              2
+            ],
+            "bitwise_equal": true,
+            "values_differing": 0,
+            "max_abs_diff": 0.0,
+            "mean_abs_diff": 0.0
+          }
+        },
+        "stable_messages_equal_baseline": true
+      },
+      "rust": {
+        "case": "ether-hollow-701",
+        "variant": "rust",
+        "staged": "a local work folder",
+        "run": "a local work folder",
+        "staged_geom_sha256_before": "19d81c0dca31c9ec67055e444d42d407ed5b7baa177753e33657c46201b7a3c1",
+        "area_attrs_before": {
+          "Cell Average Size": 1232.332763671875,
+          "Cell Maximum Index": 6503,
+          "Cell Maximum Size": 9434.2236328125,
+          "Cell Minimum Area Fraction": 0.009999999776482582,
+          "Cell Minimum Size": 1089.0,
+          "Cell Volume Tolerance": 0.009999999776482582,
+          "Composite LC": 0,
+          "Connection Profile Hash": "5df6e0e2761359d3",
+          "Data Date": "22Oct2026 09:35:13",
+          "Extents": [
+            1484437.55244442,
+            1492899.55684584,
+            14577892.2303121,
+            14580779.3636454
+          ],
+          "Face Area Conveyance Ratio": 0.019999999552965164,
+          "Face Area Elevation Tolerance": 0.009999999776482582,
+          "Face Profile Tolerance": 0.009999999776482582,
+          "Infiltration Override Table Hash": "5df6e0e2761359d3",
+          "Laminar Depth": 0.20000000298023224,
+          "Manning's n": 0.07999999821186066,
+          "Min Face Length Ratio": 0.05000000074505806,
+          "Multiple Face Mann n": 0,
+          "Property Tables Last Computed": "22OCT2026 09:36:20",
+          "Terrain File Date": "22OCT2026 09:35:21",
+          "Terrain Filename": ".\\Terrain\\Terrain.hdf",
+          "Version": "1.0"
+        },
+        "rust_equals_native_tables": {
+          "Faces Area Elevation Info": true,
+          "Faces Area Elevation Values": true,
+          "Faces Minimum Elevation": true,
+          "Faces Low Elevation Centroid": true
+        },
+        "write": {
+          "backup": "a local work folder",
+          "mtime_restored": true,
+          "sha256_before": "19d81c0dca31c9ec67055e444d42d407ed5b7baa177753e33657c46201b7a3c1",
+          "sha256_after": "19d81c0dca31c9ec67055e444d42d407ed5b7baa177753e33657c46201b7a3c1"
+        },
+        "wall_s": 779.15,
+        "compute_success": true,
+        "messages": {
+          "property_table_lines": [
+            "DebrisFlowArea: Mesh property tables are current."
+          ],
+          "tables_reported_current": true,
+          "tables_recomputed": false,
+          "key_lines": [
+            "Maximum iteration location\tCell\t WSEL\tERROR\tITERATIONS",
+            "Overall Volume Accounting Error in Acre Feet:          0.008014",
+            "Overall Volume Accounting Error as percentage:           0.05988",
+            "The maximum cell wsel error was     0.35",
+            "Unsteady Flow Computations\t   12:00",
+            "Complete Process\t   12:31",
+            "Unsteady Flow Computations\t1.66x",
+            "Complete Process\t1.60x"
+          ],
+          "line_count": 64
+        },
+        "plan_hdf": "a local work folder",
+        "plan_hdf_tables_equal_written": {
+          "Faces Area Elevation Info": true,
+          "Faces Area Elevation Values": true,
+          "Faces Minimum Elevation": true,
+          "Faces Low Elevation Centroid": true
+        },
+        "run_geom_tables_equal_written": {
+          "Faces Area Elevation Info": true,
+          "Faces Area Elevation Values": true,
+          "Faces Minimum Elevation": true,
+          "Faces Low Elevation Centroid": true
+        },
+        "area_attrs_after_run": {
+          "Cell Average Size": 1232.332763671875,
+          "Cell Maximum Index": 6503,
+          "Cell Maximum Size": 9434.2236328125,
+          "Cell Minimum Area Fraction": 0.009999999776482582,
+          "Cell Minimum Size": 1089.0,
+          "Cell Volume Tolerance": 0.009999999776482582,
+          "Composite LC": 0,
+          "Connection Profile Hash": "5df6e0e2761359d3",
+          "Data Date": "22Oct2026 09:35:13",
+          "Extents": [
+            1484437.55244442,
+            1492899.55684584,
+            14577892.2303121,
+            14580779.3636454
+          ],
+          "Face Area Conveyance Ratio": 0.019999999552965164,
+          "Face Area Elevation Tolerance": 0.009999999776482582,
+          "Face Profile Tolerance": 0.009999999776482582,
+          "Infiltration Override Table Hash": "5df6e0e2761359d3",
+          "Laminar Depth": 0.20000000298023224,
+          "Manning's n": 0.07999999821186066,
+          "Min Face Length Ratio": 0.05000000074505806,
+          "Multiple Face Mann n": 0,
+          "Property Tables Last Computed": "22OCT2026 09:36:20",
+          "Terrain File Date": "22OCT2026 09:35:21",
+          "Terrain Filename": ".\\Terrain\\Terrain.hdf",
+          "Version": "1.0"
+        },
+        "area_attrs_changed": [],
+        "results_vs_baseline": {
+          "ts_wse": {
+            "shape": [
+              5,
+              10201
+            ],
+            "bitwise_equal": true,
+            "values_differing": 0,
+            "max_abs_diff": 0.0,
+            "mean_abs_diff": 0.0
+          },
+          "ts_face_velocity": {
+            "shape": [
+              5,
+              20797
+            ],
+            "bitwise_equal": true,
+            "values_differing": 0,
+            "max_abs_diff": 0.0,
+            "mean_abs_diff": 0.0
+          },
+          "max_wse": {
+            "shape": [
+              10201,
+              2
+            ],
+            "bitwise_equal": true,
+            "values_differing": 0,
+            "max_abs_diff": 0.0,
+            "mean_abs_diff": 0.0
+          },
+          "max_face_velocity": {
+            "shape": [
+              20797,
+              2
+            ],
+            "bitwise_equal": true,
+            "values_differing": 0,
+            "max_abs_diff": 0.0,
+            "mean_abs_diff": 0.0
+          }
+        },
+        "stable_messages_equal_baseline": true
+      },
+      "canary": {
+        "case": "ether-hollow-701",
+        "variant": "canary",
+        "staged": "a local work folder",
+        "run": "a local work folder",
+        "staged_geom_sha256_before": "19d81c0dca31c9ec67055e444d42d407ed5b7baa177753e33657c46201b7a3c1",
+        "area_attrs_before": {
+          "Cell Average Size": 1232.332763671875,
+          "Cell Maximum Index": 6503,
+          "Cell Maximum Size": 9434.2236328125,
+          "Cell Minimum Area Fraction": 0.009999999776482582,
+          "Cell Minimum Size": 1089.0,
+          "Cell Volume Tolerance": 0.009999999776482582,
+          "Composite LC": 0,
+          "Connection Profile Hash": "5df6e0e2761359d3",
+          "Data Date": "22Oct2026 09:35:13",
+          "Extents": [
+            1484437.55244442,
+            1492899.55684584,
+            14577892.2303121,
+            14580779.3636454
+          ],
+          "Face Area Conveyance Ratio": 0.019999999552965164,
+          "Face Area Elevation Tolerance": 0.009999999776482582,
+          "Face Profile Tolerance": 0.009999999776482582,
+          "Infiltration Override Table Hash": "5df6e0e2761359d3",
+          "Laminar Depth": 0.20000000298023224,
+          "Manning's n": 0.07999999821186066,
+          "Min Face Length Ratio": 0.05000000074505806,
+          "Multiple Face Mann n": 0,
+          "Property Tables Last Computed": "22OCT2026 09:36:20",
+          "Terrain File Date": "22OCT2026 09:35:21",
+          "Terrain Filename": ".\\Terrain\\Terrain.hdf",
+          "Version": "1.0"
+        },
+        "rust_equals_native_tables": {
+          "Faces Area Elevation Info": true,
+          "Faces Area Elevation Values": true,
+          "Faces Minimum Elevation": true,
+          "Faces Low Elevation Centroid": true
+        },
+        "canary_n_factor": 1.25,
+        "write": {
+          "backup": "a local work folder",
+          "mtime_restored": true,
+          "sha256_before": "19d81c0dca31c9ec67055e444d42d407ed5b7baa177753e33657c46201b7a3c1",
+          "sha256_after": "f9ebb535a29ecb60fd61aff0f81b31f8c05ea404eede5c9e0922c5465e5ed0ec"
+        },
+        "wall_s": 43.29,
+        "compute_success": true,
+        "messages": {
+          "property_table_lines": [
+            "DebrisFlowArea: Mesh property tables are current."
+          ],
+          "tables_reported_current": true,
+          "tables_recomputed": false,
+          "key_lines": [
+            "Maximum iteration location\tCell\t WSEL\tERROR\tITERATIONS",
+            "Overall Volume Accounting Error in Acre Feet:          0.007380",
+            "Overall Volume Accounting Error as percentage:           0.05514",
+            "The maximum cell wsel error was     1.32",
+            "Unsteady Flow Computations\t      33",
+            "Complete Process\t      35",
+            "Unsteady Flow Computations\t35.4x",
+            "Complete Process\t33.6x"
+          ],
+          "line_count": 154
+        },
+        "plan_hdf": "a local work folder",
+        "plan_hdf_tables_equal_written": {
+          "Faces Area Elevation Info": true,
+          "Faces Area Elevation Values": true,
+          "Faces Minimum Elevation": true,
+          "Faces Low Elevation Centroid": true
+        },
+        "run_geom_tables_equal_written": {
+          "Faces Area Elevation Info": true,
+          "Faces Area Elevation Values": true,
+          "Faces Minimum Elevation": true,
+          "Faces Low Elevation Centroid": true
+        },
+        "area_attrs_after_run": {
+          "Cell Average Size": 1232.332763671875,
+          "Cell Maximum Index": 6503,
+          "Cell Maximum Size": 9434.2236328125,
+          "Cell Minimum Area Fraction": 0.009999999776482582,
+          "Cell Minimum Size": 1089.0,
+          "Cell Volume Tolerance": 0.009999999776482582,
+          "Composite LC": 0,
+          "Connection Profile Hash": "5df6e0e2761359d3",
+          "Data Date": "22Oct2026 09:35:13",
+          "Extents": [
+            1484437.55244442,
+            1492899.55684584,
+            14577892.2303121,
+            14580779.3636454
+          ],
+          "Face Area Conveyance Ratio": 0.019999999552965164,
+          "Face Area Elevation Tolerance": 0.009999999776482582,
+          "Face Profile Tolerance": 0.009999999776482582,
+          "Infiltration Override Table Hash": "5df6e0e2761359d3",
+          "Laminar Depth": 0.20000000298023224,
+          "Manning's n": 0.07999999821186066,
+          "Min Face Length Ratio": 0.05000000074505806,
+          "Multiple Face Mann n": 0,
+          "Property Tables Last Computed": "22OCT2026 09:36:20",
+          "Terrain File Date": "22OCT2026 09:35:21",
+          "Terrain Filename": ".\\Terrain\\Terrain.hdf",
+          "Version": "1.0"
+        },
+        "area_attrs_changed": [],
+        "results_vs_baseline": {
+          "ts_wse": {
+            "shape": [
+              5,
+              10201
+            ],
+            "bitwise_equal": false,
+            "values_differing": 40301,
+            "max_abs_diff": 0.701171875,
+            "mean_abs_diff": 0.045530568004975
+          },
+          "ts_face_velocity": {
+            "shape": [
+              5,
+              20797
+            ],
+            "bitwise_equal": false,
+            "values_differing": 78842,
+            "max_abs_diff": 2.258307933807373,
+            "mean_abs_diff": 0.19373421021387477
+          },
+          "max_wse": {
+            "shape": [
+              10201,
+              2
+            ],
+            "bitwise_equal": false,
+            "values_differing": 10187,
+            "max_abs_diff": 0.6962890625,
+            "mean_abs_diff": 0.026109596523931477
+          },
+          "max_face_velocity": {
+            "shape": [
+              20797,
+              2
+            ],
+            "bitwise_equal": false,
+            "values_differing": 14115,
+            "max_abs_diff": 2.258307933807373,
+            "mean_abs_diff": 0.0677985249363465
+          }
+        },
+        "stable_messages_equal_baseline": false,
+        "message_diff": [
+          "--- ",
+          "+++ ",
+          "@@ -29,4 +29,4 @@",
+          "-01JAN2000 00:13:06  DebrisFlowArea\t      3236\t 4874.98\t   0.210\t20",
+          "-01JAN2000 00:13:07  DebrisFlowArea\t      3236\t 4874.67\t   0.346\t21",
+          "-01JAN2000 00:13:08  DebrisFlowArea\t      3236\t 4874.88\t   0.066\t20",
+          "-01JAN2000 00:13:09  DebrisFlowArea\t      3236\t 4874.78\t   0.209\t20",
+          "+01JAN2000 00:17:21  DebrisFlowArea\t      4772\t 4882.28\t   0.070\t20",
+          "+01JAN2000 00:17:30  DebrisFlowArea\t      4772\t 4882.37\t   0.088\t20",
+          "+01JAN2000 00:17:31  DebrisFlowArea\t      4772\t 4882.01\t   0.549\t20",
+          "+01JAN2000 00:17:33  DebrisFlowArea\t      4772\t 4882.38\t   0.096\t20",
+          "@@ -34,4 +34,4 @@",
+          "-01JAN2000 00:13:10  DebrisFlowArea\t      3236\t 4874.82\t   0.175\t21",
+          "-01JAN2000 00:13:11  DebrisFlowArea\t      3236\t 4874.99\t   0.159\t21",
+          "-01JAN2000 00:13:12  DebrisFlowArea\t      3236\t 4874.77\t   0.237\t21",
+          "-01JAN2000 00:13:14  DebrisFlowArea\t      3236\t 4874.81\t   0.183\t21",
+          "+01JAN2000 00:17:34  DebrisFlowArea\t      4772\t 4881.95\t   0.648\t20",
+          "+01JAN2000 00:17:36  DebrisFlowArea\t      4772\t 4882.40\t   0.126\t20",
+          "+01JAN2000 00:17:37  DebrisFlowArea\t      4772\t 4881.90\t   0.732\t20",
+          "+01JAN2000 00:17:39  DebrisFlowArea\t      4772\t 4882.41\t   0.144\t20",
+          "@@ -39,2 +39,92 @@",
+          "-Overall Volume Accounting Error in Acre Feet:          0.008014",
+          "-Overall Volume Accounting Error as percentage:           0.05988",
+          "+01JAN2000 00:17:40  DebrisFlowArea\t      4772\t 4881.88\t   0.782\t20",
+          "+01JAN2000 00:17:42  DebrisFlowArea\t      4772\t 4882.42\t   0.149\t20",
+          "+01JAN2000 00:17:43  DebrisFlowArea\t      4772\t 4881.86\t   0.814\t20",
+          "+01JAN2000 00:17:45  DebrisFlowArea\t      4772\t 4882.43\t   0.168\t20",
+          "+",
+          "+01JAN2000 00:17:46  DebrisFlowArea\t      4772\t 4882.70\t   0.871\t20",
+          "+01JAN2000 00:17:47  DebrisFlowArea\t      4772\t 4881.54\t   1.239\t21",
+          "+01JAN2000 00:17:50  DebrisFlowArea\t      4772\t 4881.97\t   0.639\t20",
+          "+01JAN2000 00:17:52  DebrisFlowArea\t      4772\t 4882.41\t   0.122\t20",
+          "+",
+          "+01JAN2000 00:17:53  DebrisFlowArea\t      4772\t 4881.87\t   0.802\t20",
+          "+01JAN2000 00:17:55  DebrisFlowArea\t      4772\t 4882.45\t   0.204\t20",
+          "+01JAN2000 00:17:56  DebrisFlowArea\t      4772\t 4882.72\t   0.937\t20",
+          "+01JAN2000 00:17:57  DebrisFlowArea\t      4772\t 4881.48\t   1.319\t21",
+          "+",
+          "+01JAN2000 00:18:00  DebrisFlowArea\t      4772\t 4881.98\t   0.624\t20",
+          "+01JAN2000 00:18:03  DebrisFlowArea\t      4772\t 4882.18\t   0.283\t20",
+          "+01JAN2000 00:18:05  DebrisFlowArea\t      4772\t 4882.06\t   0.496\t20",
+          "+01JAN2000 00:18:07  DebrisFlowArea\t      4772\t 4882.12\t   0.398\t20",
+          "+",
+          "+01JAN2000 00:18:09  DebrisFlowArea\t      4772\t 4882.06\t   0.500\t20",
+          "+01JAN2000 00:18:11  DebrisFlowArea\t      4772\t 4882.10\t   0.424\t20",
+          "+01JAN2000 00:18:13  DebrisFlowArea\t      4772\t 4882.11\t   0.403\t20",
+          "+01JAN2000 00:18:15  DebrisFlowArea\t      4772\t 4882.11\t   0.415\t20",
+          "+",
+          "+01JAN2000 00:18:17  DebrisFlowArea\t      4772\t 4882.11\t   0.415\t20",
+          "+01JAN2000 00:18:19  DebrisFlowArea\t      4772\t 4882.10\t   0.421\t20",
+          "+01JAN2000 00:18:21  DebrisFlowArea\t      4772\t 4882.10\t   0.422\t20",
+          "+01JAN2000 00:18:23  DebrisFlowArea\t      4772\t 4882.10\t   0.427\t20",
+          "+",
+          "+01JAN2000 00:18:25  DebrisFlowArea\t      4772\t 4882.10\t   0.428\t20",
+          "+01JAN2000 00:18:27  DebrisFlowArea\t      4772\t 4882.10\t   0.433\t20",
+          "+01JAN2000 00:18:29  DebrisFlowArea\t      4772\t 4882.10\t   0.435\t20",
+          "+01JAN2000 00:18:31  DebrisFlowArea\t      4772\t 4882.09\t   0.439\t20",
+          "+",
+          "+01JAN2000 00:18:33  DebrisFlowArea\t      4772\t 4882.09\t   0.442\t20",
+          "+01JAN2000 00:18:35  DebrisFlowArea\t      4772\t 4882.09\t   0.446\t20"
+        ]
+      }
+    }
+  }
+}

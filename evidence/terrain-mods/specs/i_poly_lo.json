@@ -1,0 +1,3 @@
+{"base": "muncie", "geom": "Muncie.g02", "terrain": "Terrain/Terrain.hdf", "mods": [
+ {"kind": "polygon", "name": "PadLo", "elevation": 939.4, "mode": "take_lower",
+  "polygon_coords": [[408236.2, 1802988.1], [408261.7, 1802984.9], [408266.3, 1803013.8], [408247.9, 1803019.2], [408233.4, 1803006.6]]}]}

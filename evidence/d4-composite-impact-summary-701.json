@@ -1,0 +1,442 @@
+{
+  "case": "bald-eagle-clc",
+  "source": "evidence\\solver-d4-composite-impact-701.json",
+  "comparisons": {
+    "rust vs baseline": {
+      "max_wse_ft": {
+        "shape": [
+          18066
+        ],
+        "bitwise_equal": true,
+        "values_differing": 0,
+        "max_abs": 0.0,
+        "mean_abs_over_all": 0.0,
+        "max_increase": 0.0,
+        "max_decrease": 0.0,
+        "elements_over_0.001": 0,
+        "elements_over_0.01": 0,
+        "elements_over_0.1": 0
+      },
+      "max_depth_ft": {
+        "shape": [
+          18066
+        ],
+        "bitwise_equal": true,
+        "values_differing": 0,
+        "max_abs": 0.0,
+        "mean_abs_over_all": 0.0,
+        "max_increase": 0.0,
+        "max_decrease": 0.0,
+        "elements_over_0.001": 0,
+        "elements_over_0.01": 0,
+        "elements_over_0.1": 0
+      },
+      "max_abs_face_velocity_fps": {
+        "shape": [
+          37594
+        ],
+        "bitwise_equal": true,
+        "values_differing": 0,
+        "max_abs": 0.0,
+        "mean_abs_over_all": 0.0,
+        "max_increase": 0.0,
+        "max_decrease": 0.0,
+        "elements_over_0.01": 0,
+        "elements_over_0.1": 0,
+        "elements_over_1.0": 0
+      },
+      "ts_wse_ft": {
+        "shape": [
+          25,
+          18066
+        ],
+        "bitwise_equal": true,
+        "values_differing": 0,
+        "max_abs": 0.0,
+        "mean_abs_over_all": 0.0,
+        "max_increase": 0.0,
+        "max_decrease": 0.0,
+        "elements_with_any_step_over_0.001": 0,
+        "elements_with_any_step_over_0.01": 0,
+        "elements_with_any_step_over_0.1": 0
+      },
+      "ts_depth_ft": {
+        "shape": [
+          25,
+          18066
+        ],
+        "bitwise_equal": true,
+        "values_differing": 0,
+        "max_abs": 0.0,
+        "mean_abs_over_all": 0.0,
+        "max_increase": 0.0,
+        "max_decrease": 0.0,
+        "elements_with_any_step_over_0.001": 0,
+        "elements_with_any_step_over_0.01": 0,
+        "elements_with_any_step_over_0.1": 0
+      },
+      "ts_face_velocity_fps": {
+        "shape": [
+          25,
+          37594
+        ],
+        "bitwise_equal": true,
+        "values_differing": 0,
+        "max_abs": 0.0,
+        "mean_abs_over_all": 0.0,
+        "max_increase": 0.0,
+        "max_decrease": 0.0,
+        "elements_with_any_step_over_0.01": 0,
+        "elements_with_any_step_over_0.1": 0,
+        "elements_with_any_step_over_1.0": 0
+      },
+      "volume_base": {
+        "Error": 1.536601644147595e-06,
+        "Error Percent": 7.16865571348535e-08,
+        "Precipitation Excess (acre feet)": null,
+        "Precipitation Excess (inches)": null,
+        "Total Boundary Flux of Water In": 559.7451782226562,
+        "Total Boundary Flux of Water Out": 0.0,
+        "Volume Starting": 1583.7552490234375,
+        "Volume Ending": 2143.50048828125
+      },
+      "volume_other": {
+        "Error": 1.536601644147595e-06,
+        "Error Percent": 7.16865571348535e-08,
+        "Precipitation Excess (acre feet)": null,
+        "Precipitation Excess (inches)": null,
+        "Total Boundary Flux of Water In": 559.7451782226562,
+        "Total Boundary Flux of Water Out": 0.0,
+        "Volume Starting": 1583.7552490234375,
+        "Volume Ending": 2143.50048828125
+      },
+      "messages_equal": false,
+      "message_diff": [
+        "--- ",
+        "+++ ",
+        "@@ -14 +14 @@",
+        "-  Finished Processing Observed data (0.038s)",
+        "+  Finished Processing Observed data (0.047s)"
+      ]
+    },
+    "corrected vs baseline": {
+      "max_wse_ft": {
+        "shape": [
+          18066
+        ],
+        "bitwise_equal": true,
+        "values_differing": 0,
+        "max_abs": 0.0,
+        "mean_abs_over_all": 0.0,
+        "max_increase": 0.0,
+        "max_decrease": 0.0,
+        "elements_over_0.001": 0,
+        "elements_over_0.01": 0,
+        "elements_over_0.1": 0
+      },
+      "max_depth_ft": {
+        "shape": [
+          18066
+        ],
+        "bitwise_equal": true,
+        "values_differing": 0,
+        "max_abs": 0.0,
+        "mean_abs_over_all": 0.0,
+        "max_increase": 0.0,
+        "max_decrease": 0.0,
+        "elements_over_0.001": 0,
+        "elements_over_0.01": 0,
+        "elements_over_0.1": 0
+      },
+      "max_abs_face_velocity_fps": {
+        "shape": [
+          37594
+        ],
+        "bitwise_equal": true,
+        "values_differing": 0,
+        "max_abs": 0.0,
+        "mean_abs_over_all": 0.0,
+        "max_increase": 0.0,
+        "max_decrease": 0.0,
+        "elements_over_0.01": 0,
+        "elements_over_0.1": 0,
+        "elements_over_1.0": 0
+      },
+      "ts_wse_ft": {
+        "shape": [
+          25,
+          18066
+        ],
+        "bitwise_equal": true,
+        "values_differing": 0,
+        "max_abs": 0.0,
+        "mean_abs_over_all": 0.0,
+        "max_increase": 0.0,
+        "max_decrease": 0.0,
+        "elements_with_any_step_over_0.001": 0,
+        "elements_with_any_step_over_0.01": 0,
+        "elements_with_any_step_over_0.1": 0
+      },
+      "ts_depth_ft": {
+        "shape": [
+          25,
+          18066
+        ],
+        "bitwise_equal": true,
+        "values_differing": 0,
+        "max_abs": 0.0,
+        "mean_abs_over_all": 0.0,
+        "max_increase": 0.0,
+        "max_decrease": 0.0,
+        "elements_with_any_step_over_0.001": 0,
+        "elements_with_any_step_over_0.01": 0,
+        "elements_with_any_step_over_0.1": 0
+      },
+      "ts_face_velocity_fps": {
+        "shape": [
+          25,
+          37594
+        ],
+        "bitwise_equal": true,
+        "values_differing": 0,
+        "max_abs": 0.0,
+        "mean_abs_over_all": 0.0,
+        "max_increase": 0.0,
+        "max_decrease": 0.0,
+        "elements_with_any_step_over_0.01": 0,
+        "elements_with_any_step_over_0.1": 0,
+        "elements_with_any_step_over_1.0": 0
+      },
+      "volume_base": {
+        "Error": 1.536601644147595e-06,
+        "Error Percent": 7.16865571348535e-08,
+        "Precipitation Excess (acre feet)": null,
+        "Precipitation Excess (inches)": null,
+        "Total Boundary Flux of Water In": 559.7451782226562,
+        "Total Boundary Flux of Water Out": 0.0,
+        "Volume Starting": 1583.7552490234375,
+        "Volume Ending": 2143.50048828125
+      },
+      "volume_other": {
+        "Error": 1.536601644147595e-06,
+        "Error Percent": 7.16865571348535e-08,
+        "Precipitation Excess (acre feet)": null,
+        "Precipitation Excess (inches)": null,
+        "Total Boundary Flux of Water In": 559.7451782226562,
+        "Total Boundary Flux of Water Out": 0.0,
+        "Volume Starting": 1583.7552490234375,
+        "Volume Ending": 2143.50048828125
+      },
+      "messages_equal": false,
+      "message_diff": [
+        "--- ",
+        "+++ ",
+        "@@ -14 +14 @@",
+        "-  Finished Processing Observed data (0.038s)",
+        "+  Finished Processing Observed data (0.099s)"
+      ]
+    },
+    "corrected+rain vs baseline+rain": {
+      "max_wse_ft": {
+        "shape": [
+          18066
+        ],
+        "bitwise_equal": false,
+        "values_differing": 8830,
+        "max_abs": 1.23712158203125,
+        "mean_abs_over_all": 0.0056154810021674,
+        "max_increase": 1.23712158203125,
+        "max_decrease": -0.6890869140625,
+        "elements_over_0.001": 4739,
+        "elements_over_0.01": 1557,
+        "elements_over_0.1": 193
+      },
+      "max_depth_ft": {
+        "shape": [
+          18066
+        ],
+        "bitwise_equal": false,
+        "values_differing": 8830,
+        "max_abs": 1.23712158203125,
+        "mean_abs_over_all": 0.0056154810021674,
+        "max_increase": 1.23712158203125,
+        "max_decrease": -0.6890869140625,
+        "elements_over_0.001": 4739,
+        "elements_over_0.01": 1557,
+        "elements_over_0.1": 193
+      },
+      "max_abs_face_velocity_fps": {
+        "shape": [
+          37594
+        ],
+        "bitwise_equal": false,
+        "values_differing": 21110,
+        "max_abs": 1.4023489952087402,
+        "mean_abs_over_all": 0.0024956293729049973,
+        "max_increase": 0.8160572052001953,
+        "max_decrease": -1.4023489952087402,
+        "elements_over_0.01": 1647,
+        "elements_over_0.1": 148,
+        "elements_over_1.0": 2
+      },
+      "ts_wse_ft": {
+        "shape": [
+          25,
+          18066
+        ],
+        "bitwise_equal": false,
+        "values_differing": 127203,
+        "max_abs": 3.28875732421875,
+        "mean_abs_over_all": 0.00521232990968878,
+        "max_increase": 1.7432861328125,
+        "max_decrease": -3.28875732421875,
+        "elements_with_any_step_over_0.001": 5562,
+        "elements_with_any_step_over_0.01": 2756,
+        "elements_with_any_step_over_0.1": 631
+      },
+      "ts_depth_ft": {
+        "shape": [
+          25,
+          18066
+        ],
+        "bitwise_equal": false,
+        "values_differing": 127203,
+        "max_abs": 3.28875732421875,
+        "mean_abs_over_all": 0.00521232990968878,
+        "max_increase": 1.7432861328125,
+        "max_decrease": -3.28875732421875,
+        "elements_with_any_step_over_0.001": 5562,
+        "elements_with_any_step_over_0.01": 2756,
+        "elements_with_any_step_over_0.1": 631
+      },
+      "ts_face_velocity_fps": {
+        "shape": [
+          25,
+          37594
+        ],
+        "bitwise_equal": false,
+        "values_differing": 347753,
+        "max_abs": 8.387892024591565,
+        "mean_abs_over_all": 0.002374964524760594,
+        "max_increase": 8.075849174521863,
+        "max_decrease": -8.387892024591565,
+        "elements_with_any_step_over_0.01": 3619,
+        "elements_with_any_step_over_0.1": 535,
+        "elements_with_any_step_over_1.0": 15
+      },
+      "volume_base": {
+        "Error": -1.0581797361373901,
+        "Error Percent": 0.027770381420850754,
+        "Precipitation Excess (acre feet)": 1602.0245361328125,
+        "Precipitation Excess (inches)": 0.7281696796417236,
+        "Total Boundary Flux of Water In": 2161.769775390625,
+        "Total Boundary Flux of Water Out": 1.6662229299545288,
+        "Volume Starting": 1648.6917724609375,
+        "Volume Ending": 3807.737060546875,
+        "area_acres_from_excess_ratio": 26400.84443374867,
+        "gross_rain_acre_feet": 4400.140738958111,
+        "infiltration_acre_feet": 2798.1162028252984,
+        "infiltration_inches": 1.2718303203582764
+      },
+      "volume_other": {
+        "Error": -1.2054649591445923,
+        "Error Percent": 0.03162694349884987,
+        "Precipitation Excess (acre feet)": 1603.060302734375,
+        "Precipitation Excess (inches)": 0.7286404371261597,
+        "Total Boundary Flux of Water In": 2162.805419921875,
+        "Total Boundary Flux of Water Out": 1.6868035793304443,
+        "Volume Starting": 1648.7069091796875,
+        "Volume Ending": 3808.6201171875,
+        "area_acres_from_excess_ratio": 26400.845537319223,
+        "gross_rain_acre_feet": 4400.140922886537,
+        "infiltration_acre_feet": 2797.080620152162,
+        "infiltration_inches": 1.2713595628738403
+      },
+      "messages_equal": false,
+      "message_diff": [
+        "--- ",
+        "+++ ",
+        "@@ -14 +14 @@",
+        "-  Finished Processing Observed data (0.04s)",
+        "+  Finished Processing Observed data (0.035s)",
+        "@@ -51,153 +51,155 @@",
+        "-01JAN1999 12:00:30  BaldEagleCr\t     13559\t  595.86\t   0.186\t20",
+        "-01JAN1999 12:02:00  BaldEagleCr\t     13559\t  596.15\t   0.162\t20",
+        "-01JAN1999 12:03:30  BaldEagleCr\t     13520\t  593.44\t   1.404\t20",
+        "-01JAN1999 12:04:00  BaldEagleCr\t     17721\t  589.64\t   3.761\t20",
+        "-",
+        "-01JAN1999 12:05:30  BaldEagleCr\t     13520\t  593.52\t   1.045\t20",
+        "-01JAN1999 12:06:00  BaldEagleCr\t     17721\t  590.11\t   0.797\t20",
+        "-01JAN1999 12:07:00  BaldEagleCr\t     13559\t  596.40\t   0.123\t20",
+        "-01JAN1999 12:08:00  BaldEagleCr\t     13559\t  596.48\t   0.118\t20",
+        "-",
+        "-01JAN1999 12:09:00  BaldEagleCr\t     13520\t  592.25\t   0.218\t20",
+        "-01JAN1999 12:10:00  BaldEagleCr\t     13520\t  593.48\t   0.535\t20",
+        "-01JAN1999 12:10:30  BaldEagleCr\t     13559\t  596.45\t   0.198\t20",
+        "-01JAN1999 12:11:30  BaldEagleCr\t     13520\t  592.30\t   0.265\t20",
+        "-",
+        "-01JAN1999 12:12:30  BaldEagleCr\t     13520\t  593.57\t   1.282\t20",
+        "-01JAN1999 12:13:00  BaldEagleCr\t     17721\t  587.47\t   2.287\t20",
+        "-01JAN1999 12:14:00  BaldEagleCr\t     13559\t  596.32\t   0.152\t20",
+        "-01JAN1999 12:15:00  BaldEagleCr\t     13559\t  596.35\t   0.154\t20",
+        "-",
+        "-01JAN1999 12:16:00  BaldEagleCr\t     13559\t  596.41\t   0.152\t20",
+        "-01JAN1999 12:17:00  BaldEagleCr\t     13559\t  596.48\t   0.150\t20",
+        "-01JAN1999 12:18:00  BaldEagleCr\t     13520\t  592.33\t   0.295\t20",
+        "-01JAN1999 12:18:30  BaldEagleCr\t     13559\t  596.20\t   0.151\t20",
+        "-",
+        "-01JAN1999 12:19:30  BaldEagleCr\t     13559\t  596.42\t   0.147\t20",
+        "-01JAN1999 12:20:30  BaldEagleCr\t     13520\t  592.20\t   0.165\t20",
+        "-01JAN1999 12:21:30  BaldEagleCr\t     17721\t  590.59\t   2.466\t21",
+        "-01JAN1999 12:22:30  BaldEagleCr\t     13520\t  592.73\t   0.692\t20",
+        "-",
+        "-01JAN1999 12:23:00  BaldEagleCr\t     13520\t  592.50\t   0.470\t20",
+        "-01JAN1999 12:23:30  BaldEagleCr\t     13559\t  596.54\t   0.140\t20",
+        "-01JAN1999 12:24:30  BaldEagleCr\t     17721\t  590.59\t   2.457\t21",
+        "-01JAN1999 12:25:30  BaldEagleCr\t     13520\t  593.37\t   1.175\t20",
+        "-",
+        "-01JAN1999 12:26:00  BaldEagleCr\t     13559\t  596.39\t   0.179\t20",
+        "-01JAN1999 12:27:00  BaldEagleCr\t     17721\t  587.87\t   2.607\t20",
+        "-01JAN1999 12:28:00  BaldEagleCr\t     17721\t  590.53\t   2.557\t21",
+        "-01JAN1999 12:29:00  BaldEagleCr\t     17721\t  590.55\t   2.524\t21",
+        "-",
+        "-01JAN1999 12:30:00  BaldEagleCr\t     17721\t  590.56\t   2.499\t21",
+        "-01JAN1999 12:31:00  BaldEagleCr\t     17721\t  590.57\t   2.480\t20",
+        "-01JAN1999 12:32:00  BaldEagleCr\t     17721\t  590.58\t   2.469\t20",
+        "-01JAN1999 12:33:00  BaldEagleCr\t     17721\t  590.58\t   2.480\t21",
+        "-",
+        "-01JAN1999 12:34:00  BaldEagleCr\t     17721\t  590.35\t   0.235\t21",
+        "-01JAN1999 12:35:00  BaldEagleCr\t     17721\t  590.19\t   0.330\t21",
+        "-01JAN1999 12:36:00  BaldEagleCr\t     17721\t  590.47\t   0.110\t20",
+        "-01JAN1999 12:37:00  BaldEagleCr\t     17721\t  589.53\t   0.968\t20",
+        "-",
+        "-01JAN1999 12:38:00  BaldEagleCr\t     17721\t  590.89\t   1.769\t21",
+        "-01JAN1999 12:39:00  BaldEagleCr\t     17721\t  590.48\t   0.133\t20",
+        "-01JAN1999 12:40:00  BaldEagleCr\t     13520\t  592.69\t   0.653\t21",
+        "-01JAN1999 12:40:30  BaldEagleCr\t     17721\t  590.85\t   1.759\t21",
+        "-",
+        "-01JAN1999 12:41:30  BaldEagleCr\t     13520\t  592.74\t   0.701\t21",
+        "-01JAN1999 12:42:00  BaldEagleCr\t     17721\t  590.86\t   1.754\t20",
+        "-01JAN1999 12:43:00  BaldEagleCr\t     13520\t  592.79\t   0.755\t21",
+        "-01JAN1999 12:43:30  BaldEagleCr\t     17721\t  590.88\t   1.691\t20",
+        "-",
+        "-01JAN1999 12:44:30  BaldEagleCr\t     13520\t  592.79\t   0.757\t20",
+        "-01JAN1999 12:45:00  BaldEagleCr\t     17721\t  590.73\t   0.129\t20",
+        "-01JAN1999 12:46:00  BaldEagleCr\t     17721\t  591.01\t   0.206\t20",
+        "-01JAN1999 12:47:00  BaldEagleCr\t     17721\t  590.60\t   2.419\t21",
+        "-",
+        "-01JAN1999 12:48:00  BaldEagleCr\t     17721\t  590.53\t   0.491\t21",
+        "-01JAN1999 12:49:00  BaldEagleCr\t     13520\t  592.46\t   0.430\t21",
+        "-01JAN1999 12:49:30  BaldEagleCr\t     17721\t  590.82\t   1.709\t20",
+        "-01JAN1999 12:50:30  BaldEagleCr\t     17721\t  590.52\t   0.493\t21",
+        "-",
+        "-01JAN1999 12:51:30  BaldEagleCr\t     13520\t  592.59\t   0.556\t20",
+        "-01JAN1999 12:52:00  BaldEagleCr\t     17721\t  590.70\t   0.123\t20",
+        "-01JAN1999 12:53:00  BaldEagleCr\t     17721\t  590.18\t   0.868\t20",
+        "-01JAN1999 12:54:00  BaldEagleCr\t     17721\t  590.51\t   0.622\t20"
+      ],
+      "infiltration_change_acre_feet": -1.0355826731365596,
+      "infiltration_change_percent": -0.03700999522789357
+    }
+  }
+}

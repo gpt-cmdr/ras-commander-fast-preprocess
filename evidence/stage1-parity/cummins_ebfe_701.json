@@ -1,0 +1,115 @@
+{
+  "fixture": "cummins_ebfe_701",
+  "geometry": "a local work folder",
+  "areas": [
+    {
+      "area": "Cummins2D",
+      "producer": "RasMapper recompute (pythonnet)",
+      "sort": "legacy-quicksort",
+      "parity": {
+        "faces": 429628,
+        "faces_compared": 429628,
+        "excluded_stitch_tin_faces": 0,
+        "bitwise_faces": 429628,
+        "bitwise_rate": 1.0,
+        "bitwise_faces_all": 429628,
+        "bitwise_rate_all": 1.0,
+        "count_mismatch_faces": 0,
+        "value_mismatch_faces": 0,
+        "max_station_abs_diff": 0.0,
+        "max_elevation_abs_diff": 0.0,
+        "max_station_ulp": 0,
+        "max_elevation_ulp": 0,
+        "endpoint_only_faces": 0,
+        "mismatch_multi_tile_faces": 0,
+        "native_points": 6477403,
+        "rust_points": 6477403,
+        "facepoints_elevation_bitwise": 237819,
+        "facepoints_elevation_total": 237819,
+        "facepoints_elevation_max_abs_diff": 0.0,
+        "first_mismatches": []
+      },
+      "other_sort": {
+        "sort": "introsort",
+        "bitwise_rate_all": 0.9975094733117953,
+        "value_mismatch_faces": 1067,
+        "max_elevation_abs_diff": 0.001861572265625
+      },
+      "terrio_decode_output_hash_equal": true,
+      "stage3_chain": {
+        "units": "US (1.486)",
+        "faces": 429628,
+        "faces_compared": 429628,
+        "excluded_faces": 0,
+        "bitwise_tables": 429628,
+        "bitwise_rate": 1.0,
+        "minimum_elevation_bitwise": 429628,
+        "low_elevation_centroid_bitwise": 429628,
+        "max_values_ulp": 0,
+        "max_values_abs_diff": 0.0,
+        "table_mismatch_faces_with_profile_mismatch": 0,
+        "table_mismatch_faces_with_bitwise_profile": 0,
+        "error": null
+      },
+      "stage3_chain_all_faces": {
+        "units": "US (1.486)",
+        "faces": 429628,
+        "faces_compared": 429628,
+        "excluded_faces": 0,
+        "bitwise_tables": 429628,
+        "bitwise_rate": 1.0,
+        "minimum_elevation_bitwise": 429628,
+        "low_elevation_centroid_bitwise": 429628,
+        "max_values_ulp": 0,
+        "max_values_abs_diff": 0.0,
+        "table_mismatch_faces_with_profile_mismatch": 0,
+        "table_mismatch_faces_with_bitwise_profile": 0,
+        "error": null
+      },
+      "run": {
+        "faces": 429628,
+        "threads": 8,
+        "filter_tol": 0.009999999776482582,
+        "sort": "legacy-quicksort",
+        "seconds": 0.8759256,
+        "polyline_seconds": 0.01788,
+        "merge_seconds": 0.1461828,
+        "stitch_tin_seconds": 1e-7,
+        "finish_seconds": 0.0806457,
+        "sources": [
+          {
+            "name": "Terrain.cummins_development_dem_10m",
+            "tiles_touched": 975,
+            "tile_segment_entries": 473826,
+            "bin_seconds": 0.025945,
+            "sample_seconds": 0.4885244,
+            "fast_decoded_tiles": 975,
+            "terrio_decoded_tiles": 0,
+            "decode_thread_seconds": 1.4563545
+          }
+        ],
+        "stitch_tin_triangles": 0,
+        "stitch_tin_faces": 0,
+        "obstructed_faces": 0,
+        "modification_seconds": 0.0,
+        "empty_faces": 0,
+        "multi_tile_faces": 26764,
+        "profile_points": 6477403,
+        "output_hash": "1ba482310908a24c",
+        "cache": {
+          "hits": 0,
+          "misses": 975,
+          "joined": 0,
+          "evictions": 0,
+          "failed_loads": 0,
+          "resident_bytes": 321488700,
+          "resident_blocks": 975,
+          "peak_bytes": 321488700,
+          "budget_bytes": 1073741824,
+          "load_seconds": 1.45541,
+          "hit_rate": 0.0
+        }
+      }
+    }
+  ]
+}

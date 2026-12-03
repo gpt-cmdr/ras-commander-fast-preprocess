@@ -1,0 +1,29 @@
+external faces 2363 current disagreements 2
+ge=False neg=False form=0 axis=0: disagree 2 [13975, 46143]
+ge=False neg=False form=0 axis=1: disagree 8 [13975, 17816, 30098, 47046, 49768, 49788]
+ge=False neg=False form=1 axis=0: disagree 2 [13975, 46143]
+ge=False neg=False form=1 axis=1: disagree 8 [13975, 17816, 30098, 47046, 49768, 49788]
+ge=False neg=False form=2 axis=0: disagree 7 [13975, 14087, 30098, 47046, 49768, 50908]
+ge=False neg=False form=2 axis=1: disagree 11 [838, 843, 1127, 13975, 30098, 42718]
+ge=False neg=True  form=0 axis=0: disagree 14 [13975, 14087, 17816, 30098, 43394, 45837]
+ge=False neg=True  form=0 axis=1: disagree 14 [838, 843, 1127, 14087, 30098, 41333]
+ge=False neg=True  form=1 axis=0: disagree 14 [13975, 14087, 17816, 30098, 43394, 45837]
+ge=False neg=True  form=1 axis=1: disagree 14 [838, 843, 1127, 14087, 30098, 41333]
+ge=False neg=True  form=2 axis=0: disagree 6 [13975, 30098, 47046, 49768, 50908, 52885]
+ge=False neg=True  form=2 axis=1: disagree 8 [14087, 30098, 41333, 41337, 47046, 49768]
+ge=True  neg=False form=0 axis=0: disagree 8 [838, 843, 1127, 41333, 41337, 42718]
+ge=True  neg=False form=0 axis=1: disagree 8 [13975, 17816, 30098, 47046, 49768, 49788]
+ge=True  neg=False form=1 axis=0: disagree 8 [838, 843, 1127, 41333, 41337, 42718]
+ge=True  neg=False form=1 axis=1: disagree 8 [13975, 17816, 30098, 47046, 49768, 49788]
+ge=True  neg=False form=2 axis=0: disagree 13 [838, 843, 1127, 14087, 30098, 41333]
+ge=True  neg=False form=2 axis=1: disagree 11 [838, 843, 1127, 13975, 30098, 42718]
+ge=True  neg=True  form=0 axis=0: disagree 20 [838, 843, 1127, 14087, 17816, 30098]
+ge=True  neg=True  form=0 axis=1: disagree 14 [838, 843, 1127, 14087, 30098, 41333]
+ge=True  neg=True  form=1 axis=0: disagree 20 [838, 843, 1127, 14087, 17816, 30098]
+ge=True  neg=True  form=1 axis=1: disagree 14 [838, 843, 1127, 14087, 30098, 41333]
+ge=True  neg=True  form=2 axis=0: disagree 12 [838, 843, 1127, 30098, 41333, 41337]
+ge=True  neg=True  form=2 axis=1: disagree 8 [14087, 30098, 41333, 41337, 47046, 49768]
+cell0 disagree 1114
+cell1 disagree 1249
+any disagree 1115
+both disagree 1248

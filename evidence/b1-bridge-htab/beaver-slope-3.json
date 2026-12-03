@@ -1,0 +1,326 @@
+{
+  "stage": "bridge-htab",
+  "status": "unqualified",
+  "generator": "not implemented; native free-flow discharges reused",
+  "structures": {
+    "Beaver Creek, Kentwood (5.4)": {
+      "status": "compared",
+      "native": {
+        "free_flow_points": 51,
+        "curves": 51,
+        "total_points": 840,
+        "friction_slope_method": "Geometric Mean Friction Slope"
+      },
+      "methods": "Methods { selected: 1, energy: true, momentum_cd: None, yarnell_k: None, wspro: false, high_energy: false, momentum_friction: true, momentum_weight: false }",
+      "free_flow": {
+        "native_solved_points": 49,
+        "compared": 29,
+        "unequal": 29,
+        "max_absolute": 0.0238800048828125,
+        "first_difference": {
+          "point": 1,
+          "q": 126.59830474853516,
+          "native": 204.54620361328125,
+          "rust": 204.57008361816406,
+          "absolute": 0.0238800048828125
+        },
+        "stopped": "Q 14943.037: bridge section 4: standard step did not converge after 20 trials; stage 215.69998, residual 0.2069397"
+      },
+      "cache_identical": true,
+      "points": [
+        {
+          "q": 126.59830474853516,
+          "method": "StandardStep",
+          "tailwater": 203.7398681640625,
+          "energy": 204.57008361816406,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": null,
+          "native": 204.54620361328125
+        },
+        {
+          "q": 316.4957580566406,
+          "method": "StandardStep",
+          "tailwater": 204.24395751953125,
+          "energy": 205.28964233398438,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": null,
+          "native": 205.27767944335938
+        },
+        {
+          "q": 759.58984375,
+          "method": "StandardStep",
+          "tailwater": 204.95944213867188,
+          "energy": 206.38064575195312,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": null,
+          "native": 206.3738250732422
+        },
+        {
+          "q": 1265.9830322265625,
+          "method": "StandardStep",
+          "tailwater": 205.57574462890625,
+          "energy": 207.3135223388672,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": null,
+          "native": 207.3090057373047
+        },
+        {
+          "q": 1898.9744873046875,
+          "method": "StandardStep",
+          "tailwater": 206.2523193359375,
+          "energy": 208.2902069091797,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": null,
+          "native": 208.29144287109375
+        },
+        {
+          "q": 2531.966064453125,
+          "method": "StandardStep",
+          "tailwater": 206.8265380859375,
+          "energy": 209.18568420410156,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": null,
+          "native": 209.17617797851562
+        },
+        {
+          "q": 3164.95751953125,
+          "method": "StandardStep",
+          "tailwater": 207.36669921875,
+          "energy": 209.91018676757812,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": null,
+          "native": 209.8947296142578
+        },
+        {
+          "q": 3797.948974609375,
+          "method": "StandardStep",
+          "tailwater": 207.9283447265625,
+          "energy": 210.45994567871094,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": null,
+          "native": 210.44638061523438
+        },
+        {
+          "q": 4430.9404296875,
+          "method": "StandardStep",
+          "tailwater": 208.41357421875,
+          "energy": 210.93527221679688,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": null,
+          "native": 210.92710876464844
+        },
+        {
+          "q": 5063.93212890625,
+          "method": "StandardStep",
+          "tailwater": 208.94949340820312,
+          "energy": 211.33860778808594,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": null,
+          "native": 211.32518005371094
+        },
+        {
+          "q": 5696.92333984375,
+          "method": "StandardStep",
+          "tailwater": 209.2960205078125,
+          "energy": 211.72413635253906,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": null,
+          "native": 211.7153778076172
+        },
+        {
+          "q": 6329.9150390625,
+          "method": "StandardStep",
+          "tailwater": 209.60638427734375,
+          "energy": 212.083984375,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": null,
+          "native": 212.08213806152344
+        },
+        {
+          "q": 6962.90625,
+          "method": "StandardStep",
+          "tailwater": 209.8502197265625,
+          "energy": 212.4369659423828,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": null,
+          "native": 212.42694091796875
+        },
+        {
+          "q": 7595.89794921875,
+          "method": "StandardStep",
+          "tailwater": 210.09024047851562,
+          "energy": 212.77590942382812,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": null,
+          "native": 212.76829528808594
+        },
+        {
+          "q": 8228.888671875,
+          "method": "StandardStep",
+          "tailwater": 210.32333374023438,
+          "energy": 213.1019744873047,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": null,
+          "native": 213.09153747558594
+        },
+        {
+          "q": 8861.880859375,
+          "method": "StandardStep",
+          "tailwater": 210.552001953125,
+          "energy": 213.42259216308594,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": null,
+          "native": 213.41659545898438
+        },
+        {
+          "q": 9494.8720703125,
+          "method": "StandardStep",
+          "tailwater": 210.76919555664062,
+          "energy": 213.73081970214844,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": null,
+          "native": 213.72605895996094
+        },
+        {
+          "q": 10127.8642578125,
+          "method": "StandardStep",
+          "tailwater": 210.98577880859375,
+          "energy": 214.0299835205078,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": null,
+          "native": 214.026611328125
+        },
+        {
+          "q": 10760.8544921875,
+          "method": "StandardStep",
+          "tailwater": 211.20065307617188,
+          "energy": 214.3153533935547,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": null,
+          "native": 214.31114196777344
+        },
+        {
+          "q": 11393.8466796875,
+          "method": "StandardStep",
+          "tailwater": 211.41305541992188,
+          "energy": 214.59332275390625,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": null,
+          "native": 214.58726501464844
+        },
+        {
+          "q": 12026.837890625,
+          "method": "StandardStep",
+          "tailwater": 211.623046875,
+          "energy": 214.86541748046875,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": null,
+          "native": 214.8588409423828
+        },
+        {
+          "q": 12659.830078125,
+          "method": "StandardStep",
+          "tailwater": 211.82672119140625,
+          "energy": 215.13031005859375,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": null,
+          "native": 215.11715698242188
+        },
+        {
+          "q": 13292.8203125,
+          "method": "StandardStep",
+          "tailwater": 212.02206420898438,
+          "energy": 215.37852478027344,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": null,
+          "native": 215.36868286132812
+        },
+        {
+          "q": 13925.8125,
+          "method": "StandardStep",
+          "tailwater": 212.21823120117188,
+          "energy": 215.6195526123047,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": null,
+          "native": 215.61314392089844
+        },
+        {
+          "q": 13945.1923828125,
+          "method": "StandardStep",
+          "tailwater": 212.21981811523438,
+          "energy": 215.62789916992188,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": null,
+          "native": 215.6252899169922
+        },
+        {
+          "q": 13964.572265625,
+          "method": "StandardStep",
+          "tailwater": 212.22555541992188,
+          "energy": 215.63526916503906,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": null,
+          "native": 215.63739013671875
+        },
+        {
+          "q": 13983.951171875,
+          "method": "StandardStep",
+          "tailwater": 212.23495483398438,
+          "energy": 215.64178466796875,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": null,
+          "native": 215.64100646972656
+        },
+        {
+          "q": 14003.3310546875,
+          "method": "StandardStep",
+          "tailwater": 212.23696899414062,
+          "energy": 215.6500244140625,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": null,
+          "native": 215.6505889892578
+        },
+        {
+          "q": 14022.7109375,
+          "method": "StandardStep",
+          "tailwater": 212.24282836914062,
+          "energy": 215.65736389160156,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": null,
+          "native": 215.65855407714844
+        }
+      ],
+      "rust_seconds": 0.0044671,
+      "submerged_curves": "not generated"
+    }
+  }
+}

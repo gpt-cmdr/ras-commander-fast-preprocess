@@ -1,0 +1,209 @@
+{
+  "geometry": "UPGU3.g01.delivered631.hdf",
+  "threads": 8,
+  "total_seconds": 12.4484573,
+  "areas": [
+    {
+      "area": "UPGU3_2DArea",
+      "terrain": "Terrain\\Terrain.hdf",
+      "sources": [
+        "Terrain.UPGU_WA3_DEM_1m_NAD83_2011"
+      ],
+      "geometry_read_seconds": 0.4918605,
+      "terrain_open_seconds": 0.0713685,
+      "terrain_io": {
+        "options": {
+          "cache_bytes": 1073741824,
+          "rows": "Lazy",
+          "decoder": "Fast",
+          "tiff_io": {
+            "Buffered": 262144
+          },
+          "hdf_chunk_cache_bytes": 268435456
+        },
+        "open_seconds_phases": 0.0691311,
+        "open_profile": [
+          {
+            "name": "hdf_open",
+            "seconds": 0.0061748,
+            "read_ops": 88,
+            "read_bytes": 45564
+          },
+          {
+            "name": "Terrain.UPGU_WA3_DEM_1m_NAD83_2011/tiff_open",
+            "seconds": 0.0530573,
+            "read_ops": 191,
+            "read_bytes": 2055024
+          },
+          {
+            "name": "Terrain.UPGU_WA3_DEM_1m_NAD83_2011/0/min_max",
+            "seconds": 0.0028596,
+            "read_ops": 25,
+            "read_bytes": 116041,
+            "decoded_bytes": 307188
+          },
+          {
+            "name": "Terrain.UPGU_WA3_DEM_1m_NAD83_2011/1/min_max",
+            "seconds": 0.0019138,
+            "read_ops": 17,
+            "read_bytes": 36364,
+            "decoded_bytes": 77760
+          },
+          {
+            "name": "Terrain.UPGU_WA3_DEM_1m_NAD83_2011/2/min_max",
+            "seconds": 0.001364,
+            "read_ops": 17,
+            "read_bytes": 11602,
+            "decoded_bytes": 19680
+          },
+          {
+            "name": "Terrain.UPGU_WA3_DEM_1m_NAD83_2011/3/min_max",
+            "seconds": 0.0012003,
+            "read_ops": 17,
+            "read_bytes": 4376,
+            "decoded_bytes": 5040
+          },
+          {
+            "name": "Terrain.UPGU_WA3_DEM_1m_NAD83_2011/4/min_max",
+            "seconds": 0.001351,
+            "read_ops": 17,
+            "read_bytes": 2306,
+            "decoded_bytes": 1320
+          },
+          {
+            "name": "Terrain.UPGU_WA3_DEM_1m_NAD83_2011/5/min_max",
+            "seconds": 0.0006954,
+            "read_ops": 17,
+            "read_bytes": 1652,
+            "decoded_bytes": 360
+          },
+          {
+            "name": "Terrain.UPGU_WA3_DEM_1m_NAD83_2011/6/min_max",
+            "seconds": 0.000072,
+            "read_ops": 17,
+            "read_bytes": 1455,
+            "decoded_bytes": 108
+          },
+          {
+            "name": "Terrain.UPGU_WA3_DEM_1m_NAD83_2011/7/min_max",
+            "seconds": 0.0000612,
+            "read_ops": 17,
+            "read_bytes": 1393,
+            "decoded_bytes": 48
+          },
+          {
+            "name": "Terrain.UPGU_WA3_DEM_1m_NAD83_2011/8/min_max",
+            "seconds": 0.0003817,
+            "read_ops": 17,
+            "read_bytes": 1356,
+            "decoded_bytes": 12
+          }
+        ],
+        "cache": {
+          "hits": 432580,
+          "misses": 13993,
+          "joined": 8,
+          "evictions": 10737,
+          "failed_loads": 0,
+          "resident_bytes": 1073607392,
+          "resident_blocks": 3256,
+          "peak_bytes": 1073937124,
+          "budget_bytes": 1073741824,
+          "load_seconds": 39.431216,
+          "hit_rate": 0.968648
+        },
+        "sources": [
+          {
+            "name": "Terrain.UPGU_WA3_DEM_1m_NAD83_2011",
+            "fast_tiles": 14001,
+            "terrio_tiles": 0,
+            "decode_seconds": 26.3931459,
+            "row_reads": 14001,
+            "row_seconds": 13.0187317,
+            "fast_disabled_levels": []
+          }
+        ]
+      },
+      "cell_loop_seconds": [
+        11.0938685
+      ],
+      "run": {
+        "cells": 295111,
+        "real_cells": 292677,
+        "threads": 8,
+        "seconds": 11.0938685,
+        "stitch_tin_cells": 0,
+        "stitch_tin_cell_ids": [],
+        "pyramid_level_cells": 23,
+        "no_data_cells": 0,
+        "stitch_tin_masked_nodata_cells": 0,
+        "stitch_tin_masked_nodata_cell_ids": [],
+        "cache": {
+          "hits": 432580,
+          "misses": 13993,
+          "joined": 8,
+          "evictions": 10737,
+          "failed_loads": 0,
+          "resident_bytes": 1073607392,
+          "resident_blocks": 3256,
+          "peak_bytes": 1073937124,
+          "budget_bytes": 1073741824,
+          "load_seconds": 39.431216,
+          "hit_rate": 0.968648
+        }
+      },
+      "parity": {
+        "area": "UPGU3_2DArea",
+        "cells": 295111,
+        "excluded_stitch_tin_cells": 0,
+        "volume_all": {
+          "cells": 295111,
+          "row_count_mismatch": 520,
+          "bitwise_cells": 294422,
+          "bitwise_rate": 0.9976652852655441,
+          "values_compared": 24111620,
+          "values_bitwise": 24104067,
+          "max_ulp": 39964081,
+          "first_mismatch": 4510,
+          "first_row_count_mismatch": 4510
+        },
+        "volume": {
+          "cells": 295111,
+          "row_count_mismatch": 520,
+          "bitwise_cells": 294422,
+          "bitwise_rate": 0.9976652852655441,
+          "values_compared": 24111620,
+          "values_bitwise": 24104067,
+          "max_ulp": 39964081,
+          "first_mismatch": 4510,
+          "first_row_count_mismatch": 4510
+        },
+        "surface_area": {
+          "compared": 295111,
+          "bitwise": 295111,
+          "bitwise_rate": 1.0,
+          "max_ulp": 0,
+          "within_1_ulp": 0,
+          "first_mismatch": null
+        },
+        "minimum_elevation_all": {
+          "compared": 295111,
+          "bitwise": 295096,
+          "bitwise_rate": 0.9999491716676098,
+          "max_ulp": 17126,
+          "within_1_ulp": 0,
+          "first_mismatch": 79765
+        },
+        "minimum_elevation": {
+          "compared": 295111,
+          "bitwise": 295096,
+          "bitwise_rate": 0.9999491716676098,
+          "max_ulp": 17126,
+          "within_1_ulp": 0,
+          "first_mismatch": 79765
+        },
+        "facepoints_elevation": null
+      }
+    }
+  ]
+}

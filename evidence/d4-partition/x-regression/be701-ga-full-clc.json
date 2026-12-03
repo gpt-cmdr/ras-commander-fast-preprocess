@@ -1,0 +1,429 @@
+{
+ "case": "be701-ga-full-clc",
+ "input": "a local work folder",
+ "old_bin": "a local work folder",
+ "old_sha256": "84d26d684583e5afe8f6451029ecc4a1650c1e0379fdfa642875c48d22bf76d4",
+ "new_bin": "a local work folder",
+ "new_sha256": "8cf0941503f8b007f340ca0241ce66eb509ad5f961146bc889c5e813fe6a5495",
+ "groups": {
+  "native": {
+   "old": {
+    "args": [
+     "all",
+     "a local work folder",
+     "--threads",
+     "8",
+     "--sort",
+     "introsort",
+     "--out",
+     "a local work folder",
+     "--mode",
+     "native"
+    ],
+    "rc": 0,
+    "wall_s": 1.5,
+    "files": {
+     "BaldEagleCr.Faces_Profile_Info.bin": "dee8869e3fbe3f3bf2c4fbe80321d02818d19c9a32f2f2bee1a1d5288fbe2b36",
+     "BaldEagleCr.Faces_Profile_Values.bin": "63d4344eda52b30aa81f53770d69f0a89d27e94f627a49e929145f8d2cf0790e",
+     "BaldEagleCr.Cells_Center_Manning_s_n.bin": "e7b8db6fc3db3e2899c770cb4bd20f38c47a655c70c7df23d53e32d6ee5e3c1c",
+     "BaldEagleCr.Infiltration_Wetting_Front_Suction.bin": "9f0d973038e9128eaf60751792f846e69e1b9b9e0de886aba1f31a8f5ce090e1",
+     "BaldEagleCr.Infiltration_Saturated_Hydraulic_Conductivity.bin": "c415bdf01f33916988d90c30fa4943ac6f49927ff7bb544739243a8937ae6b05",
+     "BaldEagleCr.Infiltration_Initial_Soil_Water_Content.bin": "4491c3a8e546e2ee47b6a923c6cd9d873c0482a32eb7a0c905a809f222bc60b0",
+     "BaldEagleCr.Infiltration_Saturated_Soil_Water_Content.bin": "9a5f033cfebc0345a6b6f00937a884f4396e4e01031d3e2d164a9fb50d74a445",
+     "BaldEagleCr.Infiltration_Residual_Soil_Water_Content.bin": "6e345c855c33ff3846daee0aba9ae4558904b932c896017d0ca011a9ddce316c",
+     "BaldEagleCr.Infiltration_Pore_Size_Distribution_Index.bin": "a225d9625a115ac4f0cb769f649bd136e7e0feada17cb04f44a431ff64b34f93",
+     "BaldEagleCr.Infiltration_Cell_Center_Classifications.bin": "e4f671ca3693287c5fe4cc3c6316e8a2835f7e7a4743bc63d562aca7232387e7",
+     "BaldEagleCr.Infiltration_Face_Center_Classifications.bin": "3ad1736505b1c571b8ccbaa3d416aa779b58c63846fecd376b45aa275193abd5",
+     "BaldEagleCr.Percent_Impervious_Percent_Impervious.bin": "5df89f371b630fda7f11ae5908193b692ffba15588738c13be3ec039d6bdac63",
+     "BaldEagleCr.Percent_Impervious_Cell_Center_Classifications.bin": "f20640253b163eb231024ba98e60fede6d1f5e5fbf6d7185474c69928062312f",
+     "BaldEagleCr.Percent_Impervious_Face_Center_Classifications.bin": "f736878ee15d9b02f1db63fe425ad329b20cf95060cf81ced65edde79f7b3ef7",
+     "BaldEagleCr.Faces_Area_Elevation_Info.bin": "07a543438caf11c00277d8b03c92cc8b9be549612f7c10bd42880af76de2d6aa",
+     "BaldEagleCr.Faces_Area_Elevation_Values.bin": "4ec828513fac215c9ebcdfbc088d7d60501b9c57126876ba16cee55f4f363982",
+     "BaldEagleCr.Faces_Minimum_Elevation.bin": "1fc2a6ad5867f6ae65adf131470f301d9a5ed4bacc27a1b7e289b844e0f53e9f",
+     "BaldEagleCr.Faces_Low_Elevation_Centroid.bin": "dbfb49f3789249924366da55f5780256ea38dfce4f11c640a1e058c121adee08",
+     "BaldEagleCr.Cells_Volume_Elevation_Info.bin": "8132be38ea72ba9ee61bf5cb658b2d23300b01cf0fadd6ec1787afd889b0027e",
+     "BaldEagleCr.Cells_Volume_Elevation_Values.bin": "08a41537172bb3d9831acfcc21f9921b0895a6766911095a11f21a809b7c8bf8",
+     "BaldEagleCr.Cells_Surface_Area.bin": "b9e8a3f267da39fc8cb99d2eaf66e367141173d4ab76c596a9aa8b9950d71596",
+     "BaldEagleCr.Cells_Minimum_Elevation.bin": "d702802044a1afab2047b57fff24f9811fa699c802272a294b5d06c8d8a3cc38",
+     "BaldEagleCr.FacePoints_Elevation.bin": "efbcb77a584a46d08af583cc31995f46a2e2f6228c60ca584a0766142cd2e0bf"
+    },
+    "corrections": [],
+    "notices": [],
+    "vs_native": {
+     "datasets": 23,
+     "bitwise": 23,
+     "differs": []
+    }
+   },
+   "new": {
+    "args": [
+     "all",
+     "a local work folder",
+     "--threads",
+     "8",
+     "--sort",
+     "introsort",
+     "--out",
+     "a local work folder"
+    ],
+    "rc": 0,
+    "wall_s": 1.2,
+    "files": {
+     "BaldEagleCr.Faces_Profile_Info.bin": "dee8869e3fbe3f3bf2c4fbe80321d02818d19c9a32f2f2bee1a1d5288fbe2b36",
+     "BaldEagleCr.Faces_Profile_Values.bin": "63d4344eda52b30aa81f53770d69f0a89d27e94f627a49e929145f8d2cf0790e",
+     "BaldEagleCr.Cells_Center_Manning_s_n.bin": "e7b8db6fc3db3e2899c770cb4bd20f38c47a655c70c7df23d53e32d6ee5e3c1c",
+     "BaldEagleCr.Infiltration_Wetting_Front_Suction.bin": "9f0d973038e9128eaf60751792f846e69e1b9b9e0de886aba1f31a8f5ce090e1",
+     "BaldEagleCr.Infiltration_Saturated_Hydraulic_Conductivity.bin": "c415bdf01f33916988d90c30fa4943ac6f49927ff7bb544739243a8937ae6b05",
+     "BaldEagleCr.Infiltration_Initial_Soil_Water_Content.bin": "4491c3a8e546e2ee47b6a923c6cd9d873c0482a32eb7a0c905a809f222bc60b0",
+     "BaldEagleCr.Infiltration_Saturated_Soil_Water_Content.bin": "9a5f033cfebc0345a6b6f00937a884f4396e4e01031d3e2d164a9fb50d74a445",
+     "BaldEagleCr.Infiltration_Residual_Soil_Water_Content.bin": "6e345c855c33ff3846daee0aba9ae4558904b932c896017d0ca011a9ddce316c",
+     "BaldEagleCr.Infiltration_Pore_Size_Distribution_Index.bin": "a225d9625a115ac4f0cb769f649bd136e7e0feada17cb04f44a431ff64b34f93",
+     "BaldEagleCr.Infiltration_Cell_Center_Classifications.bin": "e4f671ca3693287c5fe4cc3c6316e8a2835f7e7a4743bc63d562aca7232387e7",
+     "BaldEagleCr.Infiltration_Face_Center_Classifications.bin": "3ad1736505b1c571b8ccbaa3d416aa779b58c63846fecd376b45aa275193abd5",
+     "BaldEagleCr.Percent_Impervious_Percent_Impervious.bin": "5df89f371b630fda7f11ae5908193b692ffba15588738c13be3ec039d6bdac63",
+     "BaldEagleCr.Percent_Impervious_Cell_Center_Classifications.bin": "f20640253b163eb231024ba98e60fede6d1f5e5fbf6d7185474c69928062312f",
+     "BaldEagleCr.Percent_Impervious_Face_Center_Classifications.bin": "f736878ee15d9b02f1db63fe425ad329b20cf95060cf81ced65edde79f7b3ef7",
+     "BaldEagleCr.Faces_Area_Elevation_Info.bin": "07a543438caf11c00277d8b03c92cc8b9be549612f7c10bd42880af76de2d6aa",
+     "BaldEagleCr.Faces_Area_Elevation_Values.bin": "4ec828513fac215c9ebcdfbc088d7d60501b9c57126876ba16cee55f4f363982",
+     "BaldEagleCr.Faces_Minimum_Elevation.bin": "1fc2a6ad5867f6ae65adf131470f301d9a5ed4bacc27a1b7e289b844e0f53e9f",
+     "BaldEagleCr.Faces_Low_Elevation_Centroid.bin": "dbfb49f3789249924366da55f5780256ea38dfce4f11c640a1e058c121adee08",
+     "BaldEagleCr.Cells_Volume_Elevation_Info.bin": "8132be38ea72ba9ee61bf5cb658b2d23300b01cf0fadd6ec1787afd889b0027e",
+     "BaldEagleCr.Cells_Volume_Elevation_Values.bin": "08a41537172bb3d9831acfcc21f9921b0895a6766911095a11f21a809b7c8bf8",
+     "BaldEagleCr.Cells_Surface_Area.bin": "b9e8a3f267da39fc8cb99d2eaf66e367141173d4ab76c596a9aa8b9950d71596",
+     "BaldEagleCr.Cells_Minimum_Elevation.bin": "d702802044a1afab2047b57fff24f9811fa699c802272a294b5d06c8d8a3cc38",
+     "BaldEagleCr.FacePoints_Elevation.bin": "efbcb77a584a46d08af583cc31995f46a2e2f6228c60ca584a0766142cd2e0bf"
+    },
+    "corrections": [],
+    "notices": [
+     "hecras-composite-mask-worker-dependent"
+    ],
+    "vs_native": {
+     "datasets": 23,
+     "bitwise": 23,
+     "differs": []
+    }
+   },
+   "identical_to_old": {
+    "new": true
+   }
+  },
+  "corrected": {
+   "old": {
+    "args": [
+     "all",
+     "a local work folder",
+     "--threads",
+     "8",
+     "--sort",
+     "introsort",
+     "--out",
+     "a local work folder",
+     "--mode",
+     "corrected"
+    ],
+    "rc": 0,
+    "wall_s": 1.2,
+    "files": {
+     "BaldEagleCr.Faces_Profile_Info.bin": "dee8869e3fbe3f3bf2c4fbe80321d02818d19c9a32f2f2bee1a1d5288fbe2b36",
+     "BaldEagleCr.Faces_Profile_Values.bin": "63d4344eda52b30aa81f53770d69f0a89d27e94f627a49e929145f8d2cf0790e",
+     "BaldEagleCr.Cells_Center_Manning_s_n.bin": "50689e8b5c64f6da9288f540332970f5050f62662de5df6a06a1ca64e66bcae8",
+     "BaldEagleCr.Infiltration_Wetting_Front_Suction.bin": "176150238dbabfb46640119f8eb9f3d3bfbef2705075058c32ec99a29818a42b",
+     "BaldEagleCr.Infiltration_Saturated_Hydraulic_Conductivity.bin": "6b5375256731da41b0630d000976e1dfdc91051dbb09065d0d539c424e60234e",
+     "BaldEagleCr.Infiltration_Initial_Soil_Water_Content.bin": "ca54cf41f6d7a0c0fb60a3eb0dbf6de57e4ab39469942089c34bf4efe25884bb",
+     "BaldEagleCr.Infiltration_Saturated_Soil_Water_Content.bin": "4f0421c4150703863539458924532fe1a8df95d02b96a50752eab9a892a12cd3",
+     "BaldEagleCr.Infiltration_Residual_Soil_Water_Content.bin": "8a5455e4d7ff6bc92dfe045ee101508ffea4db05384f0f6a35c0d293cd68417f",
+     "BaldEagleCr.Infiltration_Pore_Size_Distribution_Index.bin": "d22925d10608f9414c5ed090e9a7abd1aeb95e36d075d1b6db19725c61f12f50",
+     "BaldEagleCr.Infiltration_Cell_Center_Classifications.bin": "960a5331e1343200cb8ef0360d067b6b7cc30e081fd0a2445ce292c1795ea600",
+     "BaldEagleCr.Infiltration_Face_Center_Classifications.bin": "3ad1736505b1c571b8ccbaa3d416aa779b58c63846fecd376b45aa275193abd5",
+     "BaldEagleCr.Percent_Impervious_Percent_Impervious.bin": "10406f48e045ef24c0738dd344c50bd6863562b1f2e52b5ab59e95dd16739e24",
+     "BaldEagleCr.Percent_Impervious_Cell_Center_Classifications.bin": "86960d670aadfafb041942e706e2915c404ab049502895a2d30031077e820e28",
+     "BaldEagleCr.Percent_Impervious_Face_Center_Classifications.bin": "f736878ee15d9b02f1db63fe425ad329b20cf95060cf81ced65edde79f7b3ef7",
+     "BaldEagleCr.Faces_Area_Elevation_Info.bin": "07a543438caf11c00277d8b03c92cc8b9be549612f7c10bd42880af76de2d6aa",
+     "BaldEagleCr.Faces_Area_Elevation_Values.bin": "4ec828513fac215c9ebcdfbc088d7d60501b9c57126876ba16cee55f4f363982",
+     "BaldEagleCr.Faces_Minimum_Elevation.bin": "1fc2a6ad5867f6ae65adf131470f301d9a5ed4bacc27a1b7e289b844e0f53e9f",
+     "BaldEagleCr.Faces_Low_Elevation_Centroid.bin": "dbfb49f3789249924366da55f5780256ea38dfce4f11c640a1e058c121adee08",
+     "BaldEagleCr.Cells_Volume_Elevation_Info.bin": "8132be38ea72ba9ee61bf5cb658b2d23300b01cf0fadd6ec1787afd889b0027e",
+     "BaldEagleCr.Cells_Volume_Elevation_Values.bin": "08a41537172bb3d9831acfcc21f9921b0895a6766911095a11f21a809b7c8bf8",
+     "BaldEagleCr.Cells_Surface_Area.bin": "b9e8a3f267da39fc8cb99d2eaf66e367141173d4ab76c596a9aa8b9950d71596",
+     "BaldEagleCr.Cells_Minimum_Elevation.bin": "d702802044a1afab2047b57fff24f9811fa699c802272a294b5d06c8d8a3cc38",
+     "BaldEagleCr.FacePoints_Elevation.bin": "efbcb77a584a46d08af583cc31995f46a2e2f6228c60ca584a0766142cd2e0bf"
+    },
+    "corrections": [],
+    "notices": [],
+    "vs_native": {
+     "datasets": 23,
+     "bitwise": 13,
+     "differs": [
+      "BaldEagleCr/Cells Center Manning's n",
+      "BaldEagleCr/Infiltration/Cell Center Classifications",
+      "BaldEagleCr/Infiltration/Initial Soil Water Content",
+      "BaldEagleCr/Infiltration/Pore Size Distribution Index",
+      "BaldEagleCr/Infiltration/Residual Soil Water Content",
+      "BaldEagleCr/Infiltration/Saturated Hydraulic Conductivity",
+      "BaldEagleCr/Infiltration/Saturated Soil Water Content",
+      "BaldEagleCr/Infiltration/Wetting Front Suction",
+      "BaldEagleCr/Percent Impervious/Cell Center Classifications",
+      "BaldEagleCr/Percent Impervious/Percent Impervious"
+     ]
+    }
+   },
+   "new": {
+    "args": [
+     "all",
+     "a local work folder",
+     "--threads",
+     "8",
+     "--sort",
+     "introsort",
+     "--out",
+     "a local work folder",
+     "--correct-composite-mask",
+     "--correct-face-mann-overrides",
+     "--units",
+     "root"
+    ],
+    "rc": 0,
+    "wall_s": 2.4,
+    "files": {
+     "BaldEagleCr.Faces_Profile_Info.bin": "dee8869e3fbe3f3bf2c4fbe80321d02818d19c9a32f2f2bee1a1d5288fbe2b36",
+     "BaldEagleCr.Faces_Profile_Values.bin": "63d4344eda52b30aa81f53770d69f0a89d27e94f627a49e929145f8d2cf0790e",
+     "BaldEagleCr.Cells_Center_Manning_s_n.bin": "50689e8b5c64f6da9288f540332970f5050f62662de5df6a06a1ca64e66bcae8",
+     "BaldEagleCr.Infiltration_Wetting_Front_Suction.bin": "176150238dbabfb46640119f8eb9f3d3bfbef2705075058c32ec99a29818a42b",
+     "BaldEagleCr.Infiltration_Saturated_Hydraulic_Conductivity.bin": "6b5375256731da41b0630d000976e1dfdc91051dbb09065d0d539c424e60234e",
+     "BaldEagleCr.Infiltration_Initial_Soil_Water_Content.bin": "ca54cf41f6d7a0c0fb60a3eb0dbf6de57e4ab39469942089c34bf4efe25884bb",
+     "BaldEagleCr.Infiltration_Saturated_Soil_Water_Content.bin": "4f0421c4150703863539458924532fe1a8df95d02b96a50752eab9a892a12cd3",
+     "BaldEagleCr.Infiltration_Residual_Soil_Water_Content.bin": "8a5455e4d7ff6bc92dfe045ee101508ffea4db05384f0f6a35c0d293cd68417f",
+     "BaldEagleCr.Infiltration_Pore_Size_Distribution_Index.bin": "d22925d10608f9414c5ed090e9a7abd1aeb95e36d075d1b6db19725c61f12f50",
+     "BaldEagleCr.Infiltration_Cell_Center_Classifications.bin": "960a5331e1343200cb8ef0360d067b6b7cc30e081fd0a2445ce292c1795ea600",
+     "BaldEagleCr.Infiltration_Face_Center_Classifications.bin": "3ad1736505b1c571b8ccbaa3d416aa779b58c63846fecd376b45aa275193abd5",
+     "BaldEagleCr.Percent_Impervious_Percent_Impervious.bin": "10406f48e045ef24c0738dd344c50bd6863562b1f2e52b5ab59e95dd16739e24",
+     "BaldEagleCr.Percent_Impervious_Cell_Center_Classifications.bin": "86960d670aadfafb041942e706e2915c404ab049502895a2d30031077e820e28",
+     "BaldEagleCr.Percent_Impervious_Face_Center_Classifications.bin": "f736878ee15d9b02f1db63fe425ad329b20cf95060cf81ced65edde79f7b3ef7",
+     "BaldEagleCr.Faces_Area_Elevation_Info.bin": "07a543438caf11c00277d8b03c92cc8b9be549612f7c10bd42880af76de2d6aa",
+     "BaldEagleCr.Faces_Area_Elevation_Values.bin": "4ec828513fac215c9ebcdfbc088d7d60501b9c57126876ba16cee55f4f363982",
+     "BaldEagleCr.Faces_Minimum_Elevation.bin": "1fc2a6ad5867f6ae65adf131470f301d9a5ed4bacc27a1b7e289b844e0f53e9f",
+     "BaldEagleCr.Faces_Low_Elevation_Centroid.bin": "dbfb49f3789249924366da55f5780256ea38dfce4f11c640a1e058c121adee08",
+     "BaldEagleCr.Cells_Volume_Elevation_Info.bin": "8132be38ea72ba9ee61bf5cb658b2d23300b01cf0fadd6ec1787afd889b0027e",
+     "BaldEagleCr.Cells_Volume_Elevation_Values.bin": "08a41537172bb3d9831acfcc21f9921b0895a6766911095a11f21a809b7c8bf8",
+     "BaldEagleCr.Cells_Surface_Area.bin": "b9e8a3f267da39fc8cb99d2eaf66e367141173d4ab76c596a9aa8b9950d71596",
+     "BaldEagleCr.Cells_Minimum_Elevation.bin": "d702802044a1afab2047b57fff24f9811fa699c802272a294b5d06c8d8a3cc38",
+     "BaldEagleCr.FacePoints_Elevation.bin": "efbcb77a584a46d08af583cc31995f46a2e2f6228c60ca584a0766142cd2e0bf"
+    },
+    "corrections": [
+     {
+      "id": "hecras-composite-mask-stale",
+      "name": "Composite LC cell mask",
+      "areas": [
+       "BaldEagleCr"
+      ]
+     }
+    ],
+    "notices": [],
+    "vs_native": {
+     "datasets": 23,
+     "bitwise": 13,
+     "differs": [
+      "BaldEagleCr/Cells Center Manning's n",
+      "BaldEagleCr/Infiltration/Cell Center Classifications",
+      "BaldEagleCr/Infiltration/Initial Soil Water Content",
+      "BaldEagleCr/Infiltration/Pore Size Distribution Index",
+      "BaldEagleCr/Infiltration/Residual Soil Water Content",
+      "BaldEagleCr/Infiltration/Saturated Hydraulic Conductivity",
+      "BaldEagleCr/Infiltration/Saturated Soil Water Content",
+      "BaldEagleCr/Infiltration/Wetting Front Suction",
+      "BaldEagleCr/Percent Impervious/Cell Center Classifications",
+      "BaldEagleCr/Percent Impervious/Percent Impervious"
+     ]
+    }
+   },
+   "new-alias": {
+    "args": [
+     "all",
+     "a local work folder",
+     "--threads",
+     "8",
+     "--sort",
+     "introsort",
+     "--out",
+     "a local work folder",
+     "--mode",
+     "corrected"
+    ],
+    "rc": 0,
+    "wall_s": 2.4,
+    "files": {
+     "BaldEagleCr.Faces_Profile_Info.bin": "dee8869e3fbe3f3bf2c4fbe80321d02818d19c9a32f2f2bee1a1d5288fbe2b36",
+     "BaldEagleCr.Faces_Profile_Values.bin": "63d4344eda52b30aa81f53770d69f0a89d27e94f627a49e929145f8d2cf0790e",
+     "BaldEagleCr.Cells_Center_Manning_s_n.bin": "50689e8b5c64f6da9288f540332970f5050f62662de5df6a06a1ca64e66bcae8",
+     "BaldEagleCr.Infiltration_Wetting_Front_Suction.bin": "176150238dbabfb46640119f8eb9f3d3bfbef2705075058c32ec99a29818a42b",
+     "BaldEagleCr.Infiltration_Saturated_Hydraulic_Conductivity.bin": "6b5375256731da41b0630d000976e1dfdc91051dbb09065d0d539c424e60234e",
+     "BaldEagleCr.Infiltration_Initial_Soil_Water_Content.bin": "ca54cf41f6d7a0c0fb60a3eb0dbf6de57e4ab39469942089c34bf4efe25884bb",
+     "BaldEagleCr.Infiltration_Saturated_Soil_Water_Content.bin": "4f0421c4150703863539458924532fe1a8df95d02b96a50752eab9a892a12cd3",
+     "BaldEagleCr.Infiltration_Residual_Soil_Water_Content.bin": "8a5455e4d7ff6bc92dfe045ee101508ffea4db05384f0f6a35c0d293cd68417f",
+     "BaldEagleCr.Infiltration_Pore_Size_Distribution_Index.bin": "d22925d10608f9414c5ed090e9a7abd1aeb95e36d075d1b6db19725c61f12f50",
+     "BaldEagleCr.Infiltration_Cell_Center_Classifications.bin": "960a5331e1343200cb8ef0360d067b6b7cc30e081fd0a2445ce292c1795ea600",
+     "BaldEagleCr.Infiltration_Face_Center_Classifications.bin": "3ad1736505b1c571b8ccbaa3d416aa779b58c63846fecd376b45aa275193abd5",
+     "BaldEagleCr.Percent_Impervious_Percent_Impervious.bin": "10406f48e045ef24c0738dd344c50bd6863562b1f2e52b5ab59e95dd16739e24",
+     "BaldEagleCr.Percent_Impervious_Cell_Center_Classifications.bin": "86960d670aadfafb041942e706e2915c404ab049502895a2d30031077e820e28",
+     "BaldEagleCr.Percent_Impervious_Face_Center_Classifications.bin": "f736878ee15d9b02f1db63fe425ad329b20cf95060cf81ced65edde79f7b3ef7",
+     "BaldEagleCr.Faces_Area_Elevation_Info.bin": "07a543438caf11c00277d8b03c92cc8b9be549612f7c10bd42880af76de2d6aa",
+     "BaldEagleCr.Faces_Area_Elevation_Values.bin": "4ec828513fac215c9ebcdfbc088d7d60501b9c57126876ba16cee55f4f363982",
+     "BaldEagleCr.Faces_Minimum_Elevation.bin": "1fc2a6ad5867f6ae65adf131470f301d9a5ed4bacc27a1b7e289b844e0f53e9f",
+     "BaldEagleCr.Faces_Low_Elevation_Centroid.bin": "dbfb49f3789249924366da55f5780256ea38dfce4f11c640a1e058c121adee08",
+     "BaldEagleCr.Cells_Volume_Elevation_Info.bin": "8132be38ea72ba9ee61bf5cb658b2d23300b01cf0fadd6ec1787afd889b0027e",
+     "BaldEagleCr.Cells_Volume_Elevation_Values.bin": "08a41537172bb3d9831acfcc21f9921b0895a6766911095a11f21a809b7c8bf8",
+     "BaldEagleCr.Cells_Surface_Area.bin": "b9e8a3f267da39fc8cb99d2eaf66e367141173d4ab76c596a9aa8b9950d71596",
+     "BaldEagleCr.Cells_Minimum_Elevation.bin": "d702802044a1afab2047b57fff24f9811fa699c802272a294b5d06c8d8a3cc38",
+     "BaldEagleCr.FacePoints_Elevation.bin": "efbcb77a584a46d08af583cc31995f46a2e2f6228c60ca584a0766142cd2e0bf"
+    },
+    "corrections": [
+     {
+      "id": "hecras-composite-mask-stale",
+      "name": "Composite LC cell mask",
+      "areas": [
+       "BaldEagleCr"
+      ]
+     }
+    ],
+    "notices": [],
+    "vs_native": {
+     "datasets": 23,
+     "bitwise": 13,
+     "differs": [
+      "BaldEagleCr/Cells Center Manning's n",
+      "BaldEagleCr/Infiltration/Cell Center Classifications",
+      "BaldEagleCr/Infiltration/Initial Soil Water Content",
+      "BaldEagleCr/Infiltration/Pore Size Distribution Index",
+      "BaldEagleCr/Infiltration/Residual Soil Water Content",
+      "BaldEagleCr/Infiltration/Saturated Hydraulic Conductivity",
+      "BaldEagleCr/Infiltration/Saturated Soil Water Content",
+      "BaldEagleCr/Infiltration/Wetting Front Suction",
+      "BaldEagleCr/Percent Impervious/Cell Center Classifications",
+      "BaldEagleCr/Percent Impervious/Percent Impervious"
+     ]
+    }
+   },
+   "identical_to_old": {
+    "new": true,
+    "new-alias": true
+   }
+  },
+  "single": {
+   "new-d4": {
+    "args": [
+     "all",
+     "a local work folder",
+     "--threads",
+     "8",
+     "--sort",
+     "introsort",
+     "--out",
+     "a local work folder",
+     "--correct-composite-mask"
+    ],
+    "rc": 0,
+    "wall_s": 1.9,
+    "files": {
+     "BaldEagleCr.Faces_Profile_Info.bin": "dee8869e3fbe3f3bf2c4fbe80321d02818d19c9a32f2f2bee1a1d5288fbe2b36",
+     "BaldEagleCr.Faces_Profile_Values.bin": "63d4344eda52b30aa81f53770d69f0a89d27e94f627a49e929145f8d2cf0790e",
+     "BaldEagleCr.Cells_Center_Manning_s_n.bin": "50689e8b5c64f6da9288f540332970f5050f62662de5df6a06a1ca64e66bcae8",
+     "BaldEagleCr.Infiltration_Wetting_Front_Suction.bin": "176150238dbabfb46640119f8eb9f3d3bfbef2705075058c32ec99a29818a42b",
+     "BaldEagleCr.Infiltration_Saturated_Hydraulic_Conductivity.bin": "6b5375256731da41b0630d000976e1dfdc91051dbb09065d0d539c424e60234e",
+     "BaldEagleCr.Infiltration_Initial_Soil_Water_Content.bin": "ca54cf41f6d7a0c0fb60a3eb0dbf6de57e4ab39469942089c34bf4efe25884bb",
+     "BaldEagleCr.Infiltration_Saturated_Soil_Water_Content.bin": "4f0421c4150703863539458924532fe1a8df95d02b96a50752eab9a892a12cd3",
+     "BaldEagleCr.Infiltration_Residual_Soil_Water_Content.bin": "8a5455e4d7ff6bc92dfe045ee101508ffea4db05384f0f6a35c0d293cd68417f",
+     "BaldEagleCr.Infiltration_Pore_Size_Distribution_Index.bin": "d22925d10608f9414c5ed090e9a7abd1aeb95e36d075d1b6db19725c61f12f50",
+     "BaldEagleCr.Infiltration_Cell_Center_Classifications.bin": "960a5331e1343200cb8ef0360d067b6b7cc30e081fd0a2445ce292c1795ea600",
+     "BaldEagleCr.Infiltration_Face_Center_Classifications.bin": "3ad1736505b1c571b8ccbaa3d416aa779b58c63846fecd376b45aa275193abd5",
+     "BaldEagleCr.Percent_Impervious_Percent_Impervious.bin": "10406f48e045ef24c0738dd344c50bd6863562b1f2e52b5ab59e95dd16739e24",
+     "BaldEagleCr.Percent_Impervious_Cell_Center_Classifications.bin": "86960d670aadfafb041942e706e2915c404ab049502895a2d30031077e820e28",
+     "BaldEagleCr.Percent_Impervious_Face_Center_Classifications.bin": "f736878ee15d9b02f1db63fe425ad329b20cf95060cf81ced65edde79f7b3ef7",
+     "BaldEagleCr.Faces_Area_Elevation_Info.bin": "07a543438caf11c00277d8b03c92cc8b9be549612f7c10bd42880af76de2d6aa",
+     "BaldEagleCr.Faces_Area_Elevation_Values.bin": "4ec828513fac215c9ebcdfbc088d7d60501b9c57126876ba16cee55f4f363982",
+     "BaldEagleCr.Faces_Minimum_Elevation.bin": "1fc2a6ad5867f6ae65adf131470f301d9a5ed4bacc27a1b7e289b844e0f53e9f",
+     "BaldEagleCr.Faces_Low_Elevation_Centroid.bin": "dbfb49f3789249924366da55f5780256ea38dfce4f11c640a1e058c121adee08",
+     "BaldEagleCr.Cells_Volume_Elevation_Info.bin": "8132be38ea72ba9ee61bf5cb658b2d23300b01cf0fadd6ec1787afd889b0027e",
+     "BaldEagleCr.Cells_Volume_Elevation_Values.bin": "08a41537172bb3d9831acfcc21f9921b0895a6766911095a11f21a809b7c8bf8",
+     "BaldEagleCr.Cells_Surface_Area.bin": "b9e8a3f267da39fc8cb99d2eaf66e367141173d4ab76c596a9aa8b9950d71596",
+     "BaldEagleCr.Cells_Minimum_Elevation.bin": "d702802044a1afab2047b57fff24f9811fa699c802272a294b5d06c8d8a3cc38",
+     "BaldEagleCr.FacePoints_Elevation.bin": "efbcb77a584a46d08af583cc31995f46a2e2f6228c60ca584a0766142cd2e0bf"
+    },
+    "corrections": [
+     {
+      "id": "hecras-composite-mask-stale",
+      "name": "Composite LC cell mask",
+      "areas": [
+       "BaldEagleCr"
+      ]
+     }
+    ],
+    "notices": [],
+    "vs_native": {
+     "datasets": 23,
+     "bitwise": 13,
+     "differs": [
+      "BaldEagleCr/Cells Center Manning's n",
+      "BaldEagleCr/Infiltration/Cell Center Classifications",
+      "BaldEagleCr/Infiltration/Initial Soil Water Content",
+      "BaldEagleCr/Infiltration/Pore Size Distribution Index",
+      "BaldEagleCr/Infiltration/Residual Soil Water Content",
+      "BaldEagleCr/Infiltration/Saturated Hydraulic Conductivity",
+      "BaldEagleCr/Infiltration/Saturated Soil Water Content",
+      "BaldEagleCr/Infiltration/Wetting Front Suction",
+      "BaldEagleCr/Percent Impervious/Cell Center Classifications",
+      "BaldEagleCr/Percent Impervious/Percent Impervious"
+     ]
+    }
+   },
+   "new-d5": {
+    "args": [
+     "all",
+     "a local work folder",
+     "--threads",
+     "8",
+     "--sort",
+     "introsort",
+     "--out",
+     "a local work folder",
+     "--correct-face-mann-overrides"
+    ],
+    "rc": 0,
+    "wall_s": 2.1,
+    "files": {
+     "BaldEagleCr.Faces_Profile_Info.bin": "dee8869e3fbe3f3bf2c4fbe80321d02818d19c9a32f2f2bee1a1d5288fbe2b36",
+     "BaldEagleCr.Faces_Profile_Values.bin": "63d4344eda52b30aa81f53770d69f0a89d27e94f627a49e929145f8d2cf0790e",
+     "BaldEagleCr.Cells_Center_Manning_s_n.bin": "e7b8db6fc3db3e2899c770cb4bd20f38c47a655c70c7df23d53e32d6ee5e3c1c",
+     "BaldEagleCr.Infiltration_Wetting_Front_Suction.bin": "9f0d973038e9128eaf60751792f846e69e1b9b9e0de886aba1f31a8f5ce090e1",
+     "BaldEagleCr.Infiltration_Saturated_Hydraulic_Conductivity.bin": "c415bdf01f33916988d90c30fa4943ac6f49927ff7bb544739243a8937ae6b05",
+     "BaldEagleCr.Infiltration_Initial_Soil_Water_Content.bin": "4491c3a8e546e2ee47b6a923c6cd9d873c0482a32eb7a0c905a809f222bc60b0",
+     "BaldEagleCr.Infiltration_Saturated_Soil_Water_Content.bin": "9a5f033cfebc0345a6b6f00937a884f4396e4e01031d3e2d164a9fb50d74a445",
+     "BaldEagleCr.Infiltration_Residual_Soil_Water_Content.bin": "6e345c855c33ff3846daee0aba9ae4558904b932c896017d0ca011a9ddce316c",
+     "BaldEagleCr.Infiltration_Pore_Size_Distribution_Index.bin": "a225d9625a115ac4f0cb769f649bd136e7e0feada17cb04f44a431ff64b34f93",
+     "BaldEagleCr.Infiltration_Cell_Center_Classifications.bin": "e4f671ca3693287c5fe4cc3c6316e8a2835f7e7a4743bc63d562aca7232387e7",
+     "BaldEagleCr.Infiltration_Face_Center_Classifications.bin": "3ad1736505b1c571b8ccbaa3d416aa779b58c63846fecd376b45aa275193abd5",
+     "BaldEagleCr.Percent_Impervious_Percent_Impervious.bin": "5df89f371b630fda7f11ae5908193b692ffba15588738c13be3ec039d6bdac63",
+     "BaldEagleCr.Percent_Impervious_Cell_Center_Classifications.bin": "f20640253b163eb231024ba98e60fede6d1f5e5fbf6d7185474c69928062312f",
+     "BaldEagleCr.Percent_Impervious_Face_Center_Classifications.bin": "f736878ee15d9b02f1db63fe425ad329b20cf95060cf81ced65edde79f7b3ef7",
+     "BaldEagleCr.Faces_Area_Elevation_Info.bin": "07a543438caf11c00277d8b03c92cc8b9be549612f7c10bd42880af76de2d6aa",
+     "BaldEagleCr.Faces_Area_Elevation_Values.bin": "4ec828513fac215c9ebcdfbc088d7d60501b9c57126876ba16cee55f4f363982",
+     "BaldEagleCr.Faces_Minimum_Elevation.bin": "1fc2a6ad5867f6ae65adf131470f301d9a5ed4bacc27a1b7e289b844e0f53e9f",
+     "BaldEagleCr.Faces_Low_Elevation_Centroid.bin": "dbfb49f3789249924366da55f5780256ea38dfce4f11c640a1e058c121adee08",
+     "BaldEagleCr.Cells_Volume_Elevation_Info.bin": "8132be38ea72ba9ee61bf5cb658b2d23300b01cf0fadd6ec1787afd889b0027e",
+     "BaldEagleCr.Cells_Volume_Elevation_Values.bin": "08a41537172bb3d9831acfcc21f9921b0895a6766911095a11f21a809b7c8bf8",
+     "BaldEagleCr.Cells_Surface_Area.bin": "b9e8a3f267da39fc8cb99d2eaf66e367141173d4ab76c596a9aa8b9950d71596",
+     "BaldEagleCr.Cells_Minimum_Elevation.bin": "d702802044a1afab2047b57fff24f9811fa699c802272a294b5d06c8d8a3cc38",
+     "BaldEagleCr.FacePoints_Elevation.bin": "efbcb77a584a46d08af583cc31995f46a2e2f6228c60ca584a0766142cd2e0bf"
+    },
+    "corrections": [],
+    "notices": [
+     "hecras-composite-mask-worker-dependent"
+    ],
+    "vs_native": {
+     "datasets": 23,
+     "bitwise": 23,
+     "differs": []
+    }
+   }
+  }
+ }
+}

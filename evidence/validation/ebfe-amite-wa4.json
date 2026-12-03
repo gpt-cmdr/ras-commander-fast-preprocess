@@ -1,0 +1,211 @@
+{
+  "case": "ebfe-amite-wa4",
+  "source": "T:\\FEMA eBFE\\Organized\\Amite_08070202\\RAS Model\\WA4",
+  "geometry": "WA4.g01",
+  "prep_done": {
+    "case": "ebfe-amite-wa4",
+    "step": "prep",
+    "source": "T:\\FEMA eBFE\\Organized\\Amite_08070202\\RAS Model\\WA4",
+    "features_note": "",
+    "copy": {
+      "mode": "targeted",
+      "root": "T:\\FEMA eBFE\\Organized\\Amite_08070202\\RAS Model\\WA4",
+      "proj_rel": ".",
+      "files": 40,
+      "copied_bytes": 2148686896,
+      "seconds": 10.3,
+      "missing": [],
+      "layers": {
+        "a network share eBFE\\Organized\\Amite_08070202\\RAS Model\\WA4\\Land Cover\\LandCover.tif": "geometry reference .\\Land Cover\\LandCover.tif",
+        "a network share eBFE\\Organized\\Amite_08070202\\RAS Model\\WA4\\Land Cover\\LandCover.hdf": "same-stem HDF of LandCover.tif (legacy raster reference)",
+        "a network share eBFE\\Organized\\Amite_08070202\\RAS Model\\WA4\\Terrain\\Terrain.hdf": "geometry reference .\\Terrain\\Terrain.hdf",
+        "a network share eBFE\\Organized\\Amite_08070202\\RAS Model\\WA4\\Terrain\\Terrain.vrt": "sibling of Terrain.hdf",
+        "a network share eBFE\\Organized\\Amite_08070202\\RAS Model\\WA4\\Terrain\\Terrain.DEM_10ft.tif": "terrain source Terrain.DEM_10ft of Terrain.hdf"
+      },
+      "delivered_hdf": "a local work folder",
+      "delivered_sha256": "2f11c08641c154275cd8724204ebba426c0ae48174e9bf1d43f94b9707f0a729"
+    },
+    "delivered_inventory": {
+      "file_version": "HEC-RAS 5.0.3 September 2016",
+      "units": "US Customary",
+      "terrain_ref": ".\\Terrain\\Terrain.hdf",
+      "land_cover_ref": ".\\Land Cover\\LandCover.tif",
+      "infiltration_ref": null,
+      "total_cells": 280490,
+      "total_faces": 579313,
+      "terrain": {
+        "sources": [
+          [
+            "Terrain.DEM_10ft",
+            1857.26
+          ]
+        ],
+        "stitch_tin": true,
+        "root_modifications": [],
+        "terrain_link": "HardLink"
+      },
+      "areas": {
+        "WA4": {
+          "cells_total": 280490,
+          "cells_active": 276945,
+          "faces": 579313,
+          "face_points": 302369,
+          "profile_points_mean": null,
+          "profile_points_max": null,
+          "long_faces_gt_1000": null,
+          "face_length_max": 497.285,
+          "classification_groups": [],
+          "flags": {
+            "Composite LC": null,
+            "Multiple Face Mann n": null,
+            "Face Profile Tolerance": 0.009999999776482582,
+            "Manning's n": 0.05999999865889549
+          }
+        }
+      }
+    },
+    "text_features": {
+      "breaklines": 281,
+      "refinement_regions": 0,
+      "lcmann_region_tables": 0,
+      "lcmann_table_rows_header": [
+        "1"
+      ],
+      "connections": 8,
+      "storage_areas_2d": 1,
+      "program_version": "5.03"
+    },
+    "plan": "08",
+    "plans_sharing_geometry": [
+      "08",
+      "09",
+      "11",
+      "13"
+    ],
+    "geometry_preprocessor": {
+      "success": false,
+      "seconds": 1867.9,
+      "error": "GEOMETRY_PROCESS_COMPLETION_UNVERIFIED: preprocessing child 31968 exit status -1; preprocessing child 66288 exit status -1",
+      "error_count": 0,
+      "warning_count": 0,
+      "first_error_line": null,
+      "return_code": 4294967295,
+      "timed_out": false,
+      "output_changed": false,
+      "executable_sha256": null,
+      "elapsed_seconds": 1867.9054999351501,
+      "stdout_tail": ""
+    },
+    "converted": true,
+    "pristine_sha256": "28b8f02416ffaf0b4b70dd99a04bfbe3eaac5fdc58046bf40b853fddd4cbec70",
+    "pristine_inventory": {
+      "file_version": "HEC-RAS 7.0.1 June 2026",
+      "units": "US Customary",
+      "terrain_ref": ".\\Terrain\\Terrain.hdf",
+      "land_cover_ref": ".\\Land Cover\\LandCover.tif",
+      "infiltration_ref": null,
+      "total_cells": 280623,
+      "total_faces": 579210,
+      "terrain": {
+        "sources": [],
+        "stitch_tin": null,
+        "probe_error": "FileNotFoundError(2, \"Unable to synchronously open file (unable to open file: name = 'a local work folder', errno = 2, error message = 'No such file or directory', flags = 0, o_flags = 0)\")"
+      },
+      "areas": {
+        "WA4": {
+          "cells_total": 280623,
+          "cells_active": null,
+          "faces": 579210,
+          "face_points": 302266,
+          "profile_points_mean": null,
+          "profile_points_max": null,
+          "long_faces_gt_1000": null,
+          "face_length_max": 528.538,
+          "classification_groups": [],
+          "flags": {
+            "Composite LC": null,
+            "Multiple Face Mann n": null,
+            "Face Profile Tolerance": null,
+            "Manning's n": null
+          }
+        }
+      }
+    },
+    "finished": "2026-11-26 09:02:19"
+  },
+  "oracle_error": {
+    "case": "ebfe-amite-wa4",
+    "step": "oracle",
+    "error": "RuntimeError('Native property-table computation returned without required 2D hydraulic arrays: Geometry/2D Flow Areas/WA4/Cells Volume Elevation Info, Geometry/2D Flow Areas/WA4/Cells Volume Elevation Values, Geometry/2D Flow Areas/WA4/Faces Area Elevation Info|Faces Area Elevation Values (empty)')",
+    "traceback": "Traceback (most recent call last):\n  File \"a local work folder\", line 611, in run_case\n    rec = STEPS[s](c)\n  File \"a local work folder\", line 434, in step_oracle\n    RasMap.recompute_property_tables(p[\"prj\"], p[\"g_text\"], hecras_version=VERSION)\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"a local work folder\", line 21, in wrapper\n    result = func(*args, **kwargs)\n  File \"a local work folder\", line 1674, in recompute_property_tables\n    return _lch.recompute_property_tables(\n           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        ras_project_path,\n        ^^^^^^^^^^^^^^^^^\n    ...<3 lines>...\n        audit_mannings=audit_mannings,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"a local work folder\", line 2317, in recompute_property_tables\n    native_recompute(\n    ~~~~~~~~~~~~~~~~^\n        rasmap_path=project_paths.rasmap_path,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n        geometry_hdf_path=geom_hdf_path,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n        hecras_version=hecras_version,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"a local work folder\", line 1594, in recompute_property_tables\n    _validate_property_tables_postcondition(geometry_hdf_path)\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^\n  File \"a local work folder\", line 219, in _validate_property_tables_postcondition\n    raise RuntimeError(\n    ...<3 lines>...\n    )\nRuntimeError: Native property-table computation returned without required 2D hydraulic arrays: Geometry/2D Flow Areas/WA4/Cells Volume Elevation Info, Geometry/2D Flow Areas/WA4/Cells Volume Elevation Values, Geometry/2D Flow Areas/WA4/Faces Area Elevation Info|Faces Area Elevation Values (empty)\n",
+    "at": "2026-11-26 09:02:26"
+  },
+  "rust_done": {
+    "case": "ebfe-amite-wa4",
+    "step": "rust",
+    "binary": "a local work folder",
+    "binary_sha256": "9bb7acfad3371b96970d040388ee77a9244ac945b763d7a8b9f6fca2e354f6e7",
+    "variants": {
+      "pc/introsort": {
+        "args": [
+          "all",
+          "a local work folder",
+          "--compare",
+          "--report",
+          "a local work folder",
+          "--threads",
+          "8",
+          "--sort",
+          "introsort",
+          "--mode",
+          "native",
+          "--out",
+          "a local work folder"
+        ],
+        "producer": "pc",
+        "primary": true,
+        "rc": 1,
+        "wall_s": 0.55,
+        "stderr_tail": "ras-preprocess: WA4: no Terrain Filename\n"
+      }
+    },
+    "producers": {
+      "pc": "a local work folder"
+    },
+    "finished": "2026-11-26 09:02:26"
+  },
+  "rust_j_done": {
+    "case": "ebfe-amite-wa4",
+    "step": "rust",
+    "binary": "a local work folder",
+    "binary_sha256": "859b0bdc7b5602a2badaa382e058bf3bf37a85f0ad3a19c8fb92eb17bfdd4f5e",
+    "variants": {
+      "pc/introsort": {
+        "args": [
+          "all",
+          "a local work folder",
+          "--compare",
+          "--report",
+          "a local work folder",
+          "--threads",
+          "8",
+          "--sort",
+          "introsort",
+          "--mode",
+          "native",
+          "--out",
+          "a local work folder"
+        ],
+        "producer": "pc",
+        "primary": true,
+        "rc": 1,
+        "wall_s": 0.56,
+        "stderr_tail": "ras-preprocess: WA4: no Terrain Filename\n"
+      }
+    },
+    "producers": {
+      "pc": "a local work folder"
+    },
+    "finished": "2026-11-26 09:02:28"
+  }
+}

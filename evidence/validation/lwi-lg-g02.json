@@ -1,0 +1,12 @@
+{
+  "case": "lwi-lg-g02",
+  "source": "L:\\USB_Archive\\Region 6\\LG_Design_Storm_20250628\\HUC8_08070300\\LG_RAS",
+  "geometry": "LG_08070300.g02",
+  "prep_error": {
+    "case": "lwi-lg-g02",
+    "step": "prep",
+    "error": "RuntimeError('D: free space 87 GB < 100 GB; stopping')",
+    "traceback": "Traceback (most recent call last):\n  File \"a local work folder\", line 611, in run_case\n    rec = STEPS[s](c)\n  File \"a local work folder\", line 302, in step_prep\n    raise RuntimeError(f\"D: free space {disk_free_gb():.0f} GB < 100 GB; stopping\")\nRuntimeError: D: free space 87 GB < 100 GB; stopping\n",
+    "at": "2026-11-26 09:19:27"
+  }
+}

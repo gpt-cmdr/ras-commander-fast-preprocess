@@ -1,0 +1,469 @@
+{
+  "areas": {
+    "2DArea": {
+      "cells_with_volume_curves": 2702,
+      "datasets": {
+        "Cells Center Coordinate": {
+          "attributes": {
+            "Can Plot": "False",
+            "Column": [
+              "X",
+              "Y"
+            ],
+            "Row": "Cell"
+          },
+          "dtype": "float64",
+          "hdf5_type_hex": "030011203f000800000000004000340b0034ff030000",
+          "sha256": "6b47161545dba4f48f1bb2790eb308d18e6b5449922ef3eeb2715cef323408e1",
+          "shape": [
+            3073,
+            2
+          ]
+        },
+        "Cells Center Manning's n": {
+          "attributes": {
+            "Can Plot": "False",
+            "Column": [
+              "Index"
+            ],
+            "Row": "Cell"
+          },
+          "dtype": "float32",
+          "hdf5_type_hex": "030011201f000400000000002000170800177f000000",
+          "sha256": "e75e4cf7cf624ee1b2b9d94ac9980a6301767798e9967b4c63eff0098332cf87",
+          "shape": [
+            3073
+          ]
+        },
+        "Cells Face and Orientation Info": {
+          "attributes": {
+            "Can Plot": "False",
+            "Column": [
+              "Starting Index",
+              "Count"
+            ],
+            "Row": "Cell"
+          },
+          "dtype": "int32",
+          "hdf5_type_hex": "0300100800000400000000002000",
+          "sha256": "c4eda60875084abf4fb3ab66904a9e77b32a369b568ae02ce13128398ab3660a",
+          "shape": [
+            3073,
+            2
+          ]
+        },
+        "Cells Face and Orientation Values": {
+          "attributes": {
+            "Can Plot": "False",
+            "Column": [
+              "Face Index",
+              "Orientation"
+            ],
+            "Row": "row"
+          },
+          "dtype": "int32",
+          "hdf5_type_hex": "0300100800000400000000002000",
+          "sha256": "a8b77337390c95c99882645d0164e3713da2055ba2a97de6d7cb7edde2f16db1",
+          "shape": [
+            11198,
+            2
+          ]
+        },
+        "Cells FacePoint Indexes": {
+          "attributes": {
+            "Can Plot": "False",
+            "Column": [
+              "Face Point Indexes"
+            ],
+            "Row": "Cell"
+          },
+          "dtype": "int32",
+          "hdf5_type_hex": "0300100800000400000000002000",
+          "sha256": "54f41fae4a0b9f969fa5bd2852d510bf5ea1ecee07564b046d1d475c09fd10c9",
+          "shape": [
+            3073,
+            5
+          ]
+        },
+        "Cells Minimum Elevation": {
+          "attributes": {
+            "Can Plot": "False",
+            "Column": [
+              "Minimum Elevation"
+            ],
+            "Row": "Cell"
+          },
+          "dtype": "float32",
+          "hdf5_type_hex": "030011201f000400000000002000170800177f000000",
+          "sha256": "15274917943b5422f3eec6f0374de00a0135fa95f655303fa42f272c53f689db",
+          "shape": [
+            3073
+          ]
+        },
+        "Cells Surface Area": {
+          "attributes": {
+            "Can Plot": "False",
+            "Column": [
+              "Surface Area"
+            ],
+            "Row": "Cell"
+          },
+          "dtype": "float32",
+          "hdf5_type_hex": "030011201f000400000000002000170800177f000000",
+          "sha256": "a7fc71900e0e2bccc86fb76699bde7170d3c54092a812511eb6a9081dafdf5db",
+          "shape": [
+            3073
+          ]
+        },
+        "Cells Volume Elevation Info": {
+          "attributes": {
+            "Can Plot": "True",
+            "Column": [
+              "Starting Index",
+              "Count"
+            ],
+            "Row": "Cell"
+          },
+          "dtype": "int32",
+          "hdf5_type_hex": "0300100800000400000000002000",
+          "sha256": "c28eae8a90458bdcdccd4fdd152b269c72007abce01d898bc5da54c85598e349",
+          "shape": [
+            3073,
+            2
+          ]
+        },
+        "Cells Volume Elevation Values": {
+          "attributes": {
+            "Can Plot": "True",
+            "Column": [
+              "Elevation",
+              "Volume"
+            ],
+            "Row": "row",
+            "Units": [
+              "ft",
+              "ft^3"
+            ]
+          },
+          "dtype": "float32",
+          "hdf5_type_hex": "030011201f000400000000002000170800177f000000",
+          "sha256": "7d08156f0eca8f3cc34f9f5fa1dc4ca1aaeedb52a654a5e56008defa48b28f49",
+          "shape": [
+            3033,
+            2
+          ]
+        },
+        "FacePoints Cell Index Values": {
+          "attributes": {
+            "Can Plot": "False",
+            "Column": [
+              "Cell Index"
+            ],
+            "Row": "row"
+          },
+          "dtype": "int32",
+          "hdf5_type_hex": "0300100800000400000000002000",
+          "sha256": "0f31baa26e960d484a6d58eaec17cb78402fb7084b931d63943e565284cf3ebc",
+          "shape": [
+            11569
+          ]
+        },
+        "FacePoints Cell Info": {
+          "attributes": {
+            "Can Plot": "False",
+            "Column": [
+              "Starting Index",
+              "Count"
+            ],
+            "Row": "Face Point"
+          },
+          "dtype": "int32",
+          "hdf5_type_hex": "0300100800000400000000002000",
+          "sha256": "42ced48c00db30a230aa1c7e02869e6102c0cefddf6206dd5bb173de6d50bd7a",
+          "shape": [
+            2898,
+            2
+          ]
+        },
+        "FacePoints Coordinate": {
+          "attributes": {
+            "Can Plot": "False",
+            "Column": [
+              "X",
+              "Y"
+            ],
+            "Row": "Face Point"
+          },
+          "dtype": "float64",
+          "hdf5_type_hex": "030011203f000800000000004000340b0034ff030000",
+          "sha256": "d642909439984e8ae8a778fcaf56050961f92c414a1e73f1854e70e9fba23010",
+          "shape": [
+            2898,
+            2
+          ]
+        },
+        "FacePoints Face and Orientation Info": {
+          "attributes": {
+            "Can Plot": "False",
+            "Column": [
+              "Start Index",
+              "Count"
+            ],
+            "Row": "Face Point"
+          },
+          "dtype": "int32",
+          "hdf5_type_hex": "0300100800000400000000002000",
+          "sha256": "dd9d5b45e7862585578351f66b9e4dbe9ff5b7627ceddb6048dcd3be7492211f",
+          "shape": [
+            2898,
+            2
+          ]
+        },
+        "FacePoints Face and Orientation Values": {
+          "attributes": {
+            "Can Plot": "False",
+            "Column": [
+              "Face Index",
+              "Orientation: '1' means face points toward this facepoint, '-1' means face points away from this facepoint"
+            ],
+            "Row": "row"
+          },
+          "dtype": "int32",
+          "hdf5_type_hex": "0300100800000400000000002000",
+          "sha256": "e2b9f4de7fc170cd52a31f3ede548b85b4bc8165d89b0f7380f41f37a3bd3d44",
+          "shape": [
+            11198,
+            2
+          ]
+        },
+        "FacePoints Is Perimeter": {
+          "attributes": {
+            "Can Plot": "False",
+            "Column": [
+              "Is On Perimeter"
+            ],
+            "Row": "Face Point"
+          },
+          "dtype": "int32",
+          "hdf5_type_hex": "0300100800000400000000002000",
+          "sha256": "5adc9d6dff9ad6822882913436ac814a3a6c55a4f7a37897aeae16dacbbe891c",
+          "shape": [
+            2898
+          ]
+        },
+        "Faces Area Elevation Info": {
+          "attributes": {
+            "Can Plot": "True",
+            "Column": [
+              "Starting Index",
+              "Count"
+            ],
+            "Row": "Face"
+          },
+          "dtype": "int32",
+          "hdf5_type_hex": "0300100800000400000000002000",
+          "sha256": "e8dbf988600324f6d830d7dd70035b2b1e9d757f442e9c045979485122e409d1",
+          "shape": [
+            5599,
+            2
+          ]
+        },
+        "Faces Area Elevation Values": {
+          "attributes": {
+            "Can Plot": "True",
+            "Column": [
+              "Z",
+              "Area",
+              "Wetted Perimeter",
+              "Manning's n"
+            ],
+            "Row": "row",
+            "Units": [
+              "ft",
+              "ft^2",
+              "ft",
+              "s/m^(1/3)"
+            ]
+          },
+          "dtype": "float32",
+          "hdf5_type_hex": "030011201f000400000000002000170800177f000000",
+          "sha256": "613e3e42303baf6a38bb7058c4519918cd55e1268031c19cda07017d5b3bea31",
+          "shape": [
+            12838,
+            4
+          ]
+        },
+        "Faces Cell Indexes": {
+          "attributes": {
+            "Can Plot": "False",
+            "Column": [
+              "Cell 0",
+              "Cell 1"
+            ],
+            "Row": "Face"
+          },
+          "dtype": "int32",
+          "hdf5_type_hex": "0300100800000400000000002000",
+          "sha256": "4ae11dd46f1cacd254e3829a590d6488de9c5128daca97d758ef4e9282b660f2",
+          "shape": [
+            5599,
+            2
+          ]
+        },
+        "Faces FacePoint Indexes": {
+          "attributes": {
+            "Can Plot": "False",
+            "Column": [
+              "Face Point A",
+              "Face Point B"
+            ],
+            "Row": "Face"
+          },
+          "dtype": "int32",
+          "hdf5_type_hex": "0300100800000400000000002000",
+          "sha256": "48d7093c74e6d220ba8cd18687930d536828c78d54f4fe2bc6d52d5440b49d6d",
+          "shape": [
+            5599,
+            2
+          ]
+        },
+        "Faces Low Elevation Centroid": {
+          "attributes": {
+            "Can Plot": "False",
+            "Column": [
+              "Centroid station for bottom 5% of the face area"
+            ],
+            "Row": "Face"
+          },
+          "dtype": "float32",
+          "hdf5_type_hex": "030011201f000400000000002000170800177f000000",
+          "sha256": "a719be7d007e807f49b268aa5a12930d099bddac09a56b028cb9096694b236b6",
+          "shape": [
+            5599
+          ]
+        },
+        "Faces Minimum Elevation": {
+          "attributes": {
+            "Can Plot": "False",
+            "Column": [
+              "Minimum Elevation"
+            ],
+            "Row": "Face"
+          },
+          "dtype": "float32",
+          "hdf5_type_hex": "030011201f000400000000002000170800177f000000",
+          "sha256": "84ae5a68877a0d6eb2401d66a24d4836eaea7dbe982f8ea94c1a43b8eb50729f",
+          "shape": [
+            5599
+          ]
+        },
+        "Faces NormalUnitVector and Length": {
+          "attributes": {
+            "Can Plot": "False",
+            "Column": [
+              "X Component",
+              "Y Component",
+              "Face Length"
+            ],
+            "Row": "Face"
+          },
+          "dtype": "float32",
+          "hdf5_type_hex": "030011201f000400000000002000170800177f000000",
+          "sha256": "7c0d93d74543d26b77a29cfa9b0ac0baf6bf343db8dbdb6bb65346a9c71f223e",
+          "shape": [
+            5599,
+            3
+          ]
+        },
+        "Faces Perimeter Info": {
+          "attributes": {
+            "Can Plot": "False",
+            "Column": [
+              "Start Index",
+              "Count"
+            ],
+            "Row": "Face"
+          },
+          "dtype": "int32",
+          "hdf5_type_hex": "0300100800000400000000002000",
+          "sha256": "cbffce5525fe64f0805046d38b8b6a1376f0df9a5be1df541d7a0b4ea2f13e86",
+          "shape": [
+            5599,
+            2
+          ]
+        },
+        "Faces Perimeter Values": {
+          "attributes": {
+            "Can Plot": "False",
+            "Column": [
+              "X",
+              "Y"
+            ],
+            "Row": "row"
+          },
+          "dtype": "float64",
+          "hdf5_type_hex": "030011203f000800000000004000340b0034ff030000",
+          "sha256": "82d132b3a15623c675ab81054c1b95195e5486c1f8615fbdc546855319863241",
+          "shape": [
+            4,
+            2
+          ]
+        },
+        "Perimeter": {
+          "attributes": {
+            "Can Plot": "False",
+            "Column": [
+              "X",
+              "Y"
+            ],
+            "Row": "Points"
+          },
+          "dtype": "float64",
+          "hdf5_type_hex": "030011203f000800000000004000340b0034ff030000",
+          "sha256": "d94f33d3eb733689479477d5d2cb280b80c1ead97481080d72eabdc48dcd2204",
+          "shape": [
+            9,
+            2
+          ]
+        },
+        "Sediment Bed Material/Cell Center Classifications": {
+          "attributes": {},
+          "dtype": "int32",
+          "hdf5_type_hex": "0300100800000400000000002000",
+          "sha256": "191b2cab6b20b5b481bb61e8de826ecd3eceb43f56ee5906d31058b7ec7d34b4",
+          "shape": [
+            2702
+          ]
+        },
+        "Sediment Bed Material/Face Center Classifications": {
+          "attributes": {},
+          "dtype": "int32",
+          "hdf5_type_hex": "0300100800000400000000002000",
+          "sha256": "7f1c5b884d346796e25ec592e9a32e5020a1d8ebf09c05575fe877d884c1b1bf",
+          "shape": [
+            5599
+          ]
+        }
+      },
+      "faces": 5599,
+      "total_cells": 3073
+    }
+  },
+  "dependencies": {
+    "Land Classification/Sediment Bed Material.hdf": "b998c5a0c9067f01db5a1d86cfcefa92cd81c8fe3063ce6e32291cb0e73d770c",
+    "LandCover.hdf": "d246baf33d7b051d06a2c8907c220ed128a939cbc018b957265eefaab018ca60",
+    "LandCover.tif": "bca128ab937b4b7481005a5d3a3a8c6b374c823150d05d2240b9e7db8b71c462",
+    "Terrain_With_Walls_0p01m.1D_Flume_With_Walls.tif": "674e01468e267bd2c6ed10a1f5e399e7489ee838129f3ca633793a1aacae1f08",
+    "Terrain_With_Walls_0p01m.hdf": "9e2b126c10038bc4541ca2a9b1e3392a7099a0a919fb14ce1eeb31bdc757ad34",
+    "Weise.prj": "94da44a4fc39c4f43ea54b4fb1ac850e731b985a469b64a932ce8c34213d769b",
+    "Weise.rasmap": "bd3367f108c991c1e541cb112a5eb6fa2576fb8920f1b384afede3dd78c9ff54"
+  },
+  "file": "Weise.g08.hdf",
+  "file_sha256": "71f5ca508f752993a73edf42683ce64c8032753779c5af211113ba109a3fa173",
+  "file_type": "HEC-RAS Results",
+  "file_version": "HEC-RAS 6.6 September 2024",
+  "geometry_text_sha256": "6b44898b114ba2f5af42429f4ffbc2b75731d7754d856d9b7310faade01f1ab1",
+  "projection": "",
+  "schema": 1,
+  "units": "SI Units"
+}

@@ -1,0 +1,1135 @@
+{
+  "hecras_version": "7.0.1",
+  "api": "RasCmdr.compute_plan(dest_folder, force_rerun=True)",
+  "writer": "scripts/hdf_writeback.py",
+  "cases": {
+    "ether-hollow-701": {
+      "baseline": {
+        "case": "ether-hollow-701",
+        "variant": "baseline",
+        "staged": "a local work folder",
+        "run": "a local work folder",
+        "staged_geom_sha256_before": "19d81c0dca31c9ec67055e444d42d407ed5b7baa177753e33657c46201b7a3c1",
+        "wall_s": 102.58,
+        "compute_success": true,
+        "messages": {
+          "property_table_lines": [
+            "DebrisFlowArea: Mesh property tables are current."
+          ],
+          "tables_reported_current": true,
+          "tables_recomputed": false,
+          "key_lines": [
+            "Maximum iteration location\tCell\t WSEL\tERROR\tITERATIONS",
+            "Overall Volume Accounting Error in Acre Feet:          0.008014",
+            "Overall Volume Accounting Error as percentage:           0.05988",
+            "The maximum cell wsel error was     0.35",
+            "Unsteady Flow Computations\t      59",
+            "Complete Process\t    1:06",
+            "Unsteady Flow Computations\t20.1x",
+            "Complete Process\t18.0x"
+          ],
+          "line_count": 64
+        },
+        "plan_hdf": "a local work folder",
+        "run_geom_sha256": "69b00f267488b10d45f9e35387200dd1ab1692acce47373bd4c0e29bfda88014",
+        "volume_accounting": {
+          ".": {
+            "Error": 0.008014008402824402,
+            "Error Percent": 0.059875305742025375,
+            "Precipitation Excess (acre feet)": 9.619702339172363,
+            "Precipitation Excess (inches)": 0.4000000059604645,
+            "Total Boundary Flux of Water In": 13.384496688842773,
+            "Total Boundary Flux of Water Out": 0.0,
+            "Vol Accounting in": "Acre Feet",
+            "Volume Ending": 13.392510414123535,
+            "Volume Starting": 0.0
+          },
+          "Volume Accounting 1D": {
+            "Diversions": -0.0,
+            "Flow DS Out": 0.0,
+            "Flow US In": 0.0,
+            "Groundwater": -0.0,
+            "Hydro Lat": 0.0,
+            "Hydro SA": 0.0,
+            "Precip Excess (acre feet)": 0.0,
+            "Precip Excess (inches)": 0.0,
+            "Reach Final 1D": 0.0,
+            "Reach Start 1D": 0.0,
+            "SA Final": 0.0,
+            "SA Starting": 0.0,
+            "Vol Accounting in": "Acre Feet"
+          },
+          "Volume Accounting 2D": {
+            "Vol Accounting in": "Acre Feet"
+          },
+          "Volume Accounting 2D/DebrisFlowArea": {
+            "Cum Inflow": 13.384496688842773,
+            "Cum Outflow": 0.0,
+            "Error": 0.008014008402824402,
+            "Error Percent": 0.059875305742025375,
+            "Precip Excess (acre feet)": 9.619702339172363,
+            "Precip Excess (inches)": 0.4000000059604645,
+            "Vol Accounting in": "Acre Feet",
+            "Vol Ending": 13.392510414123535,
+            "Vol Starting": 0.0
+          }
+        }
+      },
+      "rust": {
+        "case": "ether-hollow-701",
+        "variant": "rust",
+        "staged": "a local work folder",
+        "run": "a local work folder",
+        "staged_geom_sha256_before": "19d81c0dca31c9ec67055e444d42d407ed5b7baa177753e33657c46201b7a3c1",
+        "bundle": "a local work folder",
+        "writeback": {
+          "geometry_hdf": "a local work folder",
+          "bundle": "a local work folder",
+          "mode": "native",
+          "areas": {
+            "DebrisFlowArea": {
+              "validation": [
+                "stage2 cell n finite positive",
+                "stage3 face tables",
+                "stage4 cell tables",
+                "cross-stage cell minimum <= adjacent face minima",
+                "stage4 face-point elevations"
+              ],
+              "written_equals_existing": {
+                "Cells Center Manning's n": true,
+                "Faces Area Elevation Info": true,
+                "Faces Area Elevation Values": true,
+                "Faces Minimum Elevation": true,
+                "Faces Low Elevation Centroid": true,
+                "Cells Volume Elevation Info": true,
+                "Cells Volume Elevation Values": true,
+                "Cells Surface Area": true,
+                "Cells Minimum Elevation": true,
+                "FacePoints Elevation": true
+              },
+              "attributes_verified": [
+                "Cell Minimum Area Fraction",
+                "Cell Volume Tolerance",
+                "Composite LC",
+                "Face Area Conveyance Ratio",
+                "Face Area Elevation Tolerance",
+                "Face Profile Tolerance",
+                "Laminar Depth",
+                "Manning's n",
+                "Multiple Face Mann n"
+              ]
+            }
+          },
+          "sha256_before": "19d81c0dca31c9ec67055e444d42d407ed5b7baa177753e33657c46201b7a3c1",
+          "backup": "a local work folder",
+          "datasets_tracked": 92,
+          "datasets_written": 10,
+          "datasets_changed": [],
+          "untouched_datasets_changed": [],
+          "sha256_after": "19d81c0dca31c9ec67055e444d42d407ed5b7baa177753e33657c46201b7a3c1",
+          "file_byte_identical": true,
+          "mtime_restored": true
+        },
+        "wall_s": 238.11,
+        "compute_success": true,
+        "messages": {
+          "property_table_lines": [
+            "DebrisFlowArea: Mesh property tables are current."
+          ],
+          "tables_reported_current": true,
+          "tables_recomputed": false,
+          "key_lines": [
+            "Maximum iteration location\tCell\t WSEL\tERROR\tITERATIONS",
+            "Overall Volume Accounting Error in Acre Feet:          0.008014",
+            "Overall Volume Accounting Error as percentage:           0.05988",
+            "The maximum cell wsel error was     0.35",
+            "Unsteady Flow Computations\t    2:31",
+            "Complete Process\t    2:44",
+            "Unsteady Flow Computations\t7.91x",
+            "Complete Process\t7.30x"
+          ],
+          "line_count": 64
+        },
+        "plan_hdf": "a local work folder",
+        "run_geom_sha256": "bd0ac599f7fa821406a83b1502ec182544730f13553d754a30e332da45c33aca",
+        "run_geom_equals_written": {
+          "Cells Center Manning's n": true,
+          "Faces Area Elevation Info": true,
+          "Faces Area Elevation Values": true,
+          "Faces Minimum Elevation": true,
+          "Faces Low Elevation Centroid": true,
+          "Cells Volume Elevation Info": true,
+          "Cells Volume Elevation Values": true,
+          "Cells Surface Area": true,
+          "Cells Minimum Elevation": true,
+          "FacePoints Elevation": true
+        },
+        "plan_hdf_equals_written": {
+          "Cells Center Manning's n": true,
+          "Faces Area Elevation Info": true,
+          "Faces Area Elevation Values": true,
+          "Faces Minimum Elevation": true,
+          "Faces Low Elevation Centroid": true,
+          "Cells Volume Elevation Info": true,
+          "Cells Volume Elevation Values": true,
+          "Cells Surface Area": true,
+          "Cells Minimum Elevation": true,
+          "FacePoints Elevation": true
+        },
+        "volume_accounting": {
+          ".": {
+            "Error": 0.008014008402824402,
+            "Error Percent": 0.059875305742025375,
+            "Precipitation Excess (acre feet)": 9.619702339172363,
+            "Precipitation Excess (inches)": 0.4000000059604645,
+            "Total Boundary Flux of Water In": 13.384496688842773,
+            "Total Boundary Flux of Water Out": 0.0,
+            "Vol Accounting in": "Acre Feet",
+            "Volume Ending": 13.392510414123535,
+            "Volume Starting": 0.0
+          },
+          "Volume Accounting 1D": {
+            "Diversions": -0.0,
+            "Flow DS Out": 0.0,
+            "Flow US In": 0.0,
+            "Groundwater": -0.0,
+            "Hydro Lat": 0.0,
+            "Hydro SA": 0.0,
+            "Precip Excess (acre feet)": 0.0,
+            "Precip Excess (inches)": 0.0,
+            "Reach Final 1D": 0.0,
+            "Reach Start 1D": 0.0,
+            "SA Final": 0.0,
+            "SA Starting": 0.0,
+            "Vol Accounting in": "Acre Feet"
+          },
+          "Volume Accounting 2D": {
+            "Vol Accounting in": "Acre Feet"
+          },
+          "Volume Accounting 2D/DebrisFlowArea": {
+            "Cum Inflow": 13.384496688842773,
+            "Cum Outflow": 0.0,
+            "Error": 0.008014008402824402,
+            "Error Percent": 0.059875305742025375,
+            "Precip Excess (acre feet)": 9.619702339172363,
+            "Precip Excess (inches)": 0.4000000059604645,
+            "Vol Accounting in": "Acre Feet",
+            "Vol Ending": 13.392510414123535,
+            "Vol Starting": 0.0
+          }
+        },
+        "baseline": "baseline",
+        "results_vs_baseline": {
+          "ts_wse": {
+            "shape": [
+              5,
+              10201
+            ],
+            "bitwise_equal": true,
+            "values_differing": 0,
+            "max_abs_diff": 0.0,
+            "mean_abs_diff": 0.0
+          },
+          "ts_depth": {
+            "shape": [
+              5,
+              10201
+            ],
+            "bitwise_equal": true,
+            "values_differing": 0,
+            "max_abs_diff": 0.0,
+            "mean_abs_diff": 0.0
+          },
+          "ts_face_velocity": {
+            "shape": [
+              5,
+              20797
+            ],
+            "bitwise_equal": true,
+            "values_differing": 0,
+            "max_abs_diff": 0.0,
+            "mean_abs_diff": 0.0
+          },
+          "max_wse_ts": {
+            "shape": [
+              10201
+            ],
+            "bitwise_equal": true,
+            "values_differing": 0,
+            "max_abs_diff": 0.0,
+            "mean_abs_diff": 0.0
+          },
+          "max_depth_ts": {
+            "shape": [
+              10201
+            ],
+            "bitwise_equal": true,
+            "values_differing": 0,
+            "max_abs_diff": 0.0,
+            "mean_abs_diff": 0.0
+          },
+          "max_abs_face_velocity_ts": {
+            "shape": [
+              20797
+            ],
+            "bitwise_equal": true,
+            "values_differing": 0,
+            "max_abs_diff": 0.0,
+            "mean_abs_diff": 0.0
+          },
+          "max_wse": {
+            "shape": [
+              10201,
+              2
+            ],
+            "bitwise_equal": true,
+            "values_differing": 0,
+            "max_abs_diff": 0.0,
+            "mean_abs_diff": 0.0
+          },
+          "max_face_velocity": {
+            "shape": [
+              20797,
+              2
+            ],
+            "bitwise_equal": true,
+            "values_differing": 0,
+            "max_abs_diff": 0.0,
+            "mean_abs_diff": 0.0
+          }
+        },
+        "stable_messages_equal_baseline": true
+      },
+      "canary-cells": {
+        "case": "ether-hollow-701",
+        "variant": "canary-cells",
+        "staged": "a local work folder",
+        "run": "a local work folder",
+        "staged_geom_sha256_before": "19d81c0dca31c9ec67055e444d42d407ed5b7baa177753e33657c46201b7a3c1",
+        "canary_volume_factor": 1.05,
+        "bundle": "a local work folder",
+        "writeback": {
+          "geometry_hdf": "a local work folder",
+          "bundle": "a local work folder",
+          "mode": "native+canary-cell-volume-x1.05",
+          "areas": {
+            "DebrisFlowArea": {
+              "validation": [
+                "stage2 cell n finite positive",
+                "stage3 face tables",
+                "stage4 cell tables",
+                "cross-stage cell minimum <= adjacent face minima",
+                "stage4 face-point elevations"
+              ],
+              "written_equals_existing": {
+                "Cells Center Manning's n": true,
+                "Faces Area Elevation Info": true,
+                "Faces Area Elevation Values": true,
+                "Faces Minimum Elevation": true,
+                "Faces Low Elevation Centroid": true,
+                "Cells Volume Elevation Info": true,
+                "Cells Volume Elevation Values": false,
+                "Cells Surface Area": true,
+                "Cells Minimum Elevation": true,
+                "FacePoints Elevation": true
+              },
+              "attributes_verified": [
+                "Cell Minimum Area Fraction",
+                "Cell Volume Tolerance",
+                "Composite LC",
+                "Face Area Conveyance Ratio",
+                "Face Area Elevation Tolerance",
+                "Face Profile Tolerance",
+                "Laminar Depth",
+                "Manning's n",
+                "Multiple Face Mann n"
+              ]
+            }
+          },
+          "sha256_before": "19d81c0dca31c9ec67055e444d42d407ed5b7baa177753e33657c46201b7a3c1",
+          "backup": "a local work folder",
+          "datasets_tracked": 92,
+          "datasets_written": 10,
+          "datasets_changed": [
+            "Geometry/2D Flow Areas/DebrisFlowArea/Cells Volume Elevation Values"
+          ],
+          "untouched_datasets_changed": [],
+          "sha256_after": "73152020d3c30db6d1cebac47b18796d5db5d8519c449e4f1a0767cbdf12fc88",
+          "file_byte_identical": false,
+          "mtime_restored": true
+        },
+        "wall_s": 483.74,
+        "compute_success": true,
+        "messages": {
+          "property_table_lines": [
+            "DebrisFlowArea: Mesh property tables are current."
+          ],
+          "tables_reported_current": true,
+          "tables_recomputed": false,
+          "key_lines": [
+            "Maximum iteration location\tCell\t WSEL\tERROR\tITERATIONS",
+            "Overall Volume Accounting Error in Acre Feet:          0.007663",
+            "Overall Volume Accounting Error as percentage:           0.05725",
+            "The maximum cell wsel error was     0.25",
+            "Unsteady Flow Computations\t    6:19",
+            "Complete Process\t    6:40",
+            "Unsteady Flow Computations\t3.16x",
+            "Complete Process\t2.99x"
+          ],
+          "line_count": 62
+        },
+        "plan_hdf": "a local work folder",
+        "run_geom_sha256": "0b42f949d625a3d8a1bb09ab12adde93415fb831b9b02c4d0431845d9840a70a",
+        "run_geom_equals_written": {
+          "Cells Center Manning's n": true,
+          "Faces Area Elevation Info": true,
+          "Faces Area Elevation Values": true,
+          "Faces Minimum Elevation": true,
+          "Faces Low Elevation Centroid": true,
+          "Cells Volume Elevation Info": true,
+          "Cells Volume Elevation Values": true,
+          "Cells Surface Area": true,
+          "Cells Minimum Elevation": true,
+          "FacePoints Elevation": true
+        },
+        "plan_hdf_equals_written": {
+          "Cells Center Manning's n": true,
+          "Faces Area Elevation Info": true,
+          "Faces Area Elevation Values": true,
+          "Faces Minimum Elevation": true,
+          "Faces Low Elevation Centroid": true,
+          "Cells Volume Elevation Info": true,
+          "Cells Volume Elevation Values": true,
+          "Cells Surface Area": true,
+          "Cells Minimum Elevation": true,
+          "FacePoints Elevation": true
+        },
+        "volume_accounting": {
+          ".": {
+            "Error": 0.007663269527256489,
+            "Error Percent": 0.05725482106208801,
+            "Precipitation Excess (acre feet)": 9.619702339172363,
+            "Precipitation Excess (inches)": 0.4000000059604645,
+            "Total Boundary Flux of Water In": 13.384496688842773,
+            "Total Boundary Flux of Water Out": 0.0,
+            "Vol Accounting in": "Acre Feet",
+            "Volume Ending": 13.392160415649414,
+            "Volume Starting": 0.0
+          },
+          "Volume Accounting 1D": {
+            "Diversions": -0.0,
+            "Flow DS Out": 0.0,
+            "Flow US In": 0.0,
+            "Groundwater": -0.0,
+            "Hydro Lat": 0.0,
+            "Hydro SA": 0.0,
+            "Precip Excess (acre feet)": 0.0,
+            "Precip Excess (inches)": 0.0,
+            "Reach Final 1D": 0.0,
+            "Reach Start 1D": 0.0,
+            "SA Final": 0.0,
+            "SA Starting": 0.0,
+            "Vol Accounting in": "Acre Feet"
+          },
+          "Volume Accounting 2D": {
+            "Vol Accounting in": "Acre Feet"
+          },
+          "Volume Accounting 2D/DebrisFlowArea": {
+            "Cum Inflow": 13.384496688842773,
+            "Cum Outflow": 0.0,
+            "Error": 0.007663269527256489,
+            "Error Percent": 0.05725482106208801,
+            "Precip Excess (acre feet)": 9.619702339172363,
+            "Precip Excess (inches)": 0.4000000059604645,
+            "Vol Accounting in": "Acre Feet",
+            "Vol Ending": 13.392160415649414,
+            "Vol Starting": 0.0
+          }
+        },
+        "baseline": "baseline",
+        "results_vs_baseline": {
+          "ts_wse": {
+            "shape": [
+              5,
+              10201
+            ],
+            "bitwise_equal": false,
+            "values_differing": 40510,
+            "max_abs_diff": 0.58544921875,
+            "mean_abs_diff": 0.031412466838422706
+          },
+          "ts_depth": {
+            "shape": [
+              5,
+              10201
+            ],
+            "bitwise_equal": false,
+            "values_differing": 40510,
+            "max_abs_diff": 0.58544921875,
+            "mean_abs_diff": 0.031412466838422706
+          },
+          "ts_face_velocity": {
+            "shape": [
+              5,
+              20797
+            ],
+            "bitwise_equal": false,
+            "values_differing": 78799,
+            "max_abs_diff": 0.850142240524292,
+            "mean_abs_diff": 0.032007136158566096
+          },
+          "max_wse_ts": {
+            "shape": [
+              10201
+            ],
+            "bitwise_equal": false,
+            "values_differing": 10150,
+            "max_abs_diff": 0.41455078125,
+            "mean_abs_diff": 0.052701586777644346
+          },
+          "max_depth_ts": {
+            "shape": [
+              10201
+            ],
+            "bitwise_equal": false,
+            "values_differing": 10150,
+            "max_abs_diff": 0.41455078125,
+            "mean_abs_diff": 0.052701586777644346
+          },
+          "max_abs_face_velocity_ts": {
+            "shape": [
+              20797
+            ],
+            "bitwise_equal": false,
+            "values_differing": 19827,
+            "max_abs_diff": 0.7812447547912598,
+            "mean_abs_diff": 0.05795652285211768
+          },
+          "max_wse": {
+            "shape": [
+              10201,
+              2
+            ],
+            "bitwise_equal": false,
+            "values_differing": 10087,
+            "max_abs_diff": 0.41455078125,
+            "mean_abs_diff": 0.026404116132915892
+          },
+          "max_face_velocity": {
+            "shape": [
+              20797,
+              2
+            ],
+            "bitwise_equal": false,
+            "values_differing": 19723,
+            "max_abs_diff": 10.693464756011963,
+            "mean_abs_diff": 0.17695330127948036
+          }
+        },
+        "stable_messages_equal_baseline": false,
+        "message_diff": [
+          "--- ",
+          "+++ ",
+          "@@ -29,4 +29,4 @@",
+          "-01JAN2000 00:13:06  DebrisFlowArea\t      3236\t 4874.98\t   0.210\t20",
+          "-01JAN2000 00:13:07  DebrisFlowArea\t      3236\t 4874.67\t   0.346\t21",
+          "-01JAN2000 00:13:08  DebrisFlowArea\t      3236\t 4874.88\t   0.066\t20",
+          "-01JAN2000 00:13:09  DebrisFlowArea\t      3236\t 4874.78\t   0.209\t20",
+          "+01JAN2000 00:13:31  DebrisFlowArea\t      3236\t 4874.98\t   0.165\t20",
+          "+01JAN2000 00:13:32  DebrisFlowArea\t      3236\t 4874.75\t   0.248\t21",
+          "+01JAN2000 00:13:33  DebrisFlowArea\t      3236\t 4874.84\t   0.159\t20",
+          "+01JAN2000 00:13:34  DebrisFlowArea\t      3236\t 4874.84\t   0.145\t21",
+          "@@ -34,4 +34,2 @@",
+          "-01JAN2000 00:13:10  DebrisFlowArea\t      3236\t 4874.82\t   0.175\t21",
+          "-01JAN2000 00:13:11  DebrisFlowArea\t      3236\t 4874.99\t   0.159\t21",
+          "-01JAN2000 00:13:12  DebrisFlowArea\t      3236\t 4874.77\t   0.237\t21",
+          "-01JAN2000 00:13:14  DebrisFlowArea\t      3236\t 4874.81\t   0.183\t21",
+          "+01JAN2000 00:13:35  DebrisFlowArea\t      3236\t 4874.85\t   0.147\t21",
+          "+01JAN2000 00:13:37  DebrisFlowArea\t      3236\t 4874.85\t   0.137\t21",
+          "@@ -39,2 +37,2 @@",
+          "-Overall Volume Accounting Error in Acre Feet:          0.008014",
+          "-Overall Volume Accounting Error as percentage:           0.05988",
+          "+Overall Volume Accounting Error in Acre Feet:          0.007663",
+          "+Overall Volume Accounting Error as percentage:           0.05725",
+          "@@ -45 +43 @@",
+          "-The maximum cell wsel error was     0.35",
+          "+The maximum cell wsel error was     0.25"
+        ]
+      }
+    },
+    "bald-eagle-701": {
+      "baseline": {
+        "case": "bald-eagle-701",
+        "variant": "baseline",
+        "staged": "a local work folder",
+        "run": "a local work folder",
+        "staged_geom_sha256_before": "e9bb10b319a5882e4c6bc8c9d43f3b5e89eee548b2eecf03775f0223ed311867",
+        "wall_s": 162.72,
+        "compute_success": true,
+        "messages": {
+          "property_table_lines": [
+            "BaldEagleCr: Mesh property tables are current."
+          ],
+          "tables_reported_current": true,
+          "tables_recomputed": false,
+          "key_lines": [
+            "Overall Volume Accounting Error in Acre Feet:      0.0000015366",
+            "Overall Volume Accounting Error as percentage:      0.0000000717",
+            "Unsteady Flow Computations\t    2:09",
+            "Complete Process\t    2:14",
+            "Unsteady Flow Computations\t55.5x",
+            "Complete Process\t53.5x"
+          ],
+          "line_count": 71
+        },
+        "plan_hdf": "a local work folder",
+        "run_geom_sha256": "6e04f7907af1185341e18a3a0f55d662f2f956585020876a6c1223ce32853b71",
+        "volume_accounting": {
+          ".": {
+            "Error": 1.536601644147595e-06,
+            "Error Percent": 7.16865571348535e-08,
+            "Total Boundary Flux of Water In": 559.7451782226562,
+            "Total Boundary Flux of Water Out": 0.0,
+            "Vol Accounting in": "Acre Feet",
+            "Volume Ending": 2143.50048828125,
+            "Volume Starting": 1583.7552490234375
+          },
+          "Volume Accounting 1D": {
+            "Diversions": -0.0,
+            "Flow DS Out": 0.0,
+            "Flow US In": 0.0,
+            "Groundwater": -0.0,
+            "Hydro Lat": 0.0,
+            "Hydro SA": 0.0,
+            "Precip Excess (acre feet)": 0.0,
+            "Reach Final 1D": 0.0,
+            "Reach Start 1D": 0.0,
+            "SA Final": 0.0,
+            "SA Starting": 0.0,
+            "Vol Accounting in": "Acre Feet"
+          },
+          "Volume Accounting 2D": {
+            "Vol Accounting in": "Acre Feet"
+          },
+          "Volume Accounting 2D/BaldEagleCr": {
+            "Cum Inflow": 559.7451782226562,
+            "Cum Outflow": 0.0,
+            "Error": 1.5366018715212704e-06,
+            "Error Percent": 7.168656424028086e-08,
+            "Vol Accounting in": "Acre Feet",
+            "Vol Ending": 2143.50048828125,
+            "Vol Starting": 1583.7552490234375
+          }
+        }
+      },
+      "rust": {
+        "case": "bald-eagle-701",
+        "variant": "rust",
+        "staged": "a local work folder",
+        "run": "a local work folder",
+        "staged_geom_sha256_before": "e9bb10b319a5882e4c6bc8c9d43f3b5e89eee548b2eecf03775f0223ed311867",
+        "bundle": "a local work folder",
+        "writeback": {
+          "geometry_hdf": "a local work folder",
+          "bundle": "a local work folder",
+          "mode": "native",
+          "areas": {
+            "BaldEagleCr": {
+              "validation": [
+                "stage2 cell n finite positive",
+                "stage2 family parameters finite, classes >= -1",
+                "stage3 face tables",
+                "stage4 cell tables",
+                "cross-stage cell minimum <= adjacent face minima",
+                "stage4 face-point elevations"
+              ],
+              "written_equals_existing": {
+                "Cells Center Manning's n": true,
+                "Infiltration/Curve Number": true,
+                "Infiltration/Abstraction Ratio": true,
+                "Infiltration/Minimum Infiltration Rate": true,
+                "Infiltration/Cell Center Classifications": true,
+                "Infiltration/Face Center Classifications": true,
+                "Percent Impervious/Percent Impervious": true,
+                "Percent Impervious/Cell Center Classifications": true,
+                "Percent Impervious/Face Center Classifications": true,
+                "Faces Area Elevation Info": true,
+                "Faces Area Elevation Values": true,
+                "Faces Minimum Elevation": true,
+                "Faces Low Elevation Centroid": true,
+                "Cells Volume Elevation Info": true,
+                "Cells Volume Elevation Values": true,
+                "Cells Surface Area": true,
+                "Cells Minimum Elevation": true,
+                "FacePoints Elevation": true
+              },
+              "attributes_verified": [
+                "Cell Minimum Area Fraction",
+                "Cell Volume Tolerance",
+                "Composite LC",
+                "Face Area Conveyance Ratio",
+                "Face Area Elevation Tolerance",
+                "Face Profile Tolerance",
+                "Laminar Depth",
+                "Manning's n",
+                "Multiple Face Mann n"
+              ]
+            }
+          },
+          "sha256_before": "e9bb10b319a5882e4c6bc8c9d43f3b5e89eee548b2eecf03775f0223ed311867",
+          "backup": "a local work folder",
+          "datasets_tracked": 136,
+          "datasets_written": 18,
+          "datasets_changed": [],
+          "untouched_datasets_changed": [],
+          "sha256_after": "e9bb10b319a5882e4c6bc8c9d43f3b5e89eee548b2eecf03775f0223ed311867",
+          "file_byte_identical": true,
+          "mtime_restored": true
+        },
+        "wall_s": 191.39,
+        "compute_success": true,
+        "messages": {
+          "property_table_lines": [
+            "BaldEagleCr: Mesh property tables are current."
+          ],
+          "tables_reported_current": true,
+          "tables_recomputed": false,
+          "key_lines": [
+            "Overall Volume Accounting Error in Acre Feet:      0.0000015366",
+            "Overall Volume Accounting Error as percentage:      0.0000000717",
+            "Unsteady Flow Computations\t    2:46",
+            "Complete Process\t    2:54",
+            "Unsteady Flow Computations\t43.2x",
+            "Complete Process\t41.3x"
+          ],
+          "line_count": 71
+        },
+        "plan_hdf": "a local work folder",
+        "run_geom_sha256": "6996c1573c355b5210f3ff3f1b914eadaff83f6261b9a06c574b97ae52136b03",
+        "run_geom_equals_written": {
+          "Cells Center Manning's n": true,
+          "Infiltration/Curve Number": true,
+          "Infiltration/Abstraction Ratio": true,
+          "Infiltration/Minimum Infiltration Rate": true,
+          "Infiltration/Cell Center Classifications": true,
+          "Infiltration/Face Center Classifications": true,
+          "Percent Impervious/Percent Impervious": true,
+          "Percent Impervious/Cell Center Classifications": true,
+          "Percent Impervious/Face Center Classifications": true,
+          "Faces Area Elevation Info": true,
+          "Faces Area Elevation Values": true,
+          "Faces Minimum Elevation": true,
+          "Faces Low Elevation Centroid": true,
+          "Cells Volume Elevation Info": true,
+          "Cells Volume Elevation Values": true,
+          "Cells Surface Area": true,
+          "Cells Minimum Elevation": true,
+          "FacePoints Elevation": true
+        },
+        "plan_hdf_equals_written": {
+          "Cells Center Manning's n": true,
+          "Infiltration/Curve Number": true,
+          "Infiltration/Abstraction Ratio": true,
+          "Infiltration/Minimum Infiltration Rate": true,
+          "Infiltration/Cell Center Classifications": true,
+          "Infiltration/Face Center Classifications": true,
+          "Percent Impervious/Percent Impervious": true,
+          "Percent Impervious/Cell Center Classifications": true,
+          "Percent Impervious/Face Center Classifications": true,
+          "Faces Area Elevation Info": true,
+          "Faces Area Elevation Values": true,
+          "Faces Minimum Elevation": true,
+          "Faces Low Elevation Centroid": true,
+          "Cells Volume Elevation Info": true,
+          "Cells Volume Elevation Values": true,
+          "Cells Surface Area": true,
+          "Cells Minimum Elevation": true,
+          "FacePoints Elevation": true
+        },
+        "volume_accounting": {
+          ".": {
+            "Error": 1.536601644147595e-06,
+            "Error Percent": 7.16865571348535e-08,
+            "Total Boundary Flux of Water In": 559.7451782226562,
+            "Total Boundary Flux of Water Out": 0.0,
+            "Vol Accounting in": "Acre Feet",
+            "Volume Ending": 2143.50048828125,
+            "Volume Starting": 1583.7552490234375
+          },
+          "Volume Accounting 1D": {
+            "Diversions": -0.0,
+            "Flow DS Out": 0.0,
+            "Flow US In": 0.0,
+            "Groundwater": -0.0,
+            "Hydro Lat": 0.0,
+            "Hydro SA": 0.0,
+            "Precip Excess (acre feet)": 0.0,
+            "Reach Final 1D": 0.0,
+            "Reach Start 1D": 0.0,
+            "SA Final": 0.0,
+            "SA Starting": 0.0,
+            "Vol Accounting in": "Acre Feet"
+          },
+          "Volume Accounting 2D": {
+            "Vol Accounting in": "Acre Feet"
+          },
+          "Volume Accounting 2D/BaldEagleCr": {
+            "Cum Inflow": 559.7451782226562,
+            "Cum Outflow": 0.0,
+            "Error": 1.5366018715212704e-06,
+            "Error Percent": 7.168656424028086e-08,
+            "Vol Accounting in": "Acre Feet",
+            "Vol Ending": 2143.50048828125,
+            "Vol Starting": 1583.7552490234375
+          }
+        },
+        "baseline": "baseline",
+        "results_vs_baseline": {
+          "ts_wse": {
+            "shape": [
+              25,
+              18066
+            ],
+            "bitwise_equal": true,
+            "values_differing": 0,
+            "max_abs_diff": 0.0,
+            "mean_abs_diff": 0.0
+          },
+          "ts_depth": {
+            "shape": [
+              25,
+              18066
+            ],
+            "bitwise_equal": true,
+            "values_differing": 0,
+            "max_abs_diff": 0.0,
+            "mean_abs_diff": 0.0
+          },
+          "ts_face_velocity": {
+            "shape": [
+              25,
+              37594
+            ],
+            "bitwise_equal": true,
+            "values_differing": 0,
+            "max_abs_diff": 0.0,
+            "mean_abs_diff": 0.0
+          },
+          "max_wse_ts": {
+            "shape": [
+              18066
+            ],
+            "bitwise_equal": true,
+            "values_differing": 0,
+            "max_abs_diff": 0.0,
+            "mean_abs_diff": 0.0
+          },
+          "max_depth_ts": {
+            "shape": [
+              18066
+            ],
+            "bitwise_equal": true,
+            "values_differing": 0,
+            "max_abs_diff": 0.0,
+            "mean_abs_diff": 0.0
+          },
+          "max_abs_face_velocity_ts": {
+            "shape": [
+              37594
+            ],
+            "bitwise_equal": true,
+            "values_differing": 0,
+            "max_abs_diff": 0.0,
+            "mean_abs_diff": 0.0
+          },
+          "max_wse": {
+            "shape": [
+              18066,
+              2
+            ],
+            "bitwise_equal": true,
+            "values_differing": 0,
+            "max_abs_diff": 0.0,
+            "mean_abs_diff": 0.0
+          },
+          "max_face_velocity": {
+            "shape": [
+              37594,
+              2
+            ],
+            "bitwise_equal": true,
+            "values_differing": 0,
+            "max_abs_diff": 0.0,
+            "mean_abs_diff": 0.0
+          }
+        },
+        "stable_messages_equal_baseline": false,
+        "message_diff": [
+          "--- ",
+          "+++ ",
+          "@@ -14 +14 @@",
+          "-  Finished Processing Observed data (0.046s)",
+          "+  Finished Processing Observed data (0.101s)"
+        ]
+      },
+      "canary-cells": {
+        "case": "bald-eagle-701",
+        "variant": "canary-cells",
+        "staged": "a local work folder",
+        "run": "a local work folder",
+        "staged_geom_sha256_before": "e9bb10b319a5882e4c6bc8c9d43f3b5e89eee548b2eecf03775f0223ed311867",
+        "canary_volume_factor": 1.05,
+        "bundle": "a local work folder",
+        "writeback": {
+          "geometry_hdf": "a local work folder",
+          "bundle": "a local work folder",
+          "mode": "native+canary-cell-volume-x1.05",
+          "areas": {
+            "BaldEagleCr": {
+              "validation": [
+                "stage2 cell n finite positive",
+                "stage2 family parameters finite, classes >= -1",
+                "stage3 face tables",
+                "stage4 cell tables",
+                "cross-stage cell minimum <= adjacent face minima",
+                "stage4 face-point elevations"
+              ],
+              "written_equals_existing": {
+                "Cells Center Manning's n": true,
+                "Infiltration/Curve Number": true,
+                "Infiltration/Abstraction Ratio": true,
+                "Infiltration/Minimum Infiltration Rate": true,
+                "Infiltration/Cell Center Classifications": true,
+                "Infiltration/Face Center Classifications": true,
+                "Percent Impervious/Percent Impervious": true,
+                "Percent Impervious/Cell Center Classifications": true,
+                "Percent Impervious/Face Center Classifications": true,
+                "Faces Area Elevation Info": true,
+                "Faces Area Elevation Values": true,
+                "Faces Minimum Elevation": true,
+                "Faces Low Elevation Centroid": true,
+                "Cells Volume Elevation Info": true,
+                "Cells Volume Elevation Values": false,
+                "Cells Surface Area": true,
+                "Cells Minimum Elevation": true,
+                "FacePoints Elevation": true
+              },
+              "attributes_verified": [
+                "Cell Minimum Area Fraction",
+                "Cell Volume Tolerance",
+                "Composite LC",
+                "Face Area Conveyance Ratio",
+                "Face Area Elevation Tolerance",
+                "Face Profile Tolerance",
+                "Laminar Depth",
+                "Manning's n",
+                "Multiple Face Mann n"
+              ]
+            }
+          },
+          "sha256_before": "e9bb10b319a5882e4c6bc8c9d43f3b5e89eee548b2eecf03775f0223ed311867",
+          "backup": "a local work folder",
+          "datasets_tracked": 136,
+          "datasets_written": 18,
+          "datasets_changed": [
+            "Geometry/2D Flow Areas/BaldEagleCr/Cells Volume Elevation Values"
+          ],
+          "untouched_datasets_changed": [],
+          "sha256_after": "d247d01b3be290ff30f5f8448d82dab7fe3e80a6389470326cf982a59304489d",
+          "file_byte_identical": false,
+          "mtime_restored": true
+        },
+        "wall_s": 111.59,
+        "compute_success": true,
+        "messages": {
+          "property_table_lines": [
+            "BaldEagleCr: Mesh property tables are current."
+          ],
+          "tables_reported_current": true,
+          "tables_recomputed": false,
+          "key_lines": [
+            "Overall Volume Accounting Error in Acre Feet:      0.0000037670",
+            "Overall Volume Accounting Error as percentage:      0.0000001757",
+            "Unsteady Flow Computations\t    1:21",
+            "Complete Process\t    1:30",
+            "Unsteady Flow Computations\t87.9x",
+            "Complete Process\t79.6x"
+          ],
+          "line_count": 71
+        },
+        "plan_hdf": "a local work folder",
+        "run_geom_sha256": "d6a775041b12ee8faffd4901b8e85d0a3a88d11304bafd97a86d77110edaccde",
+        "run_geom_equals_written": {
+          "Cells Center Manning's n": true,
+          "Infiltration/Curve Number": true,
+          "Infiltration/Abstraction Ratio": true,
+          "Infiltration/Minimum Infiltration Rate": true,
+          "Infiltration/Cell Center Classifications": true,
+          "Infiltration/Face Center Classifications": true,
+          "Percent Impervious/Percent Impervious": true,
+          "Percent Impervious/Cell Center Classifications": true,
+          "Percent Impervious/Face Center Classifications": true,
+          "Faces Area Elevation Info": true,
+          "Faces Area Elevation Values": true,
+          "Faces Minimum Elevation": true,
+          "Faces Low Elevation Centroid": true,
+          "Cells Volume Elevation Info": true,
+          "Cells Volume Elevation Values": true,
+          "Cells Surface Area": true,
+          "Cells Minimum Elevation": true,
+          "FacePoints Elevation": true
+        },
+        "plan_hdf_equals_written": {
+          "Cells Center Manning's n": true,
+          "Infiltration/Curve Number": true,
+          "Infiltration/Abstraction Ratio": true,
+          "Infiltration/Minimum Infiltration Rate": true,
+          "Infiltration/Cell Center Classifications": true,
+          "Infiltration/Face Center Classifications": true,
+          "Percent Impervious/Percent Impervious": true,
+          "Percent Impervious/Cell Center Classifications": true,
+          "Percent Impervious/Face Center Classifications": true,
+          "Faces Area Elevation Info": true,
+          "Faces Area Elevation Values": true,
+          "Faces Minimum Elevation": true,
+          "Faces Low Elevation Centroid": true,
+          "Cells Volume Elevation Info": true,
+          "Cells Volume Elevation Values": true,
+          "Cells Surface Area": true,
+          "Cells Minimum Elevation": true,
+          "FacePoints Elevation": true
+        },
+        "volume_accounting": {
+          ".": {
+            "Error": 3.766981535591185e-06,
+            "Error Percent": 1.7573923116742662e-07,
+            "Total Boundary Flux of Water In": 559.7451782226562,
+            "Total Boundary Flux of Water Out": 0.0,
+            "Vol Accounting in": "Acre Feet",
+            "Volume Ending": 2143.50634765625,
+            "Volume Starting": 1583.76123046875
+          },
+          "Volume Accounting 1D": {
+            "Diversions": -0.0,
+            "Flow DS Out": 0.0,
+            "Flow US In": 0.0,
+            "Groundwater": -0.0,
+            "Hydro Lat": 0.0,
+            "Hydro SA": 0.0,
+            "Precip Excess (acre feet)": 0.0,
+            "Reach Final 1D": 0.0,
+            "Reach Start 1D": 0.0,
+            "SA Final": 0.0,
+            "SA Starting": 0.0,
+            "Vol Accounting in": "Acre Feet"
+          },
+          "Volume Accounting 2D": {
+            "Vol Accounting in": "Acre Feet"
+          },
+          "Volume Accounting 2D/BaldEagleCr": {
+            "Cum Inflow": 559.7451782226562,
+            "Cum Outflow": 0.0,
+            "Error": 3.7669813082175096e-06,
+            "Error Percent": 1.757392169565719e-07,
+            "Vol Accounting in": "Acre Feet",
+            "Vol Ending": 2143.50634765625,
+            "Vol Starting": 1583.76123046875
+          }
+        },
+        "baseline": "baseline",
+        "results_vs_baseline": {
+          "ts_wse": {
+            "shape": [
+              25,
+              18066
+            ],
+            "bitwise_equal": false,
+            "values_differing": 16418,
+            "max_abs_diff": 1.1536865234375,
+            "mean_abs_diff": 0.003965415789890194
+          },
+          "ts_depth": {
+            "shape": [
+              25,
+              18066
+            ],
+            "bitwise_equal": false,
+            "values_differing": 16418,
+            "max_abs_diff": 1.1536865234375,
+            "mean_abs_diff": 0.003965415789890194
+          },
+          "ts_face_velocity": {
+            "shape": [
+              25,
+              37594
+            ],
+            "bitwise_equal": false,
+            "values_differing": 44589,
+            "max_abs_diff": 0.9372522830963135,
+            "mean_abs_diff": 0.000475724145657189
+          },
+          "max_wse_ts": {
+            "shape": [
+              18066
+            ],
+            "bitwise_equal": false,
+            "values_differing": 969,
+            "max_abs_diff": 1.1536865234375,
+            "mean_abs_diff": 0.005096844339851102
+          },
+          "max_depth_ts": {
+            "shape": [
+              18066
+            ],
+            "bitwise_equal": false,
+            "values_differing": 969,
+            "max_abs_diff": 1.1536865234375,
+            "mean_abs_diff": 0.005096844339851102
+          },
+          "max_abs_face_velocity_ts": {
+            "shape": [
+              37594
+            ],
+            "bitwise_equal": false,
+            "values_differing": 1940,
+            "max_abs_diff": 0.9372522830963135,
+            "mean_abs_diff": 0.0007162408876866
+          },
+          "max_wse": {
+            "shape": [
+              18066,
+              2
+            ],
+            "bitwise_equal": false,
+            "values_differing": 969,
+            "max_abs_diff": 1.1536865234375,
+            "mean_abs_diff": 0.0025667232571283767
+          },
+          "max_face_velocity": {
+            "shape": [
+              37594,
+              2
+            ],
+            "bitwise_equal": false,
+            "values_differing": 1936,
+            "max_abs_diff": 0.9372522830963135,
+            "mean_abs_diff": 0.00036112024927919276
+          }
+        },
+        "stable_messages_equal_baseline": false,
+        "message_diff": [
+          "--- ",
+          "+++ ",
+          "@@ -14 +14 @@",
+          "-  Finished Processing Observed data (0.046s)",
+          "+  Finished Processing Observed data (0.085s)",
+          "@@ -49,2 +49,2 @@",
+          "-Overall Volume Accounting Error in Acre Feet:      0.0000015366",
+          "-Overall Volume Accounting Error as percentage:      0.0000000717",
+          "+Overall Volume Accounting Error in Acre Feet:      0.0000037670",
+          "+Overall Volume Accounting Error as percentage:      0.0000001757"
+        ]
+      }
+    }
+  }
+}

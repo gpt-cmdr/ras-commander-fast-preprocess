@@ -1,0 +1,31 @@
+=== a1 04:04:21
+ "ok": true,
+ "wall_s": 90.4,
+ "oracle": "a local work folder",
+Scott_AFB_2D 0 0 [] [] {'7808': True}
+=== a2 04:05:56
+ "ok": false,
+ "error": "RuntimeError('Native property-table computation returned without required 2D hydraulic arrays: Geometry/2D Flow Areas/Scott_AFB_2D/Cells Volume Elevation Info, Geometry/2D Flow Areas/Scott_AFB_2D/Cells Volume Elevation Values, Geometry/2D Flow Areas/Scott_AFB_2D/Faces Area Elevation Info,
+ "wall_s": 21.1,
+    import json;d=json.load(open('safb-a2-diff.json'));[print(a,v['faces_differing_count'],v['cells_differing_count'],v['faces_differing'][:10],v['cells_differing'][:10],v['watched_cells_equal']) for a,v in d['areas'].items()]
+                            ~~~~^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'safb-a2-diff.json'
+=== aff3 04:06:20
+ "ok": true,
+ "wall_s": 114.8,
+ "oracle": "a local work folder",
+Scott_AFB_2D 0 0 [] [] {'7808': True}
+=== nomods 04:08:19
+ "ok": true,
+ "wall_s": 91.7,
+ "oracle": "a local work folder",
+Scott_AFB_2D 6003 4196 [4, 6, 9, 14, 16, 19, 145, 146, 147, 148] [1716, 1774, 1775, 1833, 1834, 1835, 1887, 1940, 1995, 2051] {'7808': True}
+
+[exited with code 0]
+=== a3 04:10:56
+ "ok": true,
+ "wall_s": 193.7,
+ "oracle": "a local work folder",
+Scott_AFB_2D 0 0 [] [] {'7808': True}
+
+[exited with code 0]

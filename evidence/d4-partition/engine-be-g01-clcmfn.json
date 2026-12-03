@@ -1,0 +1,359 @@
+{
+ "case": "be-g01-clcmfn",
+ "oracle": "a local work folder",
+ "oracle_sha256": "5b099538fb30e9b87c493454ff9b35e5e1fe822ce52fd9a881fef20a873baffd",
+ "runs": {
+  "new-default": {
+   "binary": "a local work folder",
+   "binary_sha256": "d8c6f84667ffcd26bc10e9576a4f192c6bec9b42229b0f753782378e5580d345",
+   "args": [
+    "all",
+    "a local work folder",
+    "--threads",
+    "8",
+    "--sort",
+    "introsort",
+    "--out",
+    "a local work folder"
+   ],
+   "rc": 0,
+   "wall_s": 6.7,
+   "notices": [
+    "hecras-composite-mask-worker-dependent"
+   ],
+   "corrections": [],
+   "vs": {
+    "oracle": {
+     "datasets": 12,
+     "bitwise": 12,
+     "differs": {}
+    },
+    "run-1-w1.hdf": {
+     "datasets": 12,
+     "bitwise": 12,
+     "differs": {}
+    },
+    "run-2-w2.hdf": {
+     "datasets": 12,
+     "bitwise": 12,
+     "differs": {}
+    },
+    "run-3-w4.hdf": {
+     "datasets": 12,
+     "bitwise": 12,
+     "differs": {}
+    },
+    "run-4-w8.hdf": {
+     "datasets": 12,
+     "bitwise": 12,
+     "differs": {}
+    },
+    "run-5-w1.hdf": {
+     "datasets": 12,
+     "bitwise": 12,
+     "differs": {}
+    },
+    "run-6-w8.hdf": {
+     "datasets": 12,
+     "bitwise": 12,
+     "differs": {}
+    }
+   }
+  },
+  "old-native": {
+   "binary": "a local work folder",
+   "binary_sha256": "84d26d684583e5afe8f6451029ecc4a1650c1e0379fdfa642875c48d22bf76d4",
+   "args": [
+    "all",
+    "a local work folder",
+    "--threads",
+    "8",
+    "--sort",
+    "introsort",
+    "--out",
+    "a local work folder",
+    "--mode",
+    "native"
+   ],
+   "rc": 0,
+   "wall_s": 6.2,
+   "notices": [],
+   "corrections": [],
+   "vs": {
+    "oracle": {
+     "datasets": 12,
+     "bitwise": 11,
+     "differs": {
+      "BaldEagleCr/Cells Center Manning's n": {
+       "status": "differs",
+       "raw": {
+        "stage": 2,
+        "shape_rust": [
+         89879
+        ],
+        "shape_native": [
+         89879
+        ],
+        "elements": 89879,
+        "mismatched_elements": 2,
+        "mismatched_rows": 2,
+        "max_ulp": 522915,
+        "within_1_ulp": 0,
+        "first_mismatched_rows": [
+         68000,
+         68001
+        ],
+        "examples": [
+         {
+          "row": 68000,
+          "rust": 0.07027073949575424,
+          "native": 0.07416675984859467
+         },
+         {
+          "row": 68001,
+          "rust": 0.05167737230658531,
+          "native": 0.0504678338766098
+         }
+        ]
+       }
+      }
+     }
+    },
+    "run-1-w1.hdf": {
+     "datasets": 12,
+     "bitwise": 11,
+     "differs": {
+      "BaldEagleCr/Cells Center Manning's n": {
+       "status": "differs",
+       "raw": {
+        "stage": 2,
+        "shape_rust": [
+         89879
+        ],
+        "shape_native": [
+         89879
+        ],
+        "elements": 89879,
+        "mismatched_elements": 2,
+        "mismatched_rows": 2,
+        "max_ulp": 522915,
+        "within_1_ulp": 0,
+        "first_mismatched_rows": [
+         68000,
+         68001
+        ],
+        "examples": [
+         {
+          "row": 68000,
+          "rust": 0.07027073949575424,
+          "native": 0.07416675984859467
+         },
+         {
+          "row": 68001,
+          "rust": 0.05167737230658531,
+          "native": 0.0504678338766098
+         }
+        ]
+       }
+      }
+     }
+    },
+    "run-2-w2.hdf": {
+     "datasets": 12,
+     "bitwise": 11,
+     "differs": {
+      "BaldEagleCr/Cells Center Manning's n": {
+       "status": "differs",
+       "raw": {
+        "stage": 2,
+        "shape_rust": [
+         89879
+        ],
+        "shape_native": [
+         89879
+        ],
+        "elements": 89879,
+        "mismatched_elements": 2,
+        "mismatched_rows": 2,
+        "max_ulp": 522915,
+        "within_1_ulp": 0,
+        "first_mismatched_rows": [
+         68000,
+         68001
+        ],
+        "examples": [
+         {
+          "row": 68000,
+          "rust": 0.07027073949575424,
+          "native": 0.07416675984859467
+         },
+         {
+          "row": 68001,
+          "rust": 0.05167737230658531,
+          "native": 0.0504678338766098
+         }
+        ]
+       }
+      }
+     }
+    },
+    "run-3-w4.hdf": {
+     "datasets": 12,
+     "bitwise": 11,
+     "differs": {
+      "BaldEagleCr/Cells Center Manning's n": {
+       "status": "differs",
+       "raw": {
+        "stage": 2,
+        "shape_rust": [
+         89879
+        ],
+        "shape_native": [
+         89879
+        ],
+        "elements": 89879,
+        "mismatched_elements": 2,
+        "mismatched_rows": 2,
+        "max_ulp": 522915,
+        "within_1_ulp": 0,
+        "first_mismatched_rows": [
+         68000,
+         68001
+        ],
+        "examples": [
+         {
+          "row": 68000,
+          "rust": 0.07027073949575424,
+          "native": 0.07416675984859467
+         },
+         {
+          "row": 68001,
+          "rust": 0.05167737230658531,
+          "native": 0.0504678338766098
+         }
+        ]
+       }
+      }
+     }
+    },
+    "run-4-w8.hdf": {
+     "datasets": 12,
+     "bitwise": 11,
+     "differs": {
+      "BaldEagleCr/Cells Center Manning's n": {
+       "status": "differs",
+       "raw": {
+        "stage": 2,
+        "shape_rust": [
+         89879
+        ],
+        "shape_native": [
+         89879
+        ],
+        "elements": 89879,
+        "mismatched_elements": 2,
+        "mismatched_rows": 2,
+        "max_ulp": 522915,
+        "within_1_ulp": 0,
+        "first_mismatched_rows": [
+         68000,
+         68001
+        ],
+        "examples": [
+         {
+          "row": 68000,
+          "rust": 0.07027073949575424,
+          "native": 0.07416675984859467
+         },
+         {
+          "row": 68001,
+          "rust": 0.05167737230658531,
+          "native": 0.0504678338766098
+         }
+        ]
+       }
+      }
+     }
+    },
+    "run-5-w1.hdf": {
+     "datasets": 12,
+     "bitwise": 11,
+     "differs": {
+      "BaldEagleCr/Cells Center Manning's n": {
+       "status": "differs",
+       "raw": {
+        "stage": 2,
+        "shape_rust": [
+         89879
+        ],
+        "shape_native": [
+         89879
+        ],
+        "elements": 89879,
+        "mismatched_elements": 2,
+        "mismatched_rows": 2,
+        "max_ulp": 522915,
+        "within_1_ulp": 0,
+        "first_mismatched_rows": [
+         68000,
+         68001
+        ],
+        "examples": [
+         {
+          "row": 68000,
+          "rust": 0.07027073949575424,
+          "native": 0.07416675984859467
+         },
+         {
+          "row": 68001,
+          "rust": 0.05167737230658531,
+          "native": 0.0504678338766098
+         }
+        ]
+       }
+      }
+     }
+    },
+    "run-6-w8.hdf": {
+     "datasets": 12,
+     "bitwise": 11,
+     "differs": {
+      "BaldEagleCr/Cells Center Manning's n": {
+       "status": "differs",
+       "raw": {
+        "stage": 2,
+        "shape_rust": [
+         89879
+        ],
+        "shape_native": [
+         89879
+        ],
+        "elements": 89879,
+        "mismatched_elements": 2,
+        "mismatched_rows": 2,
+        "max_ulp": 522915,
+        "within_1_ulp": 0,
+        "first_mismatched_rows": [
+         68000,
+         68001
+        ],
+        "examples": [
+         {
+          "row": 68000,
+          "rust": 0.07027073949575424,
+          "native": 0.07416675984859467
+         },
+         {
+          "row": 68001,
+          "rust": 0.05167737230658531,
+          "native": 0.0504678338766098
+         }
+        ]
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

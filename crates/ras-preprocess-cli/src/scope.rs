@@ -1,0 +1,649 @@
+//! The geometry scope check: refuse geometry with components the engine is not qualified for.
+//!
+//! Pipe networks are qualified for HEC-RAS 7.0.2 only: a geometry with pipe networks, conduits or
+//! nodes whose root `File Version` is not `HEC-RAS 7.0.2 October 2026` is refused with reason
+//! [`PIPE_VERSION_REASON`], and `--allow-unqualified-component` does not lift that refusal.
+//!
+//! The engine computes the 2D flow-area property tables; the 1D cross-section tables of
+//! 1D-only HEC-RAS 7.0.2 geometries, with their storage areas, lateral structures, SA/SA
+//! connections and compiled solver connectivity; and HEC-RAS 7.0.2 pipe-network and pump
+//! tables (`all --rebuild-pipes`, `pipes --out`). A geometry that holds inline structures,
+//! bridges, culverts, multiple openings, SA/2D connections, pump stations outside a 7.0.2 pipe
+//! geometry, or 1D components outside the 1D scope (another `File Version`, or beside 2D flow
+//! areas), needs native preprocessing of those components. Every subcommand counts the
+//! authored records of each component ([`ras_commander_fast_preprocess_hdf::features`]): `inspect` reports
+//! them, and `stage1`, `stage4` and `all` refuse, before anything is written, a geometry that
+//! has any component not in [`QUALIFIED`], 1D components outside the 1D scope, or pump
+//! stations outside a 7.0.2 pipe geometry.
+//!
+//! A refusal exits with [`EXIT_REFUSED`] (3), prints one `refused:` line on stderr naming each
+//! component with its count and where it was read, and prints the JSON report (also written to
+//! `--report`) with `"status": "refused"` and a `refused` record. A run that is not refused
+//! carries `components` (every component found) and `"refused": null`.
+//!
+//! The check is lifted one component at a time by adding it to [`QUALIFIED`] once it is proven
+//! equivalent. `--allow-unqualified-component <ID>` (repeatable; `all` for every component)
+//! processes the 2D tables of such a geometry for validation only, with a warning: the engine
+//! still writes no table for the component, and native HEC-RAS must preprocess it.
+
+use std::fmt;
+use std::path::Path;
+
+use ras_commander_fast_preprocess_hdf::GeometryHdf;
+use ras_commander_fast_preprocess_hdf::features::{
+    self, Component, FeatureCount, GeometryFeatures,
+};
+use ras_commander_fast_preprocess_stage4::terrain::TerrainError;
+use serde_json::{Value, json};
+
+use crate::version::VersionCheck;
+
+/// Read when `--allow-unqualified-component` is not given (validation scripts).
+pub const ALLOW_ENV: &str = "RAS_PREPROCESS_ALLOW_UNQUALIFIED_COMPONENTS";
+
+/// Exit code of a refusal (1 is any other error, 2 a usage error).
+pub const EXIT_REFUSED: u8 = 3;
+
+/// The `refused` record's `reason` for this check.
+pub const REASON: &str = "unqualified-geometry-components";
+
+/// Components the engine is qualified to process with a geometry, because the 2D stages
+/// already reproduce native output on geometries that hold them.
+///
+/// - `2d-connections`: an SA/2D connection whose both sides are 2D flow areas (a 2D/2D
+///   connection, or one inside a single area such as a dam), weir or bridge-opening mode. Its
+///   line is a mesh breakline; the native 2D tables do not depend on the structure, and the
+///   engine is bitwise on Scott AFB (37), LWI Vermilion (615), Bald Eagle g02, g03, g09 and
+///   g11. Its own tables are kept as stored: Ras.exe writes `Default Weir Connectivity` at text
+///   conversion; for a 2D bridge, RAS Mapper writes the `2DBR *` tables at geometry
+///   completion and RasGeomPreprocess the family of curves. `structures` regenerates the six
+///   `2DBR *` tables and `Default Weir Connectivity`, bitwise on every native fixture, for
+///   comparison and write-back (workstream S1); the family of curves stays native.
+///
+/// - `river-reaches`, `cross-sections` and `junctions`: the 1D cross-section tables (HTAB,
+///   reach and junction cells, flow-distribution slices and section properties) of a
+///   **1D-only** geometry labelled HEC-RAS 7.0.2 ([`Scope::one_d_qualified`]). Every computed
+///   dataset is bitwise on the five 7.0.2 fixtures, `xs-htab --out` and `all --out` write
+///   them for `scripts/xs_tables/write_back.py`, and HEC-RAS 7.0.2 computes plans from the
+///   written files (workstream D1). A geometry with any section, cell, junction or slice
+///   section the kernel refuses (for example overlapping ineffective-flow blocks) is refused
+///   as a whole by `all`, before anything is written.
+///
+/// - `storage-areas`, `lateral-structures` and `sa-connections` (workstream S2), in the same
+///   1D-only HEC-RAS 7.0.2 scope and only beside cross sections: `Polygon Area` and the
+///   compiled solver connectivity (`Node Info`, `NODE2ICS`, `IBC_CON`, `Reach Connections`,
+///   `Skyline`, `NSAC`, `NSACON`) are computed and written with the 1D bundle. Every computed
+///   dataset is bitwise on the S2 fixtures. A connection with culverts (its rating family) and
+///   storage-area association tables are refused by `all` before anything is written. Inline
+///   structures, bridges and culverts stay unqualified.
+///
+/// - `pipe-networks`, `pipe-conduits`, `pipe-nodes`: HEC-RAS 7.0.2 pipe networks, in a geometry
+///   labelled `HEC-RAS 7.0.2 October 2026` only ([`pipe_version_refusal`]). On every 7.0.2
+///   fixture of two independent networks (Davis, six variants; BeaverLake, two) each regenerated
+///   pipe dataset and each pipe dataset after write-back is bitwise equal to native 7.0.2, except
+///   a pinned 1-ULP (5.7e-14 ft) display-ring station on one Davis variant. `pipes --out` and
+///   `write_back.py` write the tables; `all` retains current native tables.
+/// - `pump-stations`: pumps in a 7.0.2 pipe geometry. Both computed pump cell datasets and
+///   the authored inputs match native on independent Davis and BeaverLake networks, including
+///   a BeaverLake inlet spanning three cells. Pump stations outside pipe geometries remain
+///   unqualified.
+pub const QUALIFIED: &[Component] = &[
+    Component::TwoDConnections,
+    Component::RiverReaches,
+    Component::CrossSections,
+    Component::Junctions,
+    Component::StorageAreas,
+    Component::LateralStructures,
+    Component::StorageAreaConnections,
+    Component::PipeNetworks,
+    Component::PipeConduits,
+    Component::PipeNodes,
+    Component::PumpStations,
+];
+
+/// The 1D components qualified only in a 1D-only HEC-RAS 7.0.2 geometry: the river
+/// components of workstream D1 and the storage and structure components of workstream S2.
+pub const XS_COMPONENTS: [Component; 6] = [
+    Component::RiverReaches,
+    Component::CrossSections,
+    Component::Junctions,
+    Component::StorageAreas,
+    Component::LateralStructures,
+    Component::StorageAreaConnections,
+];
+
+/// The only `File Version` label in which the engine accepts 1D river components.
+pub const XS_FILE_VERSION: &str = "HEC-RAS 7.0.2 October 2026";
+
+/// Why the 1D river components of a geometry are outside the qualified scope, if it has any:
+/// a `File Version` other than HEC-RAS 7.0.2, or 2D flow areas in the same geometry (the mixed
+/// 1D/2D layout is not qualified). Such components are refused like unqualified ones, and
+/// `--allow-unqualified-component` admits them for validation only (no 1D tables are written).
+fn xs_scope_reason(
+    features: &GeometryFeatures,
+    file_version: Option<&str>,
+    has_2d_areas: bool,
+) -> Option<String> {
+    let one_d = features
+        .features
+        .iter()
+        .any(|f| XS_COMPONENTS.contains(&f.component) && f.count > 0);
+    if !one_d {
+        return None;
+    }
+    let cross_sections = features
+        .features
+        .iter()
+        .any(|f| f.component == Component::CrossSections && f.count > 0);
+    let why = if file_version != Some(XS_FILE_VERSION) {
+        let label = file_version.map_or_else(|| "missing".to_string(), |v| format!("\"{v}\""));
+        format!(
+            "the File Version is {label}: the engine reproduces 1D cross-section tables for \
+             HEC-RAS 7.0.2 only (\"{XS_FILE_VERSION}\")"
+        )
+    } else if has_2d_areas {
+        "the geometry also has 2D flow areas: mixed 1D/2D geometries are not qualified".to_string()
+    } else if !cross_sections {
+        "the geometry has no cross sections: storage areas and their connections are qualified \
+         only with the 1D river tables"
+            .to_string()
+    } else {
+        return None;
+    };
+    Some(why)
+}
+
+/// Whether a component is qualified. The 1D river components are qualified only in a 1D-only
+/// HEC-RAS 7.0.2 geometry ([`Scope::one_d_qualified`]).
+pub fn is_qualified(c: Component) -> bool {
+    QUALIFIED.contains(&c)
+}
+
+/// The pipe-network components. HEC-RAS pipe networks are new and their stored layout and
+/// tables change between releases, so the engine accepts them only in a geometry whose root
+/// `File Version` is [`PIPE_FILE_VERSION`]; see [`pipe_version_refusal`].
+pub const PIPE_COMPONENTS: [Component; 3] = [
+    Component::PipeNetworks,
+    Component::PipeConduits,
+    Component::PipeNodes,
+];
+
+/// The only `File Version` label in which the engine accepts pipe-network components.
+pub const PIPE_FILE_VERSION: &str = "HEC-RAS 7.0.2 October 2026";
+
+/// The `refused` record's `reason` for a pipe network in a geometry not labelled 7.0.2.
+pub const PIPE_VERSION_REASON: &str = "pipe-network-file-version";
+
+/// The refusal message for pipe components in a geometry not labelled HEC-RAS 7.0.2, or `None`
+/// when the geometry has no pipe component or carries the 7.0.2 label.
+///
+/// `--allow-unqualified-component` does not lift this refusal. The engine reproduces the 7.0.2
+/// pipe layout and tables only. A 7.0.1 or 6.x geometry stores pipe attributes in an older
+/// layout that HEC-RAS 7.0.2 migrates when it writes the geometry.
+pub fn pipe_version_refusal(
+    g_hdf: &Path,
+    features: &GeometryFeatures,
+    file_version: Option<&str>,
+) -> Option<String> {
+    let pipes = features
+        .features
+        .iter()
+        .filter(|f| PIPE_COMPONENTS.contains(&f.component) && f.count > 0)
+        .collect::<Vec<_>>();
+    if pipes.is_empty() || file_version == Some(PIPE_FILE_VERSION) {
+        return None;
+    }
+    let label = file_version.map_or_else(|| "missing".to_string(), |v| format!("\"{v}\""));
+    Some(format!(
+        "refused: {}: the geometry has a pipe network ({}) but its File Version is {label}. \
+         This engine supports pipe networks for HEC-RAS 7.0.2 only (\"{PIPE_FILE_VERSION}\"). \
+         Re-save or convert the project in HEC-RAS 7.0.2 first, for example by running its \
+         geometry preprocessor in 7.0.2 through RAS Commander (nothing was written)",
+        g_hdf.display(),
+        pipes
+            .iter()
+            .map(|f| describe(f))
+            .collect::<Vec<_>>()
+            .join("; "),
+    ))
+}
+
+/// A refused geometry: the report to print and the stderr message.
+#[derive(Debug)]
+pub struct Refused {
+    pub report: Value,
+    pub message: String,
+}
+
+impl fmt::Display for Refused {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for Refused {}
+
+/// Parse `--allow-unqualified-component` values (component ids, or `all`).
+pub fn parse_allowed(values: &[String]) -> anyhow::Result<Vec<Component>> {
+    let mut out: Vec<Component> = Vec::new();
+    for v in values
+        .iter()
+        .flat_map(|v| v.split(','))
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+    {
+        if v == "all" {
+            // The 1D components are qualified only in some geometries, and pump stations
+            // only in a 7.0.2 pipe geometry.
+            out.extend(Component::ALL.into_iter().filter(|c| {
+                !is_qualified(*c) || XS_COMPONENTS.contains(c) || *c == Component::PumpStations
+            }));
+            continue;
+        }
+        match Component::from_id(v) {
+            Some(c) => out.push(c),
+            None => anyhow::bail!(
+                "--allow-unqualified-component: unknown component `{v}`; known: all, {}",
+                Component::ALL
+                    .iter()
+                    .map(|c| c.id())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+        }
+    }
+    out.sort();
+    out.dedup();
+    Ok(out)
+}
+
+/// The outcome of the check.
+#[derive(Debug, Clone)]
+pub struct Scope {
+    pub features: GeometryFeatures,
+    /// Components found that are neither qualified nor allowed.
+    pub refused: Vec<FeatureCount>,
+    /// Unqualified components found and processed under `--allow-unqualified-component`.
+    pub allowed: Vec<FeatureCount>,
+    /// Why the 1D river components are not qualified in this geometry
+    /// ([`Scope::one_d_qualified`]), when it has some.
+    pub one_d_note: Option<String>,
+}
+
+impl Scope {
+    /// Count the components of an open geometry and classify them.
+    pub fn of(g: &GeometryHdf, allow: &[Component]) -> anyhow::Result<Self> {
+        let features = features::scan(g)?;
+        let file_version = g.root_attributes()?.file_version;
+        let has_2d_areas = g.area_names().is_ok_and(|names| !names.is_empty());
+        // The 1D components are qualified only in a 1D-only 7.0.2 geometry.
+        let one_d_note = xs_scope_reason(&features, file_version.as_deref(), has_2d_areas);
+        // Pump stations are qualified only in a 7.0.2 geometry with pipe conduits (P1).
+        let pipe_pumps = features
+            .features
+            .iter()
+            .any(|f| f.component == Component::PumpStations)
+            && features
+                .features
+                .iter()
+                .any(|f| f.component == Component::PipeConduits && f.count > 0)
+            && file_version.as_deref() == Some(PIPE_FILE_VERSION);
+        let (mut refused, mut allowed) = (Vec::new(), Vec::new());
+        for f in &features.features {
+            if is_qualified(f.component)
+                && !(one_d_note.is_some() && XS_COMPONENTS.contains(&f.component))
+                && (f.component != Component::PumpStations || pipe_pumps)
+            {
+                continue;
+            }
+            if allow.contains(&f.component) {
+                allowed.push(f.clone());
+            } else {
+                refused.push(f.clone());
+            }
+        }
+        Ok(Self {
+            features,
+            refused,
+            allowed,
+            one_d_note,
+        })
+    }
+
+    /// The `refused` record, or `None` when the geometry is in scope.
+    pub fn refusal(&self, g_hdf: &Path) -> Option<Value> {
+        (!self.refused.is_empty()).then(|| {
+            json!({
+                "reason": REASON,
+                "message": self.message(g_hdf),
+                "components": self.refused,
+            })
+        })
+    }
+
+    /// Whether the 1D river components of this geometry are qualified (none, or a 1D-only
+    /// HEC-RAS 7.0.2 geometry) rather than allowed or refused.
+    pub fn one_d_qualified(&self) -> bool {
+        self.one_d_note.is_none()
+    }
+
+    /// The refusal message, with the reason the 1D river components are refused, if they are.
+    pub fn message(&self, g_hdf: &Path) -> String {
+        let mut m = refusal_message(g_hdf, &self.refused);
+        if let Some(note) = &self.one_d_note
+            && self
+                .refused
+                .iter()
+                .any(|f| XS_COMPONENTS.contains(&f.component))
+        {
+            m.push_str(". 1D river components are refused here because ");
+            m.push_str(note);
+        }
+        m
+    }
+
+    /// Convert unsupported terrain modification forms to the CLI refusal contract.
+    pub fn terrain_result<T>(
+        &self,
+        result: anyhow::Result<T>,
+        g_hdf: &Path,
+        command: &str,
+        version: &VersionCheck,
+        report_path: Option<&Path>,
+    ) -> anyhow::Result<T> {
+        let Err(error) = result else {
+            return result;
+        };
+        if !matches!(
+            error.downcast_ref::<TerrainError>(),
+            Some(TerrainError::UnsupportedModification(_))
+        ) {
+            return Err(error);
+        }
+        let message = format!("refused: {error:#}");
+        let mut report = json!({
+            "status": "refused",
+            "command": command,
+            "geometry": g_hdf.display().to_string(),
+        });
+        version.record(&mut report);
+        self.record(g_hdf, &mut report);
+        report["refused"] = json!({
+            "reason": "terrain-modification-refused",
+            "message": message,
+        });
+        if let Some(path) = report_path {
+            std::fs::write(path, serde_json::to_string_pretty(&report)?)?;
+        }
+        Err(Refused { report, message }.into())
+    }
+
+    /// Add `components`, `refused` and `unqualified_components_allowed` to a JSON report.
+    pub fn record(&self, g_hdf: &Path, report: &mut Value) {
+        if let Some(obj) = report.as_object_mut() {
+            obj.insert("components".into(), json!(self.features.features));
+            // The engine's qualified scope, for callers that surface it (some entries are
+            // conditional: see [`QUALIFIED`]).
+            obj.insert(
+                "qualified_components".into(),
+                json!(QUALIFIED.iter().map(|c| c.id()).collect::<Vec<_>>()),
+            );
+            obj.insert("refused".into(), self.refusal(g_hdf).unwrap_or(Value::Null));
+            obj.insert(
+                "unqualified_components_allowed".into(),
+                json!(self.allowed.iter().map(|f| f.id).collect::<Vec<_>>()),
+            );
+        }
+    }
+}
+
+fn describe(f: &FeatureCount) -> String {
+    let types = if f.types.is_empty() {
+        String::new()
+    } else {
+        format!(": {}", f.types.join(", "))
+    };
+    format!("{} {} [{}] ({}{types})", f.count, f.label, f.id, f.location)
+}
+
+/// The refusal message: the file, each refused component with its count and source, and what
+/// to do instead.
+pub fn refusal_message(g_hdf: &Path, refused: &[FeatureCount]) -> String {
+    format!(
+        "refused: {}: the geometry has components this engine is not qualified to preprocess: {}. \
+         The engine computes 2D flow-area tables, the 1D tables (cross sections, storage areas, \
+         lateral structures, SA/SA connections) of 1D-only HEC-RAS 7.0.2 geometry and HEC-RAS \
+         7.0.2 pipe networks with their pump stations; preprocess this geometry with native \
+         HEC-RAS (nothing was written)",
+        g_hdf.display(),
+        refused.iter().map(describe).collect::<Vec<_>>().join("; "),
+    )
+}
+
+/// Check a geometry before a processing subcommand writes anything. Refuses with [`Refused`]
+/// (after writing the report to `report_path`, when given); otherwise warns about allowed
+/// unqualified components and returns the scope for the report.
+pub fn enforce(
+    g: &GeometryHdf,
+    g_hdf: &Path,
+    command: &str,
+    common: &crate::Common,
+    version: &VersionCheck,
+    report_path: Option<&Path>,
+) -> anyhow::Result<Scope> {
+    let scope = Scope::of(g, &common.allow_unqualified)?;
+    if let Some(message) =
+        pipe_version_refusal(g_hdf, &scope.features, version.file_version.as_deref())
+    {
+        let mut report = json!({
+            "status": "refused",
+            "command": command,
+            "geometry": g_hdf.display().to_string(),
+        });
+        version.record(&mut report);
+        scope.record(g_hdf, &mut report);
+        report["refused"] = json!({
+            "reason": PIPE_VERSION_REASON,
+            "message": message,
+            "required_file_version": PIPE_FILE_VERSION,
+            "components": scope.features.features.iter()
+                .filter(|f| PIPE_COMPONENTS.contains(&f.component) && f.count > 0)
+                .collect::<Vec<_>>(),
+        });
+        if let Some(p) = report_path {
+            std::fs::write(p, serde_json::to_string_pretty(&report)?)?;
+        }
+        return Err(Refused { report, message }.into());
+    }
+    if let Some(refused) = scope.refusal(g_hdf) {
+        let mut report = json!({
+            "status": "refused",
+            "command": command,
+            "geometry": g_hdf.display().to_string(),
+        });
+        version.record(&mut report);
+        scope.record(g_hdf, &mut report);
+        let message = refused["message"].as_str().unwrap_or_default().to_string();
+        if let Some(p) = report_path {
+            std::fs::write(p, serde_json::to_string_pretty(&report)?)?;
+        }
+        return Err(Refused { report, message }.into());
+    }
+    if !scope.allowed.is_empty() && command == "pipes" {
+        eprintln!(
+            "ras-preprocess: warning: {}: computing candidate pipe tables for validation only \
+             (--allow-unqualified-component: {}); native HEC-RAS must preprocess production \
+             pipe networks",
+            g_hdf.display(),
+            scope
+                .allowed
+                .iter()
+                .map(describe)
+                .collect::<Vec<_>>()
+                .join("; "),
+        );
+    } else if !scope.allowed.is_empty() {
+        eprintln!(
+            "ras-preprocess: warning: {}: processing the 2D tables of a geometry with unqualified \
+             components ({}) for validation only (--allow-unqualified-component); the engine \
+             writes no table for them, and native HEC-RAS must preprocess them",
+            g_hdf.display(),
+            scope
+                .allowed
+                .iter()
+                .map(describe)
+                .collect::<Vec<_>>()
+                .join("; "),
+        );
+    }
+    Ok(scope)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ras_commander_fast_preprocess_hdf::features::Source;
+
+    fn fc(c: Component, n: u64) -> FeatureCount {
+        FeatureCount {
+            id: c.id(),
+            component: c,
+            label: c.label(),
+            count: n,
+            source: Source::Hdf,
+            location: c.hdf_location(),
+            types: vec![],
+        }
+    }
+
+    #[test]
+    fn only_2d_connections_pipes_pipe_pumps_and_1d_components_are_qualified() {
+        for c in Component::ALL {
+            let expected = matches!(c, Component::TwoDConnections | Component::PumpStations)
+                || PIPE_COMPONENTS.contains(&c)
+                || XS_COMPONENTS.contains(&c);
+            assert_eq!(is_qualified(c), expected, "{c:?}");
+        }
+    }
+
+    /// Release guard (0.1.0): the 1D structure classes stay unqualified, so `stage1`, `stage4`
+    /// and `all` refuse them before writing anything (docs/known-gaps.md).
+    #[test]
+    fn bridges_culverts_and_other_1d_structures_are_not_qualified() {
+        for c in [
+            Component::Bridges,
+            Component::Culverts,
+            Component::MultipleOpenings,
+            Component::InlineStructures,
+            Component::OtherStructures,
+        ] {
+            assert!(!is_qualified(c), "{c:?}");
+            assert!(!QUALIFIED.contains(&c), "{c:?}");
+        }
+    }
+
+    fn features(found: &[(Component, u64)]) -> GeometryFeatures {
+        GeometryFeatures {
+            features: found.iter().map(|(c, n)| fc(*c, *n)).collect(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn pipe_networks_need_the_702_label() {
+        let pipes = features(&[(Component::PipeConduits, 16), (Component::PipeNodes, 17)]);
+        let g = Path::new("B.g01.hdf");
+        assert!(pipe_version_refusal(g, &pipes, Some(PIPE_FILE_VERSION)).is_none());
+        for label in [
+            Some("HEC-RAS 7.0.1 June 2026"),
+            Some("HEC-RAS 6.7 Beta 3 Development"),
+            Some("HEC-RAS 6.6 September 2024"),
+            None,
+        ] {
+            let m = pipe_version_refusal(g, &pipes, label).expect("refused");
+            assert!(m.starts_with("refused: B.g01.hdf:"), "{m}");
+            assert!(
+                m.contains("HEC-RAS 7.0.2 only") && m.contains("Re-save or convert"),
+                "{m}"
+            );
+            assert!(m.contains("16 pipe conduits [pipe-conduits]"), "{m}");
+        }
+        let two_d = features(&[
+            (Component::TwoDConnections, 3),
+            (Component::PipeConduits, 0),
+        ]);
+        assert!(pipe_version_refusal(g, &two_d, Some("HEC-RAS 7.0.1 June 2026")).is_none());
+    }
+
+    #[test]
+    fn one_d_rivers_need_a_1d_only_702_geometry() {
+        let rivers = features(&[
+            (Component::RiverReaches, 1),
+            (Component::CrossSections, 178),
+        ]);
+        assert!(xs_scope_reason(&rivers, Some(XS_FILE_VERSION), false).is_none());
+        for label in [
+            Some("HEC-RAS 7.0.1 June 2026"),
+            Some("HEC-RAS 6.6 September 2024"),
+            None,
+        ] {
+            let m = xs_scope_reason(&rivers, label, false).expect("refused");
+            assert!(m.contains("HEC-RAS 7.0.2 only"), "{m}");
+        }
+        let m = xs_scope_reason(&rivers, Some(XS_FILE_VERSION), true).expect("refused");
+        assert!(m.contains("mixed 1D/2D"), "{m}");
+        let two_d = features(&[
+            (Component::TwoDConnections, 3),
+            (Component::CrossSections, 0),
+        ]);
+        assert!(xs_scope_reason(&two_d, Some("HEC-RAS 7.0.1 June 2026"), true).is_none());
+    }
+
+    #[test]
+    fn allowed_ids_parse() {
+        let v = parse_allowed(&[
+            "cross-sections,lateral-structures".into(),
+            "cross-sections".into(),
+        ])
+        .unwrap();
+        assert_eq!(
+            v,
+            vec![Component::CrossSections, Component::LateralStructures]
+        );
+        let all = parse_allowed(&["all".into()]).unwrap();
+        // Conditionally qualified components (1D, pump stations) are still allowable.
+        assert_eq!(
+            all.len(),
+            Component::ALL.len() - QUALIFIED.len() + XS_COMPONENTS.len() + 1
+        );
+        assert!(
+            parse_allowed(&["pipes".into()])
+                .unwrap_err()
+                .to_string()
+                .contains("pipe-conduits")
+        );
+    }
+
+    #[test]
+    fn message_names_every_component_count_and_source() {
+        let m = refusal_message(
+            Path::new("M.g02.hdf"),
+            &[
+                fc(Component::CrossSections, 61),
+                fc(Component::LateralStructures, 2),
+            ],
+        );
+        assert!(m.starts_with("refused: M.g02.hdf:"), "{m}");
+        assert!(
+            m.contains(
+                "61 1D cross sections [cross-sections] (Geometry/Cross Sections/Attributes)"
+            ),
+            "{m}"
+        );
+        assert!(m.contains("2 lateral structures [lateral-structures] (Geometry/Structures/Attributes Type=Lateral)"), "{m}");
+        assert!(
+            m.contains("native HEC-RAS") && m.contains("nothing was written"),
+            "{m}"
+        );
+    }
+}

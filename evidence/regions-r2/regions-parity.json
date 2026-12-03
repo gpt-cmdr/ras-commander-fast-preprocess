@@ -1,0 +1,302 @@
+[
+ {
+  "geometry": "a local work folder",
+  "file_version": "HEC-RAS 7.0.2 October 2026",
+  "land_cover_regions": {
+   "source": "plain-text",
+   "regions": [
+    {
+     "name": "Flat Area",
+     "2d_area": "2D Interior Area"
+    }
+   ],
+   "internal_cells": 1918,
+   "internal_faces": 3762,
+   "external_faces": 193,
+   "parity": {
+    "Attributes": {
+     "bitwise": true,
+     "rows": 1,
+     "native_rows": 1
+    },
+    "Calibration Table": {
+     "bitwise": true,
+     "rows": 7,
+     "native_rows": 7
+    },
+    "External Faces": {
+     "bitwise": true,
+     "rows": 193,
+     "native_rows": 193
+    },
+    "Internal Cells": {
+     "bitwise": true,
+     "rows": 1918,
+     "native_rows": 1918,
+     "same_set": true,
+     "same_bins_in_order": true
+    },
+    "Internal Faces": {
+     "bitwise": true,
+     "rows": 3762,
+     "native_rows": 3762
+    },
+    "Polygon Info": {
+     "bitwise": true,
+     "rows": 1,
+     "native_rows": 1
+    },
+    "Polygon Parts": {
+     "bitwise": true,
+     "rows": 1,
+     "native_rows": 1
+    },
+    "Polygon Points": {
+     "bitwise": true,
+     "rows": 42,
+     "native_rows": 42
+    }
+   }
+  }
+ },
+ {
+  "geometry": "a local work folder",
+  "file_version": "HEC-RAS 7.0.2 October 2026",
+  "land_cover_regions": {
+   "source": "plain-text",
+   "regions": [
+    {
+     "name": "Flat Area",
+     "2d_area": "2D Interior Area"
+    }
+   ],
+   "internal_cells": 1918,
+   "internal_faces": 3762,
+   "external_faces": 193,
+   "parity": {
+    "Attributes": {
+     "bitwise": true,
+     "rows": 1,
+     "native_rows": 1
+    },
+    "Calibration Table": {
+     "bitwise": true,
+     "rows": 7,
+     "native_rows": 7
+    },
+    "External Faces": {
+     "bitwise": true,
+     "rows": 193,
+     "native_rows": 193
+    },
+    "Internal Cells": {
+     "bitwise": true,
+     "rows": 1918,
+     "native_rows": 1918,
+     "same_set": true,
+     "same_bins_in_order": true
+    },
+    "Internal Faces": {
+     "bitwise": true,
+     "rows": 3762,
+     "native_rows": 3762
+    },
+    "Polygon Info": {
+     "bitwise": true,
+     "rows": 1,
+     "native_rows": 1
+    },
+    "Polygon Parts": {
+     "bitwise": true,
+     "rows": 1,
+     "native_rows": 1
+    },
+    "Polygon Points": {
+     "bitwise": true,
+     "rows": 42,
+     "native_rows": 42
+    }
+   }
+  }
+ },
+ {
+  "geometry": "a local work folder",
+  "file_version": "HEC-RAS 7.0.1 June 2026",
+  "land_cover_regions": {
+   "source": "plain-text",
+   "regions": [
+    {
+     "name": "Flat Area",
+     "2d_area": "2D Interior Area"
+    }
+   ],
+   "internal_cells": 1918,
+   "internal_faces": 3762,
+   "external_faces": 193,
+   "parity": {
+    "Attributes": {
+     "bitwise": true,
+     "rows": 1,
+     "native_rows": 1
+    },
+    "Calibration Table": {
+     "bitwise": true,
+     "rows": 7,
+     "native_rows": 7
+    },
+    "External Faces": {
+     "bitwise": true,
+     "rows": 193,
+     "native_rows": 193
+    },
+    "Internal Cells": {
+     "bitwise": false,
+     "rows": 1918,
+     "native_rows": 1918,
+     "same_set": true,
+     "same_bins_in_order": true
+    },
+    "Internal Faces": {
+     "bitwise": true,
+     "rows": 3762,
+     "native_rows": 3762
+    },
+    "Polygon Info": {
+     "bitwise": true,
+     "rows": 1,
+     "native_rows": 1
+    },
+    "Polygon Parts": {
+     "bitwise": true,
+     "rows": 1,
+     "native_rows": 1
+    },
+    "Polygon Points": {
+     "bitwise": true,
+     "rows": 42,
+     "native_rows": 42
+    }
+   }
+  }
+ },
+ {
+  "geometry": "a local work folder",
+  "file_version": "HEC-RAS 7.0.1 June 2026",
+  "land_cover_regions": {
+   "source": "plain-text",
+   "regions": [
+    {
+     "name": "Span Both n",
+     "2d_area": "BaldEagleCr"
+    }
+   ],
+   "internal_cells": 39,
+   "internal_faces": 66,
+   "external_faces": 30,
+   "parity": {
+    "Attributes": {
+     "bitwise": true,
+     "rows": 1,
+     "native_rows": 1
+    },
+    "Calibration Table": {
+     "bitwise": true,
+     "rows": 17,
+     "native_rows": 17
+    },
+    "External Faces": {
+     "bitwise": true,
+     "rows": 30,
+     "native_rows": 30
+    },
+    "Internal Cells": {
+     "bitwise": false,
+     "rows": 39,
+     "native_rows": 39,
+     "same_set": true,
+     "same_bins_in_order": true
+    },
+    "Internal Faces": {
+     "bitwise": true,
+     "rows": 66,
+     "native_rows": 66
+    },
+    "Polygon Info": {
+     "bitwise": true,
+     "rows": 1,
+     "native_rows": 1
+    },
+    "Polygon Parts": {
+     "bitwise": true,
+     "rows": 1,
+     "native_rows": 1
+    },
+    "Polygon Points": {
+     "bitwise": true,
+     "rows": 5,
+     "native_rows": 5
+    }
+   }
+  }
+ },
+ {
+  "geometry": "a local work folder",
+  "file_version": "HEC-RAS 7.0.1 June 2026",
+  "land_cover_regions": {
+   "source": "plain-text",
+   "regions": [
+    {
+     "name": "Span Both n",
+     "2d_area": "BaldEagleCr"
+    }
+   ],
+   "internal_cells": 39,
+   "internal_faces": 66,
+   "external_faces": 30,
+   "parity": {
+    "Attributes": {
+     "bitwise": true,
+     "rows": 1,
+     "native_rows": 1
+    },
+    "Calibration Table": {
+     "bitwise": true,
+     "rows": 17,
+     "native_rows": 17
+    },
+    "External Faces": {
+     "bitwise": true,
+     "rows": 30,
+     "native_rows": 30
+    },
+    "Internal Cells": {
+     "bitwise": false,
+     "rows": 39,
+     "native_rows": 39,
+     "same_set": true,
+     "same_bins_in_order": true
+    },
+    "Internal Faces": {
+     "bitwise": true,
+     "rows": 66,
+     "native_rows": 66
+    },
+    "Polygon Info": {
+     "bitwise": true,
+     "rows": 1,
+     "native_rows": 1
+    },
+    "Polygon Parts": {
+     "bitwise": true,
+     "rows": 1,
+     "native_rows": 1
+    },
+    "Polygon Points": {
+     "bitwise": true,
+     "rows": 5,
+     "native_rows": 5
+    }
+   }
+  }
+ }
+]

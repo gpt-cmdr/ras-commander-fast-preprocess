@@ -1,0 +1,280 @@
+{
+ "case": "muncie-g02",
+ "input": "a local work folder",
+ "old_bin": "a local work folder",
+ "old_sha256": "84d26d684583e5afe8f6451029ecc4a1650c1e0379fdfa642875c48d22bf76d4",
+ "new_bin": "a local work folder",
+ "new_sha256": "8cf0941503f8b007f340ca0241ce66eb509ad5f961146bc889c5e813fe6a5495",
+ "groups": {
+  "native": {
+   "old": {
+    "args": [
+     "all",
+     "a local work folder",
+     "--threads",
+     "8",
+     "--sort",
+     "introsort",
+     "--out",
+     "a local work folder",
+     "--mode",
+     "native"
+    ],
+    "rc": 0,
+    "wall_s": 0.2,
+    "files": {
+     "2D_Interior_Area.Faces_Profile_Info.bin": "d8d5730f8557eeb60a762c29efc6a4057286e202b8a72288a35109208833a2e8",
+     "2D_Interior_Area.Faces_Profile_Values.bin": "c0e5cd82cdb2a621e01f6bb48dbaba65abd1df2c749d5ed4ff4bfe251d1c5d51",
+     "2D_Interior_Area.Cells_Center_Manning_s_n.bin": "07c6809137fb52a6263f642e264395741696b78c1c71820869e71afb81e831b3",
+     "2D_Interior_Area.Faces_Area_Elevation_Info.bin": "7306f68c0a6e8bbfb7ba5fac79175d366366d183e4d20ae1dfa367dbc77a0da7",
+     "2D_Interior_Area.Faces_Area_Elevation_Values.bin": "c67633b777fa8fa70e0ac4ef9621890d7b57e236e711d9f7a39b260e14524418",
+     "2D_Interior_Area.Faces_Minimum_Elevation.bin": "19d7fe93cd5a36dd06442b478e9a3c1903d681bac3cd99ce96e79d74b6d3dec6",
+     "2D_Interior_Area.Faces_Low_Elevation_Centroid.bin": "db67b07a90dc266e4992d51b858cb6391d7c3e9a66451db85abdcdae2a58b219",
+     "2D_Interior_Area.Cells_Volume_Elevation_Info.bin": "5b3387ed070adaf8077e51c198bedebb4c284f9fddbd4b6a7bdf3c0001aede8e",
+     "2D_Interior_Area.Cells_Volume_Elevation_Values.bin": "728c920cf1c2922720da4549e0647a67805548f94d8db715033cb4c01e28840a",
+     "2D_Interior_Area.Cells_Surface_Area.bin": "c6e0c721ff0913292f9adfc04b40fa66209acec02f028cd324d434d26a031e30",
+     "2D_Interior_Area.Cells_Minimum_Elevation.bin": "cb0083459f40bc8afdf774ed49363ce54fbd1b96c34dfde748ee293fa754ebbd",
+     "2D_Interior_Area.FacePoints_Elevation.bin": "0198a5b942f1f33fd2a5b49bfa8a3a1b4e53bc37cfb1929794f922961ced4457"
+    },
+    "corrections": [],
+    "notices": [],
+    "vs_native": {
+     "datasets": 12,
+     "bitwise": 12,
+     "differs": []
+    }
+   },
+   "new": {
+    "args": [
+     "all",
+     "a local work folder",
+     "--threads",
+     "8",
+     "--sort",
+     "introsort",
+     "--out",
+     "a local work folder"
+    ],
+    "rc": 0,
+    "wall_s": 0.2,
+    "files": {
+     "2D_Interior_Area.Faces_Profile_Info.bin": "d8d5730f8557eeb60a762c29efc6a4057286e202b8a72288a35109208833a2e8",
+     "2D_Interior_Area.Faces_Profile_Values.bin": "c0e5cd82cdb2a621e01f6bb48dbaba65abd1df2c749d5ed4ff4bfe251d1c5d51",
+     "2D_Interior_Area.Cells_Center_Manning_s_n.bin": "07c6809137fb52a6263f642e264395741696b78c1c71820869e71afb81e831b3",
+     "2D_Interior_Area.Faces_Area_Elevation_Info.bin": "7306f68c0a6e8bbfb7ba5fac79175d366366d183e4d20ae1dfa367dbc77a0da7",
+     "2D_Interior_Area.Faces_Area_Elevation_Values.bin": "c67633b777fa8fa70e0ac4ef9621890d7b57e236e711d9f7a39b260e14524418",
+     "2D_Interior_Area.Faces_Minimum_Elevation.bin": "19d7fe93cd5a36dd06442b478e9a3c1903d681bac3cd99ce96e79d74b6d3dec6",
+     "2D_Interior_Area.Faces_Low_Elevation_Centroid.bin": "db67b07a90dc266e4992d51b858cb6391d7c3e9a66451db85abdcdae2a58b219",
+     "2D_Interior_Area.Cells_Volume_Elevation_Info.bin": "5b3387ed070adaf8077e51c198bedebb4c284f9fddbd4b6a7bdf3c0001aede8e",
+     "2D_Interior_Area.Cells_Volume_Elevation_Values.bin": "728c920cf1c2922720da4549e0647a67805548f94d8db715033cb4c01e28840a",
+     "2D_Interior_Area.Cells_Surface_Area.bin": "c6e0c721ff0913292f9adfc04b40fa66209acec02f028cd324d434d26a031e30",
+     "2D_Interior_Area.Cells_Minimum_Elevation.bin": "cb0083459f40bc8afdf774ed49363ce54fbd1b96c34dfde748ee293fa754ebbd",
+     "2D_Interior_Area.FacePoints_Elevation.bin": "0198a5b942f1f33fd2a5b49bfa8a3a1b4e53bc37cfb1929794f922961ced4457"
+    },
+    "corrections": [],
+    "notices": [],
+    "vs_native": {
+     "datasets": 12,
+     "bitwise": 12,
+     "differs": []
+    }
+   },
+   "identical_to_old": {
+    "new": true
+   }
+  },
+  "corrected": {
+   "old": {
+    "args": [
+     "all",
+     "a local work folder",
+     "--threads",
+     "8",
+     "--sort",
+     "introsort",
+     "--out",
+     "a local work folder",
+     "--mode",
+     "corrected"
+    ],
+    "rc": 0,
+    "wall_s": 0.1,
+    "files": {
+     "2D_Interior_Area.Faces_Profile_Info.bin": "d8d5730f8557eeb60a762c29efc6a4057286e202b8a72288a35109208833a2e8",
+     "2D_Interior_Area.Faces_Profile_Values.bin": "c0e5cd82cdb2a621e01f6bb48dbaba65abd1df2c749d5ed4ff4bfe251d1c5d51",
+     "2D_Interior_Area.Cells_Center_Manning_s_n.bin": "07c6809137fb52a6263f642e264395741696b78c1c71820869e71afb81e831b3",
+     "2D_Interior_Area.Faces_Area_Elevation_Info.bin": "7306f68c0a6e8bbfb7ba5fac79175d366366d183e4d20ae1dfa367dbc77a0da7",
+     "2D_Interior_Area.Faces_Area_Elevation_Values.bin": "c67633b777fa8fa70e0ac4ef9621890d7b57e236e711d9f7a39b260e14524418",
+     "2D_Interior_Area.Faces_Minimum_Elevation.bin": "19d7fe93cd5a36dd06442b478e9a3c1903d681bac3cd99ce96e79d74b6d3dec6",
+     "2D_Interior_Area.Faces_Low_Elevation_Centroid.bin": "db67b07a90dc266e4992d51b858cb6391d7c3e9a66451db85abdcdae2a58b219",
+     "2D_Interior_Area.Cells_Volume_Elevation_Info.bin": "5b3387ed070adaf8077e51c198bedebb4c284f9fddbd4b6a7bdf3c0001aede8e",
+     "2D_Interior_Area.Cells_Volume_Elevation_Values.bin": "728c920cf1c2922720da4549e0647a67805548f94d8db715033cb4c01e28840a",
+     "2D_Interior_Area.Cells_Surface_Area.bin": "c6e0c721ff0913292f9adfc04b40fa66209acec02f028cd324d434d26a031e30",
+     "2D_Interior_Area.Cells_Minimum_Elevation.bin": "cb0083459f40bc8afdf774ed49363ce54fbd1b96c34dfde748ee293fa754ebbd",
+     "2D_Interior_Area.FacePoints_Elevation.bin": "0198a5b942f1f33fd2a5b49bfa8a3a1b4e53bc37cfb1929794f922961ced4457"
+    },
+    "corrections": [],
+    "notices": [],
+    "vs_native": {
+     "datasets": 12,
+     "bitwise": 12,
+     "differs": []
+    }
+   },
+   "new": {
+    "args": [
+     "all",
+     "a local work folder",
+     "--threads",
+     "8",
+     "--sort",
+     "introsort",
+     "--out",
+     "a local work folder",
+     "--correct-composite-mask",
+     "--correct-face-mann-overrides",
+     "--units",
+     "root"
+    ],
+    "rc": 0,
+    "wall_s": 0.1,
+    "files": {
+     "2D_Interior_Area.Faces_Profile_Info.bin": "d8d5730f8557eeb60a762c29efc6a4057286e202b8a72288a35109208833a2e8",
+     "2D_Interior_Area.Faces_Profile_Values.bin": "c0e5cd82cdb2a621e01f6bb48dbaba65abd1df2c749d5ed4ff4bfe251d1c5d51",
+     "2D_Interior_Area.Cells_Center_Manning_s_n.bin": "07c6809137fb52a6263f642e264395741696b78c1c71820869e71afb81e831b3",
+     "2D_Interior_Area.Faces_Area_Elevation_Info.bin": "7306f68c0a6e8bbfb7ba5fac79175d366366d183e4d20ae1dfa367dbc77a0da7",
+     "2D_Interior_Area.Faces_Area_Elevation_Values.bin": "c67633b777fa8fa70e0ac4ef9621890d7b57e236e711d9f7a39b260e14524418",
+     "2D_Interior_Area.Faces_Minimum_Elevation.bin": "19d7fe93cd5a36dd06442b478e9a3c1903d681bac3cd99ce96e79d74b6d3dec6",
+     "2D_Interior_Area.Faces_Low_Elevation_Centroid.bin": "db67b07a90dc266e4992d51b858cb6391d7c3e9a66451db85abdcdae2a58b219",
+     "2D_Interior_Area.Cells_Volume_Elevation_Info.bin": "5b3387ed070adaf8077e51c198bedebb4c284f9fddbd4b6a7bdf3c0001aede8e",
+     "2D_Interior_Area.Cells_Volume_Elevation_Values.bin": "728c920cf1c2922720da4549e0647a67805548f94d8db715033cb4c01e28840a",
+     "2D_Interior_Area.Cells_Surface_Area.bin": "c6e0c721ff0913292f9adfc04b40fa66209acec02f028cd324d434d26a031e30",
+     "2D_Interior_Area.Cells_Minimum_Elevation.bin": "cb0083459f40bc8afdf774ed49363ce54fbd1b96c34dfde748ee293fa754ebbd",
+     "2D_Interior_Area.FacePoints_Elevation.bin": "0198a5b942f1f33fd2a5b49bfa8a3a1b4e53bc37cfb1929794f922961ced4457"
+    },
+    "corrections": [],
+    "notices": [],
+    "vs_native": {
+     "datasets": 12,
+     "bitwise": 12,
+     "differs": []
+    }
+   },
+   "new-alias": {
+    "args": [
+     "all",
+     "a local work folder",
+     "--threads",
+     "8",
+     "--sort",
+     "introsort",
+     "--out",
+     "a local work folder",
+     "--mode",
+     "corrected"
+    ],
+    "rc": 0,
+    "wall_s": 0.1,
+    "files": {
+     "2D_Interior_Area.Faces_Profile_Info.bin": "d8d5730f8557eeb60a762c29efc6a4057286e202b8a72288a35109208833a2e8",
+     "2D_Interior_Area.Faces_Profile_Values.bin": "c0e5cd82cdb2a621e01f6bb48dbaba65abd1df2c749d5ed4ff4bfe251d1c5d51",
+     "2D_Interior_Area.Cells_Center_Manning_s_n.bin": "07c6809137fb52a6263f642e264395741696b78c1c71820869e71afb81e831b3",
+     "2D_Interior_Area.Faces_Area_Elevation_Info.bin": "7306f68c0a6e8bbfb7ba5fac79175d366366d183e4d20ae1dfa367dbc77a0da7",
+     "2D_Interior_Area.Faces_Area_Elevation_Values.bin": "c67633b777fa8fa70e0ac4ef9621890d7b57e236e711d9f7a39b260e14524418",
+     "2D_Interior_Area.Faces_Minimum_Elevation.bin": "19d7fe93cd5a36dd06442b478e9a3c1903d681bac3cd99ce96e79d74b6d3dec6",
+     "2D_Interior_Area.Faces_Low_Elevation_Centroid.bin": "db67b07a90dc266e4992d51b858cb6391d7c3e9a66451db85abdcdae2a58b219",
+     "2D_Interior_Area.Cells_Volume_Elevation_Info.bin": "5b3387ed070adaf8077e51c198bedebb4c284f9fddbd4b6a7bdf3c0001aede8e",
+     "2D_Interior_Area.Cells_Volume_Elevation_Values.bin": "728c920cf1c2922720da4549e0647a67805548f94d8db715033cb4c01e28840a",
+     "2D_Interior_Area.Cells_Surface_Area.bin": "c6e0c721ff0913292f9adfc04b40fa66209acec02f028cd324d434d26a031e30",
+     "2D_Interior_Area.Cells_Minimum_Elevation.bin": "cb0083459f40bc8afdf774ed49363ce54fbd1b96c34dfde748ee293fa754ebbd",
+     "2D_Interior_Area.FacePoints_Elevation.bin": "0198a5b942f1f33fd2a5b49bfa8a3a1b4e53bc37cfb1929794f922961ced4457"
+    },
+    "corrections": [],
+    "notices": [],
+    "vs_native": {
+     "datasets": 12,
+     "bitwise": 12,
+     "differs": []
+    }
+   },
+   "identical_to_old": {
+    "new": true,
+    "new-alias": true
+   }
+  },
+  "single": {
+   "new-d4": {
+    "args": [
+     "all",
+     "a local work folder",
+     "--threads",
+     "8",
+     "--sort",
+     "introsort",
+     "--out",
+     "a local work folder",
+     "--correct-composite-mask"
+    ],
+    "rc": 0,
+    "wall_s": 0.1,
+    "files": {
+     "2D_Interior_Area.Faces_Profile_Info.bin": "d8d5730f8557eeb60a762c29efc6a4057286e202b8a72288a35109208833a2e8",
+     "2D_Interior_Area.Faces_Profile_Values.bin": "c0e5cd82cdb2a621e01f6bb48dbaba65abd1df2c749d5ed4ff4bfe251d1c5d51",
+     "2D_Interior_Area.Cells_Center_Manning_s_n.bin": "07c6809137fb52a6263f642e264395741696b78c1c71820869e71afb81e831b3",
+     "2D_Interior_Area.Faces_Area_Elevation_Info.bin": "7306f68c0a6e8bbfb7ba5fac79175d366366d183e4d20ae1dfa367dbc77a0da7",
+     "2D_Interior_Area.Faces_Area_Elevation_Values.bin": "c67633b777fa8fa70e0ac4ef9621890d7b57e236e711d9f7a39b260e14524418",
+     "2D_Interior_Area.Faces_Minimum_Elevation.bin": "19d7fe93cd5a36dd06442b478e9a3c1903d681bac3cd99ce96e79d74b6d3dec6",
+     "2D_Interior_Area.Faces_Low_Elevation_Centroid.bin": "db67b07a90dc266e4992d51b858cb6391d7c3e9a66451db85abdcdae2a58b219",
+     "2D_Interior_Area.Cells_Volume_Elevation_Info.bin": "5b3387ed070adaf8077e51c198bedebb4c284f9fddbd4b6a7bdf3c0001aede8e",
+     "2D_Interior_Area.Cells_Volume_Elevation_Values.bin": "728c920cf1c2922720da4549e0647a67805548f94d8db715033cb4c01e28840a",
+     "2D_Interior_Area.Cells_Surface_Area.bin": "c6e0c721ff0913292f9adfc04b40fa66209acec02f028cd324d434d26a031e30",
+     "2D_Interior_Area.Cells_Minimum_Elevation.bin": "cb0083459f40bc8afdf774ed49363ce54fbd1b96c34dfde748ee293fa754ebbd",
+     "2D_Interior_Area.FacePoints_Elevation.bin": "0198a5b942f1f33fd2a5b49bfa8a3a1b4e53bc37cfb1929794f922961ced4457"
+    },
+    "corrections": [],
+    "notices": [],
+    "vs_native": {
+     "datasets": 12,
+     "bitwise": 12,
+     "differs": []
+    }
+   },
+   "new-d5": {
+    "args": [
+     "all",
+     "a local work folder",
+     "--threads",
+     "8",
+     "--sort",
+     "introsort",
+     "--out",
+     "a local work folder",
+     "--correct-face-mann-overrides"
+    ],
+    "rc": 0,
+    "wall_s": 0.1,
+    "files": {
+     "2D_Interior_Area.Faces_Profile_Info.bin": "d8d5730f8557eeb60a762c29efc6a4057286e202b8a72288a35109208833a2e8",
+     "2D_Interior_Area.Faces_Profile_Values.bin": "c0e5cd82cdb2a621e01f6bb48dbaba65abd1df2c749d5ed4ff4bfe251d1c5d51",
+     "2D_Interior_Area.Cells_Center_Manning_s_n.bin": "07c6809137fb52a6263f642e264395741696b78c1c71820869e71afb81e831b3",
+     "2D_Interior_Area.Faces_Area_Elevation_Info.bin": "7306f68c0a6e8bbfb7ba5fac79175d366366d183e4d20ae1dfa367dbc77a0da7",
+     "2D_Interior_Area.Faces_Area_Elevation_Values.bin": "c67633b777fa8fa70e0ac4ef9621890d7b57e236e711d9f7a39b260e14524418",
+     "2D_Interior_Area.Faces_Minimum_Elevation.bin": "19d7fe93cd5a36dd06442b478e9a3c1903d681bac3cd99ce96e79d74b6d3dec6",
+     "2D_Interior_Area.Faces_Low_Elevation_Centroid.bin": "db67b07a90dc266e4992d51b858cb6391d7c3e9a66451db85abdcdae2a58b219",
+     "2D_Interior_Area.Cells_Volume_Elevation_Info.bin": "5b3387ed070adaf8077e51c198bedebb4c284f9fddbd4b6a7bdf3c0001aede8e",
+     "2D_Interior_Area.Cells_Volume_Elevation_Values.bin": "728c920cf1c2922720da4549e0647a67805548f94d8db715033cb4c01e28840a",
+     "2D_Interior_Area.Cells_Surface_Area.bin": "c6e0c721ff0913292f9adfc04b40fa66209acec02f028cd324d434d26a031e30",
+     "2D_Interior_Area.Cells_Minimum_Elevation.bin": "cb0083459f40bc8afdf774ed49363ce54fbd1b96c34dfde748ee293fa754ebbd",
+     "2D_Interior_Area.FacePoints_Elevation.bin": "0198a5b942f1f33fd2a5b49bfa8a3a1b4e53bc37cfb1929794f922961ced4457"
+    },
+    "corrections": [],
+    "notices": [],
+    "vs_native": {
+     "datasets": 12,
+     "bitwise": 12,
+     "differs": []
+    }
+   }
+  }
+ }
+}

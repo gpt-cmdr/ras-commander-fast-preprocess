@@ -1,0 +1,56 @@
+{
+ "geometry": "a local work folder",
+ "processors": 8,
+ "runs": [
+  {
+   "run": 1,
+   "file": "run-1-w5.hdf",
+   "version": "7.0.2",
+   "limit": 5,
+   "engine_rule_cells_differing": 0,
+   "engine_first": [],
+   "one_mask_cells_differing": 0,
+   "one_mask_first": []
+  },
+  {
+   "run": 2,
+   "file": "run-2-w8.hdf",
+   "version": "7.0.2",
+   "limit": 8,
+   "engine_rule_cells_differing": 0,
+   "engine_first": [],
+   "one_mask_cells_differing": 0,
+   "one_mask_first": []
+  },
+  {
+   "run": 3,
+   "file": "run-3-w12.hdf",
+   "version": "7.0.2",
+   "limit": 12,
+   "engine_rule_cells_differing": 0,
+   "engine_first": [],
+   "one_mask_cells_differing": 0,
+   "one_mask_first": []
+  },
+  {
+   "run": 4,
+   "file": "run-4-w16.hdf",
+   "version": "7.0.2",
+   "limit": 16,
+   "engine_rule_cells_differing": 0,
+   "engine_first": [],
+   "one_mask_cells_differing": 0,
+   "one_mask_first": []
+  },
+  {
+   "run": 5,
+   "file": "run-5-w4.hdf",
+   "version": "7.0.2",
+   "limit": 4,
+   "engine_rule_cells_differing": 0,
+   "engine_first": [],
+   "one_mask_cells_differing": 0,
+   "one_mask_first": []
+  }
+ ]
+}

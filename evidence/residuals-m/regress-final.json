@@ -1,0 +1,134 @@
+{
+ "p1": {},
+ "p2": {},
+ "p1t": {},
+ "p2t": {},
+ "p5t": {},
+ "p6t": {},
+ "p7t": {},
+ "c0t": {},
+ "c1t": {},
+ "c2t": {},
+ "c3t": {},
+ "c4t": {},
+ "i_chan": {},
+ "i_levee": {},
+ "j_bend_flat": {},
+ "j_bend_full": {},
+ "j_bend_sym": {},
+ "i_ell": {},
+ "i_multi2": {},
+ "be_multi": {},
+ "l1b": {},
+ "l1bt": {},
+ "l2": {},
+ "l2t": {},
+ "l3t": {},
+ "t_elc": {},
+ "t_safb": {},
+ "t_ve": {},
+ "t_upgu": {},
+ "t_elc_r0t": {},
+ "t_elc_r1t": {},
+ "t_elc_r2t": {},
+ "t_safb_r0t": {},
+ "t_safb_r1t": {
+  "2D Interior Area/Faces Profile": {
+   "differ": 1,
+   "first": [
+    6158
+   ],
+   "max_abs": [
+    1.9e-06,
+    0.0
+   ],
+   "max_curve": [
+    0.0
+   ]
+  }
+ },
+ "t_safb_r2t": {},
+ "t_ve_r0t": {},
+ "t_ve_r1t": {},
+ "t_ve_r2t": {},
+ "t_upgu_r0t": {},
+ "t_upgu_r1t": {},
+ "t_upgu_r2t": {},
+ "J:be-g01": {},
+ "J:be-g02": {},
+ "J:be-g03": {
+  "BaldEagleCr/Faces Area Elevation": {
+   "differ": 2,
+   "first": [
+    13975,
+    46143
+   ],
+   "max_abs": [
+    0.0,
+    0.0,
+    0.0,
+    0.08
+   ],
+   "max_curve": [
+    0.0,
+    0.0,
+    0.08
+   ]
+  }
+ },
+ "J:be-g06": {},
+ "J:be-g08": {},
+ "J:be-g09": {},
+ "J:be-g10": {},
+ "J:be-g11": {},
+ "J:be-g12": {},
+ "J:be-g13": {},
+ "J:be-g01-clcmfn": {
+  "BaldEagleCr/Cells Center Manning's n": {
+   "differ": 2,
+   "first": [
+    68000,
+    68001
+   ],
+   "max_abs": 0.0038960203528404236,
+   "max_curve": null
+  }
+ },
+ "J:be-g09-clcmfn": {},
+ "J:muncie-g02": {},
+ "J:muncie-g04": {},
+ "J:chippewa-g01": {
+  "error": "ras-preprocess: Perimeter 1: stage 2: Land Cover Filename resolves to a local work folder, which does not exist; the Rust preprocessor does not resolve layers through the .rasmap. Point the geometry's Land Cover association at the layer file\n"
+ },
+ "J:weise-g08": {},
+ "J:davis-g02": {},
+ "J:ebfe-maurepas": {},
+ "J:ebfe-cummins10m": {},
+ "safb": {
+  "Scott_AFB_2D/Faces Profile": {
+   "differ": 2,
+   "first": [
+    22181,
+    41710
+   ],
+   "max_abs": [
+    1e-07,
+    0.0
+   ],
+   "max_curve": [
+    0.0689015
+   ]
+  }
+ },
+ "upgu3_stage1": {
+  "faces": 637473,
+  "bitwise_faces": 637473,
+  "count_mismatch_faces": 0,
+  "value_mismatch_faces": 0,
+  "max_station_abs_diff": 0.0,
+  "max_elevation_abs_diff": 0.0,
+  "facepoints_elevation_bitwise": 344797,
+  "facepoints_elevation_total": 344797,
+  "first": []
+ }
+}

@@ -1,0 +1,147 @@
+{
+  "case": "lwi-elc-g03",
+  "source": "L:\\USB_Archive\\Region 6\\ELC_Design_Storm_20250628\\Model\\EC_RAS",
+  "geometry": "EC_ELouisianaCoastal.g03",
+  "prep_done": {
+    "case": "lwi-elc-g03",
+    "step": "prep",
+    "source": "L:\\USB_Archive\\Region 6\\ELC_Design_Storm_20250628\\Model\\EC_RAS",
+    "features_note": "",
+    "copy": {
+      "robocopy_rc": 1,
+      "seconds": 22.8,
+      "copied_bytes": 2657878947,
+      "delivered_hdf": "a local work folder",
+      "delivered_sha256": "92a70375c088234ba633c848f5622599b2937a1bde613f8a92647373bfb7727d"
+    },
+    "delivered_inventory": {
+      "file_version": "HEC-RAS 7.0.1 June 2026",
+      "units": "US Customary",
+      "terrain_ref": ".\\Terrain\\2022LiDAR+CoNED.hdf",
+      "land_cover_ref": ".\\Landuse_data\\EC_2D_Landuse_2019CCAP.hdf",
+      "infiltration_ref": ".\\Soil_data\\EC_2D_Infiltration_Exist_01.hdf",
+      "total_cells": 0,
+      "total_faces": 0,
+      "terrain": {
+        "sources": [
+          [
+            "2022LiDAR+CoNED.2022LiDAR+CoNED",
+            621.02
+          ]
+        ],
+        "stitch_tin": true,
+        "root_modifications": [
+          "Abutements",
+          "Channels",
+          "Fill",
+          "FloodControl Structure",
+          "Levee Elevation",
+          "Pump Stations"
+        ],
+        "terrain_link": "HardLink"
+      },
+      "areas": {}
+    },
+    "text_features": {
+      "breaklines": 82,
+      "refinement_regions": 0,
+      "lcmann_region_tables": 0,
+      "lcmann_table_rows_header": [
+        "13"
+      ],
+      "connections": 84,
+      "storage_areas_2d": 1,
+      "program_version": "6.50"
+    },
+    "plan": "11",
+    "plans_sharing_geometry": [
+      "11",
+      "15",
+      "16",
+      "18",
+      "19",
+      "20",
+      "21",
+      "22",
+      "23",
+      "24",
+      "25",
+      "26",
+      "27",
+      "28",
+      "09",
+      "10",
+      "12",
+      "13",
+      "14",
+      "17",
+      "29",
+      "30",
+      "31",
+      "32",
+      "33",
+      "34",
+      "35",
+      "36"
+    ],
+    "geometry_preprocessor": {
+      "success": false,
+      "seconds": 9.7,
+      "error": "- Error generating Mesh. Please review mesh for errors.",
+      "error_count": 1,
+      "warning_count": 0,
+      "first_error_line": "- Error generating Mesh. Please review mesh for errors.",
+      "return_code": 0,
+      "timed_out": false,
+      "output_changed": false,
+      "executable_sha256": null,
+      "elapsed_seconds": 9.73828125,
+      "stdout_tail": "Current executing assembly Folder: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\r\nServer: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\\PipeServer.exe\r\nStarting async client on '0e4417c1-9973-4017-aea0-33a4d38c9cc4'\r\nClient connected.\r\nCurrent executing assembly Folder: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\r\nServer: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\\PipeServer.exe\r\nStarting async client on '0cf9dd9e-9a7b-43fb-8351-30d90cab842e'\r\nClient connected.\r\nThe Terrain layer '2022LiDAR+CoNED' has modifications created with a previous version of RAS Mapper which does not store the elevation data (profile). Edit and Save the modifications to improve RAS Mapper performance. Layers affected: '2022LiDAR+CoNED' with Modifications layer 'Abutements'.\r\n"
+    },
+    "converted": false,
+    "fallback": "delivered geometry HDF (7.0.1 conversion failed); Mapper recompute on the delivered mesh",
+    "pristine_sha256": "92a70375c088234ba633c848f5622599b2937a1bde613f8a92647373bfb7727d",
+    "pristine_inventory": {
+      "file_version": "HEC-RAS 6.5 February 2024",
+      "units": "US Customary",
+      "terrain_ref": ".\\Terrain\\2022LiDAR+CoNED.hdf",
+      "land_cover_ref": ".\\Landuse_data\\EC_2D_Landuse_2019CCAP.hdf",
+      "infiltration_ref": ".\\Soil_data\\EC_2D_Infiltration_Exist_01.hdf",
+      "total_cells": 53777,
+      "total_faces": 121896,
+      "terrain": {
+        "sources": [],
+        "stitch_tin": null,
+        "probe_error": "FileNotFoundError(2, \"Unable to synchronously open file (unable to open file: name = 'a local work folder', errno = 2, error message = 'No such file or directory', flags = 0, o_flags = 0)\")"
+      },
+      "areas": {
+        "EC_0101": {
+          "cells_total": 53777,
+          "cells_active": 52900,
+          "faces": 121896,
+          "face_points": 68997,
+          "profile_points_mean": null,
+          "profile_points_max": null,
+          "long_faces_gt_1000": null,
+          "face_length_max": 3139.119,
+          "classification_groups": [
+            "Infiltration",
+            "Percent Impervious"
+          ],
+          "flags": {
+            "Composite LC": 0,
+            "Multiple Face Mann n": 0,
+            "Face Profile Tolerance": 0.009999999776482582,
+            "Manning's n": 0.05999999865889549
+          }
+        }
+      }
+    },
+    "finished": "2026-11-26 07:02:19"
+  },
+  "oracle_error": {
+    "step": "oracle",
+    "error": "RuntimeError('not a native 7.0.1 oracle: 7.0.1 conversion failed (Error generating Mesh); Mapper recompute on the delivered 6.5 HDF returned without recomputing (File Version HEC-RAS 6.5, 0 stage lines)')",
+    "case": "lwi-elc-g03"
+  }
+}

@@ -1,0 +1,246 @@
+{
+ "case": "be701-base",
+ "input": "a local work folder",
+ "old_bin": "a local work folder",
+ "old_sha256": "84d26d684583e5afe8f6451029ecc4a1650c1e0379fdfa642875c48d22bf76d4",
+ "new_bin": "a local work folder",
+ "new_sha256": "e594d8164ec15452cad7e8b2602096fa76c5d3eebda952628a4b8d6bf9775dce",
+ "groups": {
+  "native": {
+   "old": {
+    "args": [
+     "all",
+     "a local work folder",
+     "--threads",
+     "8",
+     "--sort",
+     "introsort",
+     "--out",
+     "a local work folder",
+     "--mode",
+     "native"
+    ],
+    "rc": 0,
+    "wall_s": 1.3,
+    "files": {
+     "BaldEagleCr.Faces_Profile_Info.bin": "dee8869e3fbe3f3bf2c4fbe80321d02818d19c9a32f2f2bee1a1d5288fbe2b36",
+     "BaldEagleCr.Faces_Profile_Values.bin": "63d4344eda52b30aa81f53770d69f0a89d27e94f627a49e929145f8d2cf0790e",
+     "BaldEagleCr.Cells_Center_Manning_s_n.bin": "17862496fbfb3e1ca6fb095c022c3ecf8d79149b4495b1dd7f82938eef3da9f9",
+     "BaldEagleCr.Infiltration_Curve_Number.bin": "325445f0b1b52a2ebcbdb612dbd1003d5bd0e9a4f33b50eaba8754ae4c92d5a2",
+     "BaldEagleCr.Infiltration_Abstraction_Ratio.bin": "5db770e4c0bebe8763a96190d2f74287c08171970c182b28e8ffe4ec3bd35f06",
+     "BaldEagleCr.Infiltration_Minimum_Infiltration_Rate.bin": "b1cfdb62a3cb5072854afb9388249d3fad5bed248633bfcb26968e21949b7139",
+     "BaldEagleCr.Infiltration_Cell_Center_Classifications.bin": "50da7d6e8f5f516573fec2d651abb691a468b6e608b346d61661af71c338718f",
+     "BaldEagleCr.Infiltration_Face_Center_Classifications.bin": "3ad1736505b1c571b8ccbaa3d416aa779b58c63846fecd376b45aa275193abd5",
+     "BaldEagleCr.Percent_Impervious_Percent_Impervious.bin": "2f8f09a08c64efae73b37182847c19c1a981bb2c9a14dce25d2c292ff771bdb8",
+     "BaldEagleCr.Percent_Impervious_Cell_Center_Classifications.bin": "1c5246c998dbb3441569c4a767b13e93259b5f66cb5355becf5dc009c25f1fb6",
+     "BaldEagleCr.Percent_Impervious_Face_Center_Classifications.bin": "f736878ee15d9b02f1db63fe425ad329b20cf95060cf81ced65edde79f7b3ef7",
+     "BaldEagleCr.Faces_Area_Elevation_Info.bin": "07a543438caf11c00277d8b03c92cc8b9be549612f7c10bd42880af76de2d6aa",
+     "BaldEagleCr.Faces_Area_Elevation_Values.bin": "4ec828513fac215c9ebcdfbc088d7d60501b9c57126876ba16cee55f4f363982",
+     "BaldEagleCr.Faces_Minimum_Elevation.bin": "1fc2a6ad5867f6ae65adf131470f301d9a5ed4bacc27a1b7e289b844e0f53e9f",
+     "BaldEagleCr.Faces_Low_Elevation_Centroid.bin": "dbfb49f3789249924366da55f5780256ea38dfce4f11c640a1e058c121adee08",
+     "BaldEagleCr.Cells_Volume_Elevation_Info.bin": "8132be38ea72ba9ee61bf5cb658b2d23300b01cf0fadd6ec1787afd889b0027e",
+     "BaldEagleCr.Cells_Volume_Elevation_Values.bin": "08a41537172bb3d9831acfcc21f9921b0895a6766911095a11f21a809b7c8bf8",
+     "BaldEagleCr.Cells_Surface_Area.bin": "b9e8a3f267da39fc8cb99d2eaf66e367141173d4ab76c596a9aa8b9950d71596",
+     "BaldEagleCr.Cells_Minimum_Elevation.bin": "d702802044a1afab2047b57fff24f9811fa699c802272a294b5d06c8d8a3cc38",
+     "BaldEagleCr.FacePoints_Elevation.bin": "efbcb77a584a46d08af583cc31995f46a2e2f6228c60ca584a0766142cd2e0bf"
+    },
+    "corrections": [],
+    "notices": [],
+    "vs_native": {
+     "datasets": 20,
+     "bitwise": 20,
+     "differs": []
+    }
+   },
+   "new": {
+    "args": [
+     "all",
+     "a local work folder",
+     "--threads",
+     "8",
+     "--sort",
+     "introsort",
+     "--out",
+     "a local work folder"
+    ],
+    "rc": 0,
+    "wall_s": 0.7,
+    "files": {
+     "BaldEagleCr.Faces_Profile_Info.bin": "dee8869e3fbe3f3bf2c4fbe80321d02818d19c9a32f2f2bee1a1d5288fbe2b36",
+     "BaldEagleCr.Faces_Profile_Values.bin": "63d4344eda52b30aa81f53770d69f0a89d27e94f627a49e929145f8d2cf0790e",
+     "BaldEagleCr.Cells_Center_Manning_s_n.bin": "17862496fbfb3e1ca6fb095c022c3ecf8d79149b4495b1dd7f82938eef3da9f9",
+     "BaldEagleCr.Infiltration_Curve_Number.bin": "325445f0b1b52a2ebcbdb612dbd1003d5bd0e9a4f33b50eaba8754ae4c92d5a2",
+     "BaldEagleCr.Infiltration_Abstraction_Ratio.bin": "5db770e4c0bebe8763a96190d2f74287c08171970c182b28e8ffe4ec3bd35f06",
+     "BaldEagleCr.Infiltration_Minimum_Infiltration_Rate.bin": "b1cfdb62a3cb5072854afb9388249d3fad5bed248633bfcb26968e21949b7139",
+     "BaldEagleCr.Infiltration_Cell_Center_Classifications.bin": "50da7d6e8f5f516573fec2d651abb691a468b6e608b346d61661af71c338718f",
+     "BaldEagleCr.Infiltration_Face_Center_Classifications.bin": "3ad1736505b1c571b8ccbaa3d416aa779b58c63846fecd376b45aa275193abd5",
+     "BaldEagleCr.Percent_Impervious_Percent_Impervious.bin": "2f8f09a08c64efae73b37182847c19c1a981bb2c9a14dce25d2c292ff771bdb8",
+     "BaldEagleCr.Percent_Impervious_Cell_Center_Classifications.bin": "1c5246c998dbb3441569c4a767b13e93259b5f66cb5355becf5dc009c25f1fb6",
+     "BaldEagleCr.Percent_Impervious_Face_Center_Classifications.bin": "f736878ee15d9b02f1db63fe425ad329b20cf95060cf81ced65edde79f7b3ef7",
+     "BaldEagleCr.Faces_Area_Elevation_Info.bin": "07a543438caf11c00277d8b03c92cc8b9be549612f7c10bd42880af76de2d6aa",
+     "BaldEagleCr.Faces_Area_Elevation_Values.bin": "4ec828513fac215c9ebcdfbc088d7d60501b9c57126876ba16cee55f4f363982",
+     "BaldEagleCr.Faces_Minimum_Elevation.bin": "1fc2a6ad5867f6ae65adf131470f301d9a5ed4bacc27a1b7e289b844e0f53e9f",
+     "BaldEagleCr.Faces_Low_Elevation_Centroid.bin": "dbfb49f3789249924366da55f5780256ea38dfce4f11c640a1e058c121adee08",
+     "BaldEagleCr.Cells_Volume_Elevation_Info.bin": "8132be38ea72ba9ee61bf5cb658b2d23300b01cf0fadd6ec1787afd889b0027e",
+     "BaldEagleCr.Cells_Volume_Elevation_Values.bin": "08a41537172bb3d9831acfcc21f9921b0895a6766911095a11f21a809b7c8bf8",
+     "BaldEagleCr.Cells_Surface_Area.bin": "b9e8a3f267da39fc8cb99d2eaf66e367141173d4ab76c596a9aa8b9950d71596",
+     "BaldEagleCr.Cells_Minimum_Elevation.bin": "d702802044a1afab2047b57fff24f9811fa699c802272a294b5d06c8d8a3cc38",
+     "BaldEagleCr.FacePoints_Elevation.bin": "efbcb77a584a46d08af583cc31995f46a2e2f6228c60ca584a0766142cd2e0bf"
+    },
+    "corrections": [],
+    "notices": [],
+    "vs_native": {
+     "datasets": 20,
+     "bitwise": 20,
+     "differs": []
+    }
+   },
+   "identical_to_old": {
+    "new": true
+   }
+  },
+  "corrected": {
+   "old": {
+    "args": [
+     "all",
+     "a local work folder",
+     "--threads",
+     "8",
+     "--sort",
+     "introsort",
+     "--out",
+     "a local work folder",
+     "--mode",
+     "corrected"
+    ],
+    "rc": 0,
+    "wall_s": 0.9,
+    "files": {
+     "BaldEagleCr.Faces_Profile_Info.bin": "dee8869e3fbe3f3bf2c4fbe80321d02818d19c9a32f2f2bee1a1d5288fbe2b36",
+     "BaldEagleCr.Faces_Profile_Values.bin": "63d4344eda52b30aa81f53770d69f0a89d27e94f627a49e929145f8d2cf0790e",
+     "BaldEagleCr.Cells_Center_Manning_s_n.bin": "17862496fbfb3e1ca6fb095c022c3ecf8d79149b4495b1dd7f82938eef3da9f9",
+     "BaldEagleCr.Infiltration_Curve_Number.bin": "325445f0b1b52a2ebcbdb612dbd1003d5bd0e9a4f33b50eaba8754ae4c92d5a2",
+     "BaldEagleCr.Infiltration_Abstraction_Ratio.bin": "5db770e4c0bebe8763a96190d2f74287c08171970c182b28e8ffe4ec3bd35f06",
+     "BaldEagleCr.Infiltration_Minimum_Infiltration_Rate.bin": "b1cfdb62a3cb5072854afb9388249d3fad5bed248633bfcb26968e21949b7139",
+     "BaldEagleCr.Infiltration_Cell_Center_Classifications.bin": "50da7d6e8f5f516573fec2d651abb691a468b6e608b346d61661af71c338718f",
+     "BaldEagleCr.Infiltration_Face_Center_Classifications.bin": "3ad1736505b1c571b8ccbaa3d416aa779b58c63846fecd376b45aa275193abd5",
+     "BaldEagleCr.Percent_Impervious_Percent_Impervious.bin": "2f8f09a08c64efae73b37182847c19c1a981bb2c9a14dce25d2c292ff771bdb8",
+     "BaldEagleCr.Percent_Impervious_Cell_Center_Classifications.bin": "1c5246c998dbb3441569c4a767b13e93259b5f66cb5355becf5dc009c25f1fb6",
+     "BaldEagleCr.Percent_Impervious_Face_Center_Classifications.bin": "f736878ee15d9b02f1db63fe425ad329b20cf95060cf81ced65edde79f7b3ef7",
+     "BaldEagleCr.Faces_Area_Elevation_Info.bin": "07a543438caf11c00277d8b03c92cc8b9be549612f7c10bd42880af76de2d6aa",
+     "BaldEagleCr.Faces_Area_Elevation_Values.bin": "4ec828513fac215c9ebcdfbc088d7d60501b9c57126876ba16cee55f4f363982",
+     "BaldEagleCr.Faces_Minimum_Elevation.bin": "1fc2a6ad5867f6ae65adf131470f301d9a5ed4bacc27a1b7e289b844e0f53e9f",
+     "BaldEagleCr.Faces_Low_Elevation_Centroid.bin": "dbfb49f3789249924366da55f5780256ea38dfce4f11c640a1e058c121adee08",
+     "BaldEagleCr.Cells_Volume_Elevation_Info.bin": "8132be38ea72ba9ee61bf5cb658b2d23300b01cf0fadd6ec1787afd889b0027e",
+     "BaldEagleCr.Cells_Volume_Elevation_Values.bin": "08a41537172bb3d9831acfcc21f9921b0895a6766911095a11f21a809b7c8bf8",
+     "BaldEagleCr.Cells_Surface_Area.bin": "b9e8a3f267da39fc8cb99d2eaf66e367141173d4ab76c596a9aa8b9950d71596",
+     "BaldEagleCr.Cells_Minimum_Elevation.bin": "d702802044a1afab2047b57fff24f9811fa699c802272a294b5d06c8d8a3cc38",
+     "BaldEagleCr.FacePoints_Elevation.bin": "efbcb77a584a46d08af583cc31995f46a2e2f6228c60ca584a0766142cd2e0bf"
+    },
+    "corrections": [],
+    "notices": [],
+    "vs_native": {
+     "datasets": 20,
+     "bitwise": 20,
+     "differs": []
+    }
+   },
+   "new": {
+    "args": [
+     "all",
+     "a local work folder",
+     "--threads",
+     "8",
+     "--sort",
+     "introsort",
+     "--out",
+     "a local work folder",
+     "--correct-composite-mask",
+     "--correct-face-mann-overrides",
+     "--units",
+     "root"
+    ],
+    "rc": 0,
+    "wall_s": 1.0,
+    "files": {
+     "BaldEagleCr.Faces_Profile_Info.bin": "dee8869e3fbe3f3bf2c4fbe80321d02818d19c9a32f2f2bee1a1d5288fbe2b36",
+     "BaldEagleCr.Faces_Profile_Values.bin": "63d4344eda52b30aa81f53770d69f0a89d27e94f627a49e929145f8d2cf0790e",
+     "BaldEagleCr.Cells_Center_Manning_s_n.bin": "17862496fbfb3e1ca6fb095c022c3ecf8d79149b4495b1dd7f82938eef3da9f9",
+     "BaldEagleCr.Infiltration_Curve_Number.bin": "325445f0b1b52a2ebcbdb612dbd1003d5bd0e9a4f33b50eaba8754ae4c92d5a2",
+     "BaldEagleCr.Infiltration_Abstraction_Ratio.bin": "5db770e4c0bebe8763a96190d2f74287c08171970c182b28e8ffe4ec3bd35f06",
+     "BaldEagleCr.Infiltration_Minimum_Infiltration_Rate.bin": "b1cfdb62a3cb5072854afb9388249d3fad5bed248633bfcb26968e21949b7139",
+     "BaldEagleCr.Infiltration_Cell_Center_Classifications.bin": "50da7d6e8f5f516573fec2d651abb691a468b6e608b346d61661af71c338718f",
+     "BaldEagleCr.Infiltration_Face_Center_Classifications.bin": "3ad1736505b1c571b8ccbaa3d416aa779b58c63846fecd376b45aa275193abd5",
+     "BaldEagleCr.Percent_Impervious_Percent_Impervious.bin": "2f8f09a08c64efae73b37182847c19c1a981bb2c9a14dce25d2c292ff771bdb8",
+     "BaldEagleCr.Percent_Impervious_Cell_Center_Classifications.bin": "1c5246c998dbb3441569c4a767b13e93259b5f66cb5355becf5dc009c25f1fb6",
+     "BaldEagleCr.Percent_Impervious_Face_Center_Classifications.bin": "f736878ee15d9b02f1db63fe425ad329b20cf95060cf81ced65edde79f7b3ef7",
+     "BaldEagleCr.Faces_Area_Elevation_Info.bin": "07a543438caf11c00277d8b03c92cc8b9be549612f7c10bd42880af76de2d6aa",
+     "BaldEagleCr.Faces_Area_Elevation_Values.bin": "4ec828513fac215c9ebcdfbc088d7d60501b9c57126876ba16cee55f4f363982",
+     "BaldEagleCr.Faces_Minimum_Elevation.bin": "1fc2a6ad5867f6ae65adf131470f301d9a5ed4bacc27a1b7e289b844e0f53e9f",
+     "BaldEagleCr.Faces_Low_Elevation_Centroid.bin": "dbfb49f3789249924366da55f5780256ea38dfce4f11c640a1e058c121adee08",
+     "BaldEagleCr.Cells_Volume_Elevation_Info.bin": "8132be38ea72ba9ee61bf5cb658b2d23300b01cf0fadd6ec1787afd889b0027e",
+     "BaldEagleCr.Cells_Volume_Elevation_Values.bin": "08a41537172bb3d9831acfcc21f9921b0895a6766911095a11f21a809b7c8bf8",
+     "BaldEagleCr.Cells_Surface_Area.bin": "b9e8a3f267da39fc8cb99d2eaf66e367141173d4ab76c596a9aa8b9950d71596",
+     "BaldEagleCr.Cells_Minimum_Elevation.bin": "d702802044a1afab2047b57fff24f9811fa699c802272a294b5d06c8d8a3cc38",
+     "BaldEagleCr.FacePoints_Elevation.bin": "efbcb77a584a46d08af583cc31995f46a2e2f6228c60ca584a0766142cd2e0bf"
+    },
+    "corrections": [],
+    "notices": [],
+    "vs_native": {
+     "datasets": 20,
+     "bitwise": 20,
+     "differs": []
+    }
+   },
+   "new-alias": {
+    "args": [
+     "all",
+     "a local work folder",
+     "--threads",
+     "8",
+     "--sort",
+     "introsort",
+     "--out",
+     "a local work folder",
+     "--mode",
+     "corrected"
+    ],
+    "rc": 0,
+    "wall_s": 0.9,
+    "files": {
+     "BaldEagleCr.Faces_Profile_Info.bin": "dee8869e3fbe3f3bf2c4fbe80321d02818d19c9a32f2f2bee1a1d5288fbe2b36",
+     "BaldEagleCr.Faces_Profile_Values.bin": "63d4344eda52b30aa81f53770d69f0a89d27e94f627a49e929145f8d2cf0790e",
+     "BaldEagleCr.Cells_Center_Manning_s_n.bin": "17862496fbfb3e1ca6fb095c022c3ecf8d79149b4495b1dd7f82938eef3da9f9",
+     "BaldEagleCr.Infiltration_Curve_Number.bin": "325445f0b1b52a2ebcbdb612dbd1003d5bd0e9a4f33b50eaba8754ae4c92d5a2",
+     "BaldEagleCr.Infiltration_Abstraction_Ratio.bin": "5db770e4c0bebe8763a96190d2f74287c08171970c182b28e8ffe4ec3bd35f06",
+     "BaldEagleCr.Infiltration_Minimum_Infiltration_Rate.bin": "b1cfdb62a3cb5072854afb9388249d3fad5bed248633bfcb26968e21949b7139",
+     "BaldEagleCr.Infiltration_Cell_Center_Classifications.bin": "50da7d6e8f5f516573fec2d651abb691a468b6e608b346d61661af71c338718f",
+     "BaldEagleCr.Infiltration_Face_Center_Classifications.bin": "3ad1736505b1c571b8ccbaa3d416aa779b58c63846fecd376b45aa275193abd5",
+     "BaldEagleCr.Percent_Impervious_Percent_Impervious.bin": "2f8f09a08c64efae73b37182847c19c1a981bb2c9a14dce25d2c292ff771bdb8",
+     "BaldEagleCr.Percent_Impervious_Cell_Center_Classifications.bin": "1c5246c998dbb3441569c4a767b13e93259b5f66cb5355becf5dc009c25f1fb6",
+     "BaldEagleCr.Percent_Impervious_Face_Center_Classifications.bin": "f736878ee15d9b02f1db63fe425ad329b20cf95060cf81ced65edde79f7b3ef7",
+     "BaldEagleCr.Faces_Area_Elevation_Info.bin": "07a543438caf11c00277d8b03c92cc8b9be549612f7c10bd42880af76de2d6aa",
+     "BaldEagleCr.Faces_Area_Elevation_Values.bin": "4ec828513fac215c9ebcdfbc088d7d60501b9c57126876ba16cee55f4f363982",
+     "BaldEagleCr.Faces_Minimum_Elevation.bin": "1fc2a6ad5867f6ae65adf131470f301d9a5ed4bacc27a1b7e289b844e0f53e9f",
+     "BaldEagleCr.Faces_Low_Elevation_Centroid.bin": "dbfb49f3789249924366da55f5780256ea38dfce4f11c640a1e058c121adee08",
+     "BaldEagleCr.Cells_Volume_Elevation_Info.bin": "8132be38ea72ba9ee61bf5cb658b2d23300b01cf0fadd6ec1787afd889b0027e",
+     "BaldEagleCr.Cells_Volume_Elevation_Values.bin": "08a41537172bb3d9831acfcc21f9921b0895a6766911095a11f21a809b7c8bf8",
+     "BaldEagleCr.Cells_Surface_Area.bin": "b9e8a3f267da39fc8cb99d2eaf66e367141173d4ab76c596a9aa8b9950d71596",
+     "BaldEagleCr.Cells_Minimum_Elevation.bin": "d702802044a1afab2047b57fff24f9811fa699c802272a294b5d06c8d8a3cc38",
+     "BaldEagleCr.FacePoints_Elevation.bin": "efbcb77a584a46d08af583cc31995f46a2e2f6228c60ca584a0766142cd2e0bf"
+    },
+    "corrections": [],
+    "notices": [],
+    "vs_native": {
+     "datasets": 20,
+     "bitwise": 20,
+     "differs": []
+    }
+   },
+   "identical_to_old": {
+    "new": true,
+    "new-alias": true
+   }
+  }
+ }
+}

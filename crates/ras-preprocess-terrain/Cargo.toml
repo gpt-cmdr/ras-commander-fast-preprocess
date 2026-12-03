@@ -1,0 +1,26 @@
+[package]
+name = "ras-commander-fast-preprocess-terrain"
+description = "Terrain and classification raster access for the HEC-RAS 2D preprocessor, on terrio"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+terrio.workspace = true
+thiserror.workspace = true
+# Stage 2 (classification layers): workstream B.
+ras-commander-fast-preprocess-core = { path = "../ras-preprocess-core", version = "0.1.0" }
+ras-commander-fast-preprocess-hdf.workspace = true
+rayon.workspace = true
+# Fast classification-tile decode (workstream E); the version terrio already builds.
+tiff = "0.11"
+
+[dev-dependencies]
+ras-commander-fast-preprocess-hdf.workspace = true

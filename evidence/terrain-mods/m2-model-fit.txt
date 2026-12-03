@@ -1,0 +1,25 @@
+crossings 87
+zero  box      f32=True  exact 0/87 worst 839196.0 ulp
+zero  box      f32=False exact 59/87 worst 335.0 ulp
+zero  boxflip  f32=True  exact 0/87 worst 839196.0 ulp
+zero  boxflip  f32=False exact 22/87 worst 671.0 ulp
+min   box      f32=True  exact 23/87 worst 342.0 ulp
+min   box      f32=False exact 59/87 worst 335.0 ulp
+min   boxflip  f32=True  exact 7/87 worst 847.0 ulp
+min   boxflip  f32=False exact 22/87 worst 671.0 ulp
+max   box      f32=True  exact 26/87 worst 489.0 ulp
+max   box      f32=False exact 59/87 worst 335.0 ulp
+max   boxflip  f32=True  exact 8/87 worst 848.0 ulp
+max   boxflip  f32=False exact 22/87 worst 671.0 ulp
+cen   box      f32=True  exact 0/87 worst 292.0 ulp
+cen   box      f32=False exact 59/87 worst 335.0 ulp
+cen   boxflip  f32=True  exact 4/87 worst 694.0 ulp
+cen   boxflip  f32=False exact 22/87 worst 671.0 ulp
+v0    box      f32=True  exact 19/87 worst 342.0 ulp
+v0    box      f32=False exact 59/87 worst 335.0 ulp
+v0    boxflip  f32=True  exact 6/87 worst 847.0 ulp
+v0    boxflip  f32=False exact 22/87 worst 671.0 ulp
+mean  box      f32=True  exact 0/87 worst 292.0 ulp
+mean  box      f32=False exact 59/87 worst 335.0 ulp
+mean  boxflip  f32=True  exact 4/87 worst 694.0 ulp
+mean  boxflip  f32=False exact 22/87 worst 671.0 ulp

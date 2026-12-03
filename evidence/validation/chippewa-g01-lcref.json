@@ -1,0 +1,222 @@
+{
+  "case": "chippewa-g01-lcref",
+  "purpose": "localize the Chippewa_2D divergence: the oracle copy with only Land Cover Filename and Sediment Bed Material Filename (geometry and area attributes) pointed at the project layers under .\\External Dependencies\\; every compared dataset is untouched native 7.0.1 Mapper output",
+  "oracle": "m\\chippewa-g01\\src\\Chippewa_2D.g01.oracle.hdf",
+  "lcref_copy": "m\\chippewa-g01\\src\\Chippewa_2D.g01.oracle-lcref.hdf",
+  "stale_references": {
+    "Land Cover Filename": "..\\\\Chippewa\\\\Mannings_n.hdf",
+    "Sediment Bed Material Filename": "..\\\\Chippewa\\\\Sediment Materials.hdf"
+  },
+  "runs": {
+    "release-native": {
+      "binary": "v0.1.0-internal.1 (9bb7acfa)",
+      "summary": {
+        "s1_faces": [
+          814,
+          814,
+          0
+        ],
+        "s1_facepoints": [
+          461,
+          461
+        ],
+        "s2_cell_n": [
+          433,
+          433,
+          0
+        ],
+        "s3_faces": [
+          814,
+          814,
+          0
+        ],
+        "s4_cells": [
+          433,
+          433,
+          0
+        ],
+        "areas": 1,
+        "bundle_datasets": 14,
+        "bundle_differs": {
+          "Perimeter 1/Sediment Bed Material/Cell Center Classifications": {
+            "stage": 2,
+            "status": "differs",
+            "mismatched_rows": 263,
+            "max_ulp": null
+          },
+          "Perimeter 1/Sediment Bed Material/Face Center Classifications": {
+            "stage": 2,
+            "status": "differs",
+            "mismatched_rows": 572,
+            "max_ulp": null
+          }
+        },
+        "all_bitwise": false
+      },
+      "bundle_status": {
+        "Perimeter 1/Faces Profile Info": "bitwise",
+        "Perimeter 1/Faces Profile Values": "bitwise",
+        "Perimeter 1/Cells Center Manning's n": "bitwise",
+        "Perimeter 1/Sediment Bed Material/Cell Center Classifications": "differs",
+        "Perimeter 1/Sediment Bed Material/Face Center Classifications": "differs",
+        "Perimeter 1/Faces Area Elevation Info": "bitwise",
+        "Perimeter 1/Faces Area Elevation Values": "bitwise",
+        "Perimeter 1/Faces Minimum Elevation": "bitwise",
+        "Perimeter 1/Faces Low Elevation Centroid": "bitwise",
+        "Perimeter 1/Cells Volume Elevation Info": "bitwise",
+        "Perimeter 1/Cells Volume Elevation Values": "bitwise",
+        "Perimeter 1/Cells Surface Area": "bitwise",
+        "Perimeter 1/Cells Minimum Elevation": "bitwise",
+        "Perimeter 1/FacePoints Elevation": "bitwise"
+      },
+      "bundle_detail": {
+        "Perimeter 1/Sediment Bed Material/Cell Center Classifications": {
+          "mismatched_rows": 263,
+          "max_ulp": null
+        },
+        "Perimeter 1/Sediment Bed Material/Face Center Classifications": {
+          "mismatched_rows": 572,
+          "max_ulp": null
+        }
+      }
+    },
+    "release-corrected": {
+      "binary": "v0.1.0-internal.1 (9bb7acfa)",
+      "summary": {
+        "s1_faces": [
+          814,
+          814,
+          0
+        ],
+        "s1_facepoints": [
+          461,
+          461
+        ],
+        "s2_cell_n": [
+          80,
+          433,
+          3307216
+        ],
+        "s3_faces": [
+          814,
+          814,
+          0
+        ],
+        "s4_cells": [
+          433,
+          433,
+          0
+        ],
+        "areas": 1,
+        "bundle_datasets": 14,
+        "bundle_differs": {
+          "Perimeter 1/Cells Center Manning's n": {
+            "stage": 2,
+            "status": "differs",
+            "mismatched_rows": 353,
+            "max_ulp": 3307216
+          },
+          "Perimeter 1/Sediment Bed Material/Cell Center Classifications": {
+            "stage": 2,
+            "status": "differs",
+            "mismatched_rows": 263,
+            "max_ulp": null
+          },
+          "Perimeter 1/Sediment Bed Material/Face Center Classifications": {
+            "stage": 2,
+            "status": "differs",
+            "mismatched_rows": 572,
+            "max_ulp": null
+          }
+        },
+        "all_bitwise": false
+      },
+      "bundle_status": {
+        "Perimeter 1/Faces Profile Info": "bitwise",
+        "Perimeter 1/Faces Profile Values": "bitwise",
+        "Perimeter 1/Cells Center Manning's n": "differs",
+        "Perimeter 1/Sediment Bed Material/Cell Center Classifications": "differs",
+        "Perimeter 1/Sediment Bed Material/Face Center Classifications": "differs",
+        "Perimeter 1/Faces Area Elevation Info": "bitwise",
+        "Perimeter 1/Faces Area Elevation Values": "bitwise",
+        "Perimeter 1/Faces Minimum Elevation": "bitwise",
+        "Perimeter 1/Faces Low Elevation Centroid": "bitwise",
+        "Perimeter 1/Cells Volume Elevation Info": "bitwise",
+        "Perimeter 1/Cells Volume Elevation Values": "bitwise",
+        "Perimeter 1/Cells Surface Area": "bitwise",
+        "Perimeter 1/Cells Minimum Elevation": "bitwise",
+        "Perimeter 1/FacePoints Elevation": "bitwise"
+      },
+      "bundle_detail": {
+        "Perimeter 1/Cells Center Manning's n": {
+          "mismatched_rows": 353,
+          "max_ulp": 3307216
+        },
+        "Perimeter 1/Sediment Bed Material/Cell Center Classifications": {
+          "mismatched_rows": 263,
+          "max_ulp": null
+        },
+        "Perimeter 1/Sediment Bed Material/Face Center Classifications": {
+          "mismatched_rows": 572,
+          "max_ulp": null
+        }
+      }
+    },
+    "j-native": {
+      "binary": "workstream J (priority fix)",
+      "summary": {
+        "s1_faces": [
+          814,
+          814,
+          0
+        ],
+        "s1_facepoints": [
+          461,
+          461
+        ],
+        "s2_cell_n": [
+          433,
+          433,
+          0
+        ],
+        "s3_faces": [
+          814,
+          814,
+          0
+        ],
+        "s4_cells": [
+          433,
+          433,
+          0
+        ],
+        "areas": 1,
+        "bundle_datasets": 14,
+        "bundle_differs": {},
+        "all_bitwise": true
+      },
+      "bundle_status": {
+        "Perimeter 1/Faces Profile Info": "bitwise",
+        "Perimeter 1/Faces Profile Values": "bitwise",
+        "Perimeter 1/Cells Center Manning's n": "bitwise",
+        "Perimeter 1/Sediment Bed Material/Cell Center Classifications": "bitwise",
+        "Perimeter 1/Sediment Bed Material/Face Center Classifications": "bitwise",
+        "Perimeter 1/Faces Area Elevation Info": "bitwise",
+        "Perimeter 1/Faces Area Elevation Values": "bitwise",
+        "Perimeter 1/Faces Minimum Elevation": "bitwise",
+        "Perimeter 1/Faces Low Elevation Centroid": "bitwise",
+        "Perimeter 1/Cells Volume Elevation Info": "bitwise",
+        "Perimeter 1/Cells Volume Elevation Values": "bitwise",
+        "Perimeter 1/Cells Surface Area": "bitwise",
+        "Perimeter 1/Cells Minimum Elevation": "bitwise",
+        "Perimeter 1/FacePoints Elevation": "bitwise"
+      },
+      "bundle_detail": {}
+    }
+  },
+  "sediment_priority_test": {
+    "cells": 354,
+    "last_wins_match": 350,
+    "first_wins_match": 91,
+    "note": "shapely containment on raw polygons; the remaining 4 cells match after the Rust thinning (j-native run is bitwise)"
+  }
+}

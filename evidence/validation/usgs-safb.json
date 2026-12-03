@@ -1,0 +1,207 @@
+{
+  "case": "usgs-safb",
+  "source": "a local work folder Sciencebase Models\\ScienceBase Downloads\\silver-creek-safb\\model_run_files\\HEC-RAS_model",
+  "geometry": "SAFB_RAS2D.g01",
+  "prep_done": {
+    "case": "usgs-safb",
+    "step": "prep",
+    "source": "a local work folder Sciencebase Models\\ScienceBase Downloads\\silver-creek-safb\\model_run_files\\HEC-RAS_model",
+    "features_note": "",
+    "copy": {
+      "mode": "targeted",
+      "root": "a local work folder Sciencebase Models\\ScienceBase Downloads\\silver-creek-safb\\model_run_files\\HEC-RAS_model",
+      "proj_rel": ".",
+      "files": 143,
+      "copied_bytes": 1133961364,
+      "seconds": 8.7,
+      "missing": [],
+      "layers": {
+        "a network share Sciencebase Models\\ScienceBase Downloads\\silver-creek-safb\\model_run_files\\HEC-RAS_model\\Land Classification\\LandCover.hdf": "geometry reference .\\Land Classification\\LandCover.hdf",
+        "a network share Sciencebase Models\\ScienceBase Downloads\\silver-creek-safb\\model_run_files\\HEC-RAS_model\\Land Classification\\LandCover.tif": "raster of LandCover.hdf",
+        "a network share Sciencebase Models\\ScienceBase Downloads\\silver-creek-safb\\model_run_files\\HEC-RAS_model\\Terrain\\Terrain_without_detention.hdf": "geometry reference .\\Terrain\\Terrain_without_detention.hdf",
+        "a network share Sciencebase Models\\ScienceBase Downloads\\silver-creek-safb\\model_run_files\\HEC-RAS_model\\Terrain\\Terrain_without_detention.vrt": "sibling of Terrain_without_detention.hdf",
+        "a network share Sciencebase Models\\ScienceBase Downloads\\silver-creek-safb\\model_run_files\\HEC-RAS_model\\Terrain\\Terrain_existing_conditions.Little_SilverCk.tif": "terrain source Terrain_existing_conditions.Little_SilverCk of Terrain_without_detention.hdf",
+        "a network share Sciencebase Models\\ScienceBase Downloads\\silver-creek-safb\\model_run_files\\HEC-RAS_model\\Terrain\\Terrain_existing_conditions.SilverCk_I64toTaxiway.tif": "terrain source Terrain_existing_conditions.SilverCk_I64toTaxiway of Terrain_without_detention.hdf",
+        "a network share Sciencebase Models\\ScienceBase Downloads\\silver-creek-safb\\model_run_files\\HEC-RAS_model\\Terrain\\Terrain_existing_conditions.SilverCk_RRtoHwy161.tif": "terrain source Terrain_existing_conditions.SilverCk_RRtoHwy161 of Terrain_without_detention.hdf",
+        "a network share Sciencebase Models\\ScienceBase Downloads\\silver-creek-safb\\model_run_files\\HEC-RAS_model\\Terrain\\Terrain_existing_conditions.SilverCk_taxiwaytoRR.SilverCk_RRtoHwy161.tif": "terrain source Terrain_existing_conditions.SilverCk_taxiwaytoRR.SilverCk_RRtoHwy161 of Terrain_without_detention.hdf",
+        "a network share Sciencebase Models\\ScienceBase Downloads\\silver-creek-safb\\model_run_files\\HEC-RAS_model\\Terrain\\Terrain_existing_conditions.Terrain.Scott_AFB_30mar2020_nad83_2011_spcs_IL_W_navd88_1ft_dem_1of3.tif": "terrain source Terrain_existing_conditions.Terrain.Scott_AFB_30mar2020_nad83_2011_spcs_IL_W_navd88_1ft_dem_1of3 of Terrain_without_detention.hdf"
+      },
+      "delivered_hdf": "a local work folder",
+      "delivered_sha256": "bf0b1de185817daa70040bf69d22ab1cfacf3791b81599cc420cd1a99a16eeec"
+    },
+    "delivered_inventory": {
+      "file_version": "HEC-RAS 6.4.1 June 2023",
+      "units": "US Customary",
+      "terrain_ref": ".\\Terrain\\Terrain_without_detention.hdf",
+      "land_cover_ref": ".\\Land Classification\\LandCover.hdf",
+      "infiltration_ref": null,
+      "total_cells": 27957,
+      "total_faces": 65501,
+      "terrain": {
+        "sources": [],
+        "stitch_tin": false,
+        "root_modifications": [
+          "Ash_Creek",
+          "Ash_Tribs",
+          "Ash_extention",
+          "Cardinal_Creek",
+          "Chan_mods",
+          "Channels",
+          "ChannelsMC3",
+          "HighGround",
+          "HighGround_detention",
+          "LittleSilver_BR",
+          "SouthDitch_Cul_to_Field",
+          "SouthDitch_and_MosquitoCk",
+          "Unnamed_Tribs"
+        ],
+        "terrain_link": "ExternalLink"
+      },
+      "areas": {
+        "Scott_AFB_2D": {
+          "cells_total": 27957,
+          "cells_active": 27125,
+          "faces": 65501,
+          "face_points": 38377,
+          "profile_points_mean": null,
+          "profile_points_max": null,
+          "long_faces_gt_1000": null,
+          "face_length_max": 354.943,
+          "classification_groups": [],
+          "flags": {
+            "Composite LC": 0,
+            "Multiple Face Mann n": 0,
+            "Face Profile Tolerance": 0.009999999776482582,
+            "Manning's n": 0.05999999865889549
+          }
+        }
+      }
+    },
+    "text_features": {
+      "breaklines": 50,
+      "refinement_regions": 0,
+      "lcmann_region_tables": 19,
+      "lcmann_table_rows_header": [
+        "0"
+      ],
+      "connections": 37,
+      "storage_areas_2d": 1,
+      "program_version": "6.41"
+    },
+    "plan": "07",
+    "plans_sharing_geometry": [
+      "07"
+    ],
+    "geometry_preprocessor": {
+      "success": false,
+      "seconds": 1660.4,
+      "error": "GEOMETRY_PROCESS_COMPLETION_UNVERIFIED: preprocessing child 27432 exit status -1; preprocessing child 20672 exit status -1",
+      "error_count": 0,
+      "warning_count": 0,
+      "first_error_line": null,
+      "return_code": 4294967295,
+      "timed_out": false,
+      "output_changed": false,
+      "executable_sha256": null,
+      "elapsed_seconds": 1660.4070777893066,
+      "stdout_tail": ""
+    },
+    "converted": true,
+    "pristine_sha256": "a7ac607a70da926d128a88c34d232536c634f44b9e867b3e2f0c3538f4771bef",
+    "pristine_inventory": {
+      "file_version": "HEC-RAS 7.0.1 June 2026",
+      "units": "US Customary",
+      "terrain_ref": ".\\Terrain\\Terrain_without_detention.hdf",
+      "land_cover_ref": ".\\Land Classification\\LandCover.hdf",
+      "infiltration_ref": null,
+      "total_cells": 27957,
+      "total_faces": 65501,
+      "terrain": {
+        "sources": [],
+        "stitch_tin": null,
+        "probe_error": "FileNotFoundError(2, \"Unable to synchronously open file (unable to open file: name = 'a local work folder', errno = 2, error message = 'No such file or directory', flags = 0, o_flags = 0)\")"
+      },
+      "areas": {
+        "Scott_AFB_2D": {
+          "cells_total": 27957,
+          "cells_active": null,
+          "faces": 65501,
+          "face_points": 38377,
+          "profile_points_mean": null,
+          "profile_points_max": null,
+          "long_faces_gt_1000": null,
+          "face_length_max": 354.943,
+          "classification_groups": [],
+          "flags": {
+            "Composite LC": null,
+            "Multiple Face Mann n": null,
+            "Face Profile Tolerance": null,
+            "Manning's n": null
+          }
+        }
+      }
+    },
+    "finished": "2026-11-26 07:30:18"
+  },
+  "oracle_error": {
+    "case": "usgs-safb",
+    "step": "oracle",
+    "error": "RuntimeError('Native property-table computation returned without required 2D hydraulic arrays: Geometry/2D Flow Areas/Scott_AFB_2D/Cells Volume Elevation Info, Geometry/2D Flow Areas/Scott_AFB_2D/Cells Volume Elevation Values, Geometry/2D Flow Areas/Scott_AFB_2D/Faces Area Elevation Info|Faces Area Elevation Values (empty)')",
+    "traceback": "Traceback (most recent call last):\n  File \"a local work folder\", line 603, in run_case\n    log(c, f\"skip {s}: prep not done\")\n          ^^^^^^^^^^^\n  File \"a local work folder\", line 432, in step_oracle\n    RasMap.recompute_property_tables(p[\"prj\"], p[\"g_text\"], hecras_version=VERSION)\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"a local work folder\", line 21, in wrapper\n    result = func(*args, **kwargs)\n  File \"a local work folder\", line 1674, in recompute_property_tables\n    return _lch.recompute_property_tables(\n           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        ras_project_path,\n        ^^^^^^^^^^^^^^^^^\n    ...<3 lines>...\n        audit_mannings=audit_mannings,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"a local work folder\", line 2317, in recompute_property_tables\n    native_recompute(\n    ~~~~~~~~~~~~~~~~^\n        rasmap_path=project_paths.rasmap_path,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n        geometry_hdf_path=geom_hdf_path,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n        hecras_version=hecras_version,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"a local work folder\", line 1594, in recompute_property_tables\n    _validate_property_tables_postcondition(geometry_hdf_path)\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^\n  File \"a local work folder\", line 219, in _validate_property_tables_postcondition\n    raise RuntimeError(\n    ...<3 lines>...\n    )\nRuntimeError: Native property-table computation returned without required 2D hydraulic arrays: Geometry/2D Flow Areas/Scott_AFB_2D/Cells Volume Elevation Info, Geometry/2D Flow Areas/Scott_AFB_2D/Cells Volume Elevation Values, Geometry/2D Flow Areas/Scott_AFB_2D/Faces Area Elevation Info|Faces Area Elevation Values (empty)\n",
+    "at": "2026-11-26 07:30:25"
+  },
+  "rust_done": {
+    "case": "usgs-safb",
+    "step": "rust",
+    "binary": "a local work folder",
+    "binary_sha256": "9bb7acfad3371b96970d040388ee77a9244ac945b763d7a8b9f6fca2e354f6e7",
+    "variants": {
+      "pc/introsort": {
+        "args": [
+          "all",
+          "a local work folder",
+          "--compare",
+          "--report",
+          "a local work folder",
+          "--threads",
+          "8",
+          "--sort",
+          "introsort",
+          "--mode",
+          "native",
+          "--out",
+          "a local work folder"
+        ],
+        "producer": "pc",
+        "primary": true,
+        "rc": 1,
+        "wall_s": 0.06,
+        "stderr_tail": "ras-preprocess: Scott_AFB_2D: no Terrain Filename\n"
+      },
+      "pc/legacy": {
+        "args": [
+          "all",
+          "a local work folder",
+          "--compare",
+          "--report",
+          "a local work folder",
+          "--threads",
+          "8",
+          "--sort",
+          "legacy",
+          "--mode",
+          "native"
+        ],
+        "producer": "pc",
+        "primary": false,
+        "rc": 1,
+        "wall_s": 0.05,
+        "stderr_tail": "ras-preprocess: Scott_AFB_2D: no Terrain Filename\n"
+      }
+    },
+    "producers": {
+      "pc": "a local work folder"
+    },
+    "finished": "2026-11-26 07:30:25"
+  }
+}

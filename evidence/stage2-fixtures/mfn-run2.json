@@ -1,0 +1,27 @@
+{
+  "variant": "mfn",
+  "repeat": 2,
+  "wall_s": 23.58,
+  "phases": {
+    "stage1_s": 6.27,
+    "stage2_s": 7.52,
+    "stage3_s": 1.3,
+    "stage4_s": 5.52,
+    "total_2d_s": 20.73
+  },
+  "native_lines": [
+    "HDF.PInvoke identity verified: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\\bin64\\hdf5.dll (module base address; shared object/reference state)",
+    "Computing 2D Flow Area 'BaldEagleCr' tables: Manning's n calibration regions have changed.",
+    "LAYER=Processing 2D Face Profiles (1/4) (BaldEagleCr)",
+    "LAYER=2D Face Profiles Time (1/4): 6.27 sec (BaldEagleCr)",
+    "LAYER=Processing 2D Manning's n layer (2/4) (BaldEagleCr)",
+    "LAYER=Processing Infiltration Data (2/4) (BaldEagleCr)",
+    "LAYER=Processing Percent Impervious Data (2/4) (BaldEagleCr)",
+    "LAYER=2D Manning's n layer time (2/4): 7.52 sec (BaldEagleCr)",
+    "LAYER=Processing 2D Face Tables (3/4) (BaldEagleCr)",
+    "LAYER=2D Face Tables time (3/4): 1.30 sec (BaldEagleCr)",
+    "LAYER=Processing 2D Cells (4/4) (BaldEagleCr)",
+    "LAYER=2D Cell Tables time (4/4): 5.52 sec (BaldEagleCr)",
+    "2D Flow Area 'BaldEagleCr' tables complete 20.73 sec"
+  ]
+}

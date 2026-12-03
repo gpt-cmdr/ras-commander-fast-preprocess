@@ -1,0 +1,601 @@
+[
+    {
+        "geometry_hdf": "a local work folder",
+        "size_mb": 2553.41,
+        "file_version": "HEC-RAS 7.0.1 June 2026",
+        "units": "US Customary",
+        "geometry_attrs": {
+            "Complete Geometry": "True",
+            "Extents": [
+                0.0,
+                1.0,
+                0.0,
+                1.0
+            ],
+            "Geometry Time": "07Nov2026 00:33:27",
+            "Infiltration Date Last Modified": "07NOV2026 00:38:08",
+            "Infiltration File Date": "07NOV2026 00:38:08",
+            "Infiltration Filename": ".\\ObservedCN\\Infiltration\\Infiltration.hdf",
+            "Infiltration Layername": "Infiltration",
+            "Land Cover Date Last Modified": "07NOV2026 00:34:20",
+            "Land Cover File Date": "07NOV2026 00:34:20",
+            "Land Cover Filename": ".\\ObservedCN\\CompositeLandCover\\CompositeLandCover.hdf",
+            "Land Cover Layername": "CompositeLandCover",
+            "SI Units": "False",
+            "Terrain File Date": "06NOV2026 22:34:31",
+            "Terrain Filename": ".\\Terrain_1m\\Terrain.hdf",
+            "Terrain Layername": "Terrain",
+            "Title": "New Geometry",
+            "Version": "1.0.22 (07Apr2026)"
+        },
+        "areas": {
+            "Cummins2D": {
+                "attributes": {
+                    "Cell Average Size": 40394.7890625,
+                    "Cell Maximum Index": 689557,
+                    "Cell Maximum Size": 107885.859375,
+                    "Cell Minimum Area Fraction": 0.009999999776482582,
+                    "Cell Minimum Size": 3880.377197265625,
+                    "Cell Volume Tolerance": 0.009999999776482582,
+                    "Composite LC": 0,
+                    "Data Date": "07Nov2026 00:17:55",
+                    "Extents": [
+                        3107829.29414577,
+                        3529932.94573565,
+                        9865924.73846302,
+                        10156953.2383537
+                    ],
+                    "Face Area Conveyance Ratio": 0.019999999552965164,
+                    "Face Area Elevation Tolerance": 0.009999999776482582,
+                    "Face Profile Tolerance": 0.009999999776482582,
+                    "Infiltration Date Last Modified": "07NOV2026 00:38:08",
+                    "Infiltration File Date": "07NOV2026 00:38:08",
+                    "Infiltration Filename": ".\\ObservedCN\\Infiltration\\Infiltration.hdf",
+                    "Infiltration Layername": "Infiltration",
+                    "Laminar Depth": 0.20000000298023224,
+                    "Land Cover Date Last Modified": "07NOV2026 00:34:20",
+                    "Land Cover File Date": "07NOV2026 00:34:20",
+                    "Land Cover Filename": ".\\ObservedCN\\CompositeLandCover\\CompositeLandCover.hdf",
+                    "Land Cover Layername": "CompositeLandCover",
+                    "Manning's n": 0.05999999865889549,
+                    "Min Face Length Ratio": 0.05000000074505806,
+                    "Multiple Face Mann n": 0,
+                    "Property Tables Last Computed": "24NOV2026 00:07:18",
+                    "Terrain File Date": "06NOV2026 22:34:31",
+                    "Terrain Filename": ".\\Terrain_1m\\Terrain.hdf",
+                    "Version": "1.0"
+                },
+                "cells_total": 1519331,
+                "cells_active": 1511766,
+                "cell_table_rows": 38407291,
+                "faces": 3103758,
+                "face_points": 1591993,
+                "profile_points_total": 182084086,
+                "profile_points_mean": 58.67,
+                "profile_points_max": 273,
+                "long_faces_gt_1000": 0,
+                "face_length_mean": 195.78,
+                "face_length_max": 518.966,
+                "face_table_rows": 31854091,
+                "classification_groups": [
+                    "Infiltration"
+                ],
+                "has_property_tables": true
+            }
+        },
+        "terrain_ref": ".\\Terrain_1m\\Terrain.hdf",
+        "land_cover_ref": ".\\ObservedCN\\CompositeLandCover\\CompositeLandCover.hdf",
+        "infiltration_ref": ".\\ObservedCN\\Infiltration\\Infiltration.hdf",
+        "terrain": {
+            "path": "a local work folder",
+            "exists": true,
+            "size_mb": 207.18,
+            "root_attrs": {
+                "File Type": "HEC Terrain",
+                "Projection": "PROJCS[\"NAD_1983_2011_StatePlane_Texas_Central_FIPS_4203_Ft_US\",GEOGCS[\"GCS_NAD_1983_2011\",DATUM[\"D_NAD_1983_2011\",SPHEROID[\"GRS_1980\",6378137.0,298.257222101]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]],PROJECTION[\"Lambert_Conformal_Conic\"],PARAMETER[\"False_Easting\",2296583.333],PARAMETER[\"False_Northing\",9842500.0],PARAMETER[\"Central_Meridian\",-100.333333333333],PARAMETER[\"Standard_Parallel_1\",31.8833333333333],PARAMETER[\"Standard_Parallel_2\",30.1166666666667],PARAMETER[\"Latitude_Of_Origin\",29.6666666666667],UNIT[\"US survey foot\",0.304800609601219]]",
+                "Version": "1.2"
+            },
+            "has_modifications": false,
+            "has_stitch_tin": true,
+            "sources": [
+                {
+                    "name": "Terrain.terrain_1m_usft_repaired",
+                    "file": "Terrain.terrain_1m_usft_repaired.tif",
+                    "priority": 0,
+                    "exists": true,
+                    "size_mb": 11759.58,
+                    "children": [
+                        "0",
+                        "1",
+                        "2",
+                        "3",
+                        "4",
+                        "5",
+                        "6",
+                        "7",
+                        "8",
+                        "9"
+                    ]
+                }
+            ],
+            "modification_paths": []
+        },
+        "land_cover": {
+            "path": "a local work folder",
+            "exists": true,
+            "tifs": [
+                {
+                    "name": "CompositeLandCover.tif",
+                    "size_mb": 7.11
+                }
+            ]
+        },
+        "total_cells": 1519331,
+        "total_faces": 3103758
+    },
+    {
+        "geometry_hdf": "a local work folder",
+        "size_mb": 508.31,
+        "file_version": "HEC-RAS 7.0.1 June 2026",
+        "units": "US Customary",
+        "geometry_attrs": {
+            "Complete Geometry": "True",
+            "Extents": [
+                3417863.41940621,
+                3578929.58612945,
+                656452.785878458,
+                977696.030410168
+            ],
+            "Geometry Time": "08Apr2026 15:44:33",
+            "Land Cover File Date": "28Dec2016 10:42:55",
+            "Land Cover Filename": ".\\Land Cover\\LandCover.tif",
+            "Land Cover Layername": "LandCover",
+            "SI Units": "False",
+            "Terrain File Date": "11Jan2017 16:34:53",
+            "Terrain Filename": ".\\Terrain\\Terrain_Repaired.hdf",
+            "Terrain Layername": "Terrain_Repaired",
+            "Title": "Tickfaw_Geom",
+            "Version": "1.0.22 (07Apr2026)"
+        },
+        "areas": {
+            "2D_FlowArea_rev2": {
+                "attributes": {
+                    "Cell Average Size": 37697.88671875,
+                    "Cell Maximum Index": 466590,
+                    "Cell Maximum Size": 77005.6640625,
+                    "Cell Minimum Area Fraction": 0.009999999776482582,
+                    "Cell Minimum Size": 4251.83740234375,
+                    "Cell Volume Tolerance": 0.009999999776482582,
+                    "Composite LC": 0,
+                    "Data Date": "24Nov2026 00:53:14",
+                    "Extents": [
+                        3428912.352,
+                        3568049.875,
+                        664830.137,
+                        909657.519
+                    ],
+                    "Face Area Conveyance Ratio": 0.019999999552965164,
+                    "Face Area Elevation Tolerance": 0.009999999776482582,
+                    "Face Profile Tolerance": 0.009999999776482582,
+                    "Laminar Depth": 0.20000000298023224,
+                    "Land Cover Date Last Modified": "08APR2026 16:43:47",
+                    "Land Cover File Date": "08APR2026 16:43:47",
+                    "Land Cover Filename": ".\\Land Cover\\LandCover.hdf",
+                    "Land Cover Layername": "LandCover",
+                    "Manning's n": 0.05999999865889549,
+                    "Min Face Length Ratio": 0.05000000074505806,
+                    "Multiple Face Mann n": 0,
+                    "Property Tables Last Computed": "24NOV2026 01:10:14",
+                    "Terrain File Date": "08APR2026 16:43:48",
+                    "Terrain Filename": ".\\Terrain\\Terrain_Repaired.hdf",
+                    "Version": "1.0"
+                },
+                "cells_total": 512675,
+                "cells_active": 508891,
+                "cell_table_rows": 9736369,
+                "faces": 1098094,
+                "face_points": 589204,
+                "profile_points_total": 47254361,
+                "profile_points_mean": 43.03,
+                "profile_points_max": 159,
+                "long_faces_gt_1000": 0,
+                "face_length_mean": 179.534,
+                "face_length_max": 476.828,
+                "face_table_rows": 8912336,
+                "classification_groups": [],
+                "has_property_tables": true
+            }
+        },
+        "terrain_ref": ".\\Terrain\\Terrain_Repaired.hdf",
+        "land_cover_ref": ".\\Land Cover\\LandCover.tif",
+        "infiltration_ref": null,
+        "terrain": {
+            "path": "a local work folder",
+            "exists": true,
+            "size_mb": 69.4,
+            "root_attrs": {
+                "File Type": "HEC Terrain",
+                "Projection": "PROJCS[\"NAD_1983_2011_StatePlane_Louisiana_South_FIPS_1702_Ft_US\",GEOGCS[\"GCS_NAD_1983_2011\",DATUM[\"D_NAD_1983_2011\",SPHEROID[\"GRS_1980\",6378137.0,298.257222101]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]],PROJECTION[\"Lambert_Conformal_Conic\"],PARAMETER[\"False_Easting\",3280833.333333333],PARAMETER[\"False_Northing\",0.0],PARAMETER[\"Central_Meridian\",-91.33333333333333],PARAMETER[\"Standard_Parallel_1\",29.3],PARAMETER[\"Standard_Parallel_2\",30.7],PARAMETER[\"Latitude_Of_Origin\",28.5],UNIT[\"Foot_US\",0.3048006096012192]]"
+            },
+            "has_modifications": false,
+            "has_stitch_tin": true,
+            "sources": [
+                {
+                    "name": "Terrain_Repaired.WS1_Repaired3",
+                    "file": "Terrain_Repaired.WS1_Repaired3.tif",
+                    "priority": 0,
+                    "exists": true,
+                    "size_mb": 2857.6,
+                    "children": [
+                        "0",
+                        "1",
+                        "2",
+                        "3",
+                        "4",
+                        "5",
+                        "6",
+                        "7",
+                        "8",
+                        "9"
+                    ]
+                }
+            ],
+            "modification_paths": []
+        },
+        "land_cover": {
+            "path": "a local work folder Cover\\LandCover.tif",
+            "exists": true,
+            "tifs": [
+                {
+                    "name": "LandCover.tif",
+                    "size_mb": 19.46
+                }
+            ]
+        },
+        "total_cells": 512675,
+        "total_faces": 1098094
+    },
+    {
+        "geometry_hdf": "a local work folder",
+        "size_mb": 411.29,
+        "file_version": "HEC-RAS 6.1.0 September 2021",
+        "units": "US Customary",
+        "geometry_attrs": {
+            "Complete Geometry": "True",
+            "Extents": [
+                3063591.12076237,
+                3299103.80292397,
+                10456598.8139521,
+                10596044.5766996
+            ],
+            "Geometry Time": "29Aug2022 01:26:38",
+            "Land Cover Date Last Modified": "01MAR2022 10:37:50",
+            "Land Cover File Date": "01MAR2022 10:37:50",
+            "Land Cover Filename": "..\\Landcover\\landcover.hdf",
+            "Land Cover Layername": "landcover",
+            "SI Units": "False",
+            "Terrain File Date": "25JUL2022 10:09:08",
+            "Terrain Filename": "..\\Terrain\\Terrain.Clone.hdf",
+            "Terrain Layername": "Terrain.Clone",
+            "Title": "Bosque",
+            "Version": "1.0.17 (13Jan2021)"
+        },
+        "areas": {
+            "Perimeter 1": {
+                "attributes": {
+                    "Cell Average Size": 12500.3583984375,
+                    "Cell Maximum Index": 1028168,
+                    "Cell Maximum Size": 438713.25,
+                    "Cell Minimum Size": 273.1795959472656,
+                    "Cell Volume Tolerance": 0.009999999776482582,
+                    "Data Date": "14Aug2022 13:07:01",
+                    "Extents": [
+                        3075298.13373915,
+                        3286798.43565488,
+                        10463621.3774971,
+                        10588320.9364841
+                    ],
+                    "Face Area Conveyance Ratio": 0.019999999552965164,
+                    "Face Area Elevation Tolerance": 0.009999999776482582,
+                    "Face Profile Tolerance": 0.009999999776482582,
+                    "Land Cover Date Last Modified": "02MAR2022 11:37:50",
+                    "Land Cover File Date": "02MAR2022 11:37:50",
+                    "Land Cover Filename": "..\\Landcover\\landcover.hdf",
+                    "Land Cover Layername": "landcover",
+                    "Manning's n": 0.05999999865889549,
+                    "Property Tables Last Computed": "25OCT2022 09:41:03",
+                    "Terrain File Date": "26JUL2022 10:09:08",
+                    "Terrain Filename": "..\\Terrain\\Terrain.Clone.hdf",
+                    "Version": "1.0"
+                },
+                "cells_total": 1034893,
+                "cells_active": 1029838,
+                "cell_table_rows": 17498404,
+                "faces": 2155101,
+                "face_points": 1125264,
+                "face_length_mean": 87.693,
+                "face_length_max": 921.084,
+                "face_table_rows": 16940177,
+                "classification_groups": [],
+                "has_property_tables": true
+            }
+        },
+        "terrain_ref": "..\\Terrain\\Terrain.Clone.hdf",
+        "land_cover_ref": "..\\Landcover\\landcover.hdf",
+        "infiltration_ref": null,
+        "terrain": {
+            "path": "a local work folder",
+            "exists": true,
+            "size_mb": 5.94,
+            "root_attrs": {},
+            "has_modifications": true,
+            "has_stitch_tin": true,
+            "sources": [
+                {
+                    "name": "Terrain.Bosque1",
+                    "file": "Terrain.Bosque1.tif",
+                    "priority": 0,
+                    "exists": true,
+                    "size_mb": 1350.57,
+                    "children": [
+                        "0",
+                        "1",
+                        "2",
+                        "3",
+                        "4",
+                        "5",
+                        "6",
+                        "7",
+                        "8",
+                        "9"
+                    ]
+                }
+            ],
+            "modification_paths": [
+                "Modifications",
+                "Modifications/ElevRectangles",
+                "Modifications/ElevRectangles/Attributes",
+                "Modifications/ElevRectangles/Polygon Info",
+                "Modifications/ElevRectangles/Polygon Parts",
+                "Modifications/ElevRectangles/Polygon Points"
+            ]
+        },
+        "land_cover": {
+            "path": "a local work folder",
+            "exists": true,
+            "tifs": [
+                {
+                    "name": "landcover.tif",
+                    "size_mb": 21.18
+                }
+            ]
+        },
+        "total_cells": 1034893,
+        "total_faces": 2155101
+    },
+    {
+        "geometry_hdf": "a local work folder",
+        "size_mb": 1.57,
+        "file_version": "HEC-RAS 7.0.1 June 2026",
+        "units": "US Customary",
+        "geometry_attrs": {
+            "Complete Geometry": "True",
+            "Extents": [
+                3666686.73530042,
+                3922181.11738848,
+                -123407.905820104,
+                379340.394490329
+            ],
+            "Geometry Time": "09Apr2026 14:57:07",
+            "Land Cover File Date": "10Oct2016 12:28:11",
+            "Land Cover Filename": ".\\Land Cover\\LandCover.tif",
+            "Land Cover Layername": "LandCover",
+            "SI Units": "False",
+            "Terrain File Date": "10Oct2016 11:37:52",
+            "Terrain Filename": ".\\Terrain\\Terrain.hdf",
+            "Terrain Layername": "Terrain",
+            "Title": "Existing Conditions",
+            "Version": "1.0.22 (07Apr2026)"
+        },
+        "areas": {},
+        "terrain_ref": ".\\Terrain\\Terrain.hdf",
+        "land_cover_ref": ".\\Land Cover\\LandCover.tif",
+        "infiltration_ref": null,
+        "terrain": {
+            "path": "a local work folder",
+            "exists": true,
+            "size_mb": 29.63,
+            "root_attrs": {
+                "File Type": "HEC Terrain",
+                "Projection": "PROJCS[\"NAD_1983_StatePlane_Louisiana_North_FIPS_1701_Feet\",GEOGCS[\"GCS_North_American_1983\",DATUM[\"D_North_American_1983\",SPHEROID[\"GRS_1980\",6378137.0,298.257222101]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]],PROJECTION[\"Lambert_Conformal_Conic\"],PARAMETER[\"False_Easting\",3280833.333333333],PARAMETER[\"False_Northing\",0.0],PARAMETER[\"Central_Meridian\",-92.5],PARAMETER[\"Standard_Parallel_1\",31.16666666666667],PARAMETER[\"Standard_Parallel_2\",32.66666666666666],PARAMETER[\"Latitude_Of_Origin\",30.5],UNIT[\"Foot_US\",0.3048006096012192]]"
+            },
+            "has_modifications": false,
+            "has_stitch_tin": true,
+            "sources": [
+                {
+                    "name": "Terrain.DEM_10ft",
+                    "file": "Terrain.DEM_10ft.tif",
+                    "priority": 0,
+                    "exists": true,
+                    "size_mb": 1857.26,
+                    "children": [
+                        "0",
+                        "1",
+                        "2",
+                        "3",
+                        "4",
+                        "5",
+                        "6",
+                        "7",
+                        "8"
+                    ]
+                }
+            ],
+            "modification_paths": []
+        },
+        "land_cover": {
+            "path": "a local work folder Cover\\LandCover.tif",
+            "exists": true,
+            "tifs": [
+                {
+                    "name": "LandCover.tif",
+                    "size_mb": 42.77
+                }
+            ]
+        },
+        "total_cells": 0,
+        "total_faces": 0
+    },
+    {
+        "geometry_hdf": "a local work folder",
+        "size_mb": 164.88,
+        "file_version": "HEC-RAS 5.0.3 September 2016",
+        "units": "US Customary",
+        "geometry_attrs": {
+            "Complete Geometry": "True",
+            "Extents": [
+                3303204.0,
+                3553204.0,
+                601742.0,
+                1101742.0
+            ],
+            "Geometry Time": "04Mar2017 00:08:50",
+            "Land Cover File Date": "10Oct2016 14:28:11",
+            "Land Cover Filename": ".\\Land Cover\\LandCover.tif",
+            "Land Cover Layername": "LandCover",
+            "SI Units": "False",
+            "Terrain File Date": "11Oct2016 10:41:55",
+            "Terrain Filename": ".\\Terrain\\Terrain.hdf",
+            "Terrain Layername": "Terrain",
+            "Title": "WA5",
+            "Version": "1.0.1"
+        },
+        "areas": {
+            "WA5": {
+                "attributes": {
+                    "Cell Average Size": 37197.4921875,
+                    "Cell Maximum Index": 75141,
+                    "Cell Maximum Size": 143950.109375,
+                    "Cell Minimum Size": 1628.66552734375,
+                    "Cell Volume Tolerance": 0.009999999776482582,
+                    "Data Date": "02Mar2017 21:03:23",
+                    "Extents": [
+                        3343869.13138,
+                        3531194.7952,
+                        638362.837429,
+                        782210.117389
+                    ],
+                    "Face Area Conveyance Ratio": 0.019999999552965164,
+                    "Face Area Elevation Tolerance": 0.009999999776482582,
+                    "Face Profile Tolerance": 0.009999999776482582,
+                    "Land Cover File Date": "10Oct2016 14:28:11",
+                    "Land Cover Filename": ".\\Land Cover\\LandCover.tif",
+                    "Manning's n": 0.05999999865889549,
+                    "Property Tables Last Computed": "02Mar2017 22:12:56",
+                    "Terrain File Date": "11Oct2016 10:41:55",
+                    "Terrain Filename": ".\\Terrain\\Terrain.hdf",
+                    "Version": "1.0"
+                },
+                "cells_total": 287461,
+                "cells_active": 284008,
+                "cell_table_rows": 5771383,
+                "faces": 587647,
+                "face_points": 303640,
+                "face_length_mean": 185.392,
+                "face_length_max": 472.997,
+                "face_table_rows": 8614517,
+                "classification_groups": [],
+                "has_property_tables": true
+            }
+        },
+        "terrain_ref": ".\\Terrain\\Terrain.hdf",
+        "land_cover_ref": ".\\Land Cover\\LandCover.tif",
+        "infiltration_ref": null,
+        "terrain": {
+            "path": "a local work folder",
+            "exists": false
+        },
+        "land_cover": {
+            "path": "a local work folder Cover\\LandCover.tif",
+            "exists": false
+        },
+        "total_cells": 287461,
+        "total_faces": 587647
+    },
+    {
+        "geometry_hdf": "a local work folder",
+        "size_mb": 370.09,
+        "file_version": "HEC-RAS 5.0.3 September 2016",
+        "units": "US Customary",
+        "geometry_attrs": {
+            "Complete Geometry": "True",
+            "Extents": [
+                3417863.41940621,
+                3578929.58612945,
+                656452.785878458,
+                977696.030410168
+            ],
+            "Geometry Time": "14Jun2017 09:20:38",
+            "Land Cover File Date": "28Dec2016 10:42:55",
+            "Land Cover Filename": ".\\Land Cover\\LandCover.tif",
+            "Land Cover Layername": "LandCover",
+            "SI Units": "False",
+            "Terrain File Date": "11Jan2017 16:34:53",
+            "Terrain Filename": ".\\Terrain\\Terrain_Repaired.hdf",
+            "Terrain Layername": "Terrain_Repaired",
+            "Title": "Tickfaw_Geom",
+            "Version": "1.0.1"
+        },
+        "areas": {
+            "2D_FlowArea_rev2": {
+                "attributes": {
+                    "Cell Average Size": 37697.88671875,
+                    "Cell Maximum Index": 466590,
+                    "Cell Maximum Size": 77005.6640625,
+                    "Cell Minimum Size": 5003.78759765625,
+                    "Cell Volume Tolerance": 0.009999999776482582,
+                    "Data Date": "30Jan2017 18:25:43",
+                    "Extents": [
+                        3428912.352,
+                        3568049.875,
+                        664830.137,
+                        909657.519
+                    ],
+                    "Face Area Conveyance Ratio": 0.019999999552965164,
+                    "Face Area Elevation Tolerance": 0.009999999776482582,
+                    "Face Profile Tolerance": 0.009999999776482582,
+                    "Land Cover File Date": "28Dec2016 10:42:55",
+                    "Land Cover Filename": ".\\Land Cover\\LandCover.tif",
+                    "Manning's n": 0.05999999865889549,
+                    "Property Tables Last Computed": "30Jan2017 18:57:16",
+                    "Terrain File Date": "11Jan2017 16:34:53",
+                    "Terrain Filename": ".\\Terrain\\Terrain_Repaired.hdf",
+                    "Version": "1.0"
+                },
+                "cells_total": 512673,
+                "cells_active": 508891,
+                "cell_table_rows": 12338875,
+                "faces": 1103693,
+                "face_points": 594803,
+                "face_length_mean": 178.528,
+                "face_length_max": 476.828,
+                "face_table_rows": 20034001,
+                "classification_groups": [],
+                "has_property_tables": true
+            }
+        },
+        "terrain_ref": ".\\Terrain\\Terrain_Repaired.hdf",
+        "land_cover_ref": ".\\Land Cover\\LandCover.tif",
+        "infiltration_ref": null,
+        "terrain": {
+            "path": "a local work folder",
+            "exists": false
+        },
+        "land_cover": {
+            "path": "a local work folder Cover\\LandCover.tif",
+            "exists": false
+        },
+        "total_cells": 512673,
+        "total_faces": 1103693
+    }
+]

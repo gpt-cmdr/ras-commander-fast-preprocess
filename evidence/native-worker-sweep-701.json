@@ -1,0 +1,1206 @@
+{
+  "fixture_worker_sweeps": {
+    "Ether Hollow": [
+      {
+        "limit": 1,
+        "environment": {
+          "COMPlus_ThreadPool_ForceMinWorkerThreads": "1",
+          "COMPlus_ThreadPool_ForceMaxWorkerThreads": "1"
+        },
+        "wall_seconds": 19.997126000002027,
+        "native_phase_seconds": {
+          "2D Face Profiles Time (1/4)": 1.36,
+          "2D Manning's n layer time (2/4)": 0.01,
+          "2D Face Tables time (3/4)": 1.99,
+          "2D Cell Tables time (4/4)": 6.34,
+          "2D Flow Area 'DebrisFlowArea' tables complete": 9.87
+        },
+        "sampling": {
+          "peak_active_child_threads": 2,
+          "peak_child_thread_count": 19,
+          "peak_child_working_set_bytes": 176672768,
+          "sampled_child_cpu_seconds": 8.5
+        },
+        "input_sha256": "19d81c0dca31c9ec67055e444d42d407ed5b7baa177753e33657c46201b7a3c1",
+        "result_sha256": "ab6213c6e5ca79d8408845f95809a829f4a0228035e6163b24a87fcc85dbd346",
+        "changed_dataset_records": {},
+        "whole_hdf_vs_one_worker": {
+          "objects_added": [],
+          "objects_removed": [],
+          "datasets_changed": [],
+          "attributes_changed": []
+        },
+        "dataset_objects": 92,
+        "dataset_payload_digest": "84ff19472f52facd3bdd1ce687210b6d516009555e1ae4c7bc3234991d03d176"
+      },
+      {
+        "limit": 8,
+        "environment": {
+          "COMPlus_ThreadPool_ForceMinWorkerThreads": "8",
+          "COMPlus_ThreadPool_ForceMaxWorkerThreads": "8"
+        },
+        "wall_seconds": 14.897876700037159,
+        "native_phase_seconds": {
+          "2D Face Profiles Time (1/4)": 1.15,
+          "2D Manning's n layer time (2/4)": 0.01,
+          "2D Face Tables time (3/4)": 1.84,
+          "2D Cell Tables time (4/4)": 6.07,
+          "2D Flow Area 'DebrisFlowArea' tables complete": 9.31
+        },
+        "sampling": {
+          "peak_active_child_threads": 4,
+          "peak_child_thread_count": 24,
+          "peak_child_working_set_bytes": 177709056,
+          "sampled_child_cpu_seconds": 8.640625
+        },
+        "input_sha256": "19d81c0dca31c9ec67055e444d42d407ed5b7baa177753e33657c46201b7a3c1",
+        "result_sha256": "962c294104243237f966d6fe875e2ffcdd282bf8285623276bf0ba3cb80b44dd",
+        "changed_dataset_records": {},
+        "whole_hdf_vs_one_worker": {
+          "objects_added": [],
+          "objects_removed": [],
+          "datasets_changed": [],
+          "attributes_changed": [
+            "/Geometry/2D Flow Areas/DebrisFlowArea@Property Tables Last Computed"
+          ]
+        },
+        "dataset_objects": 92,
+        "dataset_payload_digest": "84ff19472f52facd3bdd1ce687210b6d516009555e1ae4c7bc3234991d03d176"
+      },
+      {
+        "limit": 4,
+        "environment": {
+          "COMPlus_ThreadPool_ForceMinWorkerThreads": "4",
+          "COMPlus_ThreadPool_ForceMaxWorkerThreads": "4"
+        },
+        "wall_seconds": 14.305408600019291,
+        "native_phase_seconds": {
+          "2D Face Profiles Time (1/4)": 1.3,
+          "2D Manning's n layer time (2/4)": 0.02,
+          "2D Face Tables time (3/4)": 1.96,
+          "2D Cell Tables time (4/4)": 6.06,
+          "2D Flow Area 'DebrisFlowArea' tables complete": 9.62
+        },
+        "sampling": {
+          "peak_active_child_threads": 4,
+          "peak_child_thread_count": 20,
+          "peak_child_working_set_bytes": 179658752,
+          "sampled_child_cpu_seconds": 7.984375
+        },
+        "input_sha256": "19d81c0dca31c9ec67055e444d42d407ed5b7baa177753e33657c46201b7a3c1",
+        "result_sha256": "74a1c89485b3d6fbbe08a948c6a594c90356f0bf1b6be75c1d7cd5719cdd894c",
+        "changed_dataset_records": {},
+        "whole_hdf_vs_one_worker": {
+          "objects_added": [],
+          "objects_removed": [],
+          "datasets_changed": [],
+          "attributes_changed": [
+            "/Geometry/2D Flow Areas/DebrisFlowArea@Property Tables Last Computed"
+          ]
+        },
+        "dataset_objects": 92,
+        "dataset_payload_digest": "84ff19472f52facd3bdd1ce687210b6d516009555e1ae4c7bc3234991d03d176"
+      },
+      {
+        "limit": 2,
+        "environment": {
+          "COMPlus_ThreadPool_ForceMinWorkerThreads": "2",
+          "COMPlus_ThreadPool_ForceMaxWorkerThreads": "2"
+        },
+        "wall_seconds": 17.10815820004791,
+        "native_phase_seconds": {
+          "2D Face Profiles Time (1/4)": 1.3,
+          "2D Manning's n layer time (2/4)": 0.05,
+          "2D Face Tables time (3/4)": 1.28,
+          "2D Cell Tables time (4/4)": 5.7,
+          "2D Flow Area 'DebrisFlowArea' tables complete": 8.88
+        },
+        "sampling": {
+          "peak_active_child_threads": 3,
+          "peak_child_thread_count": 19,
+          "peak_child_working_set_bytes": 177242112,
+          "sampled_child_cpu_seconds": 8.109375
+        },
+        "input_sha256": "19d81c0dca31c9ec67055e444d42d407ed5b7baa177753e33657c46201b7a3c1",
+        "result_sha256": "5d0805361f73964936daab54324605770730d8e8cc97ec2c2dbbca167c59c339",
+        "changed_dataset_records": {},
+        "whole_hdf_vs_one_worker": {
+          "objects_added": [],
+          "objects_removed": [],
+          "datasets_changed": [],
+          "attributes_changed": [
+            "/Geometry/2D Flow Areas/DebrisFlowArea@Property Tables Last Computed"
+          ]
+        },
+        "dataset_objects": 92,
+        "dataset_payload_digest": "84ff19472f52facd3bdd1ce687210b6d516009555e1ae4c7bc3234991d03d176"
+      }
+    ],
+    "Cummins": [
+      {
+        "limit": 1,
+        "environment": {
+          "COMPlus_ThreadPool_ForceMinWorkerThreads": "1",
+          "COMPlus_ThreadPool_ForceMaxWorkerThreads": "1"
+        },
+        "wall_seconds": 198.66727520001587,
+        "native_phase_seconds": {
+          "2D Face Profiles Time (1/4)": 18.06,
+          "2D Manning's n layer time (2/4)": 0.73,
+          "2D Face Tables time (3/4)": 9.65,
+          "2D Cell Tables time (4/4)": 159.57,
+          "2D Flow Area 'Cummins2D' tables complete": 188.25
+        },
+        "sampling": {
+          "peak_active_child_threads": 4,
+          "peak_child_thread_count": 16,
+          "peak_child_working_set_bytes": 1176829952,
+          "sampled_child_cpu_seconds": 127.1875
+        },
+        "input_sha256": "48f19722387c23167bab6edc17dafafa2469190ef3e0ad6f9b525914be6c55fd",
+        "result_sha256": "70069dcbe9ff743d861aa9eddc565e9f7a6cd9cbd0de04c98a0ce59f3b76b3e9",
+        "changed_dataset_records": {},
+        "whole_hdf_vs_one_worker": {
+          "objects_added": [],
+          "objects_removed": [],
+          "datasets_changed": [],
+          "attributes_changed": []
+        },
+        "dataset_objects": 91,
+        "dataset_payload_digest": "c530291cd8473a5a0146fad2efbaff02d746f33ab1b6dab49b8be7645b4e1f01"
+      },
+      {
+        "limit": 8,
+        "environment": {
+          "COMPlus_ThreadPool_ForceMinWorkerThreads": "8",
+          "COMPlus_ThreadPool_ForceMaxWorkerThreads": "8"
+        },
+        "wall_seconds": 174.4159305000212,
+        "native_phase_seconds": {
+          "2D Face Profiles Time (1/4)": 14.79,
+          "2D Manning's n layer time (2/4)": 0.56,
+          "2D Face Tables time (3/4)": 10.25,
+          "2D Cell Tables time (4/4)": 142.35,
+          "2D Flow Area 'Cummins2D' tables complete": 168.22
+        },
+        "sampling": {
+          "peak_active_child_threads": 10,
+          "peak_child_thread_count": 25,
+          "peak_child_working_set_bytes": 1176915968,
+          "sampled_child_cpu_seconds": 132.890625
+        },
+        "input_sha256": "48f19722387c23167bab6edc17dafafa2469190ef3e0ad6f9b525914be6c55fd",
+        "result_sha256": "58657f6079d57f780a6dccc9384fbe1d9aa23ae244008fa4043ec741c3f1dc02",
+        "changed_dataset_records": {},
+        "whole_hdf_vs_one_worker": {
+          "objects_added": [],
+          "objects_removed": [],
+          "datasets_changed": [],
+          "attributes_changed": [
+            "/Geometry/2D Flow Areas/Cummins2D@Property Tables Last Computed"
+          ]
+        },
+        "dataset_objects": 91,
+        "dataset_payload_digest": "c530291cd8473a5a0146fad2efbaff02d746f33ab1b6dab49b8be7645b4e1f01"
+      },
+      {
+        "limit": 4,
+        "environment": {
+          "COMPlus_ThreadPool_ForceMinWorkerThreads": "4",
+          "COMPlus_ThreadPool_ForceMaxWorkerThreads": "4"
+        },
+        "wall_seconds": 113.12913010001648,
+        "native_phase_seconds": {
+          "2D Face Profiles Time (1/4)": 9.21,
+          "2D Manning's n layer time (2/4)": 0.46,
+          "2D Face Tables time (3/4)": 7.73,
+          "2D Cell Tables time (4/4)": 90.42,
+          "2D Flow Area 'Cummins2D' tables complete": 108.0
+        },
+        "sampling": {
+          "peak_active_child_threads": 6,
+          "peak_child_thread_count": 21,
+          "peak_child_working_set_bytes": 1124360192,
+          "sampled_child_cpu_seconds": 166.21875
+        },
+        "input_sha256": "48f19722387c23167bab6edc17dafafa2469190ef3e0ad6f9b525914be6c55fd",
+        "result_sha256": "efb9538de2cf1d291f51109e113eb6ba60974146e944b937da537a61858b00ec",
+        "changed_dataset_records": {},
+        "whole_hdf_vs_one_worker": {
+          "objects_added": [],
+          "objects_removed": [],
+          "datasets_changed": [],
+          "attributes_changed": [
+            "/Geometry/2D Flow Areas/Cummins2D@Property Tables Last Computed"
+          ]
+        },
+        "dataset_objects": 91,
+        "dataset_payload_digest": "c530291cd8473a5a0146fad2efbaff02d746f33ab1b6dab49b8be7645b4e1f01"
+      },
+      {
+        "limit": 2,
+        "environment": {
+          "COMPlus_ThreadPool_ForceMinWorkerThreads": "2",
+          "COMPlus_ThreadPool_ForceMaxWorkerThreads": "2"
+        },
+        "wall_seconds": 106.58327369997278,
+        "native_phase_seconds": {
+          "2D Face Profiles Time (1/4)": 10.44,
+          "2D Manning's n layer time (2/4)": 0.41,
+          "2D Face Tables time (3/4)": 7.22,
+          "2D Cell Tables time (4/4)": 83.73,
+          "2D Flow Area 'Cummins2D' tables complete": 101.96
+        },
+        "sampling": {
+          "peak_active_child_threads": 4,
+          "peak_child_thread_count": 19,
+          "peak_child_working_set_bytes": 1185775616,
+          "sampled_child_cpu_seconds": 150.328125
+        },
+        "input_sha256": "48f19722387c23167bab6edc17dafafa2469190ef3e0ad6f9b525914be6c55fd",
+        "result_sha256": "13ff7cca44d45a043456dd4325a25280d938420f047366f7521b8fc3998f38ee",
+        "changed_dataset_records": {},
+        "whole_hdf_vs_one_worker": {
+          "objects_added": [],
+          "objects_removed": [],
+          "datasets_changed": [],
+          "attributes_changed": [
+            "/Geometry/2D Flow Areas/Cummins2D@Property Tables Last Computed"
+          ]
+        },
+        "dataset_objects": 91,
+        "dataset_payload_digest": "c530291cd8473a5a0146fad2efbaff02d746f33ab1b6dab49b8be7645b4e1f01"
+      }
+    ],
+    "Cummins repeat": [
+      {
+        "limit": 4,
+        "environment": {
+          "COMPlus_ThreadPool_ForceMinWorkerThreads": "4",
+          "COMPlus_ThreadPool_ForceMaxWorkerThreads": "4"
+        },
+        "wall_seconds": 89.91929480002727,
+        "native_phase_seconds": {
+          "2D Face Profiles Time (1/4)": 8.49,
+          "2D Manning's n layer time (2/4)": 0.44,
+          "2D Face Tables time (3/4)": 6.55,
+          "2D Cell Tables time (4/4)": 69.93,
+          "2D Flow Area 'Cummins2D' tables complete": 85.55
+        },
+        "sampling": {
+          "peak_active_child_threads": 7,
+          "peak_child_thread_count": 21,
+          "peak_child_working_set_bytes": 1145528320,
+          "sampled_child_cpu_seconds": 178.359375
+        },
+        "input_sha256": "48f19722387c23167bab6edc17dafafa2469190ef3e0ad6f9b525914be6c55fd",
+        "result_sha256": "94cddac67699a8a97825dae70abe9febd6648bb54cf74269932dd7cee9f40d94",
+        "changed_dataset_records": {},
+        "whole_hdf_vs_one_worker": {
+          "objects_added": [],
+          "objects_removed": [],
+          "datasets_changed": [],
+          "attributes_changed": [
+            "/Geometry/2D Flow Areas/Cummins2D@Property Tables Last Computed"
+          ]
+        },
+        "dataset_objects": 91,
+        "dataset_payload_digest": "c530291cd8473a5a0146fad2efbaff02d746f33ab1b6dab49b8be7645b4e1f01"
+      },
+      {
+        "limit": 1,
+        "environment": {
+          "COMPlus_ThreadPool_ForceMinWorkerThreads": "1",
+          "COMPlus_ThreadPool_ForceMaxWorkerThreads": "1"
+        },
+        "wall_seconds": 99.62070569989737,
+        "native_phase_seconds": {
+          "2D Face Profiles Time (1/4)": 11.43,
+          "2D Manning's n layer time (2/4)": 0.44,
+          "2D Face Tables time (3/4)": 6.6,
+          "2D Cell Tables time (4/4)": 76.74,
+          "2D Flow Area 'Cummins2D' tables complete": 95.35
+        },
+        "sampling": {
+          "peak_active_child_threads": 4,
+          "peak_child_thread_count": 18,
+          "peak_child_working_set_bytes": 1090306048,
+          "sampled_child_cpu_seconds": 138.75
+        },
+        "input_sha256": "48f19722387c23167bab6edc17dafafa2469190ef3e0ad6f9b525914be6c55fd",
+        "result_sha256": "0a0ac198a472aa77dc7fbcd7ce4001607e30d35ad6998bd455e50e71a333dc96",
+        "changed_dataset_records": {},
+        "whole_hdf_vs_one_worker": {
+          "objects_added": [],
+          "objects_removed": [],
+          "datasets_changed": [],
+          "attributes_changed": []
+        },
+        "dataset_objects": 91,
+        "dataset_payload_digest": "c530291cd8473a5a0146fad2efbaff02d746f33ab1b6dab49b8be7645b4e1f01"
+      }
+    ],
+    "Ether Hollow long-face variant": [
+      {
+        "limit": 1,
+        "environment": {
+          "COMPlus_ThreadPool_ForceMinWorkerThreads": "1",
+          "COMPlus_ThreadPool_ForceMaxWorkerThreads": "1"
+        },
+        "wall_seconds": 2.1120527000166476,
+        "native_phase_seconds": {
+          "2D Face Profiles Time (1/4)": 0.2,
+          "2D Manning's n layer time (2/4)": 0.01,
+          "2D Face Tables time (3/4)": 0.13,
+          "2D Cell Tables time (4/4)": 0.06,
+          "2D Flow Area 'DebrisFlowArea' tables complete": 0.49
+        },
+        "sampling": {
+          "peak_active_child_threads": 2,
+          "peak_child_thread_count": 19,
+          "peak_child_working_set_bytes": 138235904,
+          "sampled_child_cpu_seconds": 1.984375
+        },
+        "input_sha256": "48c1f0baa0fb93fb95e9facede09856ea192bcd27b2578fa5046b2dece5e2975",
+        "result_sha256": "4119a5fc31135a90014a7474cfa23835b1ac83d0f4a57896568bc55044e2c467",
+        "changed_dataset_records": {
+          "DebrisFlowArea": [
+            "Faces Area Elevation Info",
+            "Faces Area Elevation Values",
+            "Faces Low Elevation Centroid"
+          ]
+        },
+        "whole_hdf_vs_one_worker": {
+          "objects_added": [],
+          "objects_removed": [],
+          "datasets_changed": [],
+          "attributes_changed": []
+        },
+        "dataset_objects": 92,
+        "dataset_payload_digest": "dc5e8987a9e27329834269522b12cedf79525eead666dcf0303e1a17993bd45a"
+      },
+      {
+        "limit": 8,
+        "environment": {
+          "COMPlus_ThreadPool_ForceMinWorkerThreads": "8",
+          "COMPlus_ThreadPool_ForceMaxWorkerThreads": "8"
+        },
+        "wall_seconds": 2.153014799929224,
+        "native_phase_seconds": {
+          "2D Face Profiles Time (1/4)": 0.22,
+          "2D Manning's n layer time (2/4)": 0.01,
+          "2D Face Tables time (3/4)": 0.1,
+          "2D Cell Tables time (4/4)": 0.07,
+          "2D Flow Area 'DebrisFlowArea' tables complete": 0.49
+        },
+        "sampling": {
+          "peak_active_child_threads": 8,
+          "peak_child_thread_count": 26,
+          "peak_child_working_set_bytes": 151654400,
+          "sampled_child_cpu_seconds": 2.46875
+        },
+        "input_sha256": "48c1f0baa0fb93fb95e9facede09856ea192bcd27b2578fa5046b2dece5e2975",
+        "result_sha256": "e76d332147698e3e3f537c360ad0875472d1f3e7b776075feb3caa3510df03ad",
+        "changed_dataset_records": {
+          "DebrisFlowArea": [
+            "Faces Area Elevation Info",
+            "Faces Area Elevation Values",
+            "Faces Low Elevation Centroid"
+          ]
+        },
+        "whole_hdf_vs_one_worker": {
+          "objects_added": [],
+          "objects_removed": [],
+          "datasets_changed": [
+            "/Geometry/2D Flow Areas/DebrisFlowArea/Faces Area Elevation Info",
+            "/Geometry/2D Flow Areas/DebrisFlowArea/Faces Area Elevation Values",
+            "/Geometry/2D Flow Areas/DebrisFlowArea/Faces Low Elevation Centroid"
+          ],
+          "attributes_changed": [
+            "/Geometry/2D Flow Areas/DebrisFlowArea@Property Tables Last Computed"
+          ]
+        },
+        "dataset_objects": 92,
+        "dataset_payload_digest": "48050e896a0807419974cfdd8269c20fd367002212304ef95bbf4d53c1bfd358"
+      }
+    ],
+    "Ether Hollow long-face repeat": [
+      {
+        "limit": 1,
+        "environment": {
+          "COMPlus_ThreadPool_ForceMinWorkerThreads": "1",
+          "COMPlus_ThreadPool_ForceMaxWorkerThreads": "1"
+        },
+        "wall_seconds": 2.1918522999621928,
+        "native_phase_seconds": {
+          "2D Face Profiles Time (1/4)": 0.2,
+          "2D Manning's n layer time (2/4)": 0.01,
+          "2D Face Tables time (3/4)": 0.13,
+          "2D Cell Tables time (4/4)": 0.06,
+          "2D Flow Area 'DebrisFlowArea' tables complete": 0.5
+        },
+        "sampling": {
+          "peak_active_child_threads": 2,
+          "peak_child_thread_count": 19,
+          "peak_child_working_set_bytes": 138690560,
+          "sampled_child_cpu_seconds": 2.0625
+        },
+        "input_sha256": "48c1f0baa0fb93fb95e9facede09856ea192bcd27b2578fa5046b2dece5e2975",
+        "result_sha256": "74585178db693a098a285dec93d257b11bbdc080f618c52f0fd6d6c1d273bc5b",
+        "changed_dataset_records": {
+          "DebrisFlowArea": [
+            "Faces Area Elevation Info",
+            "Faces Area Elevation Values",
+            "Faces Low Elevation Centroid"
+          ]
+        },
+        "whole_hdf_vs_one_worker": {
+          "objects_added": [],
+          "objects_removed": [],
+          "datasets_changed": [],
+          "attributes_changed": []
+        },
+        "dataset_objects": 92,
+        "dataset_payload_digest": "95f3486b6caca3cecd85b0d5a4c4319fac84bb4a87f957b6387783f53ae1e85b"
+      },
+      {
+        "limit": 2,
+        "environment": {
+          "COMPlus_ThreadPool_ForceMinWorkerThreads": "2",
+          "COMPlus_ThreadPool_ForceMaxWorkerThreads": "2"
+        },
+        "wall_seconds": 2.04238090000581,
+        "native_phase_seconds": {
+          "2D Face Profiles Time (1/4)": 0.19,
+          "2D Manning's n layer time (2/4)": 0.01,
+          "2D Face Tables time (3/4)": 0.11,
+          "2D Cell Tables time (4/4)": 0.06,
+          "2D Flow Area 'DebrisFlowArea' tables complete": 0.46
+        },
+        "sampling": {
+          "peak_active_child_threads": 3,
+          "peak_child_thread_count": 21,
+          "peak_child_working_set_bytes": 138641408,
+          "sampled_child_cpu_seconds": 2.140625
+        },
+        "input_sha256": "48c1f0baa0fb93fb95e9facede09856ea192bcd27b2578fa5046b2dece5e2975",
+        "result_sha256": "b7313497fc6f90d0b422395fca9eed58734c27e993b3cb991ae59fe98f8284c5",
+        "changed_dataset_records": {
+          "DebrisFlowArea": [
+            "Faces Area Elevation Info",
+            "Faces Area Elevation Values",
+            "Faces Low Elevation Centroid"
+          ]
+        },
+        "whole_hdf_vs_one_worker": {
+          "objects_added": [],
+          "objects_removed": [],
+          "datasets_changed": [
+            "/Geometry/2D Flow Areas/DebrisFlowArea/Faces Area Elevation Info",
+            "/Geometry/2D Flow Areas/DebrisFlowArea/Faces Area Elevation Values",
+            "/Geometry/2D Flow Areas/DebrisFlowArea/Faces Low Elevation Centroid"
+          ],
+          "attributes_changed": [
+            "/Geometry/2D Flow Areas/DebrisFlowArea@Property Tables Last Computed"
+          ]
+        },
+        "dataset_objects": 92,
+        "dataset_payload_digest": "916a2756ffc41e1adfa635e59e8407ec0fcb025b2e9852e834fdb12e0e655b0a"
+      },
+      {
+        "limit": 4,
+        "environment": {
+          "COMPlus_ThreadPool_ForceMinWorkerThreads": "4",
+          "COMPlus_ThreadPool_ForceMaxWorkerThreads": "4"
+        },
+        "wall_seconds": 2.0768342000665143,
+        "native_phase_seconds": {
+          "2D Face Profiles Time (1/4)": 0.19,
+          "2D Manning's n layer time (2/4)": 0.01,
+          "2D Face Tables time (3/4)": 0.1,
+          "2D Cell Tables time (4/4)": 0.06,
+          "2D Flow Area 'DebrisFlowArea' tables complete": 0.45
+        },
+        "sampling": {
+          "peak_active_child_threads": 5,
+          "peak_child_thread_count": 23,
+          "peak_child_working_set_bytes": 139567104,
+          "sampled_child_cpu_seconds": 2.0625
+        },
+        "input_sha256": "48c1f0baa0fb93fb95e9facede09856ea192bcd27b2578fa5046b2dece5e2975",
+        "result_sha256": "a2dc4d8f974d53b89c8b7e985967a22fd9e888244273c832f763d3889560e86f",
+        "changed_dataset_records": {
+          "DebrisFlowArea": [
+            "Faces Area Elevation Info",
+            "Faces Area Elevation Values",
+            "Faces Low Elevation Centroid"
+          ]
+        },
+        "whole_hdf_vs_one_worker": {
+          "objects_added": [],
+          "objects_removed": [],
+          "datasets_changed": [
+            "/Geometry/2D Flow Areas/DebrisFlowArea/Faces Area Elevation Info",
+            "/Geometry/2D Flow Areas/DebrisFlowArea/Faces Area Elevation Values",
+            "/Geometry/2D Flow Areas/DebrisFlowArea/Faces Low Elevation Centroid"
+          ],
+          "attributes_changed": [
+            "/Geometry/2D Flow Areas/DebrisFlowArea@Property Tables Last Computed"
+          ]
+        },
+        "dataset_objects": 92,
+        "dataset_payload_digest": "ece722d2b65eef5fc6943c40b7c07d6fd203718bb4320d558814a656928df308"
+      },
+      {
+        "limit": 8,
+        "environment": {
+          "COMPlus_ThreadPool_ForceMinWorkerThreads": "8",
+          "COMPlus_ThreadPool_ForceMaxWorkerThreads": "8"
+        },
+        "wall_seconds": 1.9812389999860898,
+        "native_phase_seconds": {
+          "2D Face Profiles Time (1/4)": 0.17,
+          "2D Manning's n layer time (2/4)": 0.01,
+          "2D Face Tables time (3/4)": 0.09,
+          "2D Cell Tables time (4/4)": 0.06,
+          "2D Flow Area 'DebrisFlowArea' tables complete": 0.42
+        },
+        "sampling": {
+          "peak_active_child_threads": 8,
+          "peak_child_thread_count": 27,
+          "peak_child_working_set_bytes": 140410880,
+          "sampled_child_cpu_seconds": 2.15625
+        },
+        "input_sha256": "48c1f0baa0fb93fb95e9facede09856ea192bcd27b2578fa5046b2dece5e2975",
+        "result_sha256": "58ff7a94c1d3a70bb33e8de79bff19737df47b560a46baf55e83c5876d4633f9",
+        "changed_dataset_records": {
+          "DebrisFlowArea": [
+            "Faces Area Elevation Info",
+            "Faces Area Elevation Values",
+            "Faces Low Elevation Centroid"
+          ]
+        },
+        "whole_hdf_vs_one_worker": {
+          "objects_added": [],
+          "objects_removed": [],
+          "datasets_changed": [
+            "/Geometry/2D Flow Areas/DebrisFlowArea/Faces Area Elevation Info",
+            "/Geometry/2D Flow Areas/DebrisFlowArea/Faces Area Elevation Values",
+            "/Geometry/2D Flow Areas/DebrisFlowArea/Faces Low Elevation Centroid"
+          ],
+          "attributes_changed": [
+            "/Geometry/2D Flow Areas/DebrisFlowArea@Property Tables Last Computed"
+          ]
+        },
+        "dataset_objects": 92,
+        "dataset_payload_digest": "eee5524889d30549494464de023155b0b8bc785801ca551cfa5519e15e4b2558"
+      },
+      {
+        "limit": 8,
+        "environment": {
+          "COMPlus_ThreadPool_ForceMinWorkerThreads": "8",
+          "COMPlus_ThreadPool_ForceMaxWorkerThreads": "8"
+        },
+        "wall_seconds": 1.9730655999155715,
+        "native_phase_seconds": {
+          "2D Face Profiles Time (1/4)": 0.17,
+          "2D Manning's n layer time (2/4)": 0.01,
+          "2D Face Tables time (3/4)": 0.09,
+          "2D Cell Tables time (4/4)": 0.07,
+          "2D Flow Area 'DebrisFlowArea' tables complete": 0.43
+        },
+        "sampling": {
+          "peak_active_child_threads": 9,
+          "peak_child_thread_count": 27,
+          "peak_child_working_set_bytes": 142790656,
+          "sampled_child_cpu_seconds": 2.234375
+        },
+        "input_sha256": "48c1f0baa0fb93fb95e9facede09856ea192bcd27b2578fa5046b2dece5e2975",
+        "result_sha256": "3f48106ab91f98949bf67234a0fe967c81864fe29e926571757aa486a0f2934a",
+        "changed_dataset_records": {
+          "DebrisFlowArea": [
+            "Faces Area Elevation Info",
+            "Faces Area Elevation Values",
+            "Faces Low Elevation Centroid"
+          ]
+        },
+        "whole_hdf_vs_one_worker": {
+          "objects_added": [],
+          "objects_removed": [],
+          "datasets_changed": [
+            "/Geometry/2D Flow Areas/DebrisFlowArea/Faces Area Elevation Info",
+            "/Geometry/2D Flow Areas/DebrisFlowArea/Faces Area Elevation Values",
+            "/Geometry/2D Flow Areas/DebrisFlowArea/Faces Low Elevation Centroid"
+          ],
+          "attributes_changed": [
+            "/Geometry/2D Flow Areas/DebrisFlowArea@Property Tables Last Computed"
+          ]
+        },
+        "dataset_objects": 92,
+        "dataset_payload_digest": "fda1d0024104d9ffe7be911fb731c5b3d4bd25c5e85d2842e21ab9105f4ce762"
+      },
+      {
+        "limit": 4,
+        "environment": {
+          "COMPlus_ThreadPool_ForceMinWorkerThreads": "4",
+          "COMPlus_ThreadPool_ForceMaxWorkerThreads": "4"
+        },
+        "wall_seconds": 2.0818631999427453,
+        "native_phase_seconds": {
+          "2D Face Profiles Time (1/4)": 0.19,
+          "2D Manning's n layer time (2/4)": 0.01,
+          "2D Face Tables time (3/4)": 0.11,
+          "2D Cell Tables time (4/4)": 0.06,
+          "2D Flow Area 'DebrisFlowArea' tables complete": 0.47
+        },
+        "sampling": {
+          "peak_active_child_threads": 5,
+          "peak_child_thread_count": 23,
+          "peak_child_working_set_bytes": 140623872,
+          "sampled_child_cpu_seconds": 2.125
+        },
+        "input_sha256": "48c1f0baa0fb93fb95e9facede09856ea192bcd27b2578fa5046b2dece5e2975",
+        "result_sha256": "5841a18947fb0db5fbed1507d73fd0c2b4e8f9c29d219e9bf6752b5025a027e5",
+        "changed_dataset_records": {
+          "DebrisFlowArea": [
+            "Faces Area Elevation Info",
+            "Faces Area Elevation Values",
+            "Faces Low Elevation Centroid"
+          ]
+        },
+        "whole_hdf_vs_one_worker": {
+          "objects_added": [],
+          "objects_removed": [],
+          "datasets_changed": [
+            "/Geometry/2D Flow Areas/DebrisFlowArea/Faces Area Elevation Info",
+            "/Geometry/2D Flow Areas/DebrisFlowArea/Faces Area Elevation Values",
+            "/Geometry/2D Flow Areas/DebrisFlowArea/Faces Low Elevation Centroid"
+          ],
+          "attributes_changed": [
+            "/Geometry/2D Flow Areas/DebrisFlowArea@Property Tables Last Computed"
+          ]
+        },
+        "dataset_objects": 92,
+        "dataset_payload_digest": "147049fd1395f470559ad073a92c988026a2249085977f63550885e28e7f1a99"
+      },
+      {
+        "limit": 2,
+        "environment": {
+          "COMPlus_ThreadPool_ForceMinWorkerThreads": "2",
+          "COMPlus_ThreadPool_ForceMaxWorkerThreads": "2"
+        },
+        "wall_seconds": 2.16399479995016,
+        "native_phase_seconds": {
+          "2D Face Profiles Time (1/4)": 0.19,
+          "2D Manning's n layer time (2/4)": 0.01,
+          "2D Face Tables time (3/4)": 0.11,
+          "2D Cell Tables time (4/4)": 0.06,
+          "2D Flow Area 'DebrisFlowArea' tables complete": 0.47
+        },
+        "sampling": {
+          "peak_active_child_threads": 3,
+          "peak_child_thread_count": 20,
+          "peak_child_working_set_bytes": 138403840,
+          "sampled_child_cpu_seconds": 2.15625
+        },
+        "input_sha256": "48c1f0baa0fb93fb95e9facede09856ea192bcd27b2578fa5046b2dece5e2975",
+        "result_sha256": "a21dc4a0bd1732fa7e6fe87e2f1602ee7b310cc666856952617d816976002abf",
+        "changed_dataset_records": {
+          "DebrisFlowArea": [
+            "Faces Area Elevation Info",
+            "Faces Area Elevation Values",
+            "Faces Low Elevation Centroid"
+          ]
+        },
+        "whole_hdf_vs_one_worker": {
+          "objects_added": [],
+          "objects_removed": [],
+          "datasets_changed": [
+            "/Geometry/2D Flow Areas/DebrisFlowArea/Faces Area Elevation Info",
+            "/Geometry/2D Flow Areas/DebrisFlowArea/Faces Area Elevation Values",
+            "/Geometry/2D Flow Areas/DebrisFlowArea/Faces Low Elevation Centroid"
+          ],
+          "attributes_changed": [
+            "/Geometry/2D Flow Areas/DebrisFlowArea@Property Tables Last Computed"
+          ]
+        },
+        "dataset_objects": 92,
+        "dataset_payload_digest": "9b085d63f1eb76401b4506fc712efe5dba41860643e676ae4d40d30901ad6bd0"
+      },
+      {
+        "limit": 1,
+        "environment": {
+          "COMPlus_ThreadPool_ForceMinWorkerThreads": "1",
+          "COMPlus_ThreadPool_ForceMaxWorkerThreads": "1"
+        },
+        "wall_seconds": 2.1598386999685317,
+        "native_phase_seconds": {
+          "2D Face Profiles Time (1/4)": 0.2,
+          "2D Manning's n layer time (2/4)": 0.01,
+          "2D Face Tables time (3/4)": 0.13,
+          "2D Cell Tables time (4/4)": 0.06,
+          "2D Flow Area 'DebrisFlowArea' tables complete": 0.49
+        },
+        "sampling": {
+          "peak_active_child_threads": 2,
+          "peak_child_thread_count": 18,
+          "peak_child_working_set_bytes": 137519104,
+          "sampled_child_cpu_seconds": 2.0
+        },
+        "input_sha256": "48c1f0baa0fb93fb95e9facede09856ea192bcd27b2578fa5046b2dece5e2975",
+        "result_sha256": "ffc93988684b723a99674cd0a16e49d275bc686533e9cdfa1715886a7d763488",
+        "changed_dataset_records": {
+          "DebrisFlowArea": [
+            "Faces Area Elevation Info",
+            "Faces Area Elevation Values",
+            "Faces Low Elevation Centroid"
+          ]
+        },
+        "whole_hdf_vs_one_worker": {
+          "objects_added": [],
+          "objects_removed": [],
+          "datasets_changed": [
+            "/Geometry/2D Flow Areas/DebrisFlowArea/Faces Area Elevation Info",
+            "/Geometry/2D Flow Areas/DebrisFlowArea/Faces Area Elevation Values",
+            "/Geometry/2D Flow Areas/DebrisFlowArea/Faces Low Elevation Centroid"
+          ],
+          "attributes_changed": [
+            "/Geometry/2D Flow Areas/DebrisFlowArea@Property Tables Last Computed"
+          ]
+        },
+        "dataset_objects": 92,
+        "dataset_payload_digest": "729ebab6ff275dfbdfe131556fffce8f52b3eafcb5ede6f383cad9f88a5549fd"
+      }
+    ]
+  },
+  "isolated_pythonnet_clr": {
+    "version": "4.0.30319.42000",
+    "requested": [
+      null,
+      1,
+      2,
+      4,
+      8
+    ],
+    "reported_min_workers": [
+      8,
+      1,
+      2,
+      4,
+      8
+    ],
+    "reported_max_workers": [
+      32767,
+      1,
+      2,
+      4,
+      8
+    ]
+  },
+  "environment": {
+    "HEC-RAS": "7.0.1",
+    "platform": "Windows 11",
+    "logical_cpus": 8,
+    "contended_host": true,
+    "sweep_order": [
+      1,
+      8,
+      4,
+      2
+    ]
+  },
+  "long_face_diagnostic": {
+    "geometry_preprocess_error": "WRITE ATTR ERROR: ERROR: Geometry not found in WriteAttributePreCheck; WRITE ATTR ERROR: ERROR: Geometry not found in WriteAttributePreCheck; GEOMETRY_PRODUCTS_INCOMPLETE: Geometry/2D Flow Areas/DebrisFlowArea/Faces Perimeter Values: invalid shape (0, 0); Geometry/2D Flow Areas/DebrisFlowArea/Faces Perimeter Values: invalid topology schema",
+    "geometry_preprocess_return_code": 0,
+    "geometry_completion_contract": {
+      "schema": "ras-geometry-completion/v1",
+      "areas": {
+        "DebrisFlowArea": {
+          "interior_cells": 4,
+          "total_cells": 12,
+          "faces": 12
+        }
+      },
+      "text_sha256": "129d909392f948973545dafbb68166e485fc093740f2360cc9c7b0f20275518c",
+      "inputs_preserved": true,
+      "products_complete": false,
+      "invalidated_products": [],
+      "geometry_backup_path": null,
+      "native_worker_threads": 1,
+      "lifecycle_verified": true,
+      "plan_restored": true
+    },
+    "comparisons": [
+      {
+        "lane": "Ether Hollow long-face variant",
+        "run": 1,
+        "limit": 1,
+        "changed_faces": []
+      },
+      {
+        "lane": "Ether Hollow long-face variant",
+        "run": 2,
+        "limit": 8,
+        "changed_faces": [
+          {
+            "face": 0,
+            "profile_points": 1802,
+            "one_worker_rows": 61,
+            "worker_rows": 61
+          },
+          {
+            "face": 2,
+            "profile_points": 1751,
+            "one_worker_rows": 56,
+            "worker_rows": 56
+          },
+          {
+            "face": 3,
+            "profile_points": 6432,
+            "one_worker_rows": 29,
+            "worker_rows": 28
+          },
+          {
+            "face": 6,
+            "profile_points": 6457,
+            "one_worker_rows": 25,
+            "worker_rows": 24
+          },
+          {
+            "face": 8,
+            "profile_points": 6217,
+            "one_worker_rows": 30,
+            "worker_rows": 29
+          },
+          {
+            "face": 11,
+            "profile_points": 1797,
+            "one_worker_rows": 47,
+            "worker_rows": 46
+          }
+        ]
+      },
+      {
+        "lane": "Ether Hollow long-face repeat",
+        "run": 1,
+        "limit": 1,
+        "changed_faces": []
+      },
+      {
+        "lane": "Ether Hollow long-face repeat",
+        "run": 2,
+        "limit": 2,
+        "changed_faces": [
+          {
+            "face": 0,
+            "profile_points": 1802,
+            "one_worker_rows": 61,
+            "worker_rows": 62
+          },
+          {
+            "face": 2,
+            "profile_points": 1751,
+            "one_worker_rows": 57,
+            "worker_rows": 57
+          },
+          {
+            "face": 3,
+            "profile_points": 6432,
+            "one_worker_rows": 29,
+            "worker_rows": 29
+          },
+          {
+            "face": 6,
+            "profile_points": 6457,
+            "one_worker_rows": 25,
+            "worker_rows": 24
+          },
+          {
+            "face": 8,
+            "profile_points": 6217,
+            "one_worker_rows": 30,
+            "worker_rows": 29
+          },
+          {
+            "face": 11,
+            "profile_points": 1797,
+            "one_worker_rows": 47,
+            "worker_rows": 46
+          }
+        ]
+      },
+      {
+        "lane": "Ether Hollow long-face repeat",
+        "run": 3,
+        "limit": 4,
+        "changed_faces": [
+          {
+            "face": 0,
+            "profile_points": 1802,
+            "one_worker_rows": 61,
+            "worker_rows": 62
+          },
+          {
+            "face": 2,
+            "profile_points": 1751,
+            "one_worker_rows": 57,
+            "worker_rows": 57
+          },
+          {
+            "face": 3,
+            "profile_points": 6432,
+            "one_worker_rows": 29,
+            "worker_rows": 29
+          },
+          {
+            "face": 6,
+            "profile_points": 6457,
+            "one_worker_rows": 25,
+            "worker_rows": 24
+          },
+          {
+            "face": 8,
+            "profile_points": 6217,
+            "one_worker_rows": 30,
+            "worker_rows": 31
+          },
+          {
+            "face": 11,
+            "profile_points": 1797,
+            "one_worker_rows": 47,
+            "worker_rows": 48
+          }
+        ]
+      },
+      {
+        "lane": "Ether Hollow long-face repeat",
+        "run": 4,
+        "limit": 8,
+        "changed_faces": [
+          {
+            "face": 0,
+            "profile_points": 1802,
+            "one_worker_rows": 61,
+            "worker_rows": 61
+          },
+          {
+            "face": 2,
+            "profile_points": 1751,
+            "one_worker_rows": 57,
+            "worker_rows": 58
+          },
+          {
+            "face": 3,
+            "profile_points": 6432,
+            "one_worker_rows": 29,
+            "worker_rows": 29
+          },
+          {
+            "face": 6,
+            "profile_points": 6457,
+            "one_worker_rows": 25,
+            "worker_rows": 24
+          },
+          {
+            "face": 8,
+            "profile_points": 6217,
+            "one_worker_rows": 30,
+            "worker_rows": 31
+          },
+          {
+            "face": 11,
+            "profile_points": 1797,
+            "one_worker_rows": 47,
+            "worker_rows": 47
+          }
+        ]
+      },
+      {
+        "lane": "Ether Hollow long-face repeat",
+        "run": 5,
+        "limit": 8,
+        "changed_faces": [
+          {
+            "face": 0,
+            "profile_points": 1802,
+            "one_worker_rows": 61,
+            "worker_rows": 61
+          },
+          {
+            "face": 2,
+            "profile_points": 1751,
+            "one_worker_rows": 57,
+            "worker_rows": 57
+          },
+          {
+            "face": 3,
+            "profile_points": 6432,
+            "one_worker_rows": 29,
+            "worker_rows": 29
+          },
+          {
+            "face": 6,
+            "profile_points": 6457,
+            "one_worker_rows": 25,
+            "worker_rows": 25
+          },
+          {
+            "face": 8,
+            "profile_points": 6217,
+            "one_worker_rows": 30,
+            "worker_rows": 31
+          },
+          {
+            "face": 11,
+            "profile_points": 1797,
+            "one_worker_rows": 47,
+            "worker_rows": 46
+          }
+        ]
+      },
+      {
+        "lane": "Ether Hollow long-face repeat",
+        "run": 6,
+        "limit": 4,
+        "changed_faces": [
+          {
+            "face": 0,
+            "profile_points": 1802,
+            "one_worker_rows": 61,
+            "worker_rows": 60
+          },
+          {
+            "face": 2,
+            "profile_points": 1751,
+            "one_worker_rows": 57,
+            "worker_rows": 57
+          },
+          {
+            "face": 3,
+            "profile_points": 6432,
+            "one_worker_rows": 29,
+            "worker_rows": 28
+          },
+          {
+            "face": 6,
+            "profile_points": 6457,
+            "one_worker_rows": 25,
+            "worker_rows": 24
+          },
+          {
+            "face": 8,
+            "profile_points": 6217,
+            "one_worker_rows": 30,
+            "worker_rows": 31
+          },
+          {
+            "face": 11,
+            "profile_points": 1797,
+            "one_worker_rows": 47,
+            "worker_rows": 46
+          }
+        ]
+      },
+      {
+        "lane": "Ether Hollow long-face repeat",
+        "run": 7,
+        "limit": 2,
+        "changed_faces": [
+          {
+            "face": 0,
+            "profile_points": 1802,
+            "one_worker_rows": 61,
+            "worker_rows": 61
+          },
+          {
+            "face": 2,
+            "profile_points": 1751,
+            "one_worker_rows": 57,
+            "worker_rows": 57
+          },
+          {
+            "face": 3,
+            "profile_points": 6432,
+            "one_worker_rows": 29,
+            "worker_rows": 28
+          },
+          {
+            "face": 6,
+            "profile_points": 6457,
+            "one_worker_rows": 25,
+            "worker_rows": 25
+          },
+          {
+            "face": 8,
+            "profile_points": 6217,
+            "one_worker_rows": 30,
+            "worker_rows": 31
+          },
+          {
+            "face": 11,
+            "profile_points": 1797,
+            "one_worker_rows": 47,
+            "worker_rows": 46
+          }
+        ]
+      },
+      {
+        "lane": "Ether Hollow long-face repeat",
+        "run": 8,
+        "limit": 1,
+        "changed_faces": [
+          {
+            "face": 0,
+            "profile_points": 1802,
+            "one_worker_rows": 61,
+            "worker_rows": 62
+          },
+          {
+            "face": 2,
+            "profile_points": 1751,
+            "one_worker_rows": 57,
+            "worker_rows": 56
+          },
+          {
+            "face": 3,
+            "profile_points": 6432,
+            "one_worker_rows": 29,
+            "worker_rows": 29
+          },
+          {
+            "face": 6,
+            "profile_points": 6457,
+            "one_worker_rows": 25,
+            "worker_rows": 25
+          },
+          {
+            "face": 8,
+            "profile_points": 6217,
+            "one_worker_rows": 30,
+            "worker_rows": 30
+          },
+          {
+            "face": 11,
+            "profile_points": 1797,
+            "one_worker_rows": 47,
+            "worker_rows": 47
+          }
+        ]
+      }
+    ],
+    "profile_points_by_face": [
+      1802,
+      191,
+      1751,
+      6432,
+      166,
+      177,
+      6457,
+      213,
+      6217,
+      215,
+      170,
+      1797
+    ]
+  }
+}

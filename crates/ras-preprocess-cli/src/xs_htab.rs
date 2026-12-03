@@ -1,0 +1,1061 @@
+use std::{collections::BTreeMap, path::PathBuf};
+
+use anyhow::{Context, Result, ensure};
+use clap::Parser;
+use ras_commander_fast_preprocess_hdf::GeometryHdf;
+use ras_commander_fast_preprocess_hdf::features::{self, Component};
+use ras_commander_fast_preprocess_xs::{PROPERTY_TABLES, VALUE_COLUMNS, XSEC_PROPERTIES};
+use serde::Serialize;
+use serde_json::{Value, json};
+
+const FLOW_DISTRIBUTION: &str = "Geometry/Cross Sections/Flow Distribution";
+// Slice datasets in the order of `SliceRow` outputs compared below.
+const SLICE_DATASETS: [&str; 6] = [
+    "Area",
+    "Conveyance",
+    "Flow Normalized Velocity Factor",
+    "Flow Normalized Shear Factor",
+    "Top Width",
+    "Wetted Perimeter",
+];
+
+#[derive(Parser)]
+pub struct Args {
+    /// Native 7.0.2 geometry or plan HDF, opened read-only.
+    pub hdf: PathBuf,
+    /// Compare individual computed values with the native HTAB datasets.
+    #[arg(long)]
+    pub compare: bool,
+    /// Native power-routine class: `host` follows the HEC-RAS 7.0.2 CPU
+    /// dispatch on this machine, `l9` is the AVX2/FMA class and `legacy` is
+    /// the class of hosts without usable AVX2 and FMA.
+    #[arg(long, default_value = "host")]
+    pub power_body: ras_commander_fast_preprocess_xs::PowerBody,
+    /// Plain-text `.g##` geometry for the junction endpoint order. Defaults
+    /// to the geometry HDF's sibling without the `.hdf` extension.
+    #[arg(long)]
+    pub text_geometry: Option<PathBuf>,
+    /// Write every 1D cross-section dataset to a new bundle directory
+    /// (`manifest.json` plus one raw little-endian file per dataset) for
+    /// `scripts/xs_tables/write_back.py`. Refuses, writing nothing, when any
+    /// section, cell, junction or slice section is refused.
+    #[arg(long)]
+    pub out: Option<PathBuf>,
+}
+
+#[derive(Default, Serialize)]
+struct Bits {
+    compared: usize,
+    unequal: usize,
+    max_absolute: f64,
+}
+
+impl Bits {
+    fn integer(&mut self, actual: i32, expected: i32) {
+        self.record(
+            actual == expected,
+            (f64::from(actual) - f64::from(expected)).abs(),
+        );
+    }
+
+    fn float(&mut self, actual: f32, expected: f32) {
+        self.record(
+            actual.to_bits() == expected.to_bits(),
+            (f64::from(actual) - f64::from(expected)).abs(),
+        );
+    }
+
+    fn record(&mut self, equal: bool, error: f64) {
+        self.compared += 1;
+        self.unequal += usize::from(!equal);
+        self.max_absolute = self.max_absolute.max(error);
+    }
+
+    fn merge(mut self, part: &Self) -> Self {
+        self.compared += part.compared;
+        self.unequal += part.unequal;
+        self.max_absolute = self.max_absolute.max(part.max_absolute);
+        self
+    }
+}
+
+fn stats_value(count: usize, stats: Bits) -> Value {
+    let status = if stats.compared != count {
+        "partial"
+    } else if stats.unequal > 0 {
+        "different"
+    } else {
+        "bitwise"
+    };
+    json!({
+        "status": status, "native_elements": count, "compared": stats.compared,
+        "unequal": stats.unequal, "max_absolute": stats.max_absolute,
+    })
+}
+
+/// The root `File Version` the 1D kernel reproduces.
+pub const FILE_VERSION: &str = "HEC-RAS 7.0.2 October 2026";
+
+/// The plain-text geometry beside a `.g##.hdf`, unless one is given.
+fn text_geometry_path(args: &Args) -> Option<PathBuf> {
+    args.text_geometry
+        .clone()
+        .or_else(|| sibling_text_geometry(&args.hdf))
+}
+
+pub fn run(args: &Args) -> Result<()> {
+    ensure!(
+        args.compare || args.out.is_some(),
+        "nothing to do: give --compare and/or --out"
+    );
+    if let Some(out) = &args.out {
+        ensure!(
+            !out.exists()
+                || out
+                    .read_dir()
+                    .map(|mut d| d.next().is_none())
+                    .unwrap_or(false),
+            "{} exists and is not empty",
+            out.display()
+        );
+    }
+    let hdf = GeometryHdf::open(&args.hdf)?;
+    let attrs = hdf.root_attributes()?;
+    ensure!(
+        attrs.file_version.as_deref() == Some(FILE_VERSION),
+        "xs-htab reproduces HEC-RAS 7.0.2; found {:?}",
+        attrs.file_version
+    );
+    ras_commander_fast_preprocess_xs::set_power_body(args.power_body);
+    if let Some(out) = &args.out {
+        compute(&hdf, &args.hdf, args.text_geometry.clone(), args.power_body)?.write(out)?;
+        if !args.compare {
+            return Ok(());
+        }
+    }
+    let geometry = ras_commander_fast_preprocess_xs::read_geometry(&hdf)?;
+    let file = hdf.file();
+    let mut products = BTreeMap::new();
+    let connectivity_report = compare_connectivity(&hdf, args, &mut products)?;
+    let info_key = format!("{PROPERTY_TABLES}/XSEC Info");
+    let value_key = format!("{PROPERTY_TABLES}/XSEC Value");
+    let native_info = file.dataset(&info_key)?;
+    // One row per cross section, then one per inline structure.
+    let htab_sections = ras_commander_fast_preprocess_xs::htab_sections(&geometry);
+    ensure!(
+        native_info.shape() == [htab_sections.len() as u64, 3],
+        "native XSEC Info does not have one 3-column row per section and inline structure"
+    );
+    let native_info = native_info.read_array::<i32>()?.into_raw_vec_and_offset().0;
+    let native_rows = file.dataset(&value_key)?;
+    ensure!(
+        matches!(native_rows.shape(), [_, cols] if *cols == VALUE_COLUMNS as u64),
+        "native XSEC Value does not have {VALUE_COLUMNS} columns"
+    );
+    let native_rows = native_rows.read_array::<f32>()?.into_raw_vec_and_offset().0;
+    let mut columns: [Bits; VALUE_COLUMNS] = Default::default();
+    let mut info_stats: [Bits; 3] = Default::default();
+    let mut section_reports = Vec::new();
+    let mut expected_offset = Some(0i32);
+    let downstream_cells = ras_commander_fast_preprocess_xs::downstream_cell_values(&geometry);
+    let compare_downstream_cells = !geometry.unsupported.contains(&"mixed 1D/2D geometry");
+
+    for ((section, native_index), downstream_cell) in htab_sections
+        .iter()
+        .copied()
+        .zip(native_info.chunks_exact(3))
+        .zip(&downstream_cells)
+    {
+        let begin = usize::try_from(native_index[0])?
+            .checked_mul(VALUE_COLUMNS)
+            .context("XSEC Value start overflows")?;
+        let size = usize::try_from(native_index[1])?
+            .checked_mul(VALUE_COLUMNS)
+            .context("XSEC Value length overflows")?;
+        let end = begin
+            .checked_add(size)
+            .context("XSEC Value range overflows")?;
+        let native = native_rows
+            .get(begin..end)
+            .context("XSEC Info points outside XSEC Value")?;
+        if compare_downstream_cells {
+            info_stats[2].integer(*downstream_cell, native_index[2]);
+        }
+        match ras_commander_fast_preprocess_xs::cross_section_grid(section) {
+            Ok(elevations) => {
+                let count = i32::try_from(elevations.len())?;
+                if let Some(offset) = expected_offset {
+                    info_stats[0].integer(offset, native_index[0]);
+                    expected_offset = Some(
+                        offset
+                            .checked_add(count)
+                            .context("XSEC row index overflows")?,
+                    );
+                }
+                info_stats[1].integer(count, native_index[1]);
+                for (elevation, row) in elevations.iter().zip(native.chunks_exact(VALUE_COLUMNS)) {
+                    columns[0].float(*elevation, row[0]);
+                }
+            }
+            Err(error) => {
+                expected_offset = None;
+                section_reports
+                    .push(json!({"section": section.id, "grid_error": error.to_string()}));
+            }
+        }
+
+        if geometry
+            .unsupported
+            .contains(&"units other than US Customary")
+        {
+            continue;
+        }
+        match ras_commander_fast_preprocess_xs::cross_section_rows(section) {
+            Ok(rows) => {
+                let feature_classes = section_features(section);
+                let mut stats = Bits::default();
+                let mut columns_by_section: [Bits; VALUE_COLUMNS - 1] = Default::default();
+                for (actual, native) in rows.iter().zip(native.chunks_exact(VALUE_COLUMNS)) {
+                    for (column, (&a, &b)) in actual.iter().zip(native).enumerate().skip(1) {
+                        columns[column].float(a, b);
+                        stats.float(a, b);
+                        columns_by_section[column - 1].float(a, b);
+                    }
+                }
+                section_reports.push(
+                    json!({"section": section.id, "native_rows": native_index[1],
+                    "rust_rows": rows.len(), "hydraulic_values": stats,
+                    "features": feature_classes,
+                    "unequal_by_hydraulic_column": columns_by_section.map(|column| column.unequal)}),
+                );
+            }
+            Err(error) => section_reports.push(json!({
+                "section": section.id, "features": section_features(section),
+                "refused": format!("{error:#}")
+            })),
+        }
+    }
+
+    let mut info = stats_value(
+        native_info.len(),
+        info_stats.iter().fold(Bits::default(), Bits::merge),
+    );
+    info["columns"] = json!(info_stats);
+    products.insert(info_key, info);
+    let mut values = stats_value(
+        native_rows.len(),
+        columns.iter().fold(Bits::default(), Bits::merge),
+    );
+    values["columns"] = json!(columns);
+    if values["status"] != "bitwise" {
+        values["reason"] = json!("cross-section hydraulics require native preprocessing");
+    }
+    products.insert(value_key, values);
+    for (name, actual) in ras_commander_fast_preprocess_xs::float_properties(&geometry.sections) {
+        let key = format!("{XSEC_PROPERTIES}/{name}");
+        let ds = file.dataset(&key)?;
+        let expected = ds.read_array::<f32>()?;
+        ensure!(
+            ds.shape() == [actual.len() as u64],
+            "unexpected native {name} shape: {:?}",
+            ds.shape()
+        );
+        let mut stats = Bits::default();
+        for (&a, &b) in actual.iter().zip(expected.iter()) {
+            stats.float(a, b);
+        }
+        products.insert(key, stats_value(expected.len(), stats));
+    }
+
+    compare_storage_properties(&hdf, &geometry.sections, &mut products)?;
+    for name in ["Manning Flow Table", "Manning Seasonal Table"] {
+        let key = format!("{XSEC_PROPERTIES}/{name}");
+        let ds = file.dataset(&key)?;
+        let expected = ds.read_array::<i32>()?;
+        ensure!(
+            ds.shape() == [geometry.sections.len() as u64],
+            "unexpected native {name} shape: {:?}",
+            ds.shape()
+        );
+        let mut stats = Bits::default();
+        for (section, &native) in geometry.sections.iter().zip(&expected) {
+            if !section.unsupported.contains(&"Manning's n friction mode") {
+                stats.integer(0, native);
+            }
+        }
+        products.insert(key, stats_value(expected.len(), stats));
+    }
+    compare_cells(&hdf, &geometry, &mut products)?;
+    let text_geometry = text_geometry_path(args);
+    compare_junction_cells(&hdf, &geometry, text_geometry.as_deref(), &mut products)?;
+    compare_flow_distribution(&hdf, &geometry.sections, &mut products)?;
+
+    for group in [PROPERTY_TABLES, XSEC_PROPERTIES, FLOW_DISTRIBUTION] {
+        let Ok(group_handle) = file.group(group) else {
+            continue;
+        };
+        let (_, datasets) = group_handle.member_names()?;
+        for name in datasets {
+            let key = format!("{group}/{name}");
+            if let std::collections::btree_map::Entry::Vacant(entry) = products.entry(key) {
+                let ds = file.dataset(entry.key())?;
+                let reason = match group {
+                    FLOW_DISTRIBUTION => {
+                        "flow-distribution hydraulic slices require native preprocessing"
+                    }
+                    PROPERTY_TABLES => {
+                        "junction-cell or unsupported reach-cell layout requires native preprocessing"
+                    }
+                    _ => "cross-section property requires native preprocessing",
+                };
+                entry.insert(json!({"status": "unimplemented", "native_shape": ds.shape(), "reason": reason}));
+            }
+        }
+    }
+    let report = json!({
+        "stage": "xs-htab", "status": "unqualified", "file_version": attrs.file_version,
+        "input": args.hdf, "power_body": args.power_body.name(), "section_count": geometry.sections.len(),
+        "unsupported_geometry": geometry.unsupported, "connectivity": connectivity_report,
+        "notices": [], "corrections": [], "datasets": products, "sections": section_reports,
+    });
+    println!("{}", serde_json::to_string_pretty(&report)?);
+    Ok(())
+}
+
+/// Compare the compiled connectivity and `Polygon Area` with the native datasets. A
+/// refused compilation is recorded with its reasons. Returns the summary record.
+fn compare_connectivity(
+    hdf: &GeometryHdf,
+    args: &Args,
+    products: &mut BTreeMap<String, Value>,
+) -> Result<Value> {
+    let text = match text_geometry_path(args) {
+        Some(path) if path.is_file() => Some(std::fs::read_to_string(path)?),
+        _ => None,
+    };
+    // Compute past the qualification refusals, so unqualified components are compared
+    // too; the refusals are reported beside the result.
+    let input = match ras_commander_fast_preprocess_xs::read_topology_input(hdf, text.as_deref()) {
+        Ok(input) => input,
+        Err(error) => return Ok(json!({"status": "error", "error": format!("{error:#}")})),
+    };
+    let layouts = match text.as_deref() {
+        Some(text) => ras_commander_fast_preprocess_xs::junction_layouts(text)?,
+        None => Vec::new(),
+    };
+    let refusals = ras_commander_fast_preprocess_xs::topology_refusals(&input, &layouts);
+    let topology =
+        match ras_commander_fast_preprocess_xs::compile_topology_unchecked(&input, &layouts) {
+            Ok(t) => t,
+            Err(error) => {
+                return Ok(
+                    json!({"status": "error", "error": format!("{error:#}"), "refused": refusals}),
+                );
+            }
+        };
+    let polygon_area = ras_commander_fast_preprocess_xs::polygon_areas(hdf)?;
+    let mut rows = ras_commander_fast_preprocess_xs::compare_topology(hdf, &topology)?;
+    if let Some(area) = polygon_area {
+        let only = ras_commander_fast_preprocess_xs::Topology {
+            products: vec![area],
+            ..Default::default()
+        };
+        rows.extend(ras_commander_fast_preprocess_xs::compare_topology(
+            hdf, &only,
+        )?);
+    }
+    let mut bitwise = 0usize;
+    for (path, detail) in &rows {
+        let status = if detail == "bitwise" {
+            bitwise += 1;
+            "bitwise"
+        } else if detail.starts_with("missing")
+            || detail.starts_with("native only")
+            || detail.starts_with("group missing")
+        {
+            "inventory"
+        } else {
+            "different"
+        };
+        products.insert(path.clone(), json!({"status": status, "detail": detail}));
+    }
+    Ok(json!({
+        "status": if bitwise == rows.len() { "bitwise" } else { "different" },
+        "compared": rows.len(), "bitwise": bitwise,
+        "nodes": topology.nodes, "internal_boundaries": topology.internal_boundaries,
+        "solver_rows": topology.rows, "qualified": refusals.is_empty(), "refused": refusals,
+    }))
+}
+
+/// The 1D tables of a geometry, computed before anything is written.
+pub struct OneD {
+    pub geometry_hdf: PathBuf,
+    pub text_geometry: Option<PathBuf>,
+    pub power_body: ras_commander_fast_preprocess_xs::PowerBody,
+    pub geometry: ras_commander_fast_preprocess_xs::Geometry,
+    pub tables: ras_commander_fast_preprocess_xs::Tables,
+    /// The compiled solver connectivity (workstream S2).
+    pub topology: ras_commander_fast_preprocess_xs::Topology,
+    /// `Geometry/Storage Areas/Polygon Area`, when the geometry has storage areas.
+    pub polygon_area: Option<ras_commander_fast_preprocess_xs::Product>,
+    pub read_seconds: f64,
+    pub compute_seconds: f64,
+}
+
+/// The plain-text geometry beside a `.g##.hdf`.
+pub fn sibling_text_geometry(g_hdf: &std::path::Path) -> Option<PathBuf> {
+    let name = g_hdf.file_name()?.to_str()?.strip_suffix(".hdf")?;
+    name.rsplit_once('.')
+        .is_some_and(|(_, ext)| ext.starts_with('g'))
+        .then(|| g_hdf.with_file_name(name))
+}
+
+/// Structure and storage-area products of other workstreams that a 1D bundle would
+/// otherwise leave stale: refused before anything is computed.
+fn structure_refusals(hdf: &GeometryHdf) -> Result<Vec<String>> {
+    let mut reasons = Vec::new();
+    for feature in &features::scan(hdf)?.features {
+        if feature.component == Component::InlineStructures && feature.count > 0 {
+            reasons.push(format!(
+                "{}: {} inline structure(s) need the auxiliary inline HTAB and the split reach \
+                 cells, which the engine does not compute",
+                feature.id, feature.count
+            ));
+        }
+    }
+    let file = hdf.file();
+    if let Ok(ds) = file.dataset("Geometry/Structures/Attributes")
+        && let Some(rows) = ras_commander_fast_preprocess_hdf::attrs::decode_compound_records(
+            &ds.read_raw_bytes()?,
+            ds.dtype(),
+        )
+    {
+        for row in rows {
+            let text = |k: &str| {
+                row.get(k)
+                    .and_then(ras_commander_fast_preprocess_hdf::AttrValue::as_str)
+                    .unwrap_or_default()
+                    .trim()
+                    .to_owned()
+            };
+            let integer = |k: &str| {
+                row.get(k)
+                    .and_then(ras_commander_fast_preprocess_hdf::AttrValue::as_i64)
+                    .unwrap_or(0)
+            };
+            // Native evaluates a Weir/Gate/Culverts connection with Use RC Family through a
+            // rating family (Structures/Property Tables), culverts or not.
+            let family = text("Mode") == "Weir/Gate/Culverts" && integer("Use RC Family") != 0;
+            if text("Type") == "Connection" && (family || integer("Culvert Groups") > 0) {
+                reasons.push(format!(
+                    "sa-connections: connection {} is evaluated through a rating family, which the engine does not compute",
+                    text("Connection")
+                ));
+            }
+        }
+    }
+    if let Ok(group) = file.group(ras_commander_fast_preprocess_xs::STORAGE_AREAS) {
+        let (groups, _) = group.member_names()?;
+        if !groups.is_empty() {
+            reasons.push(format!(
+                "storage-areas: association tables ({}) are not computed",
+                groups.join(", ")
+            ));
+        }
+    }
+    Ok(reasons)
+}
+
+/// Compile the connectivity tables and the storage-area polygon areas.
+pub fn connectivity(
+    hdf: &GeometryHdf,
+    text: Option<&str>,
+) -> Result<(
+    ras_commander_fast_preprocess_xs::Topology,
+    Option<ras_commander_fast_preprocess_xs::Product>,
+)> {
+    let input = ras_commander_fast_preprocess_xs::read_topology_input(hdf, text)?;
+    let layouts = match text {
+        Some(text) => ras_commander_fast_preprocess_xs::junction_layouts(text)?,
+        None => Vec::new(),
+    };
+    let topology = ras_commander_fast_preprocess_xs::compile_topology(&input, &layouts)?;
+    Ok((
+        topology,
+        ras_commander_fast_preprocess_xs::polygon_areas(hdf)?,
+    ))
+}
+
+/// Compute every 1D dataset of a geometry. Refuses ([`ras_commander_fast_preprocess_xs::Refused`]) when
+/// any section, cell, junction or slice section is refused, or a structure or storage-area
+/// product is outside the engine. Selects `power_body` first.
+pub fn compute(
+    hdf: &GeometryHdf,
+    g_hdf: &std::path::Path,
+    text_geometry: Option<PathBuf>,
+    power_body: ras_commander_fast_preprocess_xs::PowerBody,
+) -> Result<OneD> {
+    let reasons = structure_refusals(hdf)?;
+    if !reasons.is_empty() {
+        return Err(ras_commander_fast_preprocess_xs::Refused { reasons }.into());
+    }
+    let text_path = text_geometry.or_else(|| sibling_text_geometry(g_hdf));
+    let text = match &text_path {
+        Some(path) if path.is_file() => Some(
+            std::fs::read_to_string(path)
+                .with_context(|| format!("reading the text geometry {}", path.display()))?,
+        ),
+        _ => None,
+    };
+    // The connectivity refusals are cheap and come before the cross-section tables.
+    let started = std::time::Instant::now();
+    let (topology, polygon_area) = connectivity(hdf, text.as_deref())?;
+    ras_commander_fast_preprocess_xs::set_power_body(power_body);
+    let geometry = ras_commander_fast_preprocess_xs::read_geometry(hdf)?;
+    let read_seconds = started.elapsed().as_secs_f64();
+    let layouts = match &text {
+        Some(text) if !geometry.junctions.is_empty() => {
+            Some(ras_commander_fast_preprocess_xs::junction_layouts(text)?)
+        }
+        _ => None,
+    };
+    let computed = std::time::Instant::now();
+    let tables = ras_commander_fast_preprocess_xs::tables(&geometry, layouts.as_deref())?;
+    Ok(OneD {
+        geometry_hdf: g_hdf.to_path_buf(),
+        text_geometry: text_path.filter(|_| text.is_some()),
+        power_body,
+        geometry,
+        tables,
+        topology,
+        polygon_area,
+        read_seconds,
+        compute_seconds: computed.elapsed().as_secs_f64(),
+    })
+}
+impl OneD {
+    /// Write the bundle (`manifest.json` plus one raw little-endian file per dataset) for
+    /// `scripts/xs_tables/write_back.py`, and return a summary for reports.
+    pub fn write(&self, out: &std::path::Path) -> Result<Value> {
+        std::fs::create_dir_all(out).with_context(|| format!("creating {}", out.display()))?;
+        let mut entries = Vec::new();
+        for table in &self.tables.datasets {
+            let file = format!(
+                "{}.bin",
+                table
+                    .path
+                    .trim_start_matches("Geometry/")
+                    .replace(['/', ' ', '\'', '\\'], "_")
+            );
+            std::fs::write(out.join(&file), table.values.le_bytes())
+                .with_context(|| format!("writing {file}"))?;
+            entries.push(json!({
+                "dataset": table.path, "dtype": table.values.dtype(), "shape": table.shape, "file": file,
+            }));
+        }
+        let mut extra = Vec::new();
+        for product in self.topology.products.iter().chain(&self.polygon_area) {
+            let file = format!(
+                "{}.bin",
+                product
+                    .path
+                    .trim_start_matches("Geometry/")
+                    .replace(['/', ' ', '\'', '\\'], "_")
+            );
+            std::fs::write(out.join(&file), &product.bytes)
+                .with_context(|| format!("writing {file}"))?;
+            let mut entry = json!({
+                "dataset": product.path, "dtype": product.element.dtype(), "shape": product.shape, "file": file,
+            });
+            if product.element == ras_commander_fast_preprocess_xs::Element::NodeAttributes {
+                entry["fields"] = json!([
+                    ["River", "|S16"],
+                    ["Reach", "|S16"],
+                    ["Station", "|S8"],
+                    ["Name", "|S16"],
+                    ["Type", "|S16"],
+                    ["Snet Type", "<i4"]
+                ]);
+            }
+            if matches!(
+                product.element,
+                ras_commander_fast_preprocess_xs::Element::Text(_)
+                    | ras_commander_fast_preprocess_xs::Element::NodeAttributes
+            ) {
+                entry["string_padding"] = json!("space");
+            }
+            extra.push(entry);
+        }
+        let connectivity = json!({
+            "groups": self.topology.groups.iter()
+                .map(|g| format!("{}/{g}", ras_commander_fast_preprocess_xs::GEOM_PREPROCESS)).collect::<Vec<_>>(),
+            "group_attributes": self.topology.attributes.iter()
+                .map(|a| json!({"group": a.group, "name": a.name, "dtype": "<i4", "value": a.value}))
+                .collect::<Vec<_>>(),
+            "datasets": extra,
+            "nodes": self.topology.nodes,
+            "internal_boundaries": self.topology.internal_boundaries,
+            "rows": self.topology.rows,
+        });
+        let manifest = json!({
+            "kind": "ras-preprocess 1D cross-section tables",
+            "connectivity": connectivity,
+            "engine_version": env!("CARGO_PKG_VERSION"),
+            "geometry_hdf": self.geometry_hdf.display().to_string(),
+            "text_geometry": self.text_geometry.as_ref().map(|p| p.display().to_string()),
+            "file_version": FILE_VERSION,
+            "power_body": self.power_body.name(),
+            "corrections": [],
+            "section_count": self.tables.sections,
+            "sections": self.geometry.sections.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(),
+            "junctions": self.geometry.junctions,
+            "slice_width": self.tables.slice_width,
+            "timing_seconds": self.timing(),
+            "datasets": entries,
+        });
+        std::fs::write(
+            out.join("manifest.json"),
+            serde_json::to_string_pretty(&manifest)?,
+        )?;
+        eprintln!(
+            "ras-preprocess: wrote {} 1D datasets for {} sections to {} (compute {:.3} s)",
+            self.tables.datasets.len(),
+            self.tables.sections,
+            out.display(),
+            self.compute_seconds
+        );
+        Ok(self.summary())
+    }
+
+    fn timing(&self) -> Value {
+        json!({"read_geometry": self.read_seconds, "compute": self.compute_seconds})
+    }
+
+    /// The report record of the computed tables.
+    pub fn summary(&self) -> Value {
+        json!({
+            "sections": self.tables.sections,
+            "reach_cells": self.tables.get(&format!("{}/Cell Info", ras_commander_fast_preprocess_xs::PROPERTY_TABLES))
+                .map_or(0, |t| t.shape[0]),
+            "junctions": self.geometry.junctions.len(),
+            "datasets": self.tables.datasets.len(),
+            "connectivity_datasets": self.topology.products.len() + usize::from(self.polygon_area.is_some()),
+            "nodes": self.topology.nodes,
+            "internal_boundaries": self.topology.internal_boundaries,
+            "solver_rows": self.topology.rows,
+            "slice_width": self.tables.slice_width,
+            "power_body": self.power_body.name(),
+            "text_geometry": self.text_geometry.as_ref().map(|p| p.display().to_string()),
+            "seconds": self.timing(),
+        })
+    }
+}
+
+fn section_features(section: &ras_commander_fast_preprocess_xs::Section) -> Vec<&'static str> {
+    let mut features = Vec::new();
+    if section.levees.iter().any(Option::is_some) {
+        features.push("levee");
+    }
+    if section.ineffective.iter().any(|block| !block.permanent) {
+        features.push("nonpermanent ineffective block");
+    }
+    if section.ineffective.iter().any(|block| block.permanent) {
+        features.push("permanent ineffective block");
+    }
+    if !section.obstructions.is_empty() {
+        features.push("blocked obstruction");
+    }
+    let [left, right] = section.banks;
+    let first = section.points.first().map_or(left, |point| point[0]);
+    let last = section.points.last().map_or(right, |point| point[0]);
+    if section.manning.iter().any(|&[station, _]| {
+        first < station && station < last && station != left && station != right
+    }) {
+        features.push("Manning breakpoint inside a bank zone");
+    }
+    if section
+        .points
+        .windows(2)
+        .any(|pair| pair[0][0] == pair[1][0] && pair[0][1] != pair[1][1])
+    {
+        features.push("vertical profile segment");
+    }
+    features
+}
+
+fn compare_flow_distribution(
+    hdf: &GeometryHdf,
+    sections: &[ras_commander_fast_preprocess_xs::Section],
+    products: &mut BTreeMap<String, Value>,
+) -> Result<()> {
+    let file = hdf.file();
+    if file.group(FLOW_DISTRIBUTION).is_err() {
+        return Ok(());
+    }
+    let info_key = format!("{FLOW_DISTRIBUTION}/Info");
+    let stations_key = format!("{FLOW_DISTRIBUTION}/Stations");
+    let water_key = format!("{FLOW_DISTRIBUTION}/Water Surface");
+    let info_ds = file.dataset(&info_key)?;
+    let stations_ds = file.dataset(&stations_key)?;
+    let water_ds = file.dataset(&water_key)?;
+    ensure!(
+        info_ds.shape() == [sections.len() as u64, 3],
+        "expected three flow-distribution Info values per section"
+    );
+    let &[station_rows, station_width] = stations_ds.shape() else {
+        anyhow::bail!("expected a two-dimensional flow-distribution Stations dataset");
+    };
+    ensure!(
+        station_rows == sections.len() as u64 && station_width > 0,
+        "expected one flow-distribution Stations row per section"
+    );
+    ensure!(
+        matches!(water_ds.shape(), [_, 3]),
+        "expected three Water Surface columns"
+    );
+    let info = info_ds.read_array::<i32>()?.into_raw_vec_and_offset().0;
+    let stations = stations_ds.read_array::<f32>()?.into_raw_vec_and_offset().0;
+    let water = water_ds.read_array::<f32>()?.into_raw_vec_and_offset().0;
+    let station_width = usize::try_from(station_width)?;
+    let mut slice_data = Vec::new();
+    for name in SLICE_DATASETS {
+        let key = format!("{FLOW_DISTRIBUTION}/{name}");
+        let ds = file.dataset(&key)?;
+        let &[rows, width] = ds.shape() else {
+            anyhow::bail!("expected a two-dimensional {name} dataset");
+        };
+        ensure!(
+            rows == (water.len() / 3) as u64,
+            "{name} rows differ from Water Surface rows"
+        );
+        let values = ds.read_array::<f32>()?.into_raw_vec_and_offset().0;
+        slice_data.push((key, usize::try_from(width)?, values, Bits::default()));
+    }
+    let mut info_stats = [Bits::default(), Bits::default(), Bits::default()];
+    let mut station_stats = Bits::default();
+    let mut water_stats = Bits::default();
+    let mut refusals: BTreeMap<String, usize> = BTreeMap::new();
+    let mut offset = Some(0i32);
+    let mut complete_water_coverage = true;
+    let debug_diffs = std::env::var_os("XS_DUMP_DIFFS").is_some();
+    for ((section, record), native_stations) in sections
+        .iter()
+        .zip(info.chunks_exact(3))
+        .zip(stations.chunks_exact(station_width))
+    {
+        if let Ok(boundaries) =
+            ras_commander_fast_preprocess_xs::flow_distribution_stations(section)
+        {
+            info_stats[2].integer(i32::try_from(boundaries.len() - 1)?, record[2]);
+            if boundaries.len() <= station_width {
+                // The padding width is taken from the oracle's shape.
+                let padded = boundaries.into_iter().chain(std::iter::repeat(0.0));
+                for (actual, &expected) in padded.zip(native_stations) {
+                    station_stats.float(actual, expected);
+                }
+            }
+        }
+        let Ok(grid) = ras_commander_fast_preprocess_xs::flow_grid(section) else {
+            offset = None;
+            complete_water_coverage = false;
+            continue;
+        };
+        let count = i32::try_from(grid.len() - 1)?;
+        if let Some(start) = offset {
+            info_stats[0].integer(start, record[0]);
+            offset = Some(
+                start
+                    .checked_add(count)
+                    .context("flow-distribution index overflows")?,
+            );
+        }
+        info_stats[1].integer(count, record[1]);
+        let start = usize::try_from(record[0])?;
+        let end = start
+            .checked_add(usize::try_from(record[1])?)
+            .context("flow-distribution range overflows")?;
+        ensure!(
+            end <= water.len() / 3,
+            "flow-distribution Info points outside Water Surface"
+        );
+        let native = water[start * 3..end * 3].chunks_exact(3);
+        complete_water_coverage &= native.len() == usize::try_from(count)?;
+        let slice_rows = ras_commander_fast_preprocess_xs::SliceEvaluator::new(section)
+            .and_then(|evaluator| evaluator.rows(&grid[1..]));
+        let slice_rows = match slice_rows {
+            Ok(rows) => Some(rows),
+            Err(error) => {
+                *refusals
+                    .entry(
+                        format!("{error:#}")
+                            .trim_start_matches(&format!("{}: ", section.id))
+                            .to_owned(),
+                    )
+                    .or_default() += 1;
+                None
+            }
+        };
+        for (row_index, (actual, expected)) in grid.into_iter().skip(1).zip(native).enumerate() {
+            let Some(row) = slice_rows.as_ref().map(|rows| &rows[row_index]) else {
+                water_stats.float(actual, expected[0]);
+                continue;
+            };
+            for (a, b) in row.water_surface.iter().zip(expected) {
+                water_stats.float(*a, *b);
+            }
+            let outputs = [
+                &row.area,
+                &row.conveyance,
+                &row.velocity_factor,
+                &row.shear_factor,
+                &row.top_width,
+                &row.wetted_perimeter,
+            ];
+            for ((key, width, values, stats), output) in slice_data.iter_mut().zip(outputs) {
+                let native_row = &values[(start + row_index) * *width..][..*width];
+                let padded = output.iter().copied().chain(std::iter::repeat(0.0));
+                for (slice, (a, &b)) in padded.zip(native_row).enumerate() {
+                    if debug_diffs && a.to_bits() != b.to_bits() {
+                        eprintln!(
+                            "DIFF {} {} row {row_index} ws {} slice {slice} rust {a:e} native {b:e}",
+                            key.rsplit('/').next().unwrap_or_default(),
+                            section.id,
+                            row.water_surface[0]
+                        );
+                    }
+                    stats.float(a, b);
+                }
+            }
+        }
+    }
+    if complete_water_coverage
+        && !water.is_empty()
+        && offset == Some(i32::try_from(water.len() / 3 - 1)?)
+    {
+        // Native appends one all-zero row outside all packed section ranges.
+        for value in &water[water.len() - 3..] {
+            water_stats.float(0.0, *value);
+        }
+        for (_, width, values, stats) in &mut slice_data {
+            for value in &values[values.len() - *width..] {
+                stats.float(0.0, *value);
+            }
+        }
+    }
+    for (key, _, values, stats) in slice_data {
+        let mut value = stats_value(values.len(), stats);
+        value["refused_sections"] = json!(refusals);
+        products.insert(key, value);
+    }
+    let mut index = stats_value(
+        info.len(),
+        info_stats.iter().fold(Bits::default(), Bits::merge),
+    );
+    index["columns"] = json!(info_stats);
+    products.insert(info_key, index);
+    let mut stations = stats_value(stations.len(), station_stats);
+    stations["layout"] = json!("station padding width supplied by the native dataset");
+    products.insert(stations_key, stations);
+    let mut water = stats_value(water.len(), water_stats);
+    water["refused_sections"] = json!(refusals);
+    products.insert(water_key, water);
+    Ok(())
+}
+
+fn compare_cells(
+    hdf: &GeometryHdf,
+    geometry: &ras_commander_fast_preprocess_xs::Geometry,
+    products: &mut BTreeMap<String, Value>,
+) -> Result<()> {
+    let file = hdf.file();
+    let info_key = format!("{PROPERTY_TABLES}/Cell Info");
+    let value_key = format!("{PROPERTY_TABLES}/Cell Value");
+    let info = file.dataset(&info_key)?;
+    let values = file.dataset(&value_key)?;
+    ensure!(
+        matches!(info.shape(), [_, 2]),
+        "native Cell Info does not have 2 columns"
+    );
+    ensure!(
+        matches!(values.shape(), [_, 3]),
+        "native Cell Value does not have 3 columns"
+    );
+    let info = info.read_array::<i32>()?.into_raw_vec_and_offset().0;
+    let values = values.read_array::<f32>()?.into_raw_vec_and_offset().0;
+    let mut info_stats: [Bits; 2] = Default::default();
+    let mut columns: [Bits; 3] = Default::default();
+    // In `Cell Info` order, split at inline structures.
+    let cells = ras_commander_fast_preprocess_xs::reach_cell_pairs(geometry);
+    let mut offset = Some(0i32);
+    if geometry
+        .unsupported
+        .contains(&"units other than US Customary")
+    {
+        return Ok(());
+    }
+    if cells.len() != info.len() / 2 {
+        products.insert(
+            info_key,
+            json!({"status": "unimplemented", "native_elements": info.len(),
+            "reason": "reach ordering or structure connectivity changes the native cell count"}),
+        );
+        return Ok(());
+    }
+    for (pair, record) in cells.iter().zip(info.chunks_exact(2)) {
+        let start = usize::try_from(record[0])?
+            .checked_mul(3)
+            .context("Cell Value offset overflows")?;
+        let count = usize::try_from(record[1])?;
+        let end = count
+            .checked_mul(3)
+            .and_then(|n| start.checked_add(n))
+            .context("Cell Value range overflows")?;
+        let expected = values
+            .get(start..end)
+            .context("Cell Info points outside Cell Value")?;
+        let Ok(rows) = ras_commander_fast_preprocess_xs::cell_pair_rows(pair) else {
+            offset = None;
+            continue;
+        };
+        let rows_count = i32::try_from(rows.len())?;
+        info_stats[1].integer(rows_count, record[1]);
+        if let Some(start) = offset {
+            info_stats[0].integer(start, record[0]);
+            offset = start.checked_add(rows_count);
+        }
+        for (actual, expected) in rows.iter().zip(expected.chunks_exact(3)) {
+            for (column, (&a, &b)) in actual.iter().zip(expected).enumerate() {
+                columns[column].float(a, b);
+            }
+        }
+    }
+    let mut info = stats_value(
+        info.len(),
+        info_stats.iter().fold(Bits::default(), Bits::merge),
+    );
+    info["columns"] = json!(info_stats);
+    if info["status"] != "bitwise" {
+        info["reason"] = json!("reach-cell indexes require native preprocessing");
+    }
+    products.insert(info_key, info);
+    let mut value = stats_value(
+        values.len(),
+        columns.iter().fold(Bits::default(), Bits::merge),
+    );
+    value["columns"] = json!(columns);
+    if value["status"] != "bitwise" {
+        value["reason"] = json!("reach-cell volume and surface area require native preprocessing");
+    }
+    products.insert(value_key, value);
+    Ok(())
+}
+
+fn compare_storage_properties(
+    hdf: &GeometryHdf,
+    sections: &[ras_commander_fast_preprocess_xs::Section],
+    products: &mut BTreeMap<String, Value>,
+) -> Result<()> {
+    let computed: Vec<_> = sections
+        .iter()
+        .map(
+            |section| match ras_commander_fast_preprocess_xs::storage_properties(section) {
+                Some([elv, store]) => [Some(elv), Some(store)],
+                None => [
+                    None,
+                    ras_commander_fast_preprocess_xs::overbank_storage_elevation(section),
+                ],
+            },
+        )
+        .collect();
+    for (column, name) in ["ELV", "Z_OB_Store"].into_iter().enumerate() {
+        let key = format!("{XSEC_PROPERTIES}/{name}");
+        let ds = hdf.file().dataset(&key)?;
+        ensure!(
+            ds.shape() == [sections.len() as u64],
+            "unexpected native {name} shape: {:?}",
+            ds.shape()
+        );
+        let values = ds.read_array::<f32>()?;
+        let mut stats = Bits::default();
+        for (actual, &expected) in computed.iter().zip(values.iter()) {
+            if let Some(actual) = actual[column] {
+                stats.float(actual, expected);
+            }
+        }
+        products.insert(key, stats_value(values.len(), stats));
+    }
+    Ok(())
+}
+
+fn compare_junction_cells(
+    hdf: &GeometryHdf,
+    geometry: &ras_commander_fast_preprocess_xs::Geometry,
+    text_geometry: Option<&std::path::Path>,
+    products: &mut BTreeMap<String, Value>,
+) -> Result<()> {
+    let file = hdf.file();
+    let info_key = format!("{PROPERTY_TABLES}/Junction Cell Info");
+    let value_key = format!("{PROPERTY_TABLES}/Junction Cell Value");
+    let (Ok(info), Ok(values)) = (file.dataset(&info_key), file.dataset(&value_key)) else {
+        return Ok(());
+    };
+    let Some(text) = text_geometry.and_then(|path| std::fs::read_to_string(path).ok()) else {
+        return Ok(());
+    };
+    ensure!(
+        matches!(info.shape(), [_, 2]) && matches!(values.shape(), [_, 3]),
+        "unexpected native junction-cell layout"
+    );
+    let info = info.read_array::<i32>()?.into_raw_vec_and_offset().0;
+    let values = values.read_array::<f32>()?.into_raw_vec_and_offset().0;
+    let layouts = ras_commander_fast_preprocess_xs::junction_layouts(&text)?;
+    let mut info_stats: [Bits; 2] = Default::default();
+    let mut columns: [Bits; 3] = Default::default();
+    let mut offset = Some(0i32);
+    let mut refused = Vec::new();
+    for (name, record) in geometry.junctions.iter().zip(info.chunks_exact(2)) {
+        let Some(layout) = layouts.iter().find(|layout| &layout.name == name) else {
+            refused.push(format!("{name}: junction missing from the text geometry"));
+            offset = None;
+            continue;
+        };
+        let rows = match ras_commander_fast_preprocess_xs::junction_cell_rows(geometry, layout) {
+            Ok(rows) => rows,
+            Err(error) => {
+                refused.push(format!("{name}: {error:#}"));
+                offset = None;
+                continue;
+            }
+        };
+        let count = i32::try_from(rows.len())?;
+        info_stats[1].integer(count, record[1]);
+        if let Some(start) = offset {
+            info_stats[0].integer(start, record[0]);
+            offset = start.checked_add(count);
+        }
+        let start = usize::try_from(record[0])? * 3;
+        let end = start + usize::try_from(record[1])? * 3;
+        let expected = values
+            .get(start..end)
+            .context("Junction Cell Info points outside Junction Cell Value")?;
+        for (actual, expected) in rows.iter().zip(expected.chunks_exact(3)) {
+            for (column, (&a, &b)) in actual.iter().zip(expected).enumerate() {
+                columns[column].float(a, b);
+            }
+        }
+    }
+    let mut info_value = stats_value(
+        info.len(),
+        info_stats.iter().fold(Bits::default(), Bits::merge),
+    );
+    info_value["columns"] = json!(info_stats);
+    info_value["refused"] = json!(refused);
+    products.insert(info_key, info_value);
+    let mut value = stats_value(
+        values.len(),
+        columns.iter().fold(Bits::default(), Bits::merge),
+    );
+    value["columns"] = json!(columns);
+    products.insert(value_key, value);
+    Ok(())
+}

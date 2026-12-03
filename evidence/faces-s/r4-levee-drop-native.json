@@ -1,0 +1,143 @@
+[
+ {
+  "case": "rep0",
+  "rc": 0,
+  "tail": "2026-11-28 03:27:41 [rep0] wrote Levee layer Lev (2 features)\n2026-11-28 03:27:43 [rep0] recompute_property_tables (7.0.1)\n2026-11-28 03:27:56 [rep0] oracle done 12.4 s, File Version np.bytes_(b'HEC-RAS 7.0.1 June 2026')\n.87\nPROGRESS=0.88\nPROGRESS=0.89\nPROGRESS=0.9\nPROGRESS=0.91\nPROGRESS=0.92\nPROGRESS=0.93\nPROGRESS=0.94\nPROGRESS=0.95\nPROGRESS=0.96\nPROGRESS=0.97\nPROGRESS=0.98\nPROGRESS=0.99\nPROGRESS=1\nLAYER=2D Cell Tables time (4/4): 6.18 sec (2D Interior Area)\n2D Flow Area '2D Interior Area' tables complete 7.49 sec\n",
+  "sha256_computed": "7ffea235e8a6435d1f7d3eb90a832f10bf91680642a74016c763bbc2652dcdbb",
+  "faces_differing_from_bare": 51,
+  "first": [
+   1115,
+   1116,
+   1117,
+   1210,
+   1211,
+   1213,
+   1215,
+   1216,
+   1217,
+   1218,
+   1219,
+   1220
+  ],
+  "face1216_max": 934.5467529296875
+ },
+ {
+  "case": "rep1",
+  "rc": 0,
+  "tail": "2026-11-28 03:27:58 [rep1] wrote Levee layer Lev (2 features)\n2026-11-28 03:28:02 [rep1] recompute_property_tables (7.0.1)\n2026-11-28 03:28:06 [rep1] oracle done 4.6 s, File Version np.bytes_(b'HEC-RAS 7.0.1 June 2026')\nESS=0.14\nPROGRESS=0.15\nPROGRESS=0.16\nPROGRESS=0.17\nPROGRESS=0.18\nPROGRESS=0.19\nPROGRESS=0.2\nPROGRESS=0.21\nPROGRESS=0.22\nPROGRESS=0.23\nPROGRESS=0.24\nPROGRESS=0.25\nPROGRESS=0.26\nPROGRESS=0.27\nPROGRESS=0.28\nPROGRESS=0.29\nPROGRESS=0.3\nPROGRESS=0.31\nPROGRESS=0.32\nPROGRESS=0.43\nPROGRESS=0.44\nPROGRESS=0.6\n",
+  "sha256_computed": "1ff4637ea977953a4ce3861a0d95bcf364c19eb9d2ae8686b901636a86a24250",
+  "faces_differing_from_bare": 0,
+  "first": [],
+  "face1216_max": 933.25
+ },
+ {
+  "case": "rep2",
+  "rc": 0,
+  "tail": "2026-11-28 03:28:09 [rep2] wrote Levee layer Lev (2 features)\n2026-11-28 03:28:17 [rep2] recompute_property_tables (7.0.1)\n2026-11-28 03:28:33 [rep2] oracle done 16.7 s, File Version np.bytes_(b'HEC-RAS 7.0.1 June 2026')\n87\nPROGRESS=0.88\nPROGRESS=0.89\nPROGRESS=0.9\nPROGRESS=0.91\nPROGRESS=0.92\nPROGRESS=0.93\nPROGRESS=0.94\nPROGRESS=0.95\nPROGRESS=0.96\nPROGRESS=0.97\nPROGRESS=0.98\nPROGRESS=0.99\nPROGRESS=1\nLAYER=2D Cell Tables time (4/4): 8.58 sec (2D Interior Area)\n2D Flow Area '2D Interior Area' tables complete 10.97 sec\n",
+  "sha256_computed": "7ffea235e8a6435d1f7d3eb90a832f10bf91680642a74016c763bbc2652dcdbb",
+  "faces_differing_from_bare": 51,
+  "first": [
+   1115,
+   1116,
+   1117,
+   1210,
+   1211,
+   1213,
+   1215,
+   1216,
+   1217,
+   1218,
+   1219,
+   1220
+  ],
+  "face1216_max": 934.5467529296875
+ },
+ {
+  "case": "f1only",
+  "rc": 0,
+  "tail": "2026-11-28 03:28:38 [f1only] wrote Levee layer Lev (1 features)\n2026-11-28 03:28:42 [f1only] recompute_property_tables (7.0.1)\n2026-11-28 03:28:50 [f1only] oracle done 7.8 s, File Version np.bytes_(b'HEC-RAS 7.0.1 June 2026')\n.87\nPROGRESS=0.88\nPROGRESS=0.89\nPROGRESS=0.9\nPROGRESS=0.91\nPROGRESS=0.92\nPROGRESS=0.93\nPROGRESS=0.94\nPROGRESS=0.95\nPROGRESS=0.96\nPROGRESS=0.97\nPROGRESS=0.98\nPROGRESS=0.99\nPROGRESS=1\nLAYER=2D Cell Tables time (4/4): 2.50 sec (2D Interior Area)\n2D Flow Area '2D Interior Area' tables complete 4.20 sec\n",
+  "sha256_computed": "7687cc2fd9ec98cfc63ac095afd56c08f6ed0de356e89e0af49a793081310c45",
+  "faces_differing_from_bare": 26,
+  "first": [
+   3410,
+   3411,
+   3412,
+   3525,
+   3526,
+   3527,
+   3528,
+   3529,
+   3530,
+   3531,
+   3532,
+   3533
+  ],
+  "face1216_max": 933.25
+ },
+ {
+  "case": "f2only",
+  "rc": 0,
+  "tail": "2026-11-28 03:28:55 [f2only] wrote Levee layer Lev (1 features)\n2026-11-28 03:29:02 [f2only] recompute_property_tables (7.0.1)\n2026-11-28 03:29:11 [f2only] oracle done 9.0 s, File Version np.bytes_(b'HEC-RAS 7.0.1 June 2026')\n.87\nPROGRESS=0.88\nPROGRESS=0.89\nPROGRESS=0.9\nPROGRESS=0.91\nPROGRESS=0.92\nPROGRESS=0.93\nPROGRESS=0.94\nPROGRESS=0.95\nPROGRESS=0.96\nPROGRESS=0.97\nPROGRESS=0.98\nPROGRESS=0.99\nPROGRESS=1\nLAYER=2D Cell Tables time (4/4): 2.67 sec (2D Interior Area)\n2D Flow Area '2D Interior Area' tables complete 4.21 sec\n",
+  "sha256_computed": "b22bd0d4b52590b10eda91741db0b19194b99233a3c93b432989ea1144ea9658",
+  "faces_differing_from_bare": 25,
+  "first": [
+   1115,
+   1116,
+   1117,
+   1210,
+   1211,
+   1213,
+   1215,
+   1216,
+   1217,
+   1218,
+   1219,
+   1220
+  ],
+  "face1216_max": 934.5467529296875
+ },
+ {
+  "case": "f1only_c200",
+  "rc": 0,
+  "tail": "2026-11-28 03:29:13 [f1only_c200] wrote Levee layer Lev (1 features)\n2026-11-28 03:29:17 [f1only_c200] recompute_property_tables (7.0.1)\n2026-11-28 03:29:27 [f1only_c200] oracle done 9.6 s, File Version np.bytes_(b'HEC-RAS 7.0.1 June 2026')\n.87\nPROGRESS=0.88\nPROGRESS=0.89\nPROGRESS=0.9\nPROGRESS=0.91\nPROGRESS=0.92\nPROGRESS=0.93\nPROGRESS=0.94\nPROGRESS=0.95\nPROGRESS=0.96\nPROGRESS=0.97\nPROGRESS=0.98\nPROGRESS=0.99\nPROGRESS=1\nLAYER=2D Cell Tables time (4/4): 4.56 sec (2D Interior Area)\n2D Flow Area '2D Interior Area' tables complete 5.78 sec\n",
+  "sha256_computed": "7687cc2fd9ec98cfc63ac095afd56c08f6ed0de356e89e0af49a793081310c45",
+  "faces_differing_from_bare": 26,
+  "first": [
+   3410,
+   3411,
+   3412,
+   3525,
+   3526,
+   3527,
+   3528,
+   3529,
+   3530,
+   3531,
+   3532,
+   3533
+  ],
+  "face1216_max": 933.25
+ },
+ {
+  "case": "both_c200",
+  "rc": 0,
+  "tail": "2026-11-28 03:29:31 [both_c200] wrote Levee layer Lev (2 features)\n2026-11-28 03:29:37 [both_c200] recompute_property_tables (7.0.1)\n2026-11-28 03:29:48 [both_c200] oracle done 11.1 s, File Version np.bytes_(b'HEC-RAS 7.0.1 June 2026')\n.87\nPROGRESS=0.88\nPROGRESS=0.89\nPROGRESS=0.9\nPROGRESS=0.91\nPROGRESS=0.92\nPROGRESS=0.93\nPROGRESS=0.94\nPROGRESS=0.95\nPROGRESS=0.96\nPROGRESS=0.97\nPROGRESS=0.98\nPROGRESS=0.99\nPROGRESS=1\nLAYER=2D Cell Tables time (4/4): 2.79 sec (2D Interior Area)\n2D Flow Area '2D Interior Area' tables complete 4.78 sec\n",
+  "sha256_computed": "9e2b86690a1596b73431a8caff8d65ada190c4cdb0bd9be7bd2235c4d33c6733",
+  "faces_differing_from_bare": 51,
+  "first": [
+   1115,
+   1116,
+   1117,
+   1210,
+   1211,
+   1213,
+   1215,
+   1216,
+   1217,
+   1218,
+   1219,
+   1220
+  ],
+  "face1216_max": 934.3020629882812
+ }
+]

@@ -1,0 +1,126 @@
+{
+ "geometry": "a local work folder",
+ "processors": 8,
+ "runs": [
+  {
+   "run": 1,
+   "file": "run-1-w4.hdf",
+   "version": "7.0.2",
+   "limit": 4,
+   "engine_rule_cells_differing": 0,
+   "engine_first": [],
+   "one_mask_cells_differing": 0,
+   "one_mask_first": []
+  },
+  {
+   "run": 2,
+   "file": "run-2-w5.hdf",
+   "version": "7.0.2",
+   "limit": 5,
+   "engine_rule_cells_differing": 0,
+   "engine_first": [],
+   "one_mask_cells_differing": 1,
+   "one_mask_first": [
+    10000
+   ]
+  },
+  {
+   "run": 3,
+   "file": "run-3-w6.hdf",
+   "version": "7.0.2",
+   "limit": 6,
+   "engine_rule_cells_differing": 0,
+   "engine_first": [],
+   "one_mask_cells_differing": 1,
+   "one_mask_first": [
+    10000
+   ]
+  },
+  {
+   "run": 4,
+   "file": "run-4-w8.hdf",
+   "version": "7.0.2",
+   "limit": 8,
+   "engine_rule_cells_differing": 0,
+   "engine_first": [],
+   "one_mask_cells_differing": 1,
+   "one_mask_first": [
+    10000
+   ]
+  },
+  {
+   "run": 5,
+   "file": "run-5-w16.hdf",
+   "version": "7.0.2",
+   "limit": 16,
+   "engine_rule_cells_differing": 0,
+   "engine_first": [],
+   "one_mask_cells_differing": 72,
+   "one_mask_first": [
+    7000,
+    7001,
+    7002,
+    10000,
+    15000,
+    15001,
+    18000,
+    18001,
+    18002,
+    18003,
+    18004,
+    18005,
+    18006,
+    18007,
+    18008,
+    18009,
+    18010,
+    18011,
+    18012,
+    18013
+   ]
+  },
+  {
+   "run": 6,
+   "file": "run-6-w12.hdf",
+   "version": "7.0.2",
+   "limit": 12,
+   "engine_rule_cells_differing": 0,
+   "engine_first": [],
+   "one_mask_cells_differing": 70,
+   "one_mask_first": [
+    7000,
+    7001,
+    7002,
+    10000,
+    18000,
+    18001,
+    18002,
+    18003,
+    18004,
+    18005,
+    18006,
+    18007,
+    18008,
+    18009,
+    18010,
+    18011,
+    18012,
+    18013,
+    18014,
+    18015
+   ]
+  },
+  {
+   "run": 7,
+   "file": "run-7-w7.hdf",
+   "version": "7.0.2",
+   "limit": 7,
+   "engine_rule_cells_differing": 0,
+   "engine_first": [],
+   "one_mask_cells_differing": 1,
+   "one_mask_first": [
+    10000
+   ]
+  }
+ ]
+}

@@ -1,0 +1,116 @@
+{
+ "model": "RasExamples Chippewa_2D g01 (validation/m/chippewa-g01), pristine 7.0.1 geometry HDF, terrain touched so native recomputes; every native run RasMap.recompute_property_tables 7.0.1",
+ "marker": "each reachable Mannings_n.hdf copy had ManningsN raised by the noted amount; the cell-n median delta shows which copy native read; recomputed=false means native wrote nothing",
+ "runs": [
+  {
+   "variant": "base",
+   "wall_s": 4.92,
+   "error": null,
+   "recomputed": true,
+   "Cells Center Manning's n": "differs on 433; median delta 0.010005347430706024",
+   "Faces Area Elevation Values": "shape (5216, 4) vs oracle (5188, 4)",
+   "Sediment Bed Material/Cell Center Classifications": "same as oracle",
+   "setup": "stale geometry reference ..\\Chippewa\\Mannings_n.hdf; file in External Dependencies (+0.01 marker), rasmap layer points there"
+  },
+  {
+   "variant": "beside_stale",
+   "wall_s": 4.22,
+   "error": null,
+   "recomputed": true,
+   "Cells Center Manning's n": "differs on 433; median delta 0.010005347430706024",
+   "Faces Area Elevation Values": "shape (5216, 4) vs oracle (5188, 4)",
+   "Sediment Bed Material/Cell Center Classifications": "same as oracle",
+   "setup": "rasmap layer removed; extra copy (+0.02) in the project folder"
+  },
+  {
+   "variant": "both_literal_and_ed",
+   "wall_s": 3.8,
+   "error": null,
+   "recomputed": true,
+   "Cells Center Manning's n": "differs on 433; median delta 0.040000319480895996",
+   "Faces Area Elevation Values": "shape (5235, 4) vs oracle (5188, 4)",
+   "Sediment Bed Material/Cell Center Classifications": "same as oracle",
+   "setup": "file at the literal stale path (+0.04) and in External Dependencies (+0.01)"
+  },
+  {
+   "variant": "geomdir_parent",
+   "wall_s": 4.16,
+   "error": null,
+   "recomputed": true,
+   "Cells Center Manning's n": "differs on 433; median delta 0.040000319480895996",
+   "Faces Area Elevation Values": "shape (5235, 4) vs oracle (5188, 4)",
+   "Sediment Bed Material/Cell Center Classifications": "same as oracle",
+   "setup": "file only at the literal stale path ..\\Chippewa\\ (+0.04)"
+  },
+  {
+   "variant": "lcdest_only",
+   "wall_s": 2.6,
+   "error": null,
+   "recomputed": false,
+   "Cells Center Manning's n": "same as oracle",
+   "Faces Area Elevation Values": "same as oracle",
+   "Sediment Bed Material/Cell Center Classifications": "same as oracle",
+   "setup": "file only in .\\Land Classification (rasmap LandCoverDestinationFolder)"
+  },
+  {
+   "variant": "no_layer",
+   "wall_s": 3.83,
+   "error": null,
+   "recomputed": true,
+   "Cells Center Manning's n": "differs on 433; median delta 0.010005347430706024",
+   "Faces Area Elevation Values": "shape (5216, 4) vs oracle (5188, 4)",
+   "Sediment Bed Material/Cell Center Classifications": "same as oracle",
+   "setup": "land cover layer removed from the rasmap"
+  },
+  {
+   "variant": "rename_both",
+   "wall_s": 2.7,
+   "error": null,
+   "recomputed": false,
+   "Cells Center Manning's n": "same as oracle",
+   "Faces Area Elevation Values": "same as oracle",
+   "Sediment Bed Material/Cell Center Classifications": "same as oracle",
+   "setup": "file renamed and rasmap layer renamed/repointed"
+  },
+  {
+   "variant": "rename_file",
+   "wall_s": 2.82,
+   "error": null,
+   "recomputed": false,
+   "Cells Center Manning's n": "same as oracle",
+   "Faces Area Elevation Values": "same as oracle",
+   "Sediment Bed Material/Cell Center Classifications": "same as oracle",
+   "setup": "External Dependencies file renamed Roughness_LC.hdf, rasmap layer repointed, layer name kept"
+  },
+  {
+   "variant": "rename_layer",
+   "wall_s": 4.53,
+   "error": null,
+   "recomputed": true,
+   "Cells Center Manning's n": "differs on 433; median delta 0.010005347430706024",
+   "Faces Area Elevation Values": "shape (5216, 4) vs oracle (5188, 4)",
+   "Sediment Bed Material/Cell Center Classifications": "same as oracle",
+   "setup": "rasmap layer Name changed, file kept"
+  },
+  {
+   "variant": "root_only",
+   "wall_s": 2.39,
+   "error": null,
+   "recomputed": false,
+   "Cells Center Manning's n": "same as oracle",
+   "Faces Area Elevation Values": "same as oracle",
+   "Sediment Bed Material/Cell Center Classifications": "same as oracle",
+   "setup": "file only in the project folder (+0.03), rasmap layer removed"
+  },
+  {
+   "variant": "subfolder",
+   "wall_s": 2.38,
+   "error": null,
+   "recomputed": false,
+   "Cells Center Manning's n": "same as oracle",
+   "Faces Area Elevation Values": "same as oracle",
+   "Sediment Bed Material/Cell Center Classifications": "same as oracle",
+   "setup": "file moved to .\\LC\\, rasmap repointed"
+  }
+ ]
+}

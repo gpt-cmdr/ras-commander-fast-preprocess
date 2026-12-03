@@ -1,0 +1,1170 @@
+{
+ "o_c2": {
+  "oracle1": {
+   "rule": {
+    "differ": {},
+    "maxima": {
+     "2D Interior Area/Faces Profile": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "2D Interior Area/Faces Area Elevation": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Volume Elevation": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "2D Interior Area/FacePoints Elevation": {
+      "rows": 5774,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Faces Minimum Elevation": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Faces Low Elevation Centroid": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Minimum Elevation": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Surface Area": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Center Manning's n": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     }
+    }
+   }
+  },
+  "oracle2": {
+   "rule": {
+    "differ": {},
+    "maxima": {
+     "2D Interior Area/Faces Profile": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "2D Interior Area/Faces Area Elevation": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Volume Elevation": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "2D Interior Area/FacePoints Elevation": {
+      "rows": 5774,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Faces Minimum Elevation": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Faces Low Elevation Centroid": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Minimum Elevation": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Surface Area": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Center Manning's n": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     }
+    }
+   }
+  }
+ },
+ "o_c2t": {
+  "oracle1": {
+   "rule": {
+    "differ": {},
+    "maxima": {
+     "2D Interior Area/Faces Profile": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "2D Interior Area/Faces Area Elevation": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Volume Elevation": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "2D Interior Area/FacePoints Elevation": {
+      "rows": 5774,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Faces Minimum Elevation": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Faces Low Elevation Centroid": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Minimum Elevation": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Surface Area": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Center Manning's n": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     }
+    }
+   }
+  },
+  "oracle2": {
+   "rule": {
+    "differ": {},
+    "maxima": {
+     "2D Interior Area/Faces Profile": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "2D Interior Area/Faces Area Elevation": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Volume Elevation": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "2D Interior Area/FacePoints Elevation": {
+      "rows": 5774,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Faces Minimum Elevation": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Faces Low Elevation Centroid": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Minimum Elevation": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Surface Area": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Center Manning's n": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     }
+    }
+   }
+  }
+ },
+ "o_r2t": {
+  "oracle1": {
+   "rule": {
+    "differ": {},
+    "maxima": {
+     "2D Interior Area/Faces Profile": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "2D Interior Area/Faces Area Elevation": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Volume Elevation": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "2D Interior Area/FacePoints Elevation": {
+      "rows": 5774,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Faces Minimum Elevation": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Faces Low Elevation Centroid": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Minimum Elevation": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Surface Area": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Center Manning's n": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     }
+    }
+   }
+  },
+  "oracle2": {
+   "rule": {
+    "differ": {},
+    "maxima": {
+     "2D Interior Area/Faces Profile": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "2D Interior Area/Faces Area Elevation": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Volume Elevation": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "2D Interior Area/FacePoints Elevation": {
+      "rows": 5774,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Faces Minimum Elevation": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Faces Low Elevation Centroid": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Minimum Elevation": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Surface Area": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Center Manning's n": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     }
+    }
+   }
+  }
+ },
+ "o_c3t": {
+  "oracle1": {
+   "rule": {
+    "differ": {},
+    "maxima": {
+     "2D Interior Area/Faces Profile": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "2D Interior Area/Faces Area Elevation": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Volume Elevation": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "2D Interior Area/FacePoints Elevation": {
+      "rows": 5774,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Faces Minimum Elevation": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Faces Low Elevation Centroid": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Minimum Elevation": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Surface Area": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Center Manning's n": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     }
+    }
+   }
+  },
+  "oracle2": {
+   "rule": {
+    "differ": {},
+    "maxima": {
+     "2D Interior Area/Faces Profile": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "2D Interior Area/Faces Area Elevation": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Volume Elevation": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "2D Interior Area/FacePoints Elevation": {
+      "rows": 5774,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Faces Minimum Elevation": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Faces Low Elevation Centroid": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Minimum Elevation": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Surface Area": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Center Manning's n": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     }
+    }
+   }
+  }
+ },
+ "o_g4t": {
+  "oracle1": {
+   "rule": {
+    "differ": {},
+    "maxima": {
+     "2D Interior Area/Faces Profile": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "2D Interior Area/Faces Area Elevation": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Volume Elevation": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "2D Interior Area/FacePoints Elevation": {
+      "rows": 5774,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Faces Minimum Elevation": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Faces Low Elevation Centroid": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Minimum Elevation": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Surface Area": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Center Manning's n": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     }
+    }
+   }
+  },
+  "oracle2": {
+   "rule": {
+    "differ": {},
+    "maxima": {
+     "2D Interior Area/Faces Profile": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "2D Interior Area/Faces Area Elevation": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Volume Elevation": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "2D Interior Area/FacePoints Elevation": {
+      "rows": 5774,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Faces Minimum Elevation": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Faces Low Elevation Centroid": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Minimum Elevation": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Surface Area": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Center Manning's n": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     }
+    }
+   }
+  }
+ },
+ "o_g4t2": {
+  "oracle1": {
+   "rule": {
+    "differ": {},
+    "maxima": {
+     "2D Interior Area/Faces Profile": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "2D Interior Area/Faces Area Elevation": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Volume Elevation": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "2D Interior Area/FacePoints Elevation": {
+      "rows": 5774,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Faces Minimum Elevation": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Faces Low Elevation Centroid": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Minimum Elevation": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Surface Area": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Center Manning's n": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     }
+    }
+   }
+  },
+  "oracle2": {
+   "rule": {
+    "differ": {},
+    "maxima": {
+     "2D Interior Area/Faces Profile": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "2D Interior Area/Faces Area Elevation": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Volume Elevation": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "2D Interior Area/FacePoints Elevation": {
+      "rows": 5774,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Faces Minimum Elevation": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Faces Low Elevation Centroid": {
+      "rows": 11164,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Minimum Elevation": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Surface Area": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "2D Interior Area/Cells Center Manning's n": {
+      "rows": 5765,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     }
+    }
+   }
+  }
+ },
+ "o_be_c2": {
+  "oracle1": {
+   "rule": {
+    "differ": {},
+    "maxima": {
+     "BaldEagleCr/Faces Profile": {
+      "rows": 37594,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "BaldEagleCr/Faces Area Elevation": {
+      "rows": 37594,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "BaldEagleCr/Cells Volume Elevation": {
+      "rows": 19597,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "BaldEagleCr/FacePoints Elevation": {
+      "rows": 19529,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "BaldEagleCr/Faces Minimum Elevation": {
+      "rows": 37594,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "BaldEagleCr/Faces Low Elevation Centroid": {
+      "rows": 37594,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "BaldEagleCr/Cells Minimum Elevation": {
+      "rows": 19597,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "BaldEagleCr/Cells Surface Area": {
+      "rows": 19597,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "BaldEagleCr/Cells Center Manning's n": {
+      "rows": 19597,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     }
+    }
+   }
+  },
+  "oracle2": {
+   "rule": {
+    "differ": {},
+    "maxima": {
+     "BaldEagleCr/Faces Profile": {
+      "rows": 37594,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "BaldEagleCr/Faces Area Elevation": {
+      "rows": 37594,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "BaldEagleCr/Cells Volume Elevation": {
+      "rows": 19597,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "BaldEagleCr/FacePoints Elevation": {
+      "rows": 19529,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "BaldEagleCr/Faces Minimum Elevation": {
+      "rows": 37594,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "BaldEagleCr/Faces Low Elevation Centroid": {
+      "rows": 37594,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "BaldEagleCr/Cells Minimum Elevation": {
+      "rows": 19597,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "BaldEagleCr/Cells Surface Area": {
+      "rows": 19597,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "BaldEagleCr/Cells Center Manning's n": {
+      "rows": 19597,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     }
+    }
+   }
+  }
+ },
+ "o_be_r2": {
+  "oracle1": {
+   "rule": {
+    "differ": {},
+    "maxima": {
+     "BaldEagleCr/Faces Profile": {
+      "rows": 37594,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "BaldEagleCr/Faces Area Elevation": {
+      "rows": 37594,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "BaldEagleCr/Cells Volume Elevation": {
+      "rows": 19597,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "BaldEagleCr/FacePoints Elevation": {
+      "rows": 19529,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "BaldEagleCr/Faces Minimum Elevation": {
+      "rows": 37594,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "BaldEagleCr/Faces Low Elevation Centroid": {
+      "rows": 37594,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "BaldEagleCr/Cells Minimum Elevation": {
+      "rows": 19597,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "BaldEagleCr/Cells Surface Area": {
+      "rows": 19597,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "BaldEagleCr/Cells Center Manning's n": {
+      "rows": 19597,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     }
+    }
+   }
+  },
+  "oracle2": {
+   "rule": {
+    "differ": {},
+    "maxima": {
+     "BaldEagleCr/Faces Profile": {
+      "rows": 37594,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "BaldEagleCr/Faces Area Elevation": {
+      "rows": 37594,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "BaldEagleCr/Cells Volume Elevation": {
+      "rows": 19597,
+      "differ": 0,
+      "max_abs": [
+       0.0,
+       0.0
+      ],
+      "max_ulp": 0
+     },
+     "BaldEagleCr/FacePoints Elevation": {
+      "rows": 19529,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "BaldEagleCr/Faces Minimum Elevation": {
+      "rows": 37594,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "BaldEagleCr/Faces Low Elevation Centroid": {
+      "rows": 37594,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "BaldEagleCr/Cells Minimum Elevation": {
+      "rows": 19597,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "BaldEagleCr/Cells Surface Area": {
+      "rows": 19597,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     },
+     "BaldEagleCr/Cells Center Manning's n": {
+      "rows": 19597,
+      "differ": 0,
+      "max_abs": 0.0,
+      "max_ulp": 0
+     }
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,122 @@
+{
+  "archive": "a local work folder",
+  "producer": "plan-compute via RasPreprocess.preprocess_plan",
+  "hecras_version": "7.0.1",
+  "runs": [
+    {
+      "run": 1,
+      "dir": "a local work folder",
+      "success": true,
+      "error": null,
+      "wall_s": 136.22,
+      "g08_sha256": "2300ae281d8673d09d3279f14a92972d06a266cc0866381488eb97d05ac5ec72",
+      "vs_archive": [],
+      "vs_mapper_1": [
+        "Faces Area Elevation Values",
+        "Faces Low Elevation Centroid",
+        "Faces Profile Values"
+      ],
+      "bco_geometry_lines": [
+        "                 ***   Volume Accounting for 2D Flow Area in 1000 m^3   ***"
+      ]
+    },
+    {
+      "run": 2,
+      "dir": "a local work folder",
+      "success": true,
+      "error": null,
+      "wall_s": 151.85,
+      "g08_sha256": "36bff39cbe30f778263749f294ca4f37f638f6ed28dcdf44eb6cdd4b33df2aa2",
+      "vs_archive": [],
+      "vs_mapper_1": [
+        "Faces Area Elevation Values",
+        "Faces Low Elevation Centroid",
+        "Faces Profile Values"
+      ],
+      "bco_geometry_lines": [
+        "                 ***   Volume Accounting for 2D Flow Area in 1000 m^3   ***"
+      ]
+    }
+  ],
+  "replays_identical": true,
+  "profile_localization_replay1_vs_mapper1": {
+    "info_equal": true,
+    "differing_profile_rows": 32,
+    "differing_faces": 32,
+    "station_rows_differ": 0,
+    "elevation_rows_differ": 32,
+    "max_abs_station_diff": 0.0,
+    "max_abs_elevation_diff": 4.887580871582031e-06,
+    "first_face": {
+      "face": 0,
+      "profile_points": 3,
+      "left": [
+        [
+          0.0,
+          0.5
+        ],
+        [
+          0.004999999888241291,
+          0.0
+        ],
+        [
+          0.05000000074505806,
+          0.0
+        ]
+      ],
+      "right": [
+        [
+          0.0,
+          0.5000039935112
+        ],
+        [
+          0.004999999888241291,
+          0.0
+        ],
+        [
+          0.05000000074505806,
+          0.0
+        ]
+      ]
+    },
+    "position_histogram": {
+      "first_point": 26,
+      "last_point": 6,
+      "interior": 0
+    },
+    "differing_face_ids_head": [
+      0,
+      5,
+      37,
+      42,
+      5251,
+      5252,
+      5255,
+      5259,
+      5261,
+      5264,
+      5267,
+      5268,
+      5269,
+      5272,
+      5273,
+      5276,
+      5278,
+      5280,
+      5281,
+      5283,
+      5287,
+      5289,
+      5292,
+      5294,
+      5297,
+      5300,
+      5304,
+      5307,
+      5309,
+      5311,
+      5313,
+      5316
+    ]
+  }
+}

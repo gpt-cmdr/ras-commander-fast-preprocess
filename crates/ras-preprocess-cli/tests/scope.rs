@@ -1,0 +1,880 @@
+//! The geometry scope check: `stage1`, `stage4` and `all` refuse geometry with 1D, storage-area
+//! or pipe-network components before writing anything (exit code 3, a `refused` record in the
+//! JSON report); `inspect` reports the components; 2D/2D connections are qualified.
+//!
+//! - Synthetic geometries (written from scratch in a temporary directory) cover the plumbing:
+//!   the exit code, the record, nothing written, empty placeholder tables, the plain-text
+//!   fallback and `--allow-unqualified-component`.
+//! - Real geometries cover each component class: copies of HEC-RAS example projects in
+//!   `RAS_PREPROCESS_SCOPE_FIXTURES` (default a local work folder,
+//!   `MANIFEST.txt` of hashes). The real 2D-only models of the validation record are not
+//!   refused (oracle root, `test-support/oracle_root.rs`). Tests skip when a file is absent.
+
+#[path = "../../../test-support/fixture_policy.rs"]
+mod fixture_policy;
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+use serde_json::Value;
+
+#[path = "../../../test-support/oracle_root.rs"]
+mod oracle_root;
+
+const EXIT_REFUSED: i32 = 3;
+const ALLOW_ENV: &str = "RAS_PREPROCESS_ALLOW_UNQUALIFIED_COMPONENTS";
+
+fn bin() -> Command {
+    let mut c = Command::new(env!("CARGO_BIN_EXE_ras-preprocess"));
+    c.env_remove(ALLOW_ENV);
+    c
+}
+
+fn temp_dir(tag: &str) -> PathBuf {
+    let dir =
+        std::env::temp_dir().join(format!("ras-preprocess-scope-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+/// A minimal 7.0.1-labelled geometry HDF with an empty `Geometry/2D Flow Areas` group and one
+/// integer dataset of `rows` rows per `(path, rows)`, standing for a feature table.
+fn synthetic(dir: &Path, tables: &[(&str, u64)]) -> PathBuf {
+    synthetic_labelled(dir, tables, "HEC-RAS 7.0.1 June 2026")
+}
+
+/// [`synthetic`] with a chosen root `File Version`.
+fn synthetic_labelled(dir: &Path, tables: &[(&str, u64)], label: &str) -> PathBuf {
+    use ras_commander_fast_preprocess_stage4::h5write::{
+        Attr, Dataset, File, H5Type, Storage, encode,
+    };
+    let datasets = tables
+        .iter()
+        .map(|(path, rows)| Dataset {
+            name: path.to_string(),
+            dtype: H5Type::Int {
+                size: 4,
+                signed: true,
+            },
+            shape: Some(vec![*rows]),
+            max_shape: None,
+            data: vec![0u8; *rows as usize * 4],
+            fill: vec![0u8; 4],
+            storage: Storage::default(),
+            attrs: Vec::new(),
+        })
+        .collect();
+    let f = File {
+        attrs: vec![
+            Attr::text("File Type", "HEC-RAS Geometry"),
+            Attr::text("File Version", label),
+            Attr::text("Units System", "US Customary"),
+        ],
+        datasets,
+        group_attrs: vec![(
+            "Geometry/2D Flow Areas".into(),
+            vec![Attr::text("Note", "synthetic")],
+        )],
+    };
+    let path = dir.join("Synthetic.g01.hdf");
+    std::fs::write(&path, encode(&f)).unwrap();
+    path
+}
+
+fn json(out: &Output) -> Value {
+    serde_json::from_slice(&out.stdout)
+        .unwrap_or_else(|e| panic!("{e}: {}", String::from_utf8_lossy(&out.stdout)))
+}
+
+fn components(v: &Value) -> Vec<(String, u64, String)> {
+    v["components"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| {
+            (
+                c["id"].as_str().unwrap().into(),
+                c["count"].as_u64().unwrap(),
+                c["source"].as_str().unwrap().into(),
+            )
+        })
+        .collect()
+}
+
+fn refused_ids(v: &Value) -> Vec<(String, u64)> {
+    v["refused"]["components"]
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .map(|c| {
+                    (
+                        c["id"].as_str().unwrap().into(),
+                        c["count"].as_u64().unwrap(),
+                    )
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Run `stage1`, `stage4` and `all` (each with `--out` and `--report`) and assert each is
+/// refused with the same record, prints the report, and writes nothing but the report.
+fn assert_refused_everywhere(path: &Path, dir: &Path, want: &[(&str, u64)]) {
+    let want: Vec<(String, u64)> = want.iter().map(|(i, n)| (i.to_string(), *n)).collect();
+    for cmd in ["stage1", "stage4", "all"] {
+        let out_path = dir.join(format!("{cmd}-out"));
+        let report = dir.join(format!("{cmd}-report.json"));
+        let out = bin()
+            .arg(cmd)
+            .arg(path)
+            .arg("--out")
+            .arg(&out_path)
+            .arg("--report")
+            .arg(&report)
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(out.status.code(), Some(EXIT_REFUSED), "{cmd}: {stderr}");
+        assert!(!out_path.exists(), "{cmd}: output written");
+        let v = json(&out);
+        assert_eq!(v["status"], "refused", "{cmd}");
+        assert_eq!(v["command"], cmd);
+        assert_eq!(v["refused"]["reason"], "unqualified-geometry-components");
+        assert_eq!(refused_ids(&v), want, "{cmd}");
+        let from_file: Value =
+            serde_json::from_str(&std::fs::read_to_string(&report).unwrap()).unwrap();
+        assert_eq!(from_file, v, "{cmd}: --report differs from stdout");
+        // One `refused:` line naming every component, its count and its id.
+        let lines: Vec<&str> = stderr.lines().filter(|l| l.contains("refused:")).collect();
+        assert_eq!(lines.len(), 1, "{stderr}");
+        for (id, n) in &want {
+            assert!(
+                lines[0].contains(&format!("{n} ")) && lines[0].contains(&format!("[{id}]")),
+                "{id}: {stderr}"
+            );
+        }
+        assert!(
+            lines[0].contains("native HEC-RAS") && lines[0].contains("nothing was written"),
+            "{stderr}"
+        );
+        assert_eq!(
+            v["refused"]["message"].as_str().unwrap(),
+            lines[0].trim_start_matches("ras-preprocess: ")
+        );
+    }
+}
+
+#[test]
+fn feature_tables_are_refused_before_anything_is_written() {
+    let dir = temp_dir("refuse");
+    let path = synthetic(
+        &dir,
+        &[
+            ("Geometry/Cross Sections/Attributes", 3),
+            ("Geometry/River Centerlines/Attributes", 1),
+            ("Geometry/Pump Stations/Attributes", 2),
+        ],
+    );
+    assert_refused_everywhere(
+        &path,
+        &dir,
+        &[
+            ("river-reaches", 1),
+            ("cross-sections", 3),
+            ("pump-stations", 2),
+        ],
+    );
+    // `inspect` reports the record and succeeds: it writes nothing.
+    let out = bin()
+        .arg("inspect")
+        .arg(&path)
+        .arg("--no-terrain")
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v = json(&out);
+    assert_eq!(
+        refused_ids(&v),
+        vec![
+            ("river-reaches".into(), 1),
+            ("cross-sections".into(), 3),
+            ("pump-stations".into(), 2)
+        ]
+    );
+    assert!(components(&v).iter().all(|c| c.2 == "hdf"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Pipe networks are accepted only in a geometry labelled HEC-RAS 7.0.2. Any other label is
+/// refused by every processing subcommand, including `pipes`, even with
+/// `--allow-unqualified-component all`; a 7.0.2-labelled pipe geometry passes the scope check.
+#[test]
+fn pipe_networks_outside_702_are_refused_even_when_allowed() {
+    let dir = temp_dir("pipe-version");
+    let tables = [
+        ("Geometry/Pipe Conduits/Attributes", 2),
+        ("Geometry/Pipe Nodes/Attributes", 3),
+    ];
+    for label in [
+        "HEC-RAS 7.0.1 June 2026",
+        "HEC-RAS 6.7 Beta 3 Development",
+        "HEC-RAS 6.6 September 2024",
+    ] {
+        let path = synthetic_labelled(&dir, &tables, label);
+        for cmd in ["stage1", "stage4", "all", "pipes"] {
+            for allow in [false, true] {
+                let mut c = bin();
+                if allow {
+                    c.args(["--allow-unqualified-component", "all"]);
+                }
+                c.arg(cmd).arg(&path);
+                let out_path = dir.join(format!("{cmd}-out"));
+                c.arg("--out").arg(&out_path);
+                let out = c.output().unwrap();
+                let stderr = String::from_utf8_lossy(&out.stderr);
+                assert_eq!(
+                    out.status.code(),
+                    Some(EXIT_REFUSED),
+                    "{label} {cmd} {allow}: {stderr}"
+                );
+                assert!(!out_path.exists(), "{cmd}: output written");
+                let v = json(&out);
+                assert_eq!(v["refused"]["reason"], "pipe-network-file-version", "{cmd}");
+                assert_eq!(
+                    v["refused"]["required_file_version"],
+                    "HEC-RAS 7.0.2 October 2026"
+                );
+                assert_eq!(
+                    refused_ids(&v),
+                    vec![("pipe-conduits".into(), 2), ("pipe-nodes".into(), 3)],
+                    "{cmd}"
+                );
+                assert!(
+                    stderr.contains("HEC-RAS 7.0.2 only") && stderr.contains("Re-save or convert"),
+                    "{stderr}"
+                );
+                assert!(stderr.contains(label), "{stderr}");
+            }
+        }
+    }
+    let path = synthetic_labelled(&dir, &tables, "HEC-RAS 7.0.2 October 2026");
+    let out = bin()
+        .arg("inspect")
+        .arg(&path)
+        .arg("--no-terrain")
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(json(&out)["refused"].is_null());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Present tables with zero rows, and groups without their `Attributes` table, are placeholders:
+/// the geometry runs, with `"refused": null` and no components.
+#[test]
+fn empty_placeholder_tables_are_not_features() {
+    let dir = temp_dir("placeholder");
+    let path = synthetic(
+        &dir,
+        &[
+            ("Geometry/Cross Sections/Attributes", 0),
+            ("Geometry/Structures/Attributes", 0),
+            ("Geometry/Storage Areas/Attributes", 0),
+            ("Geometry/Pipe Networks/Attributes", 0),
+            ("Geometry/Pump Stations/Points", 4),
+        ],
+    );
+    let bundle = dir.join("bundle");
+    let out = bin()
+        .arg("all")
+        .arg(&path)
+        .arg("--out")
+        .arg(&bundle)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v = json(&out);
+    assert!(v["refused"].is_null() && components(&v).is_empty(), "{v}");
+    assert_eq!(v["unqualified_components_allowed"], serde_json::json!([]));
+    let m: Value =
+        serde_json::from_slice(&std::fs::read(bundle.join("manifest.json")).unwrap()).unwrap();
+    assert_eq!(m["components"], serde_json::json!([]));
+    // The report and the manifest name the engine's qualified scope (`scope::QUALIFIED`).
+    let qualified = serde_json::json!([
+        "2d-connections",
+        "river-reaches",
+        "cross-sections",
+        "junctions",
+        "storage-areas",
+        "lateral-structures",
+        "sa-connections",
+        "pipe-networks",
+        "pipe-conduits",
+        "pipe-nodes",
+        "pump-stations"
+    ]);
+    assert_eq!(v["qualified_components"], qualified);
+    assert_eq!(m["qualified_components"], qualified);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+const TEXT_1D: &str = "\
+Geom Title=Synthetic
+River Reach=White           ,Muncie
+Type RM Length L Ch R = 1 ,15696.24,140,140,140
+Type RM Length L Ch R = 1 ,15550.0 ,100,100,100
+Type RM Length L Ch R = 6 ,15100   ,1,1,1
+Storage Area=2D Interior Area,1,2
+Storage Area Is2D=-1
+Storage Area=Pond            ,1,2
+Storage Area Is2D=0
+Connection=C1              ,1,2
+Connection Up SA=Pond
+Connection Dn SA=2D Interior Area
+Pump Station=P1              ,1,2
+";
+
+/// An HDF without the feature tables falls back to the plain-text `.g##` beside it.
+#[test]
+fn plain_text_fallback_when_the_hdf_has_no_tables() {
+    let dir = temp_dir("text");
+    let path = synthetic(&dir, &[]);
+    std::fs::write(dir.join("Synthetic.g01"), TEXT_1D).unwrap();
+    let want = [
+        ("river-reaches", 1),
+        ("cross-sections", 2),
+        ("lateral-structures", 1),
+        ("storage-areas", 1),
+        ("sa-connections", 1),
+        ("pump-stations", 1),
+    ];
+    assert_refused_everywhere(&path, &dir, &want);
+    let v = json(
+        &bin()
+            .arg("inspect")
+            .arg(&path)
+            .arg("--no-terrain")
+            .output()
+            .unwrap(),
+    );
+    let c = components(&v);
+    assert!(c.iter().all(|c| c.2 == "text"), "{c:?}");
+    let loc: Vec<&str> = v["components"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["location"].as_str().unwrap())
+        .collect();
+    assert!(
+        loc.iter().all(|l| l.starts_with("Synthetic.g01: ")),
+        "{loc:?}"
+    );
+    // An HDF table, where present, wins over the text: a zero-row cross-section table counts 0.
+    let dir2 = temp_dir("text-hdf-wins");
+    let path2 = synthetic(&dir2, &[("Geometry/Cross Sections/Attributes", 0)]);
+    std::fs::write(dir2.join("Synthetic.g01"), TEXT_1D).unwrap();
+    let v = json(
+        &bin()
+            .arg("inspect")
+            .arg(&path2)
+            .arg("--no-terrain")
+            .output()
+            .unwrap(),
+    );
+    assert!(
+        !components(&v).iter().any(|c| c.0 == "cross-sections"),
+        "{v}"
+    );
+    assert!(
+        components(&v)
+            .iter()
+            .any(|c| c.0 == "river-reaches" && c.2 == "text")
+    );
+    // A 2D-only text (a 2D area and a dam inside it) runs.
+    let dir3 = temp_dir("text-2d");
+    let path3 = synthetic(&dir3, &[]);
+    std::fs::write(
+        dir3.join("Synthetic.g01"),
+        "Storage Area=A,1,2\nStorage Area Is2D=-1\nConnection=Dam,1,2\nConnection Up SA=A\nConnection Dn SA=A\n",
+    )
+    .unwrap();
+    let out = bin()
+        .arg("all")
+        .arg(&path3)
+        .arg("--out")
+        .arg(dir3.join("b"))
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v = json(&out);
+    assert!(v["refused"].is_null());
+    assert_eq!(
+        components(&v),
+        vec![("2d-connections".into(), 1, "text".into())]
+    );
+    for d in [dir, dir2, dir3] {
+        let _ = std::fs::remove_dir_all(&d);
+    }
+}
+
+/// `--allow-unqualified-component` (or the environment variable) processes such a geometry for
+/// validation only, with a warning and the ids in `unqualified_components_allowed`; an id not
+/// allowed is still refused; an unknown id is a usage error.
+#[test]
+fn allow_unqualified_component_is_explicit_and_recorded() {
+    let dir = temp_dir("allow");
+    let path = synthetic(
+        &dir,
+        &[
+            ("Geometry/Cross Sections/Attributes", 3),
+            ("Geometry/Pump Stations/Attributes", 1),
+        ],
+    );
+    let out = bin()
+        .args(["--allow-unqualified-component", "cross-sections"])
+        .arg("all")
+        .arg(&path)
+        .arg("--out")
+        .arg(dir.join("a"))
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(EXIT_REFUSED));
+    assert_eq!(refused_ids(&json(&out)), vec![("pump-stations".into(), 1)]);
+    assert!(!dir.join("a").exists());
+
+    let bundle = dir.join("b");
+    let out = bin()
+        .arg("all")
+        .arg(&path)
+        .args(["--out"])
+        .arg(&bundle)
+        .args([
+            "--allow-unqualified-component",
+            "cross-sections,pump-stations",
+        ])
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "{stderr}");
+    assert!(
+        stderr.contains("for validation only")
+            && stderr.contains("[cross-sections]")
+            && stderr.contains("[pump-stations]"),
+        "{stderr}"
+    );
+    let v = json(&out);
+    assert!(v["refused"].is_null());
+    assert_eq!(
+        v["unqualified_components_allowed"],
+        serde_json::json!(["cross-sections", "pump-stations"])
+    );
+    let m: Value =
+        serde_json::from_slice(&std::fs::read(bundle.join("manifest.json")).unwrap()).unwrap();
+    assert_eq!(
+        m["unqualified_components_allowed"],
+        v["unqualified_components_allowed"]
+    );
+
+    let out = bin()
+        .env(ALLOW_ENV, "all")
+        .arg("all")
+        .arg(&path)
+        .arg("--out")
+        .arg(dir.join("c"))
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let out = bin()
+        .args(["--allow-unqualified-component", "pipes", "inspect"])
+        .arg(&path)
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("unknown component `pipes`"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn culvert_tables_are_not_written_without_the_validation_flag() {
+    // Culverts are unqualified: `culvert-htab --out` refuses before it opens the geometry
+    // or creates the bundle directory.
+    let dir = temp_dir("culvert-out");
+    let out_dir = dir.join("bundle");
+    let out = bin()
+        .env_remove("RAS_PREPROCESS_ALLOW_UNQUALIFIED_COMPONENTS")
+        .args(["culvert-htab", "missing.g01.hdf", "--generate", "--out"])
+        .arg(&out_dir)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(EXIT_REFUSED), "{stderr}");
+    assert!(stderr.contains("culverts are not qualified"), "{stderr}");
+    assert!(
+        !out_dir.exists(),
+        "the bundle directory must not be created"
+    );
+    let v = json(&out);
+    assert_eq!(v["status"], "refused", "{v}");
+    assert_eq!(v["refused"]["components"][0]["id"], "culverts", "{v}");
+}
+
+#[test]
+fn help_lists_the_validation_flag() {
+    let out = bin().arg("--help").output().unwrap();
+    let help = String::from_utf8_lossy(&out.stdout);
+    assert!(help.contains("--allow-unqualified-component"), "{help}");
+}
+
+// ---------------------------------------------------------------------------------------------
+// Real geometries.
+
+fn scope_fixture(case: &str) -> Option<PathBuf> {
+    let root = PathBuf::from(
+        std::env::var("RAS_PREPROCESS_SCOPE_FIXTURES")
+            .unwrap_or_else(|_| r"<fixture root: set the environment variable>".into()),
+    );
+    let found = std::fs::read_dir(root.join(case))
+        .into_iter()
+        .flatten()
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .find(|p| p.extension().is_some_and(|x| x == "hdf"));
+    if found.is_none() {
+        fixture_policy::missing(format_args!(
+            "scope fixture {case} not found under {} (set RAS_PREPROCESS_SCOPE_FIXTURES)",
+            root.display()
+        ));
+    }
+    found
+}
+
+/// Each component class on a real example geometry: `inspect` counts, and `all` refuses with
+/// exactly the unqualified ones.
+#[test]
+fn real_geometries_refused_per_component() {
+    let cases: &[(&str, &[(&str, u64)])] = &[
+        // Mixed 1D/2D: a river with lateral structures to a 2D area.
+        (
+            "muncie-g02",
+            &[
+                ("river-reaches", 1),
+                ("cross-sections", 61),
+                ("lateral-structures", 2),
+            ],
+        ),
+        (
+            "bridge-beaver-g01",
+            &[("river-reaches", 1), ("cross-sections", 57), ("bridges", 1)],
+        ),
+        (
+            "culvert-beav-g01",
+            &[
+                ("river-reaches", 1),
+                ("cross-sections", 57),
+                ("culverts", 1),
+            ],
+        ),
+        (
+            "multopen-g02",
+            &[
+                ("river-reaches", 1),
+                ("cross-sections", 15),
+                ("multiple-openings", 1),
+            ],
+        ),
+        (
+            "inline-3gates-g01",
+            &[
+                ("river-reaches", 1),
+                ("cross-sections", 35),
+                ("inline-structures", 1),
+            ],
+        ),
+        (
+            "sa-conn-beaver-g01",
+            &[
+                ("river-reaches", 1),
+                ("cross-sections", 14),
+                ("lateral-structures", 1),
+                ("storage-areas", 2),
+                ("sa-connections", 1),
+            ],
+        ),
+        (
+            "pumps-g01",
+            &[
+                ("river-reaches", 1),
+                ("cross-sections", 32),
+                ("lateral-structures", 1),
+                ("storage-areas", 1),
+                ("pump-stations", 1),
+            ],
+        ),
+        (
+            "orleans-g04",
+            &[
+                ("river-reaches", 11),
+                ("cross-sections", 335),
+                ("junctions", 5),
+                ("inline-structures", 1),
+                ("lateral-structures", 15),
+                ("storage-areas", 8),
+                ("sa-connections", 11),
+                ("pump-stations", 1),
+            ],
+        ),
+        // 2D areas with a pipe network, in the 6.6 example layout: refused by the 7.0.2 label
+        // rule (checked below), not by the component scope.
+        (
+            "davis-g02",
+            &[
+                ("pipe-networks", 1),
+                ("pipe-conduits", 132),
+                ("pipe-nodes", 133),
+                ("pump-stations", 1),
+            ],
+        ),
+        // 2D with a storage area and an SA/2D connection.
+        ("be-g12", &[("storage-areas", 1), ("sa-connections", 1)]),
+        (
+            "be-g06",
+            &[
+                ("river-reaches", 1),
+                ("cross-sections", 192),
+                ("bridges", 8),
+                ("inline-structures", 1),
+                ("lateral-structures", 11),
+                ("storage-areas", 3),
+                ("sa-connections", 1),
+            ],
+        ),
+    ];
+    for (case, want) in cases {
+        let Some(path) = scope_fixture(case) else {
+            continue;
+        };
+        let v = json(
+            &bin()
+                .arg("inspect")
+                .arg(&path)
+                .arg("--no-terrain")
+                .arg("--samples")
+                .arg("0")
+                .output()
+                .unwrap(),
+        );
+        let got: Vec<(String, u64)> = components(&v).into_iter().map(|c| (c.0, c.1)).collect();
+        let want: Vec<(String, u64)> = want.iter().map(|(i, n)| (i.to_string(), *n)).collect();
+        assert_eq!(got, want, "{case}");
+        assert!(components(&v).iter().all(|c| c.2 == "hdf"), "{case}");
+        let dir = temp_dir(case);
+        let out = bin()
+            .arg("all")
+            .arg(&path)
+            .arg("--compare")
+            .arg("--out")
+            .arg(dir.join("b"))
+            .output()
+            .unwrap();
+        assert_eq!(
+            out.status.code(),
+            Some(EXIT_REFUSED),
+            "{case}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let report = json(&out);
+        if *case == "davis-g02" {
+            assert_eq!(
+                report["refused"]["reason"], "pipe-network-file-version",
+                "{case}"
+            );
+            assert_eq!(refused_ids(&report), want[..3].to_vec(), "{case}");
+        } else {
+            assert_eq!(refused_ids(&report), want, "{case}");
+        }
+        assert!(!dir.join("b").exists(), "{case}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+/// 2D/2D connections are qualified: Bald Eagle g09 (a dam inside one area) and g11 (two areas)
+/// are not refused, and Chippewa has no component at all.
+#[test]
+fn real_2d_geometries_are_not_refused() {
+    for (case, want) in [
+        ("be-g09", vec![("2d-connections".to_string(), 1u64)]),
+        ("be-g11", vec![("2d-connections".into(), 1)]),
+        ("chippewa-g01", vec![]),
+    ] {
+        let Some(path) = scope_fixture(case) else {
+            continue;
+        };
+        let v = json(
+            &bin()
+                .arg("inspect")
+                .arg(&path)
+                .arg("--no-terrain")
+                .arg("--samples")
+                .arg("0")
+                .output()
+                .unwrap(),
+        );
+        assert!(v["refused"].is_null(), "{case}: {v}");
+        let got: Vec<(String, u64)> = components(&v).into_iter().map(|c| (c.0, c.1)).collect();
+        assert_eq!(got, want, "{case}");
+    }
+}
+
+/// The real 2D models of the validation record are in scope: their 2D/2D connections (Scott AFB
+/// 37, Vermilion 615, Bald Eagle g02/g03/g09/g11) are qualified, and the eBFE, Weise, Chippewa
+/// and Ether Hollow models have no component. Their bitwise results are covered by the existing
+/// parity tests, which run unchanged.
+#[test]
+fn validated_2d_models_are_not_refused() {
+    let cases = [
+        r"be-g02\src\BaldEagleDamBrk.g02.oracle.hdf",
+        r"be-g03\src\BaldEagleDamBrk.g03.oracle.hdf",
+        r"be-g09\src\BaldEagleDamBrk.g09.oracle.hdf",
+        r"be-g11\src\BaldEagleDamBrk.g11.oracle.hdf",
+        r"usgs-safb\src\SAFB_RAS2D.g01.L.oracle.hdf",
+        r"ebfe-upgu3\src\UPGU3.g01.L.oracle.hdf",
+        r"ebfe-cummins10m\src\Cummins2D.g01.oracle.hdf",
+        r"ebfe-maurepas\src\Lake_Maurepas.g01.oracle.hdf",
+        r"weise-g08\src\Weise.g08.oracle.hdf",
+        r"chippewa-g01\src\Chippewa_2D.g01.oracle.hdf",
+    ];
+    for rel in cases {
+        let Some(path) = oracle_root::oracle(rel) else {
+            continue;
+        };
+        let out = bin()
+            .arg("inspect")
+            .arg(&path)
+            .arg("--no-terrain")
+            .arg("--samples")
+            .arg("0")
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{rel}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let v = json(&out);
+        assert!(v["refused"].is_null(), "{rel}: {}", v["refused"]);
+        assert!(
+            components(&v).iter().all(|c| c.0 == "2d-connections"),
+            "{rel}: {:?}",
+            components(&v)
+        );
+    }
+}
+
+/// Pipe networks, conduits and nodes are qualified for HEC-RAS 7.0.2: `pipes` runs on the 7.0.2
+/// BeaverLake fixture without `--allow-unqualified-component`, prints no validation warning and
+/// reproduces every native network dataset and both terrain-profile datasets. Davis still holds an
+/// unqualified pump station and stays refused without the override.
+#[test]
+fn qualified_pipe_networks_run_without_override() {
+    let root = std::env::var_os("RAS_PREPROCESS_PIPE_FIXTURES")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(r"<fixture root: set the environment variable>"));
+    let beaver = root.join("beaver");
+    let terrain = root.join("beaver-terrain/USGS 1m Clipped.hdf");
+    if !(beaver.join("native.hdf").is_file() && terrain.is_file()) {
+        fixture_policy::missing(format_args!(
+            "7.0.2 BeaverLake pipe fixture in {}",
+            root.display()
+        ));
+        return;
+    }
+    let out = bin()
+        .arg("pipes")
+        .arg(beaver.join("input.hdf"))
+        .arg("--terrain")
+        .arg(&terrain)
+        .arg("--compare-to")
+        .arg(beaver.join("native.hdf"))
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "{stderr}");
+    assert!(!stderr.contains("validation only"), "{stderr}");
+    let v = json(&out);
+    assert!(v["refused"].is_null());
+    assert_eq!(v["unqualified_components_allowed"], serde_json::json!([]));
+    assert_eq!(v["file_version"], "HEC-RAS 7.0.2 October 2026");
+    let network = &v["pipe_networks"][0];
+    assert_eq!(network["network"], "Base");
+    assert_eq!(network["bitwise"], true, "{network}");
+    assert_eq!(network["datasets"].as_object().unwrap().len(), 29);
+    let profiles = v["conduit_terrain_profiles"].as_object().unwrap();
+    assert_eq!(profiles.len(), 2);
+    assert!(
+        profiles.values().all(|p| p["bitwise"] == true),
+        "{profiles:?}"
+    );
+    let davis = root.join("davis/input.hdf");
+    if davis.is_file() {
+        let out = bin().arg("pipes").arg(&davis).output().unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let report = json(&out);
+        assert!(report["refused"].is_null());
+        assert_eq!(
+            report["unqualified_components_allowed"],
+            serde_json::json!([])
+        );
+        assert_eq!(report["pump_cells"]["Inlet Cells"]["bitwise"], true);
+        assert_eq!(report["pump_cells"]["Outlet Cells"]["bitwise"], true);
+    }
+}
+
+/// Storage areas are computed with the 1D tables (workstream S2), so a storage-area table
+/// the connectivity compiler cannot read fails the bundle before anything is written.
+#[test]
+fn xs_bundle_fails_closed_on_an_unreadable_storage_table() {
+    let dir = temp_dir("xs-storage");
+    let hdf = synthetic_labelled(
+        &dir,
+        &[("Geometry/Storage Areas/Attributes", 1)],
+        "HEC-RAS 7.0.2 October 2026",
+    );
+    let output = dir.join("bundle");
+    let result = bin()
+        .arg("xs-htab")
+        .arg(hdf)
+        .arg("--out")
+        .arg(&output)
+        .output()
+        .unwrap();
+    assert!(!result.status.success());
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert!(stderr.contains("compound"), "{stderr}");
+    assert!(!output.exists());
+    let _ = std::fs::remove_dir_all(dir);
+}

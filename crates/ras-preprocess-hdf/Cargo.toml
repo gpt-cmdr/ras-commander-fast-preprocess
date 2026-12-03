@@ -1,0 +1,23 @@
+[package]
+name = "ras-commander-fast-preprocess-hdf"
+description = "Pure-Rust reader for HEC-RAS 2D geometry HDF preprocessor tables"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+# `rayon`: chunk-parallel decompression of large geometry datasets (workstream H).
+hdf5-reader = { workspace = true, features = ["rayon"] }
+rayon.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

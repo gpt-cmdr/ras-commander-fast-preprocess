@@ -1,0 +1,20 @@
+[package]
+name = "ras-commander-fast-preprocess-pipes"
+description = "HEC-RAS 7.0.2 pipe-network geometry preprocessing"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+hdf5-reader.workspace = true
+ras-commander-fast-preprocess-hdf.workspace = true
+serde_json.workspace = true
+ras-commander-fast-preprocess-stage4 = { path = "../ras-preprocess-stage4", version = "0.1.0" }

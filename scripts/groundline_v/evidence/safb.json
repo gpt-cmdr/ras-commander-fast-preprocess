@@ -1,0 +1,80 @@
+{
+ "case": "safb",
+ "binary": "a local work folder",
+ "binary_sha256": "670c7b6abe35e5722836095b66e61a531bdf50791b6b6d0571d1867830ca2725",
+ "natives": {
+  "7.0.2": {
+   "source": "a local work folder",
+   "staged": "a local work folder",
+   "sha256": "269ac87f781a14261884339ca581b39f0ebc0c03b3aa60596af5e362ff23722a"
+  }
+ },
+ "runs": {
+  "input 7.0.2, target 7.0.2": {
+   "args": [
+    "--target-ras-version",
+    "7.0.2",
+    "all",
+    "a local work folder",
+    "--compare",
+    "--report",
+    "a local work folder",
+    "--threads",
+    "8",
+    "--sort",
+    "introsort",
+    "--mode",
+    "native",
+    "--out",
+    "a local work folder"
+   ],
+   "rc": 0,
+   "wall_s": 3.17,
+   "stderr_tail": "ras-preprocess: wrote a local work folder",
+   "report_target_ras_version": "7.0.2",
+   "report_ground_line_system_rule": "all-features",
+   "manifest_target_ras_version": "7.0.2",
+   "bundle_sha": "20497b41ba9e751f8fcd7b420245662bfcddca2fe654c0dc7343bcf7438d7d20",
+   "vs_native": {
+    "7.0.2": {
+     "datasets": 12,
+     "bitwise": 12,
+     "differs": {}
+    }
+   }
+  },
+  "input 7.0.2, target 7.0.1": {
+   "args": [
+    "--target-ras-version",
+    "7.0.1",
+    "all",
+    "a local work folder",
+    "--compare",
+    "--report",
+    "a local work folder",
+    "--threads",
+    "8",
+    "--sort",
+    "introsort",
+    "--mode",
+    "native",
+    "--out",
+    "a local work folder"
+   ],
+   "rc": 0,
+   "wall_s": 2.47,
+   "stderr_tail": "ras-preprocess: wrote a local work folder",
+   "report_target_ras_version": "7.0.1",
+   "report_ground_line_system_rule": "stop-after-first-multi-member-system",
+   "manifest_target_ras_version": "7.0.1",
+   "bundle_sha": "20497b41ba9e751f8fcd7b420245662bfcddca2fe654c0dc7343bcf7438d7d20",
+   "vs_native": {
+    "7.0.2": {
+     "datasets": 12,
+     "bitwise": 12,
+     "differs": {}
+    }
+   }
+  }
+ }
+}

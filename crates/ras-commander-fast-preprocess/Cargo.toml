@@ -1,0 +1,23 @@
+[package]
+name = "ras-commander-fast-preprocess"
+description = "Experimental HEC-RAS geometry preprocessor in Rust: 2D property tables, 1D-only 7.0.2 river and storage tables and 7.0.2 pipe networks, refusing unqualified components (not for regulatory use)"
+readme = "../../README.md"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+ras-commander-fast-preprocess-core = { path = "../ras-preprocess-core", version = "0.1.0" }
+ras-commander-fast-preprocess-hdf = { path = "../ras-preprocess-hdf", version = "0.1.0" }
+ras-commander-fast-preprocess-terrain = { path = "../ras-preprocess-terrain", version = "0.1.0" }
+ras-commander-fast-preprocess-stage4 = { path = "../ras-preprocess-stage4", version = "0.1.0" }
+ras-commander-fast-preprocess-xs = { path = "../ras-preprocess-xs", version = "0.1.0" }
+ras-commander-fast-preprocess-pipes = { path = "../ras-preprocess-pipes", version = "0.1.0" }
+ras-commander-fast-preprocess-structures = { path = "../ras-preprocess-structures", version = "0.1.0" }

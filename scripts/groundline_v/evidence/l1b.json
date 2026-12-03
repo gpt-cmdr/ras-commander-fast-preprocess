@@ -1,0 +1,667 @@
+{
+ "case": "l1b",
+ "binary": "a local work folder",
+ "binary_sha256": "670c7b6abe35e5722836095b66e61a531bdf50791b6b6d0571d1867830ca2725",
+ "natives": {
+  "7.0.2": {
+   "source": "a local work folder",
+   "staged": "a local work folder",
+   "sha256": "bf32b643a821f9547e60d5878c9ad9000aa1dd5d69d1a1a77baa61eee1cd57ce"
+  },
+  "7.0.1": {
+   "source": "a local work folder",
+   "staged": "a local work folder",
+   "sha256": "ef2a1c9be45538e7447f46a449e928f066948009e4a0539b3856ecf66824e50e"
+  }
+ },
+ "runs": {
+  "input 7.0.2, target 7.0.2": {
+   "args": [
+    "--target-ras-version",
+    "7.0.2",
+    "all",
+    "a local work folder",
+    "--compare",
+    "--report",
+    "a local work folder",
+    "--threads",
+    "8",
+    "--sort",
+    "introsort",
+    "--mode",
+    "native",
+    "--out",
+    "a local work folder"
+   ],
+   "rc": 0,
+   "wall_s": 0.19,
+   "stderr_tail": "ras-preprocess: wrote a local work folder",
+   "report_target_ras_version": "7.0.2",
+   "report_ground_line_system_rule": "all-features",
+   "manifest_target_ras_version": "7.0.2",
+   "bundle_sha": "57e522acd80682e1634223a1a879f3d9c6d6515712e8f2066fbb9834ad59efe5",
+   "vs_native": {
+    "7.0.2": {
+     "datasets": 12,
+     "bitwise": 12,
+     "differs": {}
+    },
+    "7.0.1": {
+     "datasets": 12,
+     "bitwise": 3,
+     "differs": {
+      "2D Interior Area/Faces Profile Info": {
+       "stage": 1,
+       "status": "differs",
+       "mismatched_rows": 1612,
+       "mismatched_elements": 1621,
+       "max_ulp": null,
+       "first_mismatched_rows": [
+        9550,
+        9551,
+        9552,
+        9553,
+        9554,
+        9555,
+        9556,
+        9557,
+        9558,
+        9559
+       ]
+      },
+      "2D Interior Area/Faces Profile Values": {
+       "stage": 1,
+       "status": "shape_mismatch",
+       "mismatched_rows": null,
+       "mismatched_elements": null,
+       "max_ulp": null,
+       "first_mismatched_rows": null
+      },
+      "2D Interior Area/Faces Area Elevation Info": {
+       "stage": 3,
+       "status": "differs",
+       "mismatched_rows": 1614,
+       "mismatched_elements": 1626,
+       "max_ulp": null,
+       "first_mismatched_rows": [
+        9550,
+        9551,
+        9552,
+        9553,
+        9554,
+        9555,
+        9556,
+        9557,
+        9558,
+        9559
+       ]
+      },
+      "2D Interior Area/Faces Area Elevation Values": {
+       "stage": 3,
+       "status": "shape_mismatch",
+       "mismatched_rows": null,
+       "mismatched_elements": null,
+       "max_ulp": null,
+       "first_mismatched_rows": null
+      },
+      "2D Interior Area/Faces Minimum Elevation": {
+       "stage": 3,
+       "status": "differs",
+       "mismatched_rows": 12,
+       "mismatched_elements": 12,
+       "max_ulp": 122664,
+       "first_mismatched_rows": [
+        9550,
+        9740,
+        9744,
+        9745,
+        9746,
+        9915,
+        9937,
+        9940,
+        9941,
+        10072
+       ]
+      },
+      "2D Interior Area/Faces Low Elevation Centroid": {
+       "stage": 3,
+       "status": "differs",
+       "mismatched_rows": 14,
+       "mismatched_elements": 14,
+       "max_ulp": 29108921,
+       "first_mismatched_rows": [
+        9550,
+        9740,
+        9744,
+        9745,
+        9746,
+        9915,
+        9916,
+        9919,
+        9937,
+        9940
+       ]
+      },
+      "2D Interior Area/Cells Volume Elevation Values": {
+       "stage": 4,
+       "status": "differs",
+       "mismatched_rows": 1,
+       "mismatched_elements": 1,
+       "max_ulp": 591,
+       "first_mismatched_rows": [
+        32311
+       ]
+      },
+      "2D Interior Area/Cells Minimum Elevation": {
+       "stage": 4,
+       "status": "differs",
+       "mismatched_rows": 1,
+       "mismatched_elements": 1,
+       "max_ulp": 591,
+       "first_mismatched_rows": [
+        4495
+       ]
+      },
+      "2D Interior Area/FacePoints Elevation": {
+       "stage": 4,
+       "status": "differs",
+       "mismatched_rows": 2,
+       "mismatched_elements": 2,
+       "max_ulp": 124705,
+       "first_mismatched_rows": [
+        4967,
+        4968
+       ]
+      }
+     }
+    }
+   }
+  },
+  "input 7.0.2, target 7.0.1": {
+   "args": [
+    "--target-ras-version",
+    "7.0.1",
+    "all",
+    "a local work folder",
+    "--compare",
+    "--report",
+    "a local work folder",
+    "--threads",
+    "8",
+    "--sort",
+    "introsort",
+    "--mode",
+    "native",
+    "--out",
+    "a local work folder"
+   ],
+   "rc": 0,
+   "wall_s": 0.18,
+   "stderr_tail": "ras-preprocess: wrote a local work folder",
+   "report_target_ras_version": "7.0.1",
+   "report_ground_line_system_rule": "stop-after-first-multi-member-system",
+   "manifest_target_ras_version": "7.0.1",
+   "bundle_sha": "73e0e60bc88f4025f617ed9fd55f7a6d86b00161bf8f591e4ba58df2c1105864",
+   "vs_native": {
+    "7.0.2": {
+     "datasets": 12,
+     "bitwise": 3,
+     "differs": {
+      "2D Interior Area/Faces Profile Info": {
+       "stage": 1,
+       "status": "differs",
+       "mismatched_rows": 1612,
+       "mismatched_elements": 1621,
+       "max_ulp": null,
+       "first_mismatched_rows": [
+        9550,
+        9551,
+        9552,
+        9553,
+        9554,
+        9555,
+        9556,
+        9557,
+        9558,
+        9559
+       ]
+      },
+      "2D Interior Area/Faces Profile Values": {
+       "stage": 1,
+       "status": "shape_mismatch",
+       "mismatched_rows": null,
+       "mismatched_elements": null,
+       "max_ulp": null,
+       "first_mismatched_rows": null
+      },
+      "2D Interior Area/Faces Area Elevation Info": {
+       "stage": 3,
+       "status": "differs",
+       "mismatched_rows": 1614,
+       "mismatched_elements": 1626,
+       "max_ulp": null,
+       "first_mismatched_rows": [
+        9550,
+        9551,
+        9552,
+        9553,
+        9554,
+        9555,
+        9556,
+        9557,
+        9558,
+        9559
+       ]
+      },
+      "2D Interior Area/Faces Area Elevation Values": {
+       "stage": 3,
+       "status": "shape_mismatch",
+       "mismatched_rows": null,
+       "mismatched_elements": null,
+       "max_ulp": null,
+       "first_mismatched_rows": null
+      },
+      "2D Interior Area/Faces Minimum Elevation": {
+       "stage": 3,
+       "status": "differs",
+       "mismatched_rows": 12,
+       "mismatched_elements": 12,
+       "max_ulp": 122664,
+       "first_mismatched_rows": [
+        9550,
+        9740,
+        9744,
+        9745,
+        9746,
+        9915,
+        9937,
+        9940,
+        9941,
+        10072
+       ]
+      },
+      "2D Interior Area/Faces Low Elevation Centroid": {
+       "stage": 3,
+       "status": "differs",
+       "mismatched_rows": 14,
+       "mismatched_elements": 14,
+       "max_ulp": 29108921,
+       "first_mismatched_rows": [
+        9550,
+        9740,
+        9744,
+        9745,
+        9746,
+        9915,
+        9916,
+        9919,
+        9937,
+        9940
+       ]
+      },
+      "2D Interior Area/Cells Volume Elevation Values": {
+       "stage": 4,
+       "status": "differs",
+       "mismatched_rows": 1,
+       "mismatched_elements": 1,
+       "max_ulp": 591,
+       "first_mismatched_rows": [
+        32311
+       ]
+      },
+      "2D Interior Area/Cells Minimum Elevation": {
+       "stage": 4,
+       "status": "differs",
+       "mismatched_rows": 1,
+       "mismatched_elements": 1,
+       "max_ulp": 591,
+       "first_mismatched_rows": [
+        4495
+       ]
+      },
+      "2D Interior Area/FacePoints Elevation": {
+       "stage": 4,
+       "status": "differs",
+       "mismatched_rows": 2,
+       "mismatched_elements": 2,
+       "max_ulp": 124705,
+       "first_mismatched_rows": [
+        4967,
+        4968
+       ]
+      }
+     }
+    },
+    "7.0.1": {
+     "datasets": 12,
+     "bitwise": 12,
+     "differs": {}
+    }
+   }
+  },
+  "input 7.0.1, target 7.0.2": {
+   "args": [
+    "--target-ras-version",
+    "7.0.2",
+    "all",
+    "a local work folder",
+    "--compare",
+    "--report",
+    "a local work folder",
+    "--threads",
+    "8",
+    "--sort",
+    "introsort",
+    "--mode",
+    "native",
+    "--out",
+    "a local work folder"
+   ],
+   "rc": 0,
+   "wall_s": 0.18,
+   "stderr_tail": "ras-preprocess: wrote a local work folder",
+   "report_target_ras_version": "7.0.2",
+   "report_ground_line_system_rule": "all-features",
+   "manifest_target_ras_version": "7.0.2",
+   "bundle_sha": "57e522acd80682e1634223a1a879f3d9c6d6515712e8f2066fbb9834ad59efe5",
+   "vs_native": {
+    "7.0.2": {
+     "datasets": 12,
+     "bitwise": 12,
+     "differs": {}
+    },
+    "7.0.1": {
+     "datasets": 12,
+     "bitwise": 3,
+     "differs": {
+      "2D Interior Area/Faces Profile Info": {
+       "stage": 1,
+       "status": "differs",
+       "mismatched_rows": 1612,
+       "mismatched_elements": 1621,
+       "max_ulp": null,
+       "first_mismatched_rows": [
+        9550,
+        9551,
+        9552,
+        9553,
+        9554,
+        9555,
+        9556,
+        9557,
+        9558,
+        9559
+       ]
+      },
+      "2D Interior Area/Faces Profile Values": {
+       "stage": 1,
+       "status": "shape_mismatch",
+       "mismatched_rows": null,
+       "mismatched_elements": null,
+       "max_ulp": null,
+       "first_mismatched_rows": null
+      },
+      "2D Interior Area/Faces Area Elevation Info": {
+       "stage": 3,
+       "status": "differs",
+       "mismatched_rows": 1614,
+       "mismatched_elements": 1626,
+       "max_ulp": null,
+       "first_mismatched_rows": [
+        9550,
+        9551,
+        9552,
+        9553,
+        9554,
+        9555,
+        9556,
+        9557,
+        9558,
+        9559
+       ]
+      },
+      "2D Interior Area/Faces Area Elevation Values": {
+       "stage": 3,
+       "status": "shape_mismatch",
+       "mismatched_rows": null,
+       "mismatched_elements": null,
+       "max_ulp": null,
+       "first_mismatched_rows": null
+      },
+      "2D Interior Area/Faces Minimum Elevation": {
+       "stage": 3,
+       "status": "differs",
+       "mismatched_rows": 12,
+       "mismatched_elements": 12,
+       "max_ulp": 122664,
+       "first_mismatched_rows": [
+        9550,
+        9740,
+        9744,
+        9745,
+        9746,
+        9915,
+        9937,
+        9940,
+        9941,
+        10072
+       ]
+      },
+      "2D Interior Area/Faces Low Elevation Centroid": {
+       "stage": 3,
+       "status": "differs",
+       "mismatched_rows": 14,
+       "mismatched_elements": 14,
+       "max_ulp": 29108921,
+       "first_mismatched_rows": [
+        9550,
+        9740,
+        9744,
+        9745,
+        9746,
+        9915,
+        9916,
+        9919,
+        9937,
+        9940
+       ]
+      },
+      "2D Interior Area/Cells Volume Elevation Values": {
+       "stage": 4,
+       "status": "differs",
+       "mismatched_rows": 1,
+       "mismatched_elements": 1,
+       "max_ulp": 591,
+       "first_mismatched_rows": [
+        32311
+       ]
+      },
+      "2D Interior Area/Cells Minimum Elevation": {
+       "stage": 4,
+       "status": "differs",
+       "mismatched_rows": 1,
+       "mismatched_elements": 1,
+       "max_ulp": 591,
+       "first_mismatched_rows": [
+        4495
+       ]
+      },
+      "2D Interior Area/FacePoints Elevation": {
+       "stage": 4,
+       "status": "differs",
+       "mismatched_rows": 2,
+       "mismatched_elements": 2,
+       "max_ulp": 124705,
+       "first_mismatched_rows": [
+        4967,
+        4968
+       ]
+      }
+     }
+    }
+   }
+  },
+  "input 7.0.1, target 7.0.1": {
+   "args": [
+    "--target-ras-version",
+    "7.0.1",
+    "all",
+    "a local work folder",
+    "--compare",
+    "--report",
+    "a local work folder",
+    "--threads",
+    "8",
+    "--sort",
+    "introsort",
+    "--mode",
+    "native",
+    "--out",
+    "a local work folder"
+   ],
+   "rc": 0,
+   "wall_s": 0.16,
+   "stderr_tail": "ras-preprocess: wrote a local work folder",
+   "report_target_ras_version": "7.0.1",
+   "report_ground_line_system_rule": "stop-after-first-multi-member-system",
+   "manifest_target_ras_version": "7.0.1",
+   "bundle_sha": "73e0e60bc88f4025f617ed9fd55f7a6d86b00161bf8f591e4ba58df2c1105864",
+   "vs_native": {
+    "7.0.2": {
+     "datasets": 12,
+     "bitwise": 3,
+     "differs": {
+      "2D Interior Area/Faces Profile Info": {
+       "stage": 1,
+       "status": "differs",
+       "mismatched_rows": 1612,
+       "mismatched_elements": 1621,
+       "max_ulp": null,
+       "first_mismatched_rows": [
+        9550,
+        9551,
+        9552,
+        9553,
+        9554,
+        9555,
+        9556,
+        9557,
+        9558,
+        9559
+       ]
+      },
+      "2D Interior Area/Faces Profile Values": {
+       "stage": 1,
+       "status": "shape_mismatch",
+       "mismatched_rows": null,
+       "mismatched_elements": null,
+       "max_ulp": null,
+       "first_mismatched_rows": null
+      },
+      "2D Interior Area/Faces Area Elevation Info": {
+       "stage": 3,
+       "status": "differs",
+       "mismatched_rows": 1614,
+       "mismatched_elements": 1626,
+       "max_ulp": null,
+       "first_mismatched_rows": [
+        9550,
+        9551,
+        9552,
+        9553,
+        9554,
+        9555,
+        9556,
+        9557,
+        9558,
+        9559
+       ]
+      },
+      "2D Interior Area/Faces Area Elevation Values": {
+       "stage": 3,
+       "status": "shape_mismatch",
+       "mismatched_rows": null,
+       "mismatched_elements": null,
+       "max_ulp": null,
+       "first_mismatched_rows": null
+      },
+      "2D Interior Area/Faces Minimum Elevation": {
+       "stage": 3,
+       "status": "differs",
+       "mismatched_rows": 12,
+       "mismatched_elements": 12,
+       "max_ulp": 122664,
+       "first_mismatched_rows": [
+        9550,
+        9740,
+        9744,
+        9745,
+        9746,
+        9915,
+        9937,
+        9940,
+        9941,
+        10072
+       ]
+      },
+      "2D Interior Area/Faces Low Elevation Centroid": {
+       "stage": 3,
+       "status": "differs",
+       "mismatched_rows": 14,
+       "mismatched_elements": 14,
+       "max_ulp": 29108921,
+       "first_mismatched_rows": [
+        9550,
+        9740,
+        9744,
+        9745,
+        9746,
+        9915,
+        9916,
+        9919,
+        9937,
+        9940
+       ]
+      },
+      "2D Interior Area/Cells Volume Elevation Values": {
+       "stage": 4,
+       "status": "differs",
+       "mismatched_rows": 1,
+       "mismatched_elements": 1,
+       "max_ulp": 591,
+       "first_mismatched_rows": [
+        32311
+       ]
+      },
+      "2D Interior Area/Cells Minimum Elevation": {
+       "stage": 4,
+       "status": "differs",
+       "mismatched_rows": 1,
+       "mismatched_elements": 1,
+       "max_ulp": 591,
+       "first_mismatched_rows": [
+        4495
+       ]
+      },
+      "2D Interior Area/FacePoints Elevation": {
+       "stage": 4,
+       "status": "differs",
+       "mismatched_rows": 2,
+       "mismatched_elements": 2,
+       "max_ulp": 124705,
+       "first_mismatched_rows": [
+        4967,
+        4968
+       ]
+      }
+     }
+    },
+    "7.0.1": {
+     "datasets": 12,
+     "bitwise": 12,
+     "differs": {}
+    }
+   }
+  }
+ }
+}

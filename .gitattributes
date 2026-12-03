@@ -1,0 +1,3 @@
+# Binary report artifacts: never convert line endings.
+*.pdf binary
+*.png binary

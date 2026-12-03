@@ -1,0 +1,4 @@
+{"base": "muncie", "geom": "Muncie.g02", "terrain": "Terrain/Terrain.hdf", "mods": [
+ {"kind": "polygon", "name": "Pad1", "elevation": 950.123, "mode": "set_value",
+  "polygon_coords": [[408013.7, 1802871.3], [408171.2, 1802973.9], [408068.6, 1803131.4], [407911.1, 1803028.8]]}
+]}

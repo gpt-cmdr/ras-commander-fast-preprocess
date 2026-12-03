@@ -1,0 +1,88 @@
+{
+ "case": "safb",
+ "native": "a local work folder",
+ "native_sha256": "269ac87f781a14261884339ca581b39f0ebc0c03b3aa60596af5e362ff23722a",
+ "binary": "a local work folder",
+ "binary_sha256": "f68763edfb3c5cdac9750b6e43eda3a59819c3979bd736ba15cbcf4f00a1e17a",
+ "runs": {
+  "native": {
+   "args": [
+    "all",
+    "a local work folder",
+    "--compare",
+    "--report",
+    "a local work folder",
+    "--threads",
+    "8",
+    "--sort",
+    "introsort",
+    "--mode",
+    "native",
+    "--out",
+    "a local work folder"
+   ],
+   "rc": 0,
+   "wall_s": 6.09,
+   "stderr_corrections": [],
+   "report_corrections": [],
+   "manifest_corrections": [],
+   "corrected_faces": [
+    0
+   ],
+   "stage1_max_station_abs_diff": [
+    0.0
+   ],
+   "stage1_max_elevation_abs_diff": [
+    0.0
+   ],
+   "bundle_sha": "20497b41ba9e751f8fcd7b420245662bfcddca2fe654c0dc7343bcf7438d7d20",
+   "vs_native": {
+    "datasets": 12,
+    "bitwise": 12,
+    "differs": {}
+   }
+  },
+  "corrected": {
+   "args": [
+    "all",
+    "a local work folder",
+    "--compare",
+    "--report",
+    "a local work folder",
+    "--threads",
+    "8",
+    "--sort",
+    "introsort",
+    "--mode",
+    "native",
+    "--out",
+    "a local work folder",
+    "--correct-rotated-ellipse-crossings"
+   ],
+   "rc": 0,
+   "wall_s": 5.09,
+   "stderr_corrections": [
+    "ras-preprocess: correction hecras-rotated-ellipse-face-crossings (rotated-ellipse face crossings) requested; it changed no face, output equals native HEC-RAS"
+   ],
+   "report_corrections": [],
+   "manifest_corrections": [],
+   "corrected_faces": [
+    0
+   ],
+   "stage1_max_station_abs_diff": [
+    0.0
+   ],
+   "stage1_max_elevation_abs_diff": [
+    0.0
+   ],
+   "bundle_sha": "20497b41ba9e751f8fcd7b420245662bfcddca2fe654c0dc7343bcf7438d7d20",
+   "vs_native": {
+    "datasets": 12,
+    "bitwise": 12,
+    "differs": {}
+   }
+  }
+ },
+ "workstream_v_bundle_sha": "20497b41ba9e751f8fcd7b420245662bfcddca2fe654c0dc7343bcf7438d7d20",
+ "unchanged_since_v": true
+}

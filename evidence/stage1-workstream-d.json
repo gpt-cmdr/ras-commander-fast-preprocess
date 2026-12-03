@@ -1,0 +1,290 @@
+{
+  "workstream": "D",
+  "date": "2026-11-23",
+  "stage": "Stage 1 face profiles (1/4)",
+  "hecras": "7.0.1",
+  "parity": {
+    "bald_eagle_701": {
+      "area": "BaldEagleCr",
+      "producer": "plan compute",
+      "sort": "introsort",
+      "faces": 37594,
+      "bitwise_faces_all": 37594,
+      "bitwise_rate_all": 1.0,
+      "stitch_tin_faces": 3,
+      "bitwise_faces_excluding_tin": 37591,
+      "max_station_abs_diff": 0.0,
+      "max_elevation_abs_diff": 0.0,
+      "facepoints_elevation_bitwise": "19529/19529",
+      "other_sort": {
+        "sort": "legacy-quicksort",
+        "bitwise_rate_all": 1.0,
+        "value_mismatch_faces": 0,
+        "max_elevation_abs_diff": 0.0
+      },
+      "terrio_decode_output_hash_equal": true,
+      "stage3_chain_bitwise_tables": "37594/37594",
+      "stage3_chain_units": "US (1.486)",
+      "output_hash": "4265679754b29fda"
+    },
+    "cummins_ebfe_701": {
+      "area": "Cummins2D",
+      "producer": "RasMapper recompute (pythonnet)",
+      "sort": "legacy-quicksort",
+      "faces": 429628,
+      "bitwise_faces_all": 429628,
+      "bitwise_rate_all": 1.0,
+      "stitch_tin_faces": 0,
+      "bitwise_faces_excluding_tin": 429628,
+      "max_station_abs_diff": 0.0,
+      "max_elevation_abs_diff": 0.0,
+      "facepoints_elevation_bitwise": "237819/237819",
+      "other_sort": {
+        "sort": "introsort",
+        "bitwise_rate_all": 0.9975094733117953,
+        "value_mismatch_faces": 1067,
+        "max_elevation_abs_diff": 0.001861572265625
+      },
+      "terrio_decode_output_hash_equal": true,
+      "stage3_chain_bitwise_tables": "429628/429628",
+      "stage3_chain_units": "US (1.486)",
+      "output_hash": "1ba482310908a24c"
+    },
+    "ether_hollow_701": {
+      "area": "DebrisFlowArea",
+      "producer": "RasMapper recompute (archive equal)",
+      "sort": "legacy-quicksort",
+      "faces": 20797,
+      "bitwise_faces_all": 20797,
+      "bitwise_rate_all": 1.0,
+      "stitch_tin_faces": 0,
+      "bitwise_faces_excluding_tin": 20797,
+      "max_station_abs_diff": 0.0,
+      "max_elevation_abs_diff": 0.0,
+      "facepoints_elevation_bitwise": "10597/10597",
+      "other_sort": {
+        "sort": "introsort",
+        "bitwise_rate_all": 1.0,
+        "value_mismatch_faces": 0,
+        "max_elevation_abs_diff": 0.0
+      },
+      "terrio_decode_output_hash_equal": true,
+      "stage3_chain_bitwise_tables": "20797/20797",
+      "stage3_chain_units": "US (1.486)",
+      "output_hash": "cd4aaf45dbde7f81"
+    },
+    "weise_701_archive": {
+      "area": "2DArea",
+      "producer": "plan compute",
+      "sort": "introsort",
+      "faces": 5599,
+      "bitwise_faces_all": 5599,
+      "bitwise_rate_all": 1.0,
+      "stitch_tin_faces": 0,
+      "bitwise_faces_excluding_tin": 5599,
+      "max_station_abs_diff": 0.0,
+      "max_elevation_abs_diff": 0.0,
+      "facepoints_elevation_bitwise": "2898/2898",
+      "other_sort": {
+        "sort": "legacy-quicksort",
+        "bitwise_rate_all": 0.9942846936953027,
+        "value_mismatch_faces": 32,
+        "max_elevation_abs_diff": 4.887580871582031e-06
+      },
+      "terrio_decode_output_hash_equal": true,
+      "stage3_chain_bitwise_tables": "5599/5599",
+      "stage3_chain_units": "SI (1.0)",
+      "output_hash": "699bb011883c244c"
+    },
+    "weise_701_mapper": {
+      "area": "2DArea",
+      "producer": "RasMapper recompute (pythonnet)",
+      "sort": "legacy-quicksort",
+      "faces": 5599,
+      "bitwise_faces_all": 5599,
+      "bitwise_rate_all": 1.0,
+      "stitch_tin_faces": 0,
+      "bitwise_faces_excluding_tin": 5599,
+      "max_station_abs_diff": 0.0,
+      "max_elevation_abs_diff": 0.0,
+      "facepoints_elevation_bitwise": "2898/2898",
+      "other_sort": {
+        "sort": "introsort",
+        "bitwise_rate_all": 0.9942846936953027,
+        "value_mismatch_faces": 32,
+        "max_elevation_abs_diff": 4.887580871582031e-06
+      },
+      "terrio_decode_output_hash_equal": true,
+      "stage3_chain_bitwise_tables": "5599/5599",
+      "stage3_chain_units": "US (1.486)",
+      "output_hash": "d245acdd311ff0b6"
+    },
+    "weise_701_plancompute": {
+      "area": "2DArea",
+      "producer": "plan compute replay",
+      "sort": "introsort",
+      "faces": 5599,
+      "bitwise_faces_all": 5599,
+      "bitwise_rate_all": 1.0,
+      "stitch_tin_faces": 0,
+      "bitwise_faces_excluding_tin": 5599,
+      "max_station_abs_diff": 0.0,
+      "max_elevation_abs_diff": 0.0,
+      "facepoints_elevation_bitwise": "2898/2898",
+      "other_sort": {
+        "sort": "legacy-quicksort",
+        "bitwise_rate_all": 0.9942846936953027,
+        "value_mismatch_faces": 32,
+        "max_elevation_abs_diff": 4.887580871582031e-06
+      },
+      "terrio_decode_output_hash_equal": true,
+      "stage3_chain_bitwise_tables": "5599/5599",
+      "stage3_chain_units": "SI (1.0)",
+      "output_hash": "699bb011883c244c"
+    }
+  },
+  "additional_fixtures": {
+    "weise_fresh_all_runs": "mapper-1..3: legacy sort 5599/5599, introsort 5567/5599 (32 endpoint faces, max 4.888e-6); plancompute-1..2: introsort 5599/5599, legacy 5567/5599. Output hashes: introsort 699bb011883c244c, legacy d245acdd311ff0b6.",
+    "bald_eagle_stage2_variants_run1": "be701-base, clc, mfn, both (a local work folder, RasMapper recompute): 37594/37594 bitwise with either sort; 3 stitch-TIN faces each."
+  },
+  "benchmark": {
+    "method": "ras-preprocess stage1 --repeat 2; 3 processes per (fixture, threads); loop = run_area_stage1 wall time (polylines, binning, tile decode, sampling, stitch TIN, finish); open = Terrain::open (all pyramid levels Mask/Perimeter). Host shared with other agents (CPU not controlled).",
+    "native_stage1_seconds": {
+      "cummins": {
+        "one_worker_median": 11.26,
+        "four_workers_single_run": 7.69
+      },
+      "bald_eagle": {
+        "one_worker_median": 5.65,
+        "four_workers_single_run": 2.85
+      }
+    },
+    "fixtures": {
+      "cummins": {
+        "1": {
+          "loop_first_median": 5.4306829,
+          "loop_first_all": [
+            5.4306829,
+            6.0301511,
+            3.2994606
+          ],
+          "loop_second_median": 5.4616272,
+          "terrain_open_median": 2.9354984,
+          "speedup_vs_native_1w": 2.0734040648920966,
+          "speedup_incl_open": 1.345894811053162,
+          "output_hashes": [
+            "1ba482310908a24c"
+          ]
+        },
+        "2": {
+          "loop_first_median": 2.3820325,
+          "loop_first_all": [
+            2.3820325,
+            2.4732783,
+            2.207842
+          ],
+          "loop_second_median": 2.7329059,
+          "terrain_open_median": 2.07414,
+          "speedup_vs_native_1w": 4.727055571240107,
+          "speedup_incl_open": 2.5268321637010236,
+          "output_hashes": [
+            "1ba482310908a24c"
+          ]
+        },
+        "4": {
+          "loop_first_median": 1.7102963,
+          "loop_first_all": [
+            1.7102963,
+            2.5459033,
+            1.6934974999999999
+          ],
+          "loop_second_median": 1.483075,
+          "terrain_open_median": 2.9208686999999998,
+          "speedup_vs_native_1w": 6.583654539859555,
+          "speedup_incl_open": 2.431353665870251,
+          "output_hashes": [
+            "1ba482310908a24c"
+          ]
+        },
+        "8": {
+          "loop_first_median": 1.6532269,
+          "loop_first_all": [
+            1.6212185,
+            1.6532269,
+            2.4327191
+          ],
+          "loop_second_median": 1.3830103,
+          "terrain_open_median": 2.3291124,
+          "speedup_vs_native_1w": 6.810922324092355,
+          "speedup_incl_open": 2.8274838359453702,
+          "output_hashes": [
+            "1ba482310908a24c"
+          ]
+        }
+      },
+      "bald_eagle": {
+        "1": {
+          "loop_first_median": 0.5665273,
+          "loop_first_all": [
+            0.743246,
+            0.5665273,
+            0.4257939
+          ],
+          "loop_second_median": 0.5647625,
+          "terrain_open_median": 2.0399268,
+          "speedup_vs_native_1w": 9.973041016734765,
+          "speedup_incl_open": 2.167695951369334,
+          "output_hashes": [
+            "4265679754b29fda"
+          ]
+        },
+        "2": {
+          "loop_first_median": 0.4270879,
+          "loop_first_all": [
+            0.840509,
+            0.4270879,
+            0.3101116
+          ],
+          "loop_second_median": 0.636411,
+          "terrain_open_median": 2.2444665,
+          "speedup_vs_native_1w": 13.229126837824252,
+          "speedup_incl_open": 2.114873648090415,
+          "output_hashes": [
+            "4265679754b29fda"
+          ]
+        },
+        "4": {
+          "loop_first_median": 0.27216,
+          "loop_first_all": [
+            0.1992295,
+            0.27216,
+            0.6053558
+          ],
+          "loop_second_median": 0.1998406,
+          "terrain_open_median": 1.7099079000000001,
+          "speedup_vs_native_1w": 20.75984714873604,
+          "speedup_incl_open": 2.8505582477774856,
+          "output_hashes": [
+            "4265679754b29fda"
+          ]
+        },
+        "8": {
+          "loop_first_median": 0.5999277,
+          "loop_first_all": [
+            0.7384696,
+            0.5999277,
+            0.19246
+          ],
+          "loop_second_median": 0.3578038,
+          "terrain_open_median": 1.6507572000000001,
+          "speedup_vs_native_1w": 9.417801511748834,
+          "speedup_incl_open": 2.510346961496032,
+          "output_hashes": [
+            "4265679754b29fda"
+          ]
+        }
+      }
+    }
+  },
+  "thread_invariance": "output hash identical at 1/2/4/8 threads (tests/stage1_parity.rs on Ether Hollow, Weise, Bald Eagle; benchmark on Cummins and Bald Eagle)"
+}

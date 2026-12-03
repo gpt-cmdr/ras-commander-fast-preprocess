@@ -1,0 +1,135 @@
+{
+ "org_g09": {
+  "47150": {
+   "bitwise": true,
+   "max_abs": 0.0,
+   "rows": [
+    11,
+    11
+   ]
+  },
+  "224889": {
+   "bitwise": true,
+   "max_abs": 0.0,
+   "rows": [
+    12,
+    12
+   ]
+  },
+  "233562": {
+   "bitwise": true,
+   "max_abs": 0.0,
+   "rows": [
+    12,
+    12
+   ]
+  },
+  "241568": {
+   "bitwise": true,
+   "max_abs": 0.0,
+   "rows": [
+    11,
+    11
+   ]
+  },
+  "244975": {
+   "bitwise": true,
+   "max_abs": 0.0,
+   "rows": [
+    11,
+    11
+   ]
+  },
+  "245563": {
+   "bitwise": true,
+   "max_abs": 0.0,
+   "rows": [
+    11,
+    11
+   ]
+  },
+  "246105": {
+   "bitwise": true,
+   "max_abs": 0.0,
+   "rows": [
+    13,
+    13
+   ]
+  },
+  "246133": {
+   "bitwise": true,
+   "max_abs": 0.0,
+   "rows": [
+    11,
+    11
+   ]
+  },
+  "faces_differing_overall": []
+ },
+ "modeller_g01_delivered": {
+  "47150": {
+   "bitwise": false,
+   "max_abs": 107.099853515625,
+   "rows": [
+    11,
+    11
+   ]
+  },
+  "224889": {
+   "bitwise": true,
+   "max_abs": 0.0,
+   "rows": [
+    12,
+    12
+   ]
+  },
+  "233562": {
+   "bitwise": false,
+   "max_abs": 13.23638916015625,
+   "rows": [
+    12,
+    12
+   ]
+  },
+  "241568": {
+   "bitwise": false,
+   "max_abs": 1.6649169921875,
+   "rows": [
+    11,
+    11
+   ]
+  },
+  "244975": {
+   "bitwise": false,
+   "max_abs": 3.783935546875,
+   "rows": [
+    11,
+    11
+   ]
+  },
+  "245563": {
+   "bitwise": true,
+   "max_abs": 0.0,
+   "rows": [
+    11,
+    11
+   ]
+  },
+  "246105": {
+   "bitwise": false,
+   "max_abs": 2.30322265625,
+   "rows": [
+    13,
+    13
+   ]
+  },
+  "246133": {
+   "bitwise": false,
+   "max_abs": 0.0003662109375,
+   "rows": [
+    11,
+    11
+   ]
+  }
+ }
+}

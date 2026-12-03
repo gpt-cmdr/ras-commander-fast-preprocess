@@ -1,0 +1,140 @@
+{
+ "p1": {},
+ "p2": {},
+ "p1t": {},
+ "p2t": {},
+ "p5t": {},
+ "p6t": {},
+ "p7t": {},
+ "c0t": {},
+ "c1t": {},
+ "c2t": {},
+ "c3t": {},
+ "c4t": {},
+ "i_chan": {},
+ "i_levee": {},
+ "j_bend_flat": {},
+ "j_bend_full": {},
+ "j_bend_sym": {},
+ "i_ell": {},
+ "i_multi2": {},
+ "be_multi": {},
+ "l1": {
+  "error": "ras-preprocess: opening terrain a local work folder a local work folder /Modifications holds 10 layer(s); the terrain is refused because these layers have forms whose native HEC-RAS 7.0.1 rules are not reproduced: Ell (Type=\"Circle\" Subtype=\"\": circle 2: rotated ellipse (30 degrees, radii 150 x 60); its native Stage 1 face intersection is not reproduced)\n"
+ },
+ "l1t": {
+  "error": "ras-preprocess: opening terrain a local work folder a local work folder /Modifications holds 10 layer(s); the terrain is refused because these layers have forms whose native HEC-RAS 7.0.1 rules are not reproduced: Ell (Type=\"Circle\" Subtype=\"\": circle 2: rotated ellipse (30 degrees, radii 150 x 60); its native Stage 1 face intersection is not reproduced)\n"
+ },
+ "l1b": {},
+ "l1bt": {},
+ "l2": {},
+ "l2t": {},
+ "l3t": {},
+ "t_elc": {},
+ "t_safb": {},
+ "t_ve": {},
+ "t_upgu": {},
+ "t_elc_r0t": {},
+ "t_elc_r1t": {},
+ "t_elc_r2t": {},
+ "t_safb_r0t": {},
+ "t_safb_r1t": {
+  "2D Interior Area/Faces Profile": {
+   "differ": 1,
+   "first": [
+    6158
+   ],
+   "max_abs": [
+    1.9e-06,
+    0.0
+   ],
+   "max_curve": [
+    0.0
+   ]
+  }
+ },
+ "t_safb_r2t": {},
+ "t_ve_r0t": {},
+ "t_ve_r1t": {},
+ "t_ve_r2t": {},
+ "t_upgu_r0t": {},
+ "t_upgu_r1t": {},
+ "t_upgu_r2t": {},
+ "safb": {
+  "Scott_AFB_2D/Faces Profile": {
+   "differ": 3,
+   "first": [
+    22181,
+    26934,
+    41710
+   ],
+   "max_abs": [
+    0.0012131,
+    6.1e-05
+   ],
+   "max_curve": [
+    0.0689015
+   ]
+  },
+  "Scott_AFB_2D/Faces Area Elevation": {
+   "differ": 1,
+   "first": [
+    26934
+   ],
+   "max_abs": [
+    6.1e-05,
+    0.0015454,
+    0.0015488,
+    0.0
+   ],
+   "max_curve": [
+    0.0012656,
+    0.0107311,
+    0.0
+   ]
+  },
+  "Scott_AFB_2D/Cells Volume Elevation": {
+   "differ": 1,
+   "first": [
+    7808
+   ],
+   "max_abs": [
+    0.0957031,
+    134.1142578
+   ],
+   "max_curve": [
+    2.7564799
+   ]
+  },
+  "Scott_AFB_2D/Faces Minimum Elevation": {
+   "differ": 1,
+   "first": [
+    26934
+   ],
+   "max_abs": 6.103515625e-05,
+   "max_curve": null
+  },
+  "Scott_AFB_2D/Faces Low Elevation Centroid": {
+   "differ": 1,
+   "first": [
+    26934
+   ],
+   "max_abs": 0.00316619873046875,
+   "max_curve": null
+  }
+ },
+ "upgu3_stage1": {
+  "faces": 637473,
+  "bitwise_faces": 637471,
+  "count_mismatch_faces": 1,
+  "value_mismatch_faces": 1,
+  "max_station_abs_diff": 0.0001850128173828125,
+  "max_elevation_abs_diff": 0.0,
+  "facepoints_elevation_bitwise": 344796,
+  "facepoints_elevation_total": 344797,
+  "first": [
+   567582,
+   618300
+  ]
+ }
+}

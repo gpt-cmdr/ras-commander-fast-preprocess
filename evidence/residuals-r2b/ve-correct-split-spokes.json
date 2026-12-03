@@ -1,0 +1,59 @@
+{
+ "command": "all VE_VermilionRiver.g09.A.oracle.hdf --compare --correct-split-spokes",
+ "corrections": [
+  {
+   "id": "hecras-tin-split-spokes",
+   "name": "containment TIN flagged-edge split spokes",
+   "areas": [
+    "VE_VermilionRi"
+   ]
+  }
+ ],
+ "tin_and_tiff_rules": {
+  "split_spoke_lookups": 132,
+  "tiff_tile_drop_pixels": 0
+ },
+ "infiltration_parity": {
+  "Initial Deficit": {
+   "values": 307720,
+   "bitwise": 307719,
+   "max_ulp": 91134886,
+   "max_abs": 999.4555000066757,
+   "first_differing": [
+    68803
+   ]
+  },
+  "Maximum Deficit": {
+   "values": 307720,
+   "bitwise": 307719,
+   "max_ulp": 64723354,
+   "max_abs": 995.0500001907349,
+   "first_differing": [
+    68803
+   ]
+  },
+  "Potential Percolation Rate": {
+   "values": 307720,
+   "bitwise": 307719,
+   "max_ulp": 100941169,
+   "max_abs": 999.7600000053644,
+   "first_differing": [
+    68803
+   ]
+  },
+  "Cell Center Classifications": {
+   "compared": 307720,
+   "equal": 307720,
+   "first_differing": []
+  },
+  "Face Center Classifications": {
+   "compared": 752823,
+   "equal": 752823,
+   "first_differing": []
+  },
+  "Properties": {
+   "native": "absent",
+   "rust": "absent"
+  }
+ }
+}

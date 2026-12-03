@@ -1,0 +1,38 @@
+{
+  "geometry": "a local work folder",
+  "areas": [
+    {
+      "area": "BaldEagleCr",
+      "cells": 19597,
+      "stitch_tin_cells": 492,
+      "stitch_tin_cells_with_masked_nodata": [
+        15173,
+        15216
+      ],
+      "tin_build_errors": [],
+      "cells_whose_curve_the_tin_changes": [
+        15173,
+        15216
+      ],
+      "max_stitch_segments": 74,
+      "edge_order_sensitivity": [
+        {
+          "segment_hash_mix": 4660,
+          "cells_differing_from_mix_0": []
+        },
+        {
+          "segment_hash_mix": 1515870810,
+          "cells_differing_from_mix_0": []
+        },
+        {
+          "segment_hash_mix": -1,
+          "cells_differing_from_mix_0": []
+        },
+        {
+          "segment_hash_mix": -2147483648,
+          "cells_differing_from_mix_0": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,5222 @@
+{
+  "case": "ebfe-maurepas",
+  "source": "T:\\FEMA eBFE\\Organized\\LakeMaurepas_08070204\\RAS Model\\Hydraulics",
+  "geometry": "Lake_Maurepas.g01",
+  "prep_done": {
+    "case": "ebfe-maurepas",
+    "step": "prep",
+    "source": "T:\\FEMA eBFE\\Organized\\LakeMaurepas_08070204\\RAS Model\\Hydraulics",
+    "features_note": "",
+    "copy": {
+      "robocopy_rc": 1,
+      "seconds": 2.3,
+      "copied_bytes": 841940385,
+      "delivered_hdf": null,
+      "delivered_sha256": null
+    },
+    "text_features": {
+      "breaklines": 2746,
+      "refinement_regions": 0,
+      "lcmann_region_tables": 0,
+      "lcmann_table_rows_header": [
+        "0"
+      ],
+      "connections": 0,
+      "storage_areas_2d": 1,
+      "program_version": "5.03"
+    },
+    "plan": "02",
+    "plans_sharing_geometry": [
+      "02",
+      "03",
+      "04",
+      "05",
+      "06",
+      "07"
+    ],
+    "geometry_preprocessor": {
+      "success": false,
+      "seconds": 372.0,
+      "error": "GEOMETRY_INPUT_CHANGED: Geometry/Boundary Condition Lines/0: authored identity or coordinates changed; Geometry/Boundary Condition Lines/1: authored identity or coordinates changed; Geometry/Boundary Condition Lines/2: authored identity or coordinates changed; Geometry/Boundary Condition Lines/3: authored identity or coordinates changed; Geometry/Boundary Condition Lines/4: authored identity or coordinates changed; Geometry/Boundary Condition Lines/5: authored identity or coordinates changed; Geometry/Boundary Condition Lines/6: authored identity or coordinates changed",
+      "error_count": 0,
+      "warning_count": 0,
+      "first_error_line": null,
+      "return_code": 0,
+      "timed_out": false,
+      "output_changed": false,
+      "executable_sha256": null,
+      "elapsed_seconds": 371.9609830379486,
+      "stdout_tail": "Current executing assembly Folder: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\r\nServer: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\\PipeServer.exe\r\nStarting async client on '6a9f5114-3416-4719-825f-fe3b022f9ab7'\r\nClient connected.\r\nCurrent executing assembly Folder: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\r\nServer: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\\PipeServer.exe\r\nStarting async client on '28445bdb-2da7-4a68-8ed2-7b884a68d257'\r\nClient connected.\r\nCurrent executing assembly Folder: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\r\nServer: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\\PipeServer.exe\r\nStarting async client on '47132bd8-3d08-43f9-a7e6-fe29e7b3a540'\r\nClient connected.\r\n"
+    },
+    "pristine_sha256": "edb7545c2cd91eb2d41668b5f5807db5a519c33ae37ca8fb41d9def44510d29d",
+    "pristine_inventory": {
+      "file_version": "HEC-RAS 7.0.1 June 2026",
+      "units": "US Customary",
+      "terrain_ref": ".\\Terrain\\Terrain.hdf",
+      "land_cover_ref": null,
+      "infiltration_ref": null,
+      "total_cells": 597635,
+      "total_faces": 1230433,
+      "terrain": {
+        "sources": [],
+        "stitch_tin": null,
+        "probe_error": "FileNotFoundError(2, \"Unable to synchronously open file (unable to open file: name = 'a local work folder', errno = 2, error message = 'No such file or directory', flags = 0, o_flags = 0)\")"
+      },
+      "areas": {
+        "LakeMerapaus": {
+          "cells_total": 597635,
+          "cells_active": 593581,
+          "faces": 1230433,
+          "face_points": 636853,
+          "profile_points_mean": 15.71,
+          "profile_points_max": 126,
+          "long_faces_gt_1000": 0,
+          "face_length_max": 808.117,
+          "classification_groups": [],
+          "flags": {
+            "Composite LC": 0,
+            "Multiple Face Mann n": 0,
+            "Face Profile Tolerance": 0.009999999776482582,
+            "Manning's n": 0.05999999865889549
+          }
+        }
+      }
+    },
+    "finished": "2026-11-26 06:50:50"
+  },
+  "oracle_done": {
+    "case": "ebfe-maurepas",
+    "step": "oracle",
+    "wall_s": 288.78,
+    "oracle": "a local work folder",
+    "oracle_sha256": "1ee59dc0693b7c5d9771987ebb8ccc7212a09d68133452ac3f145c7049dd9b81",
+    "native_stage_lines": [
+      "LAYER=2D Face Profiles Time (1/4): 47.88 sec (LakeMerapaus)",
+      "LAYER=2D Manning's n layer time (2/4): 0.01 sec (LakeMerapaus)",
+      "LAYER=2D Face Tables time (3/4): 12.06 sec (LakeMerapaus)",
+      "LAYER=2D Cell Tables time (4/4): 221.30 sec (LakeMerapaus)",
+      "2D Flow Area 'LakeMerapaus' tables complete 281.48 sec"
+    ],
+    "areas": {
+      "LakeMerapaus": {
+        "total_cells": 597635,
+        "cells_with_volume_curves": 593581,
+        "faces": 1230433
+      }
+    },
+    "file_version": "HEC-RAS 7.0.1 June 2026",
+    "finished": "2026-11-26 06:55:43"
+  },
+  "rust_done": {
+    "case": "ebfe-maurepas",
+    "step": "rust",
+    "binary": "a local work folder",
+    "binary_sha256": "9bb7acfad3371b96970d040388ee77a9244ac945b763d7a8b9f6fca2e354f6e7",
+    "variants": {
+      "mapper/introsort": {
+        "args": [
+          "all",
+          "a local work folder",
+          "--compare",
+          "--report",
+          "a local work folder",
+          "--threads",
+          "8",
+          "--sort",
+          "introsort",
+          "--mode",
+          "native",
+          "--out",
+          "a local work folder"
+        ],
+        "producer": "mapper",
+        "primary": true,
+        "rc": 0,
+        "wall_s": 14.73,
+        "stderr_tail": "ras-preprocess: wrote a local work folder",
+        "parity": {
+          "LakeMerapaus": {
+            "faces": 1230433,
+            "cells": 597635,
+            "stage1": {
+              "faces": 1230433,
+              "faces_compared": 1230433,
+              "excluded_stitch_tin_faces": 0,
+              "bitwise_faces": 1230433,
+              "bitwise_rate": 1.0,
+              "bitwise_faces_all": 1230433,
+              "bitwise_rate_all": 1.0,
+              "count_mismatch_faces": 0,
+              "value_mismatch_faces": 0,
+              "max_station_abs_diff": 0.0,
+              "max_elevation_abs_diff": 0.0,
+              "max_station_ulp": 0,
+              "max_elevation_ulp": 0,
+              "endpoint_only_faces": 0,
+              "mismatch_multi_tile_faces": 0,
+              "native_points": 19333317,
+              "rust_points": 19333317,
+              "facepoints_elevation_bitwise": 636853,
+              "facepoints_elevation_total": 636853,
+              "facepoints_elevation_max_abs_diff": 0.0,
+              "first_mismatches": []
+            },
+            "stage2_cell_n": {
+              "values": 597635,
+              "bitwise": 597635,
+              "max_ulp": 0
+            },
+            "stage3": {
+              "faces": 1230433,
+              "faces_bitwise": 1230433,
+              "row_count_mismatches": 0,
+              "max_ulp": 0,
+              "faces_minimum_elevation": {
+                "values": 1230433,
+                "bitwise": 1230433,
+                "max_ulp": 0
+              },
+              "faces_low_elevation_centroid": {
+                "values": 1230433,
+                "bitwise": 1230433,
+                "max_ulp": 0
+              }
+            },
+            "stage4": {
+              "area": "LakeMerapaus",
+              "cells": 597635,
+              "excluded_stitch_tin_cells": 0,
+              "volume_all": {
+                "cells": 597635,
+                "row_count_mismatch": 0,
+                "bitwise_cells": 597635,
+                "bitwise_rate": 1.0,
+                "values_compared": 12279614,
+                "values_bitwise": 12279614,
+                "max_ulp": 0,
+                "first_mismatch": null,
+                "first_row_count_mismatch": null
+              },
+              "volume": {
+                "cells": 597635,
+                "row_count_mismatch": 0,
+                "bitwise_cells": 597635,
+                "bitwise_rate": 1.0,
+                "values_compared": 12279614,
+                "values_bitwise": 12279614,
+                "max_ulp": 0,
+                "first_mismatch": null,
+                "first_row_count_mismatch": null
+              },
+              "surface_area": {
+                "compared": 597635,
+                "bitwise": 597635,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "minimum_elevation_all": {
+                "compared": 597635,
+                "bitwise": 597635,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "minimum_elevation": {
+                "compared": 597635,
+                "bitwise": 597635,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "facepoints_elevation": {
+                "compared": 636853,
+                "bitwise": 636853,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              }
+            },
+            "seconds": {
+              "geometry_read": 0.8734731,
+              "terrain_open": 0.0292609,
+              "stage2": 0.0073444,
+              "stage1_stage4_sweep": 11.9895046,
+              "stage3": 0.764252,
+              "stage4_clamp": 0.0787743,
+              "compare": 0.0422489,
+              "write": 0.8764026
+            }
+          }
+        },
+        "total_seconds": 14.691944,
+        "bundle_compare": {
+          "LakeMerapaus/Faces Profile Info": {
+            "stage": 1,
+            "shape_rust": [
+              1230433,
+              2
+            ],
+            "shape_native": [
+              1230433,
+              2
+            ],
+            "elements": 2460866,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Faces Profile Values": {
+            "stage": 1,
+            "shape_rust": [
+              19333317,
+              2
+            ],
+            "shape_native": [
+              19333317,
+              2
+            ],
+            "elements": 38666634,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Cells Center Manning's n": {
+            "stage": 2,
+            "shape_rust": [
+              597635
+            ],
+            "shape_native": [
+              597635
+            ],
+            "elements": 597635,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Faces Area Elevation Info": {
+            "stage": 3,
+            "shape_rust": [
+              1230433,
+              2
+            ],
+            "shape_native": [
+              1230433,
+              2
+            ],
+            "elements": 2460866,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Faces Area Elevation Values": {
+            "stage": 3,
+            "shape_rust": [
+              5887799,
+              4
+            ],
+            "shape_native": [
+              5887799,
+              4
+            ],
+            "elements": 23551196,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Faces Minimum Elevation": {
+            "stage": 3,
+            "shape_rust": [
+              1230433
+            ],
+            "shape_native": [
+              1230433
+            ],
+            "elements": 1230433,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Faces Low Elevation Centroid": {
+            "stage": 3,
+            "shape_rust": [
+              1230433
+            ],
+            "shape_native": [
+              1230433
+            ],
+            "elements": 1230433,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Cells Volume Elevation Info": {
+            "stage": 4,
+            "shape_rust": [
+              597635,
+              2
+            ],
+            "shape_native": [
+              597635,
+              2
+            ],
+            "elements": 1195270,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Cells Volume Elevation Values": {
+            "stage": 4,
+            "shape_rust": [
+              6139807,
+              2
+            ],
+            "shape_native": [
+              6139807,
+              2
+            ],
+            "elements": 12279614,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Cells Surface Area": {
+            "stage": 4,
+            "shape_rust": [
+              597635
+            ],
+            "shape_native": [
+              597635
+            ],
+            "elements": 597635,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Cells Minimum Elevation": {
+            "stage": 4,
+            "shape_rust": [
+              597635
+            ],
+            "shape_native": [
+              597635
+            ],
+            "elements": 597635,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/FacePoints Elevation": {
+            "stage": 4,
+            "shape_rust": [
+              636853
+            ],
+            "shape_native": [
+              636853
+            ],
+            "elements": 636853,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          }
+        }
+      },
+      "mapper/legacy": {
+        "args": [
+          "all",
+          "a local work folder",
+          "--compare",
+          "--report",
+          "a local work folder",
+          "--threads",
+          "8",
+          "--sort",
+          "legacy",
+          "--mode",
+          "native"
+        ],
+        "producer": "mapper",
+        "primary": false,
+        "rc": 0,
+        "wall_s": 14.32,
+        "stderr_tail": "",
+        "parity": {
+          "LakeMerapaus": {
+            "faces": 1230433,
+            "cells": 597635,
+            "stage1": {
+              "faces": 1230433,
+              "faces_compared": 1230433,
+              "excluded_stitch_tin_faces": 0,
+              "bitwise_faces": 1230427,
+              "bitwise_rate": 0.999995123667847,
+              "bitwise_faces_all": 1230427,
+              "bitwise_rate_all": 0.999995123667847,
+              "count_mismatch_faces": 0,
+              "value_mismatch_faces": 6,
+              "max_station_abs_diff": 0.0,
+              "max_elevation_abs_diff": 3.814697265625e-06,
+              "max_station_ulp": 0,
+              "max_elevation_ulp": 14,
+              "endpoint_only_faces": 6,
+              "mismatch_multi_tile_faces": 0,
+              "native_points": 19333317,
+              "rust_points": 19333317,
+              "facepoints_elevation_bitwise": 636851,
+              "facepoints_elevation_total": 636853,
+              "facepoints_elevation_max_abs_diff": 9.5367431640625e-07,
+              "first_mismatches": [
+                {
+                  "face": 30275,
+                  "flags": 0,
+                  "native_count": 18,
+                  "rust_count": 18,
+                  "row": 0,
+                  "native": [
+                    0.0,
+                    29.994184494018555
+                  ],
+                  "rust": [
+                    0.0,
+                    29.994182586669922
+                  ],
+                  "native_profile": [
+                    [
+                      0.0,
+                      29.994184494018555
+                    ],
+                    [
+                      6.123823642730713,
+                      30.136062622070312
+                    ],
+                    [
+                      14.064905166625977,
+                      30.226293563842773
+                    ],
+                    [
+                      19.994905471801758,
+                      30.324153900146484
+                    ],
+                    [
+                      22.573720932006836,
+                      30.350311279296875
+                    ],
+                    [
+                      32.27886199951172,
+                      30.356563568115234
+                    ],
+                    [
+                      35.16230010986328,
+                      30.3400821685791
+                    ],
+                    [
+                      39.02362060546875,
+                      30.34375
+                    ],
+                    [
+                      44.56282043457031,
+                      30.301658630371094
+                    ],
+                    [
+                      69.1307373046875,
+                      29.97463607788086
+                    ],
+                    [
+                      81.4146957397461,
+                      29.8737850189209
+                    ],
+                    [
+                      88.3733139038086,
+                      29.869762420654297
+                    ],
+                    [
+                      105.98260498046875,
+                      29.993392944335938
+                    ],
+                    [
+                      112.51942443847656,
+                      29.991405487060547
+                    ],
+                    [
+                      118.26656341552734,
+                      29.96605682373047
+                    ],
+                    [
+                      133.6168212890625,
+                      29.675750732421875
+                    ],
+                    [
+                      142.83448791503906,
+                      29.564619064331055
+                    ],
+                    [
+                      145.7561798095703,
+                      29.5814151763916
+                    ]
+                  ],
+                  "rust_profile": [
+                    [
+                      0.0,
+                      29.994182586669922
+                    ],
+                    [
+                      6.123823642730713,
+                      30.136062622070312
+                    ],
+                    [
+                      14.064905166625977,
+                      30.226293563842773
+                    ],
+                    [
+                      19.994905471801758,
+                      30.324153900146484
+                    ],
+                    [
+                      22.573720932006836,
+                      30.350311279296875
+                    ],
+                    [
+                      32.27886199951172,
+                      30.356563568115234
+                    ],
+                    [
+                      35.16230010986328,
+                      30.3400821685791
+                    ],
+                    [
+                      39.02362060546875,
+                      30.34375
+                    ],
+                    [
+                      44.56282043457031,
+                      30.301658630371094
+                    ],
+                    [
+                      69.1307373046875,
+                      29.97463607788086
+                    ],
+                    [
+                      81.4146957397461,
+                      29.8737850189209
+                    ],
+                    [
+                      88.3733139038086,
+                      29.869762420654297
+                    ],
+                    [
+                      105.98260498046875,
+                      29.993392944335938
+                    ],
+                    [
+                      112.51942443847656,
+                      29.991405487060547
+                    ],
+                    [
+                      118.26656341552734,
+                      29.96605682373047
+                    ],
+                    [
+                      133.6168212890625,
+                      29.675750732421875
+                    ],
+                    [
+                      142.83448791503906,
+                      29.564619064331055
+                    ],
+                    [
+                      145.7561798095703,
+                      29.5814151763916
+                    ]
+                  ]
+                },
+                {
+                  "face": 64353,
+                  "flags": 0,
+                  "native_count": 12,
+                  "rust_count": 12,
+                  "row": 0,
+                  "native": [
+                    0.0,
+                    24.958446502685547
+                  ],
+                  "rust": [
+                    0.0,
+                    24.958450317382812
+                  ],
+                  "native_profile": [
+                    [
+                      0.0,
+                      24.958446502685547
+                    ],
+                    [
+                      2.1110715866088867,
+                      24.914310455322266
+                    ],
+                    [
+                      12.222487449645996,
+                      24.89041519165039
+                    ],
+                    [
+                      42.556732177734375,
+                      25.099979400634766
+                    ],
+                    [
+                      52.668148040771484,
+                      25.15216827392578
+                    ],
+                    [
+                      73.66531372070312,
+                      25.186304092407227
+                    ],
+                    [
+                      93.11380767822266,
+                      25.17574691772461
+                    ],
+                    [
+                      113.33663940429688,
+                      25.27646255493164
+                    ],
+                    [
+                      123.44805908203125,
+                      25.278682708740234
+                    ],
+                    [
+                      143.67088317871094,
+                      25.09044647216797
+                    ],
+                    [
+                      162.881591796875,
+                      25.121871948242188
+                    ],
+                    [
+                      172.7877197265625,
+                      25.174650192260742
+                    ]
+                  ],
+                  "rust_profile": [
+                    [
+                      0.0,
+                      24.958450317382812
+                    ],
+                    [
+                      2.1110715866088867,
+                      24.914310455322266
+                    ],
+                    [
+                      12.222487449645996,
+                      24.89041519165039
+                    ],
+                    [
+                      42.556732177734375,
+                      25.099979400634766
+                    ],
+                    [
+                      52.668148040771484,
+                      25.15216827392578
+                    ],
+                    [
+                      73.66531372070312,
+                      25.186304092407227
+                    ],
+                    [
+                      93.11380767822266,
+                      25.17574691772461
+                    ],
+                    [
+                      113.33663940429688,
+                      25.27646255493164
+                    ],
+                    [
+                      123.44805908203125,
+                      25.278682708740234
+                    ],
+                    [
+                      143.67088317871094,
+                      25.09044647216797
+                    ],
+                    [
+                      162.881591796875,
+                      25.121871948242188
+                    ],
+                    [
+                      172.7877197265625,
+                      25.174650192260742
+                    ]
+                  ]
+                },
+                {
+                  "face": 842545,
+                  "flags": 0,
+                  "native_count": 24,
+                  "rust_count": 24,
+                  "row": 23,
+                  "native": [
+                    148.3950653076172,
+                    6.76627254486084
+                  ],
+                  "rust": [
+                    148.3950653076172,
+                    6.766272068023682
+                  ],
+                  "native_profile": [
+                    [
+                      0.0,
+                      6.459977626800537
+                    ],
+                    [
+                      7.3180670738220215,
+                      6.495091915130615
+                    ],
+                    [
+                      21.2669734954834,
+                      6.489044189453125
+                    ],
+                    [
+                      26.098024368286133,
+                      6.517070293426514
+                    ],
+                    [
+                      35.21588134765625,
+                      6.666487693786621
+                    ],
+                    [
+                      42.19033432006836,
+                      6.749726295471191
+                    ],
+                    [
+                      49.16478729248047,
+                      6.733450412750244
+                    ],
+                    [
+                      56.13924026489258,
+                      6.781404972076416
+                    ],
+                    [
+                      60.525596618652344,
+                      6.779291152954102
+                    ],
+                    [
+                      63.11369323730469,
+                      6.74281120300293
+                    ],
+                    [
+                      65.38518524169922,
+                      6.705705165863037
+                    ],
+                    [
+                      70.08814239501953,
+                      6.595211982727051
+                    ],
+                    [
+                      77.0625991821289,
+                      6.474842071533203
+                    ],
+                    [
+                      78.48090362548828,
+                      6.483033657073975
+                    ],
+                    [
+                      84.03704833984375,
+                      6.5681586265563965
+                    ],
+                    [
+                      90.36761474609375,
+                      6.877884864807129
+                    ],
+                    [
+                      91.57662963867188,
+                      6.895256996154785
+                    ],
+                    [
+                      97.98595428466797,
+                      6.780875205993652
+                    ],
+                    [
+                      104.67234802246094,
+                      6.73322057723999
+                    ],
+                    [
+                      125.88456726074219,
+                      6.8039469718933105
+                    ],
+                    [
+                      130.8488006591797,
+                      6.864871978759766
+                    ],
+                    [
+                      135.15501403808594,
+                      6.897151947021484
+                    ],
+                    [
+                      143.93307495117188,
+                      6.852772235870361
+                    ],
+                    [
+                      148.3950653076172,
+                      6.76627254486084
+                    ]
+                  ],
+                  "rust_profile": [
+                    [
+                      0.0,
+                      6.459977626800537
+                    ],
+                    [
+                      7.3180670738220215,
+                      6.495091915130615
+                    ],
+                    [
+                      21.2669734954834,
+                      6.489044189453125
+                    ],
+                    [
+                      26.098024368286133,
+                      6.517070293426514
+                    ],
+                    [
+                      35.21588134765625,
+                      6.666487693786621
+                    ],
+                    [
+                      42.19033432006836,
+                      6.749726295471191
+                    ],
+                    [
+                      49.16478729248047,
+                      6.733450412750244
+                    ],
+                    [
+                      56.13924026489258,
+                      6.781404972076416
+                    ],
+                    [
+                      60.525596618652344,
+                      6.779291152954102
+                    ],
+                    [
+                      63.11369323730469,
+                      6.74281120300293
+                    ],
+                    [
+                      65.38518524169922,
+                      6.705705165863037
+                    ],
+                    [
+                      70.08814239501953,
+                      6.595211982727051
+                    ],
+                    [
+                      77.0625991821289,
+                      6.474842071533203
+                    ],
+                    [
+                      78.48090362548828,
+                      6.483033657073975
+                    ],
+                    [
+                      84.03704833984375,
+                      6.5681586265563965
+                    ],
+                    [
+                      90.36761474609375,
+                      6.877884864807129
+                    ],
+                    [
+                      91.57662963867188,
+                      6.895256996154785
+                    ],
+                    [
+                      97.98595428466797,
+                      6.780875205993652
+                    ],
+                    [
+                      104.67234802246094,
+                      6.73322057723999
+                    ],
+                    [
+                      125.88456726074219,
+                      6.8039469718933105
+                    ],
+                    [
+                      130.8488006591797,
+                      6.864871978759766
+                    ],
+                    [
+                      135.15501403808594,
+                      6.897151947021484
+                    ],
+                    [
+                      143.93307495117188,
+                      6.852772235870361
+                    ],
+                    [
+                      148.3950653076172,
+                      6.766272068023682
+                    ]
+                  ]
+                },
+                {
+                  "face": 1008649,
+                  "flags": 0,
+                  "native_count": 22,
+                  "rust_count": 22,
+                  "row": 0,
+                  "native": [
+                    0.0,
+                    1.5408159494400024
+                  ],
+                  "rust": [
+                    0.0,
+                    1.5408176183700562
+                  ],
+                  "native_profile": [
+                    [
+                      0.0,
+                      1.5408159494400024
+                    ],
+                    [
+                      3.013244390487671,
+                      1.5121147632598877
+                    ],
+                    [
+                      12.855744361877441,
+                      1.5095676183700562
+                    ],
+                    [
+                      22.698244094848633,
+                      1.6537028551101685
+                    ],
+                    [
+                      32.54074478149414,
+                      1.7691352367401123
+                    ],
+                    [
+                      42.383243560791016,
+                      1.8003852367401123
+                    ],
+                    [
+                      52.225746154785156,
+                      1.6658176183700562
+                    ],
+                    [
+                      62.06824493408203,
+                      1.4878852367401123
+                    ],
+                    [
+                      71.9107437133789,
+                      1.3628852367401123
+                    ],
+                    [
+                      81.75324249267578,
+                      1.4349528551101685
+                    ],
+                    [
+                      91.59574127197266,
+                      1.5599528551101685
+                    ],
+                    [
+                      111.28074645996094,
+                      1.6996147632598877
+                    ],
+                    [
+                      121.12324523925781,
+                      1.7283176183700562
+                    ],
+                    [
+                      130.9657440185547,
+                      1.7066352367401123
+                    ],
+                    [
+                      140.80824279785156,
+                      1.5912028551101685
+                    ],
+                    [
+                      147.6373291015625,
+                      1.5309394598007202
+                    ],
+                    [
+                      160.4932403564453,
+                      1.4540880918502808
+                    ],
+                    [
+                      173.3491668701172,
+                      1.4614189863204956
+                    ],
+                    [
+                      177.16482543945312,
+                      1.4856486320495605
+                    ],
+                    [
+                      193.03416442871094,
+                      1.5264662504196167
+                    ],
+                    [
+                      199.86325073242188,
+                      1.53125
+                    ],
+                    [
+                      207.14675903320312,
+                      1.5136300325393677
+                    ]
+                  ],
+                  "rust_profile": [
+                    [
+                      0.0,
+                      1.5408176183700562
+                    ],
+                    [
+                      3.013244390487671,
+                      1.5121147632598877
+                    ],
+                    [
+                      12.855744361877441,
+                      1.5095676183700562
+                    ],
+                    [
+                      22.698244094848633,
+                      1.6537028551101685
+                    ],
+                    [
+                      32.54074478149414,
+                      1.7691352367401123
+                    ],
+                    [
+                      42.383243560791016,
+                      1.8003852367401123
+                    ],
+                    [
+                      52.225746154785156,
+                      1.6658176183700562
+                    ],
+                    [
+                      62.06824493408203,
+                      1.4878852367401123
+                    ],
+                    [
+                      71.9107437133789,
+                      1.3628852367401123
+                    ],
+                    [
+                      81.75324249267578,
+                      1.4349528551101685
+                    ],
+                    [
+                      91.59574127197266,
+                      1.5599528551101685
+                    ],
+                    [
+                      111.28074645996094,
+                      1.6996147632598877
+                    ],
+                    [
+                      121.12324523925781,
+                      1.7283176183700562
+                    ],
+                    [
+                      130.9657440185547,
+                      1.7066352367401123
+                    ],
+                    [
+                      140.80824279785156,
+                      1.5912028551101685
+                    ],
+                    [
+                      147.6373291015625,
+                      1.5309394598007202
+                    ],
+                    [
+                      160.4932403564453,
+                      1.4540880918502808
+                    ],
+                    [
+                      173.3491668701172,
+                      1.4614189863204956
+                    ],
+                    [
+                      177.16482543945312,
+                      1.4856486320495605
+                    ],
+                    [
+                      193.03416442871094,
+                      1.5264662504196167
+                    ],
+                    [
+                      199.86325073242188,
+                      1.53125
+                    ],
+                    [
+                      207.14675903320312,
+                      1.5136300325393677
+                    ]
+                  ]
+                },
+                {
+                  "face": 1189033,
+                  "flags": 0,
+                  "native_count": 13,
+                  "rust_count": 13,
+                  "row": 0,
+                  "native": [
+                    0.0,
+                    9.031825065612793
+                  ],
+                  "rust": [
+                    0.0,
+                    9.03182601928711
+                  ],
+                  "native_profile": [
+                    [
+                      0.0,
+                      9.031825065612793
+                    ],
+                    [
+                      12.084147453308105,
+                      8.884322166442871
+                    ],
+                    [
+                      18.355159759521484,
+                      8.852958679199219
+                    ],
+                    [
+                      26.79348373413086,
+                      8.881570816040039
+                    ],
+                    [
+                      41.89785385131836,
+                      8.980499267578125
+                    ],
+                    [
+                      52.86149597167969,
+                      9.008328437805176
+                    ],
+                    [
+                      74.78878021240234,
+                      8.878228187561035
+                    ],
+                    [
+                      78.27616119384766,
+                      8.872888565063477
+                    ],
+                    [
+                      85.7524185180664,
+                      8.813532829284668
+                    ],
+                    [
+                      92.98550415039062,
+                      8.80251693725586
+                    ],
+                    [
+                      96.71605682373047,
+                      8.78125
+                    ],
+                    [
+                      107.67970275878906,
+                      8.8125638961792
+                    ],
+                    [
+                      111.3895263671875,
+                      8.846785545349121
+                    ]
+                  ],
+                  "rust_profile": [
+                    [
+                      0.0,
+                      9.03182601928711
+                    ],
+                    [
+                      12.084147453308105,
+                      8.884322166442871
+                    ],
+                    [
+                      18.355159759521484,
+                      8.852958679199219
+                    ],
+                    [
+                      26.79348373413086,
+                      8.881570816040039
+                    ],
+                    [
+                      41.89785385131836,
+                      8.980499267578125
+                    ],
+                    [
+                      52.86149597167969,
+                      9.008328437805176
+                    ],
+                    [
+                      74.78878021240234,
+                      8.878228187561035
+                    ],
+                    [
+                      78.27616119384766,
+                      8.872888565063477
+                    ],
+                    [
+                      85.7524185180664,
+                      8.813532829284668
+                    ],
+                    [
+                      92.98550415039062,
+                      8.80251693725586
+                    ],
+                    [
+                      96.71605682373047,
+                      8.78125
+                    ],
+                    [
+                      107.67970275878906,
+                      8.8125638961792
+                    ],
+                    [
+                      111.3895263671875,
+                      8.846785545349121
+                    ]
+                  ]
+                }
+              ]
+            },
+            "stage2_cell_n": {
+              "values": 597635,
+              "bitwise": 597635,
+              "max_ulp": 0
+            },
+            "stage3": {
+              "faces": 1230433,
+              "faces_bitwise": 1230427,
+              "row_count_mismatches": 0,
+              "max_ulp": 54,
+              "faces_minimum_elevation": {
+                "values": 1230433,
+                "bitwise": 1230433,
+                "max_ulp": 0
+              },
+              "faces_low_elevation_centroid": {
+                "values": 1230433,
+                "bitwise": 1230430,
+                "max_ulp": 14
+              }
+            },
+            "stage4": {
+              "area": "LakeMerapaus",
+              "cells": 597635,
+              "excluded_stitch_tin_cells": 0,
+              "volume_all": {
+                "cells": 597635,
+                "row_count_mismatch": 0,
+                "bitwise_cells": 597635,
+                "bitwise_rate": 1.0,
+                "values_compared": 12279614,
+                "values_bitwise": 12279614,
+                "max_ulp": 0,
+                "first_mismatch": null,
+                "first_row_count_mismatch": null
+              },
+              "volume": {
+                "cells": 597635,
+                "row_count_mismatch": 0,
+                "bitwise_cells": 597635,
+                "bitwise_rate": 1.0,
+                "values_compared": 12279614,
+                "values_bitwise": 12279614,
+                "max_ulp": 0,
+                "first_mismatch": null,
+                "first_row_count_mismatch": null
+              },
+              "surface_area": {
+                "compared": 597635,
+                "bitwise": 597635,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "minimum_elevation_all": {
+                "compared": 597635,
+                "bitwise": 597635,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "minimum_elevation": {
+                "compared": 597635,
+                "bitwise": 597635,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "facepoints_elevation": {
+                "compared": 636853,
+                "bitwise": 636851,
+                "bitwise_rate": 0.9999968595578571,
+                "max_ulp": 1,
+                "within_1_ulp": 2,
+                "first_mismatch": 589380
+              }
+            },
+            "seconds": {
+              "geometry_read": 0.7987666,
+              "terrain_open": 0.0294205,
+              "stage2": 0.0073422,
+              "stage1_stage4_sweep": 12.5046723,
+              "stage3": 0.7860138,
+              "stage4_clamp": 0.0788495,
+              "compare": 0.0406801
+            }
+          }
+        },
+        "total_seconds": 14.2798649
+      },
+      "pc/introsort": {
+        "args": [
+          "all",
+          "a local work folder",
+          "--compare",
+          "--report",
+          "a local work folder",
+          "--threads",
+          "8",
+          "--sort",
+          "introsort",
+          "--mode",
+          "native",
+          "--out",
+          "a local work folder"
+        ],
+        "producer": "pc",
+        "primary": true,
+        "rc": 0,
+        "wall_s": 15.49,
+        "stderr_tail": "ras-preprocess: wrote a local work folder",
+        "parity": {
+          "LakeMerapaus": {
+            "faces": 1230433,
+            "cells": 597635,
+            "stage1": {
+              "faces": 1230433,
+              "faces_compared": 1230433,
+              "excluded_stitch_tin_faces": 0,
+              "bitwise_faces": 1230433,
+              "bitwise_rate": 1.0,
+              "bitwise_faces_all": 1230433,
+              "bitwise_rate_all": 1.0,
+              "count_mismatch_faces": 0,
+              "value_mismatch_faces": 0,
+              "max_station_abs_diff": 0.0,
+              "max_elevation_abs_diff": 0.0,
+              "max_station_ulp": 0,
+              "max_elevation_ulp": 0,
+              "endpoint_only_faces": 0,
+              "mismatch_multi_tile_faces": 0,
+              "native_points": 19333317,
+              "rust_points": 19333317,
+              "facepoints_elevation_bitwise": 636853,
+              "facepoints_elevation_total": 636853,
+              "facepoints_elevation_max_abs_diff": 0.0,
+              "first_mismatches": []
+            },
+            "stage2_cell_n": {
+              "values": 597635,
+              "bitwise": 597635,
+              "max_ulp": 0
+            },
+            "stage3": {
+              "faces": 1230433,
+              "faces_bitwise": 1230433,
+              "row_count_mismatches": 0,
+              "max_ulp": 0,
+              "faces_minimum_elevation": {
+                "values": 1230433,
+                "bitwise": 1230433,
+                "max_ulp": 0
+              },
+              "faces_low_elevation_centroid": {
+                "values": 1230433,
+                "bitwise": 1230433,
+                "max_ulp": 0
+              }
+            },
+            "stage4": {
+              "area": "LakeMerapaus",
+              "cells": 597635,
+              "excluded_stitch_tin_cells": 0,
+              "volume_all": {
+                "cells": 597635,
+                "row_count_mismatch": 0,
+                "bitwise_cells": 597635,
+                "bitwise_rate": 1.0,
+                "values_compared": 12279614,
+                "values_bitwise": 12279614,
+                "max_ulp": 0,
+                "first_mismatch": null,
+                "first_row_count_mismatch": null
+              },
+              "volume": {
+                "cells": 597635,
+                "row_count_mismatch": 0,
+                "bitwise_cells": 597635,
+                "bitwise_rate": 1.0,
+                "values_compared": 12279614,
+                "values_bitwise": 12279614,
+                "max_ulp": 0,
+                "first_mismatch": null,
+                "first_row_count_mismatch": null
+              },
+              "surface_area": {
+                "compared": 597635,
+                "bitwise": 597635,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "minimum_elevation_all": {
+                "compared": 597635,
+                "bitwise": 597635,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "minimum_elevation": {
+                "compared": 597635,
+                "bitwise": 597635,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "facepoints_elevation": {
+                "compared": 636853,
+                "bitwise": 636853,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              }
+            },
+            "seconds": {
+              "geometry_read": 0.8296789,
+              "terrain_open": 0.0301829,
+              "stage2": 0.0070217,
+              "stage1_stage4_sweep": 12.7395329,
+              "stage3": 0.7639675,
+              "stage4_clamp": 0.0799408,
+              "compare": 0.0419549,
+              "write": 0.9276477
+            }
+          }
+        },
+        "total_seconds": 15.44872,
+        "bundle_compare": {
+          "LakeMerapaus/Faces Profile Info": {
+            "stage": 1,
+            "shape_rust": [
+              1230433,
+              2
+            ],
+            "shape_native": [
+              1230433,
+              2
+            ],
+            "elements": 2460866,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Faces Profile Values": {
+            "stage": 1,
+            "shape_rust": [
+              19333317,
+              2
+            ],
+            "shape_native": [
+              19333317,
+              2
+            ],
+            "elements": 38666634,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Cells Center Manning's n": {
+            "stage": 2,
+            "shape_rust": [
+              597635
+            ],
+            "shape_native": [
+              597635
+            ],
+            "elements": 597635,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Faces Area Elevation Info": {
+            "stage": 3,
+            "shape_rust": [
+              1230433,
+              2
+            ],
+            "shape_native": [
+              1230433,
+              2
+            ],
+            "elements": 2460866,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Faces Area Elevation Values": {
+            "stage": 3,
+            "shape_rust": [
+              5887799,
+              4
+            ],
+            "shape_native": [
+              5887799,
+              4
+            ],
+            "elements": 23551196,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Faces Minimum Elevation": {
+            "stage": 3,
+            "shape_rust": [
+              1230433
+            ],
+            "shape_native": [
+              1230433
+            ],
+            "elements": 1230433,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Faces Low Elevation Centroid": {
+            "stage": 3,
+            "shape_rust": [
+              1230433
+            ],
+            "shape_native": [
+              1230433
+            ],
+            "elements": 1230433,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Cells Volume Elevation Info": {
+            "stage": 4,
+            "shape_rust": [
+              597635,
+              2
+            ],
+            "shape_native": [
+              597635,
+              2
+            ],
+            "elements": 1195270,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Cells Volume Elevation Values": {
+            "stage": 4,
+            "shape_rust": [
+              6139807,
+              2
+            ],
+            "shape_native": [
+              6139807,
+              2
+            ],
+            "elements": 12279614,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Cells Surface Area": {
+            "stage": 4,
+            "shape_rust": [
+              597635
+            ],
+            "shape_native": [
+              597635
+            ],
+            "elements": 597635,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Cells Minimum Elevation": {
+            "stage": 4,
+            "shape_rust": [
+              597635
+            ],
+            "shape_native": [
+              597635
+            ],
+            "elements": 597635,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/FacePoints Elevation": {
+            "stage": 4,
+            "shape_rust": [
+              636853
+            ],
+            "shape_native": [
+              636853
+            ],
+            "elements": 636853,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          }
+        }
+      },
+      "pc/legacy": {
+        "args": [
+          "all",
+          "a local work folder",
+          "--compare",
+          "--report",
+          "a local work folder",
+          "--threads",
+          "8",
+          "--sort",
+          "legacy",
+          "--mode",
+          "native"
+        ],
+        "producer": "pc",
+        "primary": false,
+        "rc": 0,
+        "wall_s": 13.92,
+        "stderr_tail": "",
+        "parity": {
+          "LakeMerapaus": {
+            "faces": 1230433,
+            "cells": 597635,
+            "stage1": {
+              "faces": 1230433,
+              "faces_compared": 1230433,
+              "excluded_stitch_tin_faces": 0,
+              "bitwise_faces": 1230427,
+              "bitwise_rate": 0.999995123667847,
+              "bitwise_faces_all": 1230427,
+              "bitwise_rate_all": 0.999995123667847,
+              "count_mismatch_faces": 0,
+              "value_mismatch_faces": 6,
+              "max_station_abs_diff": 0.0,
+              "max_elevation_abs_diff": 3.814697265625e-06,
+              "max_station_ulp": 0,
+              "max_elevation_ulp": 14,
+              "endpoint_only_faces": 6,
+              "mismatch_multi_tile_faces": 0,
+              "native_points": 19333317,
+              "rust_points": 19333317,
+              "facepoints_elevation_bitwise": 636851,
+              "facepoints_elevation_total": 636853,
+              "facepoints_elevation_max_abs_diff": 9.5367431640625e-07,
+              "first_mismatches": [
+                {
+                  "face": 30275,
+                  "flags": 0,
+                  "native_count": 18,
+                  "rust_count": 18,
+                  "row": 0,
+                  "native": [
+                    0.0,
+                    29.994184494018555
+                  ],
+                  "rust": [
+                    0.0,
+                    29.994182586669922
+                  ],
+                  "native_profile": [
+                    [
+                      0.0,
+                      29.994184494018555
+                    ],
+                    [
+                      6.123823642730713,
+                      30.136062622070312
+                    ],
+                    [
+                      14.064905166625977,
+                      30.226293563842773
+                    ],
+                    [
+                      19.994905471801758,
+                      30.324153900146484
+                    ],
+                    [
+                      22.573720932006836,
+                      30.350311279296875
+                    ],
+                    [
+                      32.27886199951172,
+                      30.356563568115234
+                    ],
+                    [
+                      35.16230010986328,
+                      30.3400821685791
+                    ],
+                    [
+                      39.02362060546875,
+                      30.34375
+                    ],
+                    [
+                      44.56282043457031,
+                      30.301658630371094
+                    ],
+                    [
+                      69.1307373046875,
+                      29.97463607788086
+                    ],
+                    [
+                      81.4146957397461,
+                      29.8737850189209
+                    ],
+                    [
+                      88.3733139038086,
+                      29.869762420654297
+                    ],
+                    [
+                      105.98260498046875,
+                      29.993392944335938
+                    ],
+                    [
+                      112.51942443847656,
+                      29.991405487060547
+                    ],
+                    [
+                      118.26656341552734,
+                      29.96605682373047
+                    ],
+                    [
+                      133.6168212890625,
+                      29.675750732421875
+                    ],
+                    [
+                      142.83448791503906,
+                      29.564619064331055
+                    ],
+                    [
+                      145.7561798095703,
+                      29.5814151763916
+                    ]
+                  ],
+                  "rust_profile": [
+                    [
+                      0.0,
+                      29.994182586669922
+                    ],
+                    [
+                      6.123823642730713,
+                      30.136062622070312
+                    ],
+                    [
+                      14.064905166625977,
+                      30.226293563842773
+                    ],
+                    [
+                      19.994905471801758,
+                      30.324153900146484
+                    ],
+                    [
+                      22.573720932006836,
+                      30.350311279296875
+                    ],
+                    [
+                      32.27886199951172,
+                      30.356563568115234
+                    ],
+                    [
+                      35.16230010986328,
+                      30.3400821685791
+                    ],
+                    [
+                      39.02362060546875,
+                      30.34375
+                    ],
+                    [
+                      44.56282043457031,
+                      30.301658630371094
+                    ],
+                    [
+                      69.1307373046875,
+                      29.97463607788086
+                    ],
+                    [
+                      81.4146957397461,
+                      29.8737850189209
+                    ],
+                    [
+                      88.3733139038086,
+                      29.869762420654297
+                    ],
+                    [
+                      105.98260498046875,
+                      29.993392944335938
+                    ],
+                    [
+                      112.51942443847656,
+                      29.991405487060547
+                    ],
+                    [
+                      118.26656341552734,
+                      29.96605682373047
+                    ],
+                    [
+                      133.6168212890625,
+                      29.675750732421875
+                    ],
+                    [
+                      142.83448791503906,
+                      29.564619064331055
+                    ],
+                    [
+                      145.7561798095703,
+                      29.5814151763916
+                    ]
+                  ]
+                },
+                {
+                  "face": 64353,
+                  "flags": 0,
+                  "native_count": 12,
+                  "rust_count": 12,
+                  "row": 0,
+                  "native": [
+                    0.0,
+                    24.958446502685547
+                  ],
+                  "rust": [
+                    0.0,
+                    24.958450317382812
+                  ],
+                  "native_profile": [
+                    [
+                      0.0,
+                      24.958446502685547
+                    ],
+                    [
+                      2.1110715866088867,
+                      24.914310455322266
+                    ],
+                    [
+                      12.222487449645996,
+                      24.89041519165039
+                    ],
+                    [
+                      42.556732177734375,
+                      25.099979400634766
+                    ],
+                    [
+                      52.668148040771484,
+                      25.15216827392578
+                    ],
+                    [
+                      73.66531372070312,
+                      25.186304092407227
+                    ],
+                    [
+                      93.11380767822266,
+                      25.17574691772461
+                    ],
+                    [
+                      113.33663940429688,
+                      25.27646255493164
+                    ],
+                    [
+                      123.44805908203125,
+                      25.278682708740234
+                    ],
+                    [
+                      143.67088317871094,
+                      25.09044647216797
+                    ],
+                    [
+                      162.881591796875,
+                      25.121871948242188
+                    ],
+                    [
+                      172.7877197265625,
+                      25.174650192260742
+                    ]
+                  ],
+                  "rust_profile": [
+                    [
+                      0.0,
+                      24.958450317382812
+                    ],
+                    [
+                      2.1110715866088867,
+                      24.914310455322266
+                    ],
+                    [
+                      12.222487449645996,
+                      24.89041519165039
+                    ],
+                    [
+                      42.556732177734375,
+                      25.099979400634766
+                    ],
+                    [
+                      52.668148040771484,
+                      25.15216827392578
+                    ],
+                    [
+                      73.66531372070312,
+                      25.186304092407227
+                    ],
+                    [
+                      93.11380767822266,
+                      25.17574691772461
+                    ],
+                    [
+                      113.33663940429688,
+                      25.27646255493164
+                    ],
+                    [
+                      123.44805908203125,
+                      25.278682708740234
+                    ],
+                    [
+                      143.67088317871094,
+                      25.09044647216797
+                    ],
+                    [
+                      162.881591796875,
+                      25.121871948242188
+                    ],
+                    [
+                      172.7877197265625,
+                      25.174650192260742
+                    ]
+                  ]
+                },
+                {
+                  "face": 842545,
+                  "flags": 0,
+                  "native_count": 24,
+                  "rust_count": 24,
+                  "row": 23,
+                  "native": [
+                    148.3950653076172,
+                    6.76627254486084
+                  ],
+                  "rust": [
+                    148.3950653076172,
+                    6.766272068023682
+                  ],
+                  "native_profile": [
+                    [
+                      0.0,
+                      6.459977626800537
+                    ],
+                    [
+                      7.3180670738220215,
+                      6.495091915130615
+                    ],
+                    [
+                      21.2669734954834,
+                      6.489044189453125
+                    ],
+                    [
+                      26.098024368286133,
+                      6.517070293426514
+                    ],
+                    [
+                      35.21588134765625,
+                      6.666487693786621
+                    ],
+                    [
+                      42.19033432006836,
+                      6.749726295471191
+                    ],
+                    [
+                      49.16478729248047,
+                      6.733450412750244
+                    ],
+                    [
+                      56.13924026489258,
+                      6.781404972076416
+                    ],
+                    [
+                      60.525596618652344,
+                      6.779291152954102
+                    ],
+                    [
+                      63.11369323730469,
+                      6.74281120300293
+                    ],
+                    [
+                      65.38518524169922,
+                      6.705705165863037
+                    ],
+                    [
+                      70.08814239501953,
+                      6.595211982727051
+                    ],
+                    [
+                      77.0625991821289,
+                      6.474842071533203
+                    ],
+                    [
+                      78.48090362548828,
+                      6.483033657073975
+                    ],
+                    [
+                      84.03704833984375,
+                      6.5681586265563965
+                    ],
+                    [
+                      90.36761474609375,
+                      6.877884864807129
+                    ],
+                    [
+                      91.57662963867188,
+                      6.895256996154785
+                    ],
+                    [
+                      97.98595428466797,
+                      6.780875205993652
+                    ],
+                    [
+                      104.67234802246094,
+                      6.73322057723999
+                    ],
+                    [
+                      125.88456726074219,
+                      6.8039469718933105
+                    ],
+                    [
+                      130.8488006591797,
+                      6.864871978759766
+                    ],
+                    [
+                      135.15501403808594,
+                      6.897151947021484
+                    ],
+                    [
+                      143.93307495117188,
+                      6.852772235870361
+                    ],
+                    [
+                      148.3950653076172,
+                      6.76627254486084
+                    ]
+                  ],
+                  "rust_profile": [
+                    [
+                      0.0,
+                      6.459977626800537
+                    ],
+                    [
+                      7.3180670738220215,
+                      6.495091915130615
+                    ],
+                    [
+                      21.2669734954834,
+                      6.489044189453125
+                    ],
+                    [
+                      26.098024368286133,
+                      6.517070293426514
+                    ],
+                    [
+                      35.21588134765625,
+                      6.666487693786621
+                    ],
+                    [
+                      42.19033432006836,
+                      6.749726295471191
+                    ],
+                    [
+                      49.16478729248047,
+                      6.733450412750244
+                    ],
+                    [
+                      56.13924026489258,
+                      6.781404972076416
+                    ],
+                    [
+                      60.525596618652344,
+                      6.779291152954102
+                    ],
+                    [
+                      63.11369323730469,
+                      6.74281120300293
+                    ],
+                    [
+                      65.38518524169922,
+                      6.705705165863037
+                    ],
+                    [
+                      70.08814239501953,
+                      6.595211982727051
+                    ],
+                    [
+                      77.0625991821289,
+                      6.474842071533203
+                    ],
+                    [
+                      78.48090362548828,
+                      6.483033657073975
+                    ],
+                    [
+                      84.03704833984375,
+                      6.5681586265563965
+                    ],
+                    [
+                      90.36761474609375,
+                      6.877884864807129
+                    ],
+                    [
+                      91.57662963867188,
+                      6.895256996154785
+                    ],
+                    [
+                      97.98595428466797,
+                      6.780875205993652
+                    ],
+                    [
+                      104.67234802246094,
+                      6.73322057723999
+                    ],
+                    [
+                      125.88456726074219,
+                      6.8039469718933105
+                    ],
+                    [
+                      130.8488006591797,
+                      6.864871978759766
+                    ],
+                    [
+                      135.15501403808594,
+                      6.897151947021484
+                    ],
+                    [
+                      143.93307495117188,
+                      6.852772235870361
+                    ],
+                    [
+                      148.3950653076172,
+                      6.766272068023682
+                    ]
+                  ]
+                },
+                {
+                  "face": 1008649,
+                  "flags": 0,
+                  "native_count": 22,
+                  "rust_count": 22,
+                  "row": 0,
+                  "native": [
+                    0.0,
+                    1.5408159494400024
+                  ],
+                  "rust": [
+                    0.0,
+                    1.5408176183700562
+                  ],
+                  "native_profile": [
+                    [
+                      0.0,
+                      1.5408159494400024
+                    ],
+                    [
+                      3.013244390487671,
+                      1.5121147632598877
+                    ],
+                    [
+                      12.855744361877441,
+                      1.5095676183700562
+                    ],
+                    [
+                      22.698244094848633,
+                      1.6537028551101685
+                    ],
+                    [
+                      32.54074478149414,
+                      1.7691352367401123
+                    ],
+                    [
+                      42.383243560791016,
+                      1.8003852367401123
+                    ],
+                    [
+                      52.225746154785156,
+                      1.6658176183700562
+                    ],
+                    [
+                      62.06824493408203,
+                      1.4878852367401123
+                    ],
+                    [
+                      71.9107437133789,
+                      1.3628852367401123
+                    ],
+                    [
+                      81.75324249267578,
+                      1.4349528551101685
+                    ],
+                    [
+                      91.59574127197266,
+                      1.5599528551101685
+                    ],
+                    [
+                      111.28074645996094,
+                      1.6996147632598877
+                    ],
+                    [
+                      121.12324523925781,
+                      1.7283176183700562
+                    ],
+                    [
+                      130.9657440185547,
+                      1.7066352367401123
+                    ],
+                    [
+                      140.80824279785156,
+                      1.5912028551101685
+                    ],
+                    [
+                      147.6373291015625,
+                      1.5309394598007202
+                    ],
+                    [
+                      160.4932403564453,
+                      1.4540880918502808
+                    ],
+                    [
+                      173.3491668701172,
+                      1.4614189863204956
+                    ],
+                    [
+                      177.16482543945312,
+                      1.4856486320495605
+                    ],
+                    [
+                      193.03416442871094,
+                      1.5264662504196167
+                    ],
+                    [
+                      199.86325073242188,
+                      1.53125
+                    ],
+                    [
+                      207.14675903320312,
+                      1.5136300325393677
+                    ]
+                  ],
+                  "rust_profile": [
+                    [
+                      0.0,
+                      1.5408176183700562
+                    ],
+                    [
+                      3.013244390487671,
+                      1.5121147632598877
+                    ],
+                    [
+                      12.855744361877441,
+                      1.5095676183700562
+                    ],
+                    [
+                      22.698244094848633,
+                      1.6537028551101685
+                    ],
+                    [
+                      32.54074478149414,
+                      1.7691352367401123
+                    ],
+                    [
+                      42.383243560791016,
+                      1.8003852367401123
+                    ],
+                    [
+                      52.225746154785156,
+                      1.6658176183700562
+                    ],
+                    [
+                      62.06824493408203,
+                      1.4878852367401123
+                    ],
+                    [
+                      71.9107437133789,
+                      1.3628852367401123
+                    ],
+                    [
+                      81.75324249267578,
+                      1.4349528551101685
+                    ],
+                    [
+                      91.59574127197266,
+                      1.5599528551101685
+                    ],
+                    [
+                      111.28074645996094,
+                      1.6996147632598877
+                    ],
+                    [
+                      121.12324523925781,
+                      1.7283176183700562
+                    ],
+                    [
+                      130.9657440185547,
+                      1.7066352367401123
+                    ],
+                    [
+                      140.80824279785156,
+                      1.5912028551101685
+                    ],
+                    [
+                      147.6373291015625,
+                      1.5309394598007202
+                    ],
+                    [
+                      160.4932403564453,
+                      1.4540880918502808
+                    ],
+                    [
+                      173.3491668701172,
+                      1.4614189863204956
+                    ],
+                    [
+                      177.16482543945312,
+                      1.4856486320495605
+                    ],
+                    [
+                      193.03416442871094,
+                      1.5264662504196167
+                    ],
+                    [
+                      199.86325073242188,
+                      1.53125
+                    ],
+                    [
+                      207.14675903320312,
+                      1.5136300325393677
+                    ]
+                  ]
+                },
+                {
+                  "face": 1189033,
+                  "flags": 0,
+                  "native_count": 13,
+                  "rust_count": 13,
+                  "row": 0,
+                  "native": [
+                    0.0,
+                    9.031825065612793
+                  ],
+                  "rust": [
+                    0.0,
+                    9.03182601928711
+                  ],
+                  "native_profile": [
+                    [
+                      0.0,
+                      9.031825065612793
+                    ],
+                    [
+                      12.084147453308105,
+                      8.884322166442871
+                    ],
+                    [
+                      18.355159759521484,
+                      8.852958679199219
+                    ],
+                    [
+                      26.79348373413086,
+                      8.881570816040039
+                    ],
+                    [
+                      41.89785385131836,
+                      8.980499267578125
+                    ],
+                    [
+                      52.86149597167969,
+                      9.008328437805176
+                    ],
+                    [
+                      74.78878021240234,
+                      8.878228187561035
+                    ],
+                    [
+                      78.27616119384766,
+                      8.872888565063477
+                    ],
+                    [
+                      85.7524185180664,
+                      8.813532829284668
+                    ],
+                    [
+                      92.98550415039062,
+                      8.80251693725586
+                    ],
+                    [
+                      96.71605682373047,
+                      8.78125
+                    ],
+                    [
+                      107.67970275878906,
+                      8.8125638961792
+                    ],
+                    [
+                      111.3895263671875,
+                      8.846785545349121
+                    ]
+                  ],
+                  "rust_profile": [
+                    [
+                      0.0,
+                      9.03182601928711
+                    ],
+                    [
+                      12.084147453308105,
+                      8.884322166442871
+                    ],
+                    [
+                      18.355159759521484,
+                      8.852958679199219
+                    ],
+                    [
+                      26.79348373413086,
+                      8.881570816040039
+                    ],
+                    [
+                      41.89785385131836,
+                      8.980499267578125
+                    ],
+                    [
+                      52.86149597167969,
+                      9.008328437805176
+                    ],
+                    [
+                      74.78878021240234,
+                      8.878228187561035
+                    ],
+                    [
+                      78.27616119384766,
+                      8.872888565063477
+                    ],
+                    [
+                      85.7524185180664,
+                      8.813532829284668
+                    ],
+                    [
+                      92.98550415039062,
+                      8.80251693725586
+                    ],
+                    [
+                      96.71605682373047,
+                      8.78125
+                    ],
+                    [
+                      107.67970275878906,
+                      8.8125638961792
+                    ],
+                    [
+                      111.3895263671875,
+                      8.846785545349121
+                    ]
+                  ]
+                }
+              ]
+            },
+            "stage2_cell_n": {
+              "values": 597635,
+              "bitwise": 597635,
+              "max_ulp": 0
+            },
+            "stage3": {
+              "faces": 1230433,
+              "faces_bitwise": 1230427,
+              "row_count_mismatches": 0,
+              "max_ulp": 54,
+              "faces_minimum_elevation": {
+                "values": 1230433,
+                "bitwise": 1230433,
+                "max_ulp": 0
+              },
+              "faces_low_elevation_centroid": {
+                "values": 1230433,
+                "bitwise": 1230430,
+                "max_ulp": 14
+              }
+            },
+            "stage4": {
+              "area": "LakeMerapaus",
+              "cells": 597635,
+              "excluded_stitch_tin_cells": 0,
+              "volume_all": {
+                "cells": 597635,
+                "row_count_mismatch": 0,
+                "bitwise_cells": 597635,
+                "bitwise_rate": 1.0,
+                "values_compared": 12279614,
+                "values_bitwise": 12279614,
+                "max_ulp": 0,
+                "first_mismatch": null,
+                "first_row_count_mismatch": null
+              },
+              "volume": {
+                "cells": 597635,
+                "row_count_mismatch": 0,
+                "bitwise_cells": 597635,
+                "bitwise_rate": 1.0,
+                "values_compared": 12279614,
+                "values_bitwise": 12279614,
+                "max_ulp": 0,
+                "first_mismatch": null,
+                "first_row_count_mismatch": null
+              },
+              "surface_area": {
+                "compared": 597635,
+                "bitwise": 597635,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "minimum_elevation_all": {
+                "compared": 597635,
+                "bitwise": 597635,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "minimum_elevation": {
+                "compared": 597635,
+                "bitwise": 597635,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "facepoints_elevation": {
+                "compared": 636853,
+                "bitwise": 636851,
+                "bitwise_rate": 0.9999968595578571,
+                "max_ulp": 1,
+                "within_1_ulp": 2,
+                "first_mismatch": 589380
+              }
+            },
+            "seconds": {
+              "geometry_read": 0.8634988,
+              "terrain_open": 0.0272016,
+              "stage2": 0.0066629,
+              "stage1_stage4_sweep": 12.1112981,
+              "stage3": 0.7278234,
+              "stage4_clamp": 0.0752175,
+              "compare": 0.0400393
+            }
+          }
+        },
+        "total_seconds": 13.8815206
+      }
+    },
+    "producers": {
+      "mapper": "a local work folder",
+      "pc": "a local work folder"
+    },
+    "native_mapper_vs_pc": {
+      "LakeMerapaus": {
+        "differ": [],
+        "only_in_first": [],
+        "only_in_second": []
+      }
+    },
+    "finished": "2026-11-26 07:33:02"
+  },
+  "rust_j_done": {
+    "case": "ebfe-maurepas",
+    "step": "rust",
+    "binary": "a local work folder",
+    "binary_sha256": "859b0bdc7b5602a2badaa382e058bf3bf37a85f0ad3a19c8fb92eb17bfdd4f5e",
+    "variants": {
+      "mapper/introsort": {
+        "args": [
+          "all",
+          "a local work folder",
+          "--compare",
+          "--report",
+          "a local work folder",
+          "--threads",
+          "8",
+          "--sort",
+          "introsort",
+          "--mode",
+          "native",
+          "--out",
+          "a local work folder"
+        ],
+        "producer": "mapper",
+        "primary": true,
+        "rc": 0,
+        "wall_s": 30.9,
+        "stderr_tail": "ras-preprocess: wrote a local work folder",
+        "parity": {
+          "LakeMerapaus": {
+            "faces": 1230433,
+            "cells": 597635,
+            "stage1": {
+              "faces": 1230433,
+              "faces_compared": 1230433,
+              "excluded_stitch_tin_faces": 0,
+              "bitwise_faces": 1230433,
+              "bitwise_rate": 1.0,
+              "bitwise_faces_all": 1230433,
+              "bitwise_rate_all": 1.0,
+              "count_mismatch_faces": 0,
+              "value_mismatch_faces": 0,
+              "max_station_abs_diff": 0.0,
+              "max_elevation_abs_diff": 0.0,
+              "max_station_ulp": 0,
+              "max_elevation_ulp": 0,
+              "endpoint_only_faces": 0,
+              "mismatch_multi_tile_faces": 0,
+              "native_points": 19333317,
+              "rust_points": 19333317,
+              "facepoints_elevation_bitwise": 636853,
+              "facepoints_elevation_total": 636853,
+              "facepoints_elevation_max_abs_diff": 0.0,
+              "first_mismatches": []
+            },
+            "stage2_cell_n": {
+              "values": 597635,
+              "bitwise": 597635,
+              "max_ulp": 0
+            },
+            "stage3": {
+              "faces": 1230433,
+              "faces_bitwise": 1230433,
+              "row_count_mismatches": 0,
+              "max_ulp": 0,
+              "faces_minimum_elevation": {
+                "values": 1230433,
+                "bitwise": 1230433,
+                "max_ulp": 0
+              },
+              "faces_low_elevation_centroid": {
+                "values": 1230433,
+                "bitwise": 1230433,
+                "max_ulp": 0
+              }
+            },
+            "stage4": {
+              "area": "LakeMerapaus",
+              "cells": 597635,
+              "excluded_stitch_tin_cells": 0,
+              "volume_all": {
+                "cells": 597635,
+                "row_count_mismatch": 0,
+                "bitwise_cells": 597635,
+                "bitwise_rate": 1.0,
+                "values_compared": 12279614,
+                "values_bitwise": 12279614,
+                "max_ulp": 0,
+                "first_mismatch": null,
+                "first_row_count_mismatch": null
+              },
+              "volume": {
+                "cells": 597635,
+                "row_count_mismatch": 0,
+                "bitwise_cells": 597635,
+                "bitwise_rate": 1.0,
+                "values_compared": 12279614,
+                "values_bitwise": 12279614,
+                "max_ulp": 0,
+                "first_mismatch": null,
+                "first_row_count_mismatch": null
+              },
+              "surface_area": {
+                "compared": 597635,
+                "bitwise": 597635,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "minimum_elevation_all": {
+                "compared": 597635,
+                "bitwise": 597635,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "minimum_elevation": {
+                "compared": 597635,
+                "bitwise": 597635,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "facepoints_elevation": {
+                "compared": 636853,
+                "bitwise": 636853,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              }
+            },
+            "seconds": {
+              "geometry_read": 1.1648916,
+              "terrain_open": 0.034931,
+              "stage2": 0.011749,
+              "stage1_stage4_sweep": 25.132087,
+              "stage3": 1.8654494000000001,
+              "stage4_clamp": 0.1324349,
+              "compare": 0.0753572,
+              "write": 2.1941405
+            }
+          }
+        },
+        "total_seconds": 30.7942126,
+        "bundle_compare": {
+          "LakeMerapaus/Faces Profile Info": {
+            "stage": 1,
+            "shape_rust": [
+              1230433,
+              2
+            ],
+            "shape_native": [
+              1230433,
+              2
+            ],
+            "elements": 2460866,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Faces Profile Values": {
+            "stage": 1,
+            "shape_rust": [
+              19333317,
+              2
+            ],
+            "shape_native": [
+              19333317,
+              2
+            ],
+            "elements": 38666634,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Cells Center Manning's n": {
+            "stage": 2,
+            "shape_rust": [
+              597635
+            ],
+            "shape_native": [
+              597635
+            ],
+            "elements": 597635,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Faces Area Elevation Info": {
+            "stage": 3,
+            "shape_rust": [
+              1230433,
+              2
+            ],
+            "shape_native": [
+              1230433,
+              2
+            ],
+            "elements": 2460866,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Faces Area Elevation Values": {
+            "stage": 3,
+            "shape_rust": [
+              5887799,
+              4
+            ],
+            "shape_native": [
+              5887799,
+              4
+            ],
+            "elements": 23551196,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Faces Minimum Elevation": {
+            "stage": 3,
+            "shape_rust": [
+              1230433
+            ],
+            "shape_native": [
+              1230433
+            ],
+            "elements": 1230433,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Faces Low Elevation Centroid": {
+            "stage": 3,
+            "shape_rust": [
+              1230433
+            ],
+            "shape_native": [
+              1230433
+            ],
+            "elements": 1230433,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Cells Volume Elevation Info": {
+            "stage": 4,
+            "shape_rust": [
+              597635,
+              2
+            ],
+            "shape_native": [
+              597635,
+              2
+            ],
+            "elements": 1195270,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Cells Volume Elevation Values": {
+            "stage": 4,
+            "shape_rust": [
+              6139807,
+              2
+            ],
+            "shape_native": [
+              6139807,
+              2
+            ],
+            "elements": 12279614,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Cells Surface Area": {
+            "stage": 4,
+            "shape_rust": [
+              597635
+            ],
+            "shape_native": [
+              597635
+            ],
+            "elements": 597635,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Cells Minimum Elevation": {
+            "stage": 4,
+            "shape_rust": [
+              597635
+            ],
+            "shape_native": [
+              597635
+            ],
+            "elements": 597635,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/FacePoints Elevation": {
+            "stage": 4,
+            "shape_rust": [
+              636853
+            ],
+            "shape_native": [
+              636853
+            ],
+            "elements": 636853,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          }
+        }
+      },
+      "mapper/legacy": {
+        "args": [
+          "all",
+          "a local work folder",
+          "--compare",
+          "--report",
+          "a local work folder",
+          "--threads",
+          "8",
+          "--sort",
+          "legacy",
+          "--mode",
+          "native"
+        ],
+        "producer": "mapper",
+        "primary": false,
+        "rc": 0,
+        "wall_s": 31.36,
+        "stderr_tail": "",
+        "parity": {
+          "LakeMerapaus": {
+            "faces": 1230433,
+            "cells": 597635,
+            "stage1": {
+              "faces": 1230433,
+              "faces_compared": 1230433,
+              "excluded_stitch_tin_faces": 0,
+              "bitwise_faces": 1230427,
+              "bitwise_rate": 0.999995123667847,
+              "bitwise_faces_all": 1230427,
+              "bitwise_rate_all": 0.999995123667847,
+              "count_mismatch_faces": 0,
+              "value_mismatch_faces": 6,
+              "max_station_abs_diff": 0.0,
+              "max_elevation_abs_diff": 3.814697265625e-06,
+              "max_station_ulp": 0,
+              "max_elevation_ulp": 14,
+              "endpoint_only_faces": 6,
+              "mismatch_multi_tile_faces": 0,
+              "native_points": 19333317,
+              "rust_points": 19333317,
+              "facepoints_elevation_bitwise": 636851,
+              "facepoints_elevation_total": 636853,
+              "facepoints_elevation_max_abs_diff": 9.5367431640625e-07,
+              "first_mismatches": [
+                {
+                  "face": 30275,
+                  "flags": 0,
+                  "native_count": 18,
+                  "rust_count": 18,
+                  "row": 0,
+                  "native": [
+                    0.0,
+                    29.994184494018555
+                  ],
+                  "rust": [
+                    0.0,
+                    29.994182586669922
+                  ],
+                  "native_profile": [
+                    [
+                      0.0,
+                      29.994184494018555
+                    ],
+                    [
+                      6.123823642730713,
+                      30.136062622070312
+                    ],
+                    [
+                      14.064905166625977,
+                      30.226293563842773
+                    ],
+                    [
+                      19.994905471801758,
+                      30.324153900146484
+                    ],
+                    [
+                      22.573720932006836,
+                      30.350311279296875
+                    ],
+                    [
+                      32.27886199951172,
+                      30.356563568115234
+                    ],
+                    [
+                      35.16230010986328,
+                      30.3400821685791
+                    ],
+                    [
+                      39.02362060546875,
+                      30.34375
+                    ],
+                    [
+                      44.56282043457031,
+                      30.301658630371094
+                    ],
+                    [
+                      69.1307373046875,
+                      29.97463607788086
+                    ],
+                    [
+                      81.4146957397461,
+                      29.8737850189209
+                    ],
+                    [
+                      88.3733139038086,
+                      29.869762420654297
+                    ],
+                    [
+                      105.98260498046875,
+                      29.993392944335938
+                    ],
+                    [
+                      112.51942443847656,
+                      29.991405487060547
+                    ],
+                    [
+                      118.26656341552734,
+                      29.96605682373047
+                    ],
+                    [
+                      133.6168212890625,
+                      29.675750732421875
+                    ],
+                    [
+                      142.83448791503906,
+                      29.564619064331055
+                    ],
+                    [
+                      145.7561798095703,
+                      29.5814151763916
+                    ]
+                  ],
+                  "rust_profile": [
+                    [
+                      0.0,
+                      29.994182586669922
+                    ],
+                    [
+                      6.123823642730713,
+                      30.136062622070312
+                    ],
+                    [
+                      14.064905166625977,
+                      30.226293563842773
+                    ],
+                    [
+                      19.994905471801758,
+                      30.324153900146484
+                    ],
+                    [
+                      22.573720932006836,
+                      30.350311279296875
+                    ],
+                    [
+                      32.27886199951172,
+                      30.356563568115234
+                    ],
+                    [
+                      35.16230010986328,
+                      30.3400821685791
+                    ],
+                    [
+                      39.02362060546875,
+                      30.34375
+                    ],
+                    [
+                      44.56282043457031,
+                      30.301658630371094
+                    ],
+                    [
+                      69.1307373046875,
+                      29.97463607788086
+                    ],
+                    [
+                      81.4146957397461,
+                      29.8737850189209
+                    ],
+                    [
+                      88.3733139038086,
+                      29.869762420654297
+                    ],
+                    [
+                      105.98260498046875,
+                      29.993392944335938
+                    ],
+                    [
+                      112.51942443847656,
+                      29.991405487060547
+                    ],
+                    [
+                      118.26656341552734,
+                      29.96605682373047
+                    ],
+                    [
+                      133.6168212890625,
+                      29.675750732421875
+                    ],
+                    [
+                      142.83448791503906,
+                      29.564619064331055
+                    ],
+                    [
+                      145.7561798095703,
+                      29.5814151763916
+                    ]
+                  ]
+                },
+                {
+                  "face": 64353,
+                  "flags": 0,
+                  "native_count": 12,
+                  "rust_count": 12,
+                  "row": 0,
+                  "native": [
+                    0.0,
+                    24.958446502685547
+                  ],
+                  "rust": [
+                    0.0,
+                    24.958450317382812
+                  ],
+                  "native_profile": [
+                    [
+                      0.0,
+                      24.958446502685547
+                    ],
+                    [
+                      2.1110715866088867,
+                      24.914310455322266
+                    ],
+                    [
+                      12.222487449645996,
+                      24.89041519165039
+                    ],
+                    [
+                      42.556732177734375,
+                      25.099979400634766
+                    ],
+                    [
+                      52.668148040771484,
+                      25.15216827392578
+                    ],
+                    [
+                      73.66531372070312,
+                      25.186304092407227
+                    ],
+                    [
+                      93.11380767822266,
+                      25.17574691772461
+                    ],
+                    [
+                      113.33663940429688,
+                      25.27646255493164
+                    ],
+                    [
+                      123.44805908203125,
+                      25.278682708740234
+                    ],
+                    [
+                      143.67088317871094,
+                      25.09044647216797
+                    ],
+                    [
+                      162.881591796875,
+                      25.121871948242188
+                    ],
+                    [
+                      172.7877197265625,
+                      25.174650192260742
+                    ]
+                  ],
+                  "rust_profile": [
+                    [
+                      0.0,
+                      24.958450317382812
+                    ],
+                    [
+                      2.1110715866088867,
+                      24.914310455322266
+                    ],
+                    [
+                      12.222487449645996,
+                      24.89041519165039
+                    ],
+                    [
+                      42.556732177734375,
+                      25.099979400634766
+                    ],
+                    [
+                      52.668148040771484,
+                      25.15216827392578
+                    ],
+                    [
+                      73.66531372070312,
+                      25.186304092407227
+                    ],
+                    [
+                      93.11380767822266,
+                      25.17574691772461
+                    ],
+                    [
+                      113.33663940429688,
+                      25.27646255493164
+                    ],
+                    [
+                      123.44805908203125,
+                      25.278682708740234
+                    ],
+                    [
+                      143.67088317871094,
+                      25.09044647216797
+                    ],
+                    [
+                      162.881591796875,
+                      25.121871948242188
+                    ],
+                    [
+                      172.7877197265625,
+                      25.174650192260742
+                    ]
+                  ]
+                },
+                {
+                  "face": 842545,
+                  "flags": 0,
+                  "native_count": 24,
+                  "rust_count": 24,
+                  "row": 23,
+                  "native": [
+                    148.3950653076172,
+                    6.76627254486084
+                  ],
+                  "rust": [
+                    148.3950653076172,
+                    6.766272068023682
+                  ],
+                  "native_profile": [
+                    [
+                      0.0,
+                      6.459977626800537
+                    ],
+                    [
+                      7.3180670738220215,
+                      6.495091915130615
+                    ],
+                    [
+                      21.2669734954834,
+                      6.489044189453125
+                    ],
+                    [
+                      26.098024368286133,
+                      6.517070293426514
+                    ],
+                    [
+                      35.21588134765625,
+                      6.666487693786621
+                    ],
+                    [
+                      42.19033432006836,
+                      6.749726295471191
+                    ],
+                    [
+                      49.16478729248047,
+                      6.733450412750244
+                    ],
+                    [
+                      56.13924026489258,
+                      6.781404972076416
+                    ],
+                    [
+                      60.525596618652344,
+                      6.779291152954102
+                    ],
+                    [
+                      63.11369323730469,
+                      6.74281120300293
+                    ],
+                    [
+                      65.38518524169922,
+                      6.705705165863037
+                    ],
+                    [
+                      70.08814239501953,
+                      6.595211982727051
+                    ],
+                    [
+                      77.0625991821289,
+                      6.474842071533203
+                    ],
+                    [
+                      78.48090362548828,
+                      6.483033657073975
+                    ],
+                    [
+                      84.03704833984375,
+                      6.5681586265563965
+                    ],
+                    [
+                      90.36761474609375,
+                      6.877884864807129
+                    ],
+                    [
+                      91.57662963867188,
+                      6.895256996154785
+                    ],
+                    [
+                      97.98595428466797,
+                      6.780875205993652
+                    ],
+                    [
+                      104.67234802246094,
+                      6.73322057723999
+                    ],
+                    [
+                      125.88456726074219,
+                      6.8039469718933105
+                    ],
+                    [
+                      130.8488006591797,
+                      6.864871978759766
+                    ],
+                    [
+                      135.15501403808594,
+                      6.897151947021484
+                    ],
+                    [
+                      143.93307495117188,
+                      6.852772235870361
+                    ],
+                    [
+                      148.3950653076172,
+                      6.76627254486084
+                    ]
+                  ],
+                  "rust_profile": [
+                    [
+                      0.0,
+                      6.459977626800537
+                    ],
+                    [
+                      7.3180670738220215,
+                      6.495091915130615
+                    ],
+                    [
+                      21.2669734954834,
+                      6.489044189453125
+                    ],
+                    [
+                      26.098024368286133,
+                      6.517070293426514
+                    ],
+                    [
+                      35.21588134765625,
+                      6.666487693786621
+                    ],
+                    [
+                      42.19033432006836,
+                      6.749726295471191
+                    ],
+                    [
+                      49.16478729248047,
+                      6.733450412750244
+                    ],
+                    [
+                      56.13924026489258,
+                      6.781404972076416
+                    ],
+                    [
+                      60.525596618652344,
+                      6.779291152954102
+                    ],
+                    [
+                      63.11369323730469,
+                      6.74281120300293
+                    ],
+                    [
+                      65.38518524169922,
+                      6.705705165863037
+                    ],
+                    [
+                      70.08814239501953,
+                      6.595211982727051
+                    ],
+                    [
+                      77.0625991821289,
+                      6.474842071533203
+                    ],
+                    [
+                      78.48090362548828,
+                      6.483033657073975
+                    ],
+                    [
+                      84.03704833984375,
+                      6.5681586265563965
+                    ],
+                    [
+                      90.36761474609375,
+                      6.877884864807129
+                    ],
+                    [
+                      91.57662963867188,
+                      6.895256996154785
+                    ],
+                    [
+                      97.98595428466797,
+                      6.780875205993652
+                    ],
+                    [
+                      104.67234802246094,
+                      6.73322057723999
+                    ],
+                    [
+                      125.88456726074219,
+                      6.8039469718933105
+                    ],
+                    [
+                      130.8488006591797,
+                      6.864871978759766
+                    ],
+                    [
+                      135.15501403808594,
+                      6.897151947021484
+                    ],
+                    [
+                      143.93307495117188,
+                      6.852772235870361
+                    ],
+                    [
+                      148.3950653076172,
+                      6.766272068023682
+                    ]
+                  ]
+                },
+                {
+                  "face": 1008649,
+                  "flags": 0,
+                  "native_count": 22,
+                  "rust_count": 22,
+                  "row": 0,
+                  "native": [
+                    0.0,
+                    1.5408159494400024
+                  ],
+                  "rust": [
+                    0.0,
+                    1.5408176183700562
+                  ],
+                  "native_profile": [
+                    [
+                      0.0,
+                      1.5408159494400024
+                    ],
+                    [
+                      3.013244390487671,
+                      1.5121147632598877
+                    ],
+                    [
+                      12.855744361877441,
+                      1.5095676183700562
+                    ],
+                    [
+                      22.698244094848633,
+                      1.6537028551101685
+                    ],
+                    [
+                      32.54074478149414,
+                      1.7691352367401123
+                    ],
+                    [
+                      42.383243560791016,
+                      1.8003852367401123
+                    ],
+                    [
+                      52.225746154785156,
+                      1.6658176183700562
+                    ],
+                    [
+                      62.06824493408203,
+                      1.4878852367401123
+                    ],
+                    [
+                      71.9107437133789,
+                      1.3628852367401123
+                    ],
+                    [
+                      81.75324249267578,
+                      1.4349528551101685
+                    ],
+                    [
+                      91.59574127197266,
+                      1.5599528551101685
+                    ],
+                    [
+                      111.28074645996094,
+                      1.6996147632598877
+                    ],
+                    [
+                      121.12324523925781,
+                      1.7283176183700562
+                    ],
+                    [
+                      130.9657440185547,
+                      1.7066352367401123
+                    ],
+                    [
+                      140.80824279785156,
+                      1.5912028551101685
+                    ],
+                    [
+                      147.6373291015625,
+                      1.5309394598007202
+                    ],
+                    [
+                      160.4932403564453,
+                      1.4540880918502808
+                    ],
+                    [
+                      173.3491668701172,
+                      1.4614189863204956
+                    ],
+                    [
+                      177.16482543945312,
+                      1.4856486320495605
+                    ],
+                    [
+                      193.03416442871094,
+                      1.5264662504196167
+                    ],
+                    [
+                      199.86325073242188,
+                      1.53125
+                    ],
+                    [
+                      207.14675903320312,
+                      1.5136300325393677
+                    ]
+                  ],
+                  "rust_profile": [
+                    [
+                      0.0,
+                      1.5408176183700562
+                    ],
+                    [
+                      3.013244390487671,
+                      1.5121147632598877
+                    ],
+                    [
+                      12.855744361877441,
+                      1.5095676183700562
+                    ],
+                    [
+                      22.698244094848633,
+                      1.6537028551101685
+                    ],
+                    [
+                      32.54074478149414,
+                      1.7691352367401123
+                    ],
+                    [
+                      42.383243560791016,
+                      1.8003852367401123
+                    ],
+                    [
+                      52.225746154785156,
+                      1.6658176183700562
+                    ],
+                    [
+                      62.06824493408203,
+                      1.4878852367401123
+                    ],
+                    [
+                      71.9107437133789,
+                      1.3628852367401123
+                    ],
+                    [
+                      81.75324249267578,
+                      1.4349528551101685
+                    ],
+                    [
+                      91.59574127197266,
+                      1.5599528551101685
+                    ],
+                    [
+                      111.28074645996094,
+                      1.6996147632598877
+                    ],
+                    [
+                      121.12324523925781,
+                      1.7283176183700562
+                    ],
+                    [
+                      130.9657440185547,
+                      1.7066352367401123
+                    ],
+                    [
+                      140.80824279785156,
+                      1.5912028551101685
+                    ],
+                    [
+                      147.6373291015625,
+                      1.5309394598007202
+                    ],
+                    [
+                      160.4932403564453,
+                      1.4540880918502808
+                    ],
+                    [
+                      173.3491668701172,
+                      1.4614189863204956
+                    ],
+                    [
+                      177.16482543945312,
+                      1.4856486320495605
+                    ],
+                    [
+                      193.03416442871094,
+                      1.5264662504196167
+                    ],
+                    [
+                      199.86325073242188,
+                      1.53125
+                    ],
+                    [
+                      207.14675903320312,
+                      1.5136300325393677
+                    ]
+                  ]
+                },
+                {
+                  "face": 1189033,
+                  "flags": 0,
+                  "native_count": 13,
+                  "rust_count": 13,
+                  "row": 0,
+                  "native": [
+                    0.0,
+                    9.031825065612793
+                  ],
+                  "rust": [
+                    0.0,
+                    9.03182601928711
+                  ],
+                  "native_profile": [
+                    [
+                      0.0,
+                      9.031825065612793
+                    ],
+                    [
+                      12.084147453308105,
+                      8.884322166442871
+                    ],
+                    [
+                      18.355159759521484,
+                      8.852958679199219
+                    ],
+                    [
+                      26.79348373413086,
+                      8.881570816040039
+                    ],
+                    [
+                      41.89785385131836,
+                      8.980499267578125
+                    ],
+                    [
+                      52.86149597167969,
+                      9.008328437805176
+                    ],
+                    [
+                      74.78878021240234,
+                      8.878228187561035
+                    ],
+                    [
+                      78.27616119384766,
+                      8.872888565063477
+                    ],
+                    [
+                      85.7524185180664,
+                      8.813532829284668
+                    ],
+                    [
+                      92.98550415039062,
+                      8.80251693725586
+                    ],
+                    [
+                      96.71605682373047,
+                      8.78125
+                    ],
+                    [
+                      107.67970275878906,
+                      8.8125638961792
+                    ],
+                    [
+                      111.3895263671875,
+                      8.846785545349121
+                    ]
+                  ],
+                  "rust_profile": [
+                    [
+                      0.0,
+                      9.03182601928711
+                    ],
+                    [
+                      12.084147453308105,
+                      8.884322166442871
+                    ],
+                    [
+                      18.355159759521484,
+                      8.852958679199219
+                    ],
+                    [
+                      26.79348373413086,
+                      8.881570816040039
+                    ],
+                    [
+                      41.89785385131836,
+                      8.980499267578125
+                    ],
+                    [
+                      52.86149597167969,
+                      9.008328437805176
+                    ],
+                    [
+                      74.78878021240234,
+                      8.878228187561035
+                    ],
+                    [
+                      78.27616119384766,
+                      8.872888565063477
+                    ],
+                    [
+                      85.7524185180664,
+                      8.813532829284668
+                    ],
+                    [
+                      92.98550415039062,
+                      8.80251693725586
+                    ],
+                    [
+                      96.71605682373047,
+                      8.78125
+                    ],
+                    [
+                      107.67970275878906,
+                      8.8125638961792
+                    ],
+                    [
+                      111.3895263671875,
+                      8.846785545349121
+                    ]
+                  ]
+                }
+              ]
+            },
+            "stage2_cell_n": {
+              "values": 597635,
+              "bitwise": 597635,
+              "max_ulp": 0
+            },
+            "stage3": {
+              "faces": 1230433,
+              "faces_bitwise": 1230427,
+              "row_count_mismatches": 0,
+              "max_ulp": 54,
+              "faces_minimum_elevation": {
+                "values": 1230433,
+                "bitwise": 1230433,
+                "max_ulp": 0
+              },
+              "faces_low_elevation_centroid": {
+                "values": 1230433,
+                "bitwise": 1230430,
+                "max_ulp": 14
+              }
+            },
+            "stage4": {
+              "area": "LakeMerapaus",
+              "cells": 597635,
+              "excluded_stitch_tin_cells": 0,
+              "volume_all": {
+                "cells": 597635,
+                "row_count_mismatch": 0,
+                "bitwise_cells": 597635,
+                "bitwise_rate": 1.0,
+                "values_compared": 12279614,
+                "values_bitwise": 12279614,
+                "max_ulp": 0,
+                "first_mismatch": null,
+                "first_row_count_mismatch": null
+              },
+              "volume": {
+                "cells": 597635,
+                "row_count_mismatch": 0,
+                "bitwise_cells": 597635,
+                "bitwise_rate": 1.0,
+                "values_compared": 12279614,
+                "values_bitwise": 12279614,
+                "max_ulp": 0,
+                "first_mismatch": null,
+                "first_row_count_mismatch": null
+              },
+              "surface_area": {
+                "compared": 597635,
+                "bitwise": 597635,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "minimum_elevation_all": {
+                "compared": 597635,
+                "bitwise": 597635,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "minimum_elevation": {
+                "compared": 597635,
+                "bitwise": 597635,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "facepoints_elevation": {
+                "compared": 636853,
+                "bitwise": 636851,
+                "bitwise_rate": 0.9999968595578571,
+                "max_ulp": 1,
+                "within_1_ulp": 2,
+                "first_mismatch": 589380
+              }
+            },
+            "seconds": {
+              "geometry_read": 2.2488469,
+              "terrain_open": 0.0596294,
+              "stage2": 0.0420269,
+              "stage1_stage4_sweep": 26.789066599999998,
+              "stage3": 1.74257,
+              "stage4_clamp": 0.1108349,
+              "compare": 0.0747964
+            }
+          }
+        },
+        "total_seconds": 31.2158791
+      },
+      "pc/introsort": {
+        "args": [
+          "all",
+          "a local work folder",
+          "--compare",
+          "--report",
+          "a local work folder",
+          "--threads",
+          "8",
+          "--sort",
+          "introsort",
+          "--mode",
+          "native",
+          "--out",
+          "a local work folder"
+        ],
+        "producer": "pc",
+        "primary": true,
+        "rc": 0,
+        "wall_s": 31.0,
+        "stderr_tail": "ras-preprocess: wrote a local work folder",
+        "parity": {
+          "LakeMerapaus": {
+            "faces": 1230433,
+            "cells": 597635,
+            "stage1": {
+              "faces": 1230433,
+              "faces_compared": 1230433,
+              "excluded_stitch_tin_faces": 0,
+              "bitwise_faces": 1230433,
+              "bitwise_rate": 1.0,
+              "bitwise_faces_all": 1230433,
+              "bitwise_rate_all": 1.0,
+              "count_mismatch_faces": 0,
+              "value_mismatch_faces": 0,
+              "max_station_abs_diff": 0.0,
+              "max_elevation_abs_diff": 0.0,
+              "max_station_ulp": 0,
+              "max_elevation_ulp": 0,
+              "endpoint_only_faces": 0,
+              "mismatch_multi_tile_faces": 0,
+              "native_points": 19333317,
+              "rust_points": 19333317,
+              "facepoints_elevation_bitwise": 636853,
+              "facepoints_elevation_total": 636853,
+              "facepoints_elevation_max_abs_diff": 0.0,
+              "first_mismatches": []
+            },
+            "stage2_cell_n": {
+              "values": 597635,
+              "bitwise": 597635,
+              "max_ulp": 0
+            },
+            "stage3": {
+              "faces": 1230433,
+              "faces_bitwise": 1230433,
+              "row_count_mismatches": 0,
+              "max_ulp": 0,
+              "faces_minimum_elevation": {
+                "values": 1230433,
+                "bitwise": 1230433,
+                "max_ulp": 0
+              },
+              "faces_low_elevation_centroid": {
+                "values": 1230433,
+                "bitwise": 1230433,
+                "max_ulp": 0
+              }
+            },
+            "stage4": {
+              "area": "LakeMerapaus",
+              "cells": 597635,
+              "excluded_stitch_tin_cells": 0,
+              "volume_all": {
+                "cells": 597635,
+                "row_count_mismatch": 0,
+                "bitwise_cells": 597635,
+                "bitwise_rate": 1.0,
+                "values_compared": 12279614,
+                "values_bitwise": 12279614,
+                "max_ulp": 0,
+                "first_mismatch": null,
+                "first_row_count_mismatch": null
+              },
+              "volume": {
+                "cells": 597635,
+                "row_count_mismatch": 0,
+                "bitwise_cells": 597635,
+                "bitwise_rate": 1.0,
+                "values_compared": 12279614,
+                "values_bitwise": 12279614,
+                "max_ulp": 0,
+                "first_mismatch": null,
+                "first_row_count_mismatch": null
+              },
+              "surface_area": {
+                "compared": 597635,
+                "bitwise": 597635,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "minimum_elevation_all": {
+                "compared": 597635,
+                "bitwise": 597635,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "minimum_elevation": {
+                "compared": 597635,
+                "bitwise": 597635,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "facepoints_elevation": {
+                "compared": 636853,
+                "bitwise": 636853,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              }
+            },
+            "seconds": {
+              "geometry_read": 2.27788,
+              "terrain_open": 0.0418262,
+              "stage2": 0.0251174,
+              "stage1_stage4_sweep": 26.5208792,
+              "stage3": 0.9053849,
+              "stage4_clamp": 0.0870389,
+              "compare": 0.0433642,
+              "write": 0.9133307
+            }
+          }
+        },
+        "total_seconds": 30.887161,
+        "bundle_compare": {
+          "LakeMerapaus/Faces Profile Info": {
+            "stage": 1,
+            "shape_rust": [
+              1230433,
+              2
+            ],
+            "shape_native": [
+              1230433,
+              2
+            ],
+            "elements": 2460866,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Faces Profile Values": {
+            "stage": 1,
+            "shape_rust": [
+              19333317,
+              2
+            ],
+            "shape_native": [
+              19333317,
+              2
+            ],
+            "elements": 38666634,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Cells Center Manning's n": {
+            "stage": 2,
+            "shape_rust": [
+              597635
+            ],
+            "shape_native": [
+              597635
+            ],
+            "elements": 597635,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Faces Area Elevation Info": {
+            "stage": 3,
+            "shape_rust": [
+              1230433,
+              2
+            ],
+            "shape_native": [
+              1230433,
+              2
+            ],
+            "elements": 2460866,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Faces Area Elevation Values": {
+            "stage": 3,
+            "shape_rust": [
+              5887799,
+              4
+            ],
+            "shape_native": [
+              5887799,
+              4
+            ],
+            "elements": 23551196,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Faces Minimum Elevation": {
+            "stage": 3,
+            "shape_rust": [
+              1230433
+            ],
+            "shape_native": [
+              1230433
+            ],
+            "elements": 1230433,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Faces Low Elevation Centroid": {
+            "stage": 3,
+            "shape_rust": [
+              1230433
+            ],
+            "shape_native": [
+              1230433
+            ],
+            "elements": 1230433,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Cells Volume Elevation Info": {
+            "stage": 4,
+            "shape_rust": [
+              597635,
+              2
+            ],
+            "shape_native": [
+              597635,
+              2
+            ],
+            "elements": 1195270,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Cells Volume Elevation Values": {
+            "stage": 4,
+            "shape_rust": [
+              6139807,
+              2
+            ],
+            "shape_native": [
+              6139807,
+              2
+            ],
+            "elements": 12279614,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Cells Surface Area": {
+            "stage": 4,
+            "shape_rust": [
+              597635
+            ],
+            "shape_native": [
+              597635
+            ],
+            "elements": 597635,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/Cells Minimum Elevation": {
+            "stage": 4,
+            "shape_rust": [
+              597635
+            ],
+            "shape_native": [
+              597635
+            ],
+            "elements": 597635,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "LakeMerapaus/FacePoints Elevation": {
+            "stage": 4,
+            "shape_rust": [
+              636853
+            ],
+            "shape_native": [
+              636853
+            ],
+            "elements": 636853,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          }
+        }
+      },
+      "pc/legacy": {
+        "args": [
+          "all",
+          "a local work folder",
+          "--compare",
+          "--report",
+          "a local work folder",
+          "--threads",
+          "8",
+          "--sort",
+          "legacy",
+          "--mode",
+          "native"
+        ],
+        "producer": "pc",
+        "primary": false,
+        "rc": 0,
+        "wall_s": 17.76,
+        "stderr_tail": "",
+        "parity": {
+          "LakeMerapaus": {
+            "faces": 1230433,
+            "cells": 597635,
+            "stage1": {
+              "faces": 1230433,
+              "faces_compared": 1230433,
+              "excluded_stitch_tin_faces": 0,
+              "bitwise_faces": 1230427,
+              "bitwise_rate": 0.999995123667847,
+              "bitwise_faces_all": 1230427,
+              "bitwise_rate_all": 0.999995123667847,
+              "count_mismatch_faces": 0,
+              "value_mismatch_faces": 6,
+              "max_station_abs_diff": 0.0,
+              "max_elevation_abs_diff": 3.814697265625e-06,
+              "max_station_ulp": 0,
+              "max_elevation_ulp": 14,
+              "endpoint_only_faces": 6,
+              "mismatch_multi_tile_faces": 0,
+              "native_points": 19333317,
+              "rust_points": 19333317,
+              "facepoints_elevation_bitwise": 636851,
+              "facepoints_elevation_total": 636853,
+              "facepoints_elevation_max_abs_diff": 9.5367431640625e-07,
+              "first_mismatches": [
+                {
+                  "face": 30275,
+                  "flags": 0,
+                  "native_count": 18,
+                  "rust_count": 18,
+                  "row": 0,
+                  "native": [
+                    0.0,
+                    29.994184494018555
+                  ],
+                  "rust": [
+                    0.0,
+                    29.994182586669922
+                  ],
+                  "native_profile": [
+                    [
+                      0.0,
+                      29.994184494018555
+                    ],
+                    [
+                      6.123823642730713,
+                      30.136062622070312
+                    ],
+                    [
+                      14.064905166625977,
+                      30.226293563842773
+                    ],
+                    [
+                      19.994905471801758,
+                      30.324153900146484
+                    ],
+                    [
+                      22.573720932006836,
+                      30.350311279296875
+                    ],
+                    [
+                      32.27886199951172,
+                      30.356563568115234
+                    ],
+                    [
+                      35.16230010986328,
+                      30.3400821685791
+                    ],
+                    [
+                      39.02362060546875,
+                      30.34375
+                    ],
+                    [
+                      44.56282043457031,
+                      30.301658630371094
+                    ],
+                    [
+                      69.1307373046875,
+                      29.97463607788086
+                    ],
+                    [
+                      81.4146957397461,
+                      29.8737850189209
+                    ],
+                    [
+                      88.3733139038086,
+                      29.869762420654297
+                    ],
+                    [
+                      105.98260498046875,
+                      29.993392944335938
+                    ],
+                    [
+                      112.51942443847656,
+                      29.991405487060547
+                    ],
+                    [
+                      118.26656341552734,
+                      29.96605682373047
+                    ],
+                    [
+                      133.6168212890625,
+                      29.675750732421875
+                    ],
+                    [
+                      142.83448791503906,
+                      29.564619064331055
+                    ],
+                    [
+                      145.7561798095703,
+                      29.5814151763916
+                    ]
+                  ],
+                  "rust_profile": [
+                    [
+                      0.0,
+                      29.994182586669922
+                    ],
+                    [
+                      6.123823642730713,
+                      30.136062622070312
+                    ],
+                    [
+                      14.064905166625977,
+                      30.226293563842773
+                    ],
+                    [
+                      19.994905471801758,
+                      30.324153900146484
+                    ],
+                    [
+                      22.573720932006836,
+                      30.350311279296875
+                    ],
+                    [
+                      32.27886199951172,
+                      30.356563568115234
+                    ],
+                    [
+                      35.16230010986328,
+                      30.3400821685791
+                    ],
+                    [
+                      39.02362060546875,
+                      30.34375
+                    ],
+                    [
+                      44.56282043457031,
+                      30.301658630371094
+                    ],
+                    [
+                      69.1307373046875,
+                      29.97463607788086
+                    ],
+                    [
+                      81.4146957397461,
+                      29.8737850189209
+                    ],
+                    [
+                      88.3733139038086,
+                      29.869762420654297
+                    ],
+                    [
+                      105.98260498046875,
+                      29.993392944335938
+                    ],
+                    [
+                      112.51942443847656,
+                      29.991405487060547
+                    ],
+                    [
+                      118.26656341552734,
+                      29.96605682373047
+                    ],
+                    [
+                      133.6168212890625,
+                      29.675750732421875
+                    ],
+                    [
+                      142.83448791503906,
+                      29.564619064331055
+                    ],
+                    [
+                      145.7561798095703,
+                      29.5814151763916
+                    ]
+                  ]
+                },
+                {
+                  "face": 64353,
+                  "flags": 0,
+                  "native_count": 12,
+                  "rust_count": 12,
+                  "row": 0,
+                  "native": [
+                    0.0,
+                    24.958446502685547
+                  ],
+                  "rust": [
+                    0.0,
+                    24.958450317382812
+                  ],
+                  "native_profile": [
+                    [
+                      0.0,
+                      24.958446502685547
+                    ],
+                    [
+                      2.1110715866088867,
+                      24.914310455322266
+                    ],
+                    [
+                      12.222487449645996,
+                      24.89041519165039
+                    ],
+                    [
+                      42.556732177734375,
+                      25.099979400634766
+                    ],
+                    [
+                      52.668148040771484,
+                      25.15216827392578
+                    ],
+                    [
+                      73.66531372070312,
+                      25.186304092407227
+                    ],
+                    [
+                      93.11380767822266,
+                      25.17574691772461
+                    ],
+                    [
+                      113.33663940429688,
+                      25.27646255493164
+                    ],
+                    [
+                      123.44805908203125,
+                      25.278682708740234
+                    ],
+                    [
+                      143.67088317871094,
+                      25.09044647216797
+                    ],
+                    [
+                      162.881591796875,
+                      25.121871948242188
+                    ],
+                    [
+                      172.7877197265625,
+                      25.174650192260742
+                    ]
+                  ],
+                  "rust_profile": [
+                    [
+                      0.0,
+                      24.958450317382812
+                    ],
+                    [
+                      2.1110715866088867,
+                      24.914310455322266
+                    ],
+                    [
+                      12.222487449645996,
+                      24.89041519165039
+                    ],
+                    [
+                      42.556732177734375,
+                      25.099979400634766
+                    ],
+                    [
+                      52.668148040771484,
+                      25.15216827392578
+                    ],
+                    [
+                      73.66531372070312,
+                      25.186304092407227
+                    ],
+                    [
+                      93.11380767822266,
+                      25.17574691772461
+                    ],
+                    [
+                      113.33663940429688,
+                      25.27646255493164
+                    ],
+                    [
+                      123.44805908203125,
+                      25.278682708740234
+                    ],
+                    [
+                      143.67088317871094,
+                      25.09044647216797
+                    ],
+                    [
+                      162.881591796875,
+                      25.121871948242188
+                    ],
+                    [
+                      172.7877197265625,
+                      25.174650192260742
+                    ]
+                  ]
+                },
+                {
+                  "face": 842545,
+                  "flags": 0,
+                  "native_count": 24,
+                  "rust_count": 24,
+                  "row": 23,
+                  "native": [
+                    148.3950653076172,
+                    6.76627254486084
+                  ],
+                  "rust": [
+                    148.3950653076172,
+                    6.766272068023682
+                  ],
+                  "native_profile": [
+                    [
+                      0.0,
+                      6.459977626800537
+                    ],
+                    [
+                      7.3180670738220215,
+                      6.495091915130615
+                    ],
+                    [
+                      21.2669734954834,
+                      6.489044189453125
+                    ],
+                    [
+                      26.098024368286133,
+                      6.517070293426514
+                    ],
+                    [
+                      35.21588134765625,
+                      6.666487693786621
+                    ],
+                    [
+                      42.19033432006836,
+                      6.749726295471191
+                    ],
+                    [
+                      49.16478729248047,
+                      6.733450412750244
+                    ],
+                    [
+                      56.13924026489258,
+                      6.781404972076416
+                    ],
+                    [
+                      60.525596618652344,
+                      6.779291152954102
+                    ],
+                    [
+                      63.11369323730469,
+                      6.74281120300293
+                    ],
+                    [
+                      65.38518524169922,
+                      6.705705165863037
+                    ],
+                    [
+                      70.08814239501953,
+                      6.595211982727051
+                    ],
+                    [
+                      77.0625991821289,
+                      6.474842071533203
+                    ],
+                    [
+                      78.48090362548828,
+                      6.483033657073975
+                    ],
+                    [
+                      84.03704833984375,
+                      6.5681586265563965
+                    ],
+                    [
+                      90.36761474609375,
+                      6.877884864807129
+                    ],
+                    [
+                      91.57662963867188,
+                      6.895256996154785
+                    ],
+                    [
+                      97.98595428466797,
+                      6.780875205993652
+                    ],
+                    [
+                      104.67234802246094,
+                      6.73322057723999
+                    ],
+                    [
+                      125.88456726074219,
+                      6.8039469718933105
+                    ],
+                    [
+                      130.8488006591797,
+                      6.864871978759766
+                    ],
+                    [
+                      135.15501403808594,
+                      6.897151947021484
+                    ],
+                    [
+                      143.93307495117188,
+                      6.852772235870361
+                    ],
+                    [
+                      148.3950653076172,
+                      6.76627254486084
+                    ]
+                  ],
+                  "rust_profile": [
+                    [
+                      0.0,
+                      6.459977626800537
+                    ],
+                    [
+                      7.3180670738220215,
+                      6.495091915130615
+                    ],
+                    [
+                      21.2669734954834,
+                      6.489044189453125
+                    ],
+                    [
+                      26.098024368286133,
+                      6.517070293426514
+                    ],
+                    [
+                      35.21588134765625,
+                      6.666487693786621
+                    ],
+                    [
+                      42.19033432006836,
+                      6.749726295471191
+                    ],
+                    [
+                      49.16478729248047,
+                      6.733450412750244
+                    ],
+                    [
+                      56.13924026489258,
+                      6.781404972076416
+                    ],
+                    [
+                      60.525596618652344,
+                      6.779291152954102
+                    ],
+                    [
+                      63.11369323730469,
+                      6.74281120300293
+                    ],
+                    [
+                      65.38518524169922,
+                      6.705705165863037
+                    ],
+                    [
+                      70.08814239501953,
+                      6.595211982727051
+                    ],
+                    [
+                      77.0625991821289,
+                      6.474842071533203
+                    ],
+                    [
+                      78.48090362548828,
+                      6.483033657073975
+                    ],
+                    [
+                      84.03704833984375,
+                      6.5681586265563965
+                    ],
+                    [
+                      90.36761474609375,
+                      6.877884864807129
+                    ],
+                    [
+                      91.57662963867188,
+                      6.895256996154785
+                    ],
+                    [
+                      97.98595428466797,
+                      6.780875205993652
+                    ],
+                    [
+                      104.67234802246094,
+                      6.73322057723999
+                    ],
+                    [
+                      125.88456726074219,
+                      6.8039469718933105
+                    ],
+                    [
+                      130.8488006591797,
+                      6.864871978759766
+                    ],
+                    [
+                      135.15501403808594,
+                      6.897151947021484
+                    ],
+                    [
+                      143.93307495117188,
+                      6.852772235870361
+                    ],
+                    [
+                      148.3950653076172,
+                      6.766272068023682
+                    ]
+                  ]
+                },
+                {
+                  "face": 1008649,
+                  "flags": 0,
+                  "native_count": 22,
+                  "rust_count": 22,
+                  "row": 0,
+                  "native": [
+                    0.0,
+                    1.5408159494400024
+                  ],
+                  "rust": [
+                    0.0,
+                    1.5408176183700562
+                  ],
+                  "native_profile": [
+                    [
+                      0.0,
+                      1.5408159494400024
+                    ],
+                    [
+                      3.013244390487671,
+                      1.5121147632598877
+                    ],
+                    [
+                      12.855744361877441,
+                      1.5095676183700562
+                    ],
+                    [
+                      22.698244094848633,
+                      1.6537028551101685
+                    ],
+                    [
+                      32.54074478149414,
+                      1.7691352367401123
+                    ],
+                    [
+                      42.383243560791016,
+                      1.8003852367401123
+                    ],
+                    [
+                      52.225746154785156,
+                      1.6658176183700562
+                    ],
+                    [
+                      62.06824493408203,
+                      1.4878852367401123
+                    ],
+                    [
+                      71.9107437133789,
+                      1.3628852367401123
+                    ],
+                    [
+                      81.75324249267578,
+                      1.4349528551101685
+                    ],
+                    [
+                      91.59574127197266,
+                      1.5599528551101685
+                    ],
+                    [
+                      111.28074645996094,
+                      1.6996147632598877
+                    ],
+                    [
+                      121.12324523925781,
+                      1.7283176183700562
+                    ],
+                    [
+                      130.9657440185547,
+                      1.7066352367401123
+                    ],
+                    [
+                      140.80824279785156,
+                      1.5912028551101685
+                    ],
+                    [
+                      147.6373291015625,
+                      1.5309394598007202
+                    ],
+                    [
+                      160.4932403564453,
+                      1.4540880918502808
+                    ],
+                    [
+                      173.3491668701172,
+                      1.4614189863204956
+                    ],
+                    [
+                      177.16482543945312,
+                      1.4856486320495605
+                    ],
+                    [
+                      193.03416442871094,
+                      1.5264662504196167
+                    ],
+                    [
+                      199.86325073242188,
+                      1.53125
+                    ],
+                    [
+                      207.14675903320312,
+                      1.5136300325393677
+                    ]
+                  ],
+                  "rust_profile": [
+                    [
+                      0.0,
+                      1.5408176183700562
+                    ],
+                    [
+                      3.013244390487671,
+                      1.5121147632598877
+                    ],
+                    [
+                      12.855744361877441,
+                      1.5095676183700562
+                    ],
+                    [
+                      22.698244094848633,
+                      1.6537028551101685
+                    ],
+                    [
+                      32.54074478149414,
+                      1.7691352367401123
+                    ],
+                    [
+                      42.383243560791016,
+                      1.8003852367401123
+                    ],
+                    [
+                      52.225746154785156,
+                      1.6658176183700562
+                    ],
+                    [
+                      62.06824493408203,
+                      1.4878852367401123
+                    ],
+                    [
+                      71.9107437133789,
+                      1.3628852367401123
+                    ],
+                    [
+                      81.75324249267578,
+                      1.4349528551101685
+                    ],
+                    [
+                      91.59574127197266,
+                      1.5599528551101685
+                    ],
+                    [
+                      111.28074645996094,
+                      1.6996147632598877
+                    ],
+                    [
+                      121.12324523925781,
+                      1.7283176183700562
+                    ],
+                    [
+                      130.9657440185547,
+                      1.7066352367401123
+                    ],
+                    [
+                      140.80824279785156,
+                      1.5912028551101685
+                    ],
+                    [
+                      147.6373291015625,
+                      1.5309394598007202
+                    ],
+                    [
+                      160.4932403564453,
+                      1.4540880918502808
+                    ],
+                    [
+                      173.3491668701172,
+                      1.4614189863204956
+                    ],
+                    [
+                      177.16482543945312,
+                      1.4856486320495605
+                    ],
+                    [
+                      193.03416442871094,
+                      1.5264662504196167
+                    ],
+                    [
+                      199.86325073242188,
+                      1.53125
+                    ],
+                    [
+                      207.14675903320312,
+                      1.5136300325393677
+                    ]
+                  ]
+                },
+                {
+                  "face": 1189033,
+                  "flags": 0,
+                  "native_count": 13,
+                  "rust_count": 13,
+                  "row": 0,
+                  "native": [
+                    0.0,
+                    9.031825065612793
+                  ],
+                  "rust": [
+                    0.0,
+                    9.03182601928711
+                  ],
+                  "native_profile": [
+                    [
+                      0.0,
+                      9.031825065612793
+                    ],
+                    [
+                      12.084147453308105,
+                      8.884322166442871
+                    ],
+                    [
+                      18.355159759521484,
+                      8.852958679199219
+                    ],
+                    [
+                      26.79348373413086,
+                      8.881570816040039
+                    ],
+                    [
+                      41.89785385131836,
+                      8.980499267578125
+                    ],
+                    [
+                      52.86149597167969,
+                      9.008328437805176
+                    ],
+                    [
+                      74.78878021240234,
+                      8.878228187561035
+                    ],
+                    [
+                      78.27616119384766,
+                      8.872888565063477
+                    ],
+                    [
+                      85.7524185180664,
+                      8.813532829284668
+                    ],
+                    [
+                      92.98550415039062,
+                      8.80251693725586
+                    ],
+                    [
+                      96.71605682373047,
+                      8.78125
+                    ],
+                    [
+                      107.67970275878906,
+                      8.8125638961792
+                    ],
+                    [
+                      111.3895263671875,
+                      8.846785545349121
+                    ]
+                  ],
+                  "rust_profile": [
+                    [
+                      0.0,
+                      9.03182601928711
+                    ],
+                    [
+                      12.084147453308105,
+                      8.884322166442871
+                    ],
+                    [
+                      18.355159759521484,
+                      8.852958679199219
+                    ],
+                    [
+                      26.79348373413086,
+                      8.881570816040039
+                    ],
+                    [
+                      41.89785385131836,
+                      8.980499267578125
+                    ],
+                    [
+                      52.86149597167969,
+                      9.008328437805176
+                    ],
+                    [
+                      74.78878021240234,
+                      8.878228187561035
+                    ],
+                    [
+                      78.27616119384766,
+                      8.872888565063477
+                    ],
+                    [
+                      85.7524185180664,
+                      8.813532829284668
+                    ],
+                    [
+                      92.98550415039062,
+                      8.80251693725586
+                    ],
+                    [
+                      96.71605682373047,
+                      8.78125
+                    ],
+                    [
+                      107.67970275878906,
+                      8.8125638961792
+                    ],
+                    [
+                      111.3895263671875,
+                      8.846785545349121
+                    ]
+                  ]
+                }
+              ]
+            },
+            "stage2_cell_n": {
+              "values": 597635,
+              "bitwise": 597635,
+              "max_ulp": 0
+            },
+            "stage3": {
+              "faces": 1230433,
+              "faces_bitwise": 1230427,
+              "row_count_mismatches": 0,
+              "max_ulp": 54,
+              "faces_minimum_elevation": {
+                "values": 1230433,
+                "bitwise": 1230433,
+                "max_ulp": 0
+              },
+              "faces_low_elevation_centroid": {
+                "values": 1230433,
+                "bitwise": 1230430,
+                "max_ulp": 14
+              }
+            },
+            "stage4": {
+              "area": "LakeMerapaus",
+              "cells": 597635,
+              "excluded_stitch_tin_cells": 0,
+              "volume_all": {
+                "cells": 597635,
+                "row_count_mismatch": 0,
+                "bitwise_cells": 597635,
+                "bitwise_rate": 1.0,
+                "values_compared": 12279614,
+                "values_bitwise": 12279614,
+                "max_ulp": 0,
+                "first_mismatch": null,
+                "first_row_count_mismatch": null
+              },
+              "volume": {
+                "cells": 597635,
+                "row_count_mismatch": 0,
+                "bitwise_cells": 597635,
+                "bitwise_rate": 1.0,
+                "values_compared": 12279614,
+                "values_bitwise": 12279614,
+                "max_ulp": 0,
+                "first_mismatch": null,
+                "first_row_count_mismatch": null
+              },
+              "surface_area": {
+                "compared": 597635,
+                "bitwise": 597635,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "minimum_elevation_all": {
+                "compared": 597635,
+                "bitwise": 597635,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "minimum_elevation": {
+                "compared": 597635,
+                "bitwise": 597635,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "facepoints_elevation": {
+                "compared": 636853,
+                "bitwise": 636851,
+                "bitwise_rate": 0.9999968595578571,
+                "max_ulp": 1,
+                "within_1_ulp": 2,
+                "first_mismatch": 589380
+              }
+            },
+            "seconds": {
+              "geometry_read": 0.908217,
+              "terrain_open": 0.0283765,
+              "stage2": 0.0072585,
+              "stage1_stage4_sweep": 15.5906089,
+              "stage3": 1.0212567,
+              "stage4_clamp": 0.082967,
+              "compare": 0.0412564
+            }
+          }
+        },
+        "total_seconds": 17.7126194
+      }
+    },
+    "producers": {
+      "mapper": "a local work folder",
+      "pc": "a local work folder"
+    },
+    "native_mapper_vs_pc": {
+      "LakeMerapaus": {
+        "differ": [],
+        "only_in_first": [],
+        "only_in_second": []
+      }
+    },
+    "finished": "2026-11-26 07:38:42"
+  }
+}

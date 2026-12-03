@@ -1,0 +1,3 @@
+{"base": "muncie", "geom": "Muncie.g02", "terrain": "Terrain/Terrain.hdf", "mods": [
+ {"kind": "polygon", "name": "PadHi", "elevation": 941.9, "mode": "take_higher",
+  "polygon_coords": [[408136.2, 1802988.1], [408161.7, 1802984.9], [408166.3, 1803013.8], [408147.9, 1803019.2], [408133.4, 1803006.6]]}]}

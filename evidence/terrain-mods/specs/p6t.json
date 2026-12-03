@@ -1,0 +1,4 @@
+{"base": "muncie-t0", "geom": "Muncie.g02", "terrain": "Terrain/Terrain.hdf", "mods": [
+ {"kind": "polygon", "name": "Diamond", "elevation": 950.123, "mode": "set_value",
+  "polygon_coords": [[407950.3, 1803050.0], [408100.3, 1802900.0], [408250.3, 1803050.0], [408100.3, 1803200.0]]}
+]}

@@ -1,0 +1,88 @@
+{
+ "case": "cummins10m",
+ "native": "a local work folder",
+ "native_sha256": "097441621e15cc3a1d2782412ae56f4ea7f7de8b6d29d93f34d547a905dc8564",
+ "binary": "a local work folder",
+ "binary_sha256": "f68763edfb3c5cdac9750b6e43eda3a59819c3979bd736ba15cbcf4f00a1e17a",
+ "runs": {
+  "native": {
+   "args": [
+    "all",
+    "a local work folder",
+    "--compare",
+    "--report",
+    "a local work folder",
+    "--threads",
+    "8",
+    "--sort",
+    "introsort",
+    "--mode",
+    "native",
+    "--out",
+    "a local work folder"
+   ],
+   "rc": 0,
+   "wall_s": 9.82,
+   "stderr_corrections": [],
+   "report_corrections": [],
+   "manifest_corrections": [],
+   "corrected_faces": [
+    0
+   ],
+   "stage1_max_station_abs_diff": [
+    0.0
+   ],
+   "stage1_max_elevation_abs_diff": [
+    0.0
+   ],
+   "bundle_sha": "40946424c2da68ef60aae515e33e88e88057427040a8a8c0370e38d24853094f",
+   "vs_native": {
+    "datasets": 12,
+    "bitwise": 12,
+    "differs": {}
+   }
+  },
+  "corrected": {
+   "args": [
+    "all",
+    "a local work folder",
+    "--compare",
+    "--report",
+    "a local work folder",
+    "--threads",
+    "8",
+    "--sort",
+    "introsort",
+    "--mode",
+    "native",
+    "--out",
+    "a local work folder",
+    "--correct-rotated-ellipse-crossings"
+   ],
+   "rc": 0,
+   "wall_s": 9.43,
+   "stderr_corrections": [
+    "ras-preprocess: correction hecras-rotated-ellipse-face-crossings (rotated-ellipse face crossings) requested; it changed no face, output equals native HEC-RAS"
+   ],
+   "report_corrections": [],
+   "manifest_corrections": [],
+   "corrected_faces": [
+    0
+   ],
+   "stage1_max_station_abs_diff": [
+    0.0
+   ],
+   "stage1_max_elevation_abs_diff": [
+    0.0
+   ],
+   "bundle_sha": "40946424c2da68ef60aae515e33e88e88057427040a8a8c0370e38d24853094f",
+   "vs_native": {
+    "datasets": 12,
+    "bitwise": 12,
+    "differs": {}
+   }
+  }
+ },
+ "workstream_v_bundle_sha": "40946424c2da68ef60aae515e33e88e88057427040a8a8c0370e38d24853094f",
+ "unchanged_since_v": true
+}

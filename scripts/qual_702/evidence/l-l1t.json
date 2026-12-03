@@ -1,0 +1,8519 @@
+{
+ "case": "l-l1t",
+ "kind": "controlled",
+ "compare": {
+  "case": "l-l1t",
+  "native_702_vs_701": {
+   "r1 vs L": {
+    "a": "a local work folder",
+    "b": "a local work folder",
+    "areas": {
+     "2D Interior Area": {
+      "Cells Center Coordinate": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Center Manning's n": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Face and Orientation Info": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Face and Orientation Values": {
+       "shape_a": [
+        22328,
+        2
+       ],
+       "shape_b": [
+        22328,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells FacePoint Indexes": {
+       "shape_a": [
+        5765,
+        7
+       ],
+       "shape_b": [
+        5765,
+        7
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Minimum Elevation": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "differs",
+       "elements_differ": 1,
+       "rows_differ": 1,
+       "rows": 5765,
+       "max_abs": 0.03607177734375,
+       "first_rows": [
+        4495
+       ],
+       "max_ulp": 591
+      },
+      "Cells Surface Area": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Volume Elevation Info": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Volume Elevation Values": {
+       "shape_a": [
+        38656,
+        2
+       ],
+       "shape_b": [
+        38656,
+        2
+       ],
+       "status": "differs",
+       "elements_differ": 1,
+       "rows_differ": 1,
+       "rows": 38656,
+       "max_abs": 0.03607177734375,
+       "first_rows": [
+        32223
+       ],
+       "max_ulp": 591
+      },
+      "FacePoints Cell Index Values": {
+       "shape_a": [
+        22702
+       ],
+       "shape_b": [
+        22702
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Cell Info": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Coordinate": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Elevation": {
+       "shape_a": [
+        5774
+       ],
+       "shape_b": [
+        5774
+       ],
+       "status": "differs",
+       "elements_differ": 2,
+       "rows_differ": 2,
+       "rows": 5774,
+       "max_abs": 7.61138916015625,
+       "first_rows": [
+        4967,
+        4968
+       ],
+       "max_ulp": 124705
+      },
+      "FacePoints Face and Orientation Info": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Face and Orientation Values": {
+       "shape_a": [
+        22328,
+        2
+       ],
+       "shape_b": [
+        22328,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Is Perimeter": {
+       "shape_a": [
+        5774
+       ],
+       "shape_b": [
+        5774
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Area Elevation Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "differs",
+       "elements_differ": 1625,
+       "rows_differ": 1614,
+       "rows": 11164,
+       "max_abs": 36.0,
+       "first_rows": [
+        9550,
+        9551,
+        9552,
+        9553,
+        9554,
+        9555,
+        9556,
+        9557,
+        9558,
+        9559
+       ]
+      },
+      "Faces Area Elevation Values": {
+       "shape_a": [
+        48264,
+        4
+       ],
+       "shape_b": [
+        48228,
+        4
+       ],
+       "status": "shape_mismatch"
+      },
+      "Faces Cell Indexes": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces FacePoint Indexes": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Low Elevation Centroid": {
+       "shape_a": [
+        11164
+       ],
+       "shape_b": [
+        11164
+       ],
+       "status": "differs",
+       "elements_differ": 15,
+       "rows_differ": 15,
+       "rows": 11164,
+       "max_abs": 43.07724666595459,
+       "first_rows": [
+        9550,
+        9740,
+        9744,
+        9745,
+        9746,
+        9915,
+        9916,
+        9919,
+        9937,
+        9940
+       ],
+       "max_ulp": 28897641
+      },
+      "Faces Minimum Elevation": {
+       "shape_a": [
+        11164
+       ],
+       "shape_b": [
+        11164
+       ],
+       "status": "differs",
+       "elements_differ": 12,
+       "rows_differ": 12,
+       "rows": 11164,
+       "max_abs": 7.48681640625,
+       "first_rows": [
+        9550,
+        9740,
+        9744,
+        9745,
+        9746,
+        9915,
+        9937,
+        9940,
+        9941,
+        10072
+       ],
+       "max_ulp": 122664
+      },
+      "Faces NormalUnitVector and Length": {
+       "shape_a": [
+        11164,
+        3
+       ],
+       "shape_b": [
+        11164,
+        3
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Perimeter Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Perimeter Values": {
+       "shape_a": [
+        201,
+        2
+       ],
+       "shape_b": [
+        201,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Profile Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "differs",
+       "elements_differ": 1632,
+       "rows_differ": 1614,
+       "rows": 11164,
+       "max_abs": 130.0,
+       "first_rows": [
+        9550,
+        9551,
+        9552,
+        9553,
+        9554,
+        9555,
+        9556,
+        9557,
+        9558,
+        9559
+       ]
+      },
+      "Faces Profile Values": {
+       "shape_a": [
+        454267,
+        2
+       ],
+       "shape_b": [
+        454395,
+        2
+       ],
+       "status": "shape_mismatch"
+      },
+      "Perimeter": {
+       "shape_a": [
+        170,
+        2
+       ],
+       "shape_b": [
+        170,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Profile (per row)": {
+       "status": "differs",
+       "rows": 11164,
+       "rows_differ": 22,
+       "count_mismatch_rows": 20,
+       "max_abs_same_count": [
+        5.900779724121094,
+        1.343994140625
+       ],
+       "max_ulp_same_count": 21768717,
+       "max_curve_diff": [
+        7.97149658203125
+       ],
+       "first_rows": [
+        9550,
+        9551,
+        9552,
+        9740,
+        9743,
+        9744,
+        9745,
+        9746,
+        9915,
+        9916
+       ]
+      },
+      "Faces Area Elevation (per row)": {
+       "status": "differs",
+       "rows": 11164,
+       "rows_differ": 16,
+       "count_mismatch_rows": 12,
+       "max_abs_same_count": [
+        7.00091552734375,
+        101.0627498626709,
+        32.311031341552734,
+        0.0
+       ],
+       "max_ulp_same_count": 1107377791,
+       "max_curve_diff": [
+        239.2002239227295,
+        50.197662353515625,
+        0.0
+       ],
+       "first_rows": [
+        9550,
+        9740,
+        9743,
+        9744,
+        9745,
+        9746,
+        9915,
+        9916,
+        9919,
+        9937
+       ]
+      },
+      "Cells Volume Elevation (per row)": {
+       "status": "differs",
+       "rows": 5765,
+       "rows_differ": 1,
+       "count_mismatch_rows": 0,
+       "max_abs_same_count": [
+        0.03607177734375,
+        0.0
+       ],
+       "max_ulp_same_count": 591,
+       "max_curve_diff": [
+        22.874901651658366
+       ],
+       "first_rows": [
+        4495
+       ]
+      }
+     }
+    },
+    "other_geometry_differ": [],
+    "attrs_a": {
+     "File Type": "HEC-RAS Results",
+     "File Version": "HEC-RAS 7.0.1 June 2026",
+     "Units System": "US Customary",
+     "areas": {
+      "2D Interior Area": {
+       "has_face_profiles": true,
+       "has_volume_tables": true
+      }
+     }
+    },
+    "attrs_b": {
+     "File Type": "HEC-RAS Results",
+     "File Version": "HEC-RAS 7.0.1 June 2026",
+     "Units System": "US Customary",
+     "areas": {
+      "2D Interior Area": {
+       "has_face_profiles": true,
+       "has_volume_tables": true
+      }
+     }
+    },
+    "differing_datasets": [
+     "2D Interior Area/Cells Minimum Elevation",
+     "2D Interior Area/Cells Volume Elevation Values",
+     "2D Interior Area/FacePoints Elevation",
+     "2D Interior Area/Faces Area Elevation Info",
+     "2D Interior Area/Faces Area Elevation Values",
+     "2D Interior Area/Faces Low Elevation Centroid",
+     "2D Interior Area/Faces Minimum Elevation",
+     "2D Interior Area/Faces Profile Info",
+     "2D Interior Area/Faces Profile Values",
+     "2D Interior Area/Faces Profile (per row)",
+     "2D Interior Area/Faces Area Elevation (per row)",
+     "2D Interior Area/Cells Volume Elevation (per row)"
+    ],
+    "all_2d_bitwise": false
+   },
+   "r2 vs L": {
+    "a": "a local work folder",
+    "b": "a local work folder",
+    "areas": {
+     "2D Interior Area": {
+      "Cells Center Coordinate": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Center Manning's n": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Face and Orientation Info": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Face and Orientation Values": {
+       "shape_a": [
+        22328,
+        2
+       ],
+       "shape_b": [
+        22328,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells FacePoint Indexes": {
+       "shape_a": [
+        5765,
+        7
+       ],
+       "shape_b": [
+        5765,
+        7
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Minimum Elevation": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "differs",
+       "elements_differ": 1,
+       "rows_differ": 1,
+       "rows": 5765,
+       "max_abs": 0.03607177734375,
+       "first_rows": [
+        4495
+       ],
+       "max_ulp": 591
+      },
+      "Cells Surface Area": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Volume Elevation Info": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Volume Elevation Values": {
+       "shape_a": [
+        38656,
+        2
+       ],
+       "shape_b": [
+        38656,
+        2
+       ],
+       "status": "differs",
+       "elements_differ": 1,
+       "rows_differ": 1,
+       "rows": 38656,
+       "max_abs": 0.03607177734375,
+       "first_rows": [
+        32223
+       ],
+       "max_ulp": 591
+      },
+      "FacePoints Cell Index Values": {
+       "shape_a": [
+        22702
+       ],
+       "shape_b": [
+        22702
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Cell Info": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Coordinate": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Elevation": {
+       "shape_a": [
+        5774
+       ],
+       "shape_b": [
+        5774
+       ],
+       "status": "differs",
+       "elements_differ": 2,
+       "rows_differ": 2,
+       "rows": 5774,
+       "max_abs": 7.61138916015625,
+       "first_rows": [
+        4967,
+        4968
+       ],
+       "max_ulp": 124705
+      },
+      "FacePoints Face and Orientation Info": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Face and Orientation Values": {
+       "shape_a": [
+        22328,
+        2
+       ],
+       "shape_b": [
+        22328,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Is Perimeter": {
+       "shape_a": [
+        5774
+       ],
+       "shape_b": [
+        5774
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Area Elevation Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "differs",
+       "elements_differ": 1625,
+       "rows_differ": 1614,
+       "rows": 11164,
+       "max_abs": 36.0,
+       "first_rows": [
+        9550,
+        9551,
+        9552,
+        9553,
+        9554,
+        9555,
+        9556,
+        9557,
+        9558,
+        9559
+       ]
+      },
+      "Faces Area Elevation Values": {
+       "shape_a": [
+        48264,
+        4
+       ],
+       "shape_b": [
+        48228,
+        4
+       ],
+       "status": "shape_mismatch"
+      },
+      "Faces Cell Indexes": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces FacePoint Indexes": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Low Elevation Centroid": {
+       "shape_a": [
+        11164
+       ],
+       "shape_b": [
+        11164
+       ],
+       "status": "differs",
+       "elements_differ": 15,
+       "rows_differ": 15,
+       "rows": 11164,
+       "max_abs": 43.07724666595459,
+       "first_rows": [
+        9550,
+        9740,
+        9744,
+        9745,
+        9746,
+        9915,
+        9916,
+        9919,
+        9937,
+        9940
+       ],
+       "max_ulp": 28897641
+      },
+      "Faces Minimum Elevation": {
+       "shape_a": [
+        11164
+       ],
+       "shape_b": [
+        11164
+       ],
+       "status": "differs",
+       "elements_differ": 12,
+       "rows_differ": 12,
+       "rows": 11164,
+       "max_abs": 7.48681640625,
+       "first_rows": [
+        9550,
+        9740,
+        9744,
+        9745,
+        9746,
+        9915,
+        9937,
+        9940,
+        9941,
+        10072
+       ],
+       "max_ulp": 122664
+      },
+      "Faces NormalUnitVector and Length": {
+       "shape_a": [
+        11164,
+        3
+       ],
+       "shape_b": [
+        11164,
+        3
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Perimeter Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Perimeter Values": {
+       "shape_a": [
+        201,
+        2
+       ],
+       "shape_b": [
+        201,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Profile Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "differs",
+       "elements_differ": 1632,
+       "rows_differ": 1614,
+       "rows": 11164,
+       "max_abs": 130.0,
+       "first_rows": [
+        9550,
+        9551,
+        9552,
+        9553,
+        9554,
+        9555,
+        9556,
+        9557,
+        9558,
+        9559
+       ]
+      },
+      "Faces Profile Values": {
+       "shape_a": [
+        454267,
+        2
+       ],
+       "shape_b": [
+        454395,
+        2
+       ],
+       "status": "shape_mismatch"
+      },
+      "Perimeter": {
+       "shape_a": [
+        170,
+        2
+       ],
+       "shape_b": [
+        170,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Profile (per row)": {
+       "status": "differs",
+       "rows": 11164,
+       "rows_differ": 22,
+       "count_mismatch_rows": 20,
+       "max_abs_same_count": [
+        5.900779724121094,
+        1.343994140625
+       ],
+       "max_ulp_same_count": 21768717,
+       "max_curve_diff": [
+        7.97149658203125
+       ],
+       "first_rows": [
+        9550,
+        9551,
+        9552,
+        9740,
+        9743,
+        9744,
+        9745,
+        9746,
+        9915,
+        9916
+       ]
+      },
+      "Faces Area Elevation (per row)": {
+       "status": "differs",
+       "rows": 11164,
+       "rows_differ": 16,
+       "count_mismatch_rows": 12,
+       "max_abs_same_count": [
+        7.00091552734375,
+        101.0627498626709,
+        32.311031341552734,
+        0.0
+       ],
+       "max_ulp_same_count": 1107377791,
+       "max_curve_diff": [
+        239.2002239227295,
+        50.197662353515625,
+        0.0
+       ],
+       "first_rows": [
+        9550,
+        9740,
+        9743,
+        9744,
+        9745,
+        9746,
+        9915,
+        9916,
+        9919,
+        9937
+       ]
+      },
+      "Cells Volume Elevation (per row)": {
+       "status": "differs",
+       "rows": 5765,
+       "rows_differ": 1,
+       "count_mismatch_rows": 0,
+       "max_abs_same_count": [
+        0.03607177734375,
+        0.0
+       ],
+       "max_ulp_same_count": 591,
+       "max_curve_diff": [
+        22.874901651658366
+       ],
+       "first_rows": [
+        4495
+       ]
+      }
+     }
+    },
+    "other_geometry_differ": [],
+    "attrs_a": {
+     "File Type": "HEC-RAS Results",
+     "File Version": "HEC-RAS 7.0.1 June 2026",
+     "Units System": "US Customary",
+     "areas": {
+      "2D Interior Area": {
+       "has_face_profiles": true,
+       "has_volume_tables": true
+      }
+     }
+    },
+    "attrs_b": {
+     "File Type": "HEC-RAS Results",
+     "File Version": "HEC-RAS 7.0.1 June 2026",
+     "Units System": "US Customary",
+     "areas": {
+      "2D Interior Area": {
+       "has_face_profiles": true,
+       "has_volume_tables": true
+      }
+     }
+    },
+    "differing_datasets": [
+     "2D Interior Area/Cells Minimum Elevation",
+     "2D Interior Area/Cells Volume Elevation Values",
+     "2D Interior Area/FacePoints Elevation",
+     "2D Interior Area/Faces Area Elevation Info",
+     "2D Interior Area/Faces Area Elevation Values",
+     "2D Interior Area/Faces Low Elevation Centroid",
+     "2D Interior Area/Faces Minimum Elevation",
+     "2D Interior Area/Faces Profile Info",
+     "2D Interior Area/Faces Profile Values",
+     "2D Interior Area/Faces Profile (per row)",
+     "2D Interior Area/Faces Area Elevation (per row)",
+     "2D Interior Area/Cells Volume Elevation (per row)"
+    ],
+    "all_2d_bitwise": false
+   },
+   "r3 vs L": {
+    "a": "a local work folder",
+    "b": "a local work folder",
+    "areas": {
+     "2D Interior Area": {
+      "Cells Center Coordinate": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Center Manning's n": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Face and Orientation Info": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Face and Orientation Values": {
+       "shape_a": [
+        22328,
+        2
+       ],
+       "shape_b": [
+        22328,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells FacePoint Indexes": {
+       "shape_a": [
+        5765,
+        7
+       ],
+       "shape_b": [
+        5765,
+        7
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Minimum Elevation": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "differs",
+       "elements_differ": 1,
+       "rows_differ": 1,
+       "rows": 5765,
+       "max_abs": 0.03607177734375,
+       "first_rows": [
+        4495
+       ],
+       "max_ulp": 591
+      },
+      "Cells Surface Area": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Volume Elevation Info": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Volume Elevation Values": {
+       "shape_a": [
+        38656,
+        2
+       ],
+       "shape_b": [
+        38656,
+        2
+       ],
+       "status": "differs",
+       "elements_differ": 1,
+       "rows_differ": 1,
+       "rows": 38656,
+       "max_abs": 0.03607177734375,
+       "first_rows": [
+        32223
+       ],
+       "max_ulp": 591
+      },
+      "FacePoints Cell Index Values": {
+       "shape_a": [
+        22702
+       ],
+       "shape_b": [
+        22702
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Cell Info": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Coordinate": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Elevation": {
+       "shape_a": [
+        5774
+       ],
+       "shape_b": [
+        5774
+       ],
+       "status": "differs",
+       "elements_differ": 2,
+       "rows_differ": 2,
+       "rows": 5774,
+       "max_abs": 7.61138916015625,
+       "first_rows": [
+        4967,
+        4968
+       ],
+       "max_ulp": 124705
+      },
+      "FacePoints Face and Orientation Info": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Face and Orientation Values": {
+       "shape_a": [
+        22328,
+        2
+       ],
+       "shape_b": [
+        22328,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Is Perimeter": {
+       "shape_a": [
+        5774
+       ],
+       "shape_b": [
+        5774
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Area Elevation Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "differs",
+       "elements_differ": 1625,
+       "rows_differ": 1614,
+       "rows": 11164,
+       "max_abs": 36.0,
+       "first_rows": [
+        9550,
+        9551,
+        9552,
+        9553,
+        9554,
+        9555,
+        9556,
+        9557,
+        9558,
+        9559
+       ]
+      },
+      "Faces Area Elevation Values": {
+       "shape_a": [
+        48264,
+        4
+       ],
+       "shape_b": [
+        48228,
+        4
+       ],
+       "status": "shape_mismatch"
+      },
+      "Faces Cell Indexes": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces FacePoint Indexes": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Low Elevation Centroid": {
+       "shape_a": [
+        11164
+       ],
+       "shape_b": [
+        11164
+       ],
+       "status": "differs",
+       "elements_differ": 15,
+       "rows_differ": 15,
+       "rows": 11164,
+       "max_abs": 43.07724666595459,
+       "first_rows": [
+        9550,
+        9740,
+        9744,
+        9745,
+        9746,
+        9915,
+        9916,
+        9919,
+        9937,
+        9940
+       ],
+       "max_ulp": 28897641
+      },
+      "Faces Minimum Elevation": {
+       "shape_a": [
+        11164
+       ],
+       "shape_b": [
+        11164
+       ],
+       "status": "differs",
+       "elements_differ": 12,
+       "rows_differ": 12,
+       "rows": 11164,
+       "max_abs": 7.48681640625,
+       "first_rows": [
+        9550,
+        9740,
+        9744,
+        9745,
+        9746,
+        9915,
+        9937,
+        9940,
+        9941,
+        10072
+       ],
+       "max_ulp": 122664
+      },
+      "Faces NormalUnitVector and Length": {
+       "shape_a": [
+        11164,
+        3
+       ],
+       "shape_b": [
+        11164,
+        3
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Perimeter Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Perimeter Values": {
+       "shape_a": [
+        201,
+        2
+       ],
+       "shape_b": [
+        201,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Profile Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "differs",
+       "elements_differ": 1632,
+       "rows_differ": 1614,
+       "rows": 11164,
+       "max_abs": 130.0,
+       "first_rows": [
+        9550,
+        9551,
+        9552,
+        9553,
+        9554,
+        9555,
+        9556,
+        9557,
+        9558,
+        9559
+       ]
+      },
+      "Faces Profile Values": {
+       "shape_a": [
+        454267,
+        2
+       ],
+       "shape_b": [
+        454395,
+        2
+       ],
+       "status": "shape_mismatch"
+      },
+      "Perimeter": {
+       "shape_a": [
+        170,
+        2
+       ],
+       "shape_b": [
+        170,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Profile (per row)": {
+       "status": "differs",
+       "rows": 11164,
+       "rows_differ": 22,
+       "count_mismatch_rows": 20,
+       "max_abs_same_count": [
+        5.900779724121094,
+        1.343994140625
+       ],
+       "max_ulp_same_count": 21768717,
+       "max_curve_diff": [
+        7.97149658203125
+       ],
+       "first_rows": [
+        9550,
+        9551,
+        9552,
+        9740,
+        9743,
+        9744,
+        9745,
+        9746,
+        9915,
+        9916
+       ]
+      },
+      "Faces Area Elevation (per row)": {
+       "status": "differs",
+       "rows": 11164,
+       "rows_differ": 16,
+       "count_mismatch_rows": 12,
+       "max_abs_same_count": [
+        7.00091552734375,
+        101.0627498626709,
+        32.311031341552734,
+        0.0
+       ],
+       "max_ulp_same_count": 1107377791,
+       "max_curve_diff": [
+        239.2002239227295,
+        50.197662353515625,
+        0.0
+       ],
+       "first_rows": [
+        9550,
+        9740,
+        9743,
+        9744,
+        9745,
+        9746,
+        9915,
+        9916,
+        9919,
+        9937
+       ]
+      },
+      "Cells Volume Elevation (per row)": {
+       "status": "differs",
+       "rows": 5765,
+       "rows_differ": 1,
+       "count_mismatch_rows": 0,
+       "max_abs_same_count": [
+        0.03607177734375,
+        0.0
+       ],
+       "max_ulp_same_count": 591,
+       "max_curve_diff": [
+        22.874901651658366
+       ],
+       "first_rows": [
+        4495
+       ]
+      }
+     }
+    },
+    "other_geometry_differ": [],
+    "attrs_a": {
+     "File Type": "HEC-RAS Results",
+     "File Version": "HEC-RAS 7.0.1 June 2026",
+     "Units System": "US Customary",
+     "areas": {
+      "2D Interior Area": {
+       "has_face_profiles": true,
+       "has_volume_tables": true
+      }
+     }
+    },
+    "attrs_b": {
+     "File Type": "HEC-RAS Results",
+     "File Version": "HEC-RAS 7.0.1 June 2026",
+     "Units System": "US Customary",
+     "areas": {
+      "2D Interior Area": {
+       "has_face_profiles": true,
+       "has_volume_tables": true
+      }
+     }
+    },
+    "differing_datasets": [
+     "2D Interior Area/Cells Minimum Elevation",
+     "2D Interior Area/Cells Volume Elevation Values",
+     "2D Interior Area/FacePoints Elevation",
+     "2D Interior Area/Faces Area Elevation Info",
+     "2D Interior Area/Faces Area Elevation Values",
+     "2D Interior Area/Faces Low Elevation Centroid",
+     "2D Interior Area/Faces Minimum Elevation",
+     "2D Interior Area/Faces Profile Info",
+     "2D Interior Area/Faces Profile Values",
+     "2D Interior Area/Faces Profile (per row)",
+     "2D Interior Area/Faces Area Elevation (per row)",
+     "2D Interior Area/Cells Volume Elevation (per row)"
+    ],
+    "all_2d_bitwise": false
+   }
+  },
+  "native_702_repeats": {
+   "r1 vs r2": {
+    "a": "a local work folder",
+    "b": "a local work folder",
+    "areas": {
+     "2D Interior Area": {
+      "Cells Center Coordinate": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Center Manning's n": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Face and Orientation Info": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Face and Orientation Values": {
+       "shape_a": [
+        22328,
+        2
+       ],
+       "shape_b": [
+        22328,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells FacePoint Indexes": {
+       "shape_a": [
+        5765,
+        7
+       ],
+       "shape_b": [
+        5765,
+        7
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Minimum Elevation": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Surface Area": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Volume Elevation Info": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Volume Elevation Values": {
+       "shape_a": [
+        38656,
+        2
+       ],
+       "shape_b": [
+        38656,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Cell Index Values": {
+       "shape_a": [
+        22702
+       ],
+       "shape_b": [
+        22702
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Cell Info": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Coordinate": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Elevation": {
+       "shape_a": [
+        5774
+       ],
+       "shape_b": [
+        5774
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Face and Orientation Info": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Face and Orientation Values": {
+       "shape_a": [
+        22328,
+        2
+       ],
+       "shape_b": [
+        22328,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Is Perimeter": {
+       "shape_a": [
+        5774
+       ],
+       "shape_b": [
+        5774
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Area Elevation Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Area Elevation Values": {
+       "shape_a": [
+        48264,
+        4
+       ],
+       "shape_b": [
+        48264,
+        4
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Cell Indexes": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces FacePoint Indexes": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Low Elevation Centroid": {
+       "shape_a": [
+        11164
+       ],
+       "shape_b": [
+        11164
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Minimum Elevation": {
+       "shape_a": [
+        11164
+       ],
+       "shape_b": [
+        11164
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces NormalUnitVector and Length": {
+       "shape_a": [
+        11164,
+        3
+       ],
+       "shape_b": [
+        11164,
+        3
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Perimeter Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Perimeter Values": {
+       "shape_a": [
+        201,
+        2
+       ],
+       "shape_b": [
+        201,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Profile Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Profile Values": {
+       "shape_a": [
+        454267,
+        2
+       ],
+       "shape_b": [
+        454267,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Perimeter": {
+       "shape_a": [
+        170,
+        2
+       ],
+       "shape_b": [
+        170,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Profile (per row)": {
+       "status": "bitwise",
+       "rows": 11164,
+       "rows_differ": 0
+      },
+      "Faces Area Elevation (per row)": {
+       "status": "bitwise",
+       "rows": 11164,
+       "rows_differ": 0
+      },
+      "Cells Volume Elevation (per row)": {
+       "status": "bitwise",
+       "rows": 5765,
+       "rows_differ": 0
+      }
+     }
+    },
+    "other_geometry_differ": [],
+    "attrs_a": {
+     "File Type": "HEC-RAS Results",
+     "File Version": "HEC-RAS 7.0.1 June 2026",
+     "Units System": "US Customary",
+     "areas": {
+      "2D Interior Area": {
+       "has_face_profiles": true,
+       "has_volume_tables": true
+      }
+     }
+    },
+    "attrs_b": {
+     "File Type": "HEC-RAS Results",
+     "File Version": "HEC-RAS 7.0.1 June 2026",
+     "Units System": "US Customary",
+     "areas": {
+      "2D Interior Area": {
+       "has_face_profiles": true,
+       "has_volume_tables": true
+      }
+     }
+    },
+    "differing_datasets": [],
+    "all_2d_bitwise": true
+   },
+   "r1 vs r3": {
+    "a": "a local work folder",
+    "b": "a local work folder",
+    "areas": {
+     "2D Interior Area": {
+      "Cells Center Coordinate": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Center Manning's n": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Face and Orientation Info": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Face and Orientation Values": {
+       "shape_a": [
+        22328,
+        2
+       ],
+       "shape_b": [
+        22328,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells FacePoint Indexes": {
+       "shape_a": [
+        5765,
+        7
+       ],
+       "shape_b": [
+        5765,
+        7
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Minimum Elevation": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Surface Area": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Volume Elevation Info": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Volume Elevation Values": {
+       "shape_a": [
+        38656,
+        2
+       ],
+       "shape_b": [
+        38656,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Cell Index Values": {
+       "shape_a": [
+        22702
+       ],
+       "shape_b": [
+        22702
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Cell Info": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Coordinate": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Elevation": {
+       "shape_a": [
+        5774
+       ],
+       "shape_b": [
+        5774
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Face and Orientation Info": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Face and Orientation Values": {
+       "shape_a": [
+        22328,
+        2
+       ],
+       "shape_b": [
+        22328,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Is Perimeter": {
+       "shape_a": [
+        5774
+       ],
+       "shape_b": [
+        5774
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Area Elevation Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Area Elevation Values": {
+       "shape_a": [
+        48264,
+        4
+       ],
+       "shape_b": [
+        48264,
+        4
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Cell Indexes": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces FacePoint Indexes": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Low Elevation Centroid": {
+       "shape_a": [
+        11164
+       ],
+       "shape_b": [
+        11164
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Minimum Elevation": {
+       "shape_a": [
+        11164
+       ],
+       "shape_b": [
+        11164
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces NormalUnitVector and Length": {
+       "shape_a": [
+        11164,
+        3
+       ],
+       "shape_b": [
+        11164,
+        3
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Perimeter Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Perimeter Values": {
+       "shape_a": [
+        201,
+        2
+       ],
+       "shape_b": [
+        201,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Profile Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Profile Values": {
+       "shape_a": [
+        454267,
+        2
+       ],
+       "shape_b": [
+        454267,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Perimeter": {
+       "shape_a": [
+        170,
+        2
+       ],
+       "shape_b": [
+        170,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Profile (per row)": {
+       "status": "bitwise",
+       "rows": 11164,
+       "rows_differ": 0
+      },
+      "Faces Area Elevation (per row)": {
+       "status": "bitwise",
+       "rows": 11164,
+       "rows_differ": 0
+      },
+      "Cells Volume Elevation (per row)": {
+       "status": "bitwise",
+       "rows": 5765,
+       "rows_differ": 0
+      }
+     }
+    },
+    "other_geometry_differ": [],
+    "attrs_a": {
+     "File Type": "HEC-RAS Results",
+     "File Version": "HEC-RAS 7.0.1 June 2026",
+     "Units System": "US Customary",
+     "areas": {
+      "2D Interior Area": {
+       "has_face_profiles": true,
+       "has_volume_tables": true
+      }
+     }
+    },
+    "attrs_b": {
+     "File Type": "HEC-RAS Results",
+     "File Version": "HEC-RAS 7.0.1 June 2026",
+     "Units System": "US Customary",
+     "areas": {
+      "2D Interior Area": {
+       "has_face_profiles": true,
+       "has_volume_tables": true
+      }
+     }
+    },
+    "differing_datasets": [],
+    "all_2d_bitwise": true
+   },
+   "r2 vs r3": {
+    "a": "a local work folder",
+    "b": "a local work folder",
+    "areas": {
+     "2D Interior Area": {
+      "Cells Center Coordinate": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Center Manning's n": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Face and Orientation Info": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Face and Orientation Values": {
+       "shape_a": [
+        22328,
+        2
+       ],
+       "shape_b": [
+        22328,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells FacePoint Indexes": {
+       "shape_a": [
+        5765,
+        7
+       ],
+       "shape_b": [
+        5765,
+        7
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Minimum Elevation": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Surface Area": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Volume Elevation Info": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Volume Elevation Values": {
+       "shape_a": [
+        38656,
+        2
+       ],
+       "shape_b": [
+        38656,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Cell Index Values": {
+       "shape_a": [
+        22702
+       ],
+       "shape_b": [
+        22702
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Cell Info": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Coordinate": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Elevation": {
+       "shape_a": [
+        5774
+       ],
+       "shape_b": [
+        5774
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Face and Orientation Info": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Face and Orientation Values": {
+       "shape_a": [
+        22328,
+        2
+       ],
+       "shape_b": [
+        22328,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Is Perimeter": {
+       "shape_a": [
+        5774
+       ],
+       "shape_b": [
+        5774
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Area Elevation Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Area Elevation Values": {
+       "shape_a": [
+        48264,
+        4
+       ],
+       "shape_b": [
+        48264,
+        4
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Cell Indexes": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces FacePoint Indexes": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Low Elevation Centroid": {
+       "shape_a": [
+        11164
+       ],
+       "shape_b": [
+        11164
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Minimum Elevation": {
+       "shape_a": [
+        11164
+       ],
+       "shape_b": [
+        11164
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces NormalUnitVector and Length": {
+       "shape_a": [
+        11164,
+        3
+       ],
+       "shape_b": [
+        11164,
+        3
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Perimeter Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Perimeter Values": {
+       "shape_a": [
+        201,
+        2
+       ],
+       "shape_b": [
+        201,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Profile Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Profile Values": {
+       "shape_a": [
+        454267,
+        2
+       ],
+       "shape_b": [
+        454267,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Perimeter": {
+       "shape_a": [
+        170,
+        2
+       ],
+       "shape_b": [
+        170,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Profile (per row)": {
+       "status": "bitwise",
+       "rows": 11164,
+       "rows_differ": 0
+      },
+      "Faces Area Elevation (per row)": {
+       "status": "bitwise",
+       "rows": 11164,
+       "rows_differ": 0
+      },
+      "Cells Volume Elevation (per row)": {
+       "status": "bitwise",
+       "rows": 5765,
+       "rows_differ": 0
+      }
+     }
+    },
+    "other_geometry_differ": [],
+    "attrs_a": {
+     "File Type": "HEC-RAS Results",
+     "File Version": "HEC-RAS 7.0.1 June 2026",
+     "Units System": "US Customary",
+     "areas": {
+      "2D Interior Area": {
+       "has_face_profiles": true,
+       "has_volume_tables": true
+      }
+     }
+    },
+    "attrs_b": {
+     "File Type": "HEC-RAS Results",
+     "File Version": "HEC-RAS 7.0.1 June 2026",
+     "Units System": "US Customary",
+     "areas": {
+      "2D Interior Area": {
+       "has_face_profiles": true,
+       "has_volume_tables": true
+      }
+     }
+    },
+    "differing_datasets": [],
+    "all_2d_bitwise": true
+   }
+  },
+  "native_701ctl_vs_701": {
+   "c1 vs L": {
+    "a": "a local work folder",
+    "b": "a local work folder",
+    "areas": {
+     "2D Interior Area": {
+      "Cells Center Coordinate": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Center Manning's n": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Face and Orientation Info": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Face and Orientation Values": {
+       "shape_a": [
+        22328,
+        2
+       ],
+       "shape_b": [
+        22328,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells FacePoint Indexes": {
+       "shape_a": [
+        5765,
+        7
+       ],
+       "shape_b": [
+        5765,
+        7
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Minimum Elevation": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Surface Area": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Volume Elevation Info": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Volume Elevation Values": {
+       "shape_a": [
+        38656,
+        2
+       ],
+       "shape_b": [
+        38656,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Cell Index Values": {
+       "shape_a": [
+        22702
+       ],
+       "shape_b": [
+        22702
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Cell Info": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Coordinate": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Elevation": {
+       "shape_a": [
+        5774
+       ],
+       "shape_b": [
+        5774
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Face and Orientation Info": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Face and Orientation Values": {
+       "shape_a": [
+        22328,
+        2
+       ],
+       "shape_b": [
+        22328,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Is Perimeter": {
+       "shape_a": [
+        5774
+       ],
+       "shape_b": [
+        5774
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Area Elevation Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Area Elevation Values": {
+       "shape_a": [
+        48228,
+        4
+       ],
+       "shape_b": [
+        48228,
+        4
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Cell Indexes": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces FacePoint Indexes": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Low Elevation Centroid": {
+       "shape_a": [
+        11164
+       ],
+       "shape_b": [
+        11164
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Minimum Elevation": {
+       "shape_a": [
+        11164
+       ],
+       "shape_b": [
+        11164
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces NormalUnitVector and Length": {
+       "shape_a": [
+        11164,
+        3
+       ],
+       "shape_b": [
+        11164,
+        3
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Perimeter Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Perimeter Values": {
+       "shape_a": [
+        201,
+        2
+       ],
+       "shape_b": [
+        201,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Profile Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Profile Values": {
+       "shape_a": [
+        454395,
+        2
+       ],
+       "shape_b": [
+        454395,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Perimeter": {
+       "shape_a": [
+        170,
+        2
+       ],
+       "shape_b": [
+        170,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Profile (per row)": {
+       "status": "bitwise",
+       "rows": 11164,
+       "rows_differ": 0
+      },
+      "Faces Area Elevation (per row)": {
+       "status": "bitwise",
+       "rows": 11164,
+       "rows_differ": 0
+      },
+      "Cells Volume Elevation (per row)": {
+       "status": "bitwise",
+       "rows": 5765,
+       "rows_differ": 0
+      }
+     }
+    },
+    "other_geometry_differ": [],
+    "attrs_a": {
+     "File Type": "HEC-RAS Results",
+     "File Version": "HEC-RAS 7.0.1 June 2026",
+     "Units System": "US Customary",
+     "areas": {
+      "2D Interior Area": {
+       "has_face_profiles": true,
+       "has_volume_tables": true
+      }
+     }
+    },
+    "attrs_b": {
+     "File Type": "HEC-RAS Results",
+     "File Version": "HEC-RAS 7.0.1 June 2026",
+     "Units System": "US Customary",
+     "areas": {
+      "2D Interior Area": {
+       "has_face_profiles": true,
+       "has_volume_tables": true
+      }
+     }
+    },
+    "differing_datasets": [],
+    "all_2d_bitwise": true
+   },
+   "c2 vs L": {
+    "a": "a local work folder",
+    "b": "a local work folder",
+    "areas": {
+     "2D Interior Area": {
+      "Cells Center Coordinate": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Center Manning's n": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Face and Orientation Info": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Face and Orientation Values": {
+       "shape_a": [
+        22328,
+        2
+       ],
+       "shape_b": [
+        22328,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells FacePoint Indexes": {
+       "shape_a": [
+        5765,
+        7
+       ],
+       "shape_b": [
+        5765,
+        7
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Minimum Elevation": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Surface Area": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Volume Elevation Info": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Volume Elevation Values": {
+       "shape_a": [
+        38656,
+        2
+       ],
+       "shape_b": [
+        38656,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Cell Index Values": {
+       "shape_a": [
+        22702
+       ],
+       "shape_b": [
+        22702
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Cell Info": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Coordinate": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Elevation": {
+       "shape_a": [
+        5774
+       ],
+       "shape_b": [
+        5774
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Face and Orientation Info": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Face and Orientation Values": {
+       "shape_a": [
+        22328,
+        2
+       ],
+       "shape_b": [
+        22328,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Is Perimeter": {
+       "shape_a": [
+        5774
+       ],
+       "shape_b": [
+        5774
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Area Elevation Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Area Elevation Values": {
+       "shape_a": [
+        48228,
+        4
+       ],
+       "shape_b": [
+        48228,
+        4
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Cell Indexes": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces FacePoint Indexes": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Low Elevation Centroid": {
+       "shape_a": [
+        11164
+       ],
+       "shape_b": [
+        11164
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Minimum Elevation": {
+       "shape_a": [
+        11164
+       ],
+       "shape_b": [
+        11164
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces NormalUnitVector and Length": {
+       "shape_a": [
+        11164,
+        3
+       ],
+       "shape_b": [
+        11164,
+        3
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Perimeter Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Perimeter Values": {
+       "shape_a": [
+        201,
+        2
+       ],
+       "shape_b": [
+        201,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Profile Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Profile Values": {
+       "shape_a": [
+        454395,
+        2
+       ],
+       "shape_b": [
+        454395,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Perimeter": {
+       "shape_a": [
+        170,
+        2
+       ],
+       "shape_b": [
+        170,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Profile (per row)": {
+       "status": "bitwise",
+       "rows": 11164,
+       "rows_differ": 0
+      },
+      "Faces Area Elevation (per row)": {
+       "status": "bitwise",
+       "rows": 11164,
+       "rows_differ": 0
+      },
+      "Cells Volume Elevation (per row)": {
+       "status": "bitwise",
+       "rows": 5765,
+       "rows_differ": 0
+      }
+     }
+    },
+    "other_geometry_differ": [],
+    "attrs_a": {
+     "File Type": "HEC-RAS Results",
+     "File Version": "HEC-RAS 7.0.1 June 2026",
+     "Units System": "US Customary",
+     "areas": {
+      "2D Interior Area": {
+       "has_face_profiles": true,
+       "has_volume_tables": true
+      }
+     }
+    },
+    "attrs_b": {
+     "File Type": "HEC-RAS Results",
+     "File Version": "HEC-RAS 7.0.1 June 2026",
+     "Units System": "US Customary",
+     "areas": {
+      "2D Interior Area": {
+       "has_face_profiles": true,
+       "has_volume_tables": true
+      }
+     }
+    },
+    "differing_datasets": [],
+    "all_2d_bitwise": true
+   }
+  },
+  "native_702_vs_701ctl": {
+   "r1 vs c1": {
+    "a": "a local work folder",
+    "b": "a local work folder",
+    "areas": {
+     "2D Interior Area": {
+      "Cells Center Coordinate": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Center Manning's n": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Face and Orientation Info": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Face and Orientation Values": {
+       "shape_a": [
+        22328,
+        2
+       ],
+       "shape_b": [
+        22328,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells FacePoint Indexes": {
+       "shape_a": [
+        5765,
+        7
+       ],
+       "shape_b": [
+        5765,
+        7
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Minimum Elevation": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "differs",
+       "elements_differ": 1,
+       "rows_differ": 1,
+       "rows": 5765,
+       "max_abs": 0.03607177734375,
+       "first_rows": [
+        4495
+       ],
+       "max_ulp": 591
+      },
+      "Cells Surface Area": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Volume Elevation Info": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Volume Elevation Values": {
+       "shape_a": [
+        38656,
+        2
+       ],
+       "shape_b": [
+        38656,
+        2
+       ],
+       "status": "differs",
+       "elements_differ": 1,
+       "rows_differ": 1,
+       "rows": 38656,
+       "max_abs": 0.03607177734375,
+       "first_rows": [
+        32223
+       ],
+       "max_ulp": 591
+      },
+      "FacePoints Cell Index Values": {
+       "shape_a": [
+        22702
+       ],
+       "shape_b": [
+        22702
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Cell Info": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Coordinate": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Elevation": {
+       "shape_a": [
+        5774
+       ],
+       "shape_b": [
+        5774
+       ],
+       "status": "differs",
+       "elements_differ": 2,
+       "rows_differ": 2,
+       "rows": 5774,
+       "max_abs": 7.61138916015625,
+       "first_rows": [
+        4967,
+        4968
+       ],
+       "max_ulp": 124705
+      },
+      "FacePoints Face and Orientation Info": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Face and Orientation Values": {
+       "shape_a": [
+        22328,
+        2
+       ],
+       "shape_b": [
+        22328,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Is Perimeter": {
+       "shape_a": [
+        5774
+       ],
+       "shape_b": [
+        5774
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Area Elevation Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "differs",
+       "elements_differ": 1625,
+       "rows_differ": 1614,
+       "rows": 11164,
+       "max_abs": 36.0,
+       "first_rows": [
+        9550,
+        9551,
+        9552,
+        9553,
+        9554,
+        9555,
+        9556,
+        9557,
+        9558,
+        9559
+       ]
+      },
+      "Faces Area Elevation Values": {
+       "shape_a": [
+        48264,
+        4
+       ],
+       "shape_b": [
+        48228,
+        4
+       ],
+       "status": "shape_mismatch"
+      },
+      "Faces Cell Indexes": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces FacePoint Indexes": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Low Elevation Centroid": {
+       "shape_a": [
+        11164
+       ],
+       "shape_b": [
+        11164
+       ],
+       "status": "differs",
+       "elements_differ": 15,
+       "rows_differ": 15,
+       "rows": 11164,
+       "max_abs": 43.07724666595459,
+       "first_rows": [
+        9550,
+        9740,
+        9744,
+        9745,
+        9746,
+        9915,
+        9916,
+        9919,
+        9937,
+        9940
+       ],
+       "max_ulp": 28897641
+      },
+      "Faces Minimum Elevation": {
+       "shape_a": [
+        11164
+       ],
+       "shape_b": [
+        11164
+       ],
+       "status": "differs",
+       "elements_differ": 12,
+       "rows_differ": 12,
+       "rows": 11164,
+       "max_abs": 7.48681640625,
+       "first_rows": [
+        9550,
+        9740,
+        9744,
+        9745,
+        9746,
+        9915,
+        9937,
+        9940,
+        9941,
+        10072
+       ],
+       "max_ulp": 122664
+      },
+      "Faces NormalUnitVector and Length": {
+       "shape_a": [
+        11164,
+        3
+       ],
+       "shape_b": [
+        11164,
+        3
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Perimeter Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Perimeter Values": {
+       "shape_a": [
+        201,
+        2
+       ],
+       "shape_b": [
+        201,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Profile Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "differs",
+       "elements_differ": 1632,
+       "rows_differ": 1614,
+       "rows": 11164,
+       "max_abs": 130.0,
+       "first_rows": [
+        9550,
+        9551,
+        9552,
+        9553,
+        9554,
+        9555,
+        9556,
+        9557,
+        9558,
+        9559
+       ]
+      },
+      "Faces Profile Values": {
+       "shape_a": [
+        454267,
+        2
+       ],
+       "shape_b": [
+        454395,
+        2
+       ],
+       "status": "shape_mismatch"
+      },
+      "Perimeter": {
+       "shape_a": [
+        170,
+        2
+       ],
+       "shape_b": [
+        170,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Profile (per row)": {
+       "status": "differs",
+       "rows": 11164,
+       "rows_differ": 22,
+       "count_mismatch_rows": 20,
+       "max_abs_same_count": [
+        5.900779724121094,
+        1.343994140625
+       ],
+       "max_ulp_same_count": 21768717,
+       "max_curve_diff": [
+        7.97149658203125
+       ],
+       "first_rows": [
+        9550,
+        9551,
+        9552,
+        9740,
+        9743,
+        9744,
+        9745,
+        9746,
+        9915,
+        9916
+       ]
+      },
+      "Faces Area Elevation (per row)": {
+       "status": "differs",
+       "rows": 11164,
+       "rows_differ": 16,
+       "count_mismatch_rows": 12,
+       "max_abs_same_count": [
+        7.00091552734375,
+        101.0627498626709,
+        32.311031341552734,
+        0.0
+       ],
+       "max_ulp_same_count": 1107377791,
+       "max_curve_diff": [
+        239.2002239227295,
+        50.197662353515625,
+        0.0
+       ],
+       "first_rows": [
+        9550,
+        9740,
+        9743,
+        9744,
+        9745,
+        9746,
+        9915,
+        9916,
+        9919,
+        9937
+       ]
+      },
+      "Cells Volume Elevation (per row)": {
+       "status": "differs",
+       "rows": 5765,
+       "rows_differ": 1,
+       "count_mismatch_rows": 0,
+       "max_abs_same_count": [
+        0.03607177734375,
+        0.0
+       ],
+       "max_ulp_same_count": 591,
+       "max_curve_diff": [
+        22.874901651658366
+       ],
+       "first_rows": [
+        4495
+       ]
+      }
+     }
+    },
+    "other_geometry_differ": [],
+    "attrs_a": {
+     "File Type": "HEC-RAS Results",
+     "File Version": "HEC-RAS 7.0.1 June 2026",
+     "Units System": "US Customary",
+     "areas": {
+      "2D Interior Area": {
+       "has_face_profiles": true,
+       "has_volume_tables": true
+      }
+     }
+    },
+    "attrs_b": {
+     "File Type": "HEC-RAS Results",
+     "File Version": "HEC-RAS 7.0.1 June 2026",
+     "Units System": "US Customary",
+     "areas": {
+      "2D Interior Area": {
+       "has_face_profiles": true,
+       "has_volume_tables": true
+      }
+     }
+    },
+    "differing_datasets": [
+     "2D Interior Area/Cells Minimum Elevation",
+     "2D Interior Area/Cells Volume Elevation Values",
+     "2D Interior Area/FacePoints Elevation",
+     "2D Interior Area/Faces Area Elevation Info",
+     "2D Interior Area/Faces Area Elevation Values",
+     "2D Interior Area/Faces Low Elevation Centroid",
+     "2D Interior Area/Faces Minimum Elevation",
+     "2D Interior Area/Faces Profile Info",
+     "2D Interior Area/Faces Profile Values",
+     "2D Interior Area/Faces Profile (per row)",
+     "2D Interior Area/Faces Area Elevation (per row)",
+     "2D Interior Area/Cells Volume Elevation (per row)"
+    ],
+    "all_2d_bitwise": false
+   },
+   "r2 vs c1": {
+    "a": "a local work folder",
+    "b": "a local work folder",
+    "areas": {
+     "2D Interior Area": {
+      "Cells Center Coordinate": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Center Manning's n": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Face and Orientation Info": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Face and Orientation Values": {
+       "shape_a": [
+        22328,
+        2
+       ],
+       "shape_b": [
+        22328,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells FacePoint Indexes": {
+       "shape_a": [
+        5765,
+        7
+       ],
+       "shape_b": [
+        5765,
+        7
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Minimum Elevation": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "differs",
+       "elements_differ": 1,
+       "rows_differ": 1,
+       "rows": 5765,
+       "max_abs": 0.03607177734375,
+       "first_rows": [
+        4495
+       ],
+       "max_ulp": 591
+      },
+      "Cells Surface Area": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Volume Elevation Info": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Volume Elevation Values": {
+       "shape_a": [
+        38656,
+        2
+       ],
+       "shape_b": [
+        38656,
+        2
+       ],
+       "status": "differs",
+       "elements_differ": 1,
+       "rows_differ": 1,
+       "rows": 38656,
+       "max_abs": 0.03607177734375,
+       "first_rows": [
+        32223
+       ],
+       "max_ulp": 591
+      },
+      "FacePoints Cell Index Values": {
+       "shape_a": [
+        22702
+       ],
+       "shape_b": [
+        22702
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Cell Info": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Coordinate": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Elevation": {
+       "shape_a": [
+        5774
+       ],
+       "shape_b": [
+        5774
+       ],
+       "status": "differs",
+       "elements_differ": 2,
+       "rows_differ": 2,
+       "rows": 5774,
+       "max_abs": 7.61138916015625,
+       "first_rows": [
+        4967,
+        4968
+       ],
+       "max_ulp": 124705
+      },
+      "FacePoints Face and Orientation Info": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Face and Orientation Values": {
+       "shape_a": [
+        22328,
+        2
+       ],
+       "shape_b": [
+        22328,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Is Perimeter": {
+       "shape_a": [
+        5774
+       ],
+       "shape_b": [
+        5774
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Area Elevation Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "differs",
+       "elements_differ": 1625,
+       "rows_differ": 1614,
+       "rows": 11164,
+       "max_abs": 36.0,
+       "first_rows": [
+        9550,
+        9551,
+        9552,
+        9553,
+        9554,
+        9555,
+        9556,
+        9557,
+        9558,
+        9559
+       ]
+      },
+      "Faces Area Elevation Values": {
+       "shape_a": [
+        48264,
+        4
+       ],
+       "shape_b": [
+        48228,
+        4
+       ],
+       "status": "shape_mismatch"
+      },
+      "Faces Cell Indexes": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces FacePoint Indexes": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Low Elevation Centroid": {
+       "shape_a": [
+        11164
+       ],
+       "shape_b": [
+        11164
+       ],
+       "status": "differs",
+       "elements_differ": 15,
+       "rows_differ": 15,
+       "rows": 11164,
+       "max_abs": 43.07724666595459,
+       "first_rows": [
+        9550,
+        9740,
+        9744,
+        9745,
+        9746,
+        9915,
+        9916,
+        9919,
+        9937,
+        9940
+       ],
+       "max_ulp": 28897641
+      },
+      "Faces Minimum Elevation": {
+       "shape_a": [
+        11164
+       ],
+       "shape_b": [
+        11164
+       ],
+       "status": "differs",
+       "elements_differ": 12,
+       "rows_differ": 12,
+       "rows": 11164,
+       "max_abs": 7.48681640625,
+       "first_rows": [
+        9550,
+        9740,
+        9744,
+        9745,
+        9746,
+        9915,
+        9937,
+        9940,
+        9941,
+        10072
+       ],
+       "max_ulp": 122664
+      },
+      "Faces NormalUnitVector and Length": {
+       "shape_a": [
+        11164,
+        3
+       ],
+       "shape_b": [
+        11164,
+        3
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Perimeter Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Perimeter Values": {
+       "shape_a": [
+        201,
+        2
+       ],
+       "shape_b": [
+        201,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Profile Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "differs",
+       "elements_differ": 1632,
+       "rows_differ": 1614,
+       "rows": 11164,
+       "max_abs": 130.0,
+       "first_rows": [
+        9550,
+        9551,
+        9552,
+        9553,
+        9554,
+        9555,
+        9556,
+        9557,
+        9558,
+        9559
+       ]
+      },
+      "Faces Profile Values": {
+       "shape_a": [
+        454267,
+        2
+       ],
+       "shape_b": [
+        454395,
+        2
+       ],
+       "status": "shape_mismatch"
+      },
+      "Perimeter": {
+       "shape_a": [
+        170,
+        2
+       ],
+       "shape_b": [
+        170,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Profile (per row)": {
+       "status": "differs",
+       "rows": 11164,
+       "rows_differ": 22,
+       "count_mismatch_rows": 20,
+       "max_abs_same_count": [
+        5.900779724121094,
+        1.343994140625
+       ],
+       "max_ulp_same_count": 21768717,
+       "max_curve_diff": [
+        7.97149658203125
+       ],
+       "first_rows": [
+        9550,
+        9551,
+        9552,
+        9740,
+        9743,
+        9744,
+        9745,
+        9746,
+        9915,
+        9916
+       ]
+      },
+      "Faces Area Elevation (per row)": {
+       "status": "differs",
+       "rows": 11164,
+       "rows_differ": 16,
+       "count_mismatch_rows": 12,
+       "max_abs_same_count": [
+        7.00091552734375,
+        101.0627498626709,
+        32.311031341552734,
+        0.0
+       ],
+       "max_ulp_same_count": 1107377791,
+       "max_curve_diff": [
+        239.2002239227295,
+        50.197662353515625,
+        0.0
+       ],
+       "first_rows": [
+        9550,
+        9740,
+        9743,
+        9744,
+        9745,
+        9746,
+        9915,
+        9916,
+        9919,
+        9937
+       ]
+      },
+      "Cells Volume Elevation (per row)": {
+       "status": "differs",
+       "rows": 5765,
+       "rows_differ": 1,
+       "count_mismatch_rows": 0,
+       "max_abs_same_count": [
+        0.03607177734375,
+        0.0
+       ],
+       "max_ulp_same_count": 591,
+       "max_curve_diff": [
+        22.874901651658366
+       ],
+       "first_rows": [
+        4495
+       ]
+      }
+     }
+    },
+    "other_geometry_differ": [],
+    "attrs_a": {
+     "File Type": "HEC-RAS Results",
+     "File Version": "HEC-RAS 7.0.1 June 2026",
+     "Units System": "US Customary",
+     "areas": {
+      "2D Interior Area": {
+       "has_face_profiles": true,
+       "has_volume_tables": true
+      }
+     }
+    },
+    "attrs_b": {
+     "File Type": "HEC-RAS Results",
+     "File Version": "HEC-RAS 7.0.1 June 2026",
+     "Units System": "US Customary",
+     "areas": {
+      "2D Interior Area": {
+       "has_face_profiles": true,
+       "has_volume_tables": true
+      }
+     }
+    },
+    "differing_datasets": [
+     "2D Interior Area/Cells Minimum Elevation",
+     "2D Interior Area/Cells Volume Elevation Values",
+     "2D Interior Area/FacePoints Elevation",
+     "2D Interior Area/Faces Area Elevation Info",
+     "2D Interior Area/Faces Area Elevation Values",
+     "2D Interior Area/Faces Low Elevation Centroid",
+     "2D Interior Area/Faces Minimum Elevation",
+     "2D Interior Area/Faces Profile Info",
+     "2D Interior Area/Faces Profile Values",
+     "2D Interior Area/Faces Profile (per row)",
+     "2D Interior Area/Faces Area Elevation (per row)",
+     "2D Interior Area/Cells Volume Elevation (per row)"
+    ],
+    "all_2d_bitwise": false
+   },
+   "r3 vs c1": {
+    "a": "a local work folder",
+    "b": "a local work folder",
+    "areas": {
+     "2D Interior Area": {
+      "Cells Center Coordinate": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Center Manning's n": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Face and Orientation Info": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Face and Orientation Values": {
+       "shape_a": [
+        22328,
+        2
+       ],
+       "shape_b": [
+        22328,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells FacePoint Indexes": {
+       "shape_a": [
+        5765,
+        7
+       ],
+       "shape_b": [
+        5765,
+        7
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Minimum Elevation": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "differs",
+       "elements_differ": 1,
+       "rows_differ": 1,
+       "rows": 5765,
+       "max_abs": 0.03607177734375,
+       "first_rows": [
+        4495
+       ],
+       "max_ulp": 591
+      },
+      "Cells Surface Area": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Volume Elevation Info": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Volume Elevation Values": {
+       "shape_a": [
+        38656,
+        2
+       ],
+       "shape_b": [
+        38656,
+        2
+       ],
+       "status": "differs",
+       "elements_differ": 1,
+       "rows_differ": 1,
+       "rows": 38656,
+       "max_abs": 0.03607177734375,
+       "first_rows": [
+        32223
+       ],
+       "max_ulp": 591
+      },
+      "FacePoints Cell Index Values": {
+       "shape_a": [
+        22702
+       ],
+       "shape_b": [
+        22702
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Cell Info": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Coordinate": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Elevation": {
+       "shape_a": [
+        5774
+       ],
+       "shape_b": [
+        5774
+       ],
+       "status": "differs",
+       "elements_differ": 2,
+       "rows_differ": 2,
+       "rows": 5774,
+       "max_abs": 7.61138916015625,
+       "first_rows": [
+        4967,
+        4968
+       ],
+       "max_ulp": 124705
+      },
+      "FacePoints Face and Orientation Info": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Face and Orientation Values": {
+       "shape_a": [
+        22328,
+        2
+       ],
+       "shape_b": [
+        22328,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Is Perimeter": {
+       "shape_a": [
+        5774
+       ],
+       "shape_b": [
+        5774
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Area Elevation Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "differs",
+       "elements_differ": 1625,
+       "rows_differ": 1614,
+       "rows": 11164,
+       "max_abs": 36.0,
+       "first_rows": [
+        9550,
+        9551,
+        9552,
+        9553,
+        9554,
+        9555,
+        9556,
+        9557,
+        9558,
+        9559
+       ]
+      },
+      "Faces Area Elevation Values": {
+       "shape_a": [
+        48264,
+        4
+       ],
+       "shape_b": [
+        48228,
+        4
+       ],
+       "status": "shape_mismatch"
+      },
+      "Faces Cell Indexes": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces FacePoint Indexes": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Low Elevation Centroid": {
+       "shape_a": [
+        11164
+       ],
+       "shape_b": [
+        11164
+       ],
+       "status": "differs",
+       "elements_differ": 15,
+       "rows_differ": 15,
+       "rows": 11164,
+       "max_abs": 43.07724666595459,
+       "first_rows": [
+        9550,
+        9740,
+        9744,
+        9745,
+        9746,
+        9915,
+        9916,
+        9919,
+        9937,
+        9940
+       ],
+       "max_ulp": 28897641
+      },
+      "Faces Minimum Elevation": {
+       "shape_a": [
+        11164
+       ],
+       "shape_b": [
+        11164
+       ],
+       "status": "differs",
+       "elements_differ": 12,
+       "rows_differ": 12,
+       "rows": 11164,
+       "max_abs": 7.48681640625,
+       "first_rows": [
+        9550,
+        9740,
+        9744,
+        9745,
+        9746,
+        9915,
+        9937,
+        9940,
+        9941,
+        10072
+       ],
+       "max_ulp": 122664
+      },
+      "Faces NormalUnitVector and Length": {
+       "shape_a": [
+        11164,
+        3
+       ],
+       "shape_b": [
+        11164,
+        3
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Perimeter Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Perimeter Values": {
+       "shape_a": [
+        201,
+        2
+       ],
+       "shape_b": [
+        201,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Profile Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "differs",
+       "elements_differ": 1632,
+       "rows_differ": 1614,
+       "rows": 11164,
+       "max_abs": 130.0,
+       "first_rows": [
+        9550,
+        9551,
+        9552,
+        9553,
+        9554,
+        9555,
+        9556,
+        9557,
+        9558,
+        9559
+       ]
+      },
+      "Faces Profile Values": {
+       "shape_a": [
+        454267,
+        2
+       ],
+       "shape_b": [
+        454395,
+        2
+       ],
+       "status": "shape_mismatch"
+      },
+      "Perimeter": {
+       "shape_a": [
+        170,
+        2
+       ],
+       "shape_b": [
+        170,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Profile (per row)": {
+       "status": "differs",
+       "rows": 11164,
+       "rows_differ": 22,
+       "count_mismatch_rows": 20,
+       "max_abs_same_count": [
+        5.900779724121094,
+        1.343994140625
+       ],
+       "max_ulp_same_count": 21768717,
+       "max_curve_diff": [
+        7.97149658203125
+       ],
+       "first_rows": [
+        9550,
+        9551,
+        9552,
+        9740,
+        9743,
+        9744,
+        9745,
+        9746,
+        9915,
+        9916
+       ]
+      },
+      "Faces Area Elevation (per row)": {
+       "status": "differs",
+       "rows": 11164,
+       "rows_differ": 16,
+       "count_mismatch_rows": 12,
+       "max_abs_same_count": [
+        7.00091552734375,
+        101.0627498626709,
+        32.311031341552734,
+        0.0
+       ],
+       "max_ulp_same_count": 1107377791,
+       "max_curve_diff": [
+        239.2002239227295,
+        50.197662353515625,
+        0.0
+       ],
+       "first_rows": [
+        9550,
+        9740,
+        9743,
+        9744,
+        9745,
+        9746,
+        9915,
+        9916,
+        9919,
+        9937
+       ]
+      },
+      "Cells Volume Elevation (per row)": {
+       "status": "differs",
+       "rows": 5765,
+       "rows_differ": 1,
+       "count_mismatch_rows": 0,
+       "max_abs_same_count": [
+        0.03607177734375,
+        0.0
+       ],
+       "max_ulp_same_count": 591,
+       "max_curve_diff": [
+        22.874901651658366
+       ],
+       "first_rows": [
+        4495
+       ]
+      }
+     }
+    },
+    "other_geometry_differ": [],
+    "attrs_a": {
+     "File Type": "HEC-RAS Results",
+     "File Version": "HEC-RAS 7.0.1 June 2026",
+     "Units System": "US Customary",
+     "areas": {
+      "2D Interior Area": {
+       "has_face_profiles": true,
+       "has_volume_tables": true
+      }
+     }
+    },
+    "attrs_b": {
+     "File Type": "HEC-RAS Results",
+     "File Version": "HEC-RAS 7.0.1 June 2026",
+     "Units System": "US Customary",
+     "areas": {
+      "2D Interior Area": {
+       "has_face_profiles": true,
+       "has_volume_tables": true
+      }
+     }
+    },
+    "differing_datasets": [
+     "2D Interior Area/Cells Minimum Elevation",
+     "2D Interior Area/Cells Volume Elevation Values",
+     "2D Interior Area/FacePoints Elevation",
+     "2D Interior Area/Faces Area Elevation Info",
+     "2D Interior Area/Faces Area Elevation Values",
+     "2D Interior Area/Faces Low Elevation Centroid",
+     "2D Interior Area/Faces Minimum Elevation",
+     "2D Interior Area/Faces Profile Info",
+     "2D Interior Area/Faces Profile Values",
+     "2D Interior Area/Faces Profile (per row)",
+     "2D Interior Area/Faces Area Elevation (per row)",
+     "2D Interior Area/Cells Volume Elevation (per row)"
+    ],
+    "all_2d_bitwise": false
+   },
+   "r1 vs c2": {
+    "a": "a local work folder",
+    "b": "a local work folder",
+    "areas": {
+     "2D Interior Area": {
+      "Cells Center Coordinate": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Center Manning's n": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Face and Orientation Info": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Face and Orientation Values": {
+       "shape_a": [
+        22328,
+        2
+       ],
+       "shape_b": [
+        22328,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells FacePoint Indexes": {
+       "shape_a": [
+        5765,
+        7
+       ],
+       "shape_b": [
+        5765,
+        7
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Minimum Elevation": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "differs",
+       "elements_differ": 1,
+       "rows_differ": 1,
+       "rows": 5765,
+       "max_abs": 0.03607177734375,
+       "first_rows": [
+        4495
+       ],
+       "max_ulp": 591
+      },
+      "Cells Surface Area": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Volume Elevation Info": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Volume Elevation Values": {
+       "shape_a": [
+        38656,
+        2
+       ],
+       "shape_b": [
+        38656,
+        2
+       ],
+       "status": "differs",
+       "elements_differ": 1,
+       "rows_differ": 1,
+       "rows": 38656,
+       "max_abs": 0.03607177734375,
+       "first_rows": [
+        32223
+       ],
+       "max_ulp": 591
+      },
+      "FacePoints Cell Index Values": {
+       "shape_a": [
+        22702
+       ],
+       "shape_b": [
+        22702
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Cell Info": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Coordinate": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Elevation": {
+       "shape_a": [
+        5774
+       ],
+       "shape_b": [
+        5774
+       ],
+       "status": "differs",
+       "elements_differ": 2,
+       "rows_differ": 2,
+       "rows": 5774,
+       "max_abs": 7.61138916015625,
+       "first_rows": [
+        4967,
+        4968
+       ],
+       "max_ulp": 124705
+      },
+      "FacePoints Face and Orientation Info": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Face and Orientation Values": {
+       "shape_a": [
+        22328,
+        2
+       ],
+       "shape_b": [
+        22328,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Is Perimeter": {
+       "shape_a": [
+        5774
+       ],
+       "shape_b": [
+        5774
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Area Elevation Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "differs",
+       "elements_differ": 1625,
+       "rows_differ": 1614,
+       "rows": 11164,
+       "max_abs": 36.0,
+       "first_rows": [
+        9550,
+        9551,
+        9552,
+        9553,
+        9554,
+        9555,
+        9556,
+        9557,
+        9558,
+        9559
+       ]
+      },
+      "Faces Area Elevation Values": {
+       "shape_a": [
+        48264,
+        4
+       ],
+       "shape_b": [
+        48228,
+        4
+       ],
+       "status": "shape_mismatch"
+      },
+      "Faces Cell Indexes": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces FacePoint Indexes": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Low Elevation Centroid": {
+       "shape_a": [
+        11164
+       ],
+       "shape_b": [
+        11164
+       ],
+       "status": "differs",
+       "elements_differ": 15,
+       "rows_differ": 15,
+       "rows": 11164,
+       "max_abs": 43.07724666595459,
+       "first_rows": [
+        9550,
+        9740,
+        9744,
+        9745,
+        9746,
+        9915,
+        9916,
+        9919,
+        9937,
+        9940
+       ],
+       "max_ulp": 28897641
+      },
+      "Faces Minimum Elevation": {
+       "shape_a": [
+        11164
+       ],
+       "shape_b": [
+        11164
+       ],
+       "status": "differs",
+       "elements_differ": 12,
+       "rows_differ": 12,
+       "rows": 11164,
+       "max_abs": 7.48681640625,
+       "first_rows": [
+        9550,
+        9740,
+        9744,
+        9745,
+        9746,
+        9915,
+        9937,
+        9940,
+        9941,
+        10072
+       ],
+       "max_ulp": 122664
+      },
+      "Faces NormalUnitVector and Length": {
+       "shape_a": [
+        11164,
+        3
+       ],
+       "shape_b": [
+        11164,
+        3
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Perimeter Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Perimeter Values": {
+       "shape_a": [
+        201,
+        2
+       ],
+       "shape_b": [
+        201,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Profile Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "differs",
+       "elements_differ": 1632,
+       "rows_differ": 1614,
+       "rows": 11164,
+       "max_abs": 130.0,
+       "first_rows": [
+        9550,
+        9551,
+        9552,
+        9553,
+        9554,
+        9555,
+        9556,
+        9557,
+        9558,
+        9559
+       ]
+      },
+      "Faces Profile Values": {
+       "shape_a": [
+        454267,
+        2
+       ],
+       "shape_b": [
+        454395,
+        2
+       ],
+       "status": "shape_mismatch"
+      },
+      "Perimeter": {
+       "shape_a": [
+        170,
+        2
+       ],
+       "shape_b": [
+        170,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Profile (per row)": {
+       "status": "differs",
+       "rows": 11164,
+       "rows_differ": 22,
+       "count_mismatch_rows": 20,
+       "max_abs_same_count": [
+        5.900779724121094,
+        1.343994140625
+       ],
+       "max_ulp_same_count": 21768717,
+       "max_curve_diff": [
+        7.97149658203125
+       ],
+       "first_rows": [
+        9550,
+        9551,
+        9552,
+        9740,
+        9743,
+        9744,
+        9745,
+        9746,
+        9915,
+        9916
+       ]
+      },
+      "Faces Area Elevation (per row)": {
+       "status": "differs",
+       "rows": 11164,
+       "rows_differ": 16,
+       "count_mismatch_rows": 12,
+       "max_abs_same_count": [
+        7.00091552734375,
+        101.0627498626709,
+        32.311031341552734,
+        0.0
+       ],
+       "max_ulp_same_count": 1107377791,
+       "max_curve_diff": [
+        239.2002239227295,
+        50.197662353515625,
+        0.0
+       ],
+       "first_rows": [
+        9550,
+        9740,
+        9743,
+        9744,
+        9745,
+        9746,
+        9915,
+        9916,
+        9919,
+        9937
+       ]
+      },
+      "Cells Volume Elevation (per row)": {
+       "status": "differs",
+       "rows": 5765,
+       "rows_differ": 1,
+       "count_mismatch_rows": 0,
+       "max_abs_same_count": [
+        0.03607177734375,
+        0.0
+       ],
+       "max_ulp_same_count": 591,
+       "max_curve_diff": [
+        22.874901651658366
+       ],
+       "first_rows": [
+        4495
+       ]
+      }
+     }
+    },
+    "other_geometry_differ": [],
+    "attrs_a": {
+     "File Type": "HEC-RAS Results",
+     "File Version": "HEC-RAS 7.0.1 June 2026",
+     "Units System": "US Customary",
+     "areas": {
+      "2D Interior Area": {
+       "has_face_profiles": true,
+       "has_volume_tables": true
+      }
+     }
+    },
+    "attrs_b": {
+     "File Type": "HEC-RAS Results",
+     "File Version": "HEC-RAS 7.0.1 June 2026",
+     "Units System": "US Customary",
+     "areas": {
+      "2D Interior Area": {
+       "has_face_profiles": true,
+       "has_volume_tables": true
+      }
+     }
+    },
+    "differing_datasets": [
+     "2D Interior Area/Cells Minimum Elevation",
+     "2D Interior Area/Cells Volume Elevation Values",
+     "2D Interior Area/FacePoints Elevation",
+     "2D Interior Area/Faces Area Elevation Info",
+     "2D Interior Area/Faces Area Elevation Values",
+     "2D Interior Area/Faces Low Elevation Centroid",
+     "2D Interior Area/Faces Minimum Elevation",
+     "2D Interior Area/Faces Profile Info",
+     "2D Interior Area/Faces Profile Values",
+     "2D Interior Area/Faces Profile (per row)",
+     "2D Interior Area/Faces Area Elevation (per row)",
+     "2D Interior Area/Cells Volume Elevation (per row)"
+    ],
+    "all_2d_bitwise": false
+   },
+   "r2 vs c2": {
+    "a": "a local work folder",
+    "b": "a local work folder",
+    "areas": {
+     "2D Interior Area": {
+      "Cells Center Coordinate": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Center Manning's n": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Face and Orientation Info": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Face and Orientation Values": {
+       "shape_a": [
+        22328,
+        2
+       ],
+       "shape_b": [
+        22328,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells FacePoint Indexes": {
+       "shape_a": [
+        5765,
+        7
+       ],
+       "shape_b": [
+        5765,
+        7
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Minimum Elevation": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "differs",
+       "elements_differ": 1,
+       "rows_differ": 1,
+       "rows": 5765,
+       "max_abs": 0.03607177734375,
+       "first_rows": [
+        4495
+       ],
+       "max_ulp": 591
+      },
+      "Cells Surface Area": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Volume Elevation Info": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Volume Elevation Values": {
+       "shape_a": [
+        38656,
+        2
+       ],
+       "shape_b": [
+        38656,
+        2
+       ],
+       "status": "differs",
+       "elements_differ": 1,
+       "rows_differ": 1,
+       "rows": 38656,
+       "max_abs": 0.03607177734375,
+       "first_rows": [
+        32223
+       ],
+       "max_ulp": 591
+      },
+      "FacePoints Cell Index Values": {
+       "shape_a": [
+        22702
+       ],
+       "shape_b": [
+        22702
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Cell Info": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Coordinate": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Elevation": {
+       "shape_a": [
+        5774
+       ],
+       "shape_b": [
+        5774
+       ],
+       "status": "differs",
+       "elements_differ": 2,
+       "rows_differ": 2,
+       "rows": 5774,
+       "max_abs": 7.61138916015625,
+       "first_rows": [
+        4967,
+        4968
+       ],
+       "max_ulp": 124705
+      },
+      "FacePoints Face and Orientation Info": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Face and Orientation Values": {
+       "shape_a": [
+        22328,
+        2
+       ],
+       "shape_b": [
+        22328,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Is Perimeter": {
+       "shape_a": [
+        5774
+       ],
+       "shape_b": [
+        5774
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Area Elevation Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "differs",
+       "elements_differ": 1625,
+       "rows_differ": 1614,
+       "rows": 11164,
+       "max_abs": 36.0,
+       "first_rows": [
+        9550,
+        9551,
+        9552,
+        9553,
+        9554,
+        9555,
+        9556,
+        9557,
+        9558,
+        9559
+       ]
+      },
+      "Faces Area Elevation Values": {
+       "shape_a": [
+        48264,
+        4
+       ],
+       "shape_b": [
+        48228,
+        4
+       ],
+       "status": "shape_mismatch"
+      },
+      "Faces Cell Indexes": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces FacePoint Indexes": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Low Elevation Centroid": {
+       "shape_a": [
+        11164
+       ],
+       "shape_b": [
+        11164
+       ],
+       "status": "differs",
+       "elements_differ": 15,
+       "rows_differ": 15,
+       "rows": 11164,
+       "max_abs": 43.07724666595459,
+       "first_rows": [
+        9550,
+        9740,
+        9744,
+        9745,
+        9746,
+        9915,
+        9916,
+        9919,
+        9937,
+        9940
+       ],
+       "max_ulp": 28897641
+      },
+      "Faces Minimum Elevation": {
+       "shape_a": [
+        11164
+       ],
+       "shape_b": [
+        11164
+       ],
+       "status": "differs",
+       "elements_differ": 12,
+       "rows_differ": 12,
+       "rows": 11164,
+       "max_abs": 7.48681640625,
+       "first_rows": [
+        9550,
+        9740,
+        9744,
+        9745,
+        9746,
+        9915,
+        9937,
+        9940,
+        9941,
+        10072
+       ],
+       "max_ulp": 122664
+      },
+      "Faces NormalUnitVector and Length": {
+       "shape_a": [
+        11164,
+        3
+       ],
+       "shape_b": [
+        11164,
+        3
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Perimeter Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Perimeter Values": {
+       "shape_a": [
+        201,
+        2
+       ],
+       "shape_b": [
+        201,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Profile Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "differs",
+       "elements_differ": 1632,
+       "rows_differ": 1614,
+       "rows": 11164,
+       "max_abs": 130.0,
+       "first_rows": [
+        9550,
+        9551,
+        9552,
+        9553,
+        9554,
+        9555,
+        9556,
+        9557,
+        9558,
+        9559
+       ]
+      },
+      "Faces Profile Values": {
+       "shape_a": [
+        454267,
+        2
+       ],
+       "shape_b": [
+        454395,
+        2
+       ],
+       "status": "shape_mismatch"
+      },
+      "Perimeter": {
+       "shape_a": [
+        170,
+        2
+       ],
+       "shape_b": [
+        170,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Profile (per row)": {
+       "status": "differs",
+       "rows": 11164,
+       "rows_differ": 22,
+       "count_mismatch_rows": 20,
+       "max_abs_same_count": [
+        5.900779724121094,
+        1.343994140625
+       ],
+       "max_ulp_same_count": 21768717,
+       "max_curve_diff": [
+        7.97149658203125
+       ],
+       "first_rows": [
+        9550,
+        9551,
+        9552,
+        9740,
+        9743,
+        9744,
+        9745,
+        9746,
+        9915,
+        9916
+       ]
+      },
+      "Faces Area Elevation (per row)": {
+       "status": "differs",
+       "rows": 11164,
+       "rows_differ": 16,
+       "count_mismatch_rows": 12,
+       "max_abs_same_count": [
+        7.00091552734375,
+        101.0627498626709,
+        32.311031341552734,
+        0.0
+       ],
+       "max_ulp_same_count": 1107377791,
+       "max_curve_diff": [
+        239.2002239227295,
+        50.197662353515625,
+        0.0
+       ],
+       "first_rows": [
+        9550,
+        9740,
+        9743,
+        9744,
+        9745,
+        9746,
+        9915,
+        9916,
+        9919,
+        9937
+       ]
+      },
+      "Cells Volume Elevation (per row)": {
+       "status": "differs",
+       "rows": 5765,
+       "rows_differ": 1,
+       "count_mismatch_rows": 0,
+       "max_abs_same_count": [
+        0.03607177734375,
+        0.0
+       ],
+       "max_ulp_same_count": 591,
+       "max_curve_diff": [
+        22.874901651658366
+       ],
+       "first_rows": [
+        4495
+       ]
+      }
+     }
+    },
+    "other_geometry_differ": [],
+    "attrs_a": {
+     "File Type": "HEC-RAS Results",
+     "File Version": "HEC-RAS 7.0.1 June 2026",
+     "Units System": "US Customary",
+     "areas": {
+      "2D Interior Area": {
+       "has_face_profiles": true,
+       "has_volume_tables": true
+      }
+     }
+    },
+    "attrs_b": {
+     "File Type": "HEC-RAS Results",
+     "File Version": "HEC-RAS 7.0.1 June 2026",
+     "Units System": "US Customary",
+     "areas": {
+      "2D Interior Area": {
+       "has_face_profiles": true,
+       "has_volume_tables": true
+      }
+     }
+    },
+    "differing_datasets": [
+     "2D Interior Area/Cells Minimum Elevation",
+     "2D Interior Area/Cells Volume Elevation Values",
+     "2D Interior Area/FacePoints Elevation",
+     "2D Interior Area/Faces Area Elevation Info",
+     "2D Interior Area/Faces Area Elevation Values",
+     "2D Interior Area/Faces Low Elevation Centroid",
+     "2D Interior Area/Faces Minimum Elevation",
+     "2D Interior Area/Faces Profile Info",
+     "2D Interior Area/Faces Profile Values",
+     "2D Interior Area/Faces Profile (per row)",
+     "2D Interior Area/Faces Area Elevation (per row)",
+     "2D Interior Area/Cells Volume Elevation (per row)"
+    ],
+    "all_2d_bitwise": false
+   },
+   "r3 vs c2": {
+    "a": "a local work folder",
+    "b": "a local work folder",
+    "areas": {
+     "2D Interior Area": {
+      "Cells Center Coordinate": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Center Manning's n": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Face and Orientation Info": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Face and Orientation Values": {
+       "shape_a": [
+        22328,
+        2
+       ],
+       "shape_b": [
+        22328,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells FacePoint Indexes": {
+       "shape_a": [
+        5765,
+        7
+       ],
+       "shape_b": [
+        5765,
+        7
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Minimum Elevation": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "differs",
+       "elements_differ": 1,
+       "rows_differ": 1,
+       "rows": 5765,
+       "max_abs": 0.03607177734375,
+       "first_rows": [
+        4495
+       ],
+       "max_ulp": 591
+      },
+      "Cells Surface Area": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Volume Elevation Info": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Volume Elevation Values": {
+       "shape_a": [
+        38656,
+        2
+       ],
+       "shape_b": [
+        38656,
+        2
+       ],
+       "status": "differs",
+       "elements_differ": 1,
+       "rows_differ": 1,
+       "rows": 38656,
+       "max_abs": 0.03607177734375,
+       "first_rows": [
+        32223
+       ],
+       "max_ulp": 591
+      },
+      "FacePoints Cell Index Values": {
+       "shape_a": [
+        22702
+       ],
+       "shape_b": [
+        22702
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Cell Info": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Coordinate": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Elevation": {
+       "shape_a": [
+        5774
+       ],
+       "shape_b": [
+        5774
+       ],
+       "status": "differs",
+       "elements_differ": 2,
+       "rows_differ": 2,
+       "rows": 5774,
+       "max_abs": 7.61138916015625,
+       "first_rows": [
+        4967,
+        4968
+       ],
+       "max_ulp": 124705
+      },
+      "FacePoints Face and Orientation Info": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Face and Orientation Values": {
+       "shape_a": [
+        22328,
+        2
+       ],
+       "shape_b": [
+        22328,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Is Perimeter": {
+       "shape_a": [
+        5774
+       ],
+       "shape_b": [
+        5774
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Area Elevation Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "differs",
+       "elements_differ": 1625,
+       "rows_differ": 1614,
+       "rows": 11164,
+       "max_abs": 36.0,
+       "first_rows": [
+        9550,
+        9551,
+        9552,
+        9553,
+        9554,
+        9555,
+        9556,
+        9557,
+        9558,
+        9559
+       ]
+      },
+      "Faces Area Elevation Values": {
+       "shape_a": [
+        48264,
+        4
+       ],
+       "shape_b": [
+        48228,
+        4
+       ],
+       "status": "shape_mismatch"
+      },
+      "Faces Cell Indexes": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces FacePoint Indexes": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Low Elevation Centroid": {
+       "shape_a": [
+        11164
+       ],
+       "shape_b": [
+        11164
+       ],
+       "status": "differs",
+       "elements_differ": 15,
+       "rows_differ": 15,
+       "rows": 11164,
+       "max_abs": 43.07724666595459,
+       "first_rows": [
+        9550,
+        9740,
+        9744,
+        9745,
+        9746,
+        9915,
+        9916,
+        9919,
+        9937,
+        9940
+       ],
+       "max_ulp": 28897641
+      },
+      "Faces Minimum Elevation": {
+       "shape_a": [
+        11164
+       ],
+       "shape_b": [
+        11164
+       ],
+       "status": "differs",
+       "elements_differ": 12,
+       "rows_differ": 12,
+       "rows": 11164,
+       "max_abs": 7.48681640625,
+       "first_rows": [
+        9550,
+        9740,
+        9744,
+        9745,
+        9746,
+        9915,
+        9937,
+        9940,
+        9941,
+        10072
+       ],
+       "max_ulp": 122664
+      },
+      "Faces NormalUnitVector and Length": {
+       "shape_a": [
+        11164,
+        3
+       ],
+       "shape_b": [
+        11164,
+        3
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Perimeter Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Perimeter Values": {
+       "shape_a": [
+        201,
+        2
+       ],
+       "shape_b": [
+        201,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Profile Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "differs",
+       "elements_differ": 1632,
+       "rows_differ": 1614,
+       "rows": 11164,
+       "max_abs": 130.0,
+       "first_rows": [
+        9550,
+        9551,
+        9552,
+        9553,
+        9554,
+        9555,
+        9556,
+        9557,
+        9558,
+        9559
+       ]
+      },
+      "Faces Profile Values": {
+       "shape_a": [
+        454267,
+        2
+       ],
+       "shape_b": [
+        454395,
+        2
+       ],
+       "status": "shape_mismatch"
+      },
+      "Perimeter": {
+       "shape_a": [
+        170,
+        2
+       ],
+       "shape_b": [
+        170,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Profile (per row)": {
+       "status": "differs",
+       "rows": 11164,
+       "rows_differ": 22,
+       "count_mismatch_rows": 20,
+       "max_abs_same_count": [
+        5.900779724121094,
+        1.343994140625
+       ],
+       "max_ulp_same_count": 21768717,
+       "max_curve_diff": [
+        7.97149658203125
+       ],
+       "first_rows": [
+        9550,
+        9551,
+        9552,
+        9740,
+        9743,
+        9744,
+        9745,
+        9746,
+        9915,
+        9916
+       ]
+      },
+      "Faces Area Elevation (per row)": {
+       "status": "differs",
+       "rows": 11164,
+       "rows_differ": 16,
+       "count_mismatch_rows": 12,
+       "max_abs_same_count": [
+        7.00091552734375,
+        101.0627498626709,
+        32.311031341552734,
+        0.0
+       ],
+       "max_ulp_same_count": 1107377791,
+       "max_curve_diff": [
+        239.2002239227295,
+        50.197662353515625,
+        0.0
+       ],
+       "first_rows": [
+        9550,
+        9740,
+        9743,
+        9744,
+        9745,
+        9746,
+        9915,
+        9916,
+        9919,
+        9937
+       ]
+      },
+      "Cells Volume Elevation (per row)": {
+       "status": "differs",
+       "rows": 5765,
+       "rows_differ": 1,
+       "count_mismatch_rows": 0,
+       "max_abs_same_count": [
+        0.03607177734375,
+        0.0
+       ],
+       "max_ulp_same_count": 591,
+       "max_curve_diff": [
+        22.874901651658366
+       ],
+       "first_rows": [
+        4495
+       ]
+      }
+     }
+    },
+    "other_geometry_differ": [],
+    "attrs_a": {
+     "File Type": "HEC-RAS Results",
+     "File Version": "HEC-RAS 7.0.1 June 2026",
+     "Units System": "US Customary",
+     "areas": {
+      "2D Interior Area": {
+       "has_face_profiles": true,
+       "has_volume_tables": true
+      }
+     }
+    },
+    "attrs_b": {
+     "File Type": "HEC-RAS Results",
+     "File Version": "HEC-RAS 7.0.1 June 2026",
+     "Units System": "US Customary",
+     "areas": {
+      "2D Interior Area": {
+       "has_face_profiles": true,
+       "has_volume_tables": true
+      }
+     }
+    },
+    "differing_datasets": [
+     "2D Interior Area/Cells Minimum Elevation",
+     "2D Interior Area/Cells Volume Elevation Values",
+     "2D Interior Area/FacePoints Elevation",
+     "2D Interior Area/Faces Area Elevation Info",
+     "2D Interior Area/Faces Area Elevation Values",
+     "2D Interior Area/Faces Low Elevation Centroid",
+     "2D Interior Area/Faces Minimum Elevation",
+     "2D Interior Area/Faces Profile Info",
+     "2D Interior Area/Faces Profile Values",
+     "2D Interior Area/Faces Profile (per row)",
+     "2D Interior Area/Faces Area Elevation (per row)",
+     "2D Interior Area/Cells Volume Elevation (per row)"
+    ],
+    "all_2d_bitwise": false
+   }
+  },
+  "native_701ctl_repeats": {
+   "c1 vs c2": {
+    "a": "a local work folder",
+    "b": "a local work folder",
+    "areas": {
+     "2D Interior Area": {
+      "Cells Center Coordinate": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Center Manning's n": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Face and Orientation Info": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Face and Orientation Values": {
+       "shape_a": [
+        22328,
+        2
+       ],
+       "shape_b": [
+        22328,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells FacePoint Indexes": {
+       "shape_a": [
+        5765,
+        7
+       ],
+       "shape_b": [
+        5765,
+        7
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Minimum Elevation": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Surface Area": {
+       "shape_a": [
+        5765
+       ],
+       "shape_b": [
+        5765
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Volume Elevation Info": {
+       "shape_a": [
+        5765,
+        2
+       ],
+       "shape_b": [
+        5765,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Cells Volume Elevation Values": {
+       "shape_a": [
+        38656,
+        2
+       ],
+       "shape_b": [
+        38656,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Cell Index Values": {
+       "shape_a": [
+        22702
+       ],
+       "shape_b": [
+        22702
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Cell Info": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Coordinate": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Elevation": {
+       "shape_a": [
+        5774
+       ],
+       "shape_b": [
+        5774
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Face and Orientation Info": {
+       "shape_a": [
+        5774,
+        2
+       ],
+       "shape_b": [
+        5774,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Face and Orientation Values": {
+       "shape_a": [
+        22328,
+        2
+       ],
+       "shape_b": [
+        22328,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "FacePoints Is Perimeter": {
+       "shape_a": [
+        5774
+       ],
+       "shape_b": [
+        5774
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Area Elevation Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Area Elevation Values": {
+       "shape_a": [
+        48228,
+        4
+       ],
+       "shape_b": [
+        48228,
+        4
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Cell Indexes": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces FacePoint Indexes": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Low Elevation Centroid": {
+       "shape_a": [
+        11164
+       ],
+       "shape_b": [
+        11164
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Minimum Elevation": {
+       "shape_a": [
+        11164
+       ],
+       "shape_b": [
+        11164
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces NormalUnitVector and Length": {
+       "shape_a": [
+        11164,
+        3
+       ],
+       "shape_b": [
+        11164,
+        3
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Perimeter Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Perimeter Values": {
+       "shape_a": [
+        201,
+        2
+       ],
+       "shape_b": [
+        201,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Profile Info": {
+       "shape_a": [
+        11164,
+        2
+       ],
+       "shape_b": [
+        11164,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Profile Values": {
+       "shape_a": [
+        454395,
+        2
+       ],
+       "shape_b": [
+        454395,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Perimeter": {
+       "shape_a": [
+        170,
+        2
+       ],
+       "shape_b": [
+        170,
+        2
+       ],
+       "status": "bitwise",
+       "rows_differ": 0
+      },
+      "Faces Profile (per row)": {
+       "status": "bitwise",
+       "rows": 11164,
+       "rows_differ": 0
+      },
+      "Faces Area Elevation (per row)": {
+       "status": "bitwise",
+       "rows": 11164,
+       "rows_differ": 0
+      },
+      "Cells Volume Elevation (per row)": {
+       "status": "bitwise",
+       "rows": 5765,
+       "rows_differ": 0
+      }
+     }
+    },
+    "other_geometry_differ": [],
+    "attrs_a": {
+     "File Type": "HEC-RAS Results",
+     "File Version": "HEC-RAS 7.0.1 June 2026",
+     "Units System": "US Customary",
+     "areas": {
+      "2D Interior Area": {
+       "has_face_profiles": true,
+       "has_volume_tables": true
+      }
+     }
+    },
+    "attrs_b": {
+     "File Type": "HEC-RAS Results",
+     "File Version": "HEC-RAS 7.0.1 June 2026",
+     "Units System": "US Customary",
+     "areas": {
+      "2D Interior Area": {
+       "has_face_profiles": true,
+       "has_volume_tables": true
+      }
+     }
+    },
+    "differing_datasets": [],
+    "all_2d_bitwise": true
+   }
+  }
+ },
+ "native-7.0.1-c1": {
+  "case": "l-l1t",
+  "tag": "c1",
+  "version": "7.0.1",
+  "pristine": "a local work folder",
+  "install": "C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1",
+  "input_attrs": {
+   "File Type": "HEC-RAS Results",
+   "File Version": "HEC-RAS 7.0.1 June 2026",
+   "Units System": "US Customary",
+   "areas": {
+    "2D Interior Area": {
+     "has_face_profiles": true,
+     "has_volume_tables": true
+    }
+   }
+  },
+  "ok": true,
+  "wall_s": 4.8,
+  "native_lines": [
+   "HDF.PInvoke identity verified: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\\bin64\\hdf5.dll (module base address; shared object/reference state)",
+   "Computing 2D Flow Area '2D Interior Area' tables: Associated terrain has been updated.",
+   "LAYER=Processing 2D Face Profiles (1/4) (2D Interior Area)",
+   "PROGRESS=0",
+   "PROGRESS=0.01",
+   "PROGRESS=0.02",
+   "PROGRESS=0.03",
+   "PROGRESS=0.04",
+   "PROGRESS=0.05",
+   "PROGRESS=0.06",
+   "PROGRESS=0.07",
+   "PROGRESS=0.08",
+   "PROGRESS=0.09",
+   "PROGRESS=0.1",
+   "PROGRESS=0.11",
+   "PROGRESS=0.12",
+   "PROGRESS=0.13",
+   "PROGRESS=0.14",
+   "PROGRESS=0.15",
+   "PROGRESS=0.16",
+   "PROGRESS=0.17",
+   "PROGRESS=0.18",
+   "PROGRESS=0.19",
+   "PROGRESS=0.2",
+   "PROGRESS=0.21",
+   "PROGRESS=0.22",
+   "PROGRESS=0.23",
+   "PROGRESS=0.24",
+   "PROGRESS=0.25",
+   "PROGRESS=0.26",
+   "PROGRESS=0.27",
+   "PROGRESS=0.28",
+   "PROGRESS=0.29",
+   "PROGRESS=0.3",
+   "PROGRESS=0.31",
+   "PROGRESS=0.32",
+   "PROGRESS=0.44",
+   "PROGRESS=0.6",
+   "PROGRESS=0.62",
+   "PROGRESS=0.63",
+   "PROGRESS=0.64",
+   "PROGRESS=0.67",
+   "PROGRESS=0.69",
+   "PROGRESS=0.72",
+   "PROGRESS=0.73",
+   "The Terrain layer 'Terrain' has modifications created with a previous version of RAS Mapper which does not store the elevation data (profile). Edit and Save the modifications to improve RAS Mapper performance. Layers affected: 'Terrain' with Modifications layer 'PolyCP'.",
+   "PROGRESS=0.74",
+   "PROGRESS=0.75",
+   "PROGRESS=0.76",
+   "PROGRESS=0.77",
+   "PROGRESS=0.78",
+   "The Terrain layer 'Terrain' has modifications created with a previous version of RAS Mapper which does not store the elevation data (profile). Edit and Save the modifications to improve RAS Mapper performance. Layers affected: 'Terrain' with Modifications layer 'Chan'.",
+   "PROGRESS=0.79",
+   "PROGRESS=0.8",
+   "PROGRESS=0.81",
+   "PROGRESS=0.82",
+   "PROGRESS=0.84",
+   "PROGRESS=1",
+   "LAYER=2D Face Profiles Time (1/4): 0.89 sec (2D Interior Area)",
+   "LAYER=Processing 2D Manning's n layer (2/4) (2D Interior Area)",
+   "LAYER=2D Manning's n layer time (2/4): 0.01 sec (2D Interior Area)",
+   "LAYER=Processing 2D Face Tables (3/4) (2D Interior Area)",
+   "PROGRESS=0",
+   "PROGRESS=0.01",
+   "PROGRESS=0.02",
+   "PROGRESS=0.03",
+   "PROGRESS=0.04",
+   "PROGRESS=0.05",
+   "PROGRESS=0.06",
+   "PROGRESS=0.07",
+   "PROGRESS=0.08",
+   "PROGRESS=0.09",
+   "PROGRESS=0.1",
+   "PROGRESS=0.11",
+   "PROGRESS=0.12",
+   "PROGRESS=0.13",
+   "PROGRESS=0.14",
+   "PROGRESS=0.15",
+   "PROGRESS=0.16",
+   "PROGRESS=0.17",
+   "PROGRESS=0.18",
+   "PROGRESS=0.19",
+   "PROGRESS=0.2",
+   "PROGRESS=0.21",
+   "PROGRESS=0.22",
+   "PROGRESS=0.23",
+   "PROGRESS=0.24",
+   "PROGRESS=0.25",
+   "PROGRESS=0.26",
+   "PROGRESS=0.27",
+   "PROGRESS=0.28",
+   "PROGRESS=0.29",
+   "PROGRESS=0.3",
+   "PROGRESS=0.31",
+   "PROGRESS=0.32",
+   "PROGRESS=0.33",
+   "PROGRESS=0.34",
+   "PROGRESS=0.35",
+   "PROGRESS=0.36",
+   "PROGRESS=0.37",
+   "PROGRESS=0.38",
+   "PROGRESS=0.39",
+   "PROGRESS=0.4",
+   "PROGRESS=0.41",
+   "PROGRESS=0.42",
+   "PROGRESS=0.43",
+   "PROGRESS=0.44",
+   "PROGRESS=0.45",
+   "PROGRESS=0.46",
+   "PROGRESS=0.47",
+   "PROGRESS=0.48",
+   "PROGRESS=0.49",
+   "PROGRESS=0.5",
+   "PROGRESS=0.51",
+   "PROGRESS=0.52",
+   "PROGRESS=0.53",
+   "PROGRESS=0.54",
+   "PROGRESS=0.55",
+   "PROGRESS=0.56",
+   "PROGRESS=0.57",
+   "PROGRESS=0.58",
+   "PROGRESS=0.59",
+   "PROGRESS=0.6",
+   "PROGRESS=0.61",
+   "PROGRESS=0.62",
+   "PROGRESS=0.63",
+   "PROGRESS=0.64",
+   "PROGRESS=0.65",
+   "PROGRESS=0.66",
+   "PROGRESS=0.67",
+   "PROGRESS=0.68",
+   "PROGRESS=0.69",
+   "PROGRESS=0.7",
+   "PROGRESS=0.71",
+   "PROGRESS=0.72",
+   "PROGRESS=0.73",
+   "PROGRESS=0.74",
+   "PROGRESS=0.75",
+   "PROGRESS=0.76",
+   "PROGRESS=0.77",
+   "PROGRESS=0.78",
+   "PROGRESS=0.79",
+   "PROGRESS=0.8",
+   "PROGRESS=0.81",
+   "PROGRESS=0.82",
+   "PROGRESS=0.83",
+   "PROGRESS=0.84",
+   "PROGRESS=0.85",
+   "PROGRESS=0.86",
+   "PROGRESS=0.87",
+   "PROGRESS=0.88",
+   "PROGRESS=0.89",
+   "PROGRESS=0.9",
+   "PROGRESS=0.91",
+   "PROGRESS=0.92",
+   "PROGRESS=0.93",
+   "PROGRESS=0.94",
+   "PROGRESS=0.95",
+   "PROGRESS=0.96",
+   "PROGRESS=0.97",
+   "PROGRESS=0.98",
+   "PROGRESS=0.99",
+   "LAYER=2D Face Tables time (3/4): 0.12 sec (2D Interior Area)",
+   "PROGRESS=1",
+   "LAYER=Processing 2D Cells (4/4) (2D Interior Area)",
+   "PROGRESS=0",
+   "PROGRESS=0.01",
+   "PROGRESS=0.02",
+   "PROGRESS=0.03",
+   "PROGRESS=0.04",
+   "PROGRESS=0.05",
+   "PROGRESS=0.06",
+   "PROGRESS=0.07",
+   "PROGRESS=0.08",
+   "PROGRESS=0.09",
+   "PROGRESS=0.1",
+   "PROGRESS=0.11",
+   "PROGRESS=0.12",
+   "PROGRESS=0.13",
+   "PROGRESS=0.14",
+   "PROGRESS=0.15",
+   "PROGRESS=0.16",
+   "PROGRESS=0.17",
+   "PROGRESS=0.18",
+   "PROGRESS=0.19",
+   "PROGRESS=0.2",
+   "PROGRESS=0.21",
+   "PROGRESS=0.22",
+   "PROGRESS=0.23",
+   "PROGRESS=0.24",
+   "PROGRESS=0.25",
+   "PROGRESS=0.26",
+   "PROGRESS=0.27",
+   "PROGRESS=0.28",
+   "PROGRESS=0.29",
+   "PROGRESS=0.3",
+   "PROGRESS=0.31",
+   "PROGRESS=0.32",
+   "PROGRESS=0.33",
+   "PROGRESS=0.34",
+   "PROGRESS=0.35",
+   "PROGRESS=0.36",
+   "PROGRESS=0.37",
+   "PROGRESS=0.38",
+   "PROGRESS=0.39",
+   "PROGRESS=0.4",
+   "PROGRESS=0.41",
+   "PROGRESS=0.42",
+   "PROGRESS=0.43",
+   "PROGRESS=0.44",
+   "PROGRESS=0.45",
+   "PROGRESS=0.46",
+   "PROGRESS=0.47",
+   "PROGRESS=0.48",
+   "PROGRESS=0.49",
+   "PROGRESS=0.5",
+   "PROGRESS=0.51",
+   "PROGRESS=0.52",
+   "PROGRESS=0.53",
+   "PROGRESS=0.54",
+   "PROGRESS=0.55",
+   "PROGRESS=0.56",
+   "PROGRESS=0.57",
+   "PROGRESS=0.58",
+   "PROGRESS=0.59",
+   "PROGRESS=0.6",
+   "PROGRESS=0.61",
+   "PROGRESS=0.62",
+   "PROGRESS=0.63",
+   "PROGRESS=0.64",
+   "PROGRESS=0.65",
+   "PROGRESS=0.66",
+   "PROGRESS=0.67",
+   "PROGRESS=0.68",
+   "PROGRESS=0.69",
+   "PROGRESS=0.7",
+   "PROGRESS=0.71",
+   "PROGRESS=0.72",
+   "PROGRESS=0.73",
+   "PROGRESS=0.74",
+   "PROGRESS=0.75",
+   "PROGRESS=0.76",
+   "PROGRESS=0.77",
+   "PROGRESS=0.78",
+   "PROGRESS=0.79",
+   "PROGRESS=0.8",
+   "PROGRESS=0.81",
+   "PROGRESS=0.82",
+   "PROGRESS=0.84",
+   "PROGRESS=0.85",
+   "PROGRESS=0.86",
+   "PROGRESS=0.87",
+   "PROGRESS=0.88",
+   "PROGRESS=0.89",
+   "PROGRESS=0.9",
+   "PROGRESS=0.91",
+   "PROGRESS=0.92",
+   "PROGRESS=0.93",
+   "PROGRESS=0.94",
+   "PROGRESS=0.95",
+   "PROGRESS=0.96",
+   "PROGRESS=0.97",
+   "PROGRESS=0.98",
+   "PROGRESS=0.99",
+   "PROGRESS=1",
+   "LAYER=2D Cell Tables time (4/4): 1.64 sec (2D Interior Area)",
+   "2D Flow Area '2D Interior Area' tables complete 2.77 sec"
+  ],
+  "stage_lines": [
+   "LAYER=2D Face Profiles Time (1/4): 0.89 sec (2D Interior Area)",
+   "LAYER=2D Manning's n layer time (2/4): 0.01 sec (2D Interior Area)",
+   "LAYER=2D Face Tables time (3/4): 0.12 sec (2D Interior Area)",
+   "LAYER=2D Cell Tables time (4/4): 1.64 sec (2D Interior Area)",
+   "2D Flow Area '2D Interior Area' tables complete 2.77 sec"
+  ],
+  "output_attrs": {
+   "File Type": "HEC-RAS Results",
+   "File Version": "HEC-RAS 7.0.1 June 2026",
+   "Units System": "US Customary",
+   "areas": {
+    "2D Interior Area": {
+     "has_face_profiles": true,
+     "has_volume_tables": true
+    }
+   }
+  },
+  "output": "a local work folder",
+  "output_sha256": "f151574bf6e1007e6c7c97cbb043b8046b90e48a42e7fe1ae1357b02d4e28dc8"
+ },
+ "native-7.0.1-c2": {
+  "case": "l-l1t",
+  "tag": "c2",
+  "version": "7.0.1",
+  "pristine": "a local work folder",
+  "install": "C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1",
+  "input_attrs": {
+   "File Type": "HEC-RAS Results",
+   "File Version": "HEC-RAS 7.0.1 June 2026",
+   "Units System": "US Customary",
+   "areas": {
+    "2D Interior Area": {
+     "has_face_profiles": true,
+     "has_volume_tables": true
+    }
+   }
+  },
+  "ok": true,
+  "wall_s": 4.9,
+  "native_lines": [
+   "HDF.PInvoke identity verified: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\\bin64\\hdf5.dll (module base address; shared object/reference state)",
+   "Computing 2D Flow Area '2D Interior Area' tables: Associated terrain has been updated.",
+   "LAYER=Processing 2D Face Profiles (1/4) (2D Interior Area)",
+   "PROGRESS=0",
+   "PROGRESS=0.01",
+   "PROGRESS=0.02",
+   "PROGRESS=0.03",
+   "PROGRESS=0.04",
+   "PROGRESS=0.05",
+   "PROGRESS=0.06",
+   "PROGRESS=0.07",
+   "PROGRESS=0.08",
+   "PROGRESS=0.09",
+   "PROGRESS=0.1",
+   "PROGRESS=0.11",
+   "PROGRESS=0.12",
+   "PROGRESS=0.13",
+   "PROGRESS=0.14",
+   "PROGRESS=0.15",
+   "PROGRESS=0.16",
+   "PROGRESS=0.17",
+   "PROGRESS=0.18",
+   "PROGRESS=0.19",
+   "PROGRESS=0.2",
+   "PROGRESS=0.21",
+   "PROGRESS=0.22",
+   "PROGRESS=0.23",
+   "PROGRESS=0.24",
+   "PROGRESS=0.25",
+   "PROGRESS=0.26",
+   "PROGRESS=0.27",
+   "PROGRESS=0.28",
+   "PROGRESS=0.29",
+   "PROGRESS=0.3",
+   "PROGRESS=0.31",
+   "PROGRESS=0.32",
+   "PROGRESS=0.44",
+   "PROGRESS=0.6",
+   "PROGRESS=0.62",
+   "PROGRESS=0.63",
+   "PROGRESS=0.64",
+   "PROGRESS=0.67",
+   "PROGRESS=0.69",
+   "PROGRESS=0.72",
+   "PROGRESS=0.73",
+   "The Terrain layer 'Terrain' has modifications created with a previous version of RAS Mapper which does not store the elevation data (profile). Edit and Save the modifications to improve RAS Mapper performance. Layers affected: 'Terrain' with Modifications layer 'PolyCP'.",
+   "PROGRESS=0.74",
+   "PROGRESS=0.75",
+   "PROGRESS=0.76",
+   "PROGRESS=0.77",
+   "PROGRESS=0.78",
+   "The Terrain layer 'Terrain' has modifications created with a previous version of RAS Mapper which does not store the elevation data (profile). Edit and Save the modifications to improve RAS Mapper performance. Layers affected: 'Terrain' with Modifications layer 'Chan'.",
+   "PROGRESS=0.79",
+   "PROGRESS=0.8",
+   "PROGRESS=0.81",
+   "PROGRESS=0.82",
+   "PROGRESS=0.84",
+   "PROGRESS=1",
+   "LAYER=2D Face Profiles Time (1/4): 0.90 sec (2D Interior Area)",
+   "LAYER=Processing 2D Manning's n layer (2/4) (2D Interior Area)",
+   "LAYER=2D Manning's n layer time (2/4): 0.01 sec (2D Interior Area)",
+   "LAYER=Processing 2D Face Tables (3/4) (2D Interior Area)",
+   "PROGRESS=0",
+   "PROGRESS=0.01",
+   "PROGRESS=0.02",
+   "PROGRESS=0.03",
+   "PROGRESS=0.04",
+   "PROGRESS=0.05",
+   "PROGRESS=0.06",
+   "PROGRESS=0.07",
+   "PROGRESS=0.08",
+   "PROGRESS=0.09",
+   "PROGRESS=0.1",
+   "PROGRESS=0.11",
+   "PROGRESS=0.12",
+   "PROGRESS=0.13",
+   "PROGRESS=0.14",
+   "PROGRESS=0.15",
+   "PROGRESS=0.16",
+   "PROGRESS=0.17",
+   "PROGRESS=0.18",
+   "PROGRESS=0.19",
+   "PROGRESS=0.2",
+   "PROGRESS=0.21",
+   "PROGRESS=0.22",
+   "PROGRESS=0.23",
+   "PROGRESS=0.24",
+   "PROGRESS=0.25",
+   "PROGRESS=0.26",
+   "PROGRESS=0.27",
+   "PROGRESS=0.28",
+   "PROGRESS=0.29",
+   "PROGRESS=0.3",
+   "PROGRESS=0.31",
+   "PROGRESS=0.32",
+   "PROGRESS=0.33",
+   "PROGRESS=0.34",
+   "PROGRESS=0.35",
+   "PROGRESS=0.36",
+   "PROGRESS=0.37",
+   "PROGRESS=0.38",
+   "PROGRESS=0.39",
+   "PROGRESS=0.4",
+   "PROGRESS=0.41",
+   "PROGRESS=0.42",
+   "PROGRESS=0.43",
+   "PROGRESS=0.44",
+   "PROGRESS=0.45",
+   "PROGRESS=0.46",
+   "PROGRESS=0.47",
+   "PROGRESS=0.48",
+   "PROGRESS=0.49",
+   "PROGRESS=0.5",
+   "PROGRESS=0.51",
+   "PROGRESS=0.52",
+   "PROGRESS=0.53",
+   "PROGRESS=0.54",
+   "PROGRESS=0.55",
+   "PROGRESS=0.56",
+   "PROGRESS=0.57",
+   "PROGRESS=0.58",
+   "PROGRESS=0.59",
+   "PROGRESS=0.6",
+   "PROGRESS=0.61",
+   "PROGRESS=0.62",
+   "PROGRESS=0.63",
+   "PROGRESS=0.64",
+   "PROGRESS=0.65",
+   "PROGRESS=0.66",
+   "PROGRESS=0.67",
+   "PROGRESS=0.68",
+   "PROGRESS=0.69",
+   "PROGRESS=0.7",
+   "PROGRESS=0.71",
+   "PROGRESS=0.72",
+   "PROGRESS=0.73",
+   "PROGRESS=0.74",
+   "PROGRESS=0.75",
+   "PROGRESS=0.76",
+   "PROGRESS=0.77",
+   "PROGRESS=0.78",
+   "PROGRESS=0.79",
+   "PROGRESS=0.8",
+   "PROGRESS=0.81",
+   "PROGRESS=0.82",
+   "PROGRESS=0.83",
+   "PROGRESS=0.84",
+   "PROGRESS=0.85",
+   "PROGRESS=0.86",
+   "PROGRESS=0.87",
+   "PROGRESS=0.88",
+   "PROGRESS=0.89",
+   "PROGRESS=0.9",
+   "PROGRESS=0.91",
+   "PROGRESS=0.92",
+   "PROGRESS=0.93",
+   "PROGRESS=0.94",
+   "PROGRESS=0.95",
+   "PROGRESS=0.96",
+   "PROGRESS=0.97",
+   "PROGRESS=0.98",
+   "PROGRESS=0.99",
+   "LAYER=2D Face Tables time (3/4): 0.12 sec (2D Interior Area)",
+   "PROGRESS=1",
+   "LAYER=Processing 2D Cells (4/4) (2D Interior Area)",
+   "PROGRESS=0",
+   "PROGRESS=0.01",
+   "PROGRESS=0.02",
+   "PROGRESS=0.03",
+   "PROGRESS=0.04",
+   "PROGRESS=0.05",
+   "PROGRESS=0.06",
+   "PROGRESS=0.07",
+   "PROGRESS=0.08",
+   "PROGRESS=0.09",
+   "PROGRESS=0.1",
+   "PROGRESS=0.11",
+   "PROGRESS=0.12",
+   "PROGRESS=0.13",
+   "PROGRESS=0.14",
+   "PROGRESS=0.15",
+   "PROGRESS=0.16",
+   "PROGRESS=0.17",
+   "PROGRESS=0.18",
+   "PROGRESS=0.19",
+   "PROGRESS=0.2",
+   "PROGRESS=0.21",
+   "PROGRESS=0.22",
+   "PROGRESS=0.23",
+   "PROGRESS=0.24",
+   "PROGRESS=0.25",
+   "PROGRESS=0.26",
+   "PROGRESS=0.27",
+   "PROGRESS=0.28",
+   "PROGRESS=0.29",
+   "PROGRESS=0.3",
+   "PROGRESS=0.31",
+   "PROGRESS=0.32",
+   "PROGRESS=0.33",
+   "PROGRESS=0.34",
+   "PROGRESS=0.35",
+   "PROGRESS=0.36",
+   "PROGRESS=0.37",
+   "PROGRESS=0.38",
+   "PROGRESS=0.39",
+   "PROGRESS=0.4",
+   "PROGRESS=0.41",
+   "PROGRESS=0.42",
+   "PROGRESS=0.43",
+   "PROGRESS=0.44",
+   "PROGRESS=0.45",
+   "PROGRESS=0.46",
+   "PROGRESS=0.47",
+   "PROGRESS=0.48",
+   "PROGRESS=0.49",
+   "PROGRESS=0.5",
+   "PROGRESS=0.51",
+   "PROGRESS=0.52",
+   "PROGRESS=0.53",
+   "PROGRESS=0.54",
+   "PROGRESS=0.55",
+   "PROGRESS=0.56",
+   "PROGRESS=0.57",
+   "PROGRESS=0.58",
+   "PROGRESS=0.59",
+   "PROGRESS=0.6",
+   "PROGRESS=0.61",
+   "PROGRESS=0.62",
+   "PROGRESS=0.63",
+   "PROGRESS=0.64",
+   "PROGRESS=0.65",
+   "PROGRESS=0.66",
+   "PROGRESS=0.67",
+   "PROGRESS=0.68",
+   "PROGRESS=0.69",
+   "PROGRESS=0.7",
+   "PROGRESS=0.71",
+   "PROGRESS=0.72",
+   "PROGRESS=0.73",
+   "PROGRESS=0.74",
+   "PROGRESS=0.75",
+   "PROGRESS=0.76",
+   "PROGRESS=0.77",
+   "PROGRESS=0.78",
+   "PROGRESS=0.79",
+   "PROGRESS=0.8",
+   "PROGRESS=0.81",
+   "PROGRESS=0.82",
+   "PROGRESS=0.84",
+   "PROGRESS=0.85",
+   "PROGRESS=0.86",
+   "PROGRESS=0.87",
+   "PROGRESS=0.88",
+   "PROGRESS=0.89",
+   "PROGRESS=0.9",
+   "PROGRESS=0.91",
+   "PROGRESS=0.92",
+   "PROGRESS=0.93",
+   "PROGRESS=0.94",
+   "PROGRESS=0.95",
+   "PROGRESS=0.96",
+   "PROGRESS=0.97",
+   "PROGRESS=0.98",
+   "PROGRESS=0.99",
+   "PROGRESS=1",
+   "LAYER=2D Cell Tables time (4/4): 1.66 sec (2D Interior Area)",
+   "2D Flow Area '2D Interior Area' tables complete 2.80 sec"
+  ],
+  "stage_lines": [
+   "LAYER=2D Face Profiles Time (1/4): 0.90 sec (2D Interior Area)",
+   "LAYER=2D Manning's n layer time (2/4): 0.01 sec (2D Interior Area)",
+   "LAYER=2D Face Tables time (3/4): 0.12 sec (2D Interior Area)",
+   "LAYER=2D Cell Tables time (4/4): 1.66 sec (2D Interior Area)",
+   "2D Flow Area '2D Interior Area' tables complete 2.80 sec"
+  ],
+  "output_attrs": {
+   "File Type": "HEC-RAS Results",
+   "File Version": "HEC-RAS 7.0.1 June 2026",
+   "Units System": "US Customary",
+   "areas": {
+    "2D Interior Area": {
+     "has_face_profiles": true,
+     "has_volume_tables": true
+    }
+   }
+  },
+  "output": "a local work folder",
+  "output_sha256": "27e8497bc534d517ffe59d4eb9486657fe990b5c8a619c801bd6aca3a40197e4"
+ },
+ "native-7.0.2-r1": {
+  "case": "l-l1t",
+  "tag": "r1",
+  "version": "7.0.2",
+  "pristine": "a local work folder",
+  "install": "C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.2",
+  "input_attrs": {
+   "File Type": "HEC-RAS Results",
+   "File Version": "HEC-RAS 7.0.1 June 2026",
+   "Units System": "US Customary",
+   "areas": {
+    "2D Interior Area": {
+     "has_face_profiles": true,
+     "has_volume_tables": true
+    }
+   }
+  },
+  "ok": true,
+  "wall_s": 5.0,
+  "native_lines": [
+   "HDF.PInvoke identity verified: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.2\\bin64\\hdf5.dll (module base address; shared object/reference state)",
+   "Computing 2D Flow Area '2D Interior Area' tables: Associated terrain has been updated.",
+   "LAYER=Processing 2D Face Profiles (1/4) (2D Interior Area)",
+   "PROGRESS=0",
+   "PROGRESS=0.01",
+   "PROGRESS=0.02",
+   "PROGRESS=0.03",
+   "PROGRESS=0.04",
+   "PROGRESS=0.05",
+   "PROGRESS=0.06",
+   "PROGRESS=0.07",
+   "PROGRESS=0.08",
+   "PROGRESS=0.09",
+   "PROGRESS=0.1",
+   "PROGRESS=0.11",
+   "PROGRESS=0.12",
+   "PROGRESS=0.13",
+   "PROGRESS=0.14",
+   "PROGRESS=0.15",
+   "PROGRESS=0.16",
+   "PROGRESS=0.17",
+   "PROGRESS=0.18",
+   "PROGRESS=0.19",
+   "PROGRESS=0.2",
+   "PROGRESS=0.21",
+   "PROGRESS=0.22",
+   "PROGRESS=0.23",
+   "PROGRESS=0.24",
+   "PROGRESS=0.25",
+   "PROGRESS=0.26",
+   "PROGRESS=0.27",
+   "PROGRESS=0.28",
+   "PROGRESS=0.29",
+   "PROGRESS=0.3",
+   "PROGRESS=0.31",
+   "PROGRESS=0.32",
+   "PROGRESS=0.44",
+   "PROGRESS=0.6",
+   "PROGRESS=0.62",
+   "PROGRESS=0.63",
+   "PROGRESS=0.64",
+   "PROGRESS=0.67",
+   "PROGRESS=0.69",
+   "PROGRESS=0.72",
+   "PROGRESS=0.73",
+   "The Terrain layer 'Terrain' has modifications created with a previous version of RAS Mapper which does not store the elevation data (profile). Edit and Save the modifications to improve RAS Mapper performance. Layers affected: 'Terrain' with Modifications layer 'PolyCP'.",
+   "PROGRESS=0.74",
+   "PROGRESS=0.75",
+   "PROGRESS=0.76",
+   "PROGRESS=0.77",
+   "PROGRESS=0.78",
+   "The Terrain layer 'Terrain' has modifications created with a previous version of RAS Mapper which does not store the elevation data (profile). Edit and Save the modifications to improve RAS Mapper performance. Layers affected: 'Terrain' with Modifications layer 'Chan'.",
+   "PROGRESS=0.79",
+   "PROGRESS=0.8",
+   "PROGRESS=0.81",
+   "PROGRESS=0.82",
+   "PROGRESS=0.84",
+   "PROGRESS=1",
+   "LAYER=2D Face Profiles Time (1/4): 0.93 sec (2D Interior Area)",
+   "LAYER=Processing 2D Manning's n layer (2/4) (2D Interior Area)",
+   "LAYER=2D Manning's n layer time (2/4): 0.01 sec (2D Interior Area)",
+   "LAYER=Processing 2D Face Tables (3/4) (2D Interior Area)",
+   "PROGRESS=0",
+   "PROGRESS=0.01",
+   "PROGRESS=0.02",
+   "PROGRESS=0.03",
+   "PROGRESS=0.04",
+   "PROGRESS=0.05",
+   "PROGRESS=0.06",
+   "PROGRESS=0.07",
+   "PROGRESS=0.08",
+   "PROGRESS=0.09",
+   "PROGRESS=0.1",
+   "PROGRESS=0.11",
+   "PROGRESS=0.12",
+   "PROGRESS=0.13",
+   "PROGRESS=0.14",
+   "PROGRESS=0.15",
+   "PROGRESS=0.16",
+   "PROGRESS=0.17",
+   "PROGRESS=0.18",
+   "PROGRESS=0.19",
+   "PROGRESS=0.2",
+   "PROGRESS=0.21",
+   "PROGRESS=0.22",
+   "PROGRESS=0.23",
+   "PROGRESS=0.24",
+   "PROGRESS=0.25",
+   "PROGRESS=0.26",
+   "PROGRESS=0.27",
+   "PROGRESS=0.28",
+   "PROGRESS=0.29",
+   "PROGRESS=0.3",
+   "PROGRESS=0.31",
+   "PROGRESS=0.32",
+   "PROGRESS=0.33",
+   "PROGRESS=0.34",
+   "PROGRESS=0.35",
+   "PROGRESS=0.36",
+   "PROGRESS=0.37",
+   "PROGRESS=0.38",
+   "PROGRESS=0.39",
+   "PROGRESS=0.4",
+   "PROGRESS=0.41",
+   "PROGRESS=0.42",
+   "PROGRESS=0.43",
+   "PROGRESS=0.44",
+   "PROGRESS=0.45",
+   "PROGRESS=0.46",
+   "PROGRESS=0.47",
+   "PROGRESS=0.48",
+   "PROGRESS=0.49",
+   "PROGRESS=0.5",
+   "PROGRESS=0.51",
+   "PROGRESS=0.52",
+   "PROGRESS=0.53",
+   "PROGRESS=0.54",
+   "PROGRESS=0.55",
+   "PROGRESS=0.56",
+   "PROGRESS=0.57",
+   "PROGRESS=0.58",
+   "PROGRESS=0.59",
+   "PROGRESS=0.6",
+   "PROGRESS=0.61",
+   "PROGRESS=0.62",
+   "PROGRESS=0.63",
+   "PROGRESS=0.64",
+   "PROGRESS=0.65",
+   "PROGRESS=0.66",
+   "PROGRESS=0.67",
+   "PROGRESS=0.68",
+   "PROGRESS=0.69",
+   "PROGRESS=0.7",
+   "PROGRESS=0.71",
+   "PROGRESS=0.72",
+   "PROGRESS=0.73",
+   "PROGRESS=0.74",
+   "PROGRESS=0.75",
+   "PROGRESS=0.76",
+   "PROGRESS=0.77",
+   "PROGRESS=0.78",
+   "PROGRESS=0.79",
+   "PROGRESS=0.8",
+   "PROGRESS=0.81",
+   "PROGRESS=0.82",
+   "PROGRESS=0.83",
+   "PROGRESS=0.84",
+   "PROGRESS=0.85",
+   "PROGRESS=0.86",
+   "PROGRESS=0.87",
+   "PROGRESS=0.88",
+   "PROGRESS=0.89",
+   "PROGRESS=0.9",
+   "PROGRESS=0.91",
+   "PROGRESS=0.92",
+   "PROGRESS=0.93",
+   "PROGRESS=0.94",
+   "PROGRESS=0.95",
+   "PROGRESS=0.96",
+   "PROGRESS=0.97",
+   "PROGRESS=0.98",
+   "PROGRESS=0.99",
+   "LAYER=2D Face Tables time (3/4): 0.12 sec (2D Interior Area)",
+   "PROGRESS=1",
+   "LAYER=Processing 2D Cells (4/4) (2D Interior Area)",
+   "PROGRESS=0",
+   "PROGRESS=0.01",
+   "PROGRESS=0.02",
+   "PROGRESS=0.03",
+   "PROGRESS=0.04",
+   "PROGRESS=0.05",
+   "PROGRESS=0.06",
+   "PROGRESS=0.07",
+   "PROGRESS=0.08",
+   "PROGRESS=0.09",
+   "PROGRESS=0.1",
+   "PROGRESS=0.11",
+   "PROGRESS=0.12",
+   "PROGRESS=0.13",
+   "PROGRESS=0.14",
+   "PROGRESS=0.15",
+   "PROGRESS=0.16",
+   "PROGRESS=0.17",
+   "PROGRESS=0.18",
+   "PROGRESS=0.19",
+   "PROGRESS=0.2",
+   "PROGRESS=0.21",
+   "PROGRESS=0.22",
+   "PROGRESS=0.23",
+   "PROGRESS=0.24",
+   "PROGRESS=0.25",
+   "PROGRESS=0.26",
+   "PROGRESS=0.27",
+   "PROGRESS=0.28",
+   "PROGRESS=0.29",
+   "PROGRESS=0.3",
+   "PROGRESS=0.31",
+   "PROGRESS=0.32",
+   "PROGRESS=0.33",
+   "PROGRESS=0.34",
+   "PROGRESS=0.35",
+   "PROGRESS=0.36",
+   "PROGRESS=0.37",
+   "PROGRESS=0.38",
+   "PROGRESS=0.39",
+   "PROGRESS=0.4",
+   "PROGRESS=0.41",
+   "PROGRESS=0.42",
+   "PROGRESS=0.43",
+   "PROGRESS=0.44",
+   "PROGRESS=0.45",
+   "PROGRESS=0.46",
+   "PROGRESS=0.47",
+   "PROGRESS=0.48",
+   "PROGRESS=0.49",
+   "PROGRESS=0.5",
+   "PROGRESS=0.51",
+   "PROGRESS=0.52",
+   "PROGRESS=0.53",
+   "PROGRESS=0.54",
+   "PROGRESS=0.55",
+   "PROGRESS=0.56",
+   "PROGRESS=0.57",
+   "PROGRESS=0.58",
+   "PROGRESS=0.59",
+   "PROGRESS=0.6",
+   "PROGRESS=0.61",
+   "PROGRESS=0.62",
+   "PROGRESS=0.63",
+   "PROGRESS=0.64",
+   "PROGRESS=0.65",
+   "PROGRESS=0.66",
+   "PROGRESS=0.67",
+   "PROGRESS=0.68",
+   "PROGRESS=0.69",
+   "PROGRESS=0.7",
+   "PROGRESS=0.71",
+   "PROGRESS=0.72",
+   "PROGRESS=0.73",
+   "PROGRESS=0.74",
+   "PROGRESS=0.75",
+   "PROGRESS=0.76",
+   "PROGRESS=0.77",
+   "PROGRESS=0.78",
+   "PROGRESS=0.79",
+   "PROGRESS=0.8",
+   "PROGRESS=0.81",
+   "PROGRESS=0.82",
+   "PROGRESS=0.84",
+   "PROGRESS=0.85",
+   "PROGRESS=0.86",
+   "PROGRESS=0.87",
+   "PROGRESS=0.88",
+   "PROGRESS=0.89",
+   "PROGRESS=0.9",
+   "PROGRESS=0.91",
+   "PROGRESS=0.92",
+   "PROGRESS=0.93",
+   "PROGRESS=0.94",
+   "PROGRESS=0.95",
+   "PROGRESS=0.96",
+   "PROGRESS=0.97",
+   "PROGRESS=0.98",
+   "PROGRESS=0.99",
+   "PROGRESS=1",
+   "LAYER=2D Cell Tables time (4/4): 1.67 sec (2D Interior Area)",
+   "2D Flow Area '2D Interior Area' tables complete 2.85 sec"
+  ],
+  "stage_lines": [
+   "LAYER=2D Face Profiles Time (1/4): 0.93 sec (2D Interior Area)",
+   "LAYER=2D Manning's n layer time (2/4): 0.01 sec (2D Interior Area)",
+   "LAYER=2D Face Tables time (3/4): 0.12 sec (2D Interior Area)",
+   "LAYER=2D Cell Tables time (4/4): 1.67 sec (2D Interior Area)",
+   "2D Flow Area '2D Interior Area' tables complete 2.85 sec"
+  ],
+  "output_attrs": {
+   "File Type": "HEC-RAS Results",
+   "File Version": "HEC-RAS 7.0.1 June 2026",
+   "Units System": "US Customary",
+   "areas": {
+    "2D Interior Area": {
+     "has_face_profiles": true,
+     "has_volume_tables": true
+    }
+   }
+  },
+  "output": "a local work folder",
+  "output_sha256": "7abfcbf523f1b7dcb6c0c7540252f081a19eb1c4b67e2a8900a059a39b0d57d8"
+ },
+ "native-7.0.2-r2": {
+  "case": "l-l1t",
+  "tag": "r2",
+  "version": "7.0.2",
+  "pristine": "a local work folder",
+  "install": "C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.2",
+  "input_attrs": {
+   "File Type": "HEC-RAS Results",
+   "File Version": "HEC-RAS 7.0.1 June 2026",
+   "Units System": "US Customary",
+   "areas": {
+    "2D Interior Area": {
+     "has_face_profiles": true,
+     "has_volume_tables": true
+    }
+   }
+  },
+  "ok": true,
+  "wall_s": 4.8,
+  "native_lines": [
+   "HDF.PInvoke identity verified: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.2\\bin64\\hdf5.dll (module base address; shared object/reference state)",
+   "Computing 2D Flow Area '2D Interior Area' tables: Associated terrain has been updated.",
+   "LAYER=Processing 2D Face Profiles (1/4) (2D Interior Area)",
+   "PROGRESS=0",
+   "PROGRESS=0.01",
+   "PROGRESS=0.02",
+   "PROGRESS=0.03",
+   "PROGRESS=0.04",
+   "PROGRESS=0.05",
+   "PROGRESS=0.06",
+   "PROGRESS=0.07",
+   "PROGRESS=0.08",
+   "PROGRESS=0.09",
+   "PROGRESS=0.1",
+   "PROGRESS=0.11",
+   "PROGRESS=0.12",
+   "PROGRESS=0.13",
+   "PROGRESS=0.14",
+   "PROGRESS=0.15",
+   "PROGRESS=0.16",
+   "PROGRESS=0.17",
+   "PROGRESS=0.18",
+   "PROGRESS=0.19",
+   "PROGRESS=0.2",
+   "PROGRESS=0.21",
+   "PROGRESS=0.22",
+   "PROGRESS=0.23",
+   "PROGRESS=0.24",
+   "PROGRESS=0.25",
+   "PROGRESS=0.26",
+   "PROGRESS=0.27",
+   "PROGRESS=0.28",
+   "PROGRESS=0.29",
+   "PROGRESS=0.3",
+   "PROGRESS=0.31",
+   "PROGRESS=0.32",
+   "PROGRESS=0.44",
+   "PROGRESS=0.6",
+   "PROGRESS=0.62",
+   "PROGRESS=0.63",
+   "PROGRESS=0.64",
+   "PROGRESS=0.67",
+   "PROGRESS=0.69",
+   "PROGRESS=0.72",
+   "PROGRESS=0.73",
+   "The Terrain layer 'Terrain' has modifications created with a previous version of RAS Mapper which does not store the elevation data (profile). Edit and Save the modifications to improve RAS Mapper performance. Layers affected: 'Terrain' with Modifications layer 'PolyCP'.",
+   "PROGRESS=0.74",
+   "PROGRESS=0.75",
+   "PROGRESS=0.76",
+   "PROGRESS=0.77",
+   "PROGRESS=0.78",
+   "The Terrain layer 'Terrain' has modifications created with a previous version of RAS Mapper which does not store the elevation data (profile). Edit and Save the modifications to improve RAS Mapper performance. Layers affected: 'Terrain' with Modifications layer 'Chan'.",
+   "PROGRESS=0.79",
+   "PROGRESS=0.8",
+   "PROGRESS=0.81",
+   "PROGRESS=0.82",
+   "PROGRESS=0.84",
+   "PROGRESS=1",
+   "LAYER=2D Face Profiles Time (1/4): 0.87 sec (2D Interior Area)",
+   "LAYER=Processing 2D Manning's n layer (2/4) (2D Interior Area)",
+   "LAYER=2D Manning's n layer time (2/4): 0.01 sec (2D Interior Area)",
+   "LAYER=Processing 2D Face Tables (3/4) (2D Interior Area)",
+   "PROGRESS=0",
+   "PROGRESS=0.01",
+   "PROGRESS=0.02",
+   "PROGRESS=0.03",
+   "PROGRESS=0.04",
+   "PROGRESS=0.05",
+   "PROGRESS=0.06",
+   "PROGRESS=0.07",
+   "PROGRESS=0.08",
+   "PROGRESS=0.09",
+   "PROGRESS=0.1",
+   "PROGRESS=0.11",
+   "PROGRESS=0.12",
+   "PROGRESS=0.13",
+   "PROGRESS=0.14",
+   "PROGRESS=0.15",
+   "PROGRESS=0.16",
+   "PROGRESS=0.17",
+   "PROGRESS=0.18",
+   "PROGRESS=0.19",
+   "PROGRESS=0.2",
+   "PROGRESS=0.21",
+   "PROGRESS=0.22",
+   "PROGRESS=0.23",
+   "PROGRESS=0.24",
+   "PROGRESS=0.25",
+   "PROGRESS=0.26",
+   "PROGRESS=0.27",
+   "PROGRESS=0.28",
+   "PROGRESS=0.29",
+   "PROGRESS=0.3",
+   "PROGRESS=0.31",
+   "PROGRESS=0.32",
+   "PROGRESS=0.33",
+   "PROGRESS=0.34",
+   "PROGRESS=0.35",
+   "PROGRESS=0.36",
+   "PROGRESS=0.37",
+   "PROGRESS=0.38",
+   "PROGRESS=0.39",
+   "PROGRESS=0.4",
+   "PROGRESS=0.41",
+   "PROGRESS=0.42",
+   "PROGRESS=0.43",
+   "PROGRESS=0.44",
+   "PROGRESS=0.45",
+   "PROGRESS=0.46",
+   "PROGRESS=0.47",
+   "PROGRESS=0.48",
+   "PROGRESS=0.49",
+   "PROGRESS=0.5",
+   "PROGRESS=0.51",
+   "PROGRESS=0.52",
+   "PROGRESS=0.53",
+   "PROGRESS=0.54",
+   "PROGRESS=0.55",
+   "PROGRESS=0.56",
+   "PROGRESS=0.57",
+   "PROGRESS=0.58",
+   "PROGRESS=0.59",
+   "PROGRESS=0.6",
+   "PROGRESS=0.61",
+   "PROGRESS=0.62",
+   "PROGRESS=0.63",
+   "PROGRESS=0.64",
+   "PROGRESS=0.65",
+   "PROGRESS=0.66",
+   "PROGRESS=0.67",
+   "PROGRESS=0.68",
+   "PROGRESS=0.69",
+   "PROGRESS=0.7",
+   "PROGRESS=0.71",
+   "PROGRESS=0.72",
+   "PROGRESS=0.73",
+   "PROGRESS=0.74",
+   "PROGRESS=0.75",
+   "PROGRESS=0.76",
+   "PROGRESS=0.77",
+   "PROGRESS=0.78",
+   "PROGRESS=0.79",
+   "PROGRESS=0.8",
+   "PROGRESS=0.81",
+   "PROGRESS=0.82",
+   "PROGRESS=0.83",
+   "PROGRESS=0.84",
+   "PROGRESS=0.85",
+   "PROGRESS=0.86",
+   "PROGRESS=0.87",
+   "PROGRESS=0.88",
+   "PROGRESS=0.89",
+   "PROGRESS=0.9",
+   "PROGRESS=0.91",
+   "PROGRESS=0.92",
+   "PROGRESS=0.93",
+   "PROGRESS=0.94",
+   "PROGRESS=0.95",
+   "PROGRESS=0.96",
+   "PROGRESS=0.97",
+   "PROGRESS=0.98",
+   "PROGRESS=0.99",
+   "LAYER=2D Face Tables time (3/4): 0.12 sec (2D Interior Area)",
+   "PROGRESS=1",
+   "LAYER=Processing 2D Cells (4/4) (2D Interior Area)",
+   "PROGRESS=0",
+   "PROGRESS=0.01",
+   "PROGRESS=0.02",
+   "PROGRESS=0.03",
+   "PROGRESS=0.04",
+   "PROGRESS=0.05",
+   "PROGRESS=0.06",
+   "PROGRESS=0.07",
+   "PROGRESS=0.08",
+   "PROGRESS=0.09",
+   "PROGRESS=0.1",
+   "PROGRESS=0.11",
+   "PROGRESS=0.12",
+   "PROGRESS=0.13",
+   "PROGRESS=0.14",
+   "PROGRESS=0.15",
+   "PROGRESS=0.16",
+   "PROGRESS=0.17",
+   "PROGRESS=0.18",
+   "PROGRESS=0.19",
+   "PROGRESS=0.2",
+   "PROGRESS=0.21",
+   "PROGRESS=0.22",
+   "PROGRESS=0.23",
+   "PROGRESS=0.24",
+   "PROGRESS=0.25",
+   "PROGRESS=0.26",
+   "PROGRESS=0.27",
+   "PROGRESS=0.28",
+   "PROGRESS=0.29",
+   "PROGRESS=0.3",
+   "PROGRESS=0.31",
+   "PROGRESS=0.32",
+   "PROGRESS=0.33",
+   "PROGRESS=0.34",
+   "PROGRESS=0.35",
+   "PROGRESS=0.36",
+   "PROGRESS=0.37",
+   "PROGRESS=0.38",
+   "PROGRESS=0.39",
+   "PROGRESS=0.4",
+   "PROGRESS=0.41",
+   "PROGRESS=0.42",
+   "PROGRESS=0.43",
+   "PROGRESS=0.44",
+   "PROGRESS=0.45",
+   "PROGRESS=0.46",
+   "PROGRESS=0.47",
+   "PROGRESS=0.48",
+   "PROGRESS=0.49",
+   "PROGRESS=0.5",
+   "PROGRESS=0.51",
+   "PROGRESS=0.52",
+   "PROGRESS=0.53",
+   "PROGRESS=0.54",
+   "PROGRESS=0.55",
+   "PROGRESS=0.56",
+   "PROGRESS=0.57",
+   "PROGRESS=0.58",
+   "PROGRESS=0.59",
+   "PROGRESS=0.6",
+   "PROGRESS=0.61",
+   "PROGRESS=0.62",
+   "PROGRESS=0.63",
+   "PROGRESS=0.64",
+   "PROGRESS=0.65",
+   "PROGRESS=0.66",
+   "PROGRESS=0.67",
+   "PROGRESS=0.68",
+   "PROGRESS=0.69",
+   "PROGRESS=0.7",
+   "PROGRESS=0.71",
+   "PROGRESS=0.72",
+   "PROGRESS=0.73",
+   "PROGRESS=0.74",
+   "PROGRESS=0.75",
+   "PROGRESS=0.76",
+   "PROGRESS=0.77",
+   "PROGRESS=0.78",
+   "PROGRESS=0.79",
+   "PROGRESS=0.8",
+   "PROGRESS=0.81",
+   "PROGRESS=0.82",
+   "PROGRESS=0.84",
+   "PROGRESS=0.85",
+   "PROGRESS=0.86",
+   "PROGRESS=0.87",
+   "PROGRESS=0.88",
+   "PROGRESS=0.89",
+   "PROGRESS=0.9",
+   "PROGRESS=0.91",
+   "PROGRESS=0.92",
+   "PROGRESS=0.93",
+   "PROGRESS=0.94",
+   "PROGRESS=0.95",
+   "PROGRESS=0.96",
+   "PROGRESS=0.97",
+   "PROGRESS=0.98",
+   "PROGRESS=0.99",
+   "PROGRESS=1",
+   "LAYER=2D Cell Tables time (4/4): 1.64 sec (2D Interior Area)",
+   "2D Flow Area '2D Interior Area' tables complete 2.76 sec"
+  ],
+  "stage_lines": [
+   "LAYER=2D Face Profiles Time (1/4): 0.87 sec (2D Interior Area)",
+   "LAYER=2D Manning's n layer time (2/4): 0.01 sec (2D Interior Area)",
+   "LAYER=2D Face Tables time (3/4): 0.12 sec (2D Interior Area)",
+   "LAYER=2D Cell Tables time (4/4): 1.64 sec (2D Interior Area)",
+   "2D Flow Area '2D Interior Area' tables complete 2.76 sec"
+  ],
+  "output_attrs": {
+   "File Type": "HEC-RAS Results",
+   "File Version": "HEC-RAS 7.0.1 June 2026",
+   "Units System": "US Customary",
+   "areas": {
+    "2D Interior Area": {
+     "has_face_profiles": true,
+     "has_volume_tables": true
+    }
+   }
+  },
+  "output": "a local work folder",
+  "output_sha256": "bad25038dce627d1b7185f9ef5f5bedf28cb25223581396280a82b357361630a"
+ },
+ "native-7.0.2-r3": {
+  "case": "l-l1t",
+  "tag": "r3",
+  "version": "7.0.2",
+  "pristine": "a local work folder",
+  "install": "C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.2",
+  "input_attrs": {
+   "File Type": "HEC-RAS Results",
+   "File Version": "HEC-RAS 7.0.1 June 2026",
+   "Units System": "US Customary",
+   "areas": {
+    "2D Interior Area": {
+     "has_face_profiles": true,
+     "has_volume_tables": true
+    }
+   }
+  },
+  "ok": true,
+  "wall_s": 4.7,
+  "native_lines": [
+   "HDF.PInvoke identity verified: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.2\\bin64\\hdf5.dll (module base address; shared object/reference state)",
+   "Computing 2D Flow Area '2D Interior Area' tables: Associated terrain has been updated.",
+   "LAYER=Processing 2D Face Profiles (1/4) (2D Interior Area)",
+   "PROGRESS=0",
+   "PROGRESS=0.01",
+   "PROGRESS=0.02",
+   "PROGRESS=0.03",
+   "PROGRESS=0.04",
+   "PROGRESS=0.05",
+   "PROGRESS=0.06",
+   "PROGRESS=0.07",
+   "PROGRESS=0.08",
+   "PROGRESS=0.09",
+   "PROGRESS=0.1",
+   "PROGRESS=0.11",
+   "PROGRESS=0.12",
+   "PROGRESS=0.13",
+   "PROGRESS=0.14",
+   "PROGRESS=0.15",
+   "PROGRESS=0.16",
+   "PROGRESS=0.17",
+   "PROGRESS=0.18",
+   "PROGRESS=0.19",
+   "PROGRESS=0.2",
+   "PROGRESS=0.21",
+   "PROGRESS=0.22",
+   "PROGRESS=0.23",
+   "PROGRESS=0.24",
+   "PROGRESS=0.25",
+   "PROGRESS=0.26",
+   "PROGRESS=0.27",
+   "PROGRESS=0.28",
+   "PROGRESS=0.29",
+   "PROGRESS=0.3",
+   "PROGRESS=0.31",
+   "PROGRESS=0.32",
+   "PROGRESS=0.44",
+   "PROGRESS=0.6",
+   "PROGRESS=0.62",
+   "PROGRESS=0.63",
+   "PROGRESS=0.64",
+   "PROGRESS=0.67",
+   "PROGRESS=0.69",
+   "PROGRESS=0.72",
+   "PROGRESS=0.73",
+   "The Terrain layer 'Terrain' has modifications created with a previous version of RAS Mapper which does not store the elevation data (profile). Edit and Save the modifications to improve RAS Mapper performance. Layers affected: 'Terrain' with Modifications layer 'PolyCP'.",
+   "PROGRESS=0.74",
+   "PROGRESS=0.75",
+   "PROGRESS=0.76",
+   "PROGRESS=0.77",
+   "PROGRESS=0.78",
+   "The Terrain layer 'Terrain' has modifications created with a previous version of RAS Mapper which does not store the elevation data (profile). Edit and Save the modifications to improve RAS Mapper performance. Layers affected: 'Terrain' with Modifications layer 'Chan'.",
+   "PROGRESS=0.79",
+   "PROGRESS=0.8",
+   "PROGRESS=0.81",
+   "PROGRESS=0.82",
+   "PROGRESS=0.84",
+   "PROGRESS=1",
+   "LAYER=2D Face Profiles Time (1/4): 0.88 sec (2D Interior Area)",
+   "LAYER=Processing 2D Manning's n layer (2/4) (2D Interior Area)",
+   "LAYER=2D Manning's n layer time (2/4): 0.01 sec (2D Interior Area)",
+   "LAYER=Processing 2D Face Tables (3/4) (2D Interior Area)",
+   "PROGRESS=0",
+   "PROGRESS=0.01",
+   "PROGRESS=0.02",
+   "PROGRESS=0.03",
+   "PROGRESS=0.04",
+   "PROGRESS=0.05",
+   "PROGRESS=0.06",
+   "PROGRESS=0.07",
+   "PROGRESS=0.08",
+   "PROGRESS=0.09",
+   "PROGRESS=0.1",
+   "PROGRESS=0.11",
+   "PROGRESS=0.12",
+   "PROGRESS=0.13",
+   "PROGRESS=0.14",
+   "PROGRESS=0.15",
+   "PROGRESS=0.16",
+   "PROGRESS=0.17",
+   "PROGRESS=0.18",
+   "PROGRESS=0.19",
+   "PROGRESS=0.2",
+   "PROGRESS=0.21",
+   "PROGRESS=0.22",
+   "PROGRESS=0.23",
+   "PROGRESS=0.24",
+   "PROGRESS=0.25",
+   "PROGRESS=0.26",
+   "PROGRESS=0.27",
+   "PROGRESS=0.28",
+   "PROGRESS=0.29",
+   "PROGRESS=0.3",
+   "PROGRESS=0.31",
+   "PROGRESS=0.32",
+   "PROGRESS=0.33",
+   "PROGRESS=0.34",
+   "PROGRESS=0.35",
+   "PROGRESS=0.36",
+   "PROGRESS=0.37",
+   "PROGRESS=0.38",
+   "PROGRESS=0.39",
+   "PROGRESS=0.4",
+   "PROGRESS=0.41",
+   "PROGRESS=0.42",
+   "PROGRESS=0.43",
+   "PROGRESS=0.44",
+   "PROGRESS=0.45",
+   "PROGRESS=0.46",
+   "PROGRESS=0.47",
+   "PROGRESS=0.48",
+   "PROGRESS=0.49",
+   "PROGRESS=0.5",
+   "PROGRESS=0.51",
+   "PROGRESS=0.52",
+   "PROGRESS=0.53",
+   "PROGRESS=0.54",
+   "PROGRESS=0.55",
+   "PROGRESS=0.56",
+   "PROGRESS=0.57",
+   "PROGRESS=0.58",
+   "PROGRESS=0.59",
+   "PROGRESS=0.6",
+   "PROGRESS=0.61",
+   "PROGRESS=0.62",
+   "PROGRESS=0.63",
+   "PROGRESS=0.64",
+   "PROGRESS=0.65",
+   "PROGRESS=0.66",
+   "PROGRESS=0.67",
+   "PROGRESS=0.68",
+   "PROGRESS=0.69",
+   "PROGRESS=0.7",
+   "PROGRESS=0.71",
+   "PROGRESS=0.72",
+   "PROGRESS=0.73",
+   "PROGRESS=0.74",
+   "PROGRESS=0.75",
+   "PROGRESS=0.76",
+   "PROGRESS=0.77",
+   "PROGRESS=0.78",
+   "PROGRESS=0.79",
+   "PROGRESS=0.8",
+   "PROGRESS=0.81",
+   "PROGRESS=0.82",
+   "PROGRESS=0.83",
+   "PROGRESS=0.84",
+   "PROGRESS=0.85",
+   "PROGRESS=0.86",
+   "PROGRESS=0.87",
+   "PROGRESS=0.88",
+   "PROGRESS=0.89",
+   "PROGRESS=0.9",
+   "PROGRESS=0.91",
+   "PROGRESS=0.92",
+   "PROGRESS=0.93",
+   "PROGRESS=0.94",
+   "PROGRESS=0.95",
+   "PROGRESS=0.96",
+   "PROGRESS=0.97",
+   "PROGRESS=0.98",
+   "PROGRESS=0.99",
+   "LAYER=2D Face Tables time (3/4): 0.12 sec (2D Interior Area)",
+   "PROGRESS=1",
+   "LAYER=Processing 2D Cells (4/4) (2D Interior Area)",
+   "PROGRESS=0",
+   "PROGRESS=0.01",
+   "PROGRESS=0.02",
+   "PROGRESS=0.03",
+   "PROGRESS=0.04",
+   "PROGRESS=0.05",
+   "PROGRESS=0.06",
+   "PROGRESS=0.07",
+   "PROGRESS=0.08",
+   "PROGRESS=0.09",
+   "PROGRESS=0.1",
+   "PROGRESS=0.11",
+   "PROGRESS=0.12",
+   "PROGRESS=0.13",
+   "PROGRESS=0.14",
+   "PROGRESS=0.15",
+   "PROGRESS=0.16",
+   "PROGRESS=0.17",
+   "PROGRESS=0.18",
+   "PROGRESS=0.19",
+   "PROGRESS=0.2",
+   "PROGRESS=0.21",
+   "PROGRESS=0.22",
+   "PROGRESS=0.23",
+   "PROGRESS=0.24",
+   "PROGRESS=0.25",
+   "PROGRESS=0.26",
+   "PROGRESS=0.27",
+   "PROGRESS=0.28",
+   "PROGRESS=0.29",
+   "PROGRESS=0.3",
+   "PROGRESS=0.31",
+   "PROGRESS=0.32",
+   "PROGRESS=0.33",
+   "PROGRESS=0.34",
+   "PROGRESS=0.35",
+   "PROGRESS=0.36",
+   "PROGRESS=0.37",
+   "PROGRESS=0.38",
+   "PROGRESS=0.39",
+   "PROGRESS=0.4",
+   "PROGRESS=0.41",
+   "PROGRESS=0.42",
+   "PROGRESS=0.43",
+   "PROGRESS=0.44",
+   "PROGRESS=0.45",
+   "PROGRESS=0.46",
+   "PROGRESS=0.47",
+   "PROGRESS=0.48",
+   "PROGRESS=0.49",
+   "PROGRESS=0.5",
+   "PROGRESS=0.51",
+   "PROGRESS=0.52",
+   "PROGRESS=0.53",
+   "PROGRESS=0.54",
+   "PROGRESS=0.55",
+   "PROGRESS=0.56",
+   "PROGRESS=0.57",
+   "PROGRESS=0.58",
+   "PROGRESS=0.59",
+   "PROGRESS=0.6",
+   "PROGRESS=0.61",
+   "PROGRESS=0.62",
+   "PROGRESS=0.63",
+   "PROGRESS=0.64",
+   "PROGRESS=0.65",
+   "PROGRESS=0.66",
+   "PROGRESS=0.67",
+   "PROGRESS=0.68",
+   "PROGRESS=0.69",
+   "PROGRESS=0.7",
+   "PROGRESS=0.71",
+   "PROGRESS=0.72",
+   "PROGRESS=0.73",
+   "PROGRESS=0.74",
+   "PROGRESS=0.75",
+   "PROGRESS=0.76",
+   "PROGRESS=0.77",
+   "PROGRESS=0.78",
+   "PROGRESS=0.79",
+   "PROGRESS=0.8",
+   "PROGRESS=0.81",
+   "PROGRESS=0.82",
+   "PROGRESS=0.84",
+   "PROGRESS=0.85",
+   "PROGRESS=0.86",
+   "PROGRESS=0.87",
+   "PROGRESS=0.88",
+   "PROGRESS=0.89",
+   "PROGRESS=0.9",
+   "PROGRESS=0.91",
+   "PROGRESS=0.92",
+   "PROGRESS=0.93",
+   "PROGRESS=0.94",
+   "PROGRESS=0.95",
+   "PROGRESS=0.96",
+   "PROGRESS=0.97",
+   "PROGRESS=0.98",
+   "PROGRESS=0.99",
+   "PROGRESS=1",
+   "LAYER=2D Cell Tables time (4/4): 1.64 sec (2D Interior Area)",
+   "2D Flow Area '2D Interior Area' tables complete 2.77 sec"
+  ],
+  "stage_lines": [
+   "LAYER=2D Face Profiles Time (1/4): 0.88 sec (2D Interior Area)",
+   "LAYER=2D Manning's n layer time (2/4): 0.01 sec (2D Interior Area)",
+   "LAYER=2D Face Tables time (3/4): 0.12 sec (2D Interior Area)",
+   "LAYER=2D Cell Tables time (4/4): 1.64 sec (2D Interior Area)",
+   "2D Flow Area '2D Interior Area' tables complete 2.77 sec"
+  ],
+  "output_attrs": {
+   "File Type": "HEC-RAS Results",
+   "File Version": "HEC-RAS 7.0.1 June 2026",
+   "Units System": "US Customary",
+   "areas": {
+    "2D Interior Area": {
+     "has_face_profiles": true,
+     "has_volume_tables": true
+    }
+   }
+  },
+  "output": "a local work folder",
+  "output_sha256": "e5932ae5d640546f607b4d5d47f2b07eff136308cab08ebb617b19f59796cf46"
+ },
+ "rust-r1": {
+  "case": "l-l1t",
+  "tag": "r1",
+  "binary": "a local work folder",
+  "binary_sha256": "86444a1692eaef439d9880f92e2ca0f0bafc1c5f536b4f9621a967032c28aa9d",
+  "args": [
+   "all",
+   "a local work folder",
+   "--compare",
+   "--report",
+   "a local work folder",
+   "--threads",
+   "8",
+   "--sort",
+   "introsort",
+   "--mode",
+   "native",
+   "--out",
+   "a local work folder"
+  ],
+  "rc": 1,
+  "wall_s": 0.1,
+  "stderr_tail": "ras-preprocess: opening terrain a local work folder a local work folder /Modifications holds 10 layer(s); the terrain is refused because these layers have forms whose native HEC-RAS 7.0.1 rules are not reproduced: Ell (Type=\"Circle\" Subtype=\"\": circle 2: rotated ellipse (30 degrees, radii 150 x 60); its native Stage 1 face intersection is not reproduced)\n"
+ },
+ "stage": {
+  "source": "a local work folder",
+  "dest": "a local work folder",
+  "bytes": 66017979,
+  "robocopy_rc": 1,
+  "pristine": "a local work folder",
+  "pristine_sha256": "35c1e5b1468b188b53565afbfe922b835fb2444c61061f24dd1507b6d300374a",
+  "pristine_attrs": {
+   "File Type": "HEC-RAS Results",
+   "File Version": "HEC-RAS 7.0.1 June 2026",
+   "Units System": "US Customary",
+   "areas": {
+    "2D Interior Area": {
+     "has_face_profiles": true,
+     "has_volume_tables": true
+    }
+   }
+  },
+  "oracles": {
+   "L": {
+    "path": "a local work folder",
+    "sha256": "d174fb95708885b26d2162b11b8aa84431179156fe8b8c1cfa46da5a91d9bf48",
+    "attrs": {
+     "File Type": "HEC-RAS Results",
+     "File Version": "HEC-RAS 7.0.1 June 2026",
+     "Units System": "US Customary",
+     "areas": {
+      "2D Interior Area": {
+       "has_face_profiles": true,
+       "has_volume_tables": true
+      }
+     }
+    }
+   }
+  }
+ }
+}

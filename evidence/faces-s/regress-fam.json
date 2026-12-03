@@ -1,0 +1,101 @@
+{
+ "be-g01/BaldEagleDamBrk.g01.oracle.hdf": {
+  "BaldEagleCr/cell_n": "89879/89879"
+ },
+ "be-g01-clcmfn/BaldEagleDamBrk.g01.oracle.hdf": {
+  "BaldEagleCr/cell_n": "89877/89879"
+ },
+ "be-g02/BaldEagleDamBrk.g02.oracle.hdf": {
+  "BaldEagleCr/cell_n": "30347/30347"
+ },
+ "be-g03/BaldEagleDamBrk.g03.oracle.hdf": {
+  "BaldEagleCr/cell_n": "26265/26265"
+ },
+ "be-g06/BaldEagleDamBrk.g06.oracle.hdf": {
+  "193/cell_n": "1216/1216",
+  "194/cell_n": "1410/1410",
+  "LockHaven/cell_n": "2159/2159"
+ },
+ "be-g08/BaldEagleDamBrk.g08.oracle.hdf": {
+  "BaldEagleCr/cell_n": "15399/15399"
+ },
+ "be-g09/BaldEagleDamBrk.g09.oracle.hdf": {
+  "BaldEagleCr/Infiltration/Curve Number": "18066/18066",
+  "BaldEagleCr/Infiltration/Abstraction Ratio": "18066/18066",
+  "BaldEagleCr/Infiltration/Minimum Infiltration Rate": "18066/18066",
+  "BaldEagleCr/Infiltration/Cell Center Classifications": "18066/18066",
+  "BaldEagleCr/Infiltration/Face Center Classifications": "37594/37594",
+  "BaldEagleCr/Infiltration/Properties": "properties equal=True",
+  "BaldEagleCr/Percent Impervious/Percent Impervious": "18066/18066",
+  "BaldEagleCr/Percent Impervious/Cell Center Classifications": "18066/18066",
+  "BaldEagleCr/Percent Impervious/Face Center Classifications": "37594/37594",
+  "BaldEagleCr/Percent Impervious/Properties": "native absent",
+  "BaldEagleCr/cell_n": "19597/19597"
+ },
+ "be-g09-clcmfn/BaldEagleDamBrk.g09.oracle.hdf": {
+  "BaldEagleCr/Infiltration/Curve Number": "18066/18066",
+  "BaldEagleCr/Infiltration/Abstraction Ratio": "18066/18066",
+  "BaldEagleCr/Infiltration/Minimum Infiltration Rate": "18066/18066",
+  "BaldEagleCr/Infiltration/Cell Center Classifications": "18066/18066",
+  "BaldEagleCr/Infiltration/Face Center Classifications": "37594/37594",
+  "BaldEagleCr/Infiltration/Properties": "properties equal=True",
+  "BaldEagleCr/Percent Impervious/Percent Impervious": "18066/18066",
+  "BaldEagleCr/Percent Impervious/Cell Center Classifications": "18066/18066",
+  "BaldEagleCr/Percent Impervious/Face Center Classifications": "37594/37594",
+  "BaldEagleCr/Percent Impervious/Properties": "native absent",
+  "BaldEagleCr/cell_n": "19597/19597"
+ },
+ "be-g10/BaldEagleDamBrk.g10.oracle.hdf": {
+  "Upstream2D/cell_n": "5679/5679"
+ },
+ "be-g11/BaldEagleDamBrk.g11.oracle.hdf": {
+  "BaldEagleCr/cell_n": "3947/3947",
+  "Upper 2D Area/cell_n": "1251/1251"
+ },
+ "be-g12/BaldEagleDamBrk.g12.oracle.hdf": {
+  "BaldEagleCr/cell_n": "4026/4026"
+ },
+ "be-g13/BaldEagleDamBrk.g13.oracle.hdf": {
+  "BaldEagleCr/cell_n": "15503/15503"
+ },
+ "chippewa-g01/Chippewa_2D.g01.oracle-lcref.hdf": {
+  "Perimeter 1/Sediment Bed Material/Cell Center Classifications": "354/354",
+  "Perimeter 1/Sediment Bed Material/Face Center Classifications": "814/814",
+  "Perimeter 1/Sediment Bed Material/Properties": "native absent",
+  "Perimeter 1/cell_n": "433/433"
+ },
+ "chippewa-g01/Chippewa_2D.g01.oracle.hdf": {
+  "Perimeter 1/Sediment Bed Material/Cell Center Classifications": "354/354",
+  "Perimeter 1/Sediment Bed Material/Face Center Classifications": "814/814",
+  "Perimeter 1/Sediment Bed Material/Properties": "native absent",
+  "Perimeter 1/cell_n": "433/433"
+ },
+ "davis-g02/DavisStormSystem.g02.oracle.hdf": {
+  "DS Channel/cell_n": "36/36",
+  "area2/cell_n": "2941/2941"
+ },
+ "ebfe-cummins10m/Cummins2D.g01.oracle.hdf": {
+  "Cummins2D/cell_n": "194186/194186"
+ },
+ "ebfe-maurepas/Lake_Maurepas.g01.oracle.hdf": {
+  "LakeMerapaus/cell_n": "597635/597635"
+ },
+ "muncie-g02/Muncie.g02.oracle.hdf": {
+  "2D Interior Area/cell_n": "5765/5765"
+ },
+ "muncie-g04/Muncie.g04.oracle.hdf": {
+  "2D Interior Area/cell_n": "5765/5765"
+ },
+ "usgs-safb/SAFB_RAS2D.g01.L.oracle.hdf": {
+  "Scott_AFB_2D/cell_n": "27957/27957"
+ },
+ "usgs-safb/SAFB_RAS2D.g01.Lt0.oracle.hdf": {
+  "Scott_AFB_2D/cell_n": "27957/27957"
+ },
+ "weise-g08/Weise.g08.oracle.hdf": {
+  "2DArea/Sediment Bed Material/Cell Center Classifications": "2702/2702",
+  "2DArea/Sediment Bed Material/Face Center Classifications": "5599/5599",
+  "2DArea/Sediment Bed Material/Properties": "native absent",
+  "2DArea/cell_n": "3073/3073"
+ }
+}

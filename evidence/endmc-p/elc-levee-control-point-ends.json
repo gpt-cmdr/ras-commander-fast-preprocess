@@ -1,0 +1,42 @@
+{
+ "question": "which control point wins when several snap to the same end station of a levee (ELC faces 28470, 49594)",
+ "elc_face_28470": {
+  "feature": "Levee Elevation feature 11 (start at the junction with feature 12)",
+  "candidates_at_station_0_id_order": [
+   401,
+   402,
+   403,
+   404,
+   405
+  ],
+  "elevations": [
+   20.12,
+   20.36,
+   20.68,
+   20.96,
+   20.97
+  ],
+  "native_pick": 404,
+  "rust_9ab2592_pick": 405,
+  "forcing_404": "face 28470 bitwise"
+ },
+ "controlled_cases (Muncie t0, native 7.0.1, mkcase.py)": {
+  "p_cpend_t": {
+   "synthetic start, ascending ids": "first id",
+   "synthetic start, descending ids": "first id",
+   "transplanted ELC junction (cps 401-405 -> case ids 24-28)": "last id (28)",
+   "synthetic beyond-end cases (8 variants of reach, tolerance, id order)": "bitwise with last id (Rust rule)"
+  },
+  "q_0_after (10 cps)": {
+   "ascending": "id 1 (second)",
+   "descending": "id 9 (last)"
+  },
+  "q_200_after / q_200_before (210 cps)": "last id, bitwise",
+  "q_1100_after (1110 cps)": "no candidate pick bitwise"
+ },
+ "fits_tried": [
+  "PR quadtree, capacity 1-1024, redistribution or not, 24 child orders, node points first/last, query box tol x1/x2, first/last wins: best 7/10",
+  "Morton order on 100/1024/4096/65536 grids: best 6/10"
+ ],
+ "conclusion": "the winner depends on the whole control-point layer (native's quadtree query order, study F.2: not established); Rust keeps last-in-ID-order"
+}

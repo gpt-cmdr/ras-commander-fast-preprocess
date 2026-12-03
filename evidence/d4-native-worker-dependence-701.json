@@ -1,0 +1,691 @@
+{
+  "defect": "D-4",
+  "hecras_version": "7.0.1",
+  "fixture": "bald-eagle-701 clc (g09, BaldEagleCr)",
+  "reference_run": "run-1-1",
+  "meta": {
+    "area": "BaldEagleCr",
+    "total_cells": 19597,
+    "real_cells": 18066,
+    "composite_lc_attr": 1,
+    "property_tables_last_computed": "23NOV2026 18:40:16"
+  },
+  "runs": [
+    {
+      "run": "run-1-1",
+      "limit": 1,
+      "environment": {
+        "COMPlus_ThreadPool_ForceMinWorkerThreads": "1",
+        "COMPlus_ThreadPool_ForceMaxWorkerThreads": "1"
+      },
+      "wall_seconds": 74.82,
+      "native_phase_seconds": {
+        "2D Face Profiles Time (1/4)": 7.94,
+        "2D Manning's n layer time (2/4)": 1.14,
+        "2D Face Tables time (3/4)": 1.39,
+        "2D Cell Tables time (4/4)": 58.64,
+        "2D Flow Area 'BaldEagleCr' tables complete": 69.27
+      },
+      "peak_active_child_threads": 4,
+      "sampled_child_cpu_seconds": 86.46875,
+      "result_sha256": "49d0a5af9584e79d8042f0bdc812e089f2d515fae862b9c4cd36fcdf79b43135",
+      "property_tables_last_computed": "23NOV2026 18:40:16",
+      "composite_lc_attr": 1,
+      "vs_reference": {
+        "Cells Center Manning's n (real cells)": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Infiltration/Abstraction Ratio": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Infiltration/Cell Center Classifications": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Infiltration/Curve Number": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Infiltration/Minimum Infiltration Rate": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Percent Impervious/Cell Center Classifications": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Percent Impervious/Percent Impervious": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        }
+      },
+      "identical_to_reference": true
+    },
+    {
+      "run": "run-2-8",
+      "limit": 8,
+      "environment": {
+        "COMPlus_ThreadPool_ForceMinWorkerThreads": "8",
+        "COMPlus_ThreadPool_ForceMaxWorkerThreads": "8"
+      },
+      "wall_seconds": 57.55,
+      "native_phase_seconds": {
+        "2D Face Profiles Time (1/4)": 4.65,
+        "2D Manning's n layer time (2/4)": 1.17,
+        "2D Face Tables time (3/4)": 1.56,
+        "2D Cell Tables time (4/4)": 45.57,
+        "2D Flow Area 'BaldEagleCr' tables complete": 53.17
+      },
+      "peak_active_child_threads": 11,
+      "sampled_child_cpu_seconds": 88.265625,
+      "result_sha256": "55c0bb9d7d22cf8284f4f3556631338a52c0299fd2f09b31b7b1fa4c4fd18338",
+      "property_tables_last_computed": "23NOV2026 18:41:15",
+      "composite_lc_attr": 1,
+      "vs_reference": {
+        "Cells Center Manning's n (real cells)": {
+          "n": 18066,
+          "differing": 1,
+          "differing_pct": 0.006,
+          "first_indices": [
+            10000
+          ],
+          "max_abs_diff": 0.002823110669851303,
+          "max_rel_diff": 0.05849041575096466,
+          "examples": [
+            "10000: np.float32(0.04826621) vs np.float32(0.0454431)"
+          ],
+          "differing_by_4000_cell_chunk": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ]
+        },
+        "Infiltration/Abstraction Ratio": {
+          "n": 18066,
+          "differing": 1,
+          "differing_pct": 0.006,
+          "first_indices": [
+            10000
+          ],
+          "max_abs_diff": 0.008077725768089294,
+          "max_rel_diff": 0.042438812974923315,
+          "examples": [
+            "10000: np.float32(0.19033816) vs np.float32(0.19841589)"
+          ],
+          "differing_by_4000_cell_chunk": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ]
+        },
+        "Infiltration/Cell Center Classifications": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Infiltration/Curve Number": {
+          "n": 18066,
+          "differing": 1,
+          "differing_pct": 0.006,
+          "first_indices": [
+            10000
+          ],
+          "max_abs_diff": 0.322509765625,
+          "max_rel_diff": 0.00444141476375355,
+          "examples": [
+            "10000: np.float32(72.6142) vs np.float32(72.93671)"
+          ],
+          "differing_by_4000_cell_chunk": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ]
+        },
+        "Infiltration/Minimum Infiltration Rate": {
+          "n": 18066,
+          "differing": 1,
+          "differing_pct": 0.006,
+          "first_indices": [
+            10000
+          ],
+          "max_abs_diff": 3.650784492492676e-07,
+          "max_rel_diff": 3.0424272062036704e-06,
+          "examples": [
+            "10000: np.float32(0.11999579) vs np.float32(0.11999615)"
+          ],
+          "differing_by_4000_cell_chunk": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ]
+        },
+        "Percent Impervious/Cell Center Classifications": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Percent Impervious/Percent Impervious": {
+          "n": 18066,
+          "differing": 1,
+          "differing_pct": 0.006,
+          "first_indices": [
+            10000
+          ],
+          "max_abs_diff": 1.073413908481598,
+          "max_rel_diff": 0.8604764914031653,
+          "examples": [
+            "10000: np.float32(1.2474645) vs np.float32(0.17405063)"
+          ],
+          "differing_by_4000_cell_chunk": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ]
+        }
+      },
+      "identical_to_reference": false
+    },
+    {
+      "run": "run-3-2",
+      "limit": 2,
+      "environment": {
+        "COMPlus_ThreadPool_ForceMinWorkerThreads": "2",
+        "COMPlus_ThreadPool_ForceMaxWorkerThreads": "2"
+      },
+      "wall_seconds": 80.32,
+      "native_phase_seconds": {
+        "2D Face Profiles Time (1/4)": 7.99,
+        "2D Manning's n layer time (2/4)": 1.51,
+        "2D Face Tables time (3/4)": 1.76,
+        "2D Cell Tables time (4/4)": 65.14,
+        "2D Flow Area 'BaldEagleCr' tables complete": 76.56
+      },
+      "peak_active_child_threads": 5,
+      "sampled_child_cpu_seconds": 83.125,
+      "result_sha256": "c91734c98e5064630030b856204e1892c3c5b4417e1bf3acedc53bd121f93a17",
+      "property_tables_last_computed": "23NOV2026 18:42:38",
+      "composite_lc_attr": 1,
+      "vs_reference": {
+        "Cells Center Manning's n (real cells)": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Infiltration/Abstraction Ratio": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Infiltration/Cell Center Classifications": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Infiltration/Curve Number": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Infiltration/Minimum Infiltration Rate": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Percent Impervious/Cell Center Classifications": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Percent Impervious/Percent Impervious": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        }
+      },
+      "identical_to_reference": true
+    },
+    {
+      "run": "run-4-4",
+      "limit": 4,
+      "environment": {
+        "COMPlus_ThreadPool_ForceMinWorkerThreads": "4",
+        "COMPlus_ThreadPool_ForceMaxWorkerThreads": "4"
+      },
+      "wall_seconds": 45.08,
+      "native_phase_seconds": {
+        "2D Face Profiles Time (1/4)": 4.39,
+        "2D Manning's n layer time (2/4)": 1.0,
+        "2D Face Tables time (3/4)": 1.65,
+        "2D Cell Tables time (4/4)": 34.52,
+        "2D Flow Area 'BaldEagleCr' tables complete": 41.71
+      },
+      "peak_active_child_threads": 7,
+      "sampled_child_cpu_seconds": 85.703125,
+      "result_sha256": "1549bcc4c27b7e8cd29a4efe89615b838c781cf1f8187c314b0773e6fbf09a96",
+      "property_tables_last_computed": "23NOV2026 18:43:24",
+      "composite_lc_attr": 1,
+      "vs_reference": {
+        "Cells Center Manning's n (real cells)": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Infiltration/Abstraction Ratio": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Infiltration/Cell Center Classifications": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Infiltration/Curve Number": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Infiltration/Minimum Infiltration Rate": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Percent Impervious/Cell Center Classifications": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Percent Impervious/Percent Impervious": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        }
+      },
+      "identical_to_reference": true
+    },
+    {
+      "run": "run-5-8",
+      "limit": 8,
+      "environment": {
+        "COMPlus_ThreadPool_ForceMinWorkerThreads": "8",
+        "COMPlus_ThreadPool_ForceMaxWorkerThreads": "8"
+      },
+      "wall_seconds": 143.71,
+      "native_phase_seconds": {
+        "2D Face Profiles Time (1/4)": 4.26,
+        "2D Manning's n layer time (2/4)": 1.08,
+        "2D Face Tables time (3/4)": 2.59,
+        "2D Cell Tables time (4/4)": 128.55,
+        "2D Flow Area 'BaldEagleCr' tables complete": 136.64
+      },
+      "peak_active_child_threads": 10,
+      "sampled_child_cpu_seconds": 89.015625,
+      "result_sha256": "da73b23750cc9c3093babc1ffbf073d785b0e735b7f64e0302e25e7868aa2533",
+      "property_tables_last_computed": "23NOV2026 18:45:47",
+      "composite_lc_attr": 1,
+      "vs_reference": {
+        "Cells Center Manning's n (real cells)": {
+          "n": 18066,
+          "differing": 1,
+          "differing_pct": 0.006,
+          "first_indices": [
+            10000
+          ],
+          "max_abs_diff": 0.002823110669851303,
+          "max_rel_diff": 0.05849041575096466,
+          "examples": [
+            "10000: np.float32(0.04826621) vs np.float32(0.0454431)"
+          ],
+          "differing_by_4000_cell_chunk": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ]
+        },
+        "Infiltration/Abstraction Ratio": {
+          "n": 18066,
+          "differing": 1,
+          "differing_pct": 0.006,
+          "first_indices": [
+            10000
+          ],
+          "max_abs_diff": 0.008077725768089294,
+          "max_rel_diff": 0.042438812974923315,
+          "examples": [
+            "10000: np.float32(0.19033816) vs np.float32(0.19841589)"
+          ],
+          "differing_by_4000_cell_chunk": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ]
+        },
+        "Infiltration/Cell Center Classifications": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Infiltration/Curve Number": {
+          "n": 18066,
+          "differing": 1,
+          "differing_pct": 0.006,
+          "first_indices": [
+            10000
+          ],
+          "max_abs_diff": 0.322509765625,
+          "max_rel_diff": 0.00444141476375355,
+          "examples": [
+            "10000: np.float32(72.6142) vs np.float32(72.93671)"
+          ],
+          "differing_by_4000_cell_chunk": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ]
+        },
+        "Infiltration/Minimum Infiltration Rate": {
+          "n": 18066,
+          "differing": 1,
+          "differing_pct": 0.006,
+          "first_indices": [
+            10000
+          ],
+          "max_abs_diff": 3.650784492492676e-07,
+          "max_rel_diff": 3.0424272062036704e-06,
+          "examples": [
+            "10000: np.float32(0.11999579) vs np.float32(0.11999615)"
+          ],
+          "differing_by_4000_cell_chunk": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ]
+        },
+        "Percent Impervious/Cell Center Classifications": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Percent Impervious/Percent Impervious": {
+          "n": 18066,
+          "differing": 1,
+          "differing_pct": 0.006,
+          "first_indices": [
+            10000
+          ],
+          "max_abs_diff": 1.073413908481598,
+          "max_rel_diff": 0.8604764914031653,
+          "examples": [
+            "10000: np.float32(1.2474645) vs np.float32(0.17405063)"
+          ],
+          "differing_by_4000_cell_chunk": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ]
+        }
+      },
+      "identical_to_reference": false
+    },
+    {
+      "run": "run-6-1",
+      "limit": 1,
+      "environment": {
+        "COMPlus_ThreadPool_ForceMinWorkerThreads": "1",
+        "COMPlus_ThreadPool_ForceMaxWorkerThreads": "1"
+      },
+      "wall_seconds": 242.58,
+      "native_phase_seconds": {
+        "2D Face Profiles Time (1/4)": 25.85,
+        "2D Manning's n layer time (2/4)": 6.07,
+        "2D Face Tables time (3/4)": 5.68,
+        "2D Cell Tables time (4/4)": 187.07,
+        "2D Flow Area 'BaldEagleCr' tables complete": 225.56
+      },
+      "peak_active_child_threads": 4,
+      "sampled_child_cpu_seconds": 87.328125,
+      "result_sha256": "83068c04cdd2fee6ec602511bf9ddb33d65b5dad24676358d4286431364e20b6",
+      "property_tables_last_computed": "23NOV2026 18:49:58",
+      "composite_lc_attr": 1,
+      "vs_reference": {
+        "Cells Center Manning's n (real cells)": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Infiltration/Abstraction Ratio": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Infiltration/Cell Center Classifications": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Infiltration/Curve Number": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Infiltration/Minimum Infiltration Rate": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Percent Impervious/Cell Center Classifications": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Percent Impervious/Percent Impervious": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        }
+      },
+      "identical_to_reference": true
+    }
+  ],
+  "extra": [
+    {
+      "label": "run1",
+      "vs_reference": {
+        "Cells Center Manning's n (real cells)": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Infiltration/Abstraction Ratio": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Infiltration/Cell Center Classifications": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Infiltration/Curve Number": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Infiltration/Minimum Infiltration Rate": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Percent Impervious/Cell Center Classifications": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Percent Impervious/Percent Impervious": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        }
+      },
+      "identical_to_reference": true
+    },
+    {
+      "label": "run2",
+      "vs_reference": {
+        "Cells Center Manning's n (real cells)": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Infiltration/Abstraction Ratio": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Infiltration/Cell Center Classifications": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Infiltration/Curve Number": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Infiltration/Minimum Infiltration Rate": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Percent Impervious/Cell Center Classifications": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        },
+        "Percent Impervious/Percent Impervious": {
+          "n": 18066,
+          "differing": 0,
+          "differing_pct": 0.0,
+          "first_indices": []
+        }
+      },
+      "identical_to_reference": true
+    }
+  ],
+  "question": "Does native HEC-RAS 7.0.1 produce different Composite LC cell values for the same inputs when only the managed worker limit changes (defect D-4)?",
+  "method": {
+    "harness": "scripts/native_benchmark.py (RasMap.recompute_property_tables on a fresh copy per run; worker limit applied through COMPlus_ThreadPool_ForceMin/MaxWorkerThreads in the native worker environment)",
+    "source": "Stage 2 fixture be701-clc/run1 (verified against oracles/bald-eagle-701-clc-mapper.json before staging)",
+    "support_files_staged": [
+      "Soils Data/Hydrologic Soil Groups.hdf",
+      "Soils Data/Hydrologic Soil Groups.tif",
+      "Terrain/Projection.prj"
+    ],
+    "limits_in_order": [
+      1,
+      8,
+      2,
+      4,
+      8,
+      1
+    ],
+    "ras_commander": "0.123.0 (installed package)",
+    "host": "Windows 11, 8 logical CPUs, shared with other work (wall times vary)",
+    "comparison": "scripts/d4_worker_compare.py; bitwise per-cell comparison of real-cell composite outputs against the first one-worker run",
+    "date": "2026-11-23"
+  },
+  "result": {
+    "reproduced": true,
+    "summary": "Limits 1, 2 and 4 gave bitwise-identical composite outputs and matched the archived run1/run2 fixtures. Both limit-8 runs were identical to each other and differed from the lower limits in exactly one real cell (index 10000, in the third 4,000-cell block) in Cells Center Manning's n, Curve Number, Abstraction Ratio, Minimum Infiltration Rate and Percent Impervious. Dominant classifications, face datasets and all other tracked datasets were unchanged.",
+    "cell_10000": {
+      "limits_1_2_4": {
+        "Cells Center Manning's n": 0.04826621,
+        "Curve Number": 72.6142,
+        "Abstraction Ratio": 0.19033816,
+        "Percent Impervious": 1.2474645
+      },
+      "limit_8": {
+        "Cells Center Manning's n": 0.0454431,
+        "Curve Number": 72.93671,
+        "Abstraction Ratio": 0.19841589,
+        "Percent Impervious": 0.17405063
+      },
+      "clean_mask_value_equals": "limit_8 (bitwise for Manning's n, Curve Number and Percent Impervious; see evidence/d4-clean-mask-vs-native-clc-701.json)"
+    },
+    "interpretation": "Inference, not observation: at limit 8 cell 10000 appears to have been processed with an empty mask (a new work partition on a thread with no earlier cells), whereas at limits 1-4 it inherited mask entries from cells 8000-9999. The partition of the 18,066 real cells therefore appears to depend on the worker count. The exact partitioning rule was not determined. The prior expectation (mask carried across 4,000-cell chunks at one worker) was not observed: limits 1, 2 and 4 all matched one fresh mask per 4,000-cell chunk."
+  }
+}

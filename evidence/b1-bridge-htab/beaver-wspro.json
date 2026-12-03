@@ -1,0 +1,17 @@
+{
+  "stage": "bridge-htab",
+  "status": "unqualified",
+  "generator": "not implemented; native free-flow discharges reused",
+  "structures": {
+    "Beaver Creek, Kentwood (5.4)": {
+      "status": "refused",
+      "reason": "WSPRO method is not implemented",
+      "native": {
+        "free_flow_points": 51,
+        "curves": 51,
+        "total_points": 492,
+        "friction_slope_method": "Average Conveyance"
+      }
+    }
+  }
+}

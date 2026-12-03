@@ -1,0 +1,138 @@
+{
+ "case": "elc",
+ "native": "a local work folder",
+ "native_sha256": "c017189fd6ed53285ced9821c65e2ff48bb62b1d217c7287845ca58936b5ac49",
+ "binary": "a local work folder",
+ "binary_sha256": "f68763edfb3c5cdac9750b6e43eda3a59819c3979bd736ba15cbcf4f00a1e17a",
+ "runs": {
+  "native": {
+   "args": [
+    "all",
+    "a local work folder",
+    "--compare",
+    "--report",
+    "a local work folder",
+    "--threads",
+    "8",
+    "--sort",
+    "introsort",
+    "--mode",
+    "native",
+    "--out",
+    "a local work folder"
+   ],
+   "rc": 0,
+   "wall_s": 4.86,
+   "stderr_corrections": [],
+   "report_corrections": [],
+   "manifest_corrections": [],
+   "corrected_faces": [
+    0
+   ],
+   "stage1_max_station_abs_diff": [
+    0.5338897705078125
+   ],
+   "stage1_max_elevation_abs_diff": [
+    0.068450927734375
+   ],
+   "bundle_sha": "cc0816cca64627c658e32fb58b7ade5d4833963794901f45b753a12fa7f106ad",
+   "vs_native": {
+    "datasets": 20,
+    "bitwise": 17,
+    "differs": {
+     "EC_0101/Faces Profile Values": {
+      "stage": 1,
+      "status": "differs",
+      "mismatched_rows": 1,
+      "mismatched_elements": 2,
+      "max_abs_diff": null,
+      "max_ulp": 71776
+     },
+     "EC_0101/Faces Area Elevation Values": {
+      "stage": 3,
+      "status": "differs",
+      "mismatched_rows": 1,
+      "mismatched_elements": 2,
+      "max_abs_diff": null,
+      "max_ulp": 132
+     },
+     "EC_0101/Faces Low Elevation Centroid": {
+      "stage": 3,
+      "status": "differs",
+      "mismatched_rows": 1,
+      "mismatched_elements": 1,
+      "max_abs_diff": null,
+      "max_ulp": 8
+     }
+    }
+   }
+  },
+  "corrected": {
+   "args": [
+    "all",
+    "a local work folder",
+    "--compare",
+    "--report",
+    "a local work folder",
+    "--threads",
+    "8",
+    "--sort",
+    "introsort",
+    "--mode",
+    "native",
+    "--out",
+    "a local work folder",
+    "--correct-rotated-ellipse-crossings"
+   ],
+   "rc": 0,
+   "wall_s": 3.4,
+   "stderr_corrections": [
+    "ras-preprocess: correction hecras-rotated-ellipse-face-crossings (rotated-ellipse face crossings) requested; it changed no face, output equals native HEC-RAS"
+   ],
+   "report_corrections": [],
+   "manifest_corrections": [],
+   "corrected_faces": [
+    0
+   ],
+   "stage1_max_station_abs_diff": [
+    0.5338897705078125
+   ],
+   "stage1_max_elevation_abs_diff": [
+    0.068450927734375
+   ],
+   "bundle_sha": "cc0816cca64627c658e32fb58b7ade5d4833963794901f45b753a12fa7f106ad",
+   "vs_native": {
+    "datasets": 20,
+    "bitwise": 17,
+    "differs": {
+     "EC_0101/Faces Profile Values": {
+      "stage": 1,
+      "status": "differs",
+      "mismatched_rows": 1,
+      "mismatched_elements": 2,
+      "max_abs_diff": null,
+      "max_ulp": 71776
+     },
+     "EC_0101/Faces Area Elevation Values": {
+      "stage": 3,
+      "status": "differs",
+      "mismatched_rows": 1,
+      "mismatched_elements": 2,
+      "max_abs_diff": null,
+      "max_ulp": 132
+     },
+     "EC_0101/Faces Low Elevation Centroid": {
+      "stage": 3,
+      "status": "differs",
+      "mismatched_rows": 1,
+      "mismatched_elements": 1,
+      "max_abs_diff": null,
+      "max_ulp": 8
+     }
+    }
+   }
+  }
+ },
+ "workstream_v_bundle_sha": "cc0816cca64627c658e32fb58b7ade5d4833963794901f45b753a12fa7f106ad",
+ "unchanged_since_v": true
+}

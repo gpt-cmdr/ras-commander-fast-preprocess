@@ -1,0 +1,2504 @@
+{
+ "schema": "ras-preprocess-workstream-e-perf/v1",
+ "date": "2026-11-23",
+ "host": {
+  "logical_cpus": 8,
+  "note": "CPU load was 100% throughout from other workstreams' builds and tests; timings are min of 3 (Stage 2) or 7 (Stage 3) repeats and are noisy"
+ },
+ "build": "cargo --release, CARGO_TARGET_DIR=a local work folder",
+ "stage2": {
+  "tool": "crates/ras-preprocess-terrain/examples/stage2_bench.rs",
+  "fixtures_local": {
+   "base/mfn/both": "a local work folder (copies of H: run1 without Terrain)",
+   "dc/ga-full": "a local work folder",
+   "ga-full-clc": "a local work folder",
+   "weise-701": "a local work folder"
+  },
+  "native_stage2_bald_eagle_w1_s": 0.94,
+  "bitwise_vs_before": {
+   "modes": [
+    "default",
+    "native_compatible"
+   ],
+   "fixtures": [
+    "base",
+    "mfn",
+    "both",
+    "dc",
+    "ga-full",
+    "ga-full-clc",
+    "weise-701"
+   ],
+   "thread_counts": [
+    1,
+    2,
+    4,
+    8
+   ],
+   "dumps_compared": 56,
+   "identical": 56,
+   "method": "raw dump of face_n, cell_n, MFN profiles, every family parameter and classification; before = pre-change binary at 1 and 8 threads"
+  },
+  "timings_s": {
+   "base/default/t1": {
+    "before": {
+     "load": {
+      "min": 0.1389,
+      "median": 0.1472,
+      "n": 3
+     },
+     "points": {
+      "min": 1.8656,
+      "median": 2.1869,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 2.0582,
+      "median": 2.4302,
+      "n": 3
+     }
+    },
+    "after": {
+     "load": {
+      "min": 0.1382,
+      "median": 0.1425,
+      "n": 3
+     },
+     "points": {
+      "min": 0.2102,
+      "median": 0.2309,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.3846,
+      "median": 0.3958,
+      "n": 3
+     }
+    }
+   },
+   "base/default/t2": {
+    "after": {
+     "load": {
+      "min": 0.1343,
+      "median": 0.138,
+      "n": 3
+     },
+     "points": {
+      "min": 0.1373,
+      "median": 0.1396,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.3035,
+      "median": 0.3088,
+      "n": 3
+     }
+    }
+   },
+   "base/default/t4": {
+    "after": {
+     "load": {
+      "min": 0.1371,
+      "median": 0.1393,
+      "n": 3
+     },
+     "points": {
+      "min": 0.0956,
+      "median": 0.1184,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.2657,
+      "median": 0.2899,
+      "n": 3
+     }
+    }
+   },
+   "base/default/t8": {
+    "before": {
+     "load": {
+      "min": 0.1411,
+      "median": 0.155,
+      "n": 3
+     },
+     "points": {
+      "min": 2.4552,
+      "median": 2.7268,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 2.6599,
+      "median": 2.9652,
+      "n": 3
+     }
+    },
+    "after": {
+     "load": {
+      "min": 0.1364,
+      "median": 0.1398,
+      "n": 3
+     },
+     "points": {
+      "min": 0.075,
+      "median": 0.0759,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.2451,
+      "median": 0.2452,
+      "n": 3
+     }
+    }
+   },
+   "base/native/t1": {
+    "before": {
+     "load": {
+      "min": 0.1398,
+      "median": 0.1515,
+      "n": 3
+     },
+     "points": {
+      "min": 2.1912,
+      "median": 2.5359,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 2.3906,
+      "median": 3.0436,
+      "n": 3
+     }
+    },
+    "after": {
+     "load": {
+      "min": 0.1407,
+      "median": 0.1419,
+      "n": 3
+     },
+     "points": {
+      "min": 0.2072,
+      "median": 0.2378,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.3757,
+      "median": 0.4173,
+      "n": 3
+     }
+    }
+   },
+   "base/native/t2": {
+    "after": {
+     "load": {
+      "min": 0.1359,
+      "median": 0.1417,
+      "n": 3
+     },
+     "points": {
+      "min": 0.1311,
+      "median": 0.1445,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.3009,
+      "median": 0.3106,
+      "n": 3
+     }
+    }
+   },
+   "base/native/t4": {
+    "after": {
+     "load": {
+      "min": 0.1401,
+      "median": 0.1434,
+      "n": 3
+     },
+     "points": {
+      "min": 0.0982,
+      "median": 0.1016,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.2661,
+      "median": 0.2793,
+      "n": 3
+     }
+    }
+   },
+   "base/native/t8": {
+    "before": {
+     "load": {
+      "min": 0.1448,
+      "median": 0.1534,
+      "n": 3
+     },
+     "points": {
+      "min": 2.052,
+      "median": 2.1585,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 2.2748,
+      "median": 2.3681,
+      "n": 3
+     }
+    },
+    "after": {
+     "load": {
+      "min": 0.1392,
+      "median": 0.1403,
+      "n": 3
+     },
+     "points": {
+      "min": 0.1068,
+      "median": 0.1456,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.2763,
+      "median": 0.3146,
+      "n": 3
+     }
+    }
+   },
+   "both/default/t1": {
+    "before": {
+     "load": {
+      "min": 0.1277,
+      "median": 0.1352,
+      "n": 3
+     },
+     "points": {
+      "min": 1.4409,
+      "median": 1.8294,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.2478,
+      "median": 0.2527,
+      "n": 3
+     },
+     "composite": {
+      "min": 15.4839,
+      "median": 15.6174,
+      "n": 3
+     },
+     "total": {
+      "min": 17.5191,
+      "median": 18.0413,
+      "n": 3
+     }
+    },
+    "after": {
+     "load": {
+      "min": 0.1369,
+      "median": 0.1472,
+      "n": 3
+     },
+     "points": {
+      "min": 0.1791,
+      "median": 0.1943,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.2595,
+      "median": 0.2812,
+      "n": 3
+     },
+     "composite": {
+      "min": 2.7492,
+      "median": 2.9799,
+      "n": 3
+     },
+     "total": {
+      "min": 3.4009,
+      "median": 3.6919,
+      "n": 3
+     }
+    }
+   },
+   "both/default/t2": {
+    "after": {
+     "load": {
+      "min": 0.1483,
+      "median": 0.1569,
+      "n": 3
+     },
+     "points": {
+      "min": 0.1321,
+      "median": 0.2047,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.2272,
+      "median": 0.243,
+      "n": 3
+     },
+     "composite": {
+      "min": 1.4238,
+      "median": 1.4821,
+      "n": 3
+     },
+     "total": {
+      "min": 1.9914,
+      "median": 2.1325,
+      "n": 3
+     }
+    }
+   },
+   "both/default/t4": {
+    "after": {
+     "load": {
+      "min": 0.1403,
+      "median": 0.1487,
+      "n": 3
+     },
+     "points": {
+      "min": 0.1113,
+      "median": 0.1127,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.2436,
+      "median": 0.3135,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.7669,
+      "median": 0.7897,
+      "n": 3
+     },
+     "total": {
+      "min": 1.307,
+      "median": 1.3906,
+      "n": 3
+     }
+    }
+   },
+   "both/default/t8": {
+    "before": {
+     "load": {
+      "min": 0.1433,
+      "median": 0.1625,
+      "n": 3
+     },
+     "points": {
+      "min": 2.0153,
+      "median": 2.1054,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.2827,
+      "median": 0.3033,
+      "n": 3
+     },
+     "composite": {
+      "min": 2.8834,
+      "median": 2.9113,
+      "n": 3
+     },
+     "total": {
+      "min": 5.4547,
+      "median": 5.8181,
+      "n": 3
+     }
+    },
+    "after": {
+     "load": {
+      "min": 0.1394,
+      "median": 0.1395,
+      "n": 3
+     },
+     "points": {
+      "min": 0.0836,
+      "median": 0.0856,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.2304,
+      "median": 0.2328,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.4868,
+      "median": 0.4952,
+      "n": 3
+     },
+     "total": {
+      "min": 0.9814,
+      "median": 0.9963,
+      "n": 3
+     }
+    }
+   },
+   "both/native/t1": {
+    "before": {
+     "load": {
+      "min": 0.1496,
+      "median": 0.1565,
+      "n": 3
+     },
+     "points": {
+      "min": 2.3817,
+      "median": 2.4067,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.2808,
+      "median": 0.3146,
+      "n": 3
+     },
+     "composite": {
+      "min": 16.9787,
+      "median": 17.3548,
+      "n": 3
+     },
+     "total": {
+      "min": 19.9099,
+      "median": 20.292,
+      "n": 3
+     }
+    },
+    "after": {
+     "load": {
+      "min": 0.1519,
+      "median": 0.1729,
+      "n": 3
+     },
+     "points": {
+      "min": 0.1793,
+      "median": 0.1816,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.2355,
+      "median": 0.2521,
+      "n": 3
+     },
+     "composite": {
+      "min": 2.6361,
+      "median": 2.6713,
+      "n": 3
+     },
+     "total": {
+      "min": 3.2339,
+      "median": 3.3059,
+      "n": 3
+     }
+    }
+   },
+   "both/native/t2": {
+    "after": {
+     "load": {
+      "min": 0.1388,
+      "median": 0.1524,
+      "n": 3
+     },
+     "points": {
+      "min": 0.1105,
+      "median": 0.1412,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.2384,
+      "median": 0.2397,
+      "n": 3
+     },
+     "composite": {
+      "min": 1.3996,
+      "median": 1.4542,
+      "n": 3
+     },
+     "total": {
+      "min": 1.9198,
+      "median": 2.0136,
+      "n": 3
+     }
+    }
+   },
+   "both/native/t4": {
+    "after": {
+     "load": {
+      "min": 0.1387,
+      "median": 0.1421,
+      "n": 3
+     },
+     "points": {
+      "min": 0.0723,
+      "median": 0.0753,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.2273,
+      "median": 0.2596,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.9049,
+      "median": 0.9192,
+      "n": 3
+     },
+     "total": {
+      "min": 1.3826,
+      "median": 1.4344,
+      "n": 3
+     }
+    }
+   },
+   "both/native/t8": {
+    "before": {
+     "load": {
+      "min": 0.1443,
+      "median": 0.1458,
+      "n": 3
+     },
+     "points": {
+      "min": 2.1036,
+      "median": 2.743,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.2796,
+      "median": 0.3358,
+      "n": 3
+     },
+     "composite": {
+      "min": 4.4812,
+      "median": 4.5527,
+      "n": 3
+     },
+     "total": {
+      "min": 7.2377,
+      "median": 7.7285,
+      "n": 3
+     }
+    },
+    "after": {
+     "load": {
+      "min": 0.1534,
+      "median": 0.1572,
+      "n": 3
+     },
+     "points": {
+      "min": 0.0844,
+      "median": 0.1067,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.2306,
+      "median": 0.2597,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.8741,
+      "median": 0.9497,
+      "n": 3
+     },
+     "total": {
+      "min": 1.3807,
+      "median": 1.5667,
+      "n": 3
+     }
+    }
+   },
+   "dc/default/t1": {
+    "before": {
+     "load": {
+      "min": 0.1378,
+      "median": 0.1663,
+      "n": 3
+     },
+     "points": {
+      "min": 2.252,
+      "median": 2.5158,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 2.5304,
+      "median": 2.7347,
+      "n": 3
+     }
+    },
+    "after": {
+     "load": {
+      "min": 0.1375,
+      "median": 0.1537,
+      "n": 3
+     },
+     "points": {
+      "min": 0.1956,
+      "median": 0.2464,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.3816,
+      "median": 0.4221,
+      "n": 3
+     }
+    }
+   },
+   "dc/default/t2": {
+    "after": {
+     "load": {
+      "min": 0.1411,
+      "median": 0.1472,
+      "n": 3
+     },
+     "points": {
+      "min": 0.1649,
+      "median": 0.1791,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.3544,
+      "median": 0.3586,
+      "n": 3
+     }
+    }
+   },
+   "dc/default/t4": {
+    "after": {
+     "load": {
+      "min": 0.1492,
+      "median": 0.1532,
+      "n": 3
+     },
+     "points": {
+      "min": 0.1749,
+      "median": 0.2042,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.3583,
+      "median": 0.4075,
+      "n": 3
+     }
+    }
+   },
+   "dc/default/t8": {
+    "before": {
+     "load": {
+      "min": 0.1457,
+      "median": 0.1537,
+      "n": 3
+     },
+     "points": {
+      "min": 1.9325,
+      "median": 2.0456,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 2.1347,
+      "median": 2.273,
+      "n": 3
+     }
+    },
+    "after": {
+     "load": {
+      "min": 0.1375,
+      "median": 0.1638,
+      "n": 3
+     },
+     "points": {
+      "min": 0.1763,
+      "median": 0.2357,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.3424,
+      "median": 0.4432,
+      "n": 3
+     }
+    }
+   },
+   "dc/native/t1": {
+    "before": {
+     "load": {
+      "min": 0.1502,
+      "median": 0.1659,
+      "n": 3
+     },
+     "points": {
+      "min": 1.9438,
+      "median": 2.0066,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 2.1532,
+      "median": 2.2405,
+      "n": 3
+     }
+    },
+    "after": {
+     "load": {
+      "min": 0.177,
+      "median": 0.1841,
+      "n": 3
+     },
+     "points": {
+      "min": 0.2441,
+      "median": 0.3065,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.4592,
+      "median": 0.5367,
+      "n": 3
+     }
+    }
+   },
+   "dc/native/t2": {
+    "after": {
+     "load": {
+      "min": 0.1593,
+      "median": 0.1661,
+      "n": 3
+     },
+     "points": {
+      "min": 0.2222,
+      "median": 0.2325,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.4085,
+      "median": 0.4337,
+      "n": 3
+     }
+    }
+   },
+   "dc/native/t4": {
+    "after": {
+     "load": {
+      "min": 0.1483,
+      "median": 0.1706,
+      "n": 3
+     },
+     "points": {
+      "min": 0.1781,
+      "median": 0.2126,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.3875,
+      "median": 0.4131,
+      "n": 3
+     }
+    }
+   },
+   "dc/native/t8": {
+    "before": {
+     "load": {
+      "min": 0.1316,
+      "median": 0.1337,
+      "n": 3
+     },
+     "points": {
+      "min": 1.6429,
+      "median": 1.6579,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 1.8331,
+      "median": 1.8489,
+      "n": 3
+     }
+    },
+    "after": {
+     "load": {
+      "min": 0.175,
+      "median": 0.1871,
+      "n": 3
+     },
+     "points": {
+      "min": 0.2005,
+      "median": 0.2349,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.4298,
+      "median": 0.4696,
+      "n": 3
+     }
+    }
+   },
+   "ga-full/default/t1": {
+    "before": {
+     "load": {
+      "min": 0.1278,
+      "median": 0.17,
+      "n": 3
+     },
+     "points": {
+      "min": 1.7599,
+      "median": 2.3437,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 1.9808,
+      "median": 2.5365,
+      "n": 3
+     }
+    },
+    "after": {
+     "load": {
+      "min": 0.193,
+      "median": 0.2276,
+      "n": 3
+     },
+     "points": {
+      "min": 0.2624,
+      "median": 0.2896,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.511,
+      "median": 0.5558,
+      "n": 3
+     }
+    }
+   },
+   "ga-full/default/t2": {
+    "after": {
+     "load": {
+      "min": 0.1688,
+      "median": 0.1799,
+      "n": 3
+     },
+     "points": {
+      "min": 0.2543,
+      "median": 0.329,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.4773,
+      "median": 0.5937,
+      "n": 3
+     }
+    }
+   },
+   "ga-full/default/t4": {
+    "after": {
+     "load": {
+      "min": 0.1702,
+      "median": 0.1735,
+      "n": 3
+     },
+     "points": {
+      "min": 0.2511,
+      "median": 0.2625,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.4681,
+      "median": 0.4902,
+      "n": 3
+     }
+    }
+   },
+   "ga-full/default/t8": {
+    "before": {
+     "load": {
+      "min": 0.1406,
+      "median": 0.1563,
+      "n": 3
+     },
+     "points": {
+      "min": 2.0364,
+      "median": 2.3709,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 2.2511,
+      "median": 2.6208,
+      "n": 3
+     }
+    },
+    "after": {
+     "load": {
+      "min": 0.2206,
+      "median": 0.2235,
+      "n": 3
+     },
+     "points": {
+      "min": 0.2815,
+      "median": 0.3473,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.543,
+      "median": 0.663,
+      "n": 3
+     }
+    }
+   },
+   "ga-full/native/t1": {
+    "before": {
+     "load": {
+      "min": 0.1356,
+      "median": 0.153,
+      "n": 3
+     },
+     "points": {
+      "min": 1.6955,
+      "median": 1.7736,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 1.8802,
+      "median": 1.9794,
+      "n": 3
+     }
+    },
+    "after": {
+     "load": {
+      "min": 0.1502,
+      "median": 0.2076,
+      "n": 3
+     },
+     "points": {
+      "min": 0.2732,
+      "median": 0.3372,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.4711,
+      "median": 0.5967,
+      "n": 3
+     }
+    }
+   },
+   "ga-full/native/t2": {
+    "after": {
+     "load": {
+      "min": 0.1597,
+      "median": 0.172,
+      "n": 3
+     },
+     "points": {
+      "min": 0.231,
+      "median": 0.2538,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.431,
+      "median": 0.4599,
+      "n": 3
+     }
+    }
+   },
+   "ga-full/native/t4": {
+    "after": {
+     "load": {
+      "min": 0.1577,
+      "median": 0.161,
+      "n": 3
+     },
+     "points": {
+      "min": 0.2135,
+      "median": 0.2534,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.4639,
+      "median": 0.4691,
+      "n": 3
+     }
+    }
+   },
+   "ga-full/native/t8": {
+    "before": {
+     "load": {
+      "min": 0.1326,
+      "median": 0.1389,
+      "n": 3
+     },
+     "points": {
+      "min": 1.6916,
+      "median": 1.8723,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 1.8842,
+      "median": 2.0711,
+      "n": 3
+     }
+    },
+    "after": {
+     "load": {
+      "min": 0.1767,
+      "median": 0.1782,
+      "n": 3
+     },
+     "points": {
+      "min": 0.2412,
+      "median": 0.3333,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.461,
+      "median": 0.6546,
+      "n": 3
+     }
+    }
+   },
+   "ga-full-clc/default/t1": {
+    "before": {
+     "load": {
+      "min": 0.1294,
+      "median": 0.1504,
+      "n": 3
+     },
+     "points": {
+      "min": 1.4523,
+      "median": 1.8974,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 16.3141,
+      "median": 18.3665,
+      "n": 3
+     },
+     "total": {
+      "min": 17.9472,
+      "median": 21.0889,
+      "n": 3
+     }
+    },
+    "after": {
+     "load": {
+      "min": 0.1817,
+      "median": 0.2115,
+      "n": 3
+     },
+     "points": {
+      "min": 0.2202,
+      "median": 0.2498,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 3.8146,
+      "median": 3.9329,
+      "n": 3
+     },
+     "total": {
+      "min": 4.3035,
+      "median": 4.4441,
+      "n": 3
+     }
+    }
+   },
+   "ga-full-clc/default/t2": {
+    "after": {
+     "load": {
+      "min": 0.1526,
+      "median": 0.2006,
+      "n": 3
+     },
+     "points": {
+      "min": 0.1269,
+      "median": 0.2945,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 1.6431,
+      "median": 1.6517,
+      "n": 3
+     },
+     "total": {
+      "min": 1.9568,
+      "median": 2.1859,
+      "n": 3
+     }
+    }
+   },
+   "ga-full-clc/default/t4": {
+    "after": {
+     "load": {
+      "min": 0.1358,
+      "median": 0.1366,
+      "n": 3
+     },
+     "points": {
+      "min": 0.0755,
+      "median": 0.0793,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.833,
+      "median": 0.8964,
+      "n": 3
+     },
+     "total": {
+      "min": 1.0989,
+      "median": 1.1389,
+      "n": 3
+     }
+    }
+   },
+   "ga-full-clc/default/t8": {
+    "before": {
+     "load": {
+      "min": 0.1341,
+      "median": 0.1354,
+      "n": 3
+     },
+     "points": {
+      "min": 1.6849,
+      "median": 1.8069,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 2.9412,
+      "median": 3.3857,
+      "n": 3
+     },
+     "total": {
+      "min": 4.8116,
+      "median": 5.6044,
+      "n": 3
+     }
+    },
+    "after": {
+     "load": {
+      "min": 0.1543,
+      "median": 0.1557,
+      "n": 3
+     },
+     "points": {
+      "min": 0.1002,
+      "median": 0.1806,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.5687,
+      "median": 0.5773,
+      "n": 3
+     },
+     "total": {
+      "min": 0.8645,
+      "median": 0.9645,
+      "n": 3
+     }
+    }
+   },
+   "ga-full-clc/native/t1": {
+    "before": {
+     "load": {
+      "min": 0.1627,
+      "median": 0.2372,
+      "n": 3
+     },
+     "points": {
+      "min": 1.975,
+      "median": 4.2551,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 18.0079,
+      "median": 22.0957,
+      "n": 3
+     },
+     "total": {
+      "min": 20.2833,
+      "median": 26.5748,
+      "n": 3
+     }
+    },
+    "after": {
+     "load": {
+      "min": 0.1535,
+      "median": 0.1741,
+      "n": 3
+     },
+     "points": {
+      "min": 0.1839,
+      "median": 0.1995,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 3.225,
+      "median": 3.4527,
+      "n": 3
+     },
+     "total": {
+      "min": 3.7409,
+      "median": 3.8549,
+      "n": 3
+     }
+    }
+   },
+   "ga-full-clc/native/t2": {
+    "after": {
+     "load": {
+      "min": 0.1541,
+      "median": 0.1544,
+      "n": 3
+     },
+     "points": {
+      "min": 0.1466,
+      "median": 0.1605,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 1.6742,
+      "median": 1.9667,
+      "n": 3
+     },
+     "total": {
+      "min": 2.0214,
+      "median": 2.3618,
+      "n": 3
+     }
+    }
+   },
+   "ga-full-clc/native/t4": {
+    "after": {
+     "load": {
+      "min": 0.1574,
+      "median": 0.1592,
+      "n": 3
+     },
+     "points": {
+      "min": 0.1246,
+      "median": 0.1682,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 1.133,
+      "median": 1.1342,
+      "n": 3
+     },
+     "total": {
+      "min": 1.444,
+      "median": 1.5212,
+      "n": 3
+     }
+    }
+   },
+   "ga-full-clc/native/t8": {
+    "before": {
+     "load": {
+      "min": 0.1427,
+      "median": 0.1679,
+      "n": 3
+     },
+     "points": {
+      "min": 1.865,
+      "median": 2.4519,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 4.9469,
+      "median": 4.9657,
+      "n": 3
+     },
+     "total": {
+      "min": 7.4761,
+      "median": 7.6019,
+      "n": 3
+     }
+    },
+    "after": {
+     "load": {
+      "min": 0.1403,
+      "median": 0.145,
+      "n": 3
+     },
+     "points": {
+      "min": 0.1175,
+      "median": 0.1298,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.9553,
+      "median": 0.9689,
+      "n": 3
+     },
+     "total": {
+      "min": 1.2706,
+      "median": 1.3022,
+      "n": 3
+     }
+    }
+   },
+   "mfn/default/t1": {
+    "before": {
+     "load": {
+      "min": 0.1377,
+      "median": 0.1635,
+      "n": 3
+     },
+     "points": {
+      "min": 1.6188,
+      "median": 1.8866,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.2621,
+      "median": 0.3067,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 2.1026,
+      "median": 2.391,
+      "n": 3
+     }
+    },
+    "after": {
+     "load": {
+      "min": 0.1454,
+      "median": 0.1553,
+      "n": 3
+     },
+     "points": {
+      "min": 0.2023,
+      "median": 0.213,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.2312,
+      "median": 0.2489,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.6246,
+      "median": 0.7131,
+      "n": 3
+     }
+    }
+   },
+   "mfn/default/t2": {
+    "after": {
+     "load": {
+      "min": 0.1357,
+      "median": 0.1363,
+      "n": 3
+     },
+     "points": {
+      "min": 0.1328,
+      "median": 0.1535,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.2289,
+      "median": 0.2298,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.5255,
+      "median": 0.599,
+      "n": 3
+     }
+    }
+   },
+   "mfn/default/t4": {
+    "after": {
+     "load": {
+      "min": 0.1382,
+      "median": 0.1403,
+      "n": 3
+     },
+     "points": {
+      "min": 0.099,
+      "median": 0.103,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.2304,
+      "median": 0.2431,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.5042,
+      "median": 0.5189,
+      "n": 3
+     }
+    }
+   },
+   "mfn/default/t8": {
+    "before": {
+     "load": {
+      "min": 0.1505,
+      "median": 0.152,
+      "n": 3
+     },
+     "points": {
+      "min": 2.2735,
+      "median": 2.3817,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.285,
+      "median": 0.3299,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 2.8485,
+      "median": 3.0379,
+      "n": 3
+     }
+    },
+    "after": {
+     "load": {
+      "min": 0.1367,
+      "median": 0.1639,
+      "n": 3
+     },
+     "points": {
+      "min": 0.1181,
+      "median": 0.1272,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.2452,
+      "median": 0.2584,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.556,
+      "median": 0.582,
+      "n": 3
+     }
+    }
+   },
+   "mfn/native/t1": {
+    "before": {
+     "load": {
+      "min": 0.1304,
+      "median": 0.1476,
+      "n": 3
+     },
+     "points": {
+      "min": 1.6588,
+      "median": 1.7425,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.2496,
+      "median": 0.3034,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 2.1441,
+      "median": 2.1929,
+      "n": 3
+     }
+    },
+    "after": {
+     "load": {
+      "min": 0.144,
+      "median": 0.1574,
+      "n": 3
+     },
+     "points": {
+      "min": 0.2061,
+      "median": 0.2314,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.2314,
+      "median": 0.247,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.6527,
+      "median": 0.6961,
+      "n": 3
+     }
+    }
+   },
+   "mfn/native/t2": {
+    "after": {
+     "load": {
+      "min": 0.1727,
+      "median": 0.1745,
+      "n": 3
+     },
+     "points": {
+      "min": 0.1591,
+      "median": 0.1838,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.244,
+      "median": 0.2712,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.6462,
+      "median": 0.6509,
+      "n": 3
+     }
+    }
+   },
+   "mfn/native/t4": {
+    "after": {
+     "load": {
+      "min": 0.1499,
+      "median": 0.1678,
+      "n": 3
+     },
+     "points": {
+      "min": 0.1335,
+      "median": 0.1357,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.2565,
+      "median": 0.2753,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.5743,
+      "median": 0.6083,
+      "n": 3
+     }
+    }
+   },
+   "mfn/native/t8": {
+    "before": {
+     "load": {
+      "min": 0.1486,
+      "median": 0.1514,
+      "n": 3
+     },
+     "points": {
+      "min": 1.8285,
+      "median": 1.9592,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.2447,
+      "median": 0.2578,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 2.3018,
+      "median": 2.43,
+      "n": 3
+     }
+    },
+    "after": {
+     "load": {
+      "min": 0.1445,
+      "median": 0.1521,
+      "n": 3
+     },
+     "points": {
+      "min": 0.1512,
+      "median": 0.1513,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.2508,
+      "median": 0.2622,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.5865,
+      "median": 0.5908,
+      "n": 3
+     }
+    }
+   },
+   "weise-701/default/t1": {
+    "after": {
+     "load": {
+      "min": 0.0083,
+      "median": 0.0089,
+      "n": 3
+     },
+     "points": {
+      "min": 0.0062,
+      "median": 0.0128,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.0192,
+      "median": 0.0275,
+      "n": 3
+     }
+    },
+    "before_note": "before measured on the H: network share; excluded"
+   },
+   "weise-701/default/t2": {
+    "after": {
+     "load": {
+      "min": 0.0064,
+      "median": 0.0073,
+      "n": 3
+     },
+     "points": {
+      "min": 0.0034,
+      "median": 0.0103,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.0128,
+      "median": 0.0236,
+      "n": 3
+     }
+    }
+   },
+   "weise-701/default/t4": {
+    "after": {
+     "load": {
+      "min": 0.0068,
+      "median": 0.0072,
+      "n": 3
+     },
+     "points": {
+      "min": 0.0044,
+      "median": 0.0054,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.0136,
+      "median": 0.0173,
+      "n": 3
+     }
+    }
+   },
+   "weise-701/default/t8": {
+    "after": {
+     "load": {
+      "min": 0.008,
+      "median": 0.0085,
+      "n": 3
+     },
+     "points": {
+      "min": 0.0039,
+      "median": 0.0122,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.0135,
+      "median": 0.0275,
+      "n": 3
+     }
+    },
+    "before_note": "before measured on the H: network share; excluded"
+   },
+   "weise-701/native/t1": {
+    "after": {
+     "load": {
+      "min": 0.0077,
+      "median": 0.0084,
+      "n": 3
+     },
+     "points": {
+      "min": 0.0031,
+      "median": 0.0104,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.0125,
+      "median": 0.0222,
+      "n": 3
+     }
+    },
+    "before_note": "before measured on the H: network share; excluded"
+   },
+   "weise-701/native/t2": {
+    "after": {
+     "load": {
+      "min": 0.007,
+      "median": 0.008,
+      "n": 3
+     },
+     "points": {
+      "min": 0.0046,
+      "median": 0.0048,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.0128,
+      "median": 0.0146,
+      "n": 3
+     }
+    }
+   },
+   "weise-701/native/t4": {
+    "after": {
+     "load": {
+      "min": 0.0066,
+      "median": 0.0119,
+      "n": 3
+     },
+     "points": {
+      "min": 0.0049,
+      "median": 0.0243,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.0295,
+      "median": 0.0376,
+      "n": 3
+     }
+    }
+   },
+   "weise-701/native/t8": {
+    "after": {
+     "load": {
+      "min": 0.007,
+      "median": 0.007,
+      "n": 3
+     },
+     "points": {
+      "min": 0.0071,
+      "median": 0.0083,
+      "n": 3
+     },
+     "polylines": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "composite": {
+      "min": 0.0,
+      "median": 0.0,
+      "n": 3
+     },
+     "total": {
+      "min": 0.0153,
+      "median": 0.0177,
+      "n": 3
+     }
+    },
+    "before_note": "before measured on the H: network share; excluded"
+   }
+  }
+ },
+ "stage3": {
+  "tool": "crates/ras-preprocess-core/examples/stage3_bench.rs",
+  "fixture_dumps": "working/stage3-face-table-fixture copied to a local work folder",
+  "native_source": "evidence/stage-profile-701.json summary_w1_local stage3_face_tables",
+  "results": [
+   {
+    "fixture": "weise_701",
+    "repeats": 7,
+    "areas": [
+     {
+      "area": "2DArea",
+      "faces": 5599,
+      "profile_points": 11768,
+      "table_rows": 12838,
+      "read_s": 0.00085,
+      "pack_s": 0.00015,
+      "packed_bytes": 294992,
+      "serial_min_s": 0.00258,
+      "serial_median_s": 0.00271,
+      "parallel": [
+       {
+        "threads": 1,
+        "min_s": 0.00469,
+        "median_s": 0.00803,
+        "identical_to_serial": true
+       },
+       {
+        "threads": 2,
+        "min_s": 0.00488,
+        "median_s": 0.00724,
+        "identical_to_serial": true
+       },
+       {
+        "threads": 4,
+        "min_s": 0.00294,
+        "median_s": 0.00535,
+        "identical_to_serial": true
+       },
+       {
+        "threads": 8,
+        "min_s": 0.0026,
+        "median_s": 0.01278,
+        "identical_to_serial": true
+       }
+      ]
+     }
+    ],
+    "native_stage3_w1_s": 0.02
+   },
+   {
+    "fixture": "ether_hollow_701",
+    "repeats": 7,
+    "areas": [
+     {
+      "area": "DebrisFlowArea",
+      "faces": 20797,
+      "profile_points": 383365,
+      "table_rows": 433251,
+      "read_s": 0.0105,
+      "pack_s": 0.00359,
+      "packed_bytes": 7264768,
+      "serial_min_s": 0.44026,
+      "serial_median_s": 0.47162,
+      "parallel": [
+       {
+        "threads": 1,
+        "min_s": 0.3921,
+        "median_s": 0.52235,
+        "identical_to_serial": true
+       },
+       {
+        "threads": 2,
+        "min_s": 0.23976,
+        "median_s": 0.31733,
+        "identical_to_serial": true
+       },
+       {
+        "threads": 4,
+        "min_s": 0.19106,
+        "median_s": 0.21882,
+        "identical_to_serial": true
+       },
+       {
+        "threads": 8,
+        "min_s": 0.12176,
+        "median_s": 0.17105,
+        "identical_to_serial": true
+       }
+      ]
+     }
+    ],
+    "native_stage3_w1_s": 0.95
+   },
+   {
+    "fixture": "bald_eagle_701",
+    "repeats": 7,
+    "areas": [
+     {
+      "area": "BaldEagleCr",
+      "faces": 37594,
+      "profile_points": 666881,
+      "table_rows": 434012,
+      "read_s": 0.01318,
+      "pack_s": 0.00709,
+      "packed_bytes": 7545696,
+      "serial_min_s": 0.48414,
+      "serial_median_s": 0.56275,
+      "parallel": [
+       {
+        "threads": 1,
+        "min_s": 0.50517,
+        "median_s": 0.65425,
+        "identical_to_serial": true
+       },
+       {
+        "threads": 2,
+        "min_s": 0.3263,
+        "median_s": 0.35657,
+        "identical_to_serial": true
+       },
+       {
+        "threads": 4,
+        "min_s": 0.27328,
+        "median_s": 0.35643,
+        "identical_to_serial": true
+       },
+       {
+        "threads": 8,
+        "min_s": 0.12513,
+        "median_s": 0.18277,
+        "identical_to_serial": true
+       }
+      ]
+     }
+    ],
+    "native_stage3_w1_s": 1.01
+   },
+   {
+    "fixture": "cummins_ebfe_701",
+    "repeats": 7,
+    "areas": [
+     {
+      "area": "Cummins2D",
+      "faces": 429628,
+      "profile_points": 6477403,
+      "table_rows": 3420672,
+      "read_s": 0.12997,
+      "pack_s": 0.03391,
+      "packed_bytes": 61604800,
+      "serial_min_s": 3.95969,
+      "serial_median_s": 4.44131,
+      "parallel": [
+       {
+        "threads": 1,
+        "min_s": 3.86846,
+        "median_s": 4.32249,
+        "identical_to_serial": true
+       },
+       {
+        "threads": 2,
+        "min_s": 1.85265,
+        "median_s": 2.77651,
+        "identical_to_serial": true
+       },
+       {
+        "threads": 4,
+        "min_s": 1.30581,
+        "median_s": 1.3533,
+        "identical_to_serial": true
+       },
+       {
+        "threads": 8,
+        "min_s": 0.7985,
+        "median_s": 0.86489,
+        "identical_to_serial": true
+       }
+      ]
+     }
+    ],
+    "native_stage3_w1_s": 6.44
+   }
+  ]
+ }
+}

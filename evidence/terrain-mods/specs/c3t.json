@@ -1,0 +1,5 @@
+{"base": "muncie-t0", "geom": "Muncie.g02", "terrain": "Terrain/Terrain.hdf", "mods": [
+ {"kind": "channel", "name": "Chan3", "polyline_points": [[408075.3, 1802860.0], [408075.3, 1803240.0]],
+  "width": 10.0, "left_slope": 2.0, "right_slope": 2.0, "max_extent": 80.0,
+  "profile_points": [[0.0, 935.0], [600.0, 925.0]], "mode": "take_lower"}
+]}

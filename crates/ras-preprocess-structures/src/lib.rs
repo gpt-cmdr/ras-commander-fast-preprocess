@@ -1,0 +1,293 @@
+//! HEC-RAS 7.0.2 2D-structure connectivity tables.
+//!
+//! Three writers fill a fresh 7.0.2 geometry HDF: Ras.exe writes
+//! the structure attributes, profiles, gates and `Default Weir Connectivity`; RAS Mapper writes
+//! the six `2DBR *` tables; RasGeomPreprocess writes `Property Tables`, `GeomPreprocess/*` and
+//! the placeholder 1D network. This crate regenerates:
+//!
+//! - the six `2DBR *` tables of 2D bridges ([`bridge`]);
+//! - `Default Weir Connectivity` (face points and stations) of SA/2D connections, in Ras.exe's
+//!   x87 extended-precision arithmetic ([`weir`], [`x87`]); the river side of lateral structures
+//!   is refused, so the table is written only for geometries without them;
+//!
+//! and checks the RasGeomPreprocess inventory rules ([`inventory`]). The 2D-bridge family of
+//! curves (`Property Tables/<area>, <bridge>`) is not regenerated: it is the 1D four-section
+//! bridge problem, and the 1D bridge engine does not reproduce a whole native table yet.
+
+pub mod bridge;
+pub mod input;
+pub mod inventory;
+pub mod output;
+pub mod walk;
+pub mod weir;
+pub mod x87;
+
+use std::collections::BTreeMap;
+use std::rc::Rc;
+
+use anyhow::Result;
+use hdf5_reader::Hdf5File;
+use serde_json::{Value, json};
+
+use crate::bridge::{BridgeTables, CellGeometry};
+use crate::input::{Input, STRUCTURES};
+use crate::output::{Dataset, Products};
+
+/// Why the 2D-bridge family of curves is not regenerated.
+pub const HTAB_REFUSAL: &str = "2D-bridge family of curves (Property Tables/<area>, <bridge>) is \
+    not regenerated: it is the 1D four-section bridge problem, and the 1D bridge engine \
+    (feat/1d-bridges-r8, 8841aa0) reproduces no whole native bridge table yet; native \
+    RasGeomPreprocess must compute it";
+
+/// Datasets qualified for write-back: bitwise on every native 7.0.2 fixture that has them (all six
+/// 2DBR tables on BaldEagleCrkMulti2D p05, after the containment test fixed the
+/// Highway 150 Lowe US Cells row pair).
+pub const QUALIFIED_BRIDGE_TABLES: [&str; 6] = output::BRIDGE_TABLES;
+
+pub struct Outcome {
+    pub report: Value,
+    pub bridge_products: Option<Products>,
+    /// The whole `Default Weir Connectivity`, when every structure's rows are reproduced.
+    pub weir_product: Option<Dataset>,
+}
+
+fn by_structure(raw: &[u8], width: usize) -> BTreeMap<i32, Vec<&[u8]>> {
+    let mut out: BTreeMap<i32, Vec<&[u8]>> = BTreeMap::new();
+    for rec in raw.chunks(width) {
+        let id = i32::from_le_bytes(rec[..4].try_into().unwrap());
+        out.entry(id).or_default().push(rec);
+    }
+    out
+}
+
+/// Row-level parity of one structure's rows of one table.
+fn structure_parity(native: &Hdf5File, table: &str, product: &Dataset, id: usize) -> Value {
+    let path = format!("{STRUCTURES}/{table}");
+    let width = product
+        .bytes
+        .len()
+        .checked_div(product.shape[0])
+        .unwrap_or(0);
+    let rows_of = |raw: &[u8]| -> Vec<Vec<u8>> {
+        if width == 0 {
+            return Vec::new();
+        }
+        by_structure(raw, width)
+            .remove(&(id as i32))
+            .unwrap_or_default()
+            .into_iter()
+            .map(<[u8]>::to_vec)
+            .collect()
+    };
+    let ours = rows_of(&product.bytes);
+    let raw = native
+        .dataset(&path)
+        .and_then(|d| d.read_raw_bytes())
+        .unwrap_or_default();
+    let theirs = rows_of(&raw);
+    let differing = ours.iter().zip(&theirs).filter(|(a, b)| a != b).count()
+        + ours.len().abs_diff(theirs.len());
+    json!({"bitwise": differing == 0, "rows": ours.len(), "native_rows": theirs.len(), "differing_rows": differing})
+}
+
+/// One stored `Default Weir Connectivity` row of a structure.
+#[derive(Debug, Clone)]
+struct NativeRow {
+    side: String,
+    facepoint: String,
+    station: Option<f32>,
+}
+
+fn facepoints_match(ours: &[weir::Row], theirs: &[NativeRow]) -> bool {
+    ours.len() == theirs.len()
+        && ours
+            .iter()
+            .zip(theirs)
+            .all(|(a, b)| a.side == b.side && a.facepoint.to_string() == b.facepoint)
+}
+
+fn stations_match(ours: &[weir::Row], theirs: &[NativeRow]) -> bool {
+    facepoints_match(ours, theirs)
+        && ours
+            .iter()
+            .zip(theirs)
+            .all(|(a, b)| a.station.map(f32::to_bits) == b.station.map(f32::to_bits))
+}
+
+/// Per-side row counts and bitwise outcome.
+fn side_parity(ours: &[weir::Row], theirs: &[NativeRow]) -> Value {
+    let mut out = serde_json::Map::new();
+    for side in ["HW", "TW"] {
+        let a = ours
+            .iter()
+            .filter(|r| r.side == side)
+            .cloned()
+            .collect::<Vec<_>>();
+        let b = theirs
+            .iter()
+            .filter(|r| r.side == side)
+            .cloned()
+            .collect::<Vec<_>>();
+        if a.is_empty() && b.is_empty() {
+            continue;
+        }
+        let differing = a
+            .iter()
+            .zip(&b)
+            .filter(|(x, y)| {
+                x.facepoint.to_string() != y.facepoint
+                    || x.station.map(f32::to_bits) != y.station.map(f32::to_bits)
+            })
+            .count()
+            + a.len().abs_diff(b.len());
+        out.insert(
+            side.into(),
+            json!({
+                "rows": a.len(),
+                "native_rows": b.len(),
+                "facepoints_identical": facepoints_match(&a, &b),
+                "stations_reproduced": a.iter().all(|r| r.station.is_some()),
+                "differing_rows": differing,
+            }),
+        );
+    }
+    Value::Object(out)
+}
+
+/// Regenerate and compare. `native` is the completed geometry to compare against (often the
+/// input itself).
+pub fn run(file: &Hdf5File, native: &Hdf5File) -> Result<Option<Outcome>> {
+    let Some(input) = Input::read(file)? else {
+        return Ok(None);
+    };
+    let mut cache: BTreeMap<String, Rc<CellGeometry>> = BTreeMap::new();
+    let mut geometry = |m: &input::Mesh| {
+        cache
+            .entry(m.name.clone())
+            .or_insert_with(|| Rc::new(CellGeometry::of(m)))
+            .clone()
+    };
+    let bridges = bridge::build(&input, &mut geometry);
+    let tables = bridges
+        .iter()
+        .filter_map(|b| b.tables.clone())
+        .collect::<Vec<BridgeTables>>();
+    let refused_bridges = bridges.iter().filter(|b| b.refused.is_some()).count();
+    let bridge_products =
+        (!bridges.is_empty() && refused_bridges == 0).then(|| output::bridge_products(&tables));
+    let all_tables = output::bridge_products(&tables);
+    let mut bridge_rows = Vec::new();
+    for b in &bridges {
+        let mut row = json!({"structure": b.structure, "name": b.name, "refused": b.refused});
+        if b.tables.is_some() {
+            let mut parity = serde_json::Map::new();
+            for (&name, product) in &all_tables {
+                parity.insert(
+                    name.into(),
+                    structure_parity(native, name, product, b.structure),
+                );
+            }
+            row["tables"] = Value::Object(parity);
+        }
+        bridge_rows.push(row);
+    }
+    let bridge_datasets = if bridges.is_empty() {
+        Value::Null
+    } else {
+        output::compare_group(native, STRUCTURES, &all_tables)?
+    };
+
+    let maps = weir::build(&input);
+    let rows = maps.iter().flat_map(|m| m.rows.clone()).collect::<Vec<_>>();
+    let complete = maps
+        .iter()
+        .all(|m| m.refused.is_none() && m.stations_refused.is_none());
+    let weir_product = if complete {
+        output::weir_product(&rows)
+    } else {
+        None
+    };
+    let weir_path = format!("{STRUCTURES}/{}", output::WEIR_CONNECTIVITY);
+    let native_weir = native
+        .dataset(&weir_path)
+        .ok()
+        .map(|_| input::records(native, &weir_path))
+        .transpose()?
+        .unwrap_or_default();
+    let mut weir_rows = Vec::new();
+    for m in &maps {
+        let theirs = native_weir
+            .iter()
+            .filter(|r| {
+                r.get("SID")
+                    .and_then(ras_commander_fast_preprocess_hdf::AttrValue::as_i64)
+                    == Some(m.structure as i64)
+            })
+            .map(|r| NativeRow {
+                side: input::text(r, "HW/TW"),
+                facepoint: input::text(r, "RS/FP"),
+                station: r
+                    .get("Station")
+                    .and_then(ras_commander_fast_preprocess_hdf::AttrValue::as_f32),
+            })
+            .collect::<Vec<_>>();
+        let mut row = json!({
+            "structure": m.structure,
+            "name": m.name,
+            "path": m.path,
+            "refused": m.refused,
+            "stations_refused": m.stations_refused,
+            "notes": m.notes,
+            "native_rows": theirs.len(),
+        });
+        if m.refused.is_none() {
+            row["rows"] = json!(m.rows.len());
+            row["sides"] = side_parity(&m.rows, &theirs);
+            row["facepoints_identical"] = json!(facepoints_match(&m.rows, &theirs));
+            if m.stations_refused.is_none() {
+                row["stations_bitwise"] = json!(stations_match(&m.rows, &theirs));
+            }
+        } else if !m.diagnostic_rows.is_empty() {
+            let sides = m
+                .diagnostic_rows
+                .iter()
+                .map(|r| r.side)
+                .collect::<std::collections::BTreeSet<_>>();
+            let native_2d = theirs
+                .iter()
+                .filter(|t| sides.contains(t.side.as_str()))
+                .cloned()
+                .collect::<Vec<_>>();
+            row["diagnostic_2d_sides"] = side_parity(&m.diagnostic_rows, &native_2d);
+            row["diagnostic_2d_facepoints_identical"] =
+                json!(facepoints_match(&m.diagnostic_rows, &native_2d));
+            if m.stations_refused.is_none() {
+                row["diagnostic_2d_stations_bitwise"] =
+                    json!(stations_match(&m.diagnostic_rows, &native_2d));
+            }
+        }
+        weir_rows.push(row);
+    }
+    let weir_dataset = match &weir_product {
+        Some(p) => output::compare_dataset(native, &weir_path, p)?,
+        None => json!({"status": "not_reproduced", "reason": "some structure's rows are refused"}),
+    };
+    let report = json!({
+        "two_d_bridges": {
+            "structures": bridge_rows,
+            "datasets": bridge_datasets,
+            "qualified_tables": QUALIFIED_BRIDGE_TABLES,
+            "family_of_curves": {"status": "refused", "reason": HTAB_REFUSAL},
+        },
+        "default_weir_connectivity": {
+            "structures": weir_rows,
+            "dataset": weir_dataset,
+        },
+        "inventory": inventory::check(native, &input)?,
+    });
+    Ok(Some(Outcome {
+        report,
+        bridge_products,
+        weir_product,
+    }))
+}

@@ -1,0 +1,26 @@
+[
+ {
+  "run": 1,
+  "project": "a local work folder",
+  "version": "7.0.2",
+  "success": true,
+  "seconds": 92.8,
+  "error": null,
+  "error_count": 0,
+  "return_code": 0,
+  "timed_out": false,
+  "hdf": "a local work folder"
+ },
+ {
+  "run": 2,
+  "project": "a local work folder",
+  "version": "7.0.2",
+  "success": true,
+  "seconds": 117.8,
+  "error": null,
+  "error_count": 0,
+  "return_code": 0,
+  "timed_out": false,
+  "hdf": "a local work folder"
+ }
+]

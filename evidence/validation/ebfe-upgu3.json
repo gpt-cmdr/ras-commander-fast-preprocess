@@ -1,0 +1,10 @@
+{
+  "case": "ebfe-upgu3",
+  "source": "a local work folder Model Organization\\Organized\\UpperGuadalupe_12100201\\RAS Model\\UPGU3",
+  "geometry": "UPGU3.g01",
+  "prep_error": {
+    "case": "ebfe-upgu3",
+    "step": "prep",
+    "error": "GEOMETRY_PREPROCESS_TIMEOUT: 7.0.1 conversion did not finish in 7200 s on the saturated host; stopped. No oracle."
+  }
+}

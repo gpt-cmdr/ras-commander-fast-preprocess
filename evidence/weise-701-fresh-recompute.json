@@ -1,0 +1,175 @@
+{
+  "fixture": "weise-701",
+  "archive": "a local work folder",
+  "archive_sha256": "e13a8e0615879f3e68f82bc14759fc111fb4717a80c6edbe3fc0a92e1e5d3559",
+  "hecras_version": "7.0.1",
+  "api": "ras_commander.RasMap.recompute_property_tables",
+  "runs": [
+    {
+      "run": 1,
+      "dir": "a local work folder",
+      "hdf": "a local work folder",
+      "wall_s": 14.821,
+      "file_sha256": "a3c7e45b481bd62c37b8cf123d4258a7bb64686068e51b4a48741b0c2624b91c",
+      "native_log_tail": [
+        "PROGRESS=0.91",
+        "PROGRESS=0.92",
+        "PROGRESS=0.93",
+        "PROGRESS=0.94",
+        "PROGRESS=0.95",
+        "PROGRESS=0.96",
+        "PROGRESS=0.97",
+        "PROGRESS=0.98",
+        "PROGRESS=0.99",
+        "PROGRESS=1",
+        "LAYER=2D Cell Tables time (4/4): 1.43 sec (2DArea)",
+        "2D Flow Area '2DArea' tables complete 2.68 sec"
+      ]
+    },
+    {
+      "run": 2,
+      "dir": "a local work folder",
+      "hdf": "a local work folder",
+      "wall_s": 10.55,
+      "file_sha256": "829f5780c4fcd8637a61a66242e8d743b994e9e5d0c92262fb5683c700ef5a98",
+      "native_log_tail": [
+        "PROGRESS=0.91",
+        "PROGRESS=0.92",
+        "PROGRESS=0.93",
+        "PROGRESS=0.94",
+        "PROGRESS=0.95",
+        "PROGRESS=0.96",
+        "PROGRESS=0.97",
+        "PROGRESS=0.98",
+        "PROGRESS=0.99",
+        "PROGRESS=1",
+        "LAYER=2D Cell Tables time (4/4): 1.12 sec (2DArea)",
+        "2D Flow Area '2DArea' tables complete 2.49 sec"
+      ]
+    },
+    {
+      "run": 3,
+      "dir": "a local work folder",
+      "hdf": "a local work folder",
+      "wall_s": 18.755,
+      "file_sha256": "5e97613f40fea412295d7d7820174684b5047079d7dca727175f4eba74b792ae",
+      "native_log_tail": [
+        "PROGRESS=0.91",
+        "PROGRESS=0.92",
+        "PROGRESS=0.93",
+        "PROGRESS=0.94",
+        "PROGRESS=0.95",
+        "PROGRESS=0.96",
+        "PROGRESS=0.97",
+        "PROGRESS=0.98",
+        "PROGRESS=0.99",
+        "PROGRESS=1",
+        "LAYER=2D Cell Tables time (4/4): 0.88 sec (2DArea)",
+        "2D Flow Area '2DArea' tables complete 2.62 sec"
+      ]
+    }
+  ],
+  "pairwise_fresh": {
+    "1-2": [],
+    "1-3": [],
+    "2-3": []
+  },
+  "fresh_vs_archive": {
+    "1": [
+      "Faces Area Elevation Values",
+      "Faces Low Elevation Centroid",
+      "Faces Profile Values"
+    ],
+    "2": [
+      "Faces Area Elevation Values",
+      "Faces Low Elevation Centroid",
+      "Faces Profile Values"
+    ],
+    "3": [
+      "Faces Area Elevation Values",
+      "Faces Low Elevation Centroid",
+      "Faces Profile Values"
+    ]
+  },
+  "fresh_runs_identical": true,
+  "profile_localization_archive_vs_run1": {
+    "info_equal": true,
+    "differing_profile_rows": 32,
+    "differing_faces": 32,
+    "station_rows_differ": 0,
+    "elevation_rows_differ": 32,
+    "max_abs_station_diff": 0.0,
+    "max_abs_elevation_diff": 4.887580871582031e-06,
+    "first_face": {
+      "face": 0,
+      "profile_points": 3,
+      "left": [
+        [
+          0.0,
+          0.5
+        ],
+        [
+          0.004999999888241291,
+          0.0
+        ],
+        [
+          0.05000000074505806,
+          0.0
+        ]
+      ],
+      "right": [
+        [
+          0.0,
+          0.5000039935112
+        ],
+        [
+          0.004999999888241291,
+          0.0
+        ],
+        [
+          0.05000000074505806,
+          0.0
+        ]
+      ]
+    },
+    "position_histogram": {
+      "first_point": 26,
+      "last_point": 6,
+      "interior": 0
+    },
+    "differing_face_ids_head": [
+      0,
+      5,
+      37,
+      42,
+      5251,
+      5252,
+      5255,
+      5259,
+      5261,
+      5264,
+      5267,
+      5268,
+      5269,
+      5272,
+      5273,
+      5276,
+      5278,
+      5280,
+      5281,
+      5283,
+      5287,
+      5289,
+      5292,
+      5294,
+      5297,
+      5300,
+      5304,
+      5307,
+      5309,
+      5311,
+      5313,
+      5316
+    ]
+  }
+}

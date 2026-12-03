@@ -1,0 +1,326 @@
+{
+  "stage": "bridge-htab",
+  "status": "unqualified",
+  "generator": "not implemented; native free-flow discharges reused",
+  "structures": {
+    "Beaver Creek, Kentwood (5.4)": {
+      "status": "compared",
+      "native": {
+        "free_flow_points": 51,
+        "curves": 51,
+        "total_points": 874,
+        "friction_slope_method": "Average Conveyance"
+      },
+      "methods": "Methods { selected: 1, energy: false, momentum_cd: Some(1.2), yarnell_k: None, wspro: false, high_energy: true, momentum_friction: true, momentum_weight: false }",
+      "free_flow": {
+        "native_solved_points": 49,
+        "compared": 29,
+        "unequal": 29,
+        "max_absolute": 0.0194549560546875,
+        "first_difference": {
+          "point": 1,
+          "q": 123.73477935791016,
+          "native": 204.5113525390625,
+          "rust": 204.5308074951172,
+          "absolute": 0.0194549560546875
+        },
+        "stopped": "Q 14982.078: bridge section 4: standard step did not converge after 20 trials; stage 215.69998, residual 0.19918823"
+      },
+      "cache_identical": true,
+      "points": [
+        {
+          "q": 123.73477935791016,
+          "method": "StandardStep",
+          "tailwater": 203.73175048828125,
+          "energy": 204.5308074951172,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": "insufficient momentum: critical force exceeds target",
+          "native": 204.5113525390625
+        },
+        {
+          "q": 309.3369445800781,
+          "method": "StandardStep",
+          "tailwater": 204.22866821289062,
+          "energy": 205.2447052001953,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": "insufficient momentum: critical force exceeds target",
+          "native": 205.23580932617188
+        },
+        {
+          "q": 742.40869140625,
+          "method": "StandardStep",
+          "tailwater": 204.93533325195312,
+          "energy": 206.32632446289062,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": "insufficient momentum: critical force exceeds target",
+          "native": 206.3215789794922
+        },
+        {
+          "q": 1237.3477783203125,
+          "method": "StandardStep",
+          "tailwater": 205.54296875,
+          "energy": 207.25123596191406,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": "insufficient momentum: critical force exceeds target",
+          "native": 207.2460174560547
+        },
+        {
+          "q": 1856.021728515625,
+          "method": "StandardStep",
+          "tailwater": 206.208251953125,
+          "energy": 208.21632385253906,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": "insufficient momentum: critical force exceeds target",
+          "native": 208.2142791748047
+        },
+        {
+          "q": 2474.695556640625,
+          "method": "StandardStep",
+          "tailwater": 206.7764892578125,
+          "energy": 209.09889221191406,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": "insufficient momentum: critical force exceeds target",
+          "native": 209.08750915527344
+        },
+        {
+          "q": 3093.369384765625,
+          "method": "StandardStep",
+          "tailwater": 207.30792236328125,
+          "energy": 209.8267364501953,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": "insufficient momentum: critical force exceeds target",
+          "native": 209.809814453125
+        },
+        {
+          "q": 3712.04345703125,
+          "method": "StandardStep",
+          "tailwater": 207.85369873046875,
+          "energy": 210.37619018554688,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": "insufficient momentum: critical force exceeds target",
+          "native": 210.36465454101562
+        },
+        {
+          "q": 4330.716796875,
+          "method": "StandardStep",
+          "tailwater": 208.34024047851562,
+          "energy": 210.84625244140625,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": "insufficient momentum: critical force exceeds target",
+          "native": 210.84051513671875
+        },
+        {
+          "q": 4949.39111328125,
+          "method": "StandardStep",
+          "tailwater": 208.87799072265625,
+          "energy": 211.25216674804688,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": "insufficient momentum: critical force exceeds target",
+          "native": 211.2352752685547
+        },
+        {
+          "q": 5568.06494140625,
+          "method": "StandardStep",
+          "tailwater": 209.22720336914062,
+          "energy": 211.63156127929688,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": "insufficient momentum: critical force exceeds target",
+          "native": 211.6251983642578
+        },
+        {
+          "q": 6186.73876953125,
+          "method": "StandardStep",
+          "tailwater": 209.535400390625,
+          "energy": 211.99057006835938,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": "insufficient momentum: critical force exceeds target",
+          "native": 211.98574829101562
+        },
+        {
+          "q": 6805.41259765625,
+          "method": "StandardStep",
+          "tailwater": 209.78985595703125,
+          "energy": 212.3333282470703,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": "insufficient momentum: critical force exceeds target",
+          "native": 212.32717895507812
+        },
+        {
+          "q": 7424.0869140625,
+          "method": "StandardStep",
+          "tailwater": 210.02731323242188,
+          "energy": 212.66714477539062,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": "insufficient momentum: critical force exceeds target",
+          "native": 212.6591796875
+        },
+        {
+          "q": 8042.759765625,
+          "method": "StandardStep",
+          "tailwater": 210.2578125,
+          "energy": 212.988525390625,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": "insufficient momentum: critical force exceeds target",
+          "native": 212.98028564453125
+        },
+        {
+          "q": 8661.43359375,
+          "method": "StandardStep",
+          "tailwater": 210.47735595703125,
+          "energy": 213.30030822753906,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": "insufficient momentum: critical force exceeds target",
+          "native": 213.2952423095703
+        },
+        {
+          "q": 9280.1083984375,
+          "method": "StandardStep",
+          "tailwater": 210.69845581054688,
+          "energy": 213.6056365966797,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": "insufficient momentum: critical force exceeds target",
+          "native": 213.6049041748047
+        },
+        {
+          "q": 9898.7822265625,
+          "method": "StandardStep",
+          "tailwater": 210.9080810546875,
+          "energy": 213.90411376953125,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": "insufficient momentum: critical force exceeds target",
+          "native": 213.89898681640625
+        },
+        {
+          "q": 10517.455078125,
+          "method": "StandardStep",
+          "tailwater": 211.12014770507812,
+          "energy": 214.1842498779297,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": "insufficient momentum: critical force exceeds target",
+          "native": 214.18052673339844
+        },
+        {
+          "q": 11136.1298828125,
+          "method": "StandardStep",
+          "tailwater": 211.32290649414062,
+          "energy": 214.4599151611328,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": "insufficient momentum: critical force exceeds target",
+          "native": 214.4523162841797
+        },
+        {
+          "q": 11754.8037109375,
+          "method": "StandardStep",
+          "tailwater": 211.5330810546875,
+          "energy": 214.72683715820312,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": "insufficient momentum: critical force exceeds target",
+          "native": 214.71939086914062
+        },
+        {
+          "q": 12373.4775390625,
+          "method": "StandardStep",
+          "tailwater": 211.7371826171875,
+          "energy": 214.98040771484375,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": "insufficient momentum: critical force exceeds target",
+          "native": 214.97463989257812
+        },
+        {
+          "q": 12992.1513671875,
+          "method": "StandardStep",
+          "tailwater": 211.93417358398438,
+          "energy": 215.23448181152344,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": "insufficient momentum: critical force exceeds target",
+          "native": 215.2264404296875
+        },
+        {
+          "q": 13610.8251953125,
+          "method": "StandardStep",
+          "tailwater": 212.12435913085938,
+          "energy": 215.47010803222656,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": "insufficient momentum: critical force exceeds target",
+          "native": 215.46546936035156
+        },
+        {
+          "q": 13700.916015625,
+          "method": "StandardStep",
+          "tailwater": 212.14694213867188,
+          "energy": 215.5050811767578,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": "insufficient momentum: critical force exceeds target",
+          "native": 215.50267028808594
+        },
+        {
+          "q": 13791.0068359375,
+          "method": "StandardStep",
+          "tailwater": 212.17633056640625,
+          "energy": 215.54144287109375,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": "insufficient momentum: critical force exceeds target",
+          "native": 215.53953552246094
+        },
+        {
+          "q": 13881.0966796875,
+          "method": "StandardStep",
+          "tailwater": 212.20175170898438,
+          "energy": 215.5757598876953,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": "insufficient momentum: critical force exceeds target",
+          "native": 215.5733184814453
+        },
+        {
+          "q": 13971.1875,
+          "method": "StandardStep",
+          "tailwater": 212.22738647460938,
+          "energy": 215.61094665527344,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": "insufficient momentum: critical force exceeds target",
+          "native": 215.605712890625
+        },
+        {
+          "q": 14061.2783203125,
+          "method": "StandardStep",
+          "tailwater": 212.25503540039062,
+          "energy": 215.64492797851562,
+          "yarnell": null,
+          "momentum": null,
+          "momentum_error": "insufficient momentum: critical force exceeds target",
+          "native": 215.6424102783203
+        }
+      ],
+      "rust_seconds": 0.0051613,
+      "submerged_curves": "not generated"
+    }
+  }
+}

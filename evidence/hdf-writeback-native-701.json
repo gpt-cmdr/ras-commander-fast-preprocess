@@ -1,0 +1,112 @@
+{
+  "writer": "scripts/hdf_writeback.py",
+  "emitter": "crates/ras-preprocess-stage4/examples/emit_products.rs",
+  "mode": "native-compatible (Stage2Options::native_compatible())",
+  "receipts": {
+    "ether-hollow-native": {
+      "geometry_hdf": "a local work folder",
+      "bundle": "a local work folder",
+      "mode": "native",
+      "areas": {
+        "DebrisFlowArea": {
+          "validation": [
+            "stage2 cell n finite positive",
+            "stage3 face tables",
+            "stage4 cell tables",
+            "cross-stage cell minimum <= adjacent face minima",
+            "stage4 face-point elevations"
+          ],
+          "written_equals_existing": {
+            "Cells Center Manning's n": true,
+            "Faces Area Elevation Info": true,
+            "Faces Area Elevation Values": true,
+            "Faces Minimum Elevation": true,
+            "Faces Low Elevation Centroid": true,
+            "Cells Volume Elevation Info": true,
+            "Cells Volume Elevation Values": true,
+            "Cells Surface Area": true,
+            "Cells Minimum Elevation": true,
+            "FacePoints Elevation": true
+          },
+          "attributes_verified": [
+            "Cell Minimum Area Fraction",
+            "Cell Volume Tolerance",
+            "Composite LC",
+            "Face Area Conveyance Ratio",
+            "Face Area Elevation Tolerance",
+            "Face Profile Tolerance",
+            "Laminar Depth",
+            "Manning's n",
+            "Multiple Face Mann n"
+          ]
+        }
+      },
+      "sha256_before": "19d81c0dca31c9ec67055e444d42d407ed5b7baa177753e33657c46201b7a3c1",
+      "backup": "a local work folder",
+      "datasets_tracked": 92,
+      "datasets_written": 10,
+      "datasets_changed": [],
+      "untouched_datasets_changed": [],
+      "sha256_after": "19d81c0dca31c9ec67055e444d42d407ed5b7baa177753e33657c46201b7a3c1",
+      "file_byte_identical": true,
+      "mtime_restored": true
+    },
+    "bald-eagle-native": {
+      "geometry_hdf": "a local work folder",
+      "bundle": "a local work folder",
+      "mode": "native",
+      "areas": {
+        "BaldEagleCr": {
+          "validation": [
+            "stage2 cell n finite positive",
+            "stage2 family parameters finite, classes >= -1",
+            "stage3 face tables",
+            "stage4 cell tables",
+            "cross-stage cell minimum <= adjacent face minima",
+            "stage4 face-point elevations"
+          ],
+          "written_equals_existing": {
+            "Cells Center Manning's n": true,
+            "Infiltration/Curve Number": true,
+            "Infiltration/Abstraction Ratio": true,
+            "Infiltration/Minimum Infiltration Rate": true,
+            "Infiltration/Cell Center Classifications": true,
+            "Infiltration/Face Center Classifications": true,
+            "Percent Impervious/Percent Impervious": true,
+            "Percent Impervious/Cell Center Classifications": true,
+            "Percent Impervious/Face Center Classifications": true,
+            "Faces Area Elevation Info": true,
+            "Faces Area Elevation Values": true,
+            "Faces Minimum Elevation": true,
+            "Faces Low Elevation Centroid": true,
+            "Cells Volume Elevation Info": true,
+            "Cells Volume Elevation Values": true,
+            "Cells Surface Area": true,
+            "Cells Minimum Elevation": true,
+            "FacePoints Elevation": true
+          },
+          "attributes_verified": [
+            "Cell Minimum Area Fraction",
+            "Cell Volume Tolerance",
+            "Composite LC",
+            "Face Area Conveyance Ratio",
+            "Face Area Elevation Tolerance",
+            "Face Profile Tolerance",
+            "Laminar Depth",
+            "Manning's n",
+            "Multiple Face Mann n"
+          ]
+        }
+      },
+      "sha256_before": "e9bb10b319a5882e4c6bc8c9d43f3b5e89eee548b2eecf03775f0223ed311867",
+      "backup": "a local work folder",
+      "datasets_tracked": 136,
+      "datasets_written": 18,
+      "datasets_changed": [],
+      "untouched_datasets_changed": [],
+      "sha256_after": "e9bb10b319a5882e4c6bc8c9d43f3b5e89eee548b2eecf03775f0223ed311867",
+      "file_byte_identical": true,
+      "mtime_restored": true
+    }
+  }
+}

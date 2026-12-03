@@ -1,0 +1,392 @@
+{
+  "written": "a local work folder",
+  "native": "a local work folder",
+  "groups": {
+    "Geometry/Cross Sections/Property Tables": {
+      "members": 4,
+      "attributes": []
+    },
+    "Geometry/Cross Sections/Flow Distribution": {
+      "members": 9,
+      "attributes": []
+    },
+    "Geometry/GeomPreprocess/XSEC Properties": {
+      "members": 12,
+      "attributes": [
+        "ICS"
+      ]
+    },
+    "Geometry/GeomPreprocess/IBC_CON": {
+      "members": 13,
+      "attributes": [
+        "MSP",
+        "NIBC"
+      ]
+    },
+    "Geometry/GeomPreprocess/NODE2ICS": {
+      "members": 4,
+      "attributes": [
+        "NUM"
+      ]
+    },
+    "Geometry/GeomPreprocess/Node Info": {
+      "members": 1,
+      "attributes": []
+    },
+    "Geometry/GeomPreprocess/Reach Connections": {
+      "members": 12,
+      "attributes": [
+        "NRCH",
+        "NROW"
+      ]
+    },
+    "Geometry/GeomPreprocess/Skyline": {
+      "members": 9,
+      "attributes": [
+        "NROW"
+      ]
+    },
+    "Geometry/GeomPreprocess/Storage Areas": {
+      "members": 1,
+      "attributes": []
+    },
+    "Geometry/Storage Areas": {
+      "members": 7,
+      "attributes": []
+    }
+  },
+  "datasets": {
+    "Geometry/Cross Sections/Property Tables/Cell Info": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 112
+    },
+    "Geometry/Cross Sections/Property Tables/Cell Value": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 3846
+    },
+    "Geometry/Cross Sections/Property Tables/XSEC Info": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 171
+    },
+    "Geometry/Cross Sections/Property Tables/XSEC Value": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 67712
+    },
+    "Geometry/Cross Sections/Flow Distribution/Area": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 54872
+    },
+    "Geometry/Cross Sections/Flow Distribution/Conveyance": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 54872
+    },
+    "Geometry/Cross Sections/Flow Distribution/Flow Normalized Shear Factor": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 54872
+    },
+    "Geometry/Cross Sections/Flow Distribution/Flow Normalized Velocity Factor": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 54872
+    },
+    "Geometry/Cross Sections/Flow Distribution/Info": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 171
+    },
+    "Geometry/Cross Sections/Flow Distribution/Stations": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 1140
+    },
+    "Geometry/Cross Sections/Flow Distribution/Top Width": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 54872
+    },
+    "Geometry/Cross Sections/Flow Distribution/Water Surface": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 8664
+    },
+    "Geometry/Cross Sections/Flow Distribution/Wetted Perimeter": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 54872
+    },
+    "Geometry/GeomPreprocess/XSEC Properties/ELV": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 57
+    },
+    "Geometry/GeomPreprocess/XSEC Properties/Manning Flow Table": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 57
+    },
+    "Geometry/GeomPreprocess/XSEC Properties/Manning Seasonal Table": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 57
+    },
+    "Geometry/GeomPreprocess/XSEC Properties/Priessman Elevation": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 57
+    },
+    "Geometry/GeomPreprocess/XSEC Properties/Priessman Width": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 57
+    },
+    "Geometry/GeomPreprocess/XSEC Properties/SLGCH": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 57
+    },
+    "Geometry/GeomPreprocess/XSEC Properties/SLGV": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 57
+    },
+    "Geometry/GeomPreprocess/XSEC Properties/Top of Pilot Channel": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 57
+    },
+    "Geometry/GeomPreprocess/XSEC Properties/ZINC": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 57
+    },
+    "Geometry/GeomPreprocess/XSEC Properties/ZMN": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 57
+    },
+    "Geometry/GeomPreprocess/XSEC Properties/ZSTRT": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 57
+    },
+    "Geometry/GeomPreprocess/XSEC Properties/Z_OB_Store": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 57
+    },
+    "Geometry/GeomPreprocess/IBC_CON/APART": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 1
+    },
+    "Geometry/GeomPreprocess/IBC_CON/BPART": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 1
+    },
+    "Geometry/GeomPreprocess/IBC_CON/CIBCTYP": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 1
+    },
+    "Geometry/GeomPreprocess/IBC_CON/I1IBC": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 1
+    },
+    "Geometry/GeomPreprocess/IBC_CON/IBCIX": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 1
+    },
+    "Geometry/GeomPreprocess/IBC_CON/IBCTYP": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 1
+    },
+    "Geometry/GeomPreprocess/IBC_CON/N1IBC": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 1
+    },
+    "Geometry/GeomPreprocess/IBC_CON/N2IBC": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 1
+    },
+    "Geometry/GeomPreprocess/IBC_CON/NLSCON": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 1
+    },
+    "Geometry/GeomPreprocess/IBC_CON/snet_hc_pt": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 1
+    },
+    "Geometry/GeomPreprocess/IBC_CON/snet_node_pt": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 1
+    },
+    "Geometry/GeomPreprocess/IBC_CON/snet_node_type": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 1
+    },
+    "Geometry/GeomPreprocess/IBC_CON/snet_type_pt": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 1
+    },
+    "Geometry/GeomPreprocess/NODE2ICS/ICS2NODE": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 59
+    },
+    "Geometry/GeomPreprocess/NODE2ICS/NODE2IBC": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 59
+    },
+    "Geometry/GeomPreprocess/NODE2ICS/NODE2ICS": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 59
+    },
+    "Geometry/GeomPreprocess/NODE2ICS/NODE2NRC": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 59
+    },
+    "Geometry/GeomPreprocess/Node Info/Node Attributes": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 59
+    },
+    "Geometry/GeomPreprocess/Reach Connections/ICSD": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 1
+    },
+    "Geometry/GeomPreprocess/Reach Connections/ICSU": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 1
+    },
+    "Geometry/GeomPreprocess/Reach Connections/IDSTYP": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 1
+    },
+    "Geometry/GeomPreprocess/Reach Connections/IRDCON": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 5
+    },
+    "Geometry/GeomPreprocess/Reach Connections/IRUCON": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 5
+    },
+    "Geometry/GeomPreprocess/Reach Connections/IUSTYP": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 1
+    },
+    "Geometry/GeomPreprocess/Reach Connections/NDCON": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 5
+    },
+    "Geometry/GeomPreprocess/Reach Connections/NNDCON": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 1
+    },
+    "Geometry/GeomPreprocess/Reach Connections/NNUCON": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 1
+    },
+    "Geometry/GeomPreprocess/Reach Connections/NUCON": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 5
+    },
+    "Geometry/GeomPreprocess/Reach Connections/QSIGND": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 5
+    },
+    "Geometry/GeomPreprocess/Reach Connections/QSIGNU": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 5
+    },
+    "Geometry/GeomPreprocess/Skyline/ICIDX": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 5
+    },
+    "Geometry/GeomPreprocess/Skyline/ICSP": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 4
+    },
+    "Geometry/GeomPreprocess/Skyline/ICSPRW": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 115
+    },
+    "Geometry/GeomPreprocess/Skyline/IDIA": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 115
+    },
+    "Geometry/GeomPreprocess/Skyline/IHIGH": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 115
+    },
+    "Geometry/GeomPreprocess/Skyline/ILEFT": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 115
+    },
+    "Geometry/GeomPreprocess/Skyline/IRIGHT": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 115
+    },
+    "Geometry/GeomPreprocess/Skyline/IROWZ": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 57
+    },
+    "Geometry/GeomPreprocess/Skyline/IROWZSA": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 1
+    },
+    "Geometry/GeomPreprocess/Storage Areas/NSAC": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 1
+    },
+    "Geometry/Storage Areas/Polygon Area": {
+      "identical": true,
+      "differs_in": [],
+      "elements": 1
+    }
+  },
+  "differences": [],
+  "identical": true
+}

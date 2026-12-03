@@ -1,0 +1,885 @@
+{
+ "differing_faces": 206,
+ "faces_without_feature": [],
+ "features": [
+  {
+   "layer": "P1",
+   "type": "Levee",
+   "subtype": "Channel",
+   "index": 0,
+   "system": "",
+   "members": 0,
+   "after_first_multi_system": false,
+   "is_first_multi_system": false,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "P1",
+   "type": "Levee",
+   "subtype": "Channel",
+   "index": 1,
+   "system": "X",
+   "members": 2,
+   "after_first_multi_system": false,
+   "is_first_multi_system": true,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "P1",
+   "type": "Levee",
+   "subtype": "Channel",
+   "index": 2,
+   "system": "X",
+   "members": 2,
+   "after_first_multi_system": true,
+   "is_first_multi_system": true,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "P1",
+   "type": "Levee",
+   "subtype": "Channel",
+   "index": 3,
+   "system": "",
+   "members": 0,
+   "after_first_multi_system": true,
+   "is_first_multi_system": false,
+   "differing_faces_near": 22
+  },
+  {
+   "layer": "P1",
+   "type": "Levee",
+   "subtype": "Channel",
+   "index": 4,
+   "system": "L4",
+   "members": 1,
+   "after_first_multi_system": true,
+   "is_first_multi_system": false,
+   "differing_faces_near": 22
+  },
+  {
+   "layer": "P1",
+   "type": "Levee",
+   "subtype": "Channel",
+   "index": 5,
+   "system": "",
+   "members": 0,
+   "after_first_multi_system": true,
+   "is_first_multi_system": false,
+   "differing_faces_near": 22
+  },
+  {
+   "layer": "P2",
+   "type": "Levee",
+   "subtype": "Channel",
+   "index": 0,
+   "system": "Y",
+   "members": 2,
+   "after_first_multi_system": false,
+   "is_first_multi_system": true,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "P2",
+   "type": "Levee",
+   "subtype": "Channel",
+   "index": 1,
+   "system": "Y",
+   "members": 2,
+   "after_first_multi_system": true,
+   "is_first_multi_system": true,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "P2",
+   "type": "Levee",
+   "subtype": "Channel",
+   "index": 2,
+   "system": "L2",
+   "members": 1,
+   "after_first_multi_system": true,
+   "is_first_multi_system": false,
+   "differing_faces_near": 22
+  },
+  {
+   "layer": "P2",
+   "type": "Levee",
+   "subtype": "Channel",
+   "index": 3,
+   "system": "Z",
+   "members": 2,
+   "after_first_multi_system": true,
+   "is_first_multi_system": false,
+   "differing_faces_near": 15
+  },
+  {
+   "layer": "P2",
+   "type": "Levee",
+   "subtype": "Channel",
+   "index": 4,
+   "system": "Z",
+   "members": 2,
+   "after_first_multi_system": true,
+   "is_first_multi_system": false,
+   "differing_faces_near": 18
+  },
+  {
+   "layer": "P2",
+   "type": "Levee",
+   "subtype": "Channel",
+   "index": 5,
+   "system": "",
+   "members": 0,
+   "after_first_multi_system": true,
+   "is_first_multi_system": false,
+   "differing_faces_near": 22
+  },
+  {
+   "layer": "P3",
+   "type": "Levee",
+   "subtype": "Channel",
+   "index": 0,
+   "system": "A",
+   "members": 1,
+   "after_first_multi_system": false,
+   "is_first_multi_system": false,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "P3",
+   "type": "Levee",
+   "subtype": "Channel",
+   "index": 1,
+   "system": "B",
+   "members": 1,
+   "after_first_multi_system": false,
+   "is_first_multi_system": false,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "P3",
+   "type": "Levee",
+   "subtype": "Channel",
+   "index": 2,
+   "system": "C",
+   "members": 1,
+   "after_first_multi_system": false,
+   "is_first_multi_system": false,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "P3",
+   "type": "Levee",
+   "subtype": "Channel",
+   "index": 3,
+   "system": "",
+   "members": 0,
+   "after_first_multi_system": false,
+   "is_first_multi_system": false,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "P4",
+   "type": "Levee",
+   "subtype": "Channel",
+   "index": 0,
+   "system": "",
+   "members": 0,
+   "after_first_multi_system": false,
+   "is_first_multi_system": false,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "P4",
+   "type": "Levee",
+   "subtype": "Channel",
+   "index": 1,
+   "system": "",
+   "members": 0,
+   "after_first_multi_system": false,
+   "is_first_multi_system": false,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "P4",
+   "type": "Levee",
+   "subtype": "Channel",
+   "index": 2,
+   "system": "W",
+   "members": 2,
+   "after_first_multi_system": false,
+   "is_first_multi_system": true,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "P4",
+   "type": "Levee",
+   "subtype": "Channel",
+   "index": 3,
+   "system": "W",
+   "members": 2,
+   "after_first_multi_system": true,
+   "is_first_multi_system": true,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "P4",
+   "type": "Levee",
+   "subtype": "Channel",
+   "index": 4,
+   "system": "V",
+   "members": 2,
+   "after_first_multi_system": true,
+   "is_first_multi_system": false,
+   "differing_faces_near": 15
+  },
+  {
+   "layer": "P4",
+   "type": "Levee",
+   "subtype": "Channel",
+   "index": 5,
+   "system": "V",
+   "members": 2,
+   "after_first_multi_system": true,
+   "is_first_multi_system": false,
+   "differing_faces_near": 18
+  },
+  {
+   "layer": "P4",
+   "type": "Levee",
+   "subtype": "Channel",
+   "index": 6,
+   "system": "",
+   "members": 0,
+   "after_first_multi_system": true,
+   "is_first_multi_system": false,
+   "differing_faces_near": 22
+  },
+  {
+   "layer": "P4",
+   "type": "Levee",
+   "subtype": "Channel",
+   "index": 7,
+   "system": "",
+   "members": 0,
+   "after_first_multi_system": true,
+   "is_first_multi_system": false,
+   "differing_faces_near": 22
+  }
+ ],
+ "per_face": {
+  "2213": [
+   "P1[5] sys=''"
+  ],
+  "2214": [
+   "P1[5] sys=''"
+  ],
+  "2215": [
+   "P1[5] sys=''"
+  ],
+  "2216": [
+   "P1[5] sys=''"
+  ],
+  "2217": [
+   "P1[5] sys=''"
+  ],
+  "2224": [
+   "P2[5] sys=''"
+  ],
+  "2225": [
+   "P2[5] sys=''"
+  ],
+  "2226": [
+   "P2[5] sys=''"
+  ],
+  "2227": [
+   "P2[5] sys=''"
+  ],
+  "2229": [
+   "P2[5] sys=''"
+  ],
+  "2320": [
+   "P1[5] sys=''"
+  ],
+  "2321": [
+   "P1[5] sys=''"
+  ],
+  "2322": [
+   "P1[5] sys=''"
+  ],
+  "2335": [
+   "P1[5] sys=''"
+  ],
+  "2336": [
+   "P1[5] sys=''"
+  ],
+  "2337": [
+   "P2[5] sys=''"
+  ],
+  "2338": [
+   "P2[5] sys=''"
+  ],
+  "2339": [
+   "P1[5] sys=''"
+  ],
+  "2341": [
+   "P1[5] sys=''"
+  ],
+  "2343": [
+   "P1[5] sys=''"
+  ],
+  "2347": [
+   "P2[5] sys=''"
+  ],
+  "2348": [
+   "P2[5] sys=''"
+  ],
+  "2349": [
+   "P2[5] sys=''"
+  ],
+  "2350": [
+   "P2[5] sys=''"
+  ],
+  "2352": [
+   "P2[5] sys=''"
+  ],
+  "2356": [
+   "P2[5] sys=''"
+  ],
+  "2440": [
+   "P2[5] sys=''"
+  ],
+  "2441": [
+   "P2[5] sys=''"
+  ],
+  "2442": [
+   "P2[5] sys=''"
+  ],
+  "2443": [
+   "P1[5] sys=''"
+  ],
+  "2448": [
+   "P2[5] sys=''"
+  ],
+  "2453": [
+   "P1[5] sys=''"
+  ],
+  "2454": [
+   "P1[5] sys=''"
+  ],
+  "2455": [
+   "P1[5] sys=''"
+  ],
+  "2456": [
+   "P1[5] sys=''"
+  ],
+  "2457": [
+   "P1[5] sys=''"
+  ],
+  "2458": [
+   "P1[5] sys=''"
+  ],
+  "2465": [
+   "P2[5] sys=''"
+  ],
+  "2466": [
+   "P2[5] sys=''"
+  ],
+  "2468": [
+   "P2[5] sys=''"
+  ],
+  "2573": [
+   "P2[5] sys=''"
+  ],
+  "2580": [
+   "P1[5] sys=''"
+  ],
+  "2582": [
+   "P1[5] sys=''"
+  ],
+  "2591": [
+   "P2[5] sys=''"
+  ],
+  "3329": [
+   "P2[4] sys='Z'"
+  ],
+  "3330": [
+   "P2[4] sys='Z'"
+  ],
+  "3331": [
+   "P2[4] sys='Z'"
+  ],
+  "3431": [
+   "P1[4] sys='L4'"
+  ],
+  "3432": [
+   "P1[4] sys='L4'"
+  ],
+  "3436": [
+   "P1[4] sys='L4'"
+  ],
+  "3437": [
+   "P1[4] sys='L4'"
+  ],
+  "3448": [
+   "P2[4] sys='Z'"
+  ],
+  "3449": [
+   "P2[4] sys='Z'"
+  ],
+  "3450": [
+   "P2[4] sys='Z'"
+  ],
+  "3451": [
+   "P2[4] sys='Z'"
+  ],
+  "3452": [
+   "P2[4] sys='Z'"
+  ],
+  "3491": [
+   "P4[7] sys=''"
+  ],
+  "3492": [
+   "P4[7] sys=''"
+  ],
+  "3493": [
+   "P4[7] sys=''"
+  ],
+  "3494": [
+   "P4[7] sys=''"
+  ],
+  "3495": [
+   "P4[7] sys=''"
+  ],
+  "3551": [
+   "P1[4] sys='L4'"
+  ],
+  "3562": [
+   "P1[4] sys='L4'"
+  ],
+  "3563": [
+   "P1[4] sys='L4'"
+  ],
+  "3564": [
+   "P1[4] sys='L4'"
+  ],
+  "3565": [
+   "P1[4] sys='L4'"
+  ],
+  "3566": [
+   "P1[4] sys='L4'"
+  ],
+  "3570": [
+   "P1[4] sys='L4'"
+  ],
+  "3571": [
+   "P2[4] sys='Z'"
+  ],
+  "3572": [
+   "P1[4] sys='L4'"
+  ],
+  "3574": [
+   "P1[4] sys='L4'"
+  ],
+  "3584": [
+   "P2[3] sys='Z'",
+   "P2[4] sys='Z'"
+  ],
+  "3585": [
+   "P2[3] sys='Z'",
+   "P2[4] sys='Z'"
+  ],
+  "3586": [
+   "P2[4] sys='Z'"
+  ],
+  "3587": [
+   "P2[4] sys='Z'"
+  ],
+  "3622": [
+   "P4[7] sys=''"
+  ],
+  "3623": [
+   "P4[7] sys=''"
+  ],
+  "3624": [
+   "P4[7] sys=''"
+  ],
+  "3625": [
+   "P4[7] sys=''"
+  ],
+  "3626": [
+   "P4[7] sys=''"
+  ],
+  "3627": [
+   "P4[7] sys=''"
+  ],
+  "3629": [
+   "P4[7] sys=''"
+  ],
+  "3631": [
+   "P4[7] sys=''"
+  ],
+  "3700": [
+   "P1[4] sys='L4'"
+  ],
+  "3701": [
+   "P1[4] sys='L4'"
+  ],
+  "3703": [
+   "P1[4] sys='L4'"
+  ],
+  "3707": [
+   "P1[4] sys='L4'"
+  ],
+  "3709": [
+   "P2[3] sys='Z'",
+   "P2[4] sys='Z'"
+  ],
+  "3710": [
+   "P2[3] sys='Z'",
+   "P2[4] sys='Z'"
+  ],
+  "3711": [
+   "P1[4] sys='L4'"
+  ],
+  "3712": [
+   "P1[4] sys='L4'"
+  ],
+  "3713": [
+   "P2[3] sys='Z'",
+   "P2[4] sys='Z'"
+  ],
+  "3714": [
+   "P1[4] sys='L4'"
+  ],
+  "3725": [
+   "P2[3] sys='Z'"
+  ],
+  "3726": [
+   "P2[3] sys='Z'"
+  ],
+  "3727": [
+   "P2[3] sys='Z'"
+  ],
+  "3728": [
+   "P2[3] sys='Z'",
+   "P2[4] sys='Z'"
+  ],
+  "3760": [
+   "P4[7] sys=''"
+  ],
+  "3761": [
+   "P4[7] sys=''"
+  ],
+  "3762": [
+   "P4[7] sys=''"
+  ],
+  "3763": [
+   "P4[7] sys=''"
+  ],
+  "3764": [
+   "P4[7] sys=''"
+  ],
+  "3765": [
+   "P4[7] sys=''"
+  ],
+  "3768": [
+   "P4[7] sys=''"
+  ],
+  "3825": [
+   "P1[4] sys='L4'"
+  ],
+  "3834": [
+   "P2[3] sys='Z'",
+   "P2[4] sys='Z'"
+  ],
+  "3836": [
+   "P1[4] sys='L4'"
+  ],
+  "3847": [
+   "P2[3] sys='Z'"
+  ],
+  "3848": [
+   "P2[3] sys='Z'"
+  ],
+  "3849": [
+   "P2[3] sys='Z'"
+  ],
+  "3850": [
+   "P2[3] sys='Z'"
+  ],
+  "3885": [
+   "P4[7] sys=''"
+  ],
+  "3887": [
+   "P4[7] sys=''"
+  ],
+  "4006": [
+   "P2[3] sys='Z'"
+  ],
+  "4958": [
+   "P1[3] sys=''"
+  ],
+  "4959": [
+   "P1[3] sys=''"
+  ],
+  "4960": [
+   "P1[3] sys=''"
+  ],
+  "4961": [
+   "P1[3] sys=''"
+  ],
+  "4962": [
+   "P1[3] sys=''"
+  ],
+  "4980": [
+   "P2[2] sys='L2'"
+  ],
+  "4981": [
+   "P2[2] sys='L2'"
+  ],
+  "4982": [
+   "P2[2] sys='L2'"
+  ],
+  "4983": [
+   "P2[2] sys='L2'"
+  ],
+  "4984": [
+   "P2[2] sys='L2'"
+  ],
+  "5017": [
+   "P4[6] sys=''"
+  ],
+  "5018": [
+   "P4[6] sys=''"
+  ],
+  "5019": [
+   "P4[6] sys=''"
+  ],
+  "5020": [
+   "P4[6] sys=''"
+  ],
+  "5021": [
+   "P4[6] sys=''"
+  ],
+  "5135": [
+   "P1[3] sys=''"
+  ],
+  "5136": [
+   "P1[3] sys=''"
+  ],
+  "5138": [
+   "P1[3] sys=''"
+  ],
+  "5139": [
+   "P1[3] sys=''"
+  ],
+  "5141": [
+   "P1[3] sys=''"
+  ],
+  "5142": [
+   "P1[3] sys=''"
+  ],
+  "5144": [
+   "P1[3] sys=''"
+  ],
+  "5146": [
+   "P1[3] sys=''"
+  ],
+  "5160": [
+   "P2[2] sys='L2'"
+  ],
+  "5161": [
+   "P2[2] sys='L2'"
+  ],
+  "5162": [
+   "P2[2] sys='L2'"
+  ],
+  "5163": [
+   "P2[2] sys='L2'"
+  ],
+  "5164": [
+   "P2[2] sys='L2'"
+  ],
+  "5166": [
+   "P2[2] sys='L2'"
+  ],
+  "5168": [
+   "P2[2] sys='L2'"
+  ],
+  "5196": [
+   "P4[6] sys=''"
+  ],
+  "5197": [
+   "P4[6] sys=''"
+  ],
+  "5198": [
+   "P4[6] sys=''"
+  ],
+  "5199": [
+   "P4[6] sys=''"
+  ],
+  "5200": [
+   "P4[6] sys=''"
+  ],
+  "5201": [
+   "P4[6] sys=''"
+  ],
+  "5203": [
+   "P4[6] sys=''"
+  ],
+  "5205": [
+   "P4[6] sys=''"
+  ],
+  "5323": [
+   "P1[3] sys=''"
+  ],
+  "5325": [
+   "P1[3] sys=''"
+  ],
+  "5326": [
+   "P1[3] sys=''"
+  ],
+  "5327": [
+   "P1[3] sys=''"
+  ],
+  "5330": [
+   "P1[3] sys=''"
+  ],
+  "5331": [
+   "P1[3] sys=''"
+  ],
+  "5334": [
+   "P1[3] sys=''"
+  ],
+  "5335": [
+   "P2[2] sys='L2'"
+  ],
+  "5348": [
+   "P2[2] sys='L2'"
+  ],
+  "5349": [
+   "P2[2] sys='L2'"
+  ],
+  "5350": [
+   "P2[2] sys='L2'"
+  ],
+  "5351": [
+   "P2[2] sys='L2'"
+  ],
+  "5352": [
+   "P2[2] sys='L2'"
+  ],
+  "5353": [
+   "P2[2] sys='L2'"
+  ],
+  "5355": [
+   "P2[2] sys='L2'"
+  ],
+  "5394": [
+   "P4[6] sys=''"
+  ],
+  "5395": [
+   "P4[6] sys=''"
+  ],
+  "5396": [
+   "P4[6] sys=''"
+  ],
+  "5397": [
+   "P4[6] sys=''"
+  ],
+  "5398": [
+   "P4[6] sys=''"
+  ],
+  "5399": [
+   "P4[6] sys=''"
+  ],
+  "5401": [
+   "P4[6] sys=''"
+  ],
+  "5511": [
+   "P1[3] sys=''"
+  ],
+  "5512": [
+   "P1[3] sys=''"
+  ],
+  "5534": [
+   "P2[2] sys='L2'"
+  ],
+  "5536": [
+   "P2[2] sys='L2'"
+  ],
+  "5581": [
+   "P4[6] sys=''"
+  ],
+  "5583": [
+   "P4[6] sys=''"
+  ],
+  "6968": [
+   "P4[5] sys='V'"
+  ],
+  "6969": [
+   "P4[5] sys='V'"
+  ],
+  "6970": [
+   "P4[5] sys='V'"
+  ],
+  "7172": [
+   "P4[5] sys='V'"
+  ],
+  "7173": [
+   "P4[5] sys='V'"
+  ],
+  "7174": [
+   "P4[5] sys='V'"
+  ],
+  "7175": [
+   "P4[5] sys='V'"
+  ],
+  "7176": [
+   "P4[5] sys='V'"
+  ],
+  "7177": [
+   "P4[5] sys='V'"
+  ],
+  "7366": [
+   "P4[4] sys='V'",
+   "P4[5] sys='V'"
+  ],
+  "7367": [
+   "P4[4] sys='V'",
+   "P4[5] sys='V'"
+  ],
+  "7368": [
+   "P4[4] sys='V'",
+   "P4[5] sys='V'"
+  ],
+  "7369": [
+   "P4[4] sys='V'",
+   "P4[5] sys='V'"
+  ],
+  "7370": [
+   "P4[4] sys='V'",
+   "P4[5] sys='V'"
+  ],
+  "7371": [
+   "P4[5] sys='V'"
+  ],
+  "7373": [
+   "P4[5] sys='V'"
+  ],
+  "7620": [
+   "P4[4] sys='V'"
+  ],
+  "7621": [
+   "P4[4] sys='V'"
+  ],
+  "7622": [
+   "P4[4] sys='V'"
+  ],
+  "7623": [
+   "P4[4] sys='V'",
+   "P4[5] sys='V'"
+  ]
+ }
+}

@@ -1,0 +1,32 @@
+[package]
+name = "ras-commander-fast-preprocess-stage4"
+description = "Native HEC-RAS 7.0.1 Stage 4 (2D cell elevation-volume tables), Stage 1 face profiles and terrain modifications; Rayon-parallel and deterministic"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+ras-commander-fast-preprocess-core = { path = "../ras-preprocess-core", version = "0.1.0", features = ["rayon"] }
+ras-commander-fast-preprocess-hdf.workspace = true
+ras-commander-fast-preprocess-terrain.workspace = true
+terrio.workspace = true
+hdf5-reader.workspace = true
+rayon.workspace = true
+thiserror.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+flate2 = "1"
+# Stage 1 (workstream D): direct TIFF tile decode, as ras-preprocess-terrain does for classifications.
+tiff = "0.11"
+# Optional memory-mapped TIFF reads in the fast tile decoder (workstream H; already in the lockfile).
+memmap2 = "0.9"
+
+[dev-dependencies]
+rayon.workspace = true

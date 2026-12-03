@@ -1,0 +1,905 @@
+# Validation record
+
+This record lists every case against which the Rust 2D geometry preprocessing engine (`ras-preprocess`) has been compared with native HEC-RAS output, what each comparison covered, the result, and how to repeat it. It is compiled from the defect register [native-defects.md](native-defects.md), the [specification](specification.md), the [oracle catalog](../oracles/README.md), the committed evidence under [evidence/](../evidence/) and `scripts/*/evidence/`, and the Rust integration tests in `crates/*/tests/`. The ras-commander harness runs in were reported by the maintainer; their records are not in this repository.
+
+RAS Commander and this engine are independent open source work. They are not affiliated with, endorsed by, or supported by the U.S. Army Corps of Engineers Hydrologic Engineering Center (HEC). "Native" below means output written by an installed HEC-RAS release, run through RAS Commander APIs. A bitwise match certifies that the engine writes the same geometry property tables as that HEC-RAS release for that input. It is not a hydraulic validation of the model, and it carries no claim about calibration or engineering acceptability.
+
+**State of the engine at the time of writing:** branch `feat/rust-preprocessor-stages-1-4` at `511fcb9` (workstream X, 2026-11-29), updated for the D-4 one-mask rule, `ga-full` and the X case count of the same day, for the geometry scope check, for the local-disk D-5 default (2026-11-30), and for workstream R2 (2026-12-01, branch `feat/2d-residuals`; status): ELC face 49594 closed, the D-4 rule at every worker count, roughness-region membership, and the D-2 correction. Numbers are copied from the records named in each row. Where records disagree, or a record is missing says so.
+
+## Contents
+
+1. [Summary](#1-summary)
+2. [Method](#2-method)
+3. [Real and example models](#3-real-and-example-models)
+4. [Controlled cases by workstream](#4-controlled-cases-by-workstream)
+5. [HEC-RAS 7.0.2 qualification](#5-hec-ras-702-qualification)
+6. [Native HEC-RAS defects and how the engine treats them](#6-native-hec-ras-defects-and-how-the-engine-treats-them)
+7. [Known residual differences and open items](#7-known-residual-differences-and-open-items)
+8. [Coverage gaps](#8-coverage-gaps)
+9. [ras-commander harness runs](#9-ras-commander-harness-runs)
+10. [Conflicts and missing records](#10-conflicts-and-missing-records)
+11. [Reproduction reference](#11-reproduction-reference)
+12. [1D cross-section HTAB research](#12-1d-cross-section-htab-research)
+13. [1D storage areas, structures and solver connectivity (workstream S2)](#13-1d-storage-areas-structures-and-solver-connectivity-workstream-s2)
+14. [S1. 2D-structure connectivity tables](#s1-2d-structure-connectivity-tables)
+
+## 1. Summary
+
+The record documents **121 cases**: 25 real or example-project geometries, 83 controlled cases, 3 solver runs and 10 ras-commander harness runs. The 7.0.2 qualification reruns a subset of these cases rather than adding new ones.
+
+"Bitwise" is defined in "All stages" means Stage 1 face profiles and face-point elevations, Stage 2 Manning's n and classification families, Stage 3 face property tables, and Stage 4 cell elevation-volume tables, minima and surface areas.
+
+### 1.1 Real and example models
+
+| ID | Case | Source | Native | Cells / faces | Result at current engine | Residual | § |
+|---|---|---|---|---:|---|---|---|
+| RM-01 | Scott AFB (`usgs-safb`) | USGS ScienceBase Silver Creek model, 6.4.1 | 7.0.1 Mapper; 7.0.2 Mapper | 27,957 / 65,501 | bitwise, all stages, both versions | none | [3.1](#31-scott-afb-usgs-safb) |
+| RM-02 | Upper Guadalupe 3 (`ebfe-upgu3`) | eBFE model, 6.3.1 | 7.0.1 Mapper on delivered mesh; 7.0.2 Mapper | 295,111 / 637,473 | bitwise, all 14 datasets | none (native N-2 ties vary between native runs) | [3.2](#32-upper-guadalupe-3-ebfe-upgu3) |
+| RM-03 | LWI East Louisiana Coastal (`lwi-elc-g03`) | LWI Region 6, 6.5 | 7.0.1 Mapper (EnDMC); 7.0.2 Mapper | 53,777 / 121,896 | bitwise, every dataset (since R2) | none | [3.3](#33-lwi-east-louisiana-coastal-lwi-elc-g03) |
+| RM-04 | LWI Vermilion (EnDMC g09; `lwi-ve-g01`) | LWI Region 5, 6.4.1 | 7.0.1 Mapper (EnDMC) | 310,178 / 752,823 | bitwise except 6 face tables, 5 centroids, 1 cell's infiltration | L-1 long faces (decided); cell 68803 (T-1, question R2-2) | [3.4](#34-lwi-vermilion) |
+| RM-05 | Cummins 10 m (`cummins-ebfe-701`, `ebfe-cummins10m`) | greenfield eBFE build, HUC8 12090301, SI | 7.0.1 Mapper (pythonnet and post-PR #895); 7.0.2 Mapper | 194,186 / 429,628 | bitwise, all stages (US conveyance constant) | none | [3.5](#35-cummins-10-m) |
+| RM-06 | Cummins 1 m | greenfield eBFE build, 200 ft mesh, 1 m terrain | 7.0.1 Mapper | 1,519,331 / 3,103,758 | bitwise, all stages | none | [3.6](#36-cummins-1-m) |
+| RM-07 | Tickfaw | eBFE HUC8 08070203, 5.0.3 | 7.0.1 conversion + Mapper | 512,675 / 1,098,094 | bitwise, all stages | none | [3.7](#37-tickfaw) |
+| RM-08 | Lake Maurepas (`ebfe-maurepas`) | eBFE, 5.03 text geometry, meshed by 7.0.1 | 7.0.1 conversion + Mapper | 597,635 / 1,230,433 | bitwise, all stages | none | [3.8](#38-other-ebfe-models) |
+| RM-09 | Amite WA2 (`ebfe-amite-wa2`) | eBFE HUC8 08070202, 5.0.3 | 7.0.1 plan compute only | 140,893 / 295,178 | bitwise, all stages | none | [3.8](#38-other-ebfe-models) |
+| RM-10 | Bald Eagle g09 (`bald-eagle-701`, `be-g09`) | HEC-RAS example project BaldEagleCrkMulti2D, 6.2 | 7.0.1 plan compute and Mapper; 7.0.2 Mapper and plan compute | 19,597 / 37,594 | bitwise, all stages, both versions | none | [3.9](#39-bald-eagle-dam-break-geometries) |
+| RM-11 to RM-19 | Bald Eagle g01, g02, g03, g06, g08, g10, g11, g12, g13 | same example project | 7.0.1 conversion + Mapper | 4,026–89,879 cells | bitwise, all stages (g03 since workstream S) | none | [3.9](#39-bald-eagle-dam-break-geometries) |
+| RM-20 | Muncie g02 | HEC-RAS example project Muncie, 6.3b | 7.0.1; 7.0.2 Mapper and plan compute | 5,765 / 11,164 | bitwise, all stages, both versions | none | [3.10](#310-muncie) |
+| RM-21 | Muncie g04 | same, user Manning's n regions | 7.0.1; 7.0.2 plan-compute preprocess (R2) | 5,765 / 11,164 | bitwise; region group 7/8 | `Internal Cells` order (R2-1) | [3.10](#310-muncie) |
+| RM-22 | Weise (`weise-701`, `weise-g08`) | HEC-RAS example project Weise_2D, SI | 7.0.1 plan compute and Mapper (6.6 archive not comparable) | 3,073 / 5,599 | bitwise, all stages, against either producer with its sort | none | [3.11](#311-weise) |
+| RM-23 | Ether Hollow (`ether-hollow-701`) | retained 7.0.1 debris-flow fixture | 7.0.1 archive and Mapper replay | 10,647 / 20,797 | bitwise, all stages; solver run bitwise | none | [3.12](#312-ether-hollow) |
+| RM-24 | Chippewa_2D g01 | HEC-RAS example project, 6.4; Composite LC, Multiple Face Mann n, sediment | 7.0.1 (11 native runs for layer lookup) | 433 / 814 | bitwise as shipped | none | [3.13](#313-chippewa_2d) |
+| RM-25 | Davis g02 | HEC-RAS example project DavisStormSystem, 6.7b5 | 7.0.1 | 2,977 / 5,590 (2 areas) | bitwise | none | [3.14](#314-davis) |
+
+### 1.2 Controlled cases
+
+| ID | Workstream | Cases | Base | Native | Result at last record | § |
+|---|---|---:|---|---|---|---|
+| CB | B | 7 Stage 2 fixtures (`base`, `clc`, `mfn`, `both`, `dc`, `ga-full`, `ga-full-clc`) | Bald Eagle g09 | 7.0.1 Mapper, plus 7.0.2 for `both` | Default follows local `both` oracles. Archived H: `both` is the opt-in reference | [4.1](#41-workstream-b-stage-2-fixtures) |
+| CJ | J | 2 variants (`be-g01-clcmfn`, `be-g09-clcmfn`) | Bald Eagle g01, g09 | 7.0.1 | bitwise (g01 since the one-mask D-4 rule, 2026-11-29; native reruns at 1, 2, 4, 8 workers identical) | [4.2](#42-workstream-j-composite-lc-and-multiple-face-mann-n-variants) |
+| CK | K | 27 | Muncie g02, Bald Eagle g09 | 7.0.1 Mapper | bitwise (20 in the K/L regression set; 7 only at the K binary) | [4.3](#43-workstream-k-terrain-modifications) |
+| CL | L | 7 controlled + 16 transplants | Muncie g02 | 7.0.1 Mapper (7.0.2 for the systems cases) | bitwise | [4.4](#44-workstream-l-modifications-crossing-faces) |
+| CO | O | 8 | Muncie g02, Bald Eagle g09 | 7.0.1 Mapper, 2 runs each; 7.0.2 | bitwise (since R) | [4.5](#45-workstream-o-spatial-index-order) |
+| CP | P, R, S | 8 control-point cases | Muncie (thinning 0) | 7.0.1 Mapper | bitwise, except native nondeterminism in `q_1100_after` | [4.6](#46-workstreams-p-r-s-levee-control-points) |
+| CT | T | 2 (two-area region; 120 ft land cover) | Bald Eagle g11, g09 | 7.0.1 Mapper and plan compute | g11 bitwise; lc120 60 Composite LC cells differ (T-3) | [4.7](#47-workstream-t-region-scope-and-coarse-land-cover) |
+| CW | W | 3 (`w_rot`, `w_edge`, `w_multi`) | Muncie g02 | 7.0.2 Mapper, 2 runs each | bitwise | [4.8](#48-workstream-w-rotated-ellipses) |
+| D1 | D1 | 5 geometry and plan pairs, 4 constructed geometries (6 runs), 12 S2 geometries | Bridge Hydraulics, Bald Eagle Creek, Junction Hydraulics, Beaver Creek obstruction, West Fork Calcasieu; round-3, round-4, round-5 (two runs) and round-6 (two runs) constructed Junction Hydraulics g03; inline, lidded, pilot and end-walled S2 fixtures | 7.0.2, 2 runs each (constructed: 1 run each) | Since the round-6 rules, every computed element of every fixture is bitwise and nothing is pinned: closed lids (Orleans, 284 sections) and pilot channels (Canal, 66) are computed; Canal writes every table; partial lids, soffits touching the ground and Manning's n Calibration's 6 obstruction layouts stay refused; write-back and HEC-RAS checks as before | [4.11](#411-d1-cross-section-hydraulic-property-tables) |
+| B1 | B1 | 7 Bridge Hydraulics variants, Bald Eagle Creek (10 bridges), 3 Bald Eagle steady runs; D1 Junction and West Fork reused | Bridge Hydraulics, Bald Eagle Creek | 7.0.2, 2 runs each on I: | no structure table bitwise; free-flow headwater bitwise at 0 to 23 points per structure (all 23 Yarnell points); free-flow discharge grid bitwise on 59 native tables; pressure, weir and WSPRO not implemented | [12.1](#121-b1-bridge-family-of-curves) |
+| SV | A, F | 3 solver runs | Ether Hollow p01, Bald Eagle p03 | 7.0.1 plan compute | results bitwise with native tables | [4.10](#410-solver-handoff-workstreams-a-and-f) |
+| CR | R2 | 3 (`be-g02-clc`, Muncie g04 7.0.2 regions, `be701-ga-starter` input) plus 20 D-4 worker runs on `clc`, g01, g02 | Bald Eagle g02, g09, g01; Muncie g04 | 7.0.2 Mapper and plan-compute preprocess | D-4 rule bitwise with all 20 runs; regions 7/8 bitwise; D-2 correction behaviour | [4.12](#412-workstream-r2-d-4-workers-regions-d-2) |
+| H | ras-commander harness | 5 runs | Muncie g02 | 7.0.1, 7.0.2 | equivalent verdict in all 5 | [9](#9-ras-commander-harness-runs) |
+
+### 1.3 Geometry scope
+
+Since 2026-11-29 the engine refuses geometry with unqualified components (exit code 3; [README, Geometry scope](../README.md#geometry-scope)). The scope guard qualifies 2D/2D connections (their own `2DBR *` and `Default Weir Connectivity` tables are kept as stored and checked by `structures`, [S1](#s1-2d-structure-connectivity-tables)); since 2026-11-30 pipe networks, conduits and nodes in HEC-RAS 7.0.2 ([P1](#p1-pipe-networks)); river reaches, cross sections and junctions in 1D-only HEC-RAS 7.0.2 geometry ([D1](#411-d1-cross-section-hydraulic-property-tables)); since 2026-12-01 storage areas, lateral structures and SA/SA connections in the same 1D-only scope ([S2](#13-1d-storage-areas-structures-and-solver-connectivity-workstream-s2)) and pump stations inside a 7.0.2 pipe geometry. A pipe component under any other File Version is refused with reason `pipe-network-file-version`, even under the validation override. Inline structures, bridges, culverts, multiple openings, SA/2D connections, pump stations outside a pipe geometry, and mixed 1D/2D geometry are refused by default. The table records the scope of the 2D cases.
+
+| Scope | Cases | Components found |
+|---|---|---|
+| in scope | Scott AFB, Upper Guadalupe 3, LWI Vermilion, Cummins 10 m and 1 m, Tickfaw, Lake Maurepas, Amite WA2, Weise, Ether Hollow, Chippewa; Bald Eagle g02, g03, g09, g11; the CB, CT and Bald Eagle K/O cases (g09, g11) | none, or 2D/2D connections only (Scott AFB 37, Vermilion 615, Amite WA2 2, Bald Eagle g02 2, g03 11, g09 1, g11 1) |
+| refused | LWI ELC (RM-03) | 2 storage areas, 39 SA/2D connections (and 45 2D/2D) |
+| refused | Bald Eagle g01 (and `be-g01-clcmfn`), g12, g13 | 1 storage area, 1 SA/2D connection (g01, g13: and 3 2D/2D) |
+| refused | Bald Eagle g06, g08, g10 | a 1D reach (192, 89, 69 cross sections), bridges, lateral structures, storage areas; g06 and g08 an inline structure, g06 an SA/2D connection |
+| refused | Muncie g02 and g04, and every controlled case built on Muncie g02 (K, L, O, P, V, W, H) | 1 river reach, 61 cross sections, 2 lateral structures |
+| refused | Davis g02 (RM-25), as delivered (`HEC-RAS 6.7 Beta 5 Development`) | 1 pipe network, 132 conduits, 133 nodes, 1 pump station: refused by the 7.0.2 pipe label rule. Converted to 7.0.2 (P1), in scope, pump station included (2026-12-01) |
+| in scope (pipes) | BeaverLake g01 converted to 7.0.2 (P1) | 1 pipe network, 16 conduits, 17 nodes |
+| refused | USGS Ithaca (not validated) | 6 river reaches, 168 cross sections, 2 junctions, 19 bridges, 9 lateral structures |
+
+The recorded 2D-table results of the refused cases stand, and the tests reproduce them under `--allow-unqualified-component` (validation only): `terrain_mods` allows the Muncie components, `stage2_corrections` the g01 storage area. `scope` (cli) asserts the components and the refusal on the example geometries of a local work folder and that the in-scope oracles above are not refused. ras-commander's harness refuses the mixed cases unless `allow_unqualified_components` is given.
+
+## 2. Method
+
+### 2.1 Native oracle procedure
+
+Every native table used here was produced through RAS Commander. `Ras.exe` and `RasProcess.exe` were never called directly ([AGENTS.md](https://github.com/gpt-cmdr/ras-commander/blob/main/AGENTS.md) "RAS Commander First").
+
+| Producer | RAS Commander call | Used for |
+|---|---|---|
+| Mapper recompute ("Mapper") | `RasMap.recompute_property_tables(prj, g##, hecras_version=...)` on a fresh copy of the geometry HDF, in an isolated RAS Mapper worker with `COMPlus_ThreadPool_ForceMinWorkerThreads = ForceMaxWorkerThreads = 1` (`rasmapper_host_environment(1)`) | most oracles from workstream J on |
+| Plan-compute geometry preprocess ("PC") | `init_ras_project(..., "7.0.1")` then `GeomPreprocessor.run_geometry_preprocessor(plan)` | converting 5.x/6.x models to 7.0.1; the J PC oracles; fresh 7.0.2 HDFs (workstream U) |
+| Legacy cache invalidation | `GeomPreprocessor.invalidate_legacy_geometry_hdf_preprocessor_cache` (backup first, acknowledged) before a Mapper recompute | Upper Guadalupe 3 (delivered 6.3.1 HDF) |
+| Controlled-case writer | `RasTerrainModWriter` (workstream K), `scripts/terrain_mods_l/mkcase.py` (chunked storage; oracle in a fresh process) | K, L, O, P, R, S, W cases |
+| Stage 2 fixture author | `GeomStorage.set_2d_flow_area_settings`, `RasMap.add_infiltration_layer`, `RasMap.associate_geometry_layers`, `HdfInfiltration.set_infiltration_sidecar_parameters`, then PC and Mapper | the B fixtures (`scripts/stage2_fixtures.py`) |
+| Solver | `RasCmdr.compute_plan(dest_folder=..., force_rerun=True)` | |
+
+Notes on the producers that affect comparison:
+
+- **Sort.** The Stage 1 profile sort is unstable at equal stations, and the .NET sort algorithm depends on the host's target framework. Oracles made through RAS Commander's pythonnet recompute before ras-commander PR #895 (merged 2026-11-24) use the legacy quicksort and need `--sort legacy` (Ether Hollow replay, Cummins 10 m and Cummins 1 m replays, Tickfaw, the fresh Weise Mapper runs). Plan-compute products and every recompute after PR #895 use introsort, the default (rc-sort-order-fix.md).
+- **Worker pool.** All oracles were made with the 1-worker managed pool. Native output varies under the default .NET pool (N-2) and in some runs under the managed pool (N-1, and the Upper Guadalupe ties in workstream U); see
+- **Native-vs-native.** On every model converted in workstream J, the Mapper and PC producers wrote byte-identical tracked datasets (`native_mapper_vs_pc` empty). On Weise before PR #895 they differed in 32 face endpoints.
+- **File Version.** A Mapper recompute does not update the root `File Version` label; only the plan-compute writer stamps it. A file's label therefore does not identify the release that computed its tables, and receipts record the runtime instead.
+- **Terms of use.** HEC-RAS 7.0.2's Terms and Conditions for Use were accepted through `RasTcu.accept(ras_version="7.0.2")` before the first 7.0.2 `Ras.exe` launch, under the maintainer authorization of 2026-09-11 (status before `accepted=False, no-vb6-subtree`, after `accepted=True`). For 7.0.1, `RasTcu.status` was already `accepted=True` and no acceptance action was taken.
+
+### 2.2 What "bitwise" means
+
+A dataset is bitwise when it has the native name, dtype and shape and every stored element has the native bit pattern. Ragged tables (`Faces Profile`, `Faces Area Elevation`, `Cells Volume Elevation`) are compared per face or cell: the row count from `Info` and every value of the row must match, so an inserted point is not counted as a shift of every later row. NaN must carry the native bit pattern: ghost-cell minima hold .NET `float.NaN`, not `0x7FC00000` (workstream C). Signed zero counts. Where a dataset is not bitwise, the tools report rows differing, maximum |Δ|, maximum ulp (binary32) and, for ragged rows, the maximum difference between the two curves (`scripts/terrain_mods_l/accept.py`, `scripts/endmc_p/fullcmp.py`).
+
+File bytes are not compared: HDF5 layout, chunking and timestamps differ by writer ([specification.md](specification.md), "Resource and correctness contract"). Two file-level identities are recorded instead:
+
+- **Write-back identity.** Native-compatible Rust products written into a staged `.g##.hdf` by `scripts/hdf_writeback.py` left the file byte-identical on Ether Hollow g01 (10 of 92 datasets written), Bald Eagle g09 (18 of 136) and Bald Eagle `clc` (18).
+- **Bundle identity.** The SHA-256 of every raw dataset file of an `all --out` bundle, across builds, thread counts and platforms (workstreams I and X).
+
+**Tolerance.** The acceptance target is bitwise against the pinned native oracle and across Rust thread counts ([specification.md](specification.md)). The Stage 3 test admits 1 ulp for the default `powf` build (`crates/ras-preprocess-core/tests/native_parity.rs`), but no fixture needed it: every Stage 3 comparison was 0 ulp. Workstreams L and M used 0.01 ft as an interim bar for modification work; every difference above it was closed in M, and the residual ulps in N and R. Long faces (more than 1,000 profile points) are the stated exception: native integrates them in a racy loop (L-1), so they are qualified against an independent binary64 serial reference and across thread counts (`crates/ras-preprocess-core/tests/long_faces.rs`).
+
+### 2.3 Which tables are compared
+
+| Comparison | Datasets per 2D area | Used in |
+|---|---|---|
+| `all --compare` | S1: `Faces Profile Info/Values`, `FacePoints Elevation`; S2: `Cells Center Manning's n` and, since workstream P, every Stage 2 family array (parameters, cell and face classifications, `Properties`), listing native family datasets Rust did not produce; S3: `Faces Area Elevation Info/Values`, `Faces Minimum Elevation`, `Faces Low Elevation Centroid`; S4: `Cells Volume Elevation Info/Values`, `Cells Minimum Elevation`, `Cells Surface Area` | every workstream from H |
+| Bundle against native (`validation_sweep.compare_bundle`) | every dataset of the `all --out` bundle: 12 without classification families (the 12 listed above), 17 on Upper Guadalupe 3, 20 on Bald Eagle g09 and ELC, 23 on `ga-full-clc` | J, K, U, V, W, X |
+| Acceptance (`accept.py`, `fullcmp.py`) | the 9 tables `Faces Profile`, `Faces Area Elevation`, `Cells Volume Elevation`, `FacePoints Elevation`, `Faces Minimum Elevation`, `Faces Low Elevation Centroid`, `Cells Minimum Elevation`, `Cells Surface Area`, `Cells Center Manning's n`; 14 with SCS infiltration (Upper Guadalupe 3), 18 on ELC | L to T |
+| Native against native (`scripts/qual_702/qual702.py compare_hdf`) | every dataset under `Geometry/2D Flow Areas/<area>`, topology included: 28 without infiltration, 34–37 with | U |
+| ras-commander harness (`validate_rust_equivalence`) | 28 datasets on Muncie g02 | |
+
+Stage-isolated tests (Stage 1, 3 and 4 parity) feed each stage the native output of the stage before. `all --compare` feeds each stage the Rust output of the stage before, so no native Stage 1–4 product is an input; workstreams H and I use it as the end-to-end gate.
+
+### 2.4 Determinism
+
+- **Rust across threads.** Stage 1 and Stage 4 at 1, 2, 4 and 8 threads, Stage 3 at 1/2/4/8 (workstreams A, C, D, G), `all` at 1 and 8 threads (I), the K/L/O fixture tests at 1, 4 and 8 threads, and the D-4 native rule at 1–4 stated RAS Mapper workers (X) give identical output.
+- **Rust across platforms.** Every raw bundle dataset is byte-identical between the Windows build and the Linux build (`x86_64-unknown-linux-gnu`, `rust:1.99.1-bookworm` image) on Bald Eagle, Cummins 10 m, Tickfaw and Cummins 1 m.
+- **Native repeats.** Stage 2 fixtures: run 1 and run 2 byte-identical in every dataset and non-volatile attribute (`evidence/stage2-fixtures/summary.json`). Weise: 3 Mapper and 2 PC runs pairwise identical (A). Tickfaw: 3 one-worker runs identical to each other and to a default-worker run (G). O cases: 2 runs each, identical (O). W cases: 2 runs each, identical in all 28 area datasets (W). 7.0.2: 3 runs of each systems case identical (U). Native nondeterminism found: N-1, N-2, L-1, D-4.
+
+## 3. Real and example models
+
+Oracle root: `FAST_PREPROCESS_ORACLE_ROOT`, default a local work folder (moved from a local work folder on 2026-11-28). The J cases live under `<root>\<case>\`.
+
+### 3.1 Scott AFB (`usgs-safb`)
+
+| Item | Record |
+|---|---|
+| Source | USGS ScienceBase Silver Creek `SAFB_RAS2D.g01`, authored 6.4.1; terrains copied from a local work folder Sciencebase Models\…` |
+| Native | 7.0.1 Mapper on the converted mesh, 84 s (`usgs-safb\src\SAFB_RAS2D.g01.L.oracle.hdf`); a repeat and a tolerance-0 recompute (`Lt0`) identical. 7.0.2: 3 Mapper runs, identical to each other and to both 7.0.1 oracles in 28/28 datasets |
+| Exercises | 13 modification layers (channels, high ground, bent ground lines, polygon layer `Chan_mods` with control points); 5 terrain sources; clone terrain reached through two HDF5 external links; stitch TIN (2,077 stitch-TIN cells, one order-sensitive: 7808) |
+| History | J: 7.0.1 conversion stalled (the clone targets were missing). K: refused. L: 3 faces, 1 face table, cell 7808 (0.096 ft, 134 ft³). M: all but 2 face stations (1 ulp). N: bitwise in all 9 acceptance datasets |
+| Result | bitwise in every dataset (`evidence/residuals-n/safb-accept.json`); against 7.0.2 bitwise 12/12 bundle datasets (U, V, W, X) |
+| Native variance | 15 native 7.0.1 recomputes: 7 equal to the oracle, 2 with different values on faces and cells crossing `Chan_mods` (115 faces and 71 cells, up to 1.40 ft; 10 faces and 8 cells), 6 stopped in Stage 1 (N-1). S added 4 runs: 3 equal, 1 stopped |
+| Reproduce | `cargo test --release -p ras-preprocess-cli --test residuals_m scott_afb_is_bitwise`; `cargo test --release -p ras-preprocess-stage4 --test stitch_order_q scott_afb_cell_7808_is_bitwise` (`RAS_PREPROCESS_Q_SAFB`); `scripts/residuals_n/native_repeat.py` for native repeats |
+
+### 3.2 Upper Guadalupe 3 (`ebfe-upgu3`)
+
+| Item | Record |
+|---|---|
+| Source | eBFE UPGU3, authored 6.3.1 (a local work folder Model Organization`) |
+| Native | 7.0.1 conversion timed out at 7,200 s (J). Oracle: legacy invalidation (11 datasets) of the delivered 6.3.1 `UPGU3.g01.hdf`, then Mapper, 534 s (`ebfe-upgu3\src\UPGU3.g01.L.oracle.hdf`; label stays `HEC-RAS 6.3.1 September 2022`). 7.0.2: 4 Mapper runs |
+| Exercises | 806 RAS Mapper channels (130 without a profile; many bent); SCS infiltration; multi-tile faces with binary32 station ties (477200, 524293, 567582) |
+| History | J: release binary ignored the modifications; against the stored 6.3.1 tables 2,424 cells differed, every one within 152 ft of a modification. L: 637,471 / 637,473 faces, cells bitwise. M: face 567582 (tile order) and 618300 (merge state) fixed. N onward: bitwise |
+| Result | bitwise in all 14 datasets, Stage 2 included (`evidence/residuals-n/upgu3-accept.json`, `evidence/stage2-r/upgu-fullcmp.json`, workstream T); against 7.0.2 r1 bitwise 17/17 |
+| Native variance | N: 2/2 managed-pool runs equal the oracle; 4/4 default-pool runs differ in one tie face each. U: 7.0.2 r2–r4 differ from the oracle on faces 477200 and 567582, and two 7.0.1 control runs on 567582, all under the managed pool (N-2; see item 5) |
+| Reproduce | `cargo test --release -p ras-preprocess-cli --test residuals_m upper_guadalupe_stage1_is_bitwise`; `ras-preprocess all <oracle> --compare --threads 6` with `scripts/endmc_p/fullcmp.py` |
+
+### 3.3 LWI East Louisiana Coastal (`lwi-elc-g03`)
+
+| Item | Record |
+|---|---|
+| Source | LWI Region 6 `EC_ELouisianaCoastal.g03`, authored 6.5, area `EC_0101` |
+| Native | No oracle from the J/L procedure: 7.0.1 conversion fails with "Error generating Mesh"; the delivered HDF (`File Type='HEC-RAS Results'`) is treated as current by the Mapper. The oracle used from workstream P is the EnDMC Mapper recompute "A" of the raw 6.5 `g03.hdf`: a local work folder (a CLB host local disk). 7.0.2: 2 Mapper runs, bitwise 37/37 against A and identical |
+| Exercises | 6 modification layers: abutment polygons with control points and boundary elevations, control-point levees with bends (`Levee Elevation`), flood-control structures, fill, pump stations, channels; Deficit & Constant infiltration as a virtual layer with one dependency; percent impervious; self-intersecting land cover polygon `Water` |
+| History | J: refused at Stage 2. P: runs; 2 levee faces, 5 Water faces, 3 cells. R: every Stage 2 dataset bitwise; face 28470 fixed. S, T: face 49594 narrowed. R2: face 49594 closed |
+| Result | bitwise in every dataset: 121,896 faces, 53,777 cells, every stage and both families (`evidence/residuals-r2/elc-all-compare-r2a.json`). Before R2, face 49594 differed (`Faces Profile` elevation up to 0.068 ft; `evidence/faces-s/elc-fullcmp.json`). 7.0.1 and 7.0.2 are identical on ELC |
+| Residual | none |
+| Reproduce | `ras-preprocess all <A oracle> --compare --out <dir>`, then `python scripts/endmc_p/fullcmp.py`; transplanted layers: `l_transplanted_real_layers_bitwise` (`t_elc`) |
+
+### 3.4 LWI Vermilion
+
+| Item | Record |
+|---|---|
+| Source | LWI Region 5 `VE_VermilionRiver`, authored 6.4.1. The J archive copy (`lwi-ve-g01`) has no `.g01` text and no land cover raster; the EnDMC copy (g09) is complete |
+| Native | EnDMC 7.0.1 Mapper recompute a local work folder (`RAS_PREPROCESS_ENDMC_VE`), terrain under a local work folder. Second native output: the modeller's delivered `lwi-ve-g01` HDF with 6.4.1 tables on the same mesh. Not run on 7.0.2 |
+| Exercises | 9 modification layers (`BaBourb_crossings`, `CIDC_Fill`, `CulvertInverts_1/2/3`, `FWB_mod`, `Pier`, `TerrainSmoothing`, `Transitions`); 8 terrain sources; Multiple Face Mann n; infiltration and percent-impervious calibration regions (`Barren Land`, 81,428 + 13 points; `VE_CoupledInflows`); 3,496 stitch-TIN cells, 6 order-sensitive; 8 faces over 1,000 profile points |
+| History | P: infiltration 205,623 and impervious 81,025 cells differed until the calibration regions were applied (they are the modeller's input, not placeholders). Q: 4 stitch-TIN cells fixed with K(9). R: infiltration 2,188 → 1 cell; cell 143347 fixed. S: Multiple Face Mann n clip, face tables 26 → 6, centroids 12 → 5 |
+| Result | 0 differing in `Faces Profile`, `FacePoints Elevation`, `Faces Minimum Elevation`, `Cells Volume Elevation`, `Cells Minimum Elevation`, `Cells Surface Area`, `Cells Center Manning's n`, infiltration classes, percent impervious. `Faces Area Elevation` 6 faces (n 2.1e-5), `Faces Low Elevation Centroid` 5 (0.22), infiltration parameters 1 cell (68803, 999.46) (`evidence/faces-s/ve-fullcmp.json`) |
+| Residual | the 6 faces are L-1 long faces (47150, 233562, 241568, 244975, 246105, 246133): Rust is bitwise with the delivered 6.4.1 tables on all 8 long faces; R2 decided to keep the deterministic serial result. Cell 68803: T-1, narrowed in R2 (native's infiltration class there equals Rust's; question R2-2) |
+| Reproduce | `cargo test --release -p ras-preprocess-stage4 --test stitch_order_q vermilion_order_sensitive_stitch_cells_are_bitwise`; `ras-preprocess all <oracle> --compare` with `fullcmp.py`; `scripts/closure_t/l1_native_compare.py` |
+
+### 3.5 Cummins 10 m
+
+| Item | Record |
+|---|---|
+| Source | Greenfield 2D build for eBFE HUC8 12090301 (895 breaklines, 200 m background and 75 m near-breakline spacing, 10 m terrain, EPSG:26914, NAVD88 m); `RAS_COMMANDER_EBFE_ROOT\12090301\runs\low_detail_20261106\Cummins2D.g01.hdf`. Provisional NLCD 2021 roughness carries no calibration qualification |
+| Native | `cummins-ebfe-701-mapper` (pythonnet Mapper replay, legacy sort; a local work folder); J re-oracle with post-PR #895 ras-commander (`ebfe-cummins10m\src\Cummins2D.g01.oracle.hdf`, introsort); a CLB host native runs (I); 7.0.2: 2 Mapper runs, bitwise 28/28 against 7.0.1 |
+| Exercises | SI units; the conveyance constant; the sort rule (1,070 faces differ under the wrong sort); largest Stage 4 fixture before G |
+| Result | bitwise at every stage: 429,628 faces, 237,819 face points, 194,186 cells, max ulp 0. The default US constant 1.486 is required: with the root-units constant (`--units root`) 56 Stage 3 faces differ, against both producers (J; test `native_mode_defaults_to_us_conveyance_constant`) |
+| Reproduce | `cargo test --release -p ras-preprocess-cli --test cli native_mode_defaults_to_us_conveyance_constant` (`RAS_PREPROCESS_SI_FIXTURE`); Stage 1 and 4 parity tests (`fixtures-c`) |
+
+### 3.6 Cummins 1 m
+
+| Item | Record |
+|---|---|
+| Source | a local work folder, delivered 7.0.1; 11,760 MB 1 m TIFF; composite land cover layer (but `Composite LC = 0`); SCS infiltration from land cover and soils |
+| Native | 7.0.1 Mapper, 1 worker, 3 runs on a CLB host (contended) and 2 on a CLB host (uncontended), all identical on 34 tracked datasets; oracle `Cummins2D.g01.oracle-w1-1.hdf`, manifest [oracles/ebfe-cummins1m-701.json](../oracles/ebfe-cummins1m-701.json) |
+| Exercises | scale (3,103,758 faces, 182,084,086 profile points); pyramid levels above 0 (432 cells, first fixture to use them); 20 stitch-TIN cells; SCS families |
+| Result | bitwise at every stage, max ulp 0 (G; H, I parity gates; a CLB host `all --compare`); with introsort 291 faces differ (sort discrimination) |
+| Reproduce | `python scripts/ebfe_rust.py parity <oracle> <out> --sort legacy`; `ras-preprocess all <oracle> --compare --sort legacy` |
+
+### 3.7 Tickfaw
+
+| Item | Record |
+|---|---|
+| Source | `T:\FEMA eBFE\Organized\Tickfaw_08070203`, authored 5.0.3; legacy `.tif` land cover reference (R-1) |
+| Native | 7.0.1 PC conversion (475 s; faces rebuilt 1,103,693 → 1,098,094), then Mapper; 3 one-worker runs identical; oracle a local work folder, manifest [oracles/ebfe-tickfaw-701.json](../oracles/ebfe-tickfaw-701.json) |
+| Exercises | 512,675 cells; 40 pyramid-level cells; the legacy raster reference rule (fixed in H: the `.tif` reference resolves to the same-stem `.hdf`) |
+| Result | bitwise at every stage, max ulp 0, on the oracle itself since H (G used an `lcref-hdf` copy); with introsort 4 faces differ |
+| Reproduce | as Cummins 1 m; `RAS_PREPROCESS_STAGE2_WEISE=<oracle> RAS_PREPROCESS_STAGE2_VARIANTS=weise-701 cargo test --release -p ras-preprocess-terrain --test stage2_parity` for Stage 2 alone |
+
+### 3.8 Other eBFE models
+
+| Case | Source | Native | Result |
+|---|---|---|---|
+| Lake Maurepas (`ebfe-maurepas`) | `T:\FEMA eBFE\Organized\LakeMaurepas_08070204`, 5.03 text geometry meshed by 7.0.1; 2,746 breaklines | 7.0.1 PC (372 s) and Mapper (289 s) | bitwise at every stage, 597,635 cells (J); in every later J regression |
+| Amite WA2 (`ebfe-amite-wa2`) | `T:\FEMA eBFE\Organized\Amite_08070202\RAS Model\WA2`, 5.0.3; 113 breaklines | PC only (no `.rasmap`, so no Mapper oracle) | bitwise at every stage (J); not in the 19-case J regression set used from M on |
+| Bosque, Amite WA1, WA3, WA4, WA5 | eBFE | no oracle: WA1 and WA3 "Error generating Mesh"; WA4, WA5 and Bosque stalled or exceeded the 2 h limit | not validated |
+
+### 3.9 Bald Eagle dam-break geometries
+
+HEC-RAS example project BaldEagleCrkMulti2D, authored 6.2, extracted with `RasExamples.extract_project`. Native: 7.0.1 PC conversion plus Mapper (J). `bald-eagle-701` is the separately retained g09 archive (7.0.1 PC, 18,066 real and 1,531 virtual cells).
+
+| Case | Plans | Areas / cells / faces | Exercises | Result |
+|---|---|---|---|---|
+| be-g01 | p01, p02 | 1 / 89,879 / 177,301 | 2 terrain sources, stitch TIN, land cover, regions | bitwise, 20 bundle datasets |
+| be-g02 | none (cloned plan) | 1 / 30,347 / 59,253 | 7 breaklines, regions | bitwise |
+| be-g03 | p05 | 1 / 26,265 / 54,636 | bridges in 2D; faces exactly on a calibration region ring | 2 faces differed in face n (0.04 vs 0.12) until S; bitwise since S |
+| be-g06 | p13 | 3 / 4,785 / 8,721 | 3 areas, faces to 1,272 ft | bitwise |
+| be-g08 | p15 | 1 / 15,399 / 29,980 | 1D–2D reach connections | bitwise |
+| be-g09 (`bald-eagle-701`) | p03, p06 | 1 / 19,597 / 37,594 | SCS infiltration, impervious, regions, 492 stitch-TIN cells | bitwise, 20 bundle datasets; 7.0.2 bitwise 37/37 native, 20/20 bundle |
+| be-g10 | p17 | 1 / 5,679 / 10,937 | 2D-to-1D | bitwise |
+| be-g11 | p18 | 2 / 5,198 / 9,581 | 2D-to-2D, faces to 1,550 ft | bitwise |
+| be-g12 | p19 | 1 / 4,026 / 7,461 | SA-to-2D | bitwise |
+| be-g13 | p04 | 1 / 15,503 / 30,307 | 2D levee structure | bitwise |
+
+The `bald-eagle-701` archive was the first Stage 1–4 fixture: Stage 1 bitwise including 3 stitch-TIN faces (D), Stage 3 bitwise and discriminating the conveyance constant (20 faces differ with 1.0; A), Stage 4 bitwise on all 19,597 cells after the stitch TIN port (cells 15173 and 15216 differed before; C, F).
+
+Reproduce: `scripts/validation_sweep.py` (steps `prep`, `oracle`, `rust`); `scripts/residuals_m/regress.py --j`; `cargo test --release -p ras-preprocess-cli --test cli all_stages_bald_eagle_bitwise` (`RAS_PREPROCESS_ALL_FIXTURE`).
+
+### 3.10 Muncie
+
+| Case | Exercises | Result |
+|---|---|---|
+| muncie-g02 (p03) | 50 ft grid, 2 breaklines, one source plus a stitch TIN; base of most controlled cases | bitwise (J); 7.0.2 Mapper and fresh 7.0.2 PC HDF bitwise 28/28 against 7.0.1; bundle 12/12 |
+| muncie-g04 (p04) | user Manning's n regions | bitwise (J). R2: native 7.0.2 reference (2 identical runs); the engine's `Geometry/Land Cover (Manning's n)` is bitwise in 7 of 8 datasets, `Internal Cells` same set |
+
+### 3.11 Weise
+
+| Item | Record |
+|---|---|
+| Source | HEC-RAS example project Weise_2D, SI flume with walls; land cover, two overlapping calibration regions, polygon-only sediment bed material layer |
+| Native | `weise-66` archive (6.6: stores no face profiles, so not comparable); `weise-701` archive (7.0.1 PC); 3 fresh Mapper runs (pythonnet, legacy sort) and 2 PC replays (a local work folder,plancompute-1..2}`); J `weise-g08` |
+| Result | every producer reproduced bitwise with its own sort: the Mapper and PC paths differ in 32 face endpoints (max 4.9e-6 m) at equal-station ties. Stage 3 bitwise with either constant (Weise does not discriminate it). Sediment bed material classification bitwise (B) |
+| Open | the root `Units System` says SI while some table attributes say ft ([oracles/README.md](../oracles/README.md)); unresolved |
+| Reproduce | `cargo test --release -p ras-preprocess-stage4 --test stage1_parity` (fixtures `weise_701_archive`, `weise_701_mapper`, `weise_701_plancompute`); `scripts/weise_fresh_recompute.py`, `scripts/weise_plan_compute_replay.py` |
+
+### 3.12 Ether Hollow
+
+Retained 7.0.1 fixture from a debris-flow model (a local work folder, `RAS_PREPROCESS_ETHER_HOLLOW_G01`; copy in `fixtures-c\ether_hollow_701`). Steep terrain, one registered source. Stage 1 bitwise on 20,797 faces (legacy sort), Stage 3 bitwise, Stage 4 bitwise on 10,647 cells (2,298,186 values). Solver runs in
+
+### 3.13 Chippewa_2D
+
+HEC-RAS example project, authored 6.4, 433 cells and 814 faces, Composite LC and Multiple Face Mann n on, sediment layer of three overlapping polygons. The geometry references `..\Chippewa\…` files that do not exist.
+- J found two Rust defects: a missing layer was silently treated as "no layer", and classification polygon priority was inverted (native: last stored polygon wins; 350 of 354 cells). Both fixed.
+- P traced the layer lookup in 11 native runs (`scripts/endmc_p/chipvar.py`): the reference resolved against the geometry HDF's folder, else `External Dependencies\<file name>` beside it, else native writes no tables. The `.rasmap` is not used.
+- Result: as shipped, cell n 433/433, sediment classes 354/354 and 814/814, all bitwise.
+- Reproduce: `cargo test --release -p ras-preprocess-terrain --test chippewa_701` (`RAS_PREPROCESS_CHIPPEWA_701`, default a local work folder): `sediment_polygon_priority_is_last_wins`, `stale_reference_resolves_through_external_dependencies`, `missing_land_cover_layer_is_an_error`.
+
+### 3.14 Davis
+
+DavisStormSystem g02 (p02), authored 6.7b5: 2 areas (2,941 + 36 = 2,977 cells, 5,590 faces), pipe network. Bitwise at every stage (J).
+
+## 4. Controlled cases by workstream
+
+### 4.1 Workstream B: Stage 2 fixtures
+
+Oracle production drives, archived copies and local reruns are recorded in the producer-location audit.
+
+Bald Eagle g09 (`BaldEagleCr`, 18,066 real and 1,531 virtual cells), authored by `scripts/stage2_fixtures.py`; each variant at `be701-<variant>\{prep,run1,run2}` under a local work folder, `fixtures-i` or `fixtures-d` (`RAS_PREPROCESS_STAGE2_FIXTURES`). Native 7.0.1 Mapper, 2 byte-identical runs each. Manifests `oracles/bald-eagle-701-<variant>-mapper.json`.
+
+| Variant | Flags and layers | Native default | `--correct-composite-mask` against its native reference |
+|---|---|---|---|
+| `base` | SCS infiltration, percent impervious, one region, `Main Channel` classification polygon | bitwise 20/20 | 20/20 (nothing to correct) |
+| `clc` | + Composite LC | bitwise 20/20 | 13/20; D-4 changes 2,184 of 18,066 real cells' n |
+| `mfn` | + Multiple Face Mann n | bitwise 20/20 | 20/20, including with the D-5 share approximation |
+| `both-local-701`, `both-local-702` | MFN + CLC, 21-row calibration input | 20/20 against each local-disk native | 13/20 (D-4) |
+| `both` (historical) | MFN + CLC, produced on H: with 21 calibration rows | 17/20 against H: | 20/20 against H: with `--hecras-network-share-mfn-drop` alone |
+| `dc` | Deficit & Constant infiltration | bitwise 20/20 | 20/20 |
+| `ga-full` | Green-Ampt, optional parameters filled | bitwise 23/23 | 23/23 (no Composite LC). Run 2026-11-29 (X) |
+| `ga-full-clc` | Green-Ampt + CLC | bitwise 23/23 | 13/23; D-4 |
+
+The plain `ga` variant (starter Green-Ampt layer) fails natively (D-2) and has no runs. Weise 7.0.1 serves as the sediment fixture in the same test. Reproduce: `cargo test --release -p ras-preprocess-terrain --test stage2_parity` (writes `evidence/stage2-parity/<variant>.json`; `RAS_PREPROCESS_STAGE2_VARIANTS`, `RAS_PREPROCESS_STAGE2_REPORT`); `cargo test --release -p ras-preprocess-cli --test stage2_corrections`; `scripts/native_default_x/compare.py`; `scripts/d4_partition/`.
+
+### 4.2 Workstream J: Composite LC and Multiple Face Mann n variants
+
+| Case | Content | Result |
+|---|---|---|
+| be-g01-clcmfn | g01 (89,879 cells, 87,039 real) with Composite LC and MFN on | bitwise 12/12 against the J oracle and against native reruns at worker limits 1, 2, 4, 8, 1, 8 (2026-11-29), with the one-mask D-4 rule. The former 4,000-cell rule (J to X) differed at cells 68,000 and 68,001, up to 0.0039 (`evidence/d4-partition/`) |
+| be-g09-clcmfn | g09 with CLC and MFN on | bitwise, all Stage 2 families |
+
+### 4.3 Workstream K: terrain modifications
+
+Native 7.0.1 Mapper oracles of cases written with `RasTerrainModWriter` on Muncie g02 (and `muncie-t0`, face profile filter tolerance 0) and Bald Eagle g09. Specs and fits: `evidence/terrain-mods/`; per-case records in `evidence/terrain-mods-l/cases.json`.
+
+| Cases | Forms | First result (K) | Current |
+|---|---|---|---|
+| p1, p2, p1t, p2t, p5t, p6t, p7t | constant polygons crossing faces (rotated square, rectangles, 45° diamond, slope-2 parallelogram): the 87 measured crossings | Stage 4 only, bitwise 5,765/5,765; Stage 1 refused | bitwise at every stage (L) |
+| c0t–c4t | straight channels: profile-less, clamped, scaled, sloped 487 ft with 100 ft splits | Stage 4 bitwise (c0t refused) | bitwise (L) |
+| i_chan, i_levee, j_bend_flat, j_bend_full, j_bend_sym | bent ground lines | refused (joint not reproduced) | bitwise (L) |
+| i_ell, i_multi2, be_multi | 3 ellipses; 10 overlapping layers; 7 layers on Bald Eagle with one polygon in stitch-TIN cell 15216 | bitwise 12/12 (Muncie), 20/20 (Bald Eagle) | bitwise |
+| i_poly_set, i_poly_hi, i_poly_lo, j_straight_clamp, j_straight_full, i_levee2, i_levee3 | single polygons (SetValue, SetIfHigher, SetIfLower), straight channels and levees inside cells | bitwise 12/12 | not in the 41-case regression set; last checked at the K binary |
+
+Reproduce: `cargo test --release -p ras-preprocess-cli --test terrain_mods` tests `supported_modifications_muncie_bitwise`, `supported_modifications_bald_eagle_bitwise`, `polygon_crossing_faces_bitwise`, `bent_ground_line_bitwise` (`RAS_PREPROCESS_TERRAIN_MODS_FIXTURES`, default a local work folder); refusal and reader tests in `crates/ras-preprocess-stage4/tests/terrain_modifications.rs`.
+
+### 4.4 Workstream L: modifications crossing faces
+
+Native 7.0.1 Mapper oracles on Muncie g02 (`scripts/terrain_mods_l/`). Each case comes at the default 0.01 tolerance and at tolerance 0 (`*t`).
+
+| Cases | Content | 7.0.1 result | Current |
+|---|---|---|---|
+| l1b, l1bt | 26 features, one per 500 ft block: concave, triangle and pentagon polygons in SetValue, SetIfHigher, SetIfLower, Add; interior and perimeter control points; boundary elevations stored and sampled; circle, ellipse and Add circle; bent, curvy, profile-less and Max Reach < Top Width channels; levees; a SetValue channel; a control-point levee; an Add levee; a joined system; overlapping layers | bitwise | follows 7.0.2 (V-1): bitwise 12/12 against 7.0.2; against 7.0.1 differs on 22 Stage 1 faces (l1bt) |
+| l2, l2t, l3t | ground-line systems mixing unnamed, lone-named and joined features in four layers | bitwise | bitwise against 7.0.2; l3t differs from 7.0.1 on 206 faces (V-1) |
+| l1, l1t | as l1b with 2 rotated non-circular ellipses (30° and -63.5°) | refused (rotated ellipse) | bitwise 12/12 against 7.0.2 (W) |
+| t_elc, t_safb, t_ve, t_upgu | real layers transplanted onto Muncie, densest 6,000 × 3,200 ft window, tolerance 0.01 | bitwise | bitwise |
+| t_{elc,safb,ve,upgu}_r{0,1,2}t | 3 windows per model, tolerance 0 (12 cases) | bitwise except `t_safb_r1t` face 6158 (1 ulp in one crossing station) | bitwise since N |
+
+L also isolated two harness pitfalls (cases x1–x7): native silently ignores polygon and polyline layers stored contiguously, and a recompute in the same process that just wrote the terrain with h5py once ignored every modification.
+
+Reproduce: `terrain_mods` tests `l_every_form_crossing_faces_bitwise` (l1bt, 7.0.2 oracle, 1 and 8 threads), `l_ground_line_systems_bitwise` (l3t), `l_polygon_buffer_bitwise` (p7t), `l_transplanted_real_layers_bitwise` (`t_safb_r0t`, `t_upgu_r0t`, `t_ve_r0t`, `t_elc`), `v_differs_from_native_701_by_the_defect_faces` (`RAS_PREPROCESS_TERRAIN_MODS_L_FIXTURES`, default a local work folder; `RAS_PREPROCESS_TERRAIN_MODS_V_FIXTURES`, default `fixtures-v`). Full set: `scripts/residuals_m/regress.py`.
+
+### 4.5 Workstream O: spatial-index order
+
+Polygon layers of 48 or more polygons whose boxes overlap, laid out so that ID order and bin order disagree. Native 7.0.1 Mapper, 2 runs each, byte-identical. `evidence/overlap-o/cases.json`.
+
+| Case | Base | Polygons | Bins | Result |
+|---|---|---:|---|---|
+| `o_c2`, `o_c2t` | Muncie | 64 | 1 × 2 | bitwise 9/9, both runs |
+| `o_r2t` | Muncie t0 | 96 | 2 × 1 | bitwise |
+| `o_c3t` | Muncie t0 | 96 | 1 × 3 | bitwise |
+| `o_g4t` | Muncie t0 | 160 | 2 × 2 | 1 face (32) 1 ulp until R (O-1); bitwise since R |
+| `o_g4t2` | Muncie t0 | 160 | 2 × 2 | bitwise |
+| `o_be_c2`, `o_be_r2` | Bald Eagle g09 | 64, 96 | 1 × 2, 2 × 1 | bitwise |
+
+All 8 are bitwise against 7.0.2 as well (U). Reproduce: `terrain_mods` test `o_indexed_overlapping_polygons_bitwise` (`o_c2t` at 1 and 8 threads, `o_r2t`, `o_g4t2`; `RAS_PREPROCESS_TERRAIN_MODS_O_FIXTURES`, default `fixtures-o`); `scripts/overlap_o/`.
+
+### 4.6 Workstreams P, R, S: levee control points
+
+Muncie t0 cases from `scripts/endmc_p/gen_cpend.py`, `gen_qprobe.py` and `scripts/stage2_r/`, native 7.0.1 Mapper.
+
+| Case | Content | Result |
+|---|---|---|
+| `p_cpend_t` | 11 features: synthetic starts with 5 control points beyond a levee start, the ELC junction transplant (control points 401–405), 8 end cases | bitwise since R (quadtree query order) |
+| `q_0_after` | 10 control points | bitwise since R |
+| `q_200_after`, `q_200_before` | 210 control points | bitwise |
+| `qt_1000` | 1,000 fillers within ±200 ft (leaves split) | bitwise |
+| `qw_1015`, `qw_1100` | 1,015 / 1,100 fillers within ±1,500 ft | bitwise |
+| `q_1100_after` | 2 levees, 1,110 control points | native nondeterministic (S, `evidence/faces-s/r4-levee-drop-native.json`): 3 rebuilds, 2 apply both levees (51 faces, identical hashes) and 1 applies none; Rust bitwise with the 2 that apply them. Single-levee variants (`f1only`, `f2only`) and 210-point variants (`f1only_c200`, `both_c200`) bitwise |
+
+### 4.7 Workstream T: region scope and coarse land cover
+
+| Case | Content | Native | Result |
+|---|---|---|---|
+| S-2 two-area region | Bald Eagle g11, one Manning's n region `Span Both n` covering parts of both areas (`GeomLandCover`), every class at 3× | PC (`run_geometry_preprocessor("18", geometry_only=True)`) and Mapper | bitwise against both (before T: 33 cells and 57 face tables in `Upper 2D Area`) |
+| S-1 g09 lc120 | be-g09-clcmfn with its land cover resampled to 120 ft | Mapper | every face and Stage 1 dataset bitwise; 60 `Cells Center Manning's n`, 57–65 infiltration and 16 percent impervious Composite LC cell values differ (up to 0.013 n, 7.2 CN), with the base binary too (T-3) |
+
+Scripts `scripts/closure_t/s2_case.py`, `s1_case.py`; native cases in a local work folder,s1}\proj` (scratch, not committed).
+
+### 4.8 Workstream W: rotated ellipses
+
+Muncie g02 cases from `scripts/ellipse_w/gen_specs.py`, written with `mkcase.py` under `MKCASE_HECRAS_VERSION=7.0.2`; native 7.0.2 Mapper, 2 runs each identical in all 28 area datasets. Fixtures a local work folder (`RAS_PREPROCESS_TERRAIN_MODS_ELLIPSE_FIXTURES`). Records `scripts/ellipse_w/evidence/`.
+
+| Case | Rotated non-circular ellipses | Default against 7.0.2 | Faces the correction changes | Corrected against native: max station / elevation difference |
+|---|---|---|---:|---|
+| w_rot | 10: 30, 45, 90, -63.5, 150, 0.01, 0.033 (snap), 180, 270, 7.3°; radii ratio 2–4; SetValue, SetIfHigher, SetIfLower, Add | bitwise 12/12 | 161 | 4.30 ft / 1.53 ft |
+| w_edge | 8: near-tangent miss and shallow graze (1e-3 ft), centre on a face midpoint and on a face point, 250 × 25 sliver, 12 × 5 inside one cell, 405 and -300° | bitwise 12/12 | 118 | 4.30 ft / 3.04 ft |
+| w_multi | 3 large ellipses in two overlapping layers, plus a rotated circle and an unrotated ellipse | bitwise 12/12 | 120 | 47.4 ft / 0.072 ft |
+| l1, l1t | 2 | bitwise 12/12 | 37 (36 profiles) / 37 | 45.3 ft / 1.60 ft; l1t count mismatches only |
+
+The first run differed only on w_rot face 848, which lies outside its ellipse's own box but inside the rotated-rectangle box native tests; the Stage 1 pre-filter was widened and the case became bitwise. Reproduce: `terrain_mods` tests `w_rotated_ellipses_native_bitwise`, `w_correction_flag_changes_and_records`, `w_correction_flag_without_rotated_ellipses_is_native`, `w_correction_recorded_in_manifest_and_hdf`; `scripts/ellipse_w/verify.py ellipse`.
+
+### 4.9 Regression sweeps
+
+| Sweep | Binary | Set | Result |
+|---|---|---|---|
+| T (last full sweep) | `t1` (2026-11-28) | 41 K/L cases; 19 J cases; 22 Stage 2 family oracles; 8 O × 2 runs; Scott AFB; Upper Guadalupe 3; ELC; Vermilion; S-1, S-2 | 41/41; J 18/19 (be-g01-clcmfn 2 D-4 cells); families 22/22 but the same 2 cells; O 8/8 both runs; Scott AFB and Upper Guadalupe 3 bitwise; ELC face 49594; Vermilion 6 L-1 faces, 5 centroids, cell 68803 (`evidence/closure-t/`) |
+| W regression | `45a5804` | l1b, l1bt, l2, l2t, l3t; Scott AFB, Upper Guadalupe 3, ELC, Cummins 10 m, Muncie g02, Bald Eagle g09, against staged 7.0.2 files | bitwise except ELC face 49594; bundle hashes unchanged since V |
+| X regression | `45a5804` vs `511fcb9` | 12 cases: 6 Stage 2 fixtures and 6 real models | byte-identical bundles, native and corrected, in every row (`scripts/native_default_x/evidence/`, 12 files) |
+| X regression rerun | `45a5804` vs the one-mask D-4 build (2026-11-29) | 13 cases: the 12 plus `be701-ga-full`; each correction also alone | byte-identical bundles, native and corrected, in every row; `ga-full` 23/23 in every run (`evidence/d4-partition/x-regression/`, 13 files) |
+| `cargo test --workspace --release` | `511fcb9` | 171 tests | 171 passed, 0 failed, 1 ignored (`deferred_minima_microbenchmark`) |
+| `cargo test --workspace --release` | one-mask D-4 build (2026-11-29) | 172 tests | 172 passed, 0 failed, 1 ignored (`deferred_minima_microbenchmark`) |
+| `cargo test --workspace --release --no-fail-fast`, `RAS_PREPROCESS_REQUIRE_FIXTURES=1` | integration branch `feat/integration-1d-pipes` (2D + D1 `fcce72a` + P1 `ee8d132`), 2026-12-01 | 244 tests in 35 test binaries | 243 passed, 0 failed, 1 ignored (`deferred_minima_microbenchmark`), 0 `FIXTURE_SKIP`/`FIXTURE_MISSING` (227 of 228 on D1 `3acdcea`) |
+| R2 regression (`regress.py --j --upgu`, `RAS_PREPROCESS_ALLOW_UNQUALIFIED_COMPONENTS=all`) | `r2a` (T-2 fix, 2026-12-01) | K/L 41 (of which 20 K, 21 L), J 19, Scott AFB, Upper Guadalupe 3 Stage 1 | 55 bitwise; l1b, l1bt, l2, l2t, l3t differ from their 7.0.1 oracles by the V-1 faces only; Scott AFB and Upper Guadalupe 3 bitwise; ELC and Vermilion full pipelines as (`evidence/residuals-r2/`) |
+| `cargo test --workspace --release`, `RAS_PREPROCESS_REQUIRE_FIXTURES=1` | R2 (2026-12-01) | 195 tests | 194 passed, 0 failed, 1 ignored (`deferred_minima_microbenchmark`); no fixture skipped |
+| `cargo test --workspace --release --no-fail-fast`, `RAS_PREPROCESS_REQUIRE_FIXTURES=1` | integration branch `feat/integration-1d-pipes` (2D + D1 `b73abef` + S2 `8d8733f` + P1 `6e279d1` + R2 `c14559b` + S1 `6f70ae5`), 2026-12-01 | 305 tests in 40 test binaries (33 test targets, 7 doc-test runs) | 304 passed, 0 failed, 1 ignored (`deferred_minima_microbenchmark`), 0 `FIXTURE_SKIP`/`FIXTURE_MISSING` |
+
+The 2026-11-29 gap sweep retained its native 7.0.1 and 7.0.2 HDFs and run receipts, along with comparison reports, at a local work folder.
+
+### 4.10 Solver handoff (workstreams A and F)
+
+Rust tables were written into staged `.g##.hdf` copies with the guarded writer and solved with HEC-RAS 7.0.1 `RasCmdr.compute_plan(dest_folder=..., force_rerun=True)`. Every run reported "Mesh property tables are current".
+
+| ID | Case | Tables written | Result |
+|---|---|---|---|
+| SV-01 | Ether Hollow p01 | Rust Stage 3 (A), then Rust Stage 2–4 (F) | cell WSE, depth and face velocity, series and maxima, bitwise equal to native; compute messages equal. Canaries (n × 1.25; cell volume × 1.05) change results (max 0.70 ft, 0.59 ft), so the solver reads the written tables |
+| SV-02 | Bald Eagle p03 (g09) | as SV-01 | bitwise equal; canaries change WSE by up to 3.55 ft (n) and 1.15 ft (volume) |
+| SV-03 | Bald Eagle p03, `clc` geometry, D-4 corrected vs native | corrected Stage 2 | no rain: bitwise. 2.0 in at 1 in/hr: infiltration −1.04 acre-ft (−0.037%); maximum WSE differs in 8,830 cells, max +1.24 / −0.69 ft; time series up to 3.29 ft at cell 17721 |
+
+Because the native tables are byte-identical to native, SV-01 and SV-02 prove that the solver accepts the Rust tables, not that it accepts tables that differ from native. Evidence: `evidence/solver-handoff-*.json`, `evidence/solver-full-rust-701.json`, `evidence/solver-d4-composite-impact-701.json`. Scripts: `scripts/solver_handoff.py`, `scripts/solver_full_rust.py`, `scripts/hdf_writeback.py`.
+
+### 4.11 D1 cross-section hydraulic property tables
+
+D1 computes every 1D cross-section dataset (`Property Tables`, `Flow
+Distribution`, `XSEC Properties`) of HEC-RAS 7.0.2 geometries. Each geometry
+and plan HDF pair gives the same comparison counts. With the round-6 rules
+(closed lids, pilot channels, outer crossings, the station-0 slice cut,
+`Z_OB_Store` on the levee profile), every computed element of every D1 and S2
+fixture is bitwise, with no pinned difference. Partial lids, soffits that
+touch the ground inside the section and Manning's n Calibration's six
+obstruction layouts stay refused. Dataset counts are in the
+D1 status record.
+
+| Fixture | Sections computed | Whole-geometry tables | Write-back vs. native | HEC-RAS 7.0.2 plan from written files |
+|---|---:|---|---|---|
+| Bridge Hydraulics (Beaver Creek) | 57/57 | computed, all 25 datasets bitwise | identical (g01, p03) | unsteady p03 succeeds, results identical |
+| Bald Eagle Creek, XS variant | 178/178 | computed, all 25 datasets bitwise | identical (g01, p01) | unsteady p01 succeeds, results identical |
+| Junction Hydraulics | 20/20 | computed, all 27 datasets bitwise | identical (g01, p01) | unsteady p01 succeeds, results identical |
+| Beaver Creek obstruction | 57/57 | computed, all 25 datasets bitwise | identical (g01, p03) | unsteady p03 succeeds, results identical |
+| West Fork Calcasieu | 1,808/1,808 | computed, all 27 datasets bitwise | identical (structure-free variant g01) | structure-free variant: unsteady p01 (inline boundaries, 1 day) succeeds, results identical |
+| Round-3 constructed (Junction Hydraulics g03) | 14/14 | computed, all 27 datasets bitwise | identical (g03), including the 120 × 14-row slice chunks | not run (geometry-only fixture) |
+| Round-4 constructed (Junction Hydraulics g03) | 14/14 | computed, all 27 datasets bitwise | identical (g03), including the 120 × 14-row slice chunks | not run (geometry-only fixture) |
+| Round-5 constructed, `proj5` and `proj5c` | 14/14 each | computed, all 27 datasets bitwise | not written | not run (geometry-only fixture) |
+| Overflow g01, g02 (S2; 1 inline weir) | 11/11 + 1 auxiliary | computed, all 25 datasets bitwise | not written | not run |
+| Inline_3Gates, RulePoolAndLat, RuleTimeofDay (S2; gated inline weir) | 35/35 + 1 auxiliary | computed, all 25 datasets bitwise | not written | not run |
+| RuleAndTimeSeries, Dam Breaching g03 (S2; inline weir, storage areas) | 35/35 + 1, 107/107 + 1 | computed, every 1D table bitwise (storage areas no longer refused by the kernel since the S2 merge) | not written: `all` refuses the inline weir | — |
+| HagerLatWeir g02 (S2; banks on end walls) | 21/21 | computed, all 25 datasets bitwise | written by `all` (the S2 end-wall refusal was lifted at integration) | not run |
+| Round-6 constructed `zmn6` (Junction Hydraulics g03) | 14/14 | computed, all 27 datasets bitwise | not written | not run (geometry-only fixture) |
+| Round-6 constructed `lid6` (Junction Hydraulics g03) | 11/14 | two closed lids bitwise (with and without the slot); two partial lids and a soffit touching the ground refused | — | — |
+| Orleans g04 (S2; 284 lidded sections, storage areas) | 335/335 + 1 auxiliary | every element bitwise, including 21,025 lidded slices and 5 junctions; storage areas computed since the S2 merge | — | — |
+| Canal g01 (S2; 66 pilot sections, 2 inline weirs) | 775/775 + 2 auxiliary | computed, every dataset bitwise | not written | not run |
+| Manning's n Calibration g01 (S2; 2 inline weirs, obstructions) | 388/394 + 2 auxiliary | obstruction layouts refused; every computed element bitwise | — | — |
+
+West Fork's archived boundary data (`Delta_2020_HMS_Results.dss`) is not
+retained, so its plan cannot run as authored. The HEC-RAS check gives the
+native and engine copies of the structure-free variant identical constant
+inline hydrographs and a one-day window (`scripts/xs_tables/runnable_copy.py`).
+
+The writer caps each slice-dataset chunk at min(floor(50,000 / W), 120 x
+sections) rows, as 7.0.2's compression helper does (`3acdcea`). Bridge
+Hydraulics, Beaver Creek obstruction, Junction Hydraulics and West Fork stay
+refused in production because of their structures; the rows above allow them
+for validation.
+
+The three constructed fixtures were built to settle
+single native rules (vertical faces on banks and cuts, end-point and face
+levees, abutting, unsorted and blank-crest blocks, an inactive last interval,
+interior run starts on a face, a zero-width right overbank and a blank crest
+under an honoured HTAB request). Each holds one native geometry-only run;
+round 5 holds two (`proj5`, `proj5c`). The S2 fixtures are the S2
+workstream's frozen native geometries (`RAS_PREPROCESS_S2_FIXTURES`).
+
+The fixture root defaults to a local work folder and is
+configurable through `RAS_PREPROCESS_XS_FIXTURES`. `native_grid` asserts every
+elevation, packed offset and row count. `native_bitwise` asserts every
+computed value and pins the refusal counts. `native_tables` asserts the
+whole-geometry output, its inventory and shapes. The scope check admits river
+reaches, cross sections and junctions only in 1D-only 7.0.2 geometries.
+Structures still need native preprocessing.
+
+### 4.12 Workstream R2: D-4 workers, regions, D-2
+
+Status note. Native runs through RAS Commander on a CLB host (8 logical CPUs), on D:.
+
+| Case | Native | Result |
+|---|---|---|
+| D-4 `clc` at worker limits 4, 5, 6, 7, 8, 12, 16 | 7.0.2 Mapper (`native_workers.py`); 5–8 byte-identical to 7.0.1, 16 the same 72 cells | the engine rule (.NET `Parallel.For` schedule) is bitwise with all 7 runs in every Composite LC dataset; the one-mask rule differs at 5–16 |
+| D-4 g01 Composite LC + MFN at 4, 5, 8, 12, 16 | 7.0.2 Mapper | bitwise with all 5 (g01 does not discriminate) |
+| `be-g02-clc` (new: g02 with Composite LC, 28,449 real cells) at 1, 4, 5, 8, 8, 10, 12, 16 | 7.0.1 conversion (`prep_clc_case.py`), 7.0.2 Mapper | bitwise with all 8 (g02 does not discriminate) |
+| Muncie g04 roughness regions | 7.0.2 plan-compute preprocess of `RasExamples` Muncie, 2 identical runs | `Geometry/Land Cover (Manning's n)` 7/8 bitwise, also against the 7.0.1 J oracle and against the T two-area g11 case (plan compute and Mapper); `Internal Cells` has native's set in index order, not native's tile order |
+| `be701-ga-starter` (input only) | native fails on this input (D-2) | the default fails like native; `--correct-green-ampt-optional` writes -9999 for the two variables and records the correction |
+
+Evidence: `evidence/d4-partition/schedule-check-*-702.json`, `evidence/d4-partition/native-*-702-runs.jsonl`, `evidence/regions-r2/`, `evidence/residuals-r2/`. Reproduce: `stage2_corrections` tests `hecras_workers_match_native_7_0_2` (`RAS_PREPROCESS_D4_FIXTURES`) and `green_ampt_optional_correction` (`RAS_PREPROCESS_D2_FIXTURE`); test `regions` (`RAS_PREPROCESS_REGIONS_FIXTURE`); `scripts/d4_partition/schedule_check.py`.
+
+## 5. HEC-RAS 7.0.2 qualification
+
+Workstream U (status) recomputed the 7.0.1 oracles' exact inputs with 7.0.2 (`C:\Program Files (x86)\HEC\HEC-RAS\7.0.2`), using RAS Commander at `d80e45ace`. Between the two installs 37 of 281 files differ, `RAS Mapper.dll` among them (`scripts/qual_702/evidence/install-diff-701-702.json`), so identity was tested rather than assumed.
+
+| Case | 7.0.2 runs | 7.0.2 vs 7.0.1, 2D datasets | Engine vs 7.0.2 (bundle) |
+|---|---:|---|---|
+| Scott AFB | 3 | bitwise 28/28, all runs | bitwise 12/12 |
+| Upper Guadalupe 3 | 4 | r1 bitwise 34/34; r2–r4 differ on faces 477200, 567582 (N-2) | bitwise 17/17 (r1) |
+| LWI ELC | 2 | bitwise 37/37 | 17/20, face 49594 only |
+| Cummins 10 m | 2 | bitwise 28/28 (7.0.2 keeps 1.486 on SI) | bitwise 12/12 |
+| Muncie g02 | 1 + 1 fresh 7.0.2 PC HDF | bitwise 28/28 | bitwise 12/12 |
+| Bald Eagle g09 | 1 + 1 fresh 7.0.2 PC HDF | bitwise 37/37 (the fresh HDF differs outside the 2D tables, in the 1D cross-section tables written by `Ras.exe`) | bitwise 20/20 |
+| 16 L transplants | 1 each | bitwise 28/28 | bitwise 12/12 |
+| 8 O cases | 1 each | bitwise against both 7.0.1 runs | bitwise |
+| 7 ground-line systems cases | 3 each, identical | **differ in 9 datasets** (V-1); up to 206 faces, minima up to 7.49 ft apart; cells at most 0.036 ft | now bitwise 12/12 on the 5 then runnable (V) and on l1, l1t (W) |
+
+Verdict: native 7.0.2 writes the same 2D geometry tables as 7.0.1 on every qualified model and on the 24 controlled cases without multi-member ground-line systems, apart from the N-2 tie runs. The one behaviour change is V-1. A side finding: `GeomPreprocessor.run_geometry_preprocessor("03")` on 7.0.2 made `Ras.exe` compute every plan of the project (Muncie p01, p03, p04; Bald Eagle stopped after 34 min), while 7.0.1 computed only p03. This is a RAS Commander candidate defect; it was not filed (U).
+
+The archived native qualification cases and raw receipts are at a local work folder. The qualification runner stages new runs to the local `QUAL_ROOT`.
+
+**Later 7.0.2 coverage.** The local `both` reruns match 7.0.1 in every 2D dataset tested. See the archived gap-sweep report for later 7.0.2 results on workstream B variants, Vermilion, and selected K cases. See the producer-location audit.
+
+The HEC-RAS 7.0.2 change is listed by HEC in the [HEC-RAS 7.0.2 Release Notes, Resolved Issues](https://www.hec.usace.army.mil/confluence/rasdocs/rasrn/7.0.2/resolved-issues) as "Line Terrain Modifications Not Applying Profile In Multiple Systems". The page was checked on 2026-11-29; the item has no anchor of its own.
+
+## 6. Native HEC-RAS defects and how the engine treats them
+
+Full descriptions: [native-defects.md](native-defects.md). The standing rule (maintainer, 2026-11-29): a defect HEC has fixed is followed, with a notice when the fix changes the result; a defect HEC has not fixed is copied by default, with its own opt-in correction flag. A correction that changes output is recorded in `corrections` (JSON report and `manifest.json`), on one stderr line, and in the root attribute `ras-commander Corrections` of a written HDF.
+
+| ID | Stage | Defect | HEC status | Engine default | Correction | Evidence |
+|---|---|---|---|---|---|---|
+| V-1 | 1 (→ 3, 4) | 7.0.1 skips ground-line features after the first multi-member `System Name` system in face profiles | fixed in 7.0.2 (Resolved Issues) | follows 7.0.2; notice `hecras-7.0.1-groundline-system-name` with the layers. No 7.0.1 mode | — | bitwise against 7.0.2 on l1, l1b, l1bt, l1t, l2, l2t, l3t; real models carry no `System Name` field |
+| W-1 | 1 (→ 3, 4) | rotated non-circular ellipse: rotated-frame crossing projected onto the unrotated face | not listed in 7.0.2 Resolved Issues; 7.0.1 and 7.0.2 identical on this path | copied, including GDI+ round-toward-negative binary32 arithmetic | `--correct-rotated-ellipse-crossings` (`hecras-rotated-ellipse-face-crossings`) | 5 cases bitwise against 7.0.2 |
+| D-4 | 2 (runs in Stage 4) | Composite LC cell mask never cleared | not listed | copied: each thread's mask carried across the cells .NET `Parallel.For` hands that thread in 1,000-cell blocks (`CompositeMask::NativeStale { workers, processors }`); `--hecras-workers N` (default 1, any count) and `--hecras-processors P` (default 8); notice `hecras-composite-mask-worker-dependent` | `--correct-composite-mask` (`hecras-composite-mask-stale`) | 25 native 7.0.1 runs (`evidence/d4-partition/partition-rule-701.json`) and 20 native 7.0.2 runs on three geometries at limits 1–16 (R2, `schedule-check-*-702.json`): the schedule rule is bitwise with every run; the correction changes 2,184 of 18,066 cells on `clc` |
+| D-5 | 2 | MFN polyline base table can drop `LCMann` overrides on a network share | Location-dependent in 7.0.1 and 7.0.2 | `MfnBaseOverrides::Applied` follows local-disk HEC-RAS | `--hecras-network-share-mfn-drop` approximates Mapper on the share | Three changed face datasets on archived `both`; `mfn` matches |
+| L-1 | 3 | long-face (> 1,000 points) integration race | — | deterministic serial integration (native output not reproducible) | none | Vermilion: Rust equals the delivered 6.4.1 tables on all 8 long faces; the 7.0.1 oracle differs on 6 |
+| N-1 | 1 (→ 3, 4) | control-point quadtree race in polygon and ground-line modifications | — | uncorrupted single-threaded result | none | Scott AFB 15 + 4 runs; Muncie `q_1100_after`; l1b 7.0.1 control run c2 (60 faces, 36 cells) |
+| N-2 | 1 | tile-piece order depends on thread scheduling | — | ascending tile index (equals the managed 1-worker pool) | — | Upper Guadalupe 3 runs |
+| N-3 | 4 | stitch-edge order uses a process-assigned CLR type id | — | fitted K(9) = 0x132F8B16 | — | Scott AFB 7808; Vermilion 6 cells |
+| D-1 | 2 | `Property Tables LC Hash` never reported current | — | hash emitted; currency rule under P1.5 | — | — |
+| D-2 | 2 | Green-Ampt optional variables treated as mandatory | not listed | copied: fails like native, and the error names the flag | `--correct-green-ampt-optional` (`hecras-green-ampt-optional-mandatory`) | `ga` variant fails natively; `be701-ga-starter` test (R2) |
+| D-3 | 2 | calibration-region priority differs between code paths | — | copied per path; closed in R2 (no single intended order to correct to) | — | no fixture with overlapping calibration regions in the polyline path |
+
+**Stage 2 defaults.** Workstream X aligned the CLI and library with the then-current oracles. The D-5 location study changed the default to apply the MFN base overrides on 2026-11-30. `Stage2Options::native_compatible()` aliases `default()`; `Stage2Options::corrected()` selects the fresh Composite LC mask. The hidden `--mode corrected` enables that same mask and uses root units by default. The producer-location audit records both local references and the H: reproduction.
+
+**D-4 at every worker count (2026-12-01, R2).** The partition is .NET Framework `Parallel.For` range partitioning over the native parallel loop blocks of 1,000 cells:
+- the blocks are cut into ranges of ⌊blocks / ProcessorCount⌋ blocks;
+- there are W + 1 workers (the pool limit plus the calling thread), and worker k starts in range k mod ranges;
+- each request takes 1, 2, 4, … up to 16 blocks;
+- each thread's mask is carried across all its blocks.
+
+This reproduces every native 7.0.2 run measured (`clc` at 4–8, 12 and 16; g01 at 4–16; g02 at 1–16), so the refusal above 4 workers is lifted. Two limits remain:
+- the processor count could not be varied natively, because .NET Framework ignores `DOTNET_PROCESSOR_COUNT`;
+- the 1,000-cell block is measured on one cell count.
+
+The paragraph below records the earlier state.
+
+**D-4 partition (2026-11-29, X).** X kept workstream B's rule of a fresh mask every 4,000 cells and stated it as reproduced for 1 to 4 workers. That was measured on `clc` only, where no 4,000-cell boundary changes the output. Native reruns through RAS Commander show that at worker limits 1 to 4 native carries one mask through every real cell. On g01 with Composite LC and MFN the 4,000-cell rule failed at cells 68,000 and 68,001; the one-mask rule is bitwise there at limits 1, 2, 4 and 8. The engine default is now one mask, computed in parallel with the same result. The notice, README and [native-defects.md](native-defects.md) state the measured scope (Bald Eagle geometries, one 8-CPU host) and that native values may differ for another geometry. Repeated native runs were bitwise identical at every limit. Open: the rule above 4 workers (5–8 start a second mask at cell 10,000 on `clc`; 16 differs again) and a model other than Bald Eagle. ras-commander's `ras_commander/geom/_rust_preprocess.py` (branch on a local work folder, `245d71bc0`) still passes `--mode`; exposing the two flags is a follow-up there.
+
+**Related behaviours that are not defects.** Vermilion's 1000 (infiltration) and 0 (percent impervious) values are the model's calibration regions (P). The `External Dependencies` layer fallback (P). The US conveyance constant 1.486 on SI geometry (J; candidate "D-6", not registered).
+
+## 7. Known residual differences and open items
+
+| Item | Case | Difference | Status | Question |
+|---|---|---|---|---|
+| Vermilion cell 68803 | RM-04 | infiltration parameters: native 1000, Rust the class value (999.46 difference). Native's infiltration class there equals Rust's, so a native region TIN contains the point. The centre is 24 ft outside `Barren Land` part 0 and 615 ft from the apex where the bridge and closing constraints snap together (R2) | open | T-1, R2-2 |
+| Vermilion 6 long faces | RM-04 | `Faces Area Elevation` (n 2.1e-5), 5 centroids | native nondeterminism (L-1). Decided in R2: keep the deterministic serial result, which equals one native output bitwise; excluded from parity | — |
+| Composite LC on coarse land cover | S-1 lc120 | 60 of 19,597 cells' Composite LC averages. All 60 straddle a 256-pixel tile edge of the 120 ft GeoTIFF; pixel-ownership variants do not help (R2) | open, narrowed | T-3, R2-3 |
+| Region `Internal Cells` order | Muncie g04, Bald Eagle g11 | the set equals native's. Native lists the cells in a tile order (on Muncie a 450 ft grid, by bounding box), and 7.0.1 and 7.0.2 order them differently | open | R2-1 |
+| N-3 type id | RM-01, RM-04 | t is fitted (9, 10 and 15 indistinguishable), not established | another host flow could change order-sensitive stitch cells by a few pixels | Q-1 |
+| Override sub-raster | — | sub-raster refuted on three oracles; not implemented | no oracle shows it | S-1 / M.3 follow-up |
+| Regions across areas | S-2 case | shared walk start across areas tested on one region in one case; family regions across areas not tested separately | partly covered | S-2 |
+| Weise units | RM-22 | root SI, some table attributes ft | unresolved | — |
+| Cummins SI constant | RM-05 | native uses 1.486 on SI; not confirmed against a GUI recompute | open ([native-defects.md](native-defects.md)) | — |
+| Weise producer endpoints | RM-22 | Mapper and PC paths differ by up to 4.9e-6 m at equal-station ties (pre-PR #895) | explained (sort); both reproduced | — |
+
+Closed residuals, for reference: ELC face 49594 (R2: equal-station re-injection from the crossing state), D-4 above 4 workers (R2: `Parallel.For` schedule), be-g01-clcmfn cells 68,000 and 68,001 (one-mask D-4 rule, 2026-11-29), Bald Eagle g03 region ties (S), Scott AFB 7808 and bracket stations (M, N), Upper Guadalupe 567582 and 618300 (M), `o_g4t` face 32 (R), ELC face 28470 and Stage 2 polygon containment (R), Vermilion stitch cells (Q), Vermilion cell 143347 (R), MFN clip (S), Chippewa layer lookup (P).
+
+## 8. Coverage gaps
+
+What has **not** been validated against native output:
+
+**2D structures (S1).** The 2D-bridge family of curves; weir-map stations of structures with a weir profile; the start-extension rule of lateral 2D sides; skewed, multi-segment and non-georeferenced 2D bridges; `Bridge Opening (2D)`; IBC field rules with more than one SA/2D connection. No HEC-RAS plan compute has run from written structure tables.
+
+**Geometry scope.** Mixed 1D/2D and pre-7.0.2 1D tables are unqualified, as are inline structures, bridges, culverts and multiple openings, SA/2D connections, SA/SA connections with a rating family, storage-area association tables, pump stations outside a 7.0.2 pipe geometry, pipe networks in 7.0.1 or 6.x layouts, pumps with a 2D-area end but no stored centerline, and pipe-node sampling on ground-line or ellipse terrain modifications. The engine refuses each of them. The stage-C pump records (`GeomPreprocess`) are verified but not written. Scope detection uses HDF tables or, where supported, plain-text records; its detection is checked against HEC-RAS 6.2 to 7.0.1 example geometry HDFs, the plain-text fallback only against synthetic text. Pipe networks have no plain-text form, so a pipe network is not detected in an HDF without its tables.
+
+**Versions.**
+- HEC-RAS versions other than 7.0.1 and 7.0.2. The 6.6 lane was dropped by maintainer decision (2026-11-28); 6.6 geometry HDFs store no face profiles, so Stage 1 cannot be compared there. Geometry with another `File Version` is processed with a warning.
+- 7.0.1 natives of the W cases (w_rot, w_edge, w_multi); the 7.0.1/7.0.2 identity on that path rests on l1/l1t.
+- 7.0.2 runs of Vermilion, the Stage 2 fixtures other than `both`, and the K cases.
+
+**Rotated ellipses (W-1).**
+- Angles below about 0.002°, and the angle -234.045182°, where the study models GDI+ sin and cos as one ulp off; 0.01° and 0.033° are bitwise.
+- The exact float tangent (zero binary32 discriminant): an error by design, as native throws and writes no tables. Not reached by any fixture.
+- A first face vertex within about 1e-5 ft of the perimeter (first-order start nudge instead of native's three-iteration projection). Not observed.
+- GDI+ round-toward-negative semantics on Windows builds other than the one measured.
+
+**Terrain modification forms refused or untested.**
+- Refused: `Encroachment Polygon`, `Levee1`, `Pier`, `Tree`, `Rectangle`, `Triangle` layer types; shape-file-Z polygons; multi-part polygons with boundary elevations, shape Z or control points; named ground-line systems whose layer has control points; boundary elevations sampled from the terrain under 6.6.
+- Bosque's clone terrain with `ElevRectangles` (SetValue lake): the clone link is now followed, but no native oracle exists (> 2 h native).
+- The seven K-only cases have not been rerun since workstream K.
+
+**Stage 2.**
+- D-2 and D-3 are decided (R2). Overlapping calibration regions in the D-3 polyline path have no fixture. The D-2 corrected tables have no native reference, because native writes none.
+- Green-Ampt starter layers (native fails); raster-backed sediment layers, porosity and spiral intensity.
+- Composite LC with land cover coarser than the cells (T-3: the tile-edge cells); Composite LC at scale, and on any model other than Bald Eagle (Cummins with Composite LC: native-defects open item 2).
+- The D-4 schedule rule is measured on Bald Eagle g09 (`clc`), g01 and g02, on one 8-CPU host. Other processor counts are not measured, nor is the 1,000-cell block on cell counts other than 18,066.
+- Family calibration regions spanning several areas. Manning's n region membership across areas is measured (R2).
+- `Geometry/Land Cover (Manning's n)`: the `Internal Cells` order (R2-1); regions with more than one part; geometries with several regions.
+
+**Mesh and scale.**
+- Long faces in a controlled fixture: only Vermilion has faces over 1,000 points, and its native output is racy; the Rust path is qualified on synthetic long faces (`long_faces.rs`).
+- Pyramid levels above 0: Cummins 1 m (432 cells) and Tickfaw (40) only.
+- Large models with several 2D areas or several terrain sources at eBFE scale; Bayou Teche, Lower Grand and East Galveston Bay have no oracle.
+- Cases that failed natively (Amite WA1, WA3, WA4, WA5, USGS Ithaca, Bosque) or lacked source data (Chappepeela, Bayou Teche impervious, Vermilion g01 archive).
+
+**Solver and integration.**
+- Solver runs only on Ether Hollow p01 and Bald Eagle p03, on 7.0.1, without terrain modifications; none on 7.0.2, none with Rust Stage 1 products from a modified terrain, none with a design-storm or rain-on-grid plan other than the D-4 test, none with Green-Ampt or Deficit & Constant.
+- Write-back that changes a dataset's row count.
+- 7.0.2 plan-compute workflows, given the all-plans `Ras.exe` finding.
+
+**Regression currency.** The last full sweep (41 K/L, 19 J, 22 families, 8 O, four real models) was on the workstream T binary. V, W and X reran only subsets. The one-mask D-4 build was checked on the 13-case X set, both J Composite LC cases and the full test suite. It changes output only where Composite LC is on and a 4,000-cell boundary changes a cell; among the recorded cases that is be-g01-clcmfn alone.
+
+## 9. ras-commander harness runs
+
+`GeomPreprocessor.validate_rust_equivalence` (ras-commander commit `245d71bc0`, branch at a local work folder; not in the shared a local work folder checkout at the time of workstream U) runs native HEC-RAS and the engine on the same geometry through RAS Commander and compares 28 datasets. Live runs on Muncie g02, reported by the maintainer. Engine binaries: `f0a8b24` and `45a5804`, both clean builds.
+
+| ID | Geometry | Native | Result | Verdict |
+|---|---|---|---|---|
+| H-01 | Muncie g02 | 7.0.1 | 28/28 datasets bitwise | equivalent |
+| H-02 | Muncie g02 | 7.0.2, default selection, on a 7.0.1-converted copy | 28/28 bitwise | equivalent |
+| H-03 | Muncie g02 with a levee layer: a 2-member `System Name` system plus a lone levee | 7.0.1 | V-1 notice fired; 19 bitwise and 9 expected differences (155 faces, 51 face points, 32 cells, 0 unexplained) | equivalent |
+| H-04 | H-03 geometry | 7.0.2 | 28/28 bitwise | equivalent |
+| H-05 | Muncie g02 with a rotated ellipse, correction requested | 7.0.1 | uncorrected output 28/28 bitwise; the corrected run changed 32 face profiles (up to 42.08 ft) and 8 cells | equivalent |
+| H-06 | JunctionHydraulics g03 (`RasExamples`, structure-free; plan 04) | 7.0.2, geometry-only plan compute | 27/27 1D datasets bitwise (36,821 values); 3 reaches, 12 sections, 1 junction | equivalent |
+| H-07 | Davis g02 (`RasExamples`, converted to 7.0.2; pump station allowed for validation) | 7.0.2, RAS Mapper (2D) and forced `RasProcess.compute_geometry` (pipes) | 56 2D and 31 pipe datasets bitwise (133,736 pipe values) | equivalent |
+| H-08 | West Fork Calcasieu structure-free variant `WF_xs_702_a` (runnable copy, `runnable_copy.py` plans 01 and 02) | 7.0.2, geometry-only plan compute (679 s) | 27/27 1D datasets bitwise (182,018,577 values); 24 reaches, 1,808 sections, 10 junctions | equivalent |
+| H-09 | Lateral Structure Overflow Weir, LatMultXS g01 (`RasExamples`, plan 01; copy pruned to plan 01; converted to 7.0.2) | 7.0.2, geometry-only plan compute | 25 1D datasets, 41 connectivity datasets (including `Polygon Area`) and the attributes of 6 connectivity groups bitwise (332,926 values); stored connectivity removed on both sides first and rebuilt by both | equivalent |
+| H-10 | Davis g02 (`RasExamples`, copy pruned to the plan using g02, converted to 7.0.2), no override | 7.0.2, RAS Mapper (2D) and forced `RasProcess.compute_geometry` (pipes, pumps) | 56 2D, 31 pipe and 1 pump dataset (`Outlet Cells`) bitwise; pump cells seeded invalid on both sides first and rebuilt by both | equivalent |
+
+H-06 to H-08 (2026-12-01) used ras-commander branch `feat/experimental-rust-preprocess` (a local work folder) and the integration engine build of `feat/integration-1d-pipes`, with `RAS_COMMANDER_PREPROCESS_SCRIPTS` set to this checkout's `scripts/`. The harness writes the 1D and pipe tables through `scripts/xs_tables/write_back.py` and `scripts/pipe_networks/write_back.py`, and compares each written dataset with native.
+
+H-09 and H-10 (2026-12-01) used ras-commander `feat/experimental-rust-preprocess` at `effb65b97` and this branch's engine at `bd8572d` (SHA-256 `829b3878…749c5087`), one job at a time on D:. They are the first harness runs with storage areas, a lateral structure and the compiled connectivity (S2) and with a qualified pump station (P1).
+
+H-03 and H-04 reproduce, on a fresh geometry, the V-1 behaviour of: the 9 differing datasets are the 9 that differ between the native releases. H-05 confirms on 7.0.1 what W showed on 7.0.2: the default copies W-1 and the correction changes only the faces it should.
+
+## 10. Conflicts and missing records
+
+1. **Workstream L wording corrected later.** L listed Upper Guadalupe face 618300 as outside every modification and Scott AFB cell 7808 as a TIN-error cell. M showed 618300 is obstructed by `Channels` feature 95 and that 7808's flags (17) are stitch TIN plus masked no-data.
+2. **Superseded results.** U records the engine as differing from 7.0.2 on the 7 systems cases and reproducing 7.0.1; V and W supersede this. The "41/41 K/L bitwise" of workstreams N–T is against 7.0.1 oracles; after V, five of those cases (l1b, l1bt, l2, l2t, l3t) are bitwise against 7.0.2 and differ from their 7.0.1 oracles by design.
+3. **Managed-pool determinism.** N found the 1-worker managed pool repeatable on Upper Guadalupe (2 of 2 runs). U found 5 of 6 managed-pool runs, of both versions, departing from the oracle on tie faces, with another HEC-RAS workload on the host. The records do not resolve why.
+4. **EnDMC oracle provenance.** L states a 7.0.1 ELC oracle "cannot be obtained with the available APIs". P to X use the EnDMC Mapper recomputes "A" of ELC and Vermilion, whose procedure is recorded only in a local work folder (outside the repository; offloaded to a local work folder). The oracles themselves sit on a CLB host's local a local work folder, not on the NAS. No oracle manifest exists for them in `oracles/`.
+5. **Harness records.** The runs have no evidence file in this repository, and the record does not say which engine binary served which run. `f0a8b24` predates rotated-ellipse support (workstream W, `45a5804`), so H-05 must have used `45a5804`. Both binaries predate `511fcb9`; X showed byte-identical bundles across that change.
+6. **Conveyance constant on Weise.** Workstream A's table lists the Weise plan-compute producer with constant 1.0 (SI) and the Mapper producer with 1.486; J concludes native 7.0.1 uses 1.486 on SI "whichever path writes the tables". Weise does not discriminate the constant, so A's 1.0 entry is not evidence either way. Cummins 10 m is the only discriminating case.
+7. **Cell counts on Cummins 10 m.** The oracle catalog lists 191,810 "cells with volume curves" (and D-4 cites 191,810 real cells); J, C and the parity records count 194,186 cells. The bases differ (real cells against all cell rows); neither record states the virtual-cell count.
+8. **Cummins 1 m location.** The oracle was on a local work folder; the 2026-11-28 offload lists D:'s `ebfe` as "empty, becomes the local re-stage root", and the README refers to "the re-staged Cummins 1 m". The current location of `Cummins2D.g01.oracle-w1-1.hdf` is not stated in the repository.
+9. **Workstream K cases outside the regression set.** `i_poly_set`, `i_poly_hi`, `i_poly_lo`, `j_straight_clamp`, `j_straight_full`, `i_levee2`, `i_levee3` (`evidence/terrain-mods/allcmp-k2.json`) are not in `evidence/terrain-mods-l/cases.json`, so no workstream after K reran them.
+10. **J case count.** J reports 20 validated cases; later regressions use 19. The missing one is `ebfe-amite-wa2`, which has only a plan-compute oracle (`evidence/closure-t/regress-kl-j-t1.json`).
+
+Resolved on 2026-11-29 and removed from this list: the X regression count (12 cases and 12 files in X; 13 in the rerun with `be701-ga-full`), the D-4 "reproduced for 1 to 4 workers" claim (one mask carried through every cell, now the engine rule; scope stated in the notice), and `ga-full` missing from the X regression (now run: bitwise).
+
+## 11. Reproduction reference
+
+### Fixtures and environment variables
+
+| Env var | Default | Content | Tests |
+|---|---|---|---|
+| `FAST_PREPROCESS_ORACLE_ROOT` (`RAS_PREPROCESS_RESIDUALS_ROOT` accepted) | a local work folder | J/L real-model oracles | `residuals_m`, `stitch_order_q`, `cli` |
+| `FAST_PREPROCESS_QUAL_ORACLE_ROOT` | a local work folder | Archived 7.0.2 qualification cases | `scripts/groundline_v/verify.py` |
+| `RAS_PREPROCESS_STAGE1_ROOT` | a local work folder | `fixtures-c/*`, `evidence/weise-fresh/*` | `stage1_parity` |
+| `RAS_PREPROCESS_STAGE4_FIXTURES` | a local work folder | Ether Hollow, Cummins 10 m, Weise, Bald Eagle | `ras-preprocess-stage4` `native_parity` |
+| `RAS_PREPROCESS_STAGE3_FIXTURE` | `working/stage3-face-table-fixture/*` (ignored folder; copy it into a new worktree from the main checkout a local work folder) | Stage 3 dumps (`scripts/dump_stage3_fixture.py`) | `ras-preprocess-core` `native_parity`, `long_faces` |
+| `RAS_PREPROCESS_PIPE_FIXTURES` | a local work folder | P1 7.0.2 pipe fixtures (Davis, BeaverLake) | pipes `native`, cli `scope` |
+| `RAS_PREPROCESS_STRUCT_FIXTURES` | a local work folder | S1 7.0.2 2D-structure fixtures (Bald Eagle p01, p03, p04, p05, p18; Muncie p03, p04) | structures `native` |
+| `RAS_PREPROCESS_STAGE2_FIXTURES` | a local work folder; `fixtures`; `fixtures-i`; `fixtures-d` | `be701-<variant>` | `stage2_parity`, `class_raster_fast`, `stage2_corrections` |
+| `RAS_PREPROCESS_STAGE2_WEISE` | a local work folder | Weise 7.0.1 archive | `stage2_parity` |
+| `RAS_PREPROCESS_ETHER_HOLLOW_G01` | a local work folder | Ether Hollow | `cli`, `ether_hollow`, hdf `fixtures` |
+| `RAS_COMMANDER_EBFE_ROOT` | a local work folder | Cummins 10 m source | hdf `fixtures` |
+| `RAS_PREPROCESS_ALL_FIXTURE` | a local work folder | staged Bald Eagle | `all_stages_bald_eagle_bitwise`, `all_sweep_matches_separate_stages` |
+| `RAS_PREPROCESS_SI_FIXTURE` | `<oracle root>\ebfe-cummins10m\src\Cummins2D.g01.oracle.hdf` | Cummins 10 m | `native_mode_defaults_to_us_conveyance_constant` |
+| `RAS_PREPROCESS_CHIPPEWA_701` | a local work folder | Chippewa_2D | `chippewa_701` |
+| `RAS_PREPROCESS_TERRAIN_MODS_FIXTURES` | a local work folder | K cases | `terrain_mods` |
+| `RAS_PREPROCESS_TERRAIN_MODS_L_FIXTURES` | a local work folder | L cases (7.0.1) | `terrain_mods` |
+| `RAS_PREPROCESS_TERRAIN_MODS_V_FIXTURES` | a local work folder | l1bt, l3t | `terrain_mods` |
+| `RAS_PREPROCESS_TERRAIN_MODS_O_FIXTURES` | a local work folder | O cases | `terrain_mods` |
+| `RAS_PREPROCESS_TERRAIN_MODS_ELLIPSE_FIXTURES` | a local work folder | W cases, l1, l1t (7.0.2) | `terrain_mods` |
+| `RAS_PREPROCESS_XS_FIXTURES` | a local work folder | D1 cross-section geometry and plan pairs (7.0.2) | `native_grid`, `native_bitwise`, `native_tables`, `one_d` |
+| `RAS_PREPROCESS_S2_FIXTURES` | a local work folder | S2 geometries: inline, lidded, pilot and end-walled sections (7.0.2) | `native_bitwise`, `native_tables` (and S2's `storage_s2`) |
+| `RAS_PREPROCESS_D4_FIXTURES` | a local work folder | `clc` native 7.0.2 runs at 7 worker limits | `stage2_corrections` |
+| `RAS_PREPROCESS_D2_FIXTURE` | a local work folder | ga-full with the two Green-Ampt optional variables blanked | `stage2_corrections` |
+| `RAS_PREPROCESS_REGIONS_FIXTURE` | a local work folder | Muncie g04, native 7.0.2 | `regions` |
+| `RAS_PREPROCESS_BRIDGE_FIXTURES` | a local work folder | B1 bridge geometry HDFs (7.0.2) | `native_bridge` |
+| `RAS_PREPROCESS_ENDMC_VE` | a local work folder | Vermilion | `stitch_order_q` |
+| `RAS_PREPROCESS_Q_SAFB` | `<oracle root>\usgs-safb\src\SAFB_RAS2D.g01.L.oracle.hdf` | Scott AFB | `stitch_order_q` |
+
+Fixture tests covered by the shared policy print `FIXTURE_SKIP` when an input is absent. Set `RAS_PREPROCESS_REQUIRE_FIXTURES=1` to turn missing inputs into test failures. Use `--show-output` to see messages on a passing run. Fixture folders carry `MANIFEST.txt` hash lists. Verify archived oracles with `python scripts/oracle.py <hdf> --verify oracles/<id>.json`. Keep `CARGO_TARGET_DIR` and staged models on a local disk. Use `scripts/stage_local.py` for model staging.
+
+### Test index
+
+| Test | Crate | Asserts |
+|---|---|---|
+| `stage1_native_parity`, `stage1_thread_count_invariance` | stage4 `stage1_parity` | 6 fixtures bitwise in `Faces Profile` and `FacePoints Elevation`, Stage 3 chain bitwise; 1/2/4/8 threads identical |
+| `stage3_parity_against_native_701` | core `native_parity` | Stage 3 tables within 1 ulp (observed 0) on the dumps; long faces excluded |
+| `long_faces_*`, `threshold_matches_native_smart_for` | core `long_faces` | synthetic long faces against a binary64 serial reference; thread invariance |
+| `face_table_analytic` (9 tests) | core | analytic face tables (flat, V-notch, trapezoid, multi-n) and thread invariance |
+| `stage4_native_parity`, `stage4_thread_count_invariant` | stage4 `native_parity` | 4 fixtures bitwise in Stage 4 tables; 1 vs 4 threads |
+| `stage2_bald_eagle_parity` | terrain `stage2_parity` | 9 fixtures bitwise in every Stage 2 dataset; records `corrected_vs_native` |
+| `fast_block_decode_matches_terrio` | terrain `class_raster_fast` | direct decoder equals terrio on every block |
+| `chippewa_701` (3 tests) | terrain | layer lookup and polygon priority |
+| `all_stages_bald_eagle_bitwise`, `all_sweep_matches_separate_stages`, `native_mode_defaults_to_us_conveyance_constant`, version tests | cli `cli` | end-to-end bitwise; sweep equals separate stages; US constant default; `File Version` handling |
+| `upper_guadalupe_stage1_is_bitwise`, `scott_afb_is_bitwise` | cli `residuals_m` | real-model bitwise |
+| `vermilion_order_sensitive_stitch_cells_are_bitwise`, `scott_afb_cell_7808_is_bitwise` | stage4 `stitch_order_q` | K(9) order-sensitive cells |
+| `terrain_mods` (K, L, O, V, W tests) | cli | controlled cases bitwise (Muncie's 1D components allowed with `--allow-unqualified-component`); V-1 notice; W-1 correction recording |
+| `stage2_corrections` (9 tests) | cli | native default bitwise with the D-4 notice; D-4 correction and D-5 share approximation; `--hecras-workers`; the D-4 rule against native 7.0.2 at 4–16 workers; the D-2 correction; `--mode` alias; manifest; be-g01-clcmfn bitwise at 1 and 4 workers |
+| `regions` | cli | Muncie g04 `Geometry/Land Cover (Manning's n)` against native 7.0.2 |
+| `terrain_modifications` (6 tests) | stage4 | refusal of unsupported forms with the form named |
+| `scope` (8 tests) | cli | geometry scope check: exit code 3, `refused` record, nothing written, placeholders, plain-text fallback, `--allow-unqualified-component`; each component class on the `fixtures-scope` example geometries (`RAS_PREPROCESS_SCOPE_FIXTURES`); the in-scope oracles not refused |
+| `features` unit tests | hdf | structure classification, plain-text record counts, text-file lookup |
+| `native` (5 tests), unit tests (3) | structures | weir-map face points on every Bald Eagle connection; exact-or-refused stations; laterals refused; p05 2DBR tables (five bitwise, the US Cells residual pinned); RasGeomPreprocess inventory rules |
+
+### Scripts
+
+| Script | Purpose |
+|---|---|
+| `scripts/validation_sweep.py` | J sweep driver: `prep`, `oracle`, `rust`; `compare_bundle` |
+| `scripts/residuals_m/regress.py` | K/L/J/Scott AFB/Upper Guadalupe regression (`REGRESS_WORK`, `--j`) |
+| `scripts/terrain_mods_l/mkcase.py`, `gen_specs.py`, `transplant.py`, `real_oracle.py`, `accept.py` | controlled-case authoring, oracles and acceptance (`MKCASE_ROOT`, `MKCASE_HECRAS_VERSION`) |
+| `scripts/endmc_p/fullcmp.py` | every shared dataset against native |
+| `scripts/qual_702/qual702.py` | 7.0.2 staging, native runs, native-vs-native comparison |
+| `scripts/groundline_v/verify.py`, `scripts/ellipse_w/verify.py`, `scripts/native_default_x/compare.py` | V, W, X verification |
+| `scripts/d4_partition/native_workers.py`, `summarize.py`, `cellcmp.py`, `engine_check.py`, `schedule_check.py`, `prep_clc_case.py` | D-4 partition study: native reruns at chosen worker limits, per-cell comparison with candidate partitions, the engine's schedule rule against every run, authoring a Composite LC variant |
+| `scripts/regions_r2/native_muncie_p04.py`, `scripts/residuals_r2/t2_native_face_profile.py` | R2 native references: Muncie g04 regions; the ELC face 49594 profile |
+| `scripts/residuals_n/native_repeat.py`, `native_diff.py` | native repeat runs and diffs |
+| `scripts/ebfe_native.py`, `scripts/ebfe_rust.py` | eBFE native oracles and Rust parity/bench |
+| `scripts/stage2_fixtures.py` | Stage 2 fixture authoring (`RAS_STAGE2_FIXTURE_ROOT`, `RAS_STAGE2_FIXTURE_ROOTS`) |
+| `scripts/solver_handoff.py`, `scripts/solver_full_rust.py`, `scripts/hdf_writeback.py` | solver runs and guarded write-back |
+| `scripts/oracle.py` | capture and verify archived oracles |
+| `scripts/structures_2d/build_fixtures.py`, `write_back.py`, `roundtrip.py` | S1 native 7.0.2 references (two runs, compared), structure bundle write-back, strip-regenerate-write round trip |
+
+If you publish results produced with this engine, citing RAS Commander is appreciated; see the [citation guide](https://rascommander.info/ras/cite/).
+
+## P1. Pipe networks
+
+Pipe networks, conduits and nodes are **qualified for HEC-RAS 7.0.2 only** (maintainer rule, 2026-11-30). A geometry with a pipe component must carry the root `File Version` `HEC-RAS 7.0.2 October 2026`. Any other label, 7.0.1 and 6.x included, is refused with reason `pipe-network-file-version`, even with `--allow-unqualified-component`. The pre-7.0.2 drop-inlet and flap-gate attribute layout is also refused. Pump stations are qualified inside a 7.0.2 pipe geometry (2026-12-01, below).
+
+**Rule.** Every pipe dataset is bitwise, or has a documented residual under 1e-6 ft, on every 7.0.2 fixture, across at least two independent networks. Davis and BeaverLake meet it.
+
+**Fixtures.** Both projects were first converted to native 7.0.2 projects through RAS Commander (`scripts/pipe_networks/convert_to_702.py`: `GeomPreprocessor.run_geometry_preprocessor` on HEC-RAS 7.0.2, on local disk I:, from the PR #906 worktree). The plan-compute writer (`Ras.exe`) stamps `HEC-RAS 7.0.2 October 2026` and writes the 7.0.2 attribute layout. On BeaverLake it migrated the legacy drop inlets into the named definition `Top Inlet 1` on 9 nodes, added `DS Gate Type`, wrote `Instantaneous` capitalized and kept the legacy columns after the new ones. Each fixture then starts from a fresh copy of the converted project, forces a mesh rebuild (`Version` `1.0.18`) and runs `RasProcess.compute_geometry` twice on local disk. The fixture root is a local work folder. It holds the inputs, native HDFs, logs, repetition receipts, both terrains and the conversion products and receipts (`conversion/`).
+
+| Fixture (7.0.2) | Native repeatability (2 runs) | Rust regenerated (29 network + 2 terrain profile) | Pipe datasets after write-back | Authored pipe datasets vs. native |
+|---|---|---:|---:|---:|
+| Davis | 44/44 pipe, 62/62 2D | 31/31 | 44/44 | 13/13 |
+| Shape matrix | 44/44, 62/62 | 31/31 | 44/44 | 13/13 |
+| Junction shift | 44/44, 62/62 | 31/31 | 44/44 | 13/13 |
+| Link reuse | 44/44, 62/62 | 31/31 | 44/44 | 13/13 |
+| Culvert opening | 44/44, 62/62 | 31/31 | 44/44 | 13/13 |
+| Conduit reroute | 44/44, 62/62 | 30/31: `Cell Polygons Points` 3 rows, M 1 ULP (5.7e-14 ft) | 43/44 (same rows) | 13/13 |
+| BeaverLake g01 | 44/44 pipe, 34/34 2D | 31/31 | 44/44 | 13/13 |
+| BeaverLake shape variant | 44/44, 34/34 | 31/31 | 44/44 | 13/13 |
+| Pipe Arch, Conspan 13/15/17/20 | geometry writer fails twice per fixture | Rust refuses each case, no bundle | — | — |
+
+Write-back preserved every 2D dataset (62/62 Davis, 34/34 BeaverLake), and every input and oracle stayed byte-identical through each Rust command. The node terrain resampling reproduced the stored `Terrain Elevation` on every fixture (0 differences). Two complete comparison runs gave identical parity records. The only field that differed was `unqualified_components_allowed`, because the first run used the build from before qualification. As a second-writer check, the Ras.exe conversion products are bitwise with the engine in all 29 network datasets of both networks.
+
+**Conduit terrain profiles.** 7.0.2 writes both `Terrain Profiles` datasets when it writes a 7.0.2-layout geometry (both writers, every fixture). It drops them only while migrating a pre-7.0.2 attribute layout (Ras.exe conversion of BeaverLake; 4 of 4 local RasProcess runs on the legacy layout). The engine refuses that layout, so it writes the profiles. They are bitwise on all 8 fixtures.
+
+**Top Inlets nondeterminism.** The earlier BeaverLake runs differed in the `Geometry/Pipe Nodes/Top Inlets` group. The cause is the network share, not the geometry. Retained runs on the H: share wrote an empty group (stock, both runs), no group (the first shape trial) or a partial group (`Points Info` and a (0, 0) `Points Points`, no `Attributes`; first shape rerun). Local runs on I: wrote the complete group in every case: `Attributes` (4 definitions), `Points Info` (4) and `Points Points` (9 nodes). That held in 4 of 4 RasProcess runs on the legacy layout, 4 of 4 on the 7.0.2 layout and both Ras.exe conversions. The engine does not regenerate the inlet definitions, which geometry preprocessing does not compute. Write-back preserves the authored group, which equals native 7.0.2 on every fixture. Native runs must stay on local disk.
+
+`conduit-reroute` keeps its known 1-ULP residual in the M coordinate of `Cell Polygons Points` rows 2302, 2303 and 2309 (cell 438, conduit 23, ID 110). It is under the 1e-6 ft tolerance and pinned by `conduit_reroute_residual_is_pinned`.
+
+**Pumps and remaining gaps (2026-12-01).** Seventeen new native 7.0.2 fixtures were built twice each on local disk D:, with RAS Commander, one job at a time (root a local work folder). Thirteen ran through RasProcess `CompleteGeometry`; four (`c-*`) ran through a `Ras.exe` geometry preprocess, which also writes the stage-C `GeomPreprocess` tables. Every successful native case repeated bitwise in all pipe, pump, 2D and `GeomPreprocess` datasets. Two complete comparison rounds over all 30 fixtures gave identical records (P1 status).
+
+| Feature | Fixtures | Result | Status |
+|---|---|---|---|
+| Pump cell datasets (`Inlet Cells`, `Outlet Cells`) | 8 pump-specific (stale rows, 2D inlet, a three-cell inlet, two stations, BeaverLake) plus every Davis fixture | Bitwise on all; 9/10 to 11/11 pump datasets after write-back equal native, the rest authored | **Qualified** (`pump-stations` in 7.0.2 pipe geometry) |
+| Stage-C pump records (`Node Info`, `NODE2ICS`, `IBC_CON`) | 4 `Ras.exe` fixtures | 19/19 datasets and 3/3 attributes bitwise | Verified and reported; not written (`Ras.exe` rewrites them at plan compute) |
+| `Weir / Orifice` gates | 3 (one face with offsets, several faces, BeaverLake) | 31/31 regenerated, 44/44 after write-back | Refusal lifted; 7.0.2 completion writes no coefficient |
+| Node elevations on terrain modifications | 2 modified (raise a junction; lower an outfall under its crown), 2 stale attributes | 31/31, 44/44 | Polygon modifications accepted. Native builds the mesh from the stored `Node Type` and the volumes from attributes refreshed in memory from the modified terrain, never written back (defect P1-7 as revised by the third pass, `--correct-node-terrain-mods`) |
+| Offset self-intersection trimming | `offset-crossing` (native succeeds) | 31/31 regenerated, 44/44 and 10/10 after write-back (75 faces, 74 cells of conduit 95) | **Refusal lifted** (third pass) |
+| Sharp-turn fallback (plain offset) | `sharp-turn` (native succeeds) | 31/31, 44/44 and 10/10 (27 faces, 26 cells of conduit 110) | **Refusal lifted** (third pass) |
+
+**Third pass (2026-12-01).** The plain-offset fallback, self-intersection trimming, the stored-`Node Type` mesh rule and the pump rules (NUL-filled `IBC_CON` strings, one end-code rule, no default centerline, the inline-structure refusal, the conditional placeholder reach) (P1 third pass). Two complete comparison rounds over all 30 fixtures with build `0da7111` gave identical records (a local work folder). Every pipe and pump dataset is bitwise on all 25 successful fixtures (Davis 19, BeaverLake 6), except the pinned `conduit-reroute` residual. The third-pass mitre operand order is IEEE-identical to the engine's and does not remove that residual. The five writer-failure fixtures are refused.
+
+**HEC-RAS 7.0.2 on the written-back gap geometries.** Through RAS Commander (PR #920 build), on D:, one job at a time, each `.prj` listing only `p02`, `RasCmdr.compute_plan(force_rerun=True)` ran on `sharp-turn` and `offset-crossing` with the Rust products written back. The written geometries equal native in 54/54 pipe and pump datasets. `Ras.exe` reported "Pipe Network property tables are current" and left them unchanged. `sharp-turn` completed (volume error 0.1291 %). `offset-crossing`'s pipe solution went unstable at conduit 95's downstream node and the run terminated. In both cases a control run on the native fixture geometry produced identical compute messages (timings aside) and 184/184 bitwise output datasets. The instability belongs to the self-crossing test geometry.
+
+**Still refused (open):** ground-line or ellipse modifications under pipe nodes (implemented from the third pass, no native node fixture), pumps with a 2D-area end but no stored centerline and pump inlets on the first cross section below an inline structure (native data errors), and pump stations outside 7.0.2 pipe geometries.
+
+**Tests.** `beaverlake_702_matches_native`, `pre_702_pipe_layout_is_refused` (pipes), and `pipe_networks_outside_702_are_refused_even_when_allowed` and `qualified_pipe_networks_run_without_override` (cli `scope`) were added. On 2026-12-01 `pump_cell_datasets_match_native`, `pump_connection_tables_match_native_stage_c`, `weir_orifice_gates_match_native` and `node_elevations_follow_native_terrain_sampling` were added (pipes `native`). The third pass replaced `offset_trimming_and_sharp_turn_fallback_stay_refused` with `offset_trimming_and_sharp_turn_fallback_match_native` and added the unit tests `end_codes_follow_the_one_rule`, `ibc_con_strings_are_nul_filled_to_the_longest_value` and `pump_inlet_below_an_inline_structure_is_refused`. Third-pass strict run (`RAS_PREPROCESS_REQUIRE_FIXTURES=1`, both pipe fixture roots, build `0da7111` plus docs): `cargo test --release --workspace --no-fail-fast` passed **208 tests in 29 test suites, 0 failures, 1 ignored microbenchmark** (log a local work folder); the rewritten parity evidence JSON files were restored. Davis now runs without an override in `qualified_pipe_networks_run_without_override`. Earlier strict run (before the third pass): with `RAS_PREPROCESS_REQUIRE_FIXTURES=1`, the 7.0.2 fixture root and `RAS_PREPROCESS_PIPE_GAP_FIXTURES`, `cargo test --release --workspace --no-fail-fast` passed **205 tests in 29 test suites, 0 failures, 1 ignored microbenchmark** (log a local work folder). The parity evidence JSON files the suite rewrites were restored. Earlier result: Every pipe oracle test asserts the 7.0.2 label of its input. With `RAS_PREPROCESS_REQUIRE_FIXTURES=1` and the 7.0.2 fixture root, `cargo test --release --workspace --no-fail-fast` passed 200 tests in 29 test suites, with 0 failures and 1 ignored microbenchmark. Every pipe oracle test ran. The log is `fixtures-pipes-702/reports/cargo-test-702-strict.log`.
+
+The oracles, comparison procedure and residuals are recorded in P1.
+
+## S1. 2D-structure connectivity tables
+
+`ras-preprocess structures` regenerates the six `2DBR *` tables of 2D bridges (RAS Mapper, geometry completion) and the face-point lists of `Default Weir Connectivity` (Ras.exe, text conversion). It compares them with a completed native 7.0.2 geometry and checks the RasGeomPreprocess structure inventory. Native behaviour comes from the 2026-12-01 2D-structure study and native output (workstream S1).
+
+**Fixtures.** Seven `RasExamples` cases, each run twice geometry-only on HEC-RAS 7.0.2 through RAS Commander on local disk D:, with the `.prj` pruned to the target plan. Both runs are byte-identical in every `Geometry/` dataset.
+- BaldEagleCrkMulti2D p01, p03, p04, p05 and p18;
+- Muncie p03 and p04.
+
+Retained at a local work folder (`RAS_PREPROCESS_STRUCT_FIXTURES`).
+
+| Case | Structures | 2DBR tables | Weir-map face points | Weir-map stations | Inventory |
+|---|---|---|---|---|---|
+| bald-p01 (g01) | SA → 2D Dam, 3 levees | — | 4/4 connections identical | refused (weir profiles) | all match |
+| bald-p03 (g09) | Sayers Dam | — | 1/1 | refused | all match |
+| bald-p04 (g13) | perimeter SA → 2D Dam, 3 levees | — | 4/4 (Dam via the inferred perimeter rule) | refused | all match |
+| bald-p05 (g03) | 7 2D bridges, 3 levees, Sayers Dam | Faces 186, Cells 128, DS Cells 81, BU 67, BD 78 bitwise; US Cells 79 rows, 2 differ | 11/11 | 5 bridges without a weir profile bitwise (zero); 6 refused | all match |
+| bald-p18 (g11) | two-mesh Dam | — | 1/1 (12 HW, 13 TW) | refused | all match |
+| muncie-p03, -p04 | 2 laterals | — | refused (laterals); diagnostic: 7300 identical, 13214 has one extra start face point | refused | not checked |
+
+**Write-back.** On p05 the five qualified tables are identical to native after `structures --out` and `scripts/structures_2d/write_back.py` (`roundtrip.py`): bytes, dtype, shape, maximum shape, chunks, compression and attributes all match, and no other dataset changes.
+
+**Refused.**
+- The 2D-bridge family of curves: the 1D bridge engine at `8841aa0` reproduces no whole table.
+- Weir-map stations of structures with a centerline weir profile: 13 of 15 straight-line rows are bitwise, curved lines are off by feet.
+- Lateral structures.
+- Skewed or multi-segment bridges and `Bridge Opening (2D)`: no fixture.
+
+**Residual.** `2DBR US Cells`, Highway 150 Lowe: one zero-length touch row pair is assigned to the neighbouring cell. Its XS3 start lies about 1e-10 ft inside cell 24705 by exact arithmetic, yet native places it in 24703.
+
+`scope::QUALIFIED` is unchanged (S1).
+
+**Tests.** `crates/ras-preprocess-structures/tests/native.rs` (5) and 3 unit tests. With `RAS_PREPROCESS_REQUIRE_FIXTURES=1`, `cargo test --workspace --release` passed 251 tests in 38 test suites, with 0 failures, 1 ignored microbenchmark and no missing fixture. The tracked parity evidence it rewrote was restored.
+
+## 12. 1D cross-section HTAB research
+
+D1 compares cross-section and reach-cell candidates against native HEC-RAS
+7.0.2. The experiments extend the evidence record beyond the qualified 2D
+stages. See the D1 status for the file paths,
+dataset coverage, residuals, and write-back boundary.
+
+| Case | Native pair | Scope | Rust status |
+|---|---:|---|---|
+| Bridge Hydraulics | 25/25 datasets per HDF bitwise | 57 sections, including bridge approaches and ineffective blocks | Computed, written back, HEC-RAS plan verified; bridge unqualified |
+| Bald Eagle Creek, XS variant | 25/25 datasets per HDF bitwise | 178 sections, basic n and levees | **Qualified**: computed, written back, HEC-RAS plan verified |
+| Junction Hydraulics | 27/27 datasets per HDF bitwise | 20 sections, three reaches, junction cells | Computed, written back, HEC-RAS plan verified; bridges and culvert unqualified |
+| Beaver Creek obstruction variant | 25/25 datasets per HDF bitwise | 57 sections, one controlled blocked obstruction | Computed, written back, HEC-RAS plan verified; bridge unqualified |
+| West Fork Calcasieu | 27/27 datasets per HDF bitwise | 1,808 sections, 24 reaches, 10 junctions, 251 sections with permanent blocks | Computed and written back; structures unqualified. The structure-free variant is **qualified**: written back, HEC-RAS plan verified |
+| Round-3 constructed | 27/27 datasets bitwise | 14 sections, 2 junctions: faces on a bank and a slice station, end and face levees, abutting blocks | **Qualified** geometry: computed, written back; no plan run |
+| Round-4 constructed | 27/27 datasets bitwise | 14 sections, 2 junctions: left levee on a face, zero-width overbank, wet-right-end first-point levees, blank crest, unsorted blocks, run start on a face | **Qualified** geometry: computed, written back; no plan run |
+| Round-5 constructed (`proj5`, `proj5c`) | 27/27 datasets bitwise each | 14 sections: levees on faces whose channel-side point is the top, a face start below the mid-height, a zero-width right overbank, a blank crest out of the cell range | **Qualified** geometry: computed; no plan run |
+| Inline structures (Overflow g01/g02, Inline_3Gates, three Rule plans, Dam Breaching g03) | 25/25 datasets bitwise (computed elements on the storage-area geometries) | auxiliary `XSEC Info` row per inline weir, split reach cells, effective-minimum `ZMN` | Computed; inline structures stay unqualified (scope) |
+| HagerLatWeir g02 | 25/25 datasets bitwise | banks on vertical end walls: `.x##` text start, empty overbanks | **Qualified**: computed and written by `all` with its no-tailwater lateral; no plan run |
+| Round-6 constructed (`zmn6`, `lid6`) | 27/27 datasets bitwise (`zmn6`); computed elements bitwise (`lid6`) | `ZMN` with blocks over the thalweg, an HTAB start below the bed; closed, partial and touching lids | `zmn6` **qualified** geometry; `lid6` refused (partial and touching lids) |
+| Canal g01 | 27/27 datasets bitwise | 66 pilot channels, 2 inline weirs, 32 sections starting left of station 0 | Computed; inline structures unqualified |
+| Orleans g04 | computed elements bitwise | 284 closed lids; storage areas computed by S2 | Computed; its other components (inline and pump structures) stay unqualified |
+| Manning's n Calibration g01 | computed elements bitwise | 6 obstruction layouts refused | Refused (obstructions) |
+
+### 12.1 B1 bridge family of curves
+
+`ras-preprocess bridge-htab` solves bridge headwater on the native 7.0.2
+free-flow discharges with the per-bridge property tables and the
+first-trial carry, and compares it point by point. No structure table is
+bitwise. Pressure, weir, WSPRO, sloped low chords and the submerged curves
+are not implemented, so Rust does not produce full tables. See the
+B1 status for fixtures, refusals and
+open questions.
+
+| Fixture | Structure | Bitwise / compared (native solved) | Maximum headwater difference (ft) |
+|---|---|---:|---:|
+| Bridge Hydraulics, friction mode 1 | Kentwood 5.4 | 5/29 (49); 7/29 with the traced seed | 0.0065 |
+| Bridge Hydraulics, friction mode 2 | Kentwood 5.4 | 12/34 (49) | 0.0051 |
+| Bridge Hydraulics, friction mode 3 | Kentwood 5.4 | 6/29 (49) | 0.0051 |
+| Bridge Hydraulics, friction mode 4 | Kentwood 5.4 | 9/29 (49) | 0.0032 |
+| Bridge Hydraulics, momentum only | Kentwood 5.4 | 10/29 (49) | 0.0036 |
+| Bridge Hydraulics, Yarnell only | Kentwood 5.4 | 23/29 (49) | 0.0027 |
+| Bridge Hydraulics, pressure/weir high flow | Kentwood 5.4 | 5/29 (49) | 0.0065 |
+| Bald Eagle Creek | 36713 | 12/29 (42) | 0.0079 |
+| Bald Eagle Creek | 58780 | 4/33 (48) | 0.0513 |
+| Junction Hydraulics (D1) | Fall River, Lower Reach 9.55 | 0/24 (49) | 0.0127 |
+
+The free-flow discharge grid follows the native generator rules on 59 of
+63 native structure tables (Beaver, Bald Eagle, Junction, West Fork;
+bridges and culverts; 50- and 100-point requests), given Qlow, Qt and
+Qmax from the native table.
+
+### 12.2 C1 culvert family of curves
+
+C1 checks the native culvert discharge column given anchors fitted from the
+native series. It uses a separate hydraulic replay to measure residuals at
+native discharge. See the C1 status for
+per-structure comparisons and trace requests.
+
+| Test or fixture | Verification | Scope |
+| --- | --- | --- |
+| `native_culvert::documented_west_fork_discharge_grids` | 402 discharge values across four West Fork structures | Linear, geometric and logarithmic grids and extensions |
+| Culvert coefficient unit tests | Six opt-in flags activate independently | Coefficient lookup |
+| Culvert Hydraulics | `Info` and `Values` repeat bitwise in two guarded 7.0.2 runs | Native fixture |
+| Example 4 and nine single-shape variants | `Info` and `Values` repeat bitwise in two guarded 7.0.2 runs each | Native fixtures under a local work folder |
+| `culvert::outlet::critical_and_normal_depth_match_the_native_replay` | 4 critical and normal depths bitwise, 2 full-flag crown results | replay values |
+| `native_culvert::culvert_hydraulics_traced_point_solves` | Downstream boundary 866/866, barrel energy below the roadway 491/509, headwater from energy 755/866, Rust Qlow bitwise | The 866 traced point solves |
+| `culvert-htab --free-flow` on 13 structures | 131 of 299 barrel-only free-flow rows bitwise; Qlow bitwise on 8 structures | Roadway rows, groups and submerged curves open |
+| `native_culvert::culvert_hydraulics_submerged_schedule_and_packing` | 808/808 traced submerged solves requested in native order; 50/50 curves and 760/760 `Values` rows packed bitwise | Study section 9 driven by the traced solves |
+| `native_culvert::qmax_culvert_hydraulics_whole_family` | Whole family from geometry: free flow 51/51, 31/51 curves, 723/777 rows | Authored-maximum variant, no roadway contact |
+| `culvert-htab --generate` on five steep authored-maximum variants | Free flow 51/51 each; 5–6 of 51 curves | Submerged S1 pool at small flow open |
+| Culvert family write-back | Open: no family bitwise end to end | Roadway iteration, groups and one-ulp submerged outlets open |
+
+## 13. 1D storage areas, structures and solver connectivity (workstream S2)
+
+See the S2 status for the rules, fixtures,
+refusals and questions; the evidence-only S1 note
+is superseded. Each fixture is the first of two byte-identical native HEC-RAS 7.0.2
+geometry-preprocessing runs of a stock example (a local work folder).
+
+| Component | Computed datasets | Evidence | Engine status |
+|---|---|---|---|
+| Storage areas | `Polygon Area`; `NSAC`, `NSACON`; area rows of `Skyline` | Bitwise on all 56 areas of 11 S2 fixtures: reaches starting (Dam Breaching g03) and ending (Diamond) at areas, areas reached only by connections, an unreferenced area (Manning's n Calibration); curves copied | **Qualified** in a 1D-only 7.0.2 geometry with cross sections; LatMultXS and Levee Breaching written and computed by HEC-RAS 7.0.2 |
+| Lateral structures | `Node Info`, `NODE2ICS`, `IBC_CON` (`LA`, `LS`), `Skyline` couplings | Bitwise: 64 laterals in 13 S2 fixtures (57 to storage areas, one to a reach, six without tailwater): weir, gated, with culverts, breaching | **Qualified** in the same scope |
+| SA/SA connections | Nodes, `IBC_CON` (`SP`/8, `WR`/9), area-row couplings | Bitwise: 16 `SP` connections in 4 fixtures (Linear Routing, weirs, a gated one) and 21 family connections in 3 (Beaver, Diamond, Manning's n Calibration) | **Qualified** without a rating family; family connections refused |
+| Inline structures | Nodes, `IBC_CON` (`SP`/2) | Connectivity bitwise: 12 inline structures in 10 fixtures; the auxiliary inline HTAB rows and split reach cells are bitwise since D1 round 5 | Refused (scope): inline structures stay unqualified |
+| Bridges, culverts | Nodes, `IBC_CON` (`BR`, `CV`), `NODE2NRC` | Connectivity bitwise on Diamond, 3Reach_with_Lat, BeaverSALeak, Dam Breaching, West Fork and the D1 fixtures | Unqualified (rating families: bridge and culvert workstreams) |
+| Pump stations | Nodes, `IBC_CON` (`PD`) | Orleans' pump record bitwise (comparison only) | Refused in 1D geometry; pump stations in a 7.0.2 pipe geometry are qualified ([P1](#p1-pipe-networks)) |
+| River reaches and junctions | `Reach Connections`, `Skyline`, `NODE2ICS` | Bitwise on all 26 fixtures (West Fork: 24 reaches, 10 junctions) | Computed with the D1 bundle; the target's native connectivity is no longer required |

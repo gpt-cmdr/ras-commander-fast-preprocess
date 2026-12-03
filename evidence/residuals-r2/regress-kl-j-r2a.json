@@ -1,0 +1,659 @@
+{
+ "p1": {},
+ "p2": {},
+ "p1t": {},
+ "p2t": {},
+ "p5t": {},
+ "p6t": {},
+ "p7t": {},
+ "c0t": {},
+ "c1t": {},
+ "c2t": {},
+ "c3t": {},
+ "c4t": {},
+ "i_chan": {},
+ "i_levee": {},
+ "j_bend_flat": {},
+ "j_bend_full": {},
+ "j_bend_sym": {},
+ "i_ell": {},
+ "i_multi2": {},
+ "be_multi": {},
+ "l1b": {
+  "2D Interior Area/Faces Profile": {
+   "differ": 14,
+   "first": [
+    9550,
+    9740,
+    9744,
+    9745,
+    9746,
+    9915,
+    9916,
+    9919
+   ],
+   "max_abs": [
+    12.8052769,
+    7.586731
+   ],
+   "max_curve": [
+    7.9714966
+   ]
+  },
+  "2D Interior Area/Faces Area Elevation": {
+   "differ": 14,
+   "first": [
+    9550,
+    9740,
+    9744,
+    9745,
+    9746,
+    9915,
+    9916,
+    9919
+   ],
+   "max_abs": [
+    1.7160645,
+    44.6848984,
+    31.0741043,
+    0.0
+   ],
+   "max_curve": [
+    238.8081779,
+    50.1976624,
+    0.0
+   ]
+  },
+  "2D Interior Area/Cells Volume Elevation": {
+   "differ": 1,
+   "first": [
+    4495
+   ],
+   "max_abs": [
+    0.0360718,
+    0.0
+   ],
+   "max_curve": [
+    22.8749017
+   ]
+  },
+  "2D Interior Area/FacePoints Elevation": {
+   "differ": 2,
+   "first": [
+    4967,
+    4968
+   ],
+   "max_abs": 7.61138916015625,
+   "max_curve": null
+  },
+  "2D Interior Area/Faces Minimum Elevation": {
+   "differ": 12,
+   "first": [
+    9550,
+    9740,
+    9744,
+    9745,
+    9746,
+    9915,
+    9937,
+    9940
+   ],
+   "max_abs": 7.48681640625,
+   "max_curve": null
+  },
+  "2D Interior Area/Faces Low Elevation Centroid": {
+   "differ": 14,
+   "first": [
+    9550,
+    9740,
+    9744,
+    9745,
+    9746,
+    9915,
+    9916,
+    9919
+   ],
+   "max_abs": 43.17587661743164,
+   "max_curve": null
+  },
+  "2D Interior Area/Cells Minimum Elevation": {
+   "differ": 1,
+   "first": [
+    4495
+   ],
+   "max_abs": 0.03607177734375,
+   "max_curve": null
+  }
+ },
+ "l1bt": {
+  "2D Interior Area/Faces Profile": {
+   "differ": 22,
+   "first": [
+    9550,
+    9551,
+    9552,
+    9740,
+    9743,
+    9744,
+    9745,
+    9746
+   ],
+   "max_abs": [
+    5.9007797,
+    1.3439941
+   ],
+   "max_curve": [
+    7.9714966
+   ]
+  },
+  "2D Interior Area/Faces Area Elevation": {
+   "differ": 16,
+   "first": [
+    9550,
+    9740,
+    9743,
+    9744,
+    9745,
+    9746,
+    9915,
+    9916
+   ],
+   "max_abs": [
+    7.0009155,
+    101.0627518,
+    32.3110313,
+    0.0
+   ],
+   "max_curve": [
+    239.2002239,
+    50.1976624,
+    0.0
+   ]
+  },
+  "2D Interior Area/Cells Volume Elevation": {
+   "differ": 1,
+   "first": [
+    4495
+   ],
+   "max_abs": [
+    0.0360718,
+    0.0
+   ],
+   "max_curve": [
+    22.8749017
+   ]
+  },
+  "2D Interior Area/FacePoints Elevation": {
+   "differ": 2,
+   "first": [
+    4967,
+    4968
+   ],
+   "max_abs": 7.61138916015625,
+   "max_curve": null
+  },
+  "2D Interior Area/Faces Minimum Elevation": {
+   "differ": 12,
+   "first": [
+    9550,
+    9740,
+    9744,
+    9745,
+    9746,
+    9915,
+    9937,
+    9940
+   ],
+   "max_abs": 7.48681640625,
+   "max_curve": null
+  },
+  "2D Interior Area/Faces Low Elevation Centroid": {
+   "differ": 15,
+   "first": [
+    9550,
+    9740,
+    9744,
+    9745,
+    9746,
+    9915,
+    9916,
+    9919
+   ],
+   "max_abs": 43.077247619628906,
+   "max_curve": null
+  },
+  "2D Interior Area/Cells Minimum Elevation": {
+   "differ": 1,
+   "first": [
+    4495
+   ],
+   "max_abs": 0.03607177734375,
+   "max_curve": null
+  }
+ },
+ "l2": {
+  "2D Interior Area/Faces Profile": {
+   "differ": 46,
+   "first": [
+    2100,
+    2101,
+    2213,
+    2214,
+    2320,
+    2321,
+    2322,
+    2339
+   ],
+   "max_abs": [
+    18.1077652,
+    2.7163086
+   ],
+   "max_curve": [
+    4.0774044
+   ]
+  },
+  "2D Interior Area/Faces Area Elevation": {
+   "differ": 46,
+   "first": [
+    2100,
+    2101,
+    2213,
+    2214,
+    2320,
+    2321,
+    2322,
+    2339
+   ],
+   "max_abs": [
+    1.7120361,
+    44.7101364,
+    50.0,
+    0.0
+   ],
+   "max_curve": [
+    99.3998795,
+    50.0,
+    0.0
+   ]
+  },
+  "2D Interior Area/Cells Volume Elevation": {
+   "differ": 24,
+   "first": [
+    997,
+    1054,
+    1111,
+    1112,
+    1113,
+    1169,
+    1171,
+    1228
+   ],
+   "max_abs": [
+    0.00177,
+    0.0
+   ],
+   "max_curve": [
+    0.081031
+   ]
+  },
+  "2D Interior Area/FacePoints Elevation": {
+   "differ": 8,
+   "first": [
+    1199,
+    1259,
+    1824,
+    1825,
+    1826,
+    2555,
+    2650,
+    2743
+   ],
+   "max_abs": 2.71148681640625,
+   "max_curve": null
+  },
+  "2D Interior Area/Faces Minimum Elevation": {
+   "differ": 44,
+   "first": [
+    2100,
+    2101,
+    2213,
+    2214,
+    2320,
+    2321,
+    2322,
+    2339
+   ],
+   "max_abs": 3.436279296875,
+   "max_curve": null
+  },
+  "2D Interior Area/Faces Low Elevation Centroid": {
+   "differ": 46,
+   "first": [
+    2100,
+    2101,
+    2213,
+    2214,
+    2320,
+    2321,
+    2322,
+    2339
+   ],
+   "max_abs": 47.87985610961914,
+   "max_curve": null
+  },
+  "2D Interior Area/Cells Minimum Elevation": {
+   "differ": 24,
+   "first": [
+    997,
+    1054,
+    1111,
+    1112,
+    1113,
+    1169,
+    1171,
+    1228
+   ],
+   "max_abs": 0.00177001953125,
+   "max_curve": null
+  }
+ },
+ "l2t": {
+  "2D Interior Area/Faces Profile": {
+   "differ": 64,
+   "first": [
+    2098,
+    2099,
+    2100,
+    2101,
+    2102,
+    2193,
+    2194,
+    2213
+   ],
+   "max_abs": [
+    4.7118626,
+    2.7114868
+   ],
+   "max_curve": [
+    4.0773894
+   ]
+  },
+  "2D Interior Area/Faces Area Elevation": {
+   "differ": 49,
+   "first": [
+    2100,
+    2101,
+    2193,
+    2213,
+    2214,
+    2320,
+    2321,
+    2322
+   ],
+   "max_abs": [
+    1.7120361,
+    44.6789322,
+    50.0,
+    0.0
+   ],
+   "max_curve": [
+    99.3998642,
+    50.0,
+    0.0
+   ]
+  },
+  "2D Interior Area/Cells Volume Elevation": {
+   "differ": 24,
+   "first": [
+    997,
+    1054,
+    1111,
+    1112,
+    1113,
+    1169,
+    1171,
+    1228
+   ],
+   "max_abs": [
+    0.00177,
+    0.0
+   ],
+   "max_curve": [
+    0.081031
+   ]
+  },
+  "2D Interior Area/FacePoints Elevation": {
+   "differ": 8,
+   "first": [
+    1199,
+    1259,
+    1824,
+    1825,
+    1826,
+    2555,
+    2650,
+    2743
+   ],
+   "max_abs": 2.71148681640625,
+   "max_curve": null
+  },
+  "2D Interior Area/Faces Minimum Elevation": {
+   "differ": 44,
+   "first": [
+    2100,
+    2101,
+    2213,
+    2214,
+    2320,
+    2321,
+    2322,
+    2339
+   ],
+   "max_abs": 3.436279296875,
+   "max_curve": null
+  },
+  "2D Interior Area/Faces Low Elevation Centroid": {
+   "differ": 48,
+   "first": [
+    2100,
+    2101,
+    2213,
+    2214,
+    2320,
+    2321,
+    2322,
+    2339
+   ],
+   "max_abs": 47.88737869262695,
+   "max_curve": null
+  },
+  "2D Interior Area/Cells Minimum Elevation": {
+   "differ": 24,
+   "first": [
+    997,
+    1054,
+    1111,
+    1112,
+    1113,
+    1169,
+    1171,
+    1228
+   ],
+   "max_abs": 0.00177001953125,
+   "max_curve": null
+  }
+ },
+ "l3t": {
+  "2D Interior Area/Faces Profile": {
+   "differ": 206,
+   "first": [
+    2213,
+    2214,
+    2215,
+    2216,
+    2217,
+    2224,
+    2225,
+    2226
+   ],
+   "max_abs": [
+    7.5877533,
+    3.0137939
+   ],
+   "max_curve": [
+    5.3375364
+   ]
+  },
+  "2D Interior Area/Faces Area Elevation": {
+   "differ": 161,
+   "first": [
+    2213,
+    2214,
+    2215,
+    2216,
+    2224,
+    2225,
+    2226,
+    2227
+   ],
+   "max_abs": [
+    4.0178833,
+    129.1436005,
+    50.0,
+    0.0
+   ],
+   "max_curve": [
+    163.6003094,
+    50.041619,
+    0.0
+   ]
+  },
+  "2D Interior Area/Cells Volume Elevation": {
+   "differ": 103,
+   "first": [
+    1054,
+    1055,
+    1064,
+    1065,
+    1112,
+    1113,
+    1114,
+    1122
+   ],
+   "max_abs": [
+    0.001709,
+    0.0
+   ],
+   "max_curve": [
+    0.0761217
+   ]
+  },
+  "2D Interior Area/FacePoints Elevation": {
+   "differ": 28,
+   "first": [
+    1140,
+    1150,
+    1199,
+    1209,
+    1257,
+    1267,
+    1709,
+    1762
+   ],
+   "max_abs": 3.57135009765625,
+   "max_curve": null
+  },
+  "2D Interior Area/Faces Minimum Elevation": {
+   "differ": 147,
+   "first": [
+    2213,
+    2214,
+    2215,
+    2216,
+    2224,
+    2225,
+    2226,
+    2227
+   ],
+   "max_abs": 5.021728515625,
+   "max_curve": null
+  },
+  "2D Interior Area/Faces Low Elevation Centroid": {
+   "differ": 160,
+   "first": [
+    2213,
+    2214,
+    2215,
+    2216,
+    2224,
+    2225,
+    2226,
+    2227
+   ],
+   "max_abs": 46.61150360107422,
+   "max_curve": null
+  },
+  "2D Interior Area/Cells Minimum Elevation": {
+   "differ": 103,
+   "first": [
+    1054,
+    1055,
+    1064,
+    1065,
+    1112,
+    1113,
+    1114,
+    1122
+   ],
+   "max_abs": 0.001708984375,
+   "max_curve": null
+  }
+ },
+ "t_elc": {},
+ "t_safb": {},
+ "t_ve": {},
+ "t_upgu": {},
+ "t_elc_r0t": {},
+ "t_elc_r1t": {},
+ "t_elc_r2t": {},
+ "t_safb_r0t": {},
+ "t_safb_r1t": {},
+ "t_safb_r2t": {},
+ "t_ve_r0t": {},
+ "t_ve_r1t": {},
+ "t_ve_r2t": {},
+ "t_upgu_r0t": {},
+ "t_upgu_r1t": {},
+ "t_upgu_r2t": {},
+ "J:be-g01": {},
+ "J:be-g02": {},
+ "J:be-g03": {},
+ "J:be-g06": {},
+ "J:be-g08": {},
+ "J:be-g09": {},
+ "J:be-g10": {},
+ "J:be-g11": {},
+ "J:be-g12": {},
+ "J:be-g13": {},
+ "J:be-g01-clcmfn": {},
+ "J:be-g09-clcmfn": {},
+ "J:muncie-g02": {},
+ "J:muncie-g04": {},
+ "J:chippewa-g01": {},
+ "J:weise-g08": {},
+ "J:davis-g02": {},
+ "J:ebfe-maurepas": {},
+ "J:ebfe-cummins10m": {},
+ "safb": {},
+ "upgu3_stage1": {
+  "faces": 637473,
+  "bitwise_faces": 637473,
+  "count_mismatch_faces": 0,
+  "value_mismatch_faces": 0,
+  "max_station_abs_diff": 0.0,
+  "max_elevation_abs_diff": 0.0,
+  "facepoints_elevation_bitwise": 344797,
+  "facepoints_elevation_total": 344797,
+  "first": []
+ }
+}

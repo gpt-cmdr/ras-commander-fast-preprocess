@@ -1,0 +1,125 @@
+{
+  "fixture": "bald_eagle_701",
+  "geometry": "a local work folder",
+  "areas": [
+    {
+      "area": "BaldEagleCr",
+      "producer": "plan compute",
+      "sort": "introsort",
+      "parity": {
+        "faces": 37594,
+        "faces_compared": 37591,
+        "excluded_stitch_tin_faces": 3,
+        "bitwise_faces": 37591,
+        "bitwise_rate": 1.0,
+        "bitwise_faces_all": 37594,
+        "bitwise_rate_all": 1.0,
+        "count_mismatch_faces": 0,
+        "value_mismatch_faces": 0,
+        "max_station_abs_diff": 0.0,
+        "max_elevation_abs_diff": 0.0,
+        "max_station_ulp": 0,
+        "max_elevation_ulp": 0,
+        "endpoint_only_faces": 0,
+        "mismatch_multi_tile_faces": 0,
+        "native_points": 666881,
+        "rust_points": 666881,
+        "facepoints_elevation_bitwise": 19529,
+        "facepoints_elevation_total": 19529,
+        "facepoints_elevation_max_abs_diff": 0.0,
+        "first_mismatches": []
+      },
+      "other_sort": {
+        "sort": "legacy-quicksort",
+        "bitwise_rate_all": 1.0,
+        "value_mismatch_faces": 0,
+        "max_elevation_abs_diff": 0.0
+      },
+      "terrio_decode_output_hash_equal": true,
+      "stage3_chain": {
+        "units": "US (1.486)",
+        "faces": 37594,
+        "faces_compared": 37591,
+        "excluded_faces": 3,
+        "bitwise_tables": 37591,
+        "bitwise_rate": 1.0,
+        "minimum_elevation_bitwise": 37591,
+        "low_elevation_centroid_bitwise": 37591,
+        "max_values_ulp": 0,
+        "max_values_abs_diff": 0.0,
+        "table_mismatch_faces_with_profile_mismatch": 0,
+        "table_mismatch_faces_with_bitwise_profile": 0,
+        "error": null
+      },
+      "stage3_chain_all_faces": {
+        "units": "US (1.486)",
+        "faces": 37594,
+        "faces_compared": 37594,
+        "excluded_faces": 0,
+        "bitwise_tables": 37594,
+        "bitwise_rate": 1.0,
+        "minimum_elevation_bitwise": 37594,
+        "low_elevation_centroid_bitwise": 37594,
+        "max_values_ulp": 0,
+        "max_values_abs_diff": 0.0,
+        "table_mismatch_faces_with_profile_mismatch": 0,
+        "table_mismatch_faces_with_bitwise_profile": 0,
+        "error": null
+      },
+      "run": {
+        "faces": 37594,
+        "threads": 8,
+        "filter_tol": 0.009999999776482582,
+        "sort": "introsort",
+        "seconds": 0.1056825,
+        "polyline_seconds": 0.0026718,
+        "merge_seconds": 0.0113314,
+        "stitch_tin_seconds": 0.0085373,
+        "finish_seconds": 0.0083137,
+        "sources": [
+          {
+            "name": "Terrain50.baldeagledem",
+            "tiles_touched": 41,
+            "tile_segment_entries": 39432,
+            "bin_seconds": 0.0019631,
+            "sample_seconds": 0.021759,
+            "fast_decoded_tiles": 41,
+            "terrio_decoded_tiles": 0,
+            "decode_thread_seconds": 0.1498008
+          },
+          {
+            "name": "Terrain50.dtm_20ft",
+            "tiles_touched": 94,
+            "tile_segment_entries": 40198,
+            "bin_seconds": 0.0017176,
+            "sample_seconds": 0.0388271,
+            "fast_decoded_tiles": 94,
+            "terrio_decoded_tiles": 0,
+            "decode_thread_seconds": 0.1680452
+          }
+        ],
+        "stitch_tin_triangles": 72301,
+        "stitch_tin_faces": 3,
+        "obstructed_faces": 0,
+        "modification_seconds": 0.0,
+        "empty_faces": 0,
+        "multi_tile_faces": 1804,
+        "profile_points": 666881,
+        "output_hash": "4265679754b29fda",
+        "cache": {
+          "hits": 0,
+          "misses": 135,
+          "joined": 0,
+          "evictions": 0,
+          "failed_loads": 0,
+          "resident_bytes": 44513820,
+          "resident_blocks": 135,
+          "peak_bytes": 44513820,
+          "budget_bytes": 1073741824,
+          "load_seconds": 0.317674,
+          "hit_rate": 0.0
+        }
+      }
+    }
+  ]
+}

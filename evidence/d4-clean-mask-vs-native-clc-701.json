@@ -1,0 +1,496 @@
+{
+  "description": "Clean-mask (each cell starts from an empty pixel mask) composite values, computed by an independent reimplementation that reproduces native 7.0.1 bitwise when the native mask rule is applied, compared with native HEC-RAS 7.0.1 outputs. Real cells only.",
+  "chunk": 4000,
+  "comparisons": {
+    "native_limit_1_4": {
+      "Cells Center Manning's n": {
+        "real_cells": 18066,
+        "differing": 2184,
+        "differing_pct": 12.09,
+        "first_indices": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "differing_by_4000_cell_chunk": [
+          346,
+          520,
+          443,
+          335,
+          540
+        ],
+        "chunk_start_cells_differing": [],
+        "max_abs_diff": 0.017006240785121918,
+        "max_rel_diff_vs_native": 0.23888751093299218,
+        "median_abs_diff_of_differing": 0.0011897869408130646,
+        "max_abs_at_cell": 17767,
+        "max_abs_values_clean_vs_native": [
+          0.13101524114608765,
+          0.11400900036096573
+        ],
+        "examples_clean_vs_native": [
+          "1: 0.0863688 vs 0.0855855",
+          "2: 0.0875801 vs 0.0878562",
+          "3: 0.0540592 vs 0.0549427",
+          "4: 0.063641 vs 0.0641049"
+        ]
+      },
+      "Infiltration/Abstraction Ratio": {
+        "real_cells": 18066,
+        "differing": 2146,
+        "differing_pct": 11.88,
+        "first_indices": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "differing_by_4000_cell_chunk": [
+          339,
+          492,
+          443,
+          332,
+          540
+        ],
+        "chunk_start_cells_differing": [],
+        "max_abs_diff": 0.03952530026435852,
+        "max_rel_diff_vs_native": 1.0,
+        "median_abs_diff_of_differing": 0.0015561282634735107,
+        "max_abs_at_cell": 17787,
+        "max_abs_values_clean_vs_native": [
+          0.19989781081676483,
+          0.1603725105524063
+        ],
+        "examples_clean_vs_native": [
+          "1: 0.178842 vs 0.177613",
+          "2: 0.190961 vs 0.190726",
+          "3: 0.121845 vs 0.121932",
+          "4: 0.162091 vs 0.163158"
+        ]
+      },
+      "Infiltration/Cell Center Classifications": {
+        "real_cells": 18066,
+        "differing": 230,
+        "differing_pct": 1.27,
+        "first_indices": [
+          13,
+          66,
+          126,
+          151,
+          1339,
+          1468,
+          1657,
+          1665
+        ],
+        "differing_by_4000_cell_chunk": [
+          33,
+          49,
+          49,
+          36,
+          63
+        ],
+        "chunk_start_cells_differing": [],
+        "examples_clean_vs_native": [
+          "13: 17 vs 49",
+          "66: 9 vs 33",
+          "126: 57 vs 25",
+          "151: 9 vs 17"
+        ]
+      },
+      "Infiltration/Curve Number": {
+        "real_cells": 18066,
+        "differing": 1972,
+        "differing_pct": 10.92,
+        "first_indices": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "differing_by_4000_cell_chunk": [
+          301,
+          457,
+          395,
+          289,
+          530
+        ],
+        "chunk_start_cells_differing": [],
+        "max_abs_diff": 10.050796508789062,
+        "max_rel_diff_vs_native": 0.16725724457535648,
+        "median_abs_diff_of_differing": 0.44376373291015625,
+        "max_abs_at_cell": 8512,
+        "max_abs_values_clean_vs_native": [
+          77.05089569091797,
+          67.0000991821289
+        ],
+        "examples_clean_vs_native": [
+          "1: 66.3523 vs 66.3752",
+          "2: 63.3971 vs 63.4985",
+          "3: 67.0335 vs 67.0255",
+          "4: 63.8557 vs 63.7461"
+        ]
+      },
+      "Infiltration/Minimum Infiltration Rate": {
+        "real_cells": 18066,
+        "differing": 2175,
+        "differing_pct": 12.04,
+        "first_indices": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "differing_by_4000_cell_chunk": [
+          345,
+          512,
+          443,
+          335,
+          540
+        ],
+        "chunk_start_cells_differing": [],
+        "max_abs_diff": 0.023707441985607147,
+        "max_rel_diff_vs_native": 1.0,
+        "median_abs_diff_of_differing": 2.60770320892334e-07,
+        "max_abs_at_cell": 17787,
+        "max_abs_values_clean_vs_native": [
+          0.11993344128131866,
+          0.09622599929571152
+        ],
+        "examples_clean_vs_native": [
+          "1: 0.119996 vs 0.119996",
+          "2: 0.119996 vs 0.119996",
+          "3: 0.119996 vs 0.119996",
+          "4: 0.119996 vs 0.119996"
+        ]
+      },
+      "Percent Impervious/Cell Center Classifications": {
+        "real_cells": 18066,
+        "differing": 183,
+        "differing_pct": 1.01,
+        "first_indices": [
+          13,
+          66,
+          126,
+          151,
+          1276,
+          1339,
+          1468,
+          1657
+        ],
+        "differing_by_4000_cell_chunk": [
+          34,
+          40,
+          33,
+          22,
+          54
+        ],
+        "chunk_start_cells_differing": [],
+        "examples_clean_vs_native": [
+          "13: 41 vs 52",
+          "66: 43 vs 42",
+          "126: 81 vs 21",
+          "151: 43 vs 41"
+        ]
+      },
+      "Percent Impervious/Percent Impervious": {
+        "real_cells": 18066,
+        "differing": 1068,
+        "differing_pct": 5.91,
+        "first_indices": [
+          2,
+          3,
+          11,
+          12,
+          13,
+          38,
+          56,
+          57
+        ],
+        "differing_by_4000_cell_chunk": [
+          159,
+          307,
+          138,
+          76,
+          388
+        ],
+        "chunk_start_cells_differing": [],
+        "max_abs_diff": 19.756601631641388,
+        "max_rel_diff_vs_native": 1.0,
+        "median_abs_diff_of_differing": 1.0093939900398254,
+        "max_abs_at_cell": 17787,
+        "max_abs_values_clean_vs_native": [
+          0.052346885204315186,
+          19.808948516845703
+        ],
+        "examples_clean_vs_native": [
+          "2: 0.857843 vs 0.891814",
+          "3: 1.77264 vs 2.05584",
+          "11: 0.670148 vs 0.724951",
+          "12: 16.5487 vs 16.3305"
+        ]
+      }
+    },
+    "native_limit_8": {
+      "Cells Center Manning's n": {
+        "real_cells": 18066,
+        "differing": 2183,
+        "differing_pct": 12.08,
+        "first_indices": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "differing_by_4000_cell_chunk": [
+          346,
+          520,
+          442,
+          335,
+          540
+        ],
+        "chunk_start_cells_differing": [],
+        "max_abs_diff": 0.017006240785121918,
+        "max_rel_diff_vs_native": 0.23888751093299218,
+        "median_abs_diff_of_differing": 0.0011892542243003845,
+        "max_abs_at_cell": 17767,
+        "max_abs_values_clean_vs_native": [
+          0.13101524114608765,
+          0.11400900036096573
+        ],
+        "examples_clean_vs_native": [
+          "1: 0.0863688 vs 0.0855855",
+          "2: 0.0875801 vs 0.0878562",
+          "3: 0.0540592 vs 0.0549427",
+          "4: 0.063641 vs 0.0641049"
+        ]
+      },
+      "Infiltration/Abstraction Ratio": {
+        "real_cells": 18066,
+        "differing": 2145,
+        "differing_pct": 11.87,
+        "first_indices": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "differing_by_4000_cell_chunk": [
+          339,
+          492,
+          442,
+          332,
+          540
+        ],
+        "chunk_start_cells_differing": [],
+        "max_abs_diff": 0.03952530026435852,
+        "max_rel_diff_vs_native": 1.0,
+        "median_abs_diff_of_differing": 0.0015548169612884521,
+        "max_abs_at_cell": 17787,
+        "max_abs_values_clean_vs_native": [
+          0.19989781081676483,
+          0.1603725105524063
+        ],
+        "examples_clean_vs_native": [
+          "1: 0.178842 vs 0.177613",
+          "2: 0.190961 vs 0.190726",
+          "3: 0.121845 vs 0.121932",
+          "4: 0.162091 vs 0.163158"
+        ]
+      },
+      "Infiltration/Cell Center Classifications": {
+        "real_cells": 18066,
+        "differing": 230,
+        "differing_pct": 1.27,
+        "first_indices": [
+          13,
+          66,
+          126,
+          151,
+          1339,
+          1468,
+          1657,
+          1665
+        ],
+        "differing_by_4000_cell_chunk": [
+          33,
+          49,
+          49,
+          36,
+          63
+        ],
+        "chunk_start_cells_differing": [],
+        "examples_clean_vs_native": [
+          "13: 17 vs 49",
+          "66: 9 vs 33",
+          "126: 57 vs 25",
+          "151: 9 vs 17"
+        ]
+      },
+      "Infiltration/Curve Number": {
+        "real_cells": 18066,
+        "differing": 1971,
+        "differing_pct": 10.91,
+        "first_indices": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "differing_by_4000_cell_chunk": [
+          301,
+          457,
+          394,
+          289,
+          530
+        ],
+        "chunk_start_cells_differing": [],
+        "max_abs_diff": 10.050796508789062,
+        "max_rel_diff_vs_native": 0.16725724457535648,
+        "median_abs_diff_of_differing": 0.44384002685546875,
+        "max_abs_at_cell": 8512,
+        "max_abs_values_clean_vs_native": [
+          77.05089569091797,
+          67.0000991821289
+        ],
+        "examples_clean_vs_native": [
+          "1: 66.3523 vs 66.3752",
+          "2: 63.3971 vs 63.4985",
+          "3: 67.0335 vs 67.0255",
+          "4: 63.8557 vs 63.7461"
+        ]
+      },
+      "Infiltration/Minimum Infiltration Rate": {
+        "real_cells": 18066,
+        "differing": 2174,
+        "differing_pct": 12.03,
+        "first_indices": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "differing_by_4000_cell_chunk": [
+          345,
+          512,
+          442,
+          335,
+          540
+        ],
+        "chunk_start_cells_differing": [],
+        "max_abs_diff": 0.023707441985607147,
+        "max_rel_diff_vs_native": 1.0,
+        "median_abs_diff_of_differing": 2.60770320892334e-07,
+        "max_abs_at_cell": 17787,
+        "max_abs_values_clean_vs_native": [
+          0.11993344128131866,
+          0.09622599929571152
+        ],
+        "examples_clean_vs_native": [
+          "1: 0.119996 vs 0.119996",
+          "2: 0.119996 vs 0.119996",
+          "3: 0.119996 vs 0.119996",
+          "4: 0.119996 vs 0.119996"
+        ]
+      },
+      "Percent Impervious/Cell Center Classifications": {
+        "real_cells": 18066,
+        "differing": 183,
+        "differing_pct": 1.01,
+        "first_indices": [
+          13,
+          66,
+          126,
+          151,
+          1276,
+          1339,
+          1468,
+          1657
+        ],
+        "differing_by_4000_cell_chunk": [
+          34,
+          40,
+          33,
+          22,
+          54
+        ],
+        "chunk_start_cells_differing": [],
+        "examples_clean_vs_native": [
+          "13: 41 vs 52",
+          "66: 43 vs 42",
+          "126: 81 vs 21",
+          "151: 43 vs 41"
+        ]
+      },
+      "Percent Impervious/Percent Impervious": {
+        "real_cells": 18066,
+        "differing": 1067,
+        "differing_pct": 5.91,
+        "first_indices": [
+          2,
+          3,
+          11,
+          12,
+          13,
+          38,
+          56,
+          57
+        ],
+        "differing_by_4000_cell_chunk": [
+          159,
+          307,
+          137,
+          76,
+          388
+        ],
+        "chunk_start_cells_differing": [],
+        "max_abs_diff": 19.756601631641388,
+        "max_rel_diff_vs_native": 1.0,
+        "median_abs_diff_of_differing": 1.0088558197021484,
+        "max_abs_at_cell": 17787,
+        "max_abs_values_clean_vs_native": [
+          0.052346885204315186,
+          19.808948516845703
+        ],
+        "examples_clean_vs_native": [
+          "2: 0.857843 vs 0.891814",
+          "3: 1.77264 vs 2.05584",
+          "11: 0.670148 vs 0.724951",
+          "12: 16.5487 vs 16.3305"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+ "be_base": {
+  "runs_s": [
+   1.0186656,
+   0.7574828,
+   1.0315891,
+   1.3433614999999999,
+   0.7017925
+  ],
+  "median_s": 1.0186656
+ },
+ "be_multi": {
+  "runs_s": [
+   0.880219,
+   0.7401149,
+   0.7903915,
+   0.7762527,
+   0.8080333
+  ],
+  "median_s": 0.7903915
+ },
+ "note": "all --out, 8 threads, a CLB host at 74% CPU from other users; the difference is below host noise"
+}

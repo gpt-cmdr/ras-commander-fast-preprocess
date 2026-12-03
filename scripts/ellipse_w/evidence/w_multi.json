@@ -1,0 +1,179 @@
+{
+ "case": "w_multi",
+ "native": "a local work folder",
+ "native_sha256": "1d7f0ab485745c3f7bf7d1765cf345ef6d63d3005a57da1d321da019c0058140",
+ "binary": "a local work folder",
+ "binary_sha256": "f68763edfb3c5cdac9750b6e43eda3a59819c3979bd736ba15cbcf4f00a1e17a",
+ "runs": {
+  "native": {
+   "args": [
+    "all",
+    "a local work folder",
+    "--compare",
+    "--report",
+    "a local work folder",
+    "--threads",
+    "8",
+    "--sort",
+    "introsort",
+    "--mode",
+    "native",
+    "--out",
+    "a local work folder"
+   ],
+   "rc": 0,
+   "wall_s": 0.22,
+   "stderr_corrections": [],
+   "report_corrections": [],
+   "manifest_corrections": [],
+   "corrected_faces": [
+    0
+   ],
+   "stage1_max_station_abs_diff": [
+    0.0
+   ],
+   "stage1_max_elevation_abs_diff": [
+    0.0
+   ],
+   "bundle_sha": "7d5de22ccc97158f8aa3b69751000c243fea988f116aff0d331ea79a6f624c87",
+   "vs_native": {
+    "datasets": 12,
+    "bitwise": 12,
+    "differs": {}
+   }
+  },
+  "corrected": {
+   "args": [
+    "all",
+    "a local work folder",
+    "--compare",
+    "--report",
+    "a local work folder",
+    "--threads",
+    "8",
+    "--sort",
+    "introsort",
+    "--mode",
+    "native",
+    "--out",
+    "a local work folder",
+    "--correct-rotated-ellipse-crossings"
+   ],
+   "rc": 0,
+   "wall_s": 0.21,
+   "stderr_corrections": [
+    "ras-preprocess: correction hecras-rotated-ellipse-face-crossings (rotated-ellipse face crossings) applied: results differ from native HEC-RAS for layers: EBig, EOver"
+   ],
+   "report_corrections": [
+    {
+     "id": "hecras-rotated-ellipse-face-crossings",
+     "name": "rotated-ellipse face crossings",
+     "layers": [
+      "EBig",
+      "EOver"
+     ]
+    }
+   ],
+   "manifest_corrections": [
+    {
+     "id": "hecras-rotated-ellipse-face-crossings",
+     "name": "rotated-ellipse face crossings",
+     "layers": [
+      "EBig",
+      "EOver"
+     ]
+    }
+   ],
+   "corrected_faces": [
+    120
+   ],
+   "stage1_max_station_abs_diff": [
+    47.37447929382324
+   ],
+   "stage1_max_elevation_abs_diff": [
+    0.071533203125
+   ],
+   "bundle_sha": "5efe8463e1da88be1edec417968a4a7e291e5d33ff283847e5abef73647096ec",
+   "vs_native": {
+    "datasets": 12,
+    "bitwise": 3,
+    "differs": {
+     "2D Interior Area/Faces Profile Info": {
+      "stage": 1,
+      "status": "differs",
+      "mismatched_rows": 10316,
+      "mismatched_elements": 10424,
+      "max_abs_diff": null,
+      "max_ulp": null
+     },
+     "2D Interior Area/Faces Profile Values": {
+      "stage": 1,
+      "status": "shape_mismatch",
+      "mismatched_rows": null,
+      "mismatched_elements": null,
+      "max_abs_diff": null,
+      "max_ulp": null
+     },
+     "2D Interior Area/Faces Area Elevation Info": {
+      "stage": 3,
+      "status": "differs",
+      "mismatched_rows": 10316,
+      "mismatched_elements": 10378,
+      "max_abs_diff": null,
+      "max_ulp": null
+     },
+     "2D Interior Area/Faces Area Elevation Values": {
+      "stage": 3,
+      "status": "shape_mismatch",
+      "mismatched_rows": null,
+      "mismatched_elements": null,
+      "max_abs_diff": null,
+      "max_ulp": null
+     },
+     "2D Interior Area/Faces Minimum Elevation": {
+      "stage": 3,
+      "status": "differs",
+      "mismatched_rows": 34,
+      "mismatched_elements": 34,
+      "max_abs_diff": null,
+      "max_ulp": 113152
+     },
+     "2D Interior Area/Faces Low Elevation Centroid": {
+      "stage": 3,
+      "status": "differs",
+      "mismatched_rows": 86,
+      "mismatched_elements": 86,
+      "max_abs_diff": null,
+      "max_ulp": 42669240
+     },
+     "2D Interior Area/Cells Volume Elevation Values": {
+      "stage": 4,
+      "status": "differs",
+      "mismatched_rows": 12,
+      "mismatched_elements": 12,
+      "max_abs_diff": null,
+      "max_ulp": 64512
+     },
+     "2D Interior Area/Cells Minimum Elevation": {
+      "stage": 4,
+      "status": "differs",
+      "mismatched_rows": 12,
+      "mismatched_elements": 12,
+      "max_abs_diff": null,
+      "max_ulp": 64512
+     },
+     "2D Interior Area/FacePoints Elevation": {
+      "stage": 4,
+      "status": "differs",
+      "mismatched_rows": 28,
+      "mismatched_elements": 28,
+      "max_abs_diff": null,
+      "max_ulp": 70144
+     }
+    }
+   }
+  }
+ },
+ "workstream_v_bundle_sha": null,
+ "unchanged_since_v": null
+}

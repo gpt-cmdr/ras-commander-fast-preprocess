@@ -1,0 +1,202 @@
+{
+ "reference": "a local work folder",
+ "run": "a local work folder",
+ "areas": {
+  "UPGU3_2DArea": {
+   "per_dataset": {
+    "Faces Profile": {
+     "differ": 1,
+     "first": [
+      477200
+     ]
+    },
+    "Faces Area Elevation": {
+     "differ": 1,
+     "first": [
+      477200
+     ]
+    },
+    "Cells Volume Elevation": {
+     "differ": 0,
+     "first": []
+    },
+    "FacePoints Elevation": {
+     "differ": 1,
+     "first": [
+      233348
+     ]
+    },
+    "Faces Minimum Elevation": {
+     "differ": 0,
+     "first": []
+    },
+    "Faces Low Elevation Centroid": {
+     "differ": 1,
+     "first": [
+      477200
+     ]
+    },
+    "Cells Minimum Elevation": {
+     "differ": 0,
+     "first": []
+    },
+    "Cells Surface Area": {
+     "differ": 0,
+     "first": []
+    },
+    "Cells Center Manning's n": {
+     "differ": 0,
+     "first": []
+    }
+   },
+   "faces_differing": [
+    477200
+   ],
+   "faces_differing_count": 1,
+   "cells_differing": [],
+   "cells_differing_count": 0,
+   "watched_faces_equal": {
+    "567582": true,
+    "477200": false,
+    "524293": true,
+    "618300": true,
+    "92385": true,
+    "92461": true,
+    "93512": true,
+    "95653": true,
+    "97684": true,
+    "105894": true,
+    "106904": true,
+    "108740": true,
+    "109702": true,
+    "110703": true,
+    "110743": true,
+    "114756": true,
+    "118813": true,
+    "119823": true,
+    "119824": true,
+    "120801": true,
+    "120802": true,
+    "121835": true,
+    "122942": true,
+    "124994": true,
+    "126008": true,
+    "132021": true,
+    "133045": true,
+    "137588": true,
+    "144010": true,
+    "146032": true,
+    "146122": true,
+    "147116": true,
+    "150133": true,
+    "152062": true,
+    "152998": true,
+    "154029": true,
+    "155134": true,
+    "156139": true,
+    "157163": true,
+    "157164": true,
+    "157277": true,
+    "158392": true,
+    "159464": true,
+    "160513": true,
+    "160514": true,
+    "161539": true,
+    "162474": true,
+    "168099": true,
+    "169119": true,
+    "184181": true,
+    "184186": true,
+    "210132": true,
+    "218115": true,
+    "218116": true,
+    "219116": true,
+    "225229": true,
+    "226459": true,
+    "245647": true,
+    "245648": true,
+    "246793": true,
+    "254622": true,
+    "255801": true,
+    "259517": true,
+    "261877": true,
+    "261943": true,
+    "263066": true,
+    "274740": true,
+    "276050": true,
+    "276051": true,
+    "277290": true,
+    "292499": true,
+    "301527": true,
+    "302861": true,
+    "315530": true,
+    "316926": true,
+    "322370": true,
+    "322829": true,
+    "335790": true,
+    "337139": true,
+    "341368": true,
+    "342834": true,
+    "346927": true,
+    "348329": true,
+    "355070": true,
+    "356348": true,
+    "375682": true,
+    "375686": true,
+    "375687": true,
+    "377112": true,
+    "388218": true,
+    "388222": true,
+    "388279": true,
+    "389718": true,
+    "395684": true,
+    "397120": true,
+    "418175": true,
+    "419558": true,
+    "419559": true,
+    "420969": true,
+    "422291": true,
+    "423616": true,
+    "452973": true,
+    "459536": true,
+    "464052": true,
+    "466121": true,
+    "467448": true,
+    "474524": true,
+    "475839": true,
+    "477162": true,
+    "478554": true,
+    "479839": true,
+    "481237": true,
+    "481238": true,
+    "482523": true,
+    "493090": true,
+    "494419": true,
+    "498617": true,
+    "504164": true,
+    "505465": true,
+    "510941": true,
+    "510982": true,
+    "510983": true,
+    "513544": true,
+    "524330": true,
+    "525632": true,
+    "528257": true,
+    "529454": true,
+    "529455": true,
+    "530752": true,
+    "533256": true,
+    "534444": true,
+    "535689": true,
+    "536990": true,
+    "539504": true,
+    "550740": true,
+    "550743": true,
+    "566945": true,
+    "570097": true,
+    "570705": true
+   },
+   "watched_cells_equal": {}
+  }
+ }
+}

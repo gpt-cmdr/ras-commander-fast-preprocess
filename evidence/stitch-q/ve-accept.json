@@ -1,0 +1,198 @@
+{
+ "VE_VermilionRi": {
+  "Faces Profile": {
+   "rows": 752823,
+   "rows_differ": 0,
+   "count_mismatch_rows": 0,
+   "max_abs_same_count": [
+    0.0,
+    0.0
+   ],
+   "max_ulp_same_count": 0,
+   "max_curve_diff": [
+    0.0
+   ],
+   "first_rows": []
+  },
+  "Faces Area Elevation": {
+   "rows": 752823,
+   "rows_differ": 26,
+   "count_mismatch_rows": 5,
+   "max_abs_same_count": [
+    0.0625,
+    107.0998535,
+    80.3436279,
+    0.0043265
+   ],
+   "max_ulp_same_count": 2802844,
+   "max_curve_diff": [
+    667.5966797,
+    68.8084159,
+    0.02
+   ],
+   "first_rows": [
+    47150,
+    112818,
+    160799,
+    233562,
+    241568,
+    244975,
+    246105,
+    246133,
+    302344,
+    303796
+   ]
+  },
+  "Cells Volume Elevation": {
+   "rows": 310178,
+   "rows_differ": 0,
+   "count_mismatch_rows": 0,
+   "max_abs_same_count": [
+    0.0,
+    0.0
+   ],
+   "max_ulp_same_count": 0,
+   "max_curve_diff": [
+    0.0
+   ],
+   "first_rows": []
+  },
+  "FacePoints Elevation": {
+   "elements": 445104,
+   "differ": 0,
+   "max_abs": 0.0,
+   "max_ulp": 0,
+   "first": []
+  },
+  "Faces Minimum Elevation": {
+   "elements": 752823,
+   "differ": 0,
+   "max_abs": 0.0,
+   "max_ulp": 0,
+   "first": []
+  },
+  "Faces Low Elevation Centroid": {
+   "elements": 752823,
+   "differ": 12,
+   "max_abs": 1.09130859375,
+   "max_ulp": 21855,
+   "first": [
+    47150,
+    160799,
+    233562,
+    241568,
+    244975,
+    246105,
+    303796,
+    368728,
+    369035,
+    420913
+   ]
+  },
+  "Cells Minimum Elevation": {
+   "elements": 310178,
+   "differ": 0,
+   "max_abs": 0.0,
+   "max_ulp": 0,
+   "first": []
+  },
+  "Cells Surface Area": {
+   "elements": 310178,
+   "differ": 0,
+   "max_abs": 0.0,
+   "max_ulp": 0,
+   "first": []
+  },
+  "Cells Center Manning's n": {
+   "elements": 310178,
+   "differ": 1,
+   "max_abs": 0.05000000074505806,
+   "max_ulp": 15435039,
+   "first": [
+    143347
+   ]
+  },
+  "Infiltration/Initial Deficit": {
+   "elements": 307720,
+   "differ": 2188,
+   "max_abs": 999.9998779296875,
+   "max_ulp": 194203699,
+   "first": [
+    50001,
+    50009,
+    50039,
+    50262,
+    50313,
+    53340,
+    53346,
+    53347,
+    53398,
+    53399
+   ]
+  },
+  "Infiltration/Maximum Deficit": {
+   "elements": 307720,
+   "differ": 2188,
+   "max_abs": 999.9990234375,
+   "max_ulp": 167177617,
+   "first": [
+    50001,
+    50009,
+    50039,
+    50262,
+    50313,
+    53340,
+    53346,
+    53347,
+    53398,
+    53399
+   ]
+  },
+  "Infiltration/Potential Percolation Rate": {
+   "elements": 307720,
+   "differ": 2188,
+   "max_abs": 999.9992065429688,
+   "max_ulp": 170412265,
+   "first": [
+    50001,
+    50009,
+    50039,
+    50262,
+    50313,
+    53340,
+    53346,
+    53347,
+    53398,
+    53399
+   ]
+  },
+  "Infiltration/Cell Center Classifications": {
+   "elements": 307720,
+   "differ": 0,
+   "first": []
+  },
+  "Infiltration/Face Center Classifications": {
+   "elements": 752823,
+   "differ": 0,
+   "first": []
+  },
+  "Percent Impervious/Percent Impervious": {
+   "elements": 307720,
+   "differ": 0,
+   "max_abs": 0.0,
+   "max_ulp": 0,
+   "first": []
+  },
+  "Percent Impervious/Cell Center Classifications": {
+   "elements": 307720,
+   "differ": 0,
+   "first": []
+  },
+  "Percent Impervious/Face Center Classifications": {
+   "elements": 752823,
+   "differ": 0,
+   "first": []
+  },
+  "_native_not_in_bundle": []
+ }
+}

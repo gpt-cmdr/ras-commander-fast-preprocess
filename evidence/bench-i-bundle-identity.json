@@ -1,0 +1,99 @@
+{
+  "description": "Workstream I: SHA-256 of every raw dataset of the `ras-preprocess all --out` bundle (--sort legacy; Cummins 10 m --units us), compared with the workstream H build (baseline-8). sweep-* = one Stage 1 + Stage 4 sweep (default), separate-8 = RAS_PREPROCESS_ALL_SWEEP=separate.",
+  "variants": {
+    "baseline-8": "workstream H binary, 8 threads",
+    "sweep-8": "workstream I binary, sweep, 8 threads",
+    "sweep-1": "workstream I binary, sweep, 1 thread",
+    "separate-8": "workstream I binary, separate stages, 8 threads"
+  },
+  "results": {
+    "bald-eagle": {
+      "baseline-8": {
+        "datasets": 20,
+        "identical_to_baseline": true,
+        "differing": []
+      },
+      "sweep-8": {
+        "datasets": 20,
+        "identical_to_baseline": true,
+        "differing": []
+      },
+      "sweep-1": {
+        "datasets": 20,
+        "identical_to_baseline": true,
+        "differing": []
+      },
+      "separate-8": {
+        "datasets": 20,
+        "identical_to_baseline": true,
+        "differing": []
+      }
+    },
+    "cummins10m": {
+      "baseline-8": {
+        "datasets": 12,
+        "identical_to_baseline": true,
+        "differing": []
+      },
+      "sweep-8": {
+        "datasets": 12,
+        "identical_to_baseline": true,
+        "differing": []
+      },
+      "sweep-1": {
+        "datasets": 12,
+        "identical_to_baseline": true,
+        "differing": []
+      },
+      "separate-8": {
+        "datasets": 12,
+        "identical_to_baseline": true,
+        "differing": []
+      }
+    },
+    "tickfaw": {
+      "baseline-8": {
+        "datasets": 12,
+        "identical_to_baseline": true,
+        "differing": []
+      },
+      "sweep-8": {
+        "datasets": 12,
+        "identical_to_baseline": true,
+        "differing": []
+      },
+      "sweep-1": {
+        "datasets": 12,
+        "identical_to_baseline": true,
+        "differing": []
+      },
+      "separate-8": {
+        "datasets": 12,
+        "identical_to_baseline": true,
+        "differing": []
+      }
+    },
+    "cummins1m": {
+      "baseline-8": {
+        "datasets": 17,
+        "identical_to_baseline": true,
+        "differing": []
+      },
+      "sweep-8": {
+        "datasets": 17,
+        "identical_to_baseline": true,
+        "differing": []
+      },
+      "sweep-1": {
+        "datasets": 17,
+        "identical_to_baseline": true,
+        "differing": []
+      },
+      "separate-8": {
+        "datasets": 17,
+        "identical_to_baseline": true,
+        "differing": []
+      }
+    }
+  }
+}

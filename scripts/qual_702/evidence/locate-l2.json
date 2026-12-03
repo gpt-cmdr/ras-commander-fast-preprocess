@@ -1,0 +1,256 @@
+{
+ "differing_faces": 46,
+ "faces_without_feature": [],
+ "features": [
+  {
+   "layer": "SysA",
+   "type": "Levee",
+   "subtype": "Channel",
+   "index": 0,
+   "system": "A1",
+   "members": 1,
+   "after_first_multi_system": false,
+   "is_first_multi_system": false,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "SysA",
+   "type": "Levee",
+   "subtype": "Channel",
+   "index": 1,
+   "system": "B",
+   "members": 2,
+   "after_first_multi_system": false,
+   "is_first_multi_system": true,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "SysA",
+   "type": "Levee",
+   "subtype": "Channel",
+   "index": 2,
+   "system": "B",
+   "members": 2,
+   "after_first_multi_system": true,
+   "is_first_multi_system": true,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "SysA",
+   "type": "Levee",
+   "subtype": "Channel",
+   "index": 3,
+   "system": "C",
+   "members": 1,
+   "after_first_multi_system": true,
+   "is_first_multi_system": false,
+   "differing_faces_near": 16
+  },
+  {
+   "layer": "SysA",
+   "type": "Levee",
+   "subtype": "Channel",
+   "index": 4,
+   "system": "",
+   "members": 0,
+   "after_first_multi_system": true,
+   "is_first_multi_system": false,
+   "differing_faces_near": 14
+  },
+  {
+   "layer": "SysA",
+   "type": "Levee",
+   "subtype": "Channel",
+   "index": 5,
+   "system": "D",
+   "members": 1,
+   "after_first_multi_system": true,
+   "is_first_multi_system": false,
+   "differing_faces_near": 16
+  },
+  {
+   "layer": "SysL",
+   "type": "Levee",
+   "subtype": "Levee",
+   "index": 0,
+   "system": "L1",
+   "members": 1,
+   "after_first_multi_system": false,
+   "is_first_multi_system": false,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "SysL",
+   "type": "Levee",
+   "subtype": "Levee",
+   "index": 1,
+   "system": "M",
+   "members": 3,
+   "after_first_multi_system": false,
+   "is_first_multi_system": true,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "SysL",
+   "type": "Levee",
+   "subtype": "Levee",
+   "index": 2,
+   "system": "M",
+   "members": 3,
+   "after_first_multi_system": true,
+   "is_first_multi_system": true,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "SysL",
+   "type": "Levee",
+   "subtype": "Levee",
+   "index": 3,
+   "system": "M",
+   "members": 3,
+   "after_first_multi_system": true,
+   "is_first_multi_system": true,
+   "differing_faces_near": 0
+  }
+ ],
+ "per_face": {
+  "2100": [
+   "SysA[5] sys='D'"
+  ],
+  "2101": [
+   "SysA[5] sys='D'"
+  ],
+  "2213": [
+   "SysA[5] sys='D'"
+  ],
+  "2214": [
+   "SysA[5] sys='D'"
+  ],
+  "2320": [
+   "SysA[5] sys='D'"
+  ],
+  "2321": [
+   "SysA[5] sys='D'"
+  ],
+  "2322": [
+   "SysA[5] sys='D'"
+  ],
+  "2339": [
+   "SysA[5] sys='D'"
+  ],
+  "2443": [
+   "SysA[5] sys='D'"
+  ],
+  "2457": [
+   "SysA[5] sys='D'"
+  ],
+  "2458": [
+   "SysA[5] sys='D'"
+  ],
+  "2459": [
+   "SysA[5] sys='D'"
+  ],
+  "2581": [
+   "SysA[5] sys='D'"
+  ],
+  "2582": [
+   "SysA[5] sys='D'"
+  ],
+  "2584": [
+   "SysA[5] sys='D'"
+  ],
+  "2709": [
+   "SysA[5] sys='D'"
+  ],
+  "3558": [
+   "SysA[4] sys=''"
+  ],
+  "3559": [
+   "SysA[4] sys=''"
+  ],
+  "3560": [
+   "SysA[4] sys=''"
+  ],
+  "3561": [
+   "SysA[4] sys=''"
+  ],
+  "3562": [
+   "SysA[4] sys=''"
+  ],
+  "3563": [
+   "SysA[4] sys=''"
+  ],
+  "3564": [
+   "SysA[4] sys=''"
+  ],
+  "3566": [
+   "SysA[4] sys=''"
+  ],
+  "3570": [
+   "SysA[4] sys=''"
+  ],
+  "3572": [
+   "SysA[4] sys=''"
+  ],
+  "3574": [
+   "SysA[4] sys=''"
+  ],
+  "3701": [
+   "SysA[4] sys=''"
+  ],
+  "3707": [
+   "SysA[4] sys=''"
+  ],
+  "3712": [
+   "SysA[4] sys=''"
+  ],
+  "4943": [
+   "SysA[3] sys='C'"
+  ],
+  "4946": [
+   "SysA[3] sys='C'"
+  ],
+  "4947": [
+   "SysA[3] sys='C'"
+  ],
+  "4949": [
+   "SysA[3] sys='C'"
+  ],
+  "5132": [
+   "SysA[3] sys='C'"
+  ],
+  "5136": [
+   "SysA[3] sys='C'"
+  ],
+  "5138": [
+   "SysA[3] sys='C'"
+  ],
+  "5139": [
+   "SysA[3] sys='C'"
+  ],
+  "5141": [
+   "SysA[3] sys='C'"
+  ],
+  "5334": [
+   "SysA[3] sys='C'"
+  ],
+  "5337": [
+   "SysA[3] sys='C'"
+  ],
+  "5338": [
+   "SysA[3] sys='C'"
+  ],
+  "5339": [
+   "SysA[3] sys='C'"
+  ],
+  "5340": [
+   "SysA[3] sys='C'"
+  ],
+  "5524": [
+   "SysA[3] sys='C'"
+  ],
+  "5526": [
+   "SysA[3] sys='C'"
+  ]
+ }
+}

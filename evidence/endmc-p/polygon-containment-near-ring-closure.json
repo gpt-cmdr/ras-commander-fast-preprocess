@@ -1,0 +1,76 @@
+{
+ "observation": "points that native classifies inside a classification polygon or calibration region although they lie outside the stored ring (winding 0, even-odd 0); they cluster near the ring's first/last vertices",
+ "elc_landcover_Water": {
+  "ring_points": 599,
+  "points": {
+   "cells": [
+    18895,
+    28159,
+    28324,
+    28325
+   ],
+   "faces": [
+    66909,
+    80059,
+    80149,
+    80291,
+    80337
+   ]
+  },
+  "distance_outside_ft": [
+   3.2,
+   10.2,
+   8.4,
+   14.5,
+   11.3,
+   3.5,
+   58.8,
+   43.6,
+   23.7
+  ],
+  "nearest_edges": [
+   1,
+   84,
+   67,
+   68,
+   2,
+   96,
+   23,
+   68,
+   84
+  ],
+  "not_explained_by": [
+   "DP divisor 1e4/3e3/1e3 (more mismatches)",
+   "pixel-centre burn at 10 ft",
+   "DP closure variants (last, open, scan to last-unique, segment distance)"
+  ]
+ },
+ "ve_infiltration_regions": {
+  "cells": 2188,
+  "native": 1000,
+  "rust": "class value",
+  "distance_to_boundary_ft": {
+   "min": 0.18,
+   "median": 161,
+   "p95": 1595,
+   "max": 3280
+  },
+  "nearest_vertex_index": {
+   "Barren Land (81,428)": "29..79,814, 10-90%: 67,840-79,068",
+   "VE_CoupledInflows (35,113)": "21..12,842"
+  },
+  "not_explained_by": [
+   "cell-polygon overlap > 0/0.25/0.5",
+   "DP filter variants",
+   "Manning's regions",
+   "concatenated parts"
+  ]
+ },
+ "ve_cell_143347": {
+  "native_n": 0.02,
+  "rust_n": 0.07,
+  "region": "VermRi_BayWater",
+  "outside_ft": 84.3,
+  "nearest_vertex": "5213 of 6352"
+ }
+}

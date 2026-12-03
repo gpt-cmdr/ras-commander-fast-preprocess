@@ -1,0 +1,679 @@
+{
+  "hecras_version": "7.0.1",
+  "api": "RasCmdr.compute_plan(dest_folder, force_rerun=True)",
+  "handoff": "staged .g##.hdf face tables (P1.5 seam)",
+  "cases": {
+    "bald-eagle-701": {
+      "baseline": {
+        "case": "bald-eagle-701",
+        "variant": "baseline",
+        "staged": "a local work folder",
+        "run": "a local work folder",
+        "staged_geom_sha256_before": "e9bb10b319a5882e4c6bc8c9d43f3b5e89eee548b2eecf03775f0223ed311867",
+        "area_attrs_before": {
+          "Cell Average Size": 63656.63671875,
+          "Cell Maximum Index": 9064,
+          "Cell Maximum Size": 205597.9375,
+          "Cell Minimum Area Fraction": 0.009999999776482582,
+          "Cell Minimum Size": 3001.450927734375,
+          "Cell Volume Tolerance": 0.009999999776482582,
+          "Composite LC": 0,
+          "Connection Profile Hash": "5df6e0e2761359d3",
+          "Data Date": "10Apr2019 14:18:36",
+          "Extents": [
+            1965981.77456347,
+            2084790.1384913,
+            289578.11400543,
+            371007.582554372
+          ],
+          "Face Area Conveyance Ratio": 0.019999999552965164,
+          "Face Area Elevation Tolerance": 0.009999999776482582,
+          "Face Profile Tolerance": 0.009999999776482582,
+          "Infiltration Date Last Modified": "21OCT2026 17:10:24",
+          "Infiltration File Date": "21OCT2026 17:10:24",
+          "Infiltration Filename": ".\\Soils Data\\Infiltration.hdf",
+          "Infiltration Layername": "Infiltration",
+          "Infiltration Override Table Hash": "5df6e0e2761359d3",
+          "Laminar Depth": 0.20000000298023224,
+          "Land Cover Date Last Modified": "21OCT2026 17:10:24",
+          "Land Cover File Date": "21OCT2026 17:10:24",
+          "Land Cover Filename": ".\\Land Classification\\LandCover.hdf",
+          "Land Cover Layername": "LandCover",
+          "Manning's n": 0.03999999910593033,
+          "Multiple Face Mann n": 0,
+          "Percent Impervious Date Last Modified": "21OCT2026 17:10:24",
+          "Percent Impervious File Date": "21OCT2026 17:10:24",
+          "Percent Impervious Filename": ".\\Land Classification\\LandCover.hdf",
+          "Percent Impervious Layername": "LandCover",
+          "Property Tables LC Hash": "9e4e7bf7fd92b705",
+          "Property Tables Last Computed": "22OCT2026 12:44:25",
+          "Terrain File Date": "21OCT2026 17:10:25",
+          "Terrain Filename": ".\\Terrain\\Terrain50.hdf",
+          "Version": "1.0"
+        },
+        "wall_s": 162.78,
+        "compute_success": true,
+        "messages": {
+          "property_table_lines": [
+            "BaldEagleCr: Mesh property tables are current."
+          ],
+          "tables_reported_current": true,
+          "tables_recomputed": false,
+          "key_lines": [
+            "Overall Volume Accounting Error in Acre Feet:      0.0000015366",
+            "Overall Volume Accounting Error as percentage:      0.0000000717",
+            "Unsteady Flow Computations\t    2:32",
+            "Complete Process\t    2:36",
+            "Unsteady Flow Computations\t47.2x",
+            "Complete Process\t45.9x"
+          ],
+          "line_count": 71
+        },
+        "plan_hdf": "a local work folder",
+        "plan_hdf_tables_equal_written": {
+          "Faces Area Elevation Info": true,
+          "Faces Area Elevation Values": true,
+          "Faces Minimum Elevation": true,
+          "Faces Low Elevation Centroid": true
+        },
+        "run_geom_tables_equal_written": {
+          "Faces Area Elevation Info": true,
+          "Faces Area Elevation Values": true,
+          "Faces Minimum Elevation": true,
+          "Faces Low Elevation Centroid": true
+        },
+        "area_attrs_after_run": {
+          "Cell Average Size": 63656.63671875,
+          "Cell Maximum Index": 9064,
+          "Cell Maximum Size": 205597.9375,
+          "Cell Minimum Area Fraction": 0.009999999776482582,
+          "Cell Minimum Size": 3001.450927734375,
+          "Cell Volume Tolerance": 0.009999999776482582,
+          "Composite LC": 0,
+          "Connection Profile Hash": "5df6e0e2761359d3",
+          "Data Date": "10Apr2019 14:18:36",
+          "Extents": [
+            1965981.77456347,
+            2084790.1384913,
+            289578.11400543,
+            371007.582554372
+          ],
+          "Face Area Conveyance Ratio": 0.019999999552965164,
+          "Face Area Elevation Tolerance": 0.009999999776482582,
+          "Face Profile Tolerance": 0.009999999776482582,
+          "Infiltration Date Last Modified": "21OCT2026 17:10:24",
+          "Infiltration File Date": "21OCT2026 17:10:24",
+          "Infiltration Filename": ".\\Soils Data\\Infiltration.hdf",
+          "Infiltration Layername": "Infiltration",
+          "Infiltration Override Table Hash": "5df6e0e2761359d3",
+          "Laminar Depth": 0.20000000298023224,
+          "Land Cover Date Last Modified": "21OCT2026 17:10:24",
+          "Land Cover File Date": "21OCT2026 17:10:24",
+          "Land Cover Filename": ".\\Land Classification\\LandCover.hdf",
+          "Land Cover Layername": "LandCover",
+          "Manning's n": 0.03999999910593033,
+          "Multiple Face Mann n": 0,
+          "Percent Impervious Date Last Modified": "21OCT2026 17:10:24",
+          "Percent Impervious File Date": "21OCT2026 17:10:24",
+          "Percent Impervious Filename": ".\\Land Classification\\LandCover.hdf",
+          "Percent Impervious Layername": "LandCover",
+          "Property Tables LC Hash": "9e4e7bf7fd92b705",
+          "Property Tables Last Computed": "22OCT2026 12:44:25",
+          "Terrain File Date": "21OCT2026 17:10:25",
+          "Terrain Filename": ".\\Terrain\\Terrain50.hdf",
+          "Version": "1.0"
+        },
+        "area_attrs_changed": []
+      },
+      "identity": {
+        "case": "bald-eagle-701",
+        "variant": "identity",
+        "staged": "a local work folder",
+        "run": "a local work folder",
+        "staged_geom_sha256_before": "e9bb10b319a5882e4c6bc8c9d43f3b5e89eee548b2eecf03775f0223ed311867",
+        "area_attrs_before": {
+          "Cell Average Size": 63656.63671875,
+          "Cell Maximum Index": 9064,
+          "Cell Maximum Size": 205597.9375,
+          "Cell Minimum Area Fraction": 0.009999999776482582,
+          "Cell Minimum Size": 3001.450927734375,
+          "Cell Volume Tolerance": 0.009999999776482582,
+          "Composite LC": 0,
+          "Connection Profile Hash": "5df6e0e2761359d3",
+          "Data Date": "10Apr2019 14:18:36",
+          "Extents": [
+            1965981.77456347,
+            2084790.1384913,
+            289578.11400543,
+            371007.582554372
+          ],
+          "Face Area Conveyance Ratio": 0.019999999552965164,
+          "Face Area Elevation Tolerance": 0.009999999776482582,
+          "Face Profile Tolerance": 0.009999999776482582,
+          "Infiltration Date Last Modified": "21OCT2026 17:10:24",
+          "Infiltration File Date": "21OCT2026 17:10:24",
+          "Infiltration Filename": ".\\Soils Data\\Infiltration.hdf",
+          "Infiltration Layername": "Infiltration",
+          "Infiltration Override Table Hash": "5df6e0e2761359d3",
+          "Laminar Depth": 0.20000000298023224,
+          "Land Cover Date Last Modified": "21OCT2026 17:10:24",
+          "Land Cover File Date": "21OCT2026 17:10:24",
+          "Land Cover Filename": ".\\Land Classification\\LandCover.hdf",
+          "Land Cover Layername": "LandCover",
+          "Manning's n": 0.03999999910593033,
+          "Multiple Face Mann n": 0,
+          "Percent Impervious Date Last Modified": "21OCT2026 17:10:24",
+          "Percent Impervious File Date": "21OCT2026 17:10:24",
+          "Percent Impervious Filename": ".\\Land Classification\\LandCover.hdf",
+          "Percent Impervious Layername": "LandCover",
+          "Property Tables LC Hash": "9e4e7bf7fd92b705",
+          "Property Tables Last Computed": "22OCT2026 12:44:25",
+          "Terrain File Date": "21OCT2026 17:10:25",
+          "Terrain Filename": ".\\Terrain\\Terrain50.hdf",
+          "Version": "1.0"
+        },
+        "write": {
+          "backup": "a local work folder",
+          "mtime_restored": true,
+          "sha256_before": "e9bb10b319a5882e4c6bc8c9d43f3b5e89eee548b2eecf03775f0223ed311867",
+          "sha256_after": "e9bb10b319a5882e4c6bc8c9d43f3b5e89eee548b2eecf03775f0223ed311867"
+        },
+        "wall_s": 131.3,
+        "compute_success": true,
+        "messages": {
+          "property_table_lines": [
+            "BaldEagleCr: Mesh property tables are current."
+          ],
+          "tables_reported_current": true,
+          "tables_recomputed": false,
+          "key_lines": [
+            "Overall Volume Accounting Error in Acre Feet:      0.0000015366",
+            "Overall Volume Accounting Error as percentage:      0.0000000717",
+            "Unsteady Flow Computations\t    2:04",
+            "Complete Process\t    2:07",
+            "Unsteady Flow Computations\t57.6x",
+            "Complete Process\t56.4x"
+          ],
+          "line_count": 71
+        },
+        "plan_hdf": "a local work folder",
+        "plan_hdf_tables_equal_written": {
+          "Faces Area Elevation Info": true,
+          "Faces Area Elevation Values": true,
+          "Faces Minimum Elevation": true,
+          "Faces Low Elevation Centroid": true
+        },
+        "run_geom_tables_equal_written": {
+          "Faces Area Elevation Info": true,
+          "Faces Area Elevation Values": true,
+          "Faces Minimum Elevation": true,
+          "Faces Low Elevation Centroid": true
+        },
+        "area_attrs_after_run": {
+          "Cell Average Size": 63656.63671875,
+          "Cell Maximum Index": 9064,
+          "Cell Maximum Size": 205597.9375,
+          "Cell Minimum Area Fraction": 0.009999999776482582,
+          "Cell Minimum Size": 3001.450927734375,
+          "Cell Volume Tolerance": 0.009999999776482582,
+          "Composite LC": 0,
+          "Connection Profile Hash": "5df6e0e2761359d3",
+          "Data Date": "10Apr2019 14:18:36",
+          "Extents": [
+            1965981.77456347,
+            2084790.1384913,
+            289578.11400543,
+            371007.582554372
+          ],
+          "Face Area Conveyance Ratio": 0.019999999552965164,
+          "Face Area Elevation Tolerance": 0.009999999776482582,
+          "Face Profile Tolerance": 0.009999999776482582,
+          "Infiltration Date Last Modified": "21OCT2026 17:10:24",
+          "Infiltration File Date": "21OCT2026 17:10:24",
+          "Infiltration Filename": ".\\Soils Data\\Infiltration.hdf",
+          "Infiltration Layername": "Infiltration",
+          "Infiltration Override Table Hash": "5df6e0e2761359d3",
+          "Laminar Depth": 0.20000000298023224,
+          "Land Cover Date Last Modified": "21OCT2026 17:10:24",
+          "Land Cover File Date": "21OCT2026 17:10:24",
+          "Land Cover Filename": ".\\Land Classification\\LandCover.hdf",
+          "Land Cover Layername": "LandCover",
+          "Manning's n": 0.03999999910593033,
+          "Multiple Face Mann n": 0,
+          "Percent Impervious Date Last Modified": "21OCT2026 17:10:24",
+          "Percent Impervious File Date": "21OCT2026 17:10:24",
+          "Percent Impervious Filename": ".\\Land Classification\\LandCover.hdf",
+          "Percent Impervious Layername": "LandCover",
+          "Property Tables LC Hash": "9e4e7bf7fd92b705",
+          "Property Tables Last Computed": "22OCT2026 12:44:25",
+          "Terrain File Date": "21OCT2026 17:10:25",
+          "Terrain Filename": ".\\Terrain\\Terrain50.hdf",
+          "Version": "1.0"
+        },
+        "area_attrs_changed": [],
+        "results_vs_baseline": {
+          "ts_wse": {
+            "shape": [
+              25,
+              18066
+            ],
+            "bitwise_equal": true,
+            "values_differing": 0,
+            "max_abs_diff": 0.0,
+            "mean_abs_diff": 0.0
+          },
+          "ts_face_velocity": {
+            "shape": [
+              25,
+              37594
+            ],
+            "bitwise_equal": true,
+            "values_differing": 0,
+            "max_abs_diff": 0.0,
+            "mean_abs_diff": 0.0
+          },
+          "max_wse": {
+            "shape": [
+              18066,
+              2
+            ],
+            "bitwise_equal": true,
+            "values_differing": 0,
+            "max_abs_diff": 0.0,
+            "mean_abs_diff": 0.0
+          },
+          "max_face_velocity": {
+            "shape": [
+              37594,
+              2
+            ],
+            "bitwise_equal": true,
+            "values_differing": 0,
+            "max_abs_diff": 0.0,
+            "mean_abs_diff": 0.0
+          }
+        },
+        "stable_messages_equal_baseline": false,
+        "message_diff": [
+          "--- ",
+          "+++ ",
+          "@@ -14 +14 @@",
+          "-  Finished Processing Observed data (0.036s)",
+          "+  Finished Processing Observed data (0.023s)"
+        ]
+      },
+      "rust": {
+        "case": "bald-eagle-701",
+        "variant": "rust",
+        "staged": "a local work folder",
+        "run": "a local work folder",
+        "staged_geom_sha256_before": "e9bb10b319a5882e4c6bc8c9d43f3b5e89eee548b2eecf03775f0223ed311867",
+        "area_attrs_before": {
+          "Cell Average Size": 63656.63671875,
+          "Cell Maximum Index": 9064,
+          "Cell Maximum Size": 205597.9375,
+          "Cell Minimum Area Fraction": 0.009999999776482582,
+          "Cell Minimum Size": 3001.450927734375,
+          "Cell Volume Tolerance": 0.009999999776482582,
+          "Composite LC": 0,
+          "Connection Profile Hash": "5df6e0e2761359d3",
+          "Data Date": "10Apr2019 14:18:36",
+          "Extents": [
+            1965981.77456347,
+            2084790.1384913,
+            289578.11400543,
+            371007.582554372
+          ],
+          "Face Area Conveyance Ratio": 0.019999999552965164,
+          "Face Area Elevation Tolerance": 0.009999999776482582,
+          "Face Profile Tolerance": 0.009999999776482582,
+          "Infiltration Date Last Modified": "21OCT2026 17:10:24",
+          "Infiltration File Date": "21OCT2026 17:10:24",
+          "Infiltration Filename": ".\\Soils Data\\Infiltration.hdf",
+          "Infiltration Layername": "Infiltration",
+          "Infiltration Override Table Hash": "5df6e0e2761359d3",
+          "Laminar Depth": 0.20000000298023224,
+          "Land Cover Date Last Modified": "21OCT2026 17:10:24",
+          "Land Cover File Date": "21OCT2026 17:10:24",
+          "Land Cover Filename": ".\\Land Classification\\LandCover.hdf",
+          "Land Cover Layername": "LandCover",
+          "Manning's n": 0.03999999910593033,
+          "Multiple Face Mann n": 0,
+          "Percent Impervious Date Last Modified": "21OCT2026 17:10:24",
+          "Percent Impervious File Date": "21OCT2026 17:10:24",
+          "Percent Impervious Filename": ".\\Land Classification\\LandCover.hdf",
+          "Percent Impervious Layername": "LandCover",
+          "Property Tables LC Hash": "9e4e7bf7fd92b705",
+          "Property Tables Last Computed": "22OCT2026 12:44:25",
+          "Terrain File Date": "21OCT2026 17:10:25",
+          "Terrain Filename": ".\\Terrain\\Terrain50.hdf",
+          "Version": "1.0"
+        },
+        "rust_equals_native_tables": {
+          "Faces Area Elevation Info": true,
+          "Faces Area Elevation Values": true,
+          "Faces Minimum Elevation": true,
+          "Faces Low Elevation Centroid": true
+        },
+        "write": {
+          "backup": "a local work folder",
+          "mtime_restored": true,
+          "sha256_before": "e9bb10b319a5882e4c6bc8c9d43f3b5e89eee548b2eecf03775f0223ed311867",
+          "sha256_after": "e9bb10b319a5882e4c6bc8c9d43f3b5e89eee548b2eecf03775f0223ed311867"
+        },
+        "wall_s": 50.26,
+        "compute_success": true,
+        "messages": {
+          "property_table_lines": [
+            "BaldEagleCr: Mesh property tables are current."
+          ],
+          "tables_reported_current": true,
+          "tables_recomputed": false,
+          "key_lines": [
+            "Overall Volume Accounting Error in Acre Feet:      0.0000015366",
+            "Overall Volume Accounting Error as percentage:      0.0000000717",
+            "Unsteady Flow Computations\t      34",
+            "Complete Process\t      40",
+            "Unsteady Flow Computations\t210x",
+            "Complete Process\t179x"
+          ],
+          "line_count": 71
+        },
+        "plan_hdf": "a local work folder",
+        "plan_hdf_tables_equal_written": {
+          "Faces Area Elevation Info": true,
+          "Faces Area Elevation Values": true,
+          "Faces Minimum Elevation": true,
+          "Faces Low Elevation Centroid": true
+        },
+        "run_geom_tables_equal_written": {
+          "Faces Area Elevation Info": true,
+          "Faces Area Elevation Values": true,
+          "Faces Minimum Elevation": true,
+          "Faces Low Elevation Centroid": true
+        },
+        "area_attrs_after_run": {
+          "Cell Average Size": 63656.63671875,
+          "Cell Maximum Index": 9064,
+          "Cell Maximum Size": 205597.9375,
+          "Cell Minimum Area Fraction": 0.009999999776482582,
+          "Cell Minimum Size": 3001.450927734375,
+          "Cell Volume Tolerance": 0.009999999776482582,
+          "Composite LC": 0,
+          "Connection Profile Hash": "5df6e0e2761359d3",
+          "Data Date": "10Apr2019 14:18:36",
+          "Extents": [
+            1965981.77456347,
+            2084790.1384913,
+            289578.11400543,
+            371007.582554372
+          ],
+          "Face Area Conveyance Ratio": 0.019999999552965164,
+          "Face Area Elevation Tolerance": 0.009999999776482582,
+          "Face Profile Tolerance": 0.009999999776482582,
+          "Infiltration Date Last Modified": "21OCT2026 17:10:24",
+          "Infiltration File Date": "21OCT2026 17:10:24",
+          "Infiltration Filename": ".\\Soils Data\\Infiltration.hdf",
+          "Infiltration Layername": "Infiltration",
+          "Infiltration Override Table Hash": "5df6e0e2761359d3",
+          "Laminar Depth": 0.20000000298023224,
+          "Land Cover Date Last Modified": "21OCT2026 17:10:24",
+          "Land Cover File Date": "21OCT2026 17:10:24",
+          "Land Cover Filename": ".\\Land Classification\\LandCover.hdf",
+          "Land Cover Layername": "LandCover",
+          "Manning's n": 0.03999999910593033,
+          "Multiple Face Mann n": 0,
+          "Percent Impervious Date Last Modified": "21OCT2026 17:10:24",
+          "Percent Impervious File Date": "21OCT2026 17:10:24",
+          "Percent Impervious Filename": ".\\Land Classification\\LandCover.hdf",
+          "Percent Impervious Layername": "LandCover",
+          "Property Tables LC Hash": "9e4e7bf7fd92b705",
+          "Property Tables Last Computed": "22OCT2026 12:44:25",
+          "Terrain File Date": "21OCT2026 17:10:25",
+          "Terrain Filename": ".\\Terrain\\Terrain50.hdf",
+          "Version": "1.0"
+        },
+        "area_attrs_changed": [],
+        "results_vs_baseline": {
+          "ts_wse": {
+            "shape": [
+              25,
+              18066
+            ],
+            "bitwise_equal": true,
+            "values_differing": 0,
+            "max_abs_diff": 0.0,
+            "mean_abs_diff": 0.0
+          },
+          "ts_face_velocity": {
+            "shape": [
+              25,
+              37594
+            ],
+            "bitwise_equal": true,
+            "values_differing": 0,
+            "max_abs_diff": 0.0,
+            "mean_abs_diff": 0.0
+          },
+          "max_wse": {
+            "shape": [
+              18066,
+              2
+            ],
+            "bitwise_equal": true,
+            "values_differing": 0,
+            "max_abs_diff": 0.0,
+            "mean_abs_diff": 0.0
+          },
+          "max_face_velocity": {
+            "shape": [
+              37594,
+              2
+            ],
+            "bitwise_equal": true,
+            "values_differing": 0,
+            "max_abs_diff": 0.0,
+            "mean_abs_diff": 0.0
+          }
+        },
+        "stable_messages_equal_baseline": false,
+        "message_diff": [
+          "--- ",
+          "+++ ",
+          "@@ -14 +14 @@",
+          "-  Finished Processing Observed data (0.036s)",
+          "+  Finished Processing Observed data (0.152s)"
+        ]
+      },
+      "canary": {
+        "case": "bald-eagle-701",
+        "variant": "canary",
+        "staged": "a local work folder",
+        "run": "a local work folder",
+        "staged_geom_sha256_before": "e9bb10b319a5882e4c6bc8c9d43f3b5e89eee548b2eecf03775f0223ed311867",
+        "area_attrs_before": {
+          "Cell Average Size": 63656.63671875,
+          "Cell Maximum Index": 9064,
+          "Cell Maximum Size": 205597.9375,
+          "Cell Minimum Area Fraction": 0.009999999776482582,
+          "Cell Minimum Size": 3001.450927734375,
+          "Cell Volume Tolerance": 0.009999999776482582,
+          "Composite LC": 0,
+          "Connection Profile Hash": "5df6e0e2761359d3",
+          "Data Date": "10Apr2019 14:18:36",
+          "Extents": [
+            1965981.77456347,
+            2084790.1384913,
+            289578.11400543,
+            371007.582554372
+          ],
+          "Face Area Conveyance Ratio": 0.019999999552965164,
+          "Face Area Elevation Tolerance": 0.009999999776482582,
+          "Face Profile Tolerance": 0.009999999776482582,
+          "Infiltration Date Last Modified": "21OCT2026 17:10:24",
+          "Infiltration File Date": "21OCT2026 17:10:24",
+          "Infiltration Filename": ".\\Soils Data\\Infiltration.hdf",
+          "Infiltration Layername": "Infiltration",
+          "Infiltration Override Table Hash": "5df6e0e2761359d3",
+          "Laminar Depth": 0.20000000298023224,
+          "Land Cover Date Last Modified": "21OCT2026 17:10:24",
+          "Land Cover File Date": "21OCT2026 17:10:24",
+          "Land Cover Filename": ".\\Land Classification\\LandCover.hdf",
+          "Land Cover Layername": "LandCover",
+          "Manning's n": 0.03999999910593033,
+          "Multiple Face Mann n": 0,
+          "Percent Impervious Date Last Modified": "21OCT2026 17:10:24",
+          "Percent Impervious File Date": "21OCT2026 17:10:24",
+          "Percent Impervious Filename": ".\\Land Classification\\LandCover.hdf",
+          "Percent Impervious Layername": "LandCover",
+          "Property Tables LC Hash": "9e4e7bf7fd92b705",
+          "Property Tables Last Computed": "22OCT2026 12:44:25",
+          "Terrain File Date": "21OCT2026 17:10:25",
+          "Terrain Filename": ".\\Terrain\\Terrain50.hdf",
+          "Version": "1.0"
+        },
+        "rust_equals_native_tables": {
+          "Faces Area Elevation Info": true,
+          "Faces Area Elevation Values": true,
+          "Faces Minimum Elevation": true,
+          "Faces Low Elevation Centroid": true
+        },
+        "canary_n_factor": 1.25,
+        "write": {
+          "backup": "a local work folder",
+          "mtime_restored": true,
+          "sha256_before": "e9bb10b319a5882e4c6bc8c9d43f3b5e89eee548b2eecf03775f0223ed311867",
+          "sha256_after": "1fa8901600fc4bf9728f1b378aeee18ff64414c0ea8ed824df0e9a5df6be1f55"
+        },
+        "wall_s": 51.87,
+        "compute_success": true,
+        "messages": {
+          "property_table_lines": [
+            "BaldEagleCr: Mesh property tables are current."
+          ],
+          "tables_reported_current": true,
+          "tables_recomputed": false,
+          "key_lines": [
+            "Overall Volume Accounting Error in Acre Feet:     -0.0000001857",
+            "Overall Volume Accounting Error as percentage:      0.0000000087",
+            "Unsteady Flow Computations\t      46",
+            "Complete Process\t      48",
+            "Unsteady Flow Computations\t155x",
+            "Complete Process\t148x"
+          ],
+          "line_count": 71
+        },
+        "plan_hdf": "a local work folder",
+        "plan_hdf_tables_equal_written": {
+          "Faces Area Elevation Info": true,
+          "Faces Area Elevation Values": true,
+          "Faces Minimum Elevation": true,
+          "Faces Low Elevation Centroid": true
+        },
+        "run_geom_tables_equal_written": {
+          "Faces Area Elevation Info": true,
+          "Faces Area Elevation Values": true,
+          "Faces Minimum Elevation": true,
+          "Faces Low Elevation Centroid": true
+        },
+        "area_attrs_after_run": {
+          "Cell Average Size": 63656.63671875,
+          "Cell Maximum Index": 9064,
+          "Cell Maximum Size": 205597.9375,
+          "Cell Minimum Area Fraction": 0.009999999776482582,
+          "Cell Minimum Size": 3001.450927734375,
+          "Cell Volume Tolerance": 0.009999999776482582,
+          "Composite LC": 0,
+          "Connection Profile Hash": "5df6e0e2761359d3",
+          "Data Date": "10Apr2019 14:18:36",
+          "Extents": [
+            1965981.77456347,
+            2084790.1384913,
+            289578.11400543,
+            371007.582554372
+          ],
+          "Face Area Conveyance Ratio": 0.019999999552965164,
+          "Face Area Elevation Tolerance": 0.009999999776482582,
+          "Face Profile Tolerance": 0.009999999776482582,
+          "Infiltration Date Last Modified": "21OCT2026 17:10:24",
+          "Infiltration File Date": "21OCT2026 17:10:24",
+          "Infiltration Filename": ".\\Soils Data\\Infiltration.hdf",
+          "Infiltration Layername": "Infiltration",
+          "Infiltration Override Table Hash": "5df6e0e2761359d3",
+          "Laminar Depth": 0.20000000298023224,
+          "Land Cover Date Last Modified": "21OCT2026 17:10:24",
+          "Land Cover File Date": "21OCT2026 17:10:24",
+          "Land Cover Filename": ".\\Land Classification\\LandCover.hdf",
+          "Land Cover Layername": "LandCover",
+          "Manning's n": 0.03999999910593033,
+          "Multiple Face Mann n": 0,
+          "Percent Impervious Date Last Modified": "21OCT2026 17:10:24",
+          "Percent Impervious File Date": "21OCT2026 17:10:24",
+          "Percent Impervious Filename": ".\\Land Classification\\LandCover.hdf",
+          "Percent Impervious Layername": "LandCover",
+          "Property Tables LC Hash": "9e4e7bf7fd92b705",
+          "Property Tables Last Computed": "22OCT2026 12:44:25",
+          "Terrain File Date": "21OCT2026 17:10:25",
+          "Terrain Filename": ".\\Terrain\\Terrain50.hdf",
+          "Version": "1.0"
+        },
+        "area_attrs_changed": [],
+        "results_vs_baseline": {
+          "ts_wse": {
+            "shape": [
+              25,
+              18066
+            ],
+            "bitwise_equal": false,
+            "values_differing": 28541,
+            "max_abs_diff": 3.546630859375,
+            "mean_abs_diff": 0.016568890413968227
+          },
+          "ts_face_velocity": {
+            "shape": [
+              25,
+              37594
+            ],
+            "bitwise_equal": false,
+            "values_differing": 47245,
+            "max_abs_diff": 2.57004976272583,
+            "mean_abs_diff": 0.004597172985486704
+          },
+          "max_wse": {
+            "shape": [
+              18066,
+              2
+            ],
+            "bitwise_equal": false,
+            "values_differing": 1200,
+            "max_abs_diff": 1.37353515625,
+            "mean_abs_diff": 0.008348240087452777
+          },
+          "max_face_velocity": {
+            "shape": [
+              37594,
+              2
+            ],
+            "bitwise_equal": false,
+            "values_differing": 2001,
+            "max_abs_diff": 1.239520788192749,
+            "mean_abs_diff": 0.002826277974781743
+          }
+        },
+        "stable_messages_equal_baseline": false,
+        "message_diff": [
+          "--- ",
+          "+++ ",
+          "@@ -14 +14 @@",
+          "-  Finished Processing Observed data (0.036s)",
+          "+  Finished Processing Observed data (0.021s)",
+          "@@ -49,2 +49,2 @@",
+          "-Overall Volume Accounting Error in Acre Feet:      0.0000015366",
+          "-Overall Volume Accounting Error as percentage:      0.0000000717",
+          "+Overall Volume Accounting Error in Acre Feet:     -0.0000001857",
+          "+Overall Volume Accounting Error as percentage:      0.0000000087"
+        ]
+      }
+    }
+  }
+}

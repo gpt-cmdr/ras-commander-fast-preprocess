@@ -1,0 +1,374 @@
+{
+ "method": "crates/ras-preprocess-stage4/examples/typeid_fit.rs, cell_typeid_search.rs, stitch_cell_pixels.rs (workstream Q); K(t)=t*711650207+2506965631 mod 2^32",
+ "oracles": {
+  "safb": "a local work folder",
+  "ve": "a local work folder",
+  "ve_641_delivered": "a local work folder"
+ },
+ "fits": {
+  "safb": {
+   "area": "Scott_AFB_2D",
+   "cells": 27957,
+   "stitch_tin_cells": 2077,
+   "order_sensitive": [
+    7808
+   ],
+   "k7_differ": [],
+   "t_below_64_all_bitwise": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47
+   ]
+  },
+  "ve": {
+   "area": "VE_VermilionRi",
+   "cells": 310178,
+   "stitch_tin_cells": 3496,
+   "order_sensitive": [
+    106323,
+    142576,
+    149088,
+    269708,
+    272827,
+    272989
+   ],
+   "k7_differ": [
+    106323,
+    149088,
+    269708,
+    272827
+   ],
+   "t_below_64_all_bitwise": [
+    9,
+    10,
+    15,
+    27,
+    28,
+    40,
+    45,
+    46,
+    57,
+    58,
+    63
+   ]
+  }
+ },
+ "other_oracles": "every other K, L, O-source and J oracle (78 files) has no order-sensitive stitch-TIN cell, so admits every t (fit/all.log)",
+ "t_below_4096": {
+  "safb": 2048,
+  "ve": 514,
+  "both": 257,
+  "both_first": [
+   9,
+   10,
+   15,
+   40,
+   45,
+   46,
+   75,
+   76,
+   106,
+   136,
+   142,
+   172,
+   173,
+   202,
+   203,
+   232,
+   233,
+   238,
+   239,
+   269
+  ],
+  "ve_641_delivered_tables": 0
+ },
+ "chosen_t": 9,
+ "tie_order": {
+  "equal_hash_ties_reversed": {
+   "ve_bitwise_at_k9": "..=.==  (106323,142576,269708 break)",
+   "safb_7808": "breaks"
+  },
+  "tile_rows_gathered_in_reverse": {
+   "ve_bitwise_at_k9": "======",
+   "safb_7808": "bitwise"
+  }
+ },
+ "cells": {
+  "106323": {
+   "subgrid": [
+    106,
+    94
+   ],
+   "pixel_size_ft": 10.605,
+   "stitch_edges": 790,
+   "distinct_edge_hashes": 125,
+   "flags": 21,
+   "k7_bitwise": false,
+   "k9_bitwise": true,
+   "masked_pixels_differing_k7_vs_k9": 2,
+   "max_pixel_dz_ft": 0.030797005,
+   "pixels": "[\"(32,47) 0.12698802 vs 0.15778501\", \"(32,48) 0.6182827 vs 0.6490797\"]",
+   "curve_rows_k7_vs_k9_native": [
+    {
+     "row": 20,
+     "z": 0.6885064,
+     "v_k7": 2067270.1,
+     "v_k9": 2067259.6,
+     "v_native": 2067259.6
+    },
+    {
+     "row": 21,
+     "z": 1.0994332,
+     "v_k7": 2236485.0,
+     "v_k9": 2236474.5,
+     "v_native": 2236474.5
+    },
+    {
+     "row": 22,
+     "z": 1.419043,
+     "v_k7": 2393810.0,
+     "v_k9": 2393799.5,
+     "v_native": 2393799.5
+    },
+    {
+     "row": 23,
+     "z": 1.7843112,
+     "v_k7": 2608992.8,
+     "v_k9": 2608982.3,
+     "v_native": 2608982.3
+    },
+    {
+     "row": 24,
+     "z": 2.2408965,
+     "v_k7": 2915372.0,
+     "v_k9": 2915361.5,
+     "v_native": 2915361.5
+    },
+    {
+     "row": 25,
+     "z": 2.7887988,
+     "v_k7": 3304108.5,
+     "v_k9": 3304098.0,
+     "v_native": 3304098.0
+    },
+    {
+     "row": 26,
+     "z": 3.747628,
+     "v_k7": 4006346.3,
+     "v_k9": 4006335.8,
+     "v_native": 4006335.8
+    }
+   ]
+  },
+  "149088": {
+   "subgrid": [
+    96,
+    103
+   ],
+   "pixel_size_ft": 1.235,
+   "stitch_edges": 109,
+   "distinct_edge_hashes": 62,
+   "flags": 17,
+   "k7_bitwise": false,
+   "k9_bitwise": true,
+   "masked_pixels_differing_k7_vs_k9": 1,
+   "max_pixel_dz_ft": 0.01911068,
+   "pixels": "[\"(54,44) 8.9637575 vs 8.944647\"]",
+   "curve_rows_k7_vs_k9_native": [
+    {
+     "row": 12,
+     "z": 9.04504,
+     "v_k7": 2890.4534,
+     "v_k9": 2890.4788,
+     "v_native": 2890.4788
+    },
+    {
+     "row": 13,
+     "z": 9.237843,
+     "v_k7": 4347.446,
+     "v_k9": 4347.471,
+     "v_native": 4347.471
+    }
+   ]
+  },
+  "269708": {
+   "subgrid": [
+    100,
+    100
+   ],
+   "pixel_size_ft": 7.575,
+   "stitch_edges": 56,
+   "distinct_edge_hashes": 18,
+   "flags": 21,
+   "k7_bitwise": false,
+   "k9_bitwise": true,
+   "masked_pixels_differing_k7_vs_k9": 4,
+   "max_pixel_dz_ft": 0.10388669,
+   "pixels": "[\"(37,90) -0.41167036 vs -0.3929725\", \"(37,91) 0.09339377 vs 0.112091646\", \"(38,90) -0.081964254 vs -0.056263067\", \"(38,91) -0.0028089222 vs 0.10107777\"]",
+   "curve_rows_k7_vs_k9_native": [
+    {
+     "row": 9,
+     "z": 0.62692845,
+     "v_k7": 3645453.8,
+     "v_k9": 3645446.3,
+     "v_native": 3645446.3
+    }
+   ]
+  },
+  "272827": {
+   "subgrid": [
+    102,
+    97
+   ],
+   "pixel_size_ft": 3.202,
+   "stitch_edges": 353,
+   "distinct_edge_hashes": 125,
+   "flags": 17,
+   "k7_bitwise": false,
+   "k9_bitwise": true,
+   "masked_pixels_differing_k7_vs_k9": 1,
+   "max_pixel_dz_ft": 0.027862608,
+   "pixels": "[\"(20,50) 0.50765026 vs 0.53551286\"]",
+   "curve_rows_k7_vs_k9_native": [
+    {
+     "row": 16,
+     "z": 0.79028034,
+     "v_k7": 23627.22,
+     "v_k9": 23626.877,
+     "v_native": 23626.877
+    },
+    {
+     "row": 17,
+     "z": 1.0948436,
+     "v_k7": 26955.744,
+     "v_k9": 26955.4,
+     "v_native": 26955.4
+    },
+    {
+     "row": 18,
+     "z": 1.3655665,
+     "v_k7": 30192.83,
+     "v_k9": 30192.486,
+     "v_native": 30192.486
+    },
+    {
+     "row": 19,
+     "z": 1.602449,
+     "v_k7": 33282.785,
+     "v_k9": 33282.44,
+     "v_native": 33282.44
+    },
+    {
+     "row": 20,
+     "z": 1.9070123,
+     "v_k7": 37894.73,
+     "v_k9": 37894.387,
+     "v_native": 37894.387
+    },
+    {
+     "row": 21,
+     "z": 2.177735,
+     "v_k7": 42895.492,
+     "v_k9": 42895.15,
+     "v_native": 42895.15
+    },
+    {
+     "row": 22,
+     "z": 2.3807774,
+     "v_k7": 47813.844,
+     "v_k9": 47813.5,
+     "v_native": 47813.5
+    },
+    {
+     "row": 23,
+     "z": 2.5499792,
+     "v_k7": 53256.176,
+     "v_k9": 53255.832,
+     "v_native": 53255.832
+    },
+    {
+     "row": 24,
+     "z": 2.7530212,
+     "v_k7": 61489.676,
+     "v_k9": 61489.332,
+     "v_native": 61489.332
+    },
+    {
+     "row": 25,
+     "z": 2.989904,
+     "v_k7": 72383.72,
+     "v_k9": 72383.375,
+     "v_native": 72383.375
+    },
+    {
+     "row": 26,
+     "z": 3.937434,
+     "v_k7": 119295.16,
+     "v_k9": 119294.81,
+     "v_native": 119294.81
+    }
+   ]
+  },
+  "142576": {
+   "subgrid": [
+    96,
+    104
+   ],
+   "pixel_size_ft": 10.352,
+   "stitch_edges": 462,
+   "distinct_edge_hashes": 140,
+   "flags": 21,
+   "k7_bitwise": true,
+   "k9_bitwise": true,
+   "masked_pixels_differing_k7_vs_k9": 0,
+   "max_pixel_dz_ft": 0.0,
+   "pixels": "[]",
+   "curve_rows_k7_vs_k9_native": []
+  },
+  "272989": {
+   "subgrid": [
+    102,
+    97
+   ],
+   "pixel_size_ft": 2.22,
+   "stitch_edges": 152,
+   "distinct_edge_hashes": 42,
+   "flags": 17,
+   "k7_bitwise": true,
+   "k9_bitwise": true,
+   "masked_pixels_differing_k7_vs_k9": 0,
+   "max_pixel_dz_ft": 0.0,
+   "pixels": "[]",
+   "curve_rows_k7_vs_k9_native": []
+  }
+ }
+}

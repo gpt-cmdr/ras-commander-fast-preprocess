@@ -1,0 +1,218 @@
+{
+ "case": "cummins10m",
+ "input": "a local work folder",
+ "old_bin": "a local work folder",
+ "old_sha256": "84d26d684583e5afe8f6451029ecc4a1650c1e0379fdfa642875c48d22bf76d4",
+ "new_bin": "a local work folder",
+ "new_sha256": "e594d8164ec15452cad7e8b2602096fa76c5d3eebda952628a4b8d6bf9775dce",
+ "groups": {
+  "native": {
+   "old": {
+    "args": [
+     "all",
+     "a local work folder",
+     "--threads",
+     "8",
+     "--sort",
+     "introsort",
+     "--out",
+     "a local work folder",
+     "--mode",
+     "native"
+    ],
+    "rc": 0,
+    "wall_s": 4.8,
+    "files": {
+     "Cummins2D.Faces_Profile_Info.bin": "ce062418d14911b93f89ddcb7e5d3d0c2ad229a0b9ca802c1db899d343302246",
+     "Cummins2D.Faces_Profile_Values.bin": "28c6387d2ba5f4ac9e14c771d60cdde9d03fb2c67f91e2c269875055eb8f449c",
+     "Cummins2D.Cells_Center_Manning_s_n.bin": "9557c30cdf14864170223bd3a5ab5841b86909b1998f5a5be4a7825641f7bf7f",
+     "Cummins2D.Faces_Area_Elevation_Info.bin": "56815bcc4bab8b3e79eebb4ed0c1fabb5430b5efc8927ba344caddd86c75e49e",
+     "Cummins2D.Faces_Area_Elevation_Values.bin": "bc69d1d89e377092af07418dabf64d5bb9a4fa608be1f7f42c1854f1170cecbe",
+     "Cummins2D.Faces_Minimum_Elevation.bin": "abc2300ca14dba542c83df1763a17e263134f1c052c85b1a8e91a1256d39c932",
+     "Cummins2D.Faces_Low_Elevation_Centroid.bin": "95c151143041cbfc6886cc87a8afd949da6025ac793907dd2663de5201401e7f",
+     "Cummins2D.Cells_Volume_Elevation_Info.bin": "356c0417c8ff6f7739aad532c252c7b58f85562313904c6f6869fc1e69344c38",
+     "Cummins2D.Cells_Volume_Elevation_Values.bin": "7f5455c729384ce29aa43c60e20b9040d5393f8e02252214ff525e9c217cc3a4",
+     "Cummins2D.Cells_Surface_Area.bin": "61b97fb91a055547c44e326f74d968283f4773af33076d56d83f4fa58fdf4760",
+     "Cummins2D.Cells_Minimum_Elevation.bin": "8ddcfb2212094bc00696c4b9c45878e289dfe6c112dee3960e05ce0c1bda2eca",
+     "Cummins2D.FacePoints_Elevation.bin": "0d810f0bbab4fd6e7997d6f2128a1260940268a00b4c76e517ea72cda579e69e"
+    },
+    "corrections": [],
+    "notices": [],
+    "vs_native": {
+     "datasets": 12,
+     "bitwise": 12,
+     "differs": []
+    }
+   },
+   "new": {
+    "args": [
+     "all",
+     "a local work folder",
+     "--threads",
+     "8",
+     "--sort",
+     "introsort",
+     "--out",
+     "a local work folder"
+    ],
+    "rc": 0,
+    "wall_s": 4.5,
+    "files": {
+     "Cummins2D.Faces_Profile_Info.bin": "ce062418d14911b93f89ddcb7e5d3d0c2ad229a0b9ca802c1db899d343302246",
+     "Cummins2D.Faces_Profile_Values.bin": "28c6387d2ba5f4ac9e14c771d60cdde9d03fb2c67f91e2c269875055eb8f449c",
+     "Cummins2D.Cells_Center_Manning_s_n.bin": "9557c30cdf14864170223bd3a5ab5841b86909b1998f5a5be4a7825641f7bf7f",
+     "Cummins2D.Faces_Area_Elevation_Info.bin": "56815bcc4bab8b3e79eebb4ed0c1fabb5430b5efc8927ba344caddd86c75e49e",
+     "Cummins2D.Faces_Area_Elevation_Values.bin": "bc69d1d89e377092af07418dabf64d5bb9a4fa608be1f7f42c1854f1170cecbe",
+     "Cummins2D.Faces_Minimum_Elevation.bin": "abc2300ca14dba542c83df1763a17e263134f1c052c85b1a8e91a1256d39c932",
+     "Cummins2D.Faces_Low_Elevation_Centroid.bin": "95c151143041cbfc6886cc87a8afd949da6025ac793907dd2663de5201401e7f",
+     "Cummins2D.Cells_Volume_Elevation_Info.bin": "356c0417c8ff6f7739aad532c252c7b58f85562313904c6f6869fc1e69344c38",
+     "Cummins2D.Cells_Volume_Elevation_Values.bin": "7f5455c729384ce29aa43c60e20b9040d5393f8e02252214ff525e9c217cc3a4",
+     "Cummins2D.Cells_Surface_Area.bin": "61b97fb91a055547c44e326f74d968283f4773af33076d56d83f4fa58fdf4760",
+     "Cummins2D.Cells_Minimum_Elevation.bin": "8ddcfb2212094bc00696c4b9c45878e289dfe6c112dee3960e05ce0c1bda2eca",
+     "Cummins2D.FacePoints_Elevation.bin": "0d810f0bbab4fd6e7997d6f2128a1260940268a00b4c76e517ea72cda579e69e"
+    },
+    "corrections": [],
+    "notices": [],
+    "vs_native": {
+     "datasets": 12,
+     "bitwise": 12,
+     "differs": []
+    }
+   },
+   "identical_to_old": {
+    "new": true
+   }
+  },
+  "corrected": {
+   "old": {
+    "args": [
+     "all",
+     "a local work folder",
+     "--threads",
+     "8",
+     "--sort",
+     "introsort",
+     "--out",
+     "a local work folder",
+     "--mode",
+     "corrected"
+    ],
+    "rc": 0,
+    "wall_s": 4.8,
+    "files": {
+     "Cummins2D.Faces_Profile_Info.bin": "ce062418d14911b93f89ddcb7e5d3d0c2ad229a0b9ca802c1db899d343302246",
+     "Cummins2D.Faces_Profile_Values.bin": "28c6387d2ba5f4ac9e14c771d60cdde9d03fb2c67f91e2c269875055eb8f449c",
+     "Cummins2D.Cells_Center_Manning_s_n.bin": "9557c30cdf14864170223bd3a5ab5841b86909b1998f5a5be4a7825641f7bf7f",
+     "Cummins2D.Faces_Area_Elevation_Info.bin": "9a7b08affb5f962a2cb2d941b2612c2efb9476992370825f5c74b144d2c537e5",
+     "Cummins2D.Faces_Area_Elevation_Values.bin": "1507ea60f0102887ec73e9e1e806df711f61766e9f2446aa0d74e120d46ef392",
+     "Cummins2D.Faces_Minimum_Elevation.bin": "abc2300ca14dba542c83df1763a17e263134f1c052c85b1a8e91a1256d39c932",
+     "Cummins2D.Faces_Low_Elevation_Centroid.bin": "c5a7218a67eabdc965366b1ad7c57166af47ba2ef8fe7fc29840647f335280a4",
+     "Cummins2D.Cells_Volume_Elevation_Info.bin": "356c0417c8ff6f7739aad532c252c7b58f85562313904c6f6869fc1e69344c38",
+     "Cummins2D.Cells_Volume_Elevation_Values.bin": "7f5455c729384ce29aa43c60e20b9040d5393f8e02252214ff525e9c217cc3a4",
+     "Cummins2D.Cells_Surface_Area.bin": "61b97fb91a055547c44e326f74d968283f4773af33076d56d83f4fa58fdf4760",
+     "Cummins2D.Cells_Minimum_Elevation.bin": "8ddcfb2212094bc00696c4b9c45878e289dfe6c112dee3960e05ce0c1bda2eca",
+     "Cummins2D.FacePoints_Elevation.bin": "0d810f0bbab4fd6e7997d6f2128a1260940268a00b4c76e517ea72cda579e69e"
+    },
+    "corrections": [],
+    "notices": [],
+    "vs_native": {
+     "datasets": 12,
+     "bitwise": 9,
+     "differs": [
+      "Cummins2D/Faces Area Elevation Info",
+      "Cummins2D/Faces Area Elevation Values",
+      "Cummins2D/Faces Low Elevation Centroid"
+     ]
+    }
+   },
+   "new": {
+    "args": [
+     "all",
+     "a local work folder",
+     "--threads",
+     "8",
+     "--sort",
+     "introsort",
+     "--out",
+     "a local work folder",
+     "--correct-composite-mask",
+     "--correct-face-mann-overrides",
+     "--units",
+     "root"
+    ],
+    "rc": 0,
+    "wall_s": 4.8,
+    "files": {
+     "Cummins2D.Faces_Profile_Info.bin": "ce062418d14911b93f89ddcb7e5d3d0c2ad229a0b9ca802c1db899d343302246",
+     "Cummins2D.Faces_Profile_Values.bin": "28c6387d2ba5f4ac9e14c771d60cdde9d03fb2c67f91e2c269875055eb8f449c",
+     "Cummins2D.Cells_Center_Manning_s_n.bin": "9557c30cdf14864170223bd3a5ab5841b86909b1998f5a5be4a7825641f7bf7f",
+     "Cummins2D.Faces_Area_Elevation_Info.bin": "9a7b08affb5f962a2cb2d941b2612c2efb9476992370825f5c74b144d2c537e5",
+     "Cummins2D.Faces_Area_Elevation_Values.bin": "1507ea60f0102887ec73e9e1e806df711f61766e9f2446aa0d74e120d46ef392",
+     "Cummins2D.Faces_Minimum_Elevation.bin": "abc2300ca14dba542c83df1763a17e263134f1c052c85b1a8e91a1256d39c932",
+     "Cummins2D.Faces_Low_Elevation_Centroid.bin": "c5a7218a67eabdc965366b1ad7c57166af47ba2ef8fe7fc29840647f335280a4",
+     "Cummins2D.Cells_Volume_Elevation_Info.bin": "356c0417c8ff6f7739aad532c252c7b58f85562313904c6f6869fc1e69344c38",
+     "Cummins2D.Cells_Volume_Elevation_Values.bin": "7f5455c729384ce29aa43c60e20b9040d5393f8e02252214ff525e9c217cc3a4",
+     "Cummins2D.Cells_Surface_Area.bin": "61b97fb91a055547c44e326f74d968283f4773af33076d56d83f4fa58fdf4760",
+     "Cummins2D.Cells_Minimum_Elevation.bin": "8ddcfb2212094bc00696c4b9c45878e289dfe6c112dee3960e05ce0c1bda2eca",
+     "Cummins2D.FacePoints_Elevation.bin": "0d810f0bbab4fd6e7997d6f2128a1260940268a00b4c76e517ea72cda579e69e"
+    },
+    "corrections": [],
+    "notices": [],
+    "vs_native": {
+     "datasets": 12,
+     "bitwise": 9,
+     "differs": [
+      "Cummins2D/Faces Area Elevation Info",
+      "Cummins2D/Faces Area Elevation Values",
+      "Cummins2D/Faces Low Elevation Centroid"
+     ]
+    }
+   },
+   "new-alias": {
+    "args": [
+     "all",
+     "a local work folder",
+     "--threads",
+     "8",
+     "--sort",
+     "introsort",
+     "--out",
+     "a local work folder",
+     "--mode",
+     "corrected"
+    ],
+    "rc": 0,
+    "wall_s": 4.7,
+    "files": {
+     "Cummins2D.Faces_Profile_Info.bin": "ce062418d14911b93f89ddcb7e5d3d0c2ad229a0b9ca802c1db899d343302246",
+     "Cummins2D.Faces_Profile_Values.bin": "28c6387d2ba5f4ac9e14c771d60cdde9d03fb2c67f91e2c269875055eb8f449c",
+     "Cummins2D.Cells_Center_Manning_s_n.bin": "9557c30cdf14864170223bd3a5ab5841b86909b1998f5a5be4a7825641f7bf7f",
+     "Cummins2D.Faces_Area_Elevation_Info.bin": "9a7b08affb5f962a2cb2d941b2612c2efb9476992370825f5c74b144d2c537e5",
+     "Cummins2D.Faces_Area_Elevation_Values.bin": "1507ea60f0102887ec73e9e1e806df711f61766e9f2446aa0d74e120d46ef392",
+     "Cummins2D.Faces_Minimum_Elevation.bin": "abc2300ca14dba542c83df1763a17e263134f1c052c85b1a8e91a1256d39c932",
+     "Cummins2D.Faces_Low_Elevation_Centroid.bin": "c5a7218a67eabdc965366b1ad7c57166af47ba2ef8fe7fc29840647f335280a4",
+     "Cummins2D.Cells_Volume_Elevation_Info.bin": "356c0417c8ff6f7739aad532c252c7b58f85562313904c6f6869fc1e69344c38",
+     "Cummins2D.Cells_Volume_Elevation_Values.bin": "7f5455c729384ce29aa43c60e20b9040d5393f8e02252214ff525e9c217cc3a4",
+     "Cummins2D.Cells_Surface_Area.bin": "61b97fb91a055547c44e326f74d968283f4773af33076d56d83f4fa58fdf4760",
+     "Cummins2D.Cells_Minimum_Elevation.bin": "8ddcfb2212094bc00696c4b9c45878e289dfe6c112dee3960e05ce0c1bda2eca",
+     "Cummins2D.FacePoints_Elevation.bin": "0d810f0bbab4fd6e7997d6f2128a1260940268a00b4c76e517ea72cda579e69e"
+    },
+    "corrections": [],
+    "notices": [],
+    "vs_native": {
+     "datasets": 12,
+     "bitwise": 9,
+     "differs": [
+      "Cummins2D/Faces Area Elevation Info",
+      "Cummins2D/Faces Area Elevation Values",
+      "Cummins2D/Faces Low Elevation Centroid"
+     ]
+    }
+   },
+   "identical_to_old": {
+    "new": true,
+    "new-alias": true
+   }
+  }
+ }
+}

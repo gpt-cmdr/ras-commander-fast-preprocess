@@ -1,0 +1,74 @@
+{
+ "base": "muncie-t0",
+ "geom": "Muncie.g02",
+ "terrain": "Terrain/Terrain.hdf",
+ "layers": [
+  {
+   "name": "EBig",
+   "type": "Circle",
+   "priority": 1,
+   "features": [
+    {
+     "x": 405311.731,
+     "y": 1804176.083,
+     "rx": 400.0,
+     "ry": 150.0,
+     "angle": 22.0,
+     "value": {
+      "rel": -1.0
+     },
+     "et": "SetValue"
+    },
+    {
+     "x": 405592.9289,
+     "y": 1803419.6181,
+     "rx": 280.0,
+     "ry": 90.0,
+     "angle": 118.0,
+     "value": {
+      "rel": 0.5
+     },
+     "et": "SetIfHigher"
+    },
+    {
+     "x": 405461.731,
+     "y": 1804116.083,
+     "rx": 90.0,
+     "ry": 90.0,
+     "angle": 60.0,
+     "value": {
+      "rel": -2.0
+     },
+     "et": "SetValue"
+    }
+   ]
+  },
+  {
+   "name": "EOver",
+   "type": "Circle",
+   "priority": 0,
+   "features": [
+    {
+     "x": 405191.731,
+     "y": 1804216.083,
+     "rx": 300.0,
+     "ry": 110.0,
+     "angle": -15.0,
+     "value": {
+      "rel": -0.5
+     },
+     "et": "SetIfLower"
+    },
+    {
+     "x": 405652.9289,
+     "y": 1803449.6181,
+     "rx": 150.0,
+     "ry": 60.0,
+     "angle": 0.0,
+     "value": 0.75,
+     "et": "Add"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,291 @@
+name: Release
+
+# Tag pushes (v*) and manual dispatch only: this workflow never runs on a branch push or a
+# pull request, so no fork guard is needed. Every job runs on CLB's self-hosted runners;
+# there is no GitHub-hosted job. The CLB Linux runner has no gh CLI or Docker: the GitHub
+# Release is created through the REST API with curl, and Linux wheels are linked through
+# zig against glibc 2.28.
+#
+# Publication is opt-in per registry: crates.io needs the repository variable
+# PUBLISH_CRATES=true and the crates-io environment (CARGO_REGISTRY_TOKEN); PyPI needs
+# PUBLISH_PYPI=true and the pypi environment (PYPI_API_TOKEN). While every crate has
+# `publish = false`, the crates job fails by design.
+#
+# Before tagging, run the fixture-backed qualification suite on a CLB workstation
+# (RAS_PREPROCESS_REQUIRE_FIXTURES=1 cargo test --workspace --release) and record its
+# counts in the release pull request; CI runners do not mount the fixtures.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to build (for example v0.1.0)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+
+jobs:
+  version:
+    name: tag and versions agree
+    runs-on: [self-hosted, Linux, X64, clb-ci-linux]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Tag, workspace and wheel versions agree
+        run: |
+          python - <<'PY'
+          import os, pathlib, tomllib
+          workspace = tomllib.loads(pathlib.Path('Cargo.toml').read_text())['workspace']['package']['version']
+          wheel = tomllib.loads(pathlib.Path('pyproject.toml').read_text())['project']['version']
+          tag = os.environ['RELEASE_TAG']
+          assert workspace == wheel, (workspace, wheel)
+          assert tag == 'v' + workspace, (tag, workspace)
+          print('release', tag)
+          PY
+
+  build:
+    name: build (${{ matrix.platform }})
+    needs: version
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-x86_64
+            runner: [self-hosted, Windows, X64, clb-ci-windows]
+            target: x86_64-pc-windows-msvc
+            exe: ras-preprocess.exe
+          - platform: linux-x86_64
+            runner: [self-hosted, Linux, X64, clb-ci-linux]
+            target: x86_64-unknown-linux-gnu
+            exe: ras-preprocess
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      # Concurrent Windows jobs can collide in the shared Rustup download directory.
+      - name: Isolate Windows Rustup state
+        if: runner.os == 'Windows'
+        shell: bash
+        run: printf 'RUSTUP_HOME=%s\n' "$(cygpath -w "$RUNNER_TEMP/rustup")" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@1.99.1
+        with:
+          targets: ${{ matrix.target }}
+      - name: Put the toolchain's cargo on PATH
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          cargo_exe="$(rustup which cargo)"
+          cargo_exe="${cargo_exe//\\//}"
+          echo "${cargo_exe%/*}" >> "$GITHUB_PATH"
+      - name: Fixture-free tests
+        shell: bash
+        run: cargo test --workspace --locked --target "${{ matrix.target }}"
+      - name: Command-line binary
+        shell: bash
+        run: |
+          cargo build --release --locked -p ras-commander-fast-preprocess-cli --target "${{ matrix.target }}"
+          name="ras-preprocess-${RELEASE_TAG}-${{ matrix.platform }}"
+          mkdir -p "dist/$name"
+          cp "target/${{ matrix.target }}/release/${{ matrix.exe }}" "dist/$name/"
+          cp LICENSE THIRD_PARTY_NOTICES README.md CHANGELOG.md "dist/$name/"
+          "dist/$name/${{ matrix.exe }}" --version
+          cd dist
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            7z a -tzip "$name.zip" "$name" > /dev/null
+          else
+            tar -czf "$name.tar.gz" "$name"
+          fi
+          rm -rf "$name"
+      - name: Wheel (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          python -m pip install maturin==1.15.0
+          python -m maturin build --release --locked --out dist --target "${{ matrix.target }}"
+      - name: Wheel (Linux, manylinux_2_28 through zig)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          python -m pip install maturin==1.15.0 ziglang==0.15.2
+          export PATH="$(python -c "import os, ziglang; print(os.path.dirname(ziglang.__file__))"):$PATH"
+          python -m maturin build --release --locked --out dist --target "${{ matrix.target }}" \
+            --zig --compatibility manylinux_2_28
+      - name: Installed wheel smoke test
+        shell: bash
+        run: |
+          python -m venv "$RUNNER_TEMP/smoke"
+          if [ "$RUNNER_OS" = "Windows" ]; then py="$RUNNER_TEMP/smoke/Scripts/python"; else py="$RUNNER_TEMP/smoke/bin/python"; fi
+          "$py" -m pip install --no-deps --no-index --find-links dist ras-commander-fast-preprocess
+          "$py" -c "import shutil, subprocess, sys, sysconfig, os; exe = shutil.which('ras-preprocess', path=sysconfig.get_path('scripts')); subprocess.run([exe, '--version'], check=True)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.platform }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 90
+
+  sdist:
+    name: source packages
+    needs: version
+    runs-on: [self-hosted, Linux, X64, clb-ci-linux]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python -m pip install maturin==1.15.0
+      - run: python -m maturin sdist --out dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-source
+          path: dist/*
+          if-no-files-found: error
+
+  github-release:
+    name: GitHub Release
+    needs: [build, sdist]
+    runs-on: [self-hosted, Linux, X64, clb-ci-linux]
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          merge-multiple: true
+          path: dist
+      - name: Checksums
+        run: cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS
+      - name: Create the release and attach the assets (prerelease)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          body=$(python3 - <<'PY'
+          import json, os, pathlib, re
+          tag = os.environ["RELEASE_TAG"]
+          ver = tag.lstrip("v")
+          text = pathlib.Path("CHANGELOG.md").read_text(encoding="utf-8")
+          m = re.search(rf"^## \[{re.escape(ver)}\][^\n]*\n(.*?)(?=^## \[|\Z)", text, re.S | re.M)
+          notes = m.group(1).strip() if m else "Experimental release; not for regulatory use. See CHANGELOG.md and docs/known-gaps.md."
+          print(json.dumps({
+              "tag_name": tag,
+              "name": f"{tag} (experimental)",
+              "prerelease": True,
+              "body": notes,
+          }))
+          PY
+          )
+          release=$(curl -fsS -X POST -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$REPO/releases" -d "$body")
+          upload=$(printf '%s' "$release" | python3 -c "import json, sys; print(json.load(sys.stdin)['upload_url'].split('{')[0])")
+          for f in dist/*; do
+            curl -fsS -X POST -H "Authorization: Bearer $GITHUB_TOKEN" \
+              -H "Content-Type: application/octet-stream" \
+              --data-binary @"$f" "$upload?name=$(basename "$f")" > /dev/null
+            echo "attached $(basename "$f")"
+          done
+
+  crates:
+    name: crates.io
+    needs: [version, github-release]
+    if: vars.PUBLISH_CRATES == 'true'
+    runs-on: [self-hosted, Linux, X64, clb-ci-linux]
+    timeout-minutes: 90
+    environment: crates-io
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+      - uses: dtolnay/rust-toolchain@1.99.1
+      - name: Publish in dependency order
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: |
+          set -euo pipefail
+          for crate in \
+            ras-commander-fast-preprocess-hdf \
+            ras-commander-fast-preprocess-core \
+            ras-commander-fast-preprocess-terrain \
+            ras-commander-fast-preprocess-stage4 \
+            ras-commander-fast-preprocess-xs \
+            ras-commander-fast-preprocess-pipes \
+            ras-commander-fast-preprocess-structures \
+            ras-commander-fast-preprocess-cli \
+            ras-commander-fast-preprocess; do
+            echo "=== Publishing $crate ==="
+            attempt=1
+            while true; do
+              out=$(cargo publish --locked -p "$crate" 2>&1) && { echo "$out"; break; }
+              echo "$out"
+              if printf '%s' "$out" | grep -qi "already exists on crates.io\|already uploaded"; then
+                echo "$crate already published; continuing"
+                break
+              fi
+              if printf '%s' "$out" | grep -qi "429\|too many\|try again after"; then
+                echo "Rate-limited by crates.io on $crate (attempt $attempt); sleeping 90s..."
+                sleep 90
+              elif printf '%s' "$out" | grep -qi "no matching package named\|failed to select a version"; then
+                echo "Waiting 20s for crates.io index propagation (attempt $attempt)..."
+                sleep 20
+              else
+                exit 1
+              fi
+              attempt=$((attempt + 1))
+              if [ "$attempt" -gt 30 ]; then
+                echo "Too many retries publishing $crate"
+                exit 1
+              fi
+            done
+          done
+
+  pypi:
+    name: PyPI
+    needs: [version, github-release]
+    if: vars.PUBLISH_PYPI == 'true'
+    runs-on: [self-hosted, Linux, X64, clb-ci-linux]
+    timeout-minutes: 20
+    environment: pypi
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          merge-multiple: true
+          path: dist
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Upload wheels and sdist
+        env:
+          TWINE_USERNAME: __token__
+          TWINE_PASSWORD: ${{ secrets.PYPI_API_TOKEN }}
+        run: |
+          python -m pip install --disable-pip-version-check twine==7.0.0
+          python -m twine check --strict dist/ras_commander_fast_preprocess-*.whl dist/ras_commander_fast_preprocess-*.tar.gz
+          python -m twine upload --non-interactive dist/ras_commander_fast_preprocess-*.whl dist/ras_commander_fast_preprocess-*.tar.gz

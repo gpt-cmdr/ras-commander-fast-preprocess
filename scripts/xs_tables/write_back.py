@@ -1,0 +1,497 @@
+"""Write a ras-preprocess 1D cross-section bundle into a new HEC-RAS 7.0.2 HDF.
+
+The bundle comes from ``ras-preprocess xs-htab GEOMETRY.g##.hdf --out DIR``:
+``manifest.json`` plus one raw little-endian file per dataset. The bundle exists
+only when every section, reach cell, junction cell and slice section of the
+geometry was computed, so a written file never mixes engine and native tables.
+
+The writer targets a geometry HDF (``.g##.hdf``) or a plan HDF (``.p##.hdf``),
+whose ``Geometry`` group holds the same datasets. It
+
+1. checks the target: root ``File Version`` ``HEC-RAS 7.0.2 October 2026``,
+   the section identifiers and order of the bundle, and the authored inputs
+   (``Geometry/Cross Sections`` inputs, centerline and junction attributes,
+   units) byte for byte against the source geometry the bundle was made from;
+2. writes the compiled connectivity of the bundle's ``connectivity`` section
+   (workstream S2): it replaces ``IBC_CON``, ``NODE2ICS``, ``Node Info``,
+   ``Reach Connections``, ``Skyline`` and ``Storage Areas`` under
+   ``Geometry/GeomPreprocess`` whole, with native contiguous layouts,
+   space-padded strings and int32 group attributes, and writes
+   ``Geometry/Storage Areas/Polygon Area`` (one chunk, deflate level 1).
+   A bundle without that section requires the target's native connectivity
+   tables and keeps them;
+3. validates the bundle: inventory, dtypes, shapes, packed offsets and counts,
+   finite values, strictly increasing table elevations;
+4. copies the target to a temporary sibling, deletes and re-creates every 1D
+   dataset with the native 7.0.2 layout (dtype, shape, maximum shape, chunks,
+   deflate level 1, attributes and their string types), and writes the values
+   (one-row chunks are compressed here and written directly);
+5. reads every written dataset back and compares its bytes, checks that every
+   other dataset in the file is unchanged, then publishes the result with an
+   exclusive create and writes a receipt.
+
+Usage::
+
+    python scripts/xs_tables/write_back.py TARGET.hdf BUNDLE_DIR OUTPUT.hdf [--receipt R.json]
+
+The target is opened read-only; never point OUTPUT at an original project file.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import shutil
+import sys
+import tempfile
+import zlib
+from pathlib import Path
+
+import h5py
+import numpy as np
+
+FILE_VERSION = "HEC-RAS 7.0.2 October 2026"
+CORRECTIONS_ATTRIBUTE = "ras-commander Corrections"
+XS = "Geometry/Cross Sections"
+PROPERTY_TABLES = f"{XS}/Property Tables"
+FLOW = f"{XS}/Flow Distribution"
+XSEC_PROPERTIES = "Geometry/GeomPreprocess/XSEC Properties"
+SLICES = ("Area", "Conveyance", "Flow Normalized Velocity Factor",
+          "Flow Normalized Shear Factor", "Top Width", "Wetted Perimeter")
+PROPERTIES_F4 = ("ELV", "Priessman Elevation", "Priessman Width", "SLGCH", "SLGV",
+                 "Top of Pilot Channel", "ZINC", "ZMN", "ZSTRT", "Z_OB_Store")
+PROPERTIES_I4 = ("Manning Flow Table", "Manning Seasonal Table")
+RETAINED_GROUPS = ("IBC_CON", "NODE2ICS", "Node Info", "Reach Connections", "Skyline")
+GEOM_PREPROCESS = "Geometry/GeomPreprocess"
+POLYGON_AREA = "Geometry/Storage Areas/Polygon Area"
+# Datasets the engine reads; they must equal the source geometry's bytes.
+AUTHORED = (
+    f"{XS}/Attributes", f"{XS}/Station Elevation Info", f"{XS}/Station Elevation Values",
+    f"{XS}/Manning's n Info", f"{XS}/Manning's n Values", f"{XS}/Ineffective Info",
+    f"{XS}/Ineffective Blocks", f"{XS}/Obstruction Info", f"{XS}/Obstruction Blocks",
+    "Geometry/River Centerlines/Attributes", "Geometry/Junctions/Attributes",
+    # Inputs of the compiled connectivity and the storage-area polygon areas (workstream S2).
+    "Geometry/Structures/Attributes", "Geometry/Storage Areas/Attributes",
+    "Geometry/Storage Areas/Polygon Info", "Geometry/Storage Areas/Polygon Parts",
+    "Geometry/Storage Areas/Polygon Points", "Geometry/2D Flow Areas/Attributes",
+    "Geometry/Pump Stations/Attributes",
+)
+NODE_FIELDS = (("River", 16), ("Reach", 16), ("Station", 8), ("Name", 16), ("Type", 16))
+HTAB_VARIABLES = (
+    ("Elevation", "ft"), ("Area LOB", "ft^2"), ("Area Chan", "ft^2"), ("Area ROB", "ft^2"),
+    ("Area Ineff LOB", "ft^2"), ("Area Ineff Chan", "ft^2"), ("Area Ineff ROB", "ft^2"),
+    ("Conv LOB", "cfs"), ("Conv Chan", "cfs"), ("Conv ROB", "cfs"), ("WP LOB", "ft"),
+    ("WP Chan", "ft"), ("WP ROB", "ft"), ("Mann N LOB", ""), ("Mann N Chan", ""),
+    ("Mann N ROB", ""), ("Top Width", "ft"), ("Top Width LOB", "ft"), ("Top Width Chan", "ft"),
+    ("Top Width ROB", "ft"), ("Alpha", ""), ("Storage Area", "ft^2"), ("Beta", ""),
+)
+CELL_VARIABLES = (("Elevation", "ft"), ("Volume", "ft^2"), ("Area", "ft^2"))
+# 7.0.2's compression helper caps every chunk at floor(50,000 / columns) rows
+# (at least one). The writers' own requests are larger except where noted.
+CHUNK_ELEMENTS = 50_000
+
+
+def chunk_rows(requested: int, columns: int) -> int:
+    """Rows per chunk: the writer's request, capped by the 50,000-element helper."""
+    return max(1, min(requested, CHUNK_ELEMENTS // columns))
+
+
+def text_array(values, size: int) -> np.ndarray:
+    return np.array([v.encode("ascii") for v in values], dtype=f"S{size}")
+
+
+def layout(name: str, shape: tuple[int, ...], sections: int) -> dict:
+    """The native 7.0.2 creation properties and attributes of one 1D dataset."""
+    group, leaf = name.rsplit("/", 1)
+    rows = shape[0]
+    contiguous = {"chunks": None, "maxshape": shape, "compression": None}
+
+    def chunked(rows_per_chunk: int, extendable: bool) -> dict:
+        return {"chunks": (rows_per_chunk,) + shape[1:], "compression": 1,
+                "maxshape": ((None,) + shape[1:]) if extendable else shape}
+
+    if group == PROPERTY_TABLES:
+        if leaf.endswith("Info"):
+            cols = ["Starting Index", "Count"] + (["DS Cell"] if leaf == "XSEC Info" else [])
+            return {**contiguous, "attrs": [("Column=", text_array(cols, 32))]}
+        variables = HTAB_VARIABLES if leaf == "XSEC Value" else CELL_VARIABLES
+        table = np.array([[a.encode(), b.encode()] for a, b in variables], dtype="S32")
+        return {**chunked(1, True), "attrs": [("Variables", table)]}
+    if group == FLOW:
+        width = shape[1]
+        if leaf in SLICES:
+            attrs = {
+                "Flow Normalized Shear Factor": [
+                    ("Fraction Shear", np.bytes_(b"Multiply by Total Q^2 for Shear")),
+                    ("Units", np.bytes_(b"lbf*s^2/ft^8"))],
+                "Flow Normalized Velocity Factor": [
+                    ("Fraction Velocity", np.bytes_(b"Multiply by Total Q for Velocity")),
+                    ("Units", np.bytes_(b"1/ft^2"))],
+            }.get(leaf, [])
+            # The slice writer requests at most 120 rows per cross section.
+            return {**chunked(chunk_rows(120 * sections, width), True), "attrs": attrs}
+        if leaf == "Info":
+            return {**chunked(chunk_rows(rows, 3), True), "attrs": []}
+        if leaf == "Stations":
+            return {**chunked(chunk_rows(rows, width), False), "attrs": [
+                ("Flow Distribution Stations", np.bytes_(b"Flow Distribution station for XSEC"))]}
+        if leaf == "Water Surface":
+            return {**chunked(chunk_rows(100 * sections, 3), True), "attrs": [
+                ("Column 1", np.bytes_(b"Water Surface Elevation")),
+                ("Column 2", np.bytes_(b"Starting WSEL station for XSEC")),
+                ("Column 3", np.bytes_(b"Ending WSEL station for XSEC"))]}
+    if group == XSEC_PROPERTIES:
+        return {**contiguous, "attrs": []}
+    raise ValueError(f"no native layout for {name}")
+
+
+def expected_inventory(manifest: dict) -> dict[str, tuple[str, int]]:
+    """Dataset -> (dtype, column count or 0) the bundle must hold."""
+    width = int(manifest["slice_width"])
+    inv = {f"{PROPERTY_TABLES}/XSEC Info": ("<i4", 3), f"{PROPERTY_TABLES}/XSEC Value": ("<f4", 23),
+           f"{PROPERTY_TABLES}/Cell Info": ("<i4", 2), f"{PROPERTY_TABLES}/Cell Value": ("<f4", 3),
+           f"{FLOW}/Info": ("<i4", 3), f"{FLOW}/Stations": ("<f4", width + 1),
+           f"{FLOW}/Water Surface": ("<f4", 3)}
+    if manifest["junctions"]:
+        inv[f"{PROPERTY_TABLES}/Junction Cell Info"] = ("<i4", 2)
+        inv[f"{PROPERTY_TABLES}/Junction Cell Value"] = ("<f4", 3)
+    inv.update({f"{FLOW}/{s}": ("<f4", width) for s in SLICES})
+    inv.update({f"{XSEC_PROPERTIES}/{p}": ("<f4", 0) for p in PROPERTIES_F4})
+    inv.update({f"{XSEC_PROPERTIES}/{p}": ("<i4", 0) for p in PROPERTIES_I4})
+    return inv
+
+
+def load_bundle(bundle: Path) -> tuple[dict, dict[str, np.ndarray]]:
+    manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
+    if manifest.get("kind") != "ras-preprocess 1D cross-section tables":
+        raise ValueError("not a 1D cross-section bundle")
+    if manifest.get("file_version") != FILE_VERSION:
+        raise ValueError(f"bundle file version {manifest.get('file_version')!r} != {FILE_VERSION!r}")
+    inventory = expected_inventory(manifest)
+    arrays = {}
+    for entry in manifest["datasets"]:
+        name, filename = entry["dataset"], entry["file"]
+        if name in arrays or name not in inventory or Path(filename).name != filename:
+            raise ValueError(f"unexpected bundle entry {name!r}")
+        dtype, cols = inventory[name]
+        if entry["dtype"] != dtype:
+            raise TypeError(f"{name}: dtype {entry['dtype']} != {dtype}")
+        a = np.fromfile(bundle / filename, dtype=np.dtype(dtype))
+        shape = tuple(int(x) for x in entry["shape"])
+        if a.size != int(np.prod(shape)) or (cols and (len(shape) != 2 or shape[1] != cols)) or (
+                not cols and shape != (manifest["section_count"],)):
+            raise ValueError(f"{name}: shape {shape} does not fit the layout")
+        arrays[name] = a.reshape(shape)
+    missing = sorted(set(inventory) - set(arrays))
+    if missing:
+        raise ValueError(f"bundle lacks {missing}")
+    return manifest, arrays
+
+
+def node_dtype() -> np.dtype:
+    return np.dtype([(n, f"S{w}") for n, w in NODE_FIELDS] + [("Snet Type", "<i4")])
+
+
+def load_connectivity(bundle: Path, manifest: dict) -> tuple[dict, dict[str, np.ndarray]]:
+    """The compiled connectivity products (workstream S2). Strings hold their space padding."""
+    conn = manifest.get("connectivity")
+    if conn is None:
+        return {}, {}
+    groups = conn["groups"]
+    _check(all(g.startswith(GEOM_PREPROCESS + "/") and g.rsplit("/", 1)[1] in RETAINED_GROUPS + ("Storage Areas",)
+               for g in groups), "unexpected connectivity group")
+    arrays: dict[str, np.ndarray] = {}
+    for entry in conn["datasets"]:
+        name, filename, dtype = entry["dataset"], entry["file"], entry["dtype"]
+        _check(Path(filename).name == filename and name not in arrays, f"unexpected bundle entry {name!r}")
+        _check(name == POLYGON_AREA or name.rsplit("/", 1)[0] in groups or name.rsplit("/", 2)[0] in groups,
+               f"{name}: outside the connectivity groups")
+        if dtype == "node-attributes":
+            dt = node_dtype()
+            _check([list(f) for f in entry["fields"]] == [[n, f"|S{w}"] for n, w in NODE_FIELDS] + [["Snet Type", "<i4"]],
+                   f"{name}: unexpected fields")
+        else:
+            _check(dtype in ("<i4", "<f4", "<f8") or (dtype.startswith("|S") and dtype[2:].isdigit()),
+                   f"{name}: unexpected dtype {dtype}")
+            dt = np.dtype(dtype)
+        raw = (bundle / filename).read_bytes()
+        shape = tuple(int(x) for x in entry["shape"])
+        _check(len(raw) == dt.itemsize * int(np.prod(shape)), f"{name}: size does not fit {shape}")
+        arrays[name] = np.frombuffer(raw, dtype=dt).reshape(shape)
+    for name, a in arrays.items():
+        if a.dtype.kind == "f":
+            _check(bool(np.all(np.isfinite(a))), f"{name}: non-finite values")
+    attrs = [(a["group"], a["name"], int(a["value"])) for a in conn["group_attributes"]]
+    _check(all(g in groups for g, _, _ in attrs) and all(t == "<i4" for t in (a["dtype"] for a in conn["group_attributes"])),
+           "unexpected connectivity attribute")
+    return {"groups": groups, "attributes": attrs}, arrays
+
+
+def spacepad_type(size: int):
+    tid = h5py.h5t.C_S1.copy()
+    tid.set_size(size)
+    tid.set_strpad(h5py.h5t.STR_SPACEPAD)
+    return tid
+
+
+def native_type(a: np.ndarray):
+    """The HDF5 file type of a connectivity dataset, as native 7.0.2 writes it."""
+    if a.dtype.names:
+        tid = h5py.h5t.create(h5py.h5t.COMPOUND, a.dtype.itemsize)
+        for name in a.dtype.names:
+            dt, offset = a.dtype.fields[name][:2]
+            member = spacepad_type(dt.itemsize) if dt.kind == "S" else h5py.h5t.STD_I32LE
+            tid.insert(name.encode(), offset, member)
+        return tid
+    if a.dtype.kind == "S":
+        return spacepad_type(a.dtype.itemsize)
+    return {"<i4": h5py.h5t.STD_I32LE, "<f4": h5py.h5t.IEEE_F32LE, "<f8": h5py.h5t.IEEE_F64LE}[a.dtype.str]
+
+
+def raw_read(d: h5py.Dataset) -> bytes:
+    """A dataset's stored bytes, read with its own file type (keeps string padding)."""
+    tid = d.id.get_type()
+    buf = np.empty(d.shape, dtype=d.dtype)
+    if d.size:
+        d.id.read(h5py.h5s.ALL, h5py.h5s.ALL, buf, mtype=tid)
+    return buf.tobytes()
+
+
+def write_connectivity(f: h5py.File, conn: dict, arrays: dict[str, np.ndarray]) -> None:
+    """Replace each connectivity group whole: contiguous datasets and int32 scalar attributes."""
+    for group in conn["groups"]:
+        if group in f:
+            del f[group]
+        f.require_group(group)
+    for name, a in sorted(arrays.items()):
+        group, leaf = name.rsplit("/", 1)
+        g = f.require_group(group)
+        if leaf in g:
+            del g[leaf]
+        tid = native_type(a)
+        space = h5py.h5s.create_simple(a.shape, a.shape)
+        dcpl = h5py.h5p.create(h5py.h5p.DATASET_CREATE)
+        if name == POLYGON_AREA:
+            # Managed completion writes it chunked as one chunk, deflate level 1.
+            dcpl.set_chunk(a.shape)
+            dcpl.set_deflate(1)
+        dsid = h5py.h5d.create(g.id, leaf.encode(), tid, space, dcpl=dcpl)
+        if a.size:
+            dsid.write(h5py.h5s.ALL, h5py.h5s.ALL, np.ascontiguousarray(a), mtype=tid)
+    for group, name, value in conn["attributes"]:
+        f[group].attrs.create(name, np.int32(value), dtype=np.dtype("<i4"))
+
+
+def _check(cond: bool, msg: str) -> None:
+    if not cond:
+        raise ValueError(msg)
+
+
+def _packed(info: np.ndarray, rows: int, what: str) -> np.ndarray:
+    starts, counts = info[:, 0].astype(np.int64), info[:, 1].astype(np.int64)
+    _check(bool(np.all(counts >= 1)), f"{what}: empty table")
+    _check(np.array_equal(starts, np.concatenate(([0], np.cumsum(counts[:-1])))), f"{what}: not contiguous")
+    _check(int(counts.sum()) == rows, f"{what}: Info does not cover Value")
+    return counts
+
+
+def validate(manifest: dict, t: dict[str, np.ndarray]) -> list[str]:
+    n = manifest["section_count"]
+    for name, a in t.items():
+        if a.dtype.kind == "f":
+            _check(bool(np.all(np.isfinite(a))) or name.endswith(("Priessman Elevation", "Top of Pilot Channel")),
+                   f"{name}: non-finite values")
+    for stem, cols in (("XSEC", 23), ("Cell", 3), ("Junction Cell", 3)):
+        info = t.get(f"{PROPERTY_TABLES}/{stem} Info")
+        if info is None:
+            continue
+        values = t[f"{PROPERTY_TABLES}/{stem} Value"]
+        counts = _packed(info, values.shape[0], f"{stem} Info")
+        owner = np.repeat(np.arange(counts.size), counts)
+        same = owner[1:] == owner[:-1]
+        _check(bool(np.all(np.diff(values[:, 0].astype(np.float64))[same] > 0)),
+               f"{stem} Value: elevations must strictly increase within a table")
+    _check(t[f"{PROPERTY_TABLES}/XSEC Info"].shape[0] == n, "XSEC Info: one row per section")
+    info = t[f"{FLOW}/Info"]
+    _check(info.shape[0] == n, "Flow Distribution Info: one row per section")
+    xsec = t[f"{PROPERTY_TABLES}/XSEC Info"]
+    _check(np.array_equal(info[:, 1], xsec[:, 1] - 1), "Flow Distribution counts != HTAB rows - 1")
+    counts = _packed(info[:, :2], t[f"{FLOW}/Water Surface"].shape[0] - 1, "Flow Distribution Info")
+    del counts
+    width = int(manifest["slice_width"])
+    _check(bool(np.all((info[:, 2] >= 1) & (info[:, 2] <= width))), "slice counts outside the width")
+    for s in SLICES:
+        _check(t[f"{FLOW}/{s}"].shape == (t[f"{FLOW}/Water Surface"].shape[0], width), f"{s}: shape")
+    return ["inventory, dtypes and shapes", "finite values", "packed tables contiguous",
+            "table elevations strictly increasing", "flow-distribution rows follow HTAB rows"]
+
+
+def dataset_digest(obj: h5py.Dataset) -> str:
+    a = obj[()]
+    b = a.tobytes() if isinstance(a, np.ndarray) else repr(a).encode()
+    return hashlib.sha256(str(obj.dtype).encode() + str(obj.shape).encode() + b).hexdigest()
+
+
+def dataset_hashes(path: Path) -> dict[str, str]:
+    out: dict[str, str] = {}
+    with h5py.File(path, "r") as f:
+        f.visititems(lambda n, o: out.__setitem__(n, dataset_digest(o)) if isinstance(o, h5py.Dataset) else None)
+    return out
+
+
+def section_ids(f: h5py.File) -> list[str]:
+    a = f[f"{XS}/Attributes"][()]
+    dec = lambda v: v.decode("ascii", "replace").strip()
+    return [f"{dec(r)}, {dec(c)} ({dec(s)})" for r, c, s in zip(a["River"], a["Reach"], a["RS"])]
+
+
+def check_target(f: h5py.File, manifest: dict, source: Path | None) -> list[str]:
+    checks = []
+    fv = f.attrs.get("File Version", b"")
+    fv = fv.decode() if isinstance(fv, bytes) else str(fv)
+    _check(fv == FILE_VERSION, f"root File Version {fv!r} != {FILE_VERSION!r}")
+    _check(section_ids(f) == manifest["sections"], "the target's cross sections differ from the bundle's")
+    checks.append("file version and section identifiers")
+    gp = f.get("Geometry/GeomPreprocess")
+    if manifest.get("connectivity") is None:
+        _check(gp is not None and all(g in gp for g in RETAINED_GROUPS),
+               "the target lacks native 1D connectivity tables (Geometry/GeomPreprocess); preprocess it natively once")
+        checks.append("native connectivity tables present and retained")
+    else:
+        _check(gp is not None and "XSEC Properties" in gp, "the target lacks Geometry/GeomPreprocess/XSEC Properties")
+        checks.append("connectivity tables replaced from the bundle")
+    ics = gp.get("XSEC Properties")
+    if ics is not None and "ICS" in ics.attrs:
+        _check(int(ics.attrs["ICS"]) == manifest["section_count"], "XSEC Properties ICS != section count")
+    if source is not None:
+        with h5py.File(source, "r") as s:
+            for name in AUTHORED:
+                a, b = s.get(name), f.get(name)
+                _check((a is None) == (b is None), f"{name}: present in only one of source and target")
+                if a is not None:
+                    _check(a.dtype == b.dtype and a.shape == b.shape and a[()].tobytes() == b[()].tobytes(),
+                           f"{name}: the target's authored input differs from the bundle source")
+            _check(s.attrs.get("Units System") == f.attrs.get("Units System"), "units differ")
+        checks.append("authored inputs equal the bundle source byte for byte")
+    return checks
+
+
+def create_attr(obj, name: str, value) -> None:
+    """A native 7.0.2 string attribute: fixed size, space-padded."""
+    a = np.asarray(value)
+    size = a.dtype.itemsize
+    a = np.array([v.ljust(size, b" ") for v in a.ravel()], dtype=f"S{size}").reshape(a.shape)
+    tid = h5py.h5t.C_S1.copy()
+    tid.set_size(size)
+    tid.set_strpad(h5py.h5t.STR_SPACEPAD)
+    space = h5py.h5s.create(h5py.h5s.SCALAR) if a.ndim == 0 else h5py.h5s.create_simple(a.shape)
+    aid = h5py.h5a.create(obj.id, name.encode(), tid, space)
+    aid.write(np.ascontiguousarray(a), mtype=tid)
+
+
+def write(f: h5py.File, manifest: dict, arrays: dict[str, np.ndarray]) -> None:
+    n = manifest["section_count"]
+    for name, a in sorted(arrays.items()):
+        group, leaf = name.rsplit("/", 1)
+        g = f.require_group(group)
+        if leaf in g:
+            del g[leaf]
+        spec = layout(name, a.shape, n)
+        kw = {"dtype": a.dtype.newbyteorder("<")}
+        if spec["chunks"] is not None:
+            kw.update(chunks=spec["chunks"], maxshape=spec["maxshape"], compression="gzip",
+                      compression_opts=spec["compression"])
+        d = g.create_dataset(leaf, shape=a.shape, **kw)
+        if spec["chunks"] is not None and spec["chunks"][0] == 1:
+            # One-row chunks: compress each row here (zlib, the deflate filter's stream format)
+            # and store it directly, which avoids the filter pipeline's per-chunk setup.
+            raw = np.ascontiguousarray(a, dtype=a.dtype.newbyteorder("<")).tobytes()
+            row = len(raw) // max(a.shape[0], 1)
+            for i in range(a.shape[0]):
+                d.id.write_direct_chunk((i,) + (0,) * (a.ndim - 1),
+                                        zlib.compress(raw[i * row:(i + 1) * row], spec["compression"]))
+        else:
+            d[...] = a
+        for attr, value in spec["attrs"]:
+            create_attr(d, attr, value)
+    props = f[XSEC_PROPERTIES]
+    if "ICS" in props.attrs:
+        del props.attrs["ICS"]
+    props.attrs.create("ICS", np.int32(n))
+    if manifest.get("corrections"):
+        f.attrs[CORRECTIONS_ATTRIBUTE] = np.bytes_(";".join(c["id"] for c in manifest["corrections"]))
+
+
+def write_back(target: Path, bundle: Path, output: Path, check_source: bool = True) -> dict:
+    manifest, arrays = load_bundle(bundle)
+    conn, conn_arrays = load_connectivity(bundle, manifest)
+    if output.exists():
+        raise FileExistsError(output)
+    source = Path(manifest["geometry_hdf"]) if check_source else None
+    if source is not None and not source.exists():
+        raise FileNotFoundError(f"bundle source {source} is gone; pass --no-source-check to skip")
+    rec: dict = {"target": str(target), "bundle": str(bundle), "output": str(output),
+                 "source": str(source) if source else None, "power_body": manifest["power_body"],
+                 "corrections": [c["id"] for c in manifest.get("corrections") or []]}
+    with h5py.File(target, "r") as f:
+        rec["target_checks"] = check_target(f, manifest, source)
+    rec["validation"] = validate(manifest, arrays)
+    before = dataset_hashes(target)
+    fd, tmp = tempfile.mkstemp(prefix=output.name + ".", suffix=".tmp", dir=output.parent)
+    os.close(fd)
+    tmp = Path(tmp)
+    try:
+        shutil.copyfile(target, tmp)
+        with h5py.File(tmp, "r+") as f:
+            write(f, manifest, arrays)
+            if conn:
+                write_connectivity(f, conn, conn_arrays)
+        with h5py.File(tmp, "r") as f:
+            for name, a in arrays.items():
+                d = f[name]
+                if d.shape != a.shape or d[()].tobytes() != a.astype(d.dtype).tobytes():
+                    raise RuntimeError(f"{name} failed exact readback")
+            for name, a in conn_arrays.items():
+                d = f[name]
+                if d.shape != a.shape or raw_read(d) != a.tobytes():
+                    raise RuntimeError(f"{name} failed exact readback")
+            for group, attr, value in conn.get("attributes", []):
+                if int(f[group].attrs[attr]) != value:
+                    raise RuntimeError(f"{group}@{attr} failed readback")
+        after = dataset_hashes(tmp)
+        changed = sorted(k for k in before.keys() | after.keys() if before.get(k) != after.get(k))
+        untouched = [k for k in changed if k not in arrays and k not in conn_arrays]
+        if untouched:
+            raise RuntimeError(f"datasets outside the bundle changed: {untouched[:5]}")
+        with open(output, "xb") as out, open(tmp, "rb") as src:
+            shutil.copyfileobj(src, out, 1 << 20)
+    finally:
+        tmp.unlink(missing_ok=True)
+    rec["datasets_written"] = sorted(arrays) + sorted(conn_arrays)
+    rec["connectivity_groups_replaced"] = conn.get("groups", [])
+    rec["datasets_changed_values"] = changed
+    rec["datasets_tracked"] = len(after)
+    with open(output, "rb") as s:
+        rec["output_sha256"] = hashlib.file_digest(s, "sha256").hexdigest()
+    return rec
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("target", type=Path, help="geometry or plan HDF, opened read-only")
+    ap.add_argument("bundle", type=Path)
+    ap.add_argument("output", type=Path, help="new HDF to create (must not exist)")
+    ap.add_argument("--receipt", type=Path)
+    ap.add_argument("--no-source-check", action="store_true",
+                    help="skip the byte comparison of authored inputs with the bundle source")
+    args = ap.parse_args()
+    rec = write_back(args.target, args.bundle, args.output, check_source=not args.no_source_check)
+    text = json.dumps(rec, indent=2)
+    if args.receipt:
+        args.receipt.write_text(text, encoding="utf-8")
+    print(text)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

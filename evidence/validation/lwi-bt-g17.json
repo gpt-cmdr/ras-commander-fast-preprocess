@@ -1,0 +1,218 @@
+{
+  "case": "lwi-bt-g17",
+  "source": "L:\\USB_Archive\\Region 5\\TO4_Final_Deliverables\\BayouTeche\\Models\\HEC-RAS\\DesignStorm",
+  "geometry": "BT_BayouTeche.g17",
+  "prep_done": {
+    "case": "lwi-bt-g17",
+    "step": "prep",
+    "source": "L:\\USB_Archive\\Region 5\\TO4_Final_Deliverables\\BayouTeche\\Models\\HEC-RAS\\DesignStorm",
+    "features_note": "",
+    "copy": {
+      "mode": "targeted",
+      "root": "L:\\USB_Archive\\Region 5\\TO4_Final_Deliverables\\BayouTeche\\Models\\HEC-RAS\\DesignStorm",
+      "proj_rel": ".",
+      "files": 252,
+      "copied_bytes": 26373138457,
+      "seconds": 293.3,
+      "missing": [],
+      "layers": {
+        "a network share 5\\TO4_Final_Deliverables\\BayouTeche\\Models\\HEC-RAS\\DesignStorm\\Land Classification\\Infiltration.hdf": "geometry reference .\\Land Classification\\Infiltration.hdf",
+        "a network share 5\\TO4_Final_Deliverables\\BayouTeche\\Models\\HEC-RAS\\DesignStorm\\Land Classification\\Soils.hdf": "virtual dependency of Infiltration.hdf",
+        "a network share 5\\TO4_Final_Deliverables\\BayouTeche\\Models\\HEC-RAS\\DesignStorm\\Land Classification\\Soils.tif": "raster of Soils.hdf",
+        "a network share 5\\TO4_Final_Deliverables\\BayouTeche\\Models\\HEC-RAS\\DesignStorm\\Land Classification\\NLCDImpervious.hdf": "geometry reference .\\Land Classification\\NLCDImpervious.hdf",
+        "a network share 5\\TO4_Final_Deliverables\\BayouTeche\\Models\\HEC-RAS\\DesignStorm\\Land Classification\\NLCDLandCover.hdf": "geometry reference .\\Land Classification\\NLCDLandCover.hdf",
+        "a network share 5\\TO4_Final_Deliverables\\BayouTeche\\Models\\HEC-RAS\\DesignStorm\\Land Classification\\NLCDLandCover.tif": "raster of NLCDLandCover.hdf",
+        "a network share 5\\TO4_Final_Deliverables\\BayouTeche\\Models\\HEC-RAS\\DesignStorm\\Terrain\\Terrain.Consequences.hdf": "geometry reference .\\Terrain\\Terrain.Consequences.hdf",
+        "a network share 5\\TO4_Final_Deliverables\\BayouTeche\\Models\\HEC-RAS\\DesignStorm\\Terrain\\Terrain.Consequences.vrt": "sibling of Terrain.Consequences.hdf",
+        "a network share 5\\TO4_Final_Deliverables\\BayouTeche\\Models\\HEC-RAS\\DesignStorm\\Terrain\\Terrain.Consequences.ConsequencesDEM.tif": "terrain source Terrain.Consequences.ConsequencesDEM of Terrain.Consequences.hdf",
+        "a network share 5\\TO4_Final_Deliverables\\BayouTeche\\Models\\HEC-RAS\\DesignStorm\\Terrain\\TerrainConditioned.hdf": "geometry reference .\\Terrain\\TerrainConditioned.hdf",
+        "a network share 5\\TO4_Final_Deliverables\\BayouTeche\\Models\\HEC-RAS\\DesignStorm\\Terrain\\TerrainConditioned.vrt": "sibling of TerrainConditioned.hdf",
+        "a network share 5\\TO4_Final_Deliverables\\BayouTeche\\Models\\HEC-RAS\\DesignStorm\\Terrain\\TerrainConditioned.demcond1m.tif": "terrain source TerrainConditioned.demcond1m of TerrainConditioned.hdf"
+      },
+      "delivered_hdf": "a local work folder",
+      "delivered_sha256": "45cd7048902d0296f5a8d79037c710ac7fee9b906909666531a8ac1f2222305f"
+    },
+    "delivered_inventory": {
+      "file_version": "HEC-RAS 6.4.1 June 2023",
+      "units": "US Customary",
+      "terrain_ref": ".\\Terrain\\Terrain.Consequences.hdf",
+      "land_cover_ref": ".\\Land Classification\\NLCDLandCover.hdf",
+      "infiltration_ref": ".\\Land Classification\\Infiltration.hdf",
+      "total_cells": 489382,
+      "total_faces": 1194350,
+      "terrain": {
+        "sources": [
+          [
+            "Terrain.Consequences.ConsequencesDEM",
+            11751.71
+          ]
+        ],
+        "stitch_tin": true,
+        "root_modifications": [],
+        "terrain_link": "HardLink"
+      },
+      "areas": {
+        "BT_BayouTeche": {
+          "cells_total": 489382,
+          "cells_active": 483858,
+          "faces": 1194350,
+          "face_points": 710493,
+          "profile_points_mean": null,
+          "profile_points_max": null,
+          "long_faces_gt_1000": null,
+          "face_length_max": 2253.916,
+          "classification_groups": [
+            "Infiltration",
+            "Percent Impervious"
+          ],
+          "flags": {
+            "Composite LC": 0,
+            "Multiple Face Mann n": 0,
+            "Face Profile Tolerance": 0.009999999776482582,
+            "Manning's n": 0.05999999865889549
+          }
+        }
+      }
+    },
+    "text_features": {
+      "breaklines": 9316,
+      "refinement_regions": 0,
+      "lcmann_region_tables": 5,
+      "lcmann_table_rows_header": [
+        "0"
+      ],
+      "connections": 275,
+      "storage_areas_2d": 1,
+      "program_version": "6.41"
+    },
+    "plan": "15",
+    "plans_sharing_geometry": [
+      "15"
+    ],
+    "geometry_preprocessor": {
+      "success": false,
+      "seconds": 401.3,
+      "error": "BT_BayouTeche: Cannot recompute 2D property tables because: Percent Impervious file(s) are missing.",
+      "error_count": 3,
+      "warning_count": 0,
+      "first_error_line": "BT_BayouTeche: Cannot recompute 2D property tables because: Percent Impervious file(s) are missing.",
+      "return_code": 0,
+      "timed_out": false,
+      "output_changed": false,
+      "executable_sha256": null,
+      "elapsed_seconds": 401.3335816860199,
+      "stdout_tail": "Current executing assembly Folder: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\r\nServer: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\\PipeServer.exe\r\nStarting async client on 'e91e4702-5c37-45e0-b363-4127ae01f924'\r\nClient connected.\r\nCurrent executing assembly Folder: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\r\nServer: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\\PipeServer.exe\r\nStarting async client on 'deb34635-8701-4903-a67e-18365ac5fe26'\r\nClient connected.\r\nCurrent executing assembly Folder: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\r\nServer: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\\PipeServer.exe\r\nStarting async client on 'b2819ea1-60aa-4a4e-95cf-c7f38e2824e0'\r\nClient connected.\r\nWRITE ATTR ERROR: ERROR:  not found in WriteAttributePreCheck\r\nWRITE ATTR ERROR: ERROR:  not found in WriteAttributePreCheck\r\nWRITE ATTR ERROR: ERROR:  not found in WriteAttributePreCheck\r\n"
+    },
+    "converted": true,
+    "pristine_sha256": "3eca0eb1e1607f904f27190959726c0af3be334e9f605b15069bbca23125c6c6",
+    "pristine_inventory": {
+      "file_version": "HEC-RAS 7.0.1 June 2026",
+      "units": "US Customary",
+      "terrain_ref": ".\\Terrain\\Terrain.Consequences.hdf",
+      "land_cover_ref": ".\\Land Classification\\NLCDLandCover.hdf",
+      "infiltration_ref": ".\\Land Classification\\Infiltration.hdf",
+      "total_cells": 489382,
+      "total_faces": 1194350,
+      "terrain": {
+        "sources": [],
+        "stitch_tin": null,
+        "probe_error": "FileNotFoundError(2, \"Unable to synchronously open file (unable to open file: name = 'a local work folder', errno = 2, error message = 'No such file or directory', flags = 0, o_flags = 0)\")"
+      },
+      "areas": {
+        "BT_BayouTeche": {
+          "cells_total": 489382,
+          "cells_active": null,
+          "faces": 1194350,
+          "face_points": 710493,
+          "profile_points_mean": null,
+          "profile_points_max": null,
+          "long_faces_gt_1000": null,
+          "face_length_max": 2253.916,
+          "classification_groups": [],
+          "flags": {
+            "Composite LC": null,
+            "Multiple Face Mann n": null,
+            "Face Profile Tolerance": null,
+            "Manning's n": null
+          }
+        }
+      }
+    },
+    "finished": "2026-11-26 09:19:14"
+  },
+  "oracle_error": {
+    "case": "lwi-bt-g17",
+    "step": "oracle",
+    "error": "RuntimeError('Native property-table computation returned without required 2D hydraulic arrays: Geometry/2D Flow Areas/BT_BayouTeche/Cells Volume Elevation Info, Geometry/2D Flow Areas/BT_BayouTeche/Cells Volume Elevation Values, Geometry/2D Flow Areas/BT_BayouTeche/Faces Area Elevation Info, Geometry/2D Flow Areas/BT_BayouTeche/Faces Area Elevation Values')",
+    "traceback": "Traceback (most recent call last):\n  File \"a local work folder\", line 611, in run_case\n    rec = STEPS[s](c)\n  File \"a local work folder\", line 434, in step_oracle\n    RasMap.recompute_property_tables(p[\"prj\"], p[\"g_text\"], hecras_version=VERSION)\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"a local work folder\", line 21, in wrapper\n    result = func(*args, **kwargs)\n  File \"a local work folder\", line 1674, in recompute_property_tables\n    return _lch.recompute_property_tables(\n           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        ras_project_path,\n        ^^^^^^^^^^^^^^^^^\n    ...<3 lines>...\n        audit_mannings=audit_mannings,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"a local work folder\", line 2317, in recompute_property_tables\n    native_recompute(\n    ~~~~~~~~~~~~~~~~^\n        rasmap_path=project_paths.rasmap_path,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n        geometry_hdf_path=geom_hdf_path,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n        hecras_version=hecras_version,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"a local work folder\", line 1594, in recompute_property_tables\n    _validate_property_tables_postcondition(geometry_hdf_path)\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^\n  File \"a local work folder\", line 219, in _validate_property_tables_postcondition\n    raise RuntimeError(\n    ...<3 lines>...\n    )\nRuntimeError: Native property-table computation returned without required 2D hydraulic arrays: Geometry/2D Flow Areas/BT_BayouTeche/Cells Volume Elevation Info, Geometry/2D Flow Areas/BT_BayouTeche/Cells Volume Elevation Values, Geometry/2D Flow Areas/BT_BayouTeche/Faces Area Elevation Info, Geometry/2D Flow Areas/BT_BayouTeche/Faces Area Elevation Values\n",
+    "at": "2026-11-26 09:19:21"
+  },
+  "rust_done": {
+    "case": "lwi-bt-g17",
+    "step": "rust",
+    "binary": "a local work folder",
+    "binary_sha256": "9bb7acfad3371b96970d040388ee77a9244ac945b763d7a8b9f6fca2e354f6e7",
+    "variants": {
+      "pc/introsort": {
+        "args": [
+          "all",
+          "a local work folder",
+          "--compare",
+          "--report",
+          "a local work folder",
+          "--threads",
+          "8",
+          "--sort",
+          "introsort",
+          "--mode",
+          "native",
+          "--out",
+          "a local work folder"
+        ],
+        "producer": "pc",
+        "primary": true,
+        "rc": 1,
+        "wall_s": 0.58,
+        "stderr_tail": "ras-preprocess: BT_BayouTeche: no Terrain Filename\n"
+      }
+    },
+    "producers": {
+      "pc": "a local work folder"
+    },
+    "finished": "2026-11-26 09:19:21"
+  },
+  "rust_j_done": {
+    "case": "lwi-bt-g17",
+    "step": "rust",
+    "binary": "a local work folder",
+    "binary_sha256": "859b0bdc7b5602a2badaa382e058bf3bf37a85f0ad3a19c8fb92eb17bfdd4f5e",
+    "variants": {
+      "pc/introsort": {
+        "args": [
+          "all",
+          "a local work folder",
+          "--compare",
+          "--report",
+          "a local work folder",
+          "--threads",
+          "8",
+          "--sort",
+          "introsort",
+          "--mode",
+          "native",
+          "--out",
+          "a local work folder"
+        ],
+        "producer": "pc",
+        "primary": true,
+        "rc": 1,
+        "wall_s": 0.58,
+        "stderr_tail": "ras-preprocess: BT_BayouTeche: no Terrain Filename\n"
+      }
+    },
+    "producers": {
+      "pc": "a local work folder"
+    },
+    "finished": "2026-11-26 09:19:23"
+  }
+}

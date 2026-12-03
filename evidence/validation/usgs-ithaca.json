@@ -1,0 +1,324 @@
+{
+  "case": "usgs-ithaca",
+  "source": "a local work folder Sciencebase Models\\Cayuga Inlet NY\\IthacaInun_HECRAS_Model",
+  "geometry": "IthacaInun.g01",
+  "prep_done": {
+    "case": "usgs-ithaca",
+    "step": "prep",
+    "source": "a local work folder Sciencebase Models\\Cayuga Inlet NY\\IthacaInun_HECRAS_Model",
+    "features_note": "",
+    "copy": {
+      "robocopy_rc": 1,
+      "seconds": 0.5,
+      "copied_bytes": 120810605,
+      "delivered_hdf": "a local work folder",
+      "delivered_sha256": "3aa0ca298a65e94e5f25dd9bad3e4061403136027055502eb232a22942ccf094"
+    },
+    "delivered_inventory": {
+      "file_version": "HEC-RAS 5.0.3 September 2016",
+      "units": "US Customary",
+      "terrain_ref": ".\\Terrain\\IthacaTerrain20171219Clip.hdf",
+      "land_cover_ref": ".\\Ithaca2DLandCover.tif",
+      "infiltration_ref": null,
+      "total_cells": 7769,
+      "total_faces": 15406,
+      "terrain": {
+        "sources": [
+          [
+            "IthacaTerrain20171219Clip.ithstr171219",
+            11.68
+          ],
+          [
+            "IthacaTerrain20171219Clip.towndem1_clip",
+            29.15
+          ]
+        ],
+        "stitch_tin": true,
+        "root_modifications": [],
+        "terrain_link": "HardLink"
+      },
+      "areas": {
+        "CascFall": {
+          "cells_total": 1517,
+          "cells_active": 1322,
+          "faces": 2944,
+          "face_points": 1623,
+          "profile_points_mean": null,
+          "profile_points_max": null,
+          "long_faces_gt_1000": null,
+          "face_length_max": 208.874,
+          "classification_groups": [],
+          "flags": {
+            "Composite LC": null,
+            "Multiple Face Mann n": null,
+            "Face Profile Tolerance": 0.009999999776482582,
+            "Manning's n": 0.05999999865889549
+          }
+        },
+        "CaySix": {
+          "cells_total": 2421,
+          "cells_active": 2204,
+          "faces": 4931,
+          "face_points": 2728,
+          "profile_points_mean": null,
+          "profile_points_max": null,
+          "long_faces_gt_1000": null,
+          "face_length_max": 224.414,
+          "classification_groups": [],
+          "flags": {
+            "Composite LC": null,
+            "Multiple Face Mann n": null,
+            "Face Profile Tolerance": 0.009999999776482582,
+            "Manning's n": 0.05999999865889549
+          }
+        },
+        "FallN": {
+          "cells_total": 1018,
+          "cells_active": 871,
+          "faces": 2003,
+          "face_points": 1133,
+          "profile_points_mean": null,
+          "profile_points_max": null,
+          "long_faces_gt_1000": null,
+          "face_length_max": 231.536,
+          "classification_groups": [],
+          "flags": {
+            "Composite LC": null,
+            "Multiple Face Mann n": null,
+            "Face Profile Tolerance": 0.009999999776482582,
+            "Manning's n": 0.05999999865889549
+          }
+        },
+        "SixCasc": {
+          "cells_total": 2381,
+          "cells_active": 2152,
+          "faces": 4719,
+          "face_points": 2568,
+          "profile_points_mean": null,
+          "profile_points_max": null,
+          "long_faces_gt_1000": null,
+          "face_length_max": 227.19,
+          "classification_groups": [],
+          "flags": {
+            "Composite LC": null,
+            "Multiple Face Mann n": null,
+            "Face Profile Tolerance": 0.009999999776482582,
+            "Manning's n": 0.05999999865889549
+          }
+        },
+        "temp": {
+          "cells_total": 432,
+          "cells_active": null,
+          "faces": 809,
+          "face_points": 441,
+          "profile_points_mean": null,
+          "profile_points_max": null,
+          "long_faces_gt_1000": null,
+          "face_length_max": 534.822,
+          "classification_groups": [],
+          "flags": {
+            "Composite LC": null,
+            "Multiple Face Mann n": null,
+            "Face Profile Tolerance": null,
+            "Manning's n": null
+          }
+        }
+      }
+    },
+    "text_features": {
+      "breaklines": 29,
+      "refinement_regions": 0,
+      "lcmann_region_tables": 0,
+      "lcmann_table_rows_header": [
+        "0"
+      ],
+      "connections": 0,
+      "storage_areas_2d": 4,
+      "program_version": "5.03"
+    },
+    "plan": "04",
+    "plans_sharing_geometry": [
+      "04",
+      "03",
+      "05",
+      "06",
+      "07",
+      "12",
+      "02",
+      "13",
+      "10",
+      "15",
+      "16",
+      "17",
+      "18",
+      "19",
+      "20",
+      "21",
+      "22",
+      "23",
+      "24",
+      "25"
+    ],
+    "geometry_preprocessor": {
+      "success": true,
+      "seconds": 3.4,
+      "error": null,
+      "error_count": 0,
+      "warning_count": 0,
+      "first_error_line": null,
+      "return_code": 0,
+      "timed_out": false,
+      "output_changed": false,
+      "executable_sha256": null,
+      "elapsed_seconds": 3.414384126663208,
+      "stdout_tail": "Current executing assembly Folder: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\r\nServer: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\\PipeServer.exe\r\nStarting async client on '8e2e6c06-4578-40cd-adee-4e6f55f30a37'\r\nClient connected.\r\n  Updating mesh 'Geometry/2D Flow Areas/CascFall' to date 26Nov2026 06:41:15\r\n  Updating mesh 'Geometry/2D Flow Areas/CaySix' to date 26Nov2026 06:41:15\r\n  Updating mesh 'Geometry/2D Flow Areas/FallN' to date 26Nov2026 06:41:15\r\n  Updating mesh 'Geometry/2D Flow Areas/SixCasc' to date 26Nov2026 06:41:15\r\n"
+    },
+    "pristine_sha256": "b61db95c5db90d354276d9df8a5a5ecb01a84ab4f593a1a6553000cbaa96d8c7",
+    "pristine_inventory": {
+      "file_version": "HEC-RAS 7.0.1 June 2026",
+      "units": "US Customary",
+      "terrain_ref": ".\\Terrain\\IthacaTerrain20171219Clip.hdf",
+      "land_cover_ref": ".\\Ithaca2DLandCover.tif",
+      "infiltration_ref": null,
+      "total_cells": 7361,
+      "total_faces": 14580,
+      "terrain": {
+        "sources": [],
+        "stitch_tin": null,
+        "probe_error": "FileNotFoundError(2, \"Unable to synchronously open file (unable to open file: name = 'a local work folder', errno = 2, error message = 'No such file or directory', flags = 0, o_flags = 0)\")"
+      },
+      "areas": {
+        "CascFall": {
+          "cells_total": 1524,
+          "cells_active": null,
+          "faces": 2949,
+          "face_points": 1628,
+          "profile_points_mean": null,
+          "profile_points_max": null,
+          "long_faces_gt_1000": null,
+          "face_length_max": 208.874,
+          "classification_groups": [],
+          "flags": {
+            "Composite LC": null,
+            "Multiple Face Mann n": null,
+            "Face Profile Tolerance": null,
+            "Manning's n": null
+          }
+        },
+        "CaySix": {
+          "cells_total": 2425,
+          "cells_active": null,
+          "faces": 4912,
+          "face_points": 2709,
+          "profile_points_mean": null,
+          "profile_points_max": null,
+          "long_faces_gt_1000": null,
+          "face_length_max": 199.951,
+          "classification_groups": [],
+          "flags": {
+            "Composite LC": null,
+            "Multiple Face Mann n": null,
+            "Face Profile Tolerance": null,
+            "Manning's n": null
+          }
+        },
+        "FallN": {
+          "cells_total": 1026,
+          "cells_active": null,
+          "faces": 2004,
+          "face_points": 1134,
+          "profile_points_mean": null,
+          "profile_points_max": null,
+          "long_faces_gt_1000": null,
+          "face_length_max": 266.791,
+          "classification_groups": [],
+          "flags": {
+            "Composite LC": null,
+            "Multiple Face Mann n": null,
+            "Face Profile Tolerance": null,
+            "Manning's n": null
+          }
+        },
+        "SixCasc": {
+          "cells_total": 2386,
+          "cells_active": null,
+          "faces": 4715,
+          "face_points": 2564,
+          "profile_points_mean": null,
+          "profile_points_max": null,
+          "long_faces_gt_1000": null,
+          "face_length_max": 205.184,
+          "classification_groups": [],
+          "flags": {
+            "Composite LC": null,
+            "Multiple Face Mann n": null,
+            "Face Profile Tolerance": null,
+            "Manning's n": null
+          }
+        }
+      }
+    },
+    "finished": "2026-11-26 06:41:17"
+  },
+  "oracle_error": {
+    "case": "usgs-ithaca",
+    "step": "oracle",
+    "error": "RuntimeError('Native property-table computation returned without required 2D hydraulic arrays: Geometry/2D Flow Areas/CascFall/Cells Volume Elevation Info, Geometry/2D Flow Areas/CascFall/Cells Volume Elevation Values, Geometry/2D Flow Areas/CascFall/Faces Area Elevation Info, Geometry/2D Flow Areas/CascFall/Faces Area Elevation Values, Geometry/2D Flow Areas/CaySix/Cells Volume Elevation Info, Geometry/2D Flow Areas/CaySix/Cells Volume Elevation Values, Geometry/2D Flow Areas/CaySix/Faces Area Elevation Info, Geometry/2D Flow Areas/CaySix/Faces Area Elevation Values, Geometry/2D Flow Areas/FallN/Cells Volume Elevation Info, Geometry/2D Flow Areas/FallN/Cells Volume Elevation Values, Geometry/2D Flow Areas/FallN/Faces Area Elevation Info, Geometry/2D Flow Areas/FallN/Faces Area Elevation Values, Geometry/2D Flow Areas/SixCasc/Cells Volume Elevation Info, Geometry/2D Flow Areas/SixCasc/Cells Volume Elevation Values, Geometry/2D Flow Areas/SixCasc/Faces Area Elevation Info, Geometry/2D Flow Areas/SixCasc/Faces Area Elevation Values')",
+    "traceback": "Traceback (most recent call last):\n  File \"a local work folder\", line 525, in run_case\n    res = run_cli(args, d / \"cli.log\")\n              ^^^^^^^^^^^\n  File \"a local work folder\", line 392, in step_oracle\n    RasMap.recompute_property_tables(p[\"prj\"], p[\"g_text\"], hecras_version=VERSION)\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"a local work folder\", line 21, in wrapper\n    result = func(*args, **kwargs)\n  File \"a local work folder\", line 1674, in recompute_property_tables\n    return _lch.recompute_property_tables(\n           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        ras_project_path,\n        ^^^^^^^^^^^^^^^^^\n    ...<3 lines>...\n        audit_mannings=audit_mannings,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"a local work folder\", line 2317, in recompute_property_tables\n    native_recompute(\n    ~~~~~~~~~~~~~~~~^\n        rasmap_path=project_paths.rasmap_path,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n        geometry_hdf_path=geom_hdf_path,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n        hecras_version=hecras_version,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"a local work folder\", line 1594, in recompute_property_tables\n    _validate_property_tables_postcondition(geometry_hdf_path)\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^\n  File \"a local work folder\", line 219, in _validate_property_tables_postcondition\n    raise RuntimeError(\n    ...<3 lines>...\n    )\nRuntimeError: Native property-table computation returned without required 2D hydraulic arrays: Geometry/2D Flow Areas/CascFall/Cells Volume Elevation Info, Geometry/2D Flow Areas/CascFall/Cells Volume Elevation Values, Geometry/2D Flow Areas/CascFall/Faces Area Elevation Info, Geometry/2D Flow Areas/CascFall/Faces Area Elevation Values, Geometry/2D Flow Areas/CaySix/Cells Volume Elevation Info, Geometry/2D Flow Areas/CaySix/Cells Volume Elevation Values, Geometry/2D Flow Areas/CaySix/Faces Area Elevation Info, Geometry/2D Flow Areas/CaySix/Faces Area Elevation Values, Geometry/2D Flow Areas/FallN/Cells Volume Elevation Info, Geometry/2D Flow Areas/FallN/Cells Volume Elevation Values, Geometry/2D Flow Areas/FallN/Faces Area Elevation Info, Geometry/2D Flow Areas/FallN/Faces Area Elevation Values, Geometry/2D Flow Areas/SixCasc/Cells Volume Elevation Info, Geometry/2D Flow Areas/SixCasc/Cells Volume Elevation Values, Geometry/2D Flow Areas/SixCasc/Faces Area Elevation Info, Geometry/2D Flow Areas/SixCasc/Faces Area Elevation Values\n",
+    "at": "2026-11-26 06:41:19"
+  },
+  "rust_done": {
+    "case": "usgs-ithaca",
+    "step": "rust",
+    "binary": "a local work folder",
+    "binary_sha256": "9bb7acfad3371b96970d040388ee77a9244ac945b763d7a8b9f6fca2e354f6e7",
+    "variants": {
+      "pc/introsort": {
+        "args": [
+          "all",
+          "a local work folder",
+          "--compare",
+          "--report",
+          "a local work folder",
+          "--threads",
+          "8",
+          "--sort",
+          "introsort",
+          "--mode",
+          "native",
+          "--out",
+          "a local work folder"
+        ],
+        "producer": "pc",
+        "primary": true,
+        "rc": 1,
+        "wall_s": 0.02,
+        "stderr_tail": "ras-preprocess: CascFall: no Terrain Filename\n"
+      },
+      "pc/legacy": {
+        "args": [
+          "all",
+          "a local work folder",
+          "--compare",
+          "--report",
+          "a local work folder",
+          "--threads",
+          "8",
+          "--sort",
+          "legacy",
+          "--mode",
+          "native"
+        ],
+        "producer": "pc",
+        "primary": false,
+        "rc": 1,
+        "wall_s": 0.02,
+        "stderr_tail": "ras-preprocess: CascFall: no Terrain Filename\n"
+      }
+    },
+    "producers": {
+      "pc": "a local work folder"
+    },
+    "finished": "2026-11-26 07:31:09"
+  }
+}

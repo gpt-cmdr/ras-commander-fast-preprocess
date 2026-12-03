@@ -1,0 +1,36 @@
+[package]
+name = "ras-commander-fast-preprocess-core"
+description = "I/O-free, deterministic HEC-RAS 2D preprocessor hydraulic math (Stage 3 face property tables)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[features]
+default = []
+# Opt-in strict-parity diagnostics (not the default; decision 2026-11-23). On Windows,
+# evaluate Math.Pow with the .NET Framework 4.x C runtime routine
+# (msvcr120_clr0400.dll!pow) that native HEC-RAS 7.0.1 uses; falls back to f64::powf
+# when unavailable or when RAS_PREPROCESS_STD_POW is set. The default build uses Rust
+# `powf`, which may differ from native by 1 ulp in a few values.
+clr-pow = []
+# Parallel batch API over faces. Each face is still computed serially, so the output is
+# bit-identical for any thread count.
+rayon = ["dep:rayon"]
+
+[dependencies]
+rayon = { workspace = true, optional = true }
+
+[dev-dependencies]
+rayon = { workspace = true }
+
+# Stage 3 benchmark (workstream E): uses the parallel batch API.
+[[example]]
+name = "stage3_bench"
+required-features = ["rayon"]

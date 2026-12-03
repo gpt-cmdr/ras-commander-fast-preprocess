@@ -1,0 +1,46 @@
+{
+ "case": "be-g02",
+ "geom": "g02",
+ "plan": "07",
+ "version": "7.0.1",
+ "settings_before": [
+  {
+   "name": "BaldEagleCr",
+   "mannings_n": 0.04,
+   "spatially_varied_mann_on_faces": false,
+   "composite_classification": false,
+   "cell_vol_tol": 0.01,
+   "cell_min_area_fraction": 0.01,
+   "face_profile_tol": 0.01,
+   "face_area_tol": 0.01,
+   "face_conv_ratio": 0.02,
+   "laminar_depth": 0.2,
+   "min_face_length_ratio": NaN,
+   "point_generation_data": ",,200,200"
+  }
+ ],
+ "settings_after": [
+  {
+   "name": "BaldEagleCr",
+   "mannings_n": 0.04,
+   "spatially_varied_mann_on_faces": false,
+   "composite_classification": true,
+   "cell_vol_tol": 0.01,
+   "cell_min_area_fraction": 0.01,
+   "face_profile_tol": 0.01,
+   "face_area_tol": 0.01,
+   "face_conv_ratio": 0.02,
+   "laminar_depth": 0.2,
+   "min_face_length_ratio": NaN,
+   "point_generation_data": ",,200,200"
+  }
+ ],
+ "geometry_preprocessor": {
+  "error": null,
+  "error_count": 0,
+  "return_code": 0,
+  "timed_out": false,
+  "elapsed_seconds": 61.46959686279297
+ },
+ "success": true
+}

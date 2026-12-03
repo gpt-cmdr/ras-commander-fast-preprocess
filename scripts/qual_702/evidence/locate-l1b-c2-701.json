@@ -1,0 +1,421 @@
+{
+ "differing_faces": 60,
+ "faces_without_feature": [
+  4955,
+  4975,
+  4976,
+  4977,
+  4978,
+  4980,
+  5160,
+  5161,
+  5162,
+  5163,
+  5164,
+  5165,
+  5166,
+  5335,
+  5351,
+  5352,
+  5353,
+  5354,
+  5355,
+  5356,
+  5357,
+  5358,
+  5359,
+  5536,
+  5537,
+  5538,
+  5539,
+  5540,
+  5541,
+  5542,
+  5543,
+  5544
+ ],
+ "features": [
+  {
+   "layer": "PolyA",
+   "type": "Polygon",
+   "subtype": null,
+   "index": 0,
+   "system": "",
+   "members": 0,
+   "after_first_multi_system": false,
+   "is_first_multi_system": false,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "PolyA",
+   "type": "Polygon",
+   "subtype": null,
+   "index": 1,
+   "system": "",
+   "members": 0,
+   "after_first_multi_system": false,
+   "is_first_multi_system": false,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "PolyA",
+   "type": "Polygon",
+   "subtype": null,
+   "index": 2,
+   "system": "",
+   "members": 0,
+   "after_first_multi_system": false,
+   "is_first_multi_system": false,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "PolyA",
+   "type": "Polygon",
+   "subtype": null,
+   "index": 3,
+   "system": "",
+   "members": 0,
+   "after_first_multi_system": false,
+   "is_first_multi_system": false,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "PolyA",
+   "type": "Polygon",
+   "subtype": null,
+   "index": 4,
+   "system": "",
+   "members": 0,
+   "after_first_multi_system": false,
+   "is_first_multi_system": false,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "PolyA",
+   "type": "Polygon",
+   "subtype": null,
+   "index": 5,
+   "system": "",
+   "members": 0,
+   "after_first_multi_system": false,
+   "is_first_multi_system": false,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "PolyCP",
+   "type": "Polygon",
+   "subtype": null,
+   "index": 0,
+   "system": "",
+   "members": 0,
+   "after_first_multi_system": false,
+   "is_first_multi_system": false,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "PolyCP",
+   "type": "Polygon",
+   "subtype": null,
+   "index": 1,
+   "system": "",
+   "members": 0,
+   "after_first_multi_system": false,
+   "is_first_multi_system": false,
+   "differing_faces_near": 28
+  },
+  {
+   "layer": "PolyCP",
+   "type": "Polygon",
+   "subtype": null,
+   "index": 2,
+   "system": "",
+   "members": 0,
+   "after_first_multi_system": false,
+   "is_first_multi_system": false,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "PolyCP",
+   "type": "Polygon",
+   "subtype": null,
+   "index": 3,
+   "system": "",
+   "members": 0,
+   "after_first_multi_system": false,
+   "is_first_multi_system": false,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "Chan",
+   "type": "Levee",
+   "subtype": "Channel",
+   "index": 0,
+   "system": "",
+   "members": 0,
+   "after_first_multi_system": false,
+   "is_first_multi_system": false,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "Chan",
+   "type": "Levee",
+   "subtype": "Channel",
+   "index": 1,
+   "system": "",
+   "members": 0,
+   "after_first_multi_system": false,
+   "is_first_multi_system": false,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "Chan",
+   "type": "Levee",
+   "subtype": "Channel",
+   "index": 2,
+   "system": "",
+   "members": 0,
+   "after_first_multi_system": false,
+   "is_first_multi_system": false,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "Chan",
+   "type": "Levee",
+   "subtype": "Channel",
+   "index": 3,
+   "system": "",
+   "members": 0,
+   "after_first_multi_system": false,
+   "is_first_multi_system": false,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "Chan",
+   "type": "Levee",
+   "subtype": "Channel",
+   "index": 4,
+   "system": "",
+   "members": 0,
+   "after_first_multi_system": false,
+   "is_first_multi_system": false,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "Lev",
+   "type": "Levee",
+   "subtype": "Levee",
+   "index": 0,
+   "system": "",
+   "members": 0,
+   "after_first_multi_system": false,
+   "is_first_multi_system": false,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "Lev",
+   "type": "Levee",
+   "subtype": "Levee",
+   "index": 1,
+   "system": "",
+   "members": 0,
+   "after_first_multi_system": false,
+   "is_first_multi_system": false,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "ChanSV",
+   "type": "Levee",
+   "subtype": "Channel",
+   "index": 0,
+   "system": "",
+   "members": 0,
+   "after_first_multi_system": false,
+   "is_first_multi_system": false,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "LevCP",
+   "type": "Levee",
+   "subtype": "Levee",
+   "index": 0,
+   "system": "",
+   "members": 0,
+   "after_first_multi_system": false,
+   "is_first_multi_system": false,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "LevAdd",
+   "type": "Levee",
+   "subtype": "Levee",
+   "index": 0,
+   "system": "",
+   "members": 0,
+   "after_first_multi_system": false,
+   "is_first_multi_system": false,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "Sys",
+   "type": "Levee",
+   "subtype": "Channel",
+   "index": 0,
+   "system": "Ditch",
+   "members": 2,
+   "after_first_multi_system": false,
+   "is_first_multi_system": true,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "Sys",
+   "type": "Levee",
+   "subtype": "Channel",
+   "index": 1,
+   "system": "Ditch",
+   "members": 2,
+   "after_first_multi_system": true,
+   "is_first_multi_system": true,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "Sys",
+   "type": "Levee",
+   "subtype": "Channel",
+   "index": 2,
+   "system": "Lone",
+   "members": 1,
+   "after_first_multi_system": true,
+   "is_first_multi_system": false,
+   "differing_faces_near": 0
+  },
+  {
+   "layer": "PadOver",
+   "type": "Polygon",
+   "subtype": null,
+   "index": 0,
+   "system": "",
+   "members": 0,
+   "after_first_multi_system": false,
+   "is_first_multi_system": false,
+   "differing_faces_near": 0
+  }
+ ],
+ "per_face": {
+  "4806": [
+   "PolyCP[1] sys=''"
+  ],
+  "4807": [
+   "PolyCP[1] sys=''"
+  ],
+  "4813": [
+   "PolyCP[1] sys=''"
+  ],
+  "4814": [
+   "PolyCP[1] sys=''"
+  ],
+  "4815": [
+   "PolyCP[1] sys=''"
+  ],
+  "4816": [
+   "PolyCP[1] sys=''"
+  ],
+  "4817": [
+   "PolyCP[1] sys=''"
+  ],
+  "4818": [
+   "PolyCP[1] sys=''"
+  ],
+  "4951": [
+   "PolyCP[1] sys=''"
+  ],
+  "4952": [
+   "PolyCP[1] sys=''"
+  ],
+  "4955": [],
+  "4970": [
+   "PolyCP[1] sys=''"
+  ],
+  "4971": [
+   "PolyCP[1] sys=''"
+  ],
+  "4975": [],
+  "4976": [],
+  "4977": [],
+  "4978": [],
+  "4979": [
+   "PolyCP[1] sys=''"
+  ],
+  "4980": [],
+  "4981": [
+   "PolyCP[1] sys=''"
+  ],
+  "4982": [
+   "PolyCP[1] sys=''"
+  ],
+  "5140": [
+   "PolyCP[1] sys=''"
+  ],
+  "5155": [
+   "PolyCP[1] sys=''"
+  ],
+  "5156": [
+   "PolyCP[1] sys=''"
+  ],
+  "5160": [],
+  "5161": [],
+  "5162": [],
+  "5163": [],
+  "5164": [],
+  "5165": [],
+  "5166": [],
+  "5167": [
+   "PolyCP[1] sys=''"
+  ],
+  "5335": [],
+  "5350": [
+   "PolyCP[1] sys=''"
+  ],
+  "5351": [],
+  "5352": [],
+  "5353": [],
+  "5354": [],
+  "5355": [],
+  "5356": [],
+  "5357": [],
+  "5358": [],
+  "5359": [],
+  "5360": [
+   "PolyCP[1] sys=''"
+  ],
+  "5535": [
+   "PolyCP[1] sys=''"
+  ],
+  "5536": [],
+  "5537": [],
+  "5538": [],
+  "5539": [],
+  "5540": [],
+  "5541": [],
+  "5542": [],
+  "5543": [],
+  "5544": [],
+  "5545": [
+   "PolyCP[1] sys=''"
+  ],
+  "5731": [
+   "PolyCP[1] sys=''"
+  ],
+  "5733": [
+   "PolyCP[1] sys=''"
+  ],
+  "5735": [
+   "PolyCP[1] sys=''"
+  ],
+  "5737": [
+   "PolyCP[1] sys=''"
+  ],
+  "5739": [
+   "PolyCP[1] sys=''"
+  ]
+ }
+}

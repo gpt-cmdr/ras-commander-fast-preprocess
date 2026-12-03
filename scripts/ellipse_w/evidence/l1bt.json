@@ -1,0 +1,48 @@
+{
+ "case": "l1bt",
+ "native": "a local work folder",
+ "native_sha256": "5fe20d4080ca53fb683aecabbb3c474e434f8b4d4ab7e5b3a699cc429825c8cb",
+ "binary": "a local work folder",
+ "binary_sha256": "f68763edfb3c5cdac9750b6e43eda3a59819c3979bd736ba15cbcf4f00a1e17a",
+ "runs": {
+  "native": {
+   "args": [
+    "all",
+    "a local work folder",
+    "--compare",
+    "--report",
+    "a local work folder",
+    "--threads",
+    "8",
+    "--sort",
+    "introsort",
+    "--mode",
+    "native",
+    "--out",
+    "a local work folder"
+   ],
+   "rc": 0,
+   "wall_s": 0.6,
+   "stderr_corrections": [],
+   "report_corrections": [],
+   "manifest_corrections": [],
+   "corrected_faces": [
+    0
+   ],
+   "stage1_max_station_abs_diff": [
+    0.0
+   ],
+   "stage1_max_elevation_abs_diff": [
+    0.0
+   ],
+   "bundle_sha": "10d52a5d8117579d70f1a62b1a6ff711e1b3d8967319080c3ecc88f7e82441d3",
+   "vs_native": {
+    "datasets": 12,
+    "bitwise": 12,
+    "differs": {}
+   }
+  }
+ },
+ "workstream_v_bundle_sha": "10d52a5d8117579d70f1a62b1a6ff711e1b3d8967319080c3ecc88f7e82441d3",
+ "unchanged_since_v": true
+}

@@ -1,0 +1,467 @@
+{
+  "stage": "bridge-htab",
+  "status": "unqualified",
+  "generator": "not implemented; native free-flow discharges reused",
+  "structures": {
+    "BearHCr, 25.5 (101797)": {
+      "status": "refused",
+      "reason": "bridge face does not have a single rectangular deck opening",
+      "native": {
+        "free_flow_points": 101,
+        "curves": 61,
+        "total_points": 2202,
+        "friction_slope_method": "Average Conveyance"
+      }
+    },
+    "BearHCr, 25.5 (118568)": {
+      "status": "refused",
+      "reason": "bridge face does not have a single rectangular deck opening",
+      "native": {
+        "free_flow_points": 101,
+        "curves": 61,
+        "total_points": 2689,
+        "friction_slope_method": "Average Conveyance"
+      }
+    },
+    "BearHCr, 25.5 (167320)": {
+      "status": "refused",
+      "reason": "bridge face does not have a single rectangular deck opening",
+      "native": {
+        "free_flow_points": 101,
+        "curves": 61,
+        "total_points": 2285,
+        "friction_slope_method": "Average Conveyance"
+      }
+    },
+    "BearHCr, 25.5 (193774)": {
+      "status": "refused",
+      "reason": "structure type Culvert is outside the single-bridge scope",
+      "native": {
+        "free_flow_points": 100,
+        "curves": 61,
+        "total_points": 1734,
+        "friction_slope_method": ""
+      }
+    },
+    "BearHCr, 25.5 (216469)": {
+      "status": "refused",
+      "reason": "structure type Culvert is outside the single-bridge scope",
+      "native": {
+        "free_flow_points": 100,
+        "curves": 61,
+        "total_points": 1424,
+        "friction_slope_method": ""
+      }
+    },
+    "BearHCr, 25.5 (220100)": {
+      "status": "refused",
+      "reason": "structure type Culvert is outside the single-bridge scope",
+      "native": {
+        "free_flow_points": 100,
+        "curves": 61,
+        "total_points": 1243,
+        "friction_slope_method": ""
+      }
+    },
+    "BearHCr, 25.5 (222235)": {
+      "status": "refused",
+      "reason": "structure type Culvert is outside the single-bridge scope",
+      "native": {
+        "free_flow_points": 101,
+        "curves": 61,
+        "total_points": 1408,
+        "friction_slope_method": ""
+      }
+    },
+    "BearHCr, 25.5 (78515)": {
+      "status": "refused",
+      "reason": "bridge face does not have a single rectangular deck opening",
+      "native": {
+        "free_flow_points": 101,
+        "curves": 61,
+        "total_points": 2570,
+        "friction_slope_method": "Average Conveyance"
+      }
+    },
+    "BeckwCr, 25.5 (137020)": {
+      "status": "refused",
+      "reason": "bridge face does not have a single rectangular deck opening",
+      "native": {
+        "free_flow_points": 101,
+        "curves": 61,
+        "total_points": 2569,
+        "friction_slope_method": "Average Conveyance"
+      }
+    },
+    "BeckwCr, 25.5 (175900)": {
+      "status": "refused",
+      "reason": "bridge face does not have a single rectangular deck opening",
+      "native": {
+        "free_flow_points": 99,
+        "curves": 61,
+        "total_points": 2441,
+        "friction_slope_method": "Average Conveyance"
+      }
+    },
+    "BeckwCr, 25.5 (189580)": {
+      "status": "refused",
+      "reason": "bridge face does not have a single rectangular deck opening",
+      "native": {
+        "free_flow_points": 100,
+        "curves": 61,
+        "total_points": 2450,
+        "friction_slope_method": "Average Conveyance"
+      }
+    },
+    "BeckwCr, 25.5 (213238)": {
+      "status": "refused",
+      "reason": "bridge face does not have a single rectangular deck opening",
+      "native": {
+        "free_flow_points": 51,
+        "curves": 61,
+        "total_points": 2382,
+        "friction_slope_method": "Average Conveyance"
+      }
+    },
+    "BeckwCr, 4.1 (13110)": {
+      "status": "refused",
+      "reason": "bridge face does not have a single rectangular deck opening",
+      "native": {
+        "free_flow_points": 100,
+        "curves": 61,
+        "total_points": 2161,
+        "friction_slope_method": "Average Conveyance"
+      }
+    },
+    "BeckwCr, 4.1 (29688)": {
+      "status": "refused",
+      "reason": "bridge face does not have a single rectangular deck opening",
+      "native": {
+        "free_flow_points": 84,
+        "curves": 61,
+        "total_points": 2009,
+        "friction_slope_method": "Average Conveyance"
+      }
+    },
+    "BrshyBr, 3.2 (10510)": {
+      "status": "refused",
+      "reason": "structure type Culvert is outside the single-bridge scope",
+      "native": {
+        "free_flow_points": 100,
+        "curves": 61,
+        "total_points": 1253,
+        "friction_slope_method": ""
+      }
+    },
+    "BrshyBr, 3.2 (13079)": {
+      "status": "refused",
+      "reason": "bridge face does not have a single rectangular deck opening",
+      "native": {
+        "free_flow_points": 100,
+        "curves": 61,
+        "total_points": 1897,
+        "friction_slope_method": "Average Conveyance"
+      }
+    },
+    "BrshyBr, 3.2 (13263)": {
+      "status": "refused",
+      "reason": "pier is suspended above ground",
+      "native": {
+        "free_flow_points": 101,
+        "curves": 61,
+        "total_points": 2508,
+        "friction_slope_method": "Average Conveyance"
+      }
+    },
+    "BrshyBr, 3.2 (32533)": {
+      "status": "refused",
+      "reason": "structure type Culvert is outside the single-bridge scope",
+      "native": {
+        "free_flow_points": 101,
+        "curves": 61,
+        "total_points": 1858,
+        "friction_slope_method": ""
+      }
+    },
+    "BrshyBr, 3.2 (33764)": {
+      "status": "refused",
+      "reason": "structure type Culvert is outside the single-bridge scope",
+      "native": {
+        "free_flow_points": 101,
+        "curves": 61,
+        "total_points": 3170,
+        "friction_slope_method": ""
+      }
+    },
+    "BrshyBr, 3.2 (8393)": {
+      "status": "refused",
+      "reason": "structure type Culvert is outside the single-bridge scope",
+      "native": {
+        "free_flow_points": 101,
+        "curves": 61,
+        "total_points": 2122,
+        "friction_slope_method": ""
+      }
+    },
+    "CowpnCr1, 13.7 (54344)": {
+      "status": "refused",
+      "reason": "structure type Culvert is outside the single-bridge scope",
+      "native": {
+        "free_flow_points": 101,
+        "curves": 61,
+        "total_points": 1763,
+        "friction_slope_method": ""
+      }
+    },
+    "CowpnCr1, 13.7 (62824)": {
+      "status": "refused",
+      "reason": "structure type Culvert is outside the single-bridge scope",
+      "native": {
+        "free_flow_points": 100,
+        "curves": 61,
+        "total_points": 1638,
+        "friction_slope_method": ""
+      }
+    },
+    "CowpnCr1, 13.7 (68770)": {
+      "status": "refused",
+      "reason": "structure type Culvert is outside the single-bridge scope",
+      "native": {
+        "free_flow_points": 101,
+        "curves": 61,
+        "total_points": 1850,
+        "friction_slope_method": ""
+      }
+    },
+    "CowpnCr1, 13.7 (68954)": {
+      "status": "refused",
+      "reason": "pier is suspended above ground",
+      "native": {
+        "free_flow_points": 100,
+        "curves": 61,
+        "total_points": 2657,
+        "friction_slope_method": "Average Conveyance"
+      }
+    },
+    "CowpnCr1, 13.7 (76690)": {
+      "status": "refused",
+      "reason": "structure type Culvert is outside the single-bridge scope",
+      "native": {
+        "free_flow_points": 101,
+        "curves": 61,
+        "total_points": 1696,
+        "friction_slope_method": ""
+      }
+    },
+    "CowpnCr1, 13.7 (81260)": {
+      "status": "refused",
+      "reason": "structure type Culvert is outside the single-bridge scope",
+      "native": {
+        "free_flow_points": 101,
+        "curves": 61,
+        "total_points": 1949,
+        "friction_slope_method": ""
+      }
+    },
+    "CowpnCr1, 13.7 (84737)": {
+      "status": "refused",
+      "reason": "bridge face does not have a single rectangular deck opening",
+      "native": {
+        "free_flow_points": 101,
+        "curves": 61,
+        "total_points": 2472,
+        "friction_slope_method": "Average Conveyance"
+      }
+    },
+    "CowpnCr1, 13.7 (85900)": {
+      "status": "refused",
+      "reason": "structure type Culvert is outside the single-bridge scope",
+      "native": {
+        "free_flow_points": 100,
+        "curves": 61,
+        "total_points": 2142,
+        "friction_slope_method": ""
+      }
+    },
+    "CowpnCr1, 3.6 (27920)": {
+      "status": "refused",
+      "reason": "bridge face does not have a single rectangular deck opening",
+      "native": {
+        "free_flow_points": 101,
+        "curves": 61,
+        "total_points": 2500,
+        "friction_slope_method": "Average Conveyance"
+      }
+    },
+    "CowpnCr1, 3.6 (8501)": {
+      "status": "refused",
+      "reason": "structure type Culvert is outside the single-bridge scope",
+      "native": {
+        "free_flow_points": 101,
+        "curves": 61,
+        "total_points": 1650,
+        "friction_slope_method": ""
+      }
+    },
+    "HkryBr, 28.0 (123272)": {
+      "status": "refused",
+      "reason": "bridge face does not have a single rectangular deck opening",
+      "native": {
+        "free_flow_points": 101,
+        "curves": 61,
+        "total_points": 2692,
+        "friction_slope_method": "Average Conveyance"
+      }
+    },
+    "HkryBr, 28.0 (130306)": {
+      "status": "refused",
+      "reason": "structure type Culvert is outside the single-bridge scope",
+      "native": {
+        "free_flow_points": 101,
+        "curves": 61,
+        "total_points": 1540,
+        "friction_slope_method": ""
+      }
+    },
+    "HkryBr, 28.0 (181528)": {
+      "status": "refused",
+      "reason": "bridge face does not have a single rectangular deck opening",
+      "native": {
+        "free_flow_points": 101,
+        "curves": 61,
+        "total_points": 2520,
+        "friction_slope_method": "Average Conveyance"
+      }
+    },
+    "HkryBr, 28.0 (198270)": {
+      "status": "refused",
+      "reason": "bridge face does not have a single rectangular deck opening",
+      "native": {
+        "free_flow_points": 100,
+        "curves": 61,
+        "total_points": 2401,
+        "friction_slope_method": "Average Conveyance"
+      }
+    },
+    "HkryBr, 28.0 (227087)": {
+      "status": "refused",
+      "reason": "structure type Culvert is outside the single-bridge scope",
+      "native": {
+        "free_flow_points": 101,
+        "curves": 61,
+        "total_points": 1361,
+        "friction_slope_method": ""
+      }
+    },
+    "HkryBr, 28.0 (65240)": {
+      "status": "refused",
+      "reason": "bridge face does not have a single rectangular deck opening",
+      "native": {
+        "free_flow_points": 101,
+        "curves": 61,
+        "total_points": 2471,
+        "friction_slope_method": "Average Conveyance"
+      }
+    },
+    "HkryBr, 28.0 (98124)": {
+      "status": "refused",
+      "reason": "bridge face does not have a single rectangular deck opening",
+      "native": {
+        "free_flow_points": 101,
+        "curves": 61,
+        "total_points": 2476,
+        "friction_slope_method": "Average Conveyance"
+      }
+    },
+    "HkryBr, 7.3 (46829)": {
+      "status": "refused",
+      "reason": "pier does not extend to the soffit at a constant width",
+      "native": {
+        "free_flow_points": 101,
+        "curves": 61,
+        "total_points": 2318,
+        "friction_slope_method": "Average Conveyance"
+      }
+    },
+    "HkryBr, 7.3 (47000)": {
+      "status": "refused",
+      "reason": "bridge face does not have a single rectangular deck opening",
+      "native": {
+        "free_flow_points": 101,
+        "curves": 61,
+        "total_points": 2382,
+        "friction_slope_method": "Average Conveyance"
+      }
+    },
+    "IndnBy, 3.2 (11504)": {
+      "status": "refused",
+      "reason": "structure type Culvert is outside the single-bridge scope",
+      "native": {
+        "free_flow_points": 93,
+        "curves": 61,
+        "total_points": 1561,
+        "friction_slope_method": ""
+      }
+    },
+    "IndnBy, 3.2 (16327)": {
+      "status": "refused",
+      "reason": "structure type Culvert is outside the single-bridge scope",
+      "native": {
+        "free_flow_points": 101,
+        "curves": 61,
+        "total_points": 1801,
+        "friction_slope_method": ""
+      }
+    },
+    "IndnBy, 3.2 (19640)": {
+      "status": "refused",
+      "reason": "structure type Culvert is outside the single-bridge scope",
+      "native": {
+        "free_flow_points": 100,
+        "curves": 61,
+        "total_points": 967,
+        "friction_slope_method": ""
+      }
+    },
+    "IndnBy, 3.2 (6873)": {
+      "status": "refused",
+      "reason": "structure type Culvert is outside the single-bridge scope",
+      "native": {
+        "free_flow_points": 100,
+        "curves": 61,
+        "total_points": 1848,
+        "friction_slope_method": ""
+      }
+    },
+    "WFCH-35, 2.7 (10409)": {
+      "status": "refused",
+      "reason": "structure type Culvert is outside the single-bridge scope",
+      "native": {
+        "free_flow_points": 101,
+        "curves": 61,
+        "total_points": 2091,
+        "friction_slope_method": ""
+      }
+    },
+    "WFCH-35, 2.7 (16014)": {
+      "status": "refused",
+      "reason": "structure type Culvert is outside the single-bridge scope",
+      "native": {
+        "free_flow_points": 92,
+        "curves": 61,
+        "total_points": 1662,
+        "friction_slope_method": ""
+      }
+    },
+    "WFCH-35, 2.7 (26963)": {
+      "status": "refused",
+      "reason": "structure type Culvert is outside the single-bridge scope",
+      "native": {
+        "free_flow_points": 101,
+        "curves": 61,
+        "total_points": 1117,
+        "friction_slope_method": ""
+      }
+    }
+  }
+}

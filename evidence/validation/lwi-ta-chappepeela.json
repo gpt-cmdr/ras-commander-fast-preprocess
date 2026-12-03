@@ -1,0 +1,247 @@
+{
+  "case": "lwi-ta-chappepeela",
+  "source": "L:\\USB_Archive\\Region 7\\Tangipahoa\\Models\\RAS\\TA_ChappepeelaCreek",
+  "geometry": "TA_ChappepeelaCreek.g01",
+  "prep_done": {
+    "case": "lwi-ta-chappepeela",
+    "step": "prep",
+    "source": "L:\\USB_Archive\\Region 7\\Tangipahoa\\Models\\RAS\\TA_ChappepeelaCreek",
+    "features_note": "",
+    "copy": {
+      "mode": "targeted",
+      "root": "L:\\USB_Archive\\Region 7\\Tangipahoa\\Models\\RAS\\TA_ChappepeelaCreek",
+      "proj_rel": ".",
+      "files": 53,
+      "copied_bytes": 5848118147,
+      "seconds": 55.2,
+      "missing": [
+        {
+          "base": "L:\\USB_Archive\\Region 7\\Tangipahoa\\Models\\RAS\\TA_ChappepeelaCreek",
+          "ref": ".\\Land Classification\\Landcover_Tangipahoa.hdf",
+          "resolved": "L:\\USB_Archive\\Region 7\\Tangipahoa\\Models\\RAS\\TA_ChappepeelaCreek\\Land Classification\\Landcover_Tangipahoa.hdf"
+        }
+      ],
+      "layers": {
+        "a network share 7\\Tangipahoa\\Models\\RAS\\TA_ChappepeelaCreek\\Terrain\\bathy_draft10\\bathy_draft10.hdf": "geometry reference .\\Terrain\\bathy_draft10\\bathy_draft10.hdf",
+        "a network share 7\\Tangipahoa\\Models\\RAS\\TA_ChappepeelaCreek\\Terrain\\bathy_draft10\\bathy_draft10.vrt": "sibling of bathy_draft10.hdf",
+        "a network share 7\\Tangipahoa\\Models\\RAS\\TA_ChappepeelaCreek\\Terrain\\bathy_draft10\\bathy_draft10.T2_culverts1.tif": "terrain source bathy_draft10.T2_culverts1 of bathy_draft10.hdf",
+        "a network share 7\\Tangipahoa\\Models\\RAS\\TA_ChappepeelaCreek\\Terrain\\bathy_draft10\\bathy_draft10.T3_culverts1.tif": "terrain source bathy_draft10.T3_culverts1 of bathy_draft10.hdf",
+        "a network share 7\\Tangipahoa\\Models\\RAS\\TA_ChappepeelaCreek\\Terrain\\bathy_draft10\\bathy_draft10.Terrain.Tangipahoa_05092022_LASTP_5x5_Prelim.tif": "terrain source bathy_draft10.Terrain.Tangipahoa_05092022_LASTP_5x5_Prelim of bathy_draft10.hdf",
+        "a network share 7\\Tangipahoa\\Models\\RAS\\TA_ChappepeelaCreek\\Terrain\\bathy_draft10\\bathy_draft10.bridge_test11.tif": "terrain source bathy_draft10.bridge_test11 of bathy_draft10.hdf",
+        "a network share 7\\Tangipahoa\\Models\\RAS\\TA_ChappepeelaCreek\\Terrain\\bathy_draft10\\bathy_draft10.channel1.tif": "terrain source bathy_draft10.channel1 of bathy_draft10.hdf",
+        "a network share 7\\Tangipahoa\\Models\\RAS\\TA_ChappepeelaCreek\\Terrain\\bathy_draft10\\bathy_draft10.chapcr.tif": "terrain source bathy_draft10.chapcr of bathy_draft10.hdf",
+        "a network share 7\\Tangipahoa\\Models\\RAS\\TA_ChappepeelaCreek\\Terrain\\bathy_draft10\\bathy_draft10.tribs2.tif": "terrain source bathy_draft10.tribs2 of bathy_draft10.hdf"
+      },
+      "delivered_hdf": "a local work folder",
+      "delivered_sha256": "a9ce4dab1ea4ac528373236335cc952451fd56683f3e51557db3d2c4d0a4a908"
+    },
+    "delivered_inventory": {
+      "file_version": "HEC-RAS 6.6 September 2024",
+      "units": "US Customary",
+      "terrain_ref": ".\\Terrain\\bathy_draft10\\bathy_draft10.hdf",
+      "land_cover_ref": ".\\Land Classification\\Landcover_Tangipahoa.hdf",
+      "infiltration_ref": null,
+      "total_cells": 53892,
+      "total_faces": 124781,
+      "terrain": {
+        "sources": [
+          [
+            "bathy_draft10.T2_culverts1",
+            39.9
+          ],
+          [
+            "bathy_draft10.T3_culverts1",
+            2.53
+          ],
+          [
+            "bathy_draft10.Terrain.Tangipahoa_05092022_LASTP_5x5_Prelim",
+            2832.19
+          ],
+          [
+            "bathy_draft10.bridge_test11",
+            425.32
+          ],
+          [
+            "bathy_draft10.channel1",
+            672.55
+          ],
+          [
+            "bathy_draft10.chapcr",
+            35.33
+          ],
+          [
+            "bathy_draft10.tribs2",
+            512.79
+          ]
+        ],
+        "stitch_tin": true,
+        "root_modifications": [
+          "Channels",
+          "ElevRectangles",
+          "LT_channels",
+          "MUT_Channels",
+          "MUT_Polygons",
+          "Polygons",
+          "lt_poly"
+        ],
+        "terrain_link": "HardLink"
+      },
+      "areas": {
+        "ChappapeelaCk": {
+          "cells_total": 53892,
+          "cells_active": null,
+          "faces": 124781,
+          "face_points": 72435,
+          "profile_points_mean": null,
+          "profile_points_max": null,
+          "long_faces_gt_1000": null,
+          "face_length_max": 893.988,
+          "classification_groups": [
+            "Reach Connections"
+          ],
+          "flags": {
+            "Composite LC": null,
+            "Multiple Face Mann n": null,
+            "Face Profile Tolerance": null,
+            "Manning's n": null
+          }
+        }
+      }
+    },
+    "text_features": {
+      "breaklines": 2900,
+      "refinement_regions": 0,
+      "lcmann_region_tables": 0,
+      "lcmann_table_rows_header": [
+        "97"
+      ],
+      "connections": 34,
+      "storage_areas_2d": 1,
+      "program_version": "6.60"
+    },
+    "plan": "03",
+    "plans_sharing_geometry": [
+      "03",
+      "08",
+      "13",
+      "18",
+      "23",
+      "24",
+      "28",
+      "33"
+    ],
+    "geometry_preprocessor": {
+      "success": false,
+      "seconds": 64.6,
+      "error": "ChappapeelaCk: Cannot recompute 2D property tables because: Land Cover file(s) are missing.; ChappapeelaCk: Cannot recompute 2D property tables because: Land Cover file(s) are missing.",
+      "error_count": 3,
+      "warning_count": 1,
+      "first_error_line": "ChappapeelaCk: Cannot recompute 2D property tables because: Land Cover file(s) are missing.",
+      "return_code": 0,
+      "timed_out": false,
+      "output_changed": false,
+      "executable_sha256": null,
+      "elapsed_seconds": 64.5583713054657,
+      "stdout_tail": "Current executing assembly Folder: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\r\nServer: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\\PipeServer.exe\r\nStarting async client on '97c2b607-b322-4950-ae09-f43e4814d349'\r\nClient connected.\r\nCurrent executing assembly Folder: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\r\nServer: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\\PipeServer.exe\r\nStarting async client on '3fd005cf-c80b-4ded-98ed-3c37609fb876'\r\nClient connected.\r\nCurrent executing assembly Folder: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\r\nServer: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\\PipeServer.exe\r\nStarting async client on '679d4d5c-e398-4041-a426-401c900b9aa9'\r\nClient connected.\r\n"
+    },
+    "converted": true,
+    "pristine_sha256": "ef05738416a3b91f52d22f47bde1da78b706fc4f66b0f62edafa76c0833b6408",
+    "pristine_inventory": {
+      "file_version": "HEC-RAS 7.0.1 June 2026",
+      "units": "US Customary",
+      "terrain_ref": ".\\Terrain\\bathy_draft10\\bathy_draft10.hdf",
+      "land_cover_ref": ".\\Land Classification\\Landcover_Tangipahoa.hdf",
+      "infiltration_ref": null,
+      "total_cells": 53892,
+      "total_faces": 124781,
+      "terrain": {
+        "sources": [],
+        "stitch_tin": null,
+        "probe_error": "FileNotFoundError(2, \"Unable to synchronously open file (unable to open file: name = 'a local work folder', errno = 2, error message = 'No such file or directory', flags = 0, o_flags = 0)\")"
+      },
+      "areas": {
+        "ChappapeelaCk": {
+          "cells_total": 53892,
+          "cells_active": null,
+          "faces": 124781,
+          "face_points": 72435,
+          "profile_points_mean": null,
+          "profile_points_max": null,
+          "long_faces_gt_1000": null,
+          "face_length_max": 893.988,
+          "classification_groups": [
+            "Reach Connections"
+          ],
+          "flags": {
+            "Composite LC": null,
+            "Multiple Face Mann n": null,
+            "Face Profile Tolerance": null,
+            "Manning's n": null
+          }
+        }
+      }
+    },
+    "finished": "2026-11-26 07:36:11"
+  },
+  "oracle_error": {
+    "case": "lwi-ta-chappepeela",
+    "step": "oracle",
+    "error": "FileNotFoundError(WindowsPath('a local work folder'))",
+    "traceback": "Traceback (most recent call last):\n  File \"a local work folder\", line 611, in run_case\n    rec = STEPS[s](c)\n  File \"a local work folder\", line 434, in step_oracle\n    RasMap.recompute_property_tables(p[\"prj\"], p[\"g_text\"], hecras_version=VERSION)\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"a local work folder\", line 21, in wrapper\n    result = func(*args, **kwargs)\n  File \"a local work folder\", line 1674, in recompute_property_tables\n    return _lch.recompute_property_tables(\n           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        ras_project_path,\n        ^^^^^^^^^^^^^^^^^\n    ...<3 lines>...\n        audit_mannings=audit_mannings,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"a local work folder\", line 2317, in recompute_property_tables\n    native_recompute(\n    ~~~~~~~~~~~~~~~~^\n        rasmap_path=project_paths.rasmap_path,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n        geometry_hdf_path=geom_hdf_path,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n        hecras_version=hecras_version,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"a local work folder\", line 1568, in recompute_property_tables\n    raise FileNotFoundError(rasmap_path)\nFileNotFoundError: a local work folder\n",
+    "at": "2026-11-26 07:36:11"
+  },
+  "rust_done": {
+    "case": "lwi-ta-chappepeela",
+    "step": "rust",
+    "binary": "a local work folder",
+    "binary_sha256": "9bb7acfad3371b96970d040388ee77a9244ac945b763d7a8b9f6fca2e354f6e7",
+    "variants": {
+      "pc/introsort": {
+        "args": [
+          "all",
+          "a local work folder",
+          "--compare",
+          "--report",
+          "a local work folder",
+          "--threads",
+          "8",
+          "--sort",
+          "introsort",
+          "--mode",
+          "native",
+          "--out",
+          "a local work folder"
+        ],
+        "producer": "pc",
+        "primary": true,
+        "rc": 1,
+        "wall_s": 0.2,
+        "stderr_tail": "ras-preprocess: ChappapeelaCk: no Terrain Filename\n"
+      },
+      "pc/legacy": {
+        "args": [
+          "all",
+          "a local work folder",
+          "--compare",
+          "--report",
+          "a local work folder",
+          "--threads",
+          "8",
+          "--sort",
+          "legacy",
+          "--mode",
+          "native"
+        ],
+        "producer": "pc",
+        "primary": false,
+        "rc": 1,
+        "wall_s": 0.15,
+        "stderr_tail": "ras-preprocess: ChappapeelaCk: no Terrain Filename\n"
+      }
+    },
+    "producers": {
+      "pc": "a local work folder"
+    },
+    "finished": "2026-11-26 07:36:11"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "item": "S-1 override sub-raster (study section M.3), Multiple Face Mann n raster pass",
+  "method": "mfn_check (Stage 2 + Stage 3 against native face tables, Stage 1 from the stored native Faces Profile) with the sub-raster implemented as M.3 describes, then three variants of the sub-raster class IDs. Listed pixels: partially covered by the stored classification polygon (parts concatenated). Sub-raster: 100 x 100 for cell size >= 100, else 1-unit cells.",
+  "modes": {
+    "paint": "sub-cell ID = nearest base class at the sub-cell centre, then the thinned classification polygons painted (M.3 as written)",
+    "nopaint": "sub-cell ID = nearest base class only",
+    "coarse": "sub-cell ID = the coarse (tile-resolution, painted) pixel holding the sub-cell centre",
+    "none": "no sub-sampling (the code before and after workstream T)"
+  },
+  "results_faces_area_elevation_rows_differing": {
+    "be-g09-clcmfn (10 ft land cover, 1-unit branch)": {"none": 0, "paint": 1008, "nopaint": 1704, "coarse": 0},
+    "be-g01-clcmfn (10 ft land cover, 1-unit branch)": {"none": 0, "paint": 2752, "nopaint": 6142, "coarse": 0},
+    "s1 controlled case g09 lc120 (120 ft land cover, 100 x 100 branch; native oracle new in workstream T)": {"none": 0, "paint": 1217, "nopaint": 1690, "coarse": 0}
+  },
+  "example": "be-g09-clcmfn face 950: native n breakpoint at station 38.700005 (coarse pixel-centre paint); M.3 painting moves it to 33.700005",
+  "conclusion": "Native 7.0.1 output equals no sub-sampling, or a sub-sampling whose sub-cells carry the coarse painted pixel's class (indistinguishable). Sub-raster painting at sub-pixel resolution, as M.3 describes, is refuted on all three oracles, in both branches. Not implemented."
+}

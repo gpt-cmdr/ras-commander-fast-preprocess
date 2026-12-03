@@ -1,0 +1,22 @@
+[
+    {
+        "case": "cummins-ebfe-701",
+        "changed_dependencies": [],
+        "dataset_record_changes": [],
+        "entry_point": "RasMap.recompute_property_tables",
+        "geometry_text_sha256": "973d05a8160050c3ff764cd462d536d88222e72c5f2fc23143371810dc8afb0b",
+        "input_hdf_sha256": "48f19722387c23167bab6edc17dafafa2469190ef3e0ad6f9b525914be6c55fd",
+        "managed_worker_limit": 1,
+        "output_hdf_sha256": "3efcbfa08da767d425efd89dd916a98188243f4d3dc10ad9bde4fb1d25198778",
+        "repeat": 1,
+        "reported_phase_seconds": {
+            "cell_tables": 76.07,
+            "face_profiles": 13.07,
+            "face_tables": 6.41,
+            "mannings_n": 0.58,
+            "total": 96.32
+        },
+        "seconds_including_worker_startup": 100.54539629991632,
+        "version_request": "7.0.1"
+    }
+]

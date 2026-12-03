@@ -1,0 +1,54 @@
+{
+ "reference": "a local work folder",
+ "run": "a local work folder",
+ "areas": {
+  "Scott_AFB_2D": {
+   "per_dataset": {
+    "Faces Profile": {
+     "differ": 0,
+     "first": []
+    },
+    "Faces Area Elevation": {
+     "differ": 0,
+     "first": []
+    },
+    "Cells Volume Elevation": {
+     "differ": 0,
+     "first": []
+    },
+    "FacePoints Elevation": {
+     "differ": 0,
+     "first": []
+    },
+    "Faces Minimum Elevation": {
+     "differ": 0,
+     "first": []
+    },
+    "Faces Low Elevation Centroid": {
+     "differ": 0,
+     "first": []
+    },
+    "Cells Minimum Elevation": {
+     "differ": 0,
+     "first": []
+    },
+    "Cells Surface Area": {
+     "differ": 0,
+     "first": []
+    },
+    "Cells Center Manning's n": {
+     "differ": 0,
+     "first": []
+    }
+   },
+   "faces_differing": [],
+   "faces_differing_count": 0,
+   "cells_differing": [],
+   "cells_differing_count": 0,
+   "watched_faces_equal": {},
+   "watched_cells_equal": {
+    "7808": true
+   }
+  }
+ }
+}

@@ -1,0 +1,230 @@
+   Compiling ras-preprocess-terrain v0.1.0 (/scratch/75077/final/ras-commander-fast-preprocess/crates/ras-preprocess-terrain)
+   Compiling ras-preprocess-stage4 v0.1.0 (/scratch/75077/final/ras-commander-fast-preprocess/crates/ras-preprocess-stage4)
+   Compiling ras-preprocess-cli v0.1.0 (/scratch/75077/final/ras-commander-fast-preprocess/crates/ras-preprocess-cli)
+   Compiling ras-preprocess-hdf v0.1.0 (/scratch/75077/final/ras-commander-fast-preprocess/crates/ras-preprocess-hdf)
+   Compiling ras-preprocess-core v0.1.0 (/scratch/75077/final/ras-commander-fast-preprocess/crates/ras-preprocess-core)
+    Finished `release` profile [optimized] target(s) in 4.46s
+     Running unittests src/main.rs (/scratch/75077/target-final/release/deps/ras_preprocess-08b766a8539febb6)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/cli.rs (/scratch/75077/target-final/release/deps/cli-f33aff11876fcd8a)
+
+running 4 tests
+SKIPPED: fixture not found at a local work folder
+test inspect_ether_hollow ... ok
+test stages_flag_reports_not_implemented ... ok
+test all_stages_bald_eagle_bitwise ... ok
+test all_sweep_matches_separate_stages ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.54s
+
+     Running unittests src/lib.rs (/scratch/75077/target-final/release/deps/ras_preprocess_core-ba0331a6b040ecc3)
+
+running 34 tests
+test cell_volume::tests::douglas_peucker_keeps_corner ... ok
+test cell_volume::tests::nan_face_minimum_disables_clamp ... ok
+test cell_polygon::tests::two_triangle_mesh_rings_are_clockwise ... ok
+test cell_volume::tests::flat_cell_has_one_row_clamped_to_face_minimum ... ok
+test classification::tests::mode_skips_nodata_and_breaks_ties_low ... ok
+test classification::tests::mean_is_f32_and_empty_is_nan ... ok
+test classification::tests::writer_filters_and_fails_on_missing_mandatory ... ok
+test cell_volume::tests::sloped_cell_volume_is_monotone_and_ends_near_analytic ... ok
+test dotnet::tests::binary_search_matches_dotnet_complement ... ok
+test dotnet::tests::nan_sorts_first ... ok
+test face_profile::tests::clip_and_intersect ... ok
+test face_profile::tests::filter_keeps_ends ... ok
+test face_profile::tests::introsort_small_is_stable_legacy_is_not ... ok
+test face_profile::tests::rasterize_walks_diagonal ... ok
+test histogram::tests::bins_clamp_and_round_half_even ... ok
+test histogram::tests::cumulative_is_running_sum ... ok
+test face_profile::tests::sorts_order_by_station ... ok
+test landcover::tests::point_pixel_floors_and_rejects_outside ... ok
+test landcover::tests::dense_and_sparse_id_lookups_agree ... ok
+test landcover::tests::polygon_classes_take_available_ids ... ok
+test landcover::tests::region_override_then_base ... ok
+test polygon_raster::tests::clockwise_square_area_is_positive ... ok
+test polygon_raster::tests::fit_square_box_is_100_by_100 ... ok
+test polygon_raster::tests::fit_wide_box_keeps_pixels_square_and_bounded ... ok
+test polygon_raster::tests::rasterize_square_marks_covered_centres ... ok
+test profile::tests::distance_is_euclidean ... ok
+test profile::tests::subsection_interpolates_bounds ... ok
+test roughness::tests::walk_visits_crossed_pixels ... ok
+test polygon_raster::tests::rasterize_triangle_matches_centre_test ... ok
+test stitch_tin::tests::hash_uses_a_x_halves ... ok
+test stitch_tin::tests::gap_between_two_blocks_is_filled ... ok
+test stitch_tin::tests::plane_rasterization_matches_plane ... ok
+test roughness::tests::two_class_face_gets_one_breakpoint_at_the_boundary ... ok
+test classification::composite_reference::fused_kernel_matches_separate_passes_bitwise ... ok
+
+test result: ok. 34 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/face_table_analytic.rs (/scratch/75077/target-final/release/deps/face_table_analytic-b0a5bb0c914b29fb)
+
+running 9 tests
+test flat_profile_with_laminar_depth_adds_rectangle_row ... ok
+test flat_profile_without_laminar_depth_is_one_dry_row ... ok
+test laminar_depth_inserts_knot_above_invert ... ok
+test multi_n_with_uniform_breakpoints_matches_single_n_geometry ... ok
+test multi_n_composite_lies_between_breakpoints ... ok
+test trapezoid_geometry_and_refined_table_are_consistent ... ok
+test v_notch_geometry_matches_analytic ... ok
+test batch_output_is_packed_in_face_order ... ok
+test batch_is_bit_identical_across_thread_counts ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/long_faces.rs (/scratch/75077/target-final/release/deps/long_faces-1e06da6bbdf408a7)
+
+running 3 tests
+test threshold_matches_native_smart_for ... ok
+note: Ether Hollow dump absent; concatenated real profile skipped
+note: Ether Hollow dump absent; concatenated real profile skipped
+synthetic-1001: 1001 points, 137 integrated rows, 20 final rows; max relative error vs f64 reference: area 1.30e-6, top width 3.41e-7, wetted perimeter 1.09e-6
+synthetic-4000: 4000 points, 148 integrated rows, 23 final rows; max relative error vs f64 reference: area 2.00e-6, top width 3.17e-7, wetted perimeter 3.77e-6
+synthetic-25000: 25000 points, 852 integrated rows, 25 final rows; max relative error vs f64 reference: area 6.44e-6, top width 3.43e-7, wetted perimeter 8.08e-6
+test long_faces_match_independent_f64_serial_reference ... ok
+3 long faces bit-identical: serial and Rayon 1/2/4/8 threads
+test long_faces_are_identical_across_thread_counts ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+     Running tests/native_parity.rs (/scratch/75077/target-final/release/deps/native_parity-a8224f40c1b2730c)
+
+running 1 test
+SKIP: no Stage 3 native fixture dumps found
+test stage3_parity_against_native_701 ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/scratch/75077/target-final/release/deps/ras_preprocess_hdf-ce4aa99f8e76b857)
+
+running 6 tests
+test attrs::tests::f32_keeps_bits ... ok
+test attrs::tests::null_padded_string_trims ... ok
+test attrs::tests::signed_fixed_point_sign_extends ... ok
+test packed::tests::out_of_range_is_refused ... ok
+test terrain::tests::resolves_backslash_relative_reference ... ok
+test packed::tests::rows_and_stats ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/fixtures.rs (/scratch/75077/target-final/release/deps/fixtures-d3e052e5b9c646cb)
+
+running 3 tests
+SKIPPED: fixture not found at a local work folder (set RAS_PREPROCESS_CUMMINS_G01)
+SKIPPED: fixture not found at a local work folder (set RAS_PREPROCESS_ETHER_HOLLOW_G01)
+SKIPPED: fixture not found at a local work folder (set RAS_PREPROCESS_ETHER_HOLLOW_G01)
+test cummins_smoke_timed ... ok
+test ether_hollow_area_tables ... ok
+test ether_hollow_terrain_sources ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/scratch/75077/target-final/release/deps/ras_preprocess_stage4-c02e14b7074c6df9)
+
+running 4 tests
+test resample::tests::bucket_fills_gaps_and_buffers ... ok
+test parity::tests::ulp_across_zero_and_nan ... ok
+test resample::tests::interpolate_hits_corners_and_centre ... ok
+test h5write::tests::reads_back_with_hdf5_reader ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/native_parity.rs (/scratch/75077/target-final/release/deps/native_parity-1b854c146963fb7f)
+
+running 2 tests
+skip ether_hollow_701: /scratch/75077/fxroot/fixtures-c/ether_hollow_701/EtherHollow.g01.hdf not present
+skip: /scratch/75077/fxroot/fixtures-c/ether_hollow_701/EtherHollow.g01.hdf not present
+test stage4_thread_count_invariant ... ok
+cummins_ebfe_701/Cummins2D: cells 194186 (2.6773095529999997 s), stitch-TIN cells excluded 0, volume bitwise 1.000000 (all 1.000000), row-count mismatches 0, max ulp 0; min elev 1.000000 max ulp 0; surface area 1.000000 max ulp 0; facepoints Some((1.0, 0))
+skip weise_701: /scratch/75077/fxroot/fixtures-c/weise_701/Weise.g08.hdf not present
+skip bald_eagle_701: /scratch/75077/fxroot/fixtures-c/bald_eagle_701/BaldEagleDamBrk.g09.hdf not present
+test stage4_native_parity ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.23s
+
+     Running tests/stage1_parity.rs (/scratch/75077/target-final/release/deps/stage1_parity-34d23228d5dc3135)
+
+running 2 tests
+skipping ether_hollow_701 (/scratch/75077/fxroot/fixtures-c/ether_hollow_701/EtherHollow.g01.hdf)
+test stage1_thread_count_invariance ... ok
+cummins_ebfe_701/Cummins2D: faces 429628 bitwise 429628 (1.000000), all incl. stitch-TIN 429628 (1.000000), TIN faces 0, other sort 0.997509; stage3 chain 1.000000 (all 1.000000); 0.506 s
+skipping weise_701_archive (/scratch/75077/fxroot/fixtures-c/weise_701/Weise.g08.hdf)
+skipping weise_701_mapper (/scratch/75077/fxroot/weise-fresh/mapper-1/Weise.g08.hdf)
+skipping weise_701_plancompute (/scratch/75077/fxroot/weise-fresh/plancompute-1/Weise.g08.hdf)
+skipping bald_eagle_701 (/scratch/75077/fxroot/fixtures-c/bald_eagle_701/BaldEagleDamBrk.g09.hdf)
+stage1 parity: 1 fixtures run
+test stage1_native_parity ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.78s
+
+     Running unittests src/lib.rs (/scratch/75077/target-final/release/deps/ras_preprocess_terrain-bef65bfab53def31)
+
+running 3 tests
+test cache::tests::failed_load_is_not_cached ... ok
+test cache::tests::hit_miss_and_lru_eviction ... ok
+test cache::tests::concurrent_requests_all_succeed_and_keep_one_copy ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/class_raster_fast.rs (/scratch/75077/target-final/release/deps/class_raster_fast-fd7baee2813f7929)
+
+running 1 test
+SKIPPED: no Bald Eagle Stage 2 fixture found
+test fast_block_decode_matches_terrio ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/ether_hollow.rs (/scratch/75077/target-final/release/deps/ether_hollow-03c5730e4cda228d)
+
+running 1 test
+SKIPPED: fixture not found at a local work folder
+test ether_hollow_terrain_window ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/stage2_parity.rs (/scratch/75077/target-final/release/deps/stage2_parity-9df37bf7701856a4)
+
+running 1 test
+SKIPPED base: be701-baseun1 not found under ["a local work folder", "a local work folder", "a local work folder"]
+SKIPPED clc: be701-clcun1 not found under ["a local work folder", "a local work folder", "a local work folder"]
+SKIPPED mfn: be701-mfnun1 not found under ["a local work folder", "a local work folder", "a local work folder"]
+SKIPPED both: be701-bothun1 not found under ["a local work folder", "a local work folder", "a local work folder"]
+SKIPPED dc: be701-dcun1 not found under ["a local work folder", "a local work folder", "a local work folder"]
+SKIPPED ga-full: be701-ga-fullun1 not found under ["a local work folder", "a local work folder", "a local work folder"]
+SKIPPED ga-full-clc: be701-ga-full-clcun1 not found under ["a local work folder", "a local work folder", "a local work folder"]
+SKIPPED weise-701: be701-weise-701un1 not found under ["a local work folder", "a local work folder", "a local work folder"]
+variants run: 0; all datasets bitwise: []
+test stage2_bald_eagle_parity ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests ras_preprocess_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests ras_preprocess_hdf
+
+running 1 test
+test crates/ras-preprocess-hdf/src/lib.rs - (line 7) - compile ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+all doctests ran in 0.16s; merged doctests compilation took 0.14s
+   Doc-tests ras_preprocess_stage4
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests ras_preprocess_terrain
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

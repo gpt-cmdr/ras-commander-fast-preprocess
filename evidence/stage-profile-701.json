@@ -1,0 +1,1055 @@
+{
+  "schema": "ras-preprocess-stage-profile/v1",
+  "hecras_version": "7.0.1",
+  "host_logical_cpus": 8,
+  "local_staging_drive": "C:\\",
+  "generated_at_epoch": 1795388074.0152082,
+  "fixtures": {
+    "weise-701": {
+      "description": "Small SI flume (0.01 m DEM, LandCover, Sediment Bed Material)",
+      "workload": {
+        "hdf_size_bytes": 423941,
+        "areas": {
+          "2DArea": {
+            "total_cells": 3073,
+            "active_cells": 2702,
+            "virtual_cells": 371,
+            "faces": 5599,
+            "face_profile_points_total": 11768,
+            "face_profile_points_mean": 2.1,
+            "face_profile_points_max": 17,
+            "face_table_rows_total": 12838,
+            "face_table_rows_mean": 2.29,
+            "cell_table_rows_total": 3033,
+            "cell_table_rows_mean": 1.12,
+            "cell_area_median": 0.005,
+            "multiple_face_mann_n": false,
+            "composite_lc": false,
+            "has_infiltration": false,
+            "has_percent_impervious": false,
+            "has_sediment": true,
+            "stage4_nominal_subgrid_samples_upper": 27020000
+          }
+        },
+        "rasters": [
+          {
+            "relative_path": "LandCover.tif",
+            "size_mb": 0.011
+          },
+          {
+            "relative_path": "Terrain_With_Walls_0p01m.1D_Flume_With_Walls.tif",
+            "size_mb": 0.031
+          }
+        ],
+        "file_version": "HEC-RAS 7.0.1 June 2026",
+        "units": "SI Units"
+      },
+      "summary_w1_local": {
+        "n_runs": 3,
+        "median_wall_s": 2.2698,
+        "wall_range_s": [
+          2.241,
+          4.0081
+        ],
+        "median_startup_teardown_s": 1.6598,
+        "median_total_2d_s": 0.61,
+        "total_2d_range_s": [
+          0.6,
+          0.65
+        ],
+        "median_stages_s": {
+          "stage1_face_profiles": 0.14,
+          "stage2_mannings_classifications": 0.07,
+          "stage3_face_tables": 0.02,
+          "stage4_cell_tables": 0.28,
+          "finalize_overhead": 0.09
+        },
+        "median_stages_pct_of_2d": {
+          "stage1_face_profiles": 22.95,
+          "stage2_mannings_classifications": 11.48,
+          "stage3_face_tables": 3.28,
+          "stage4_cell_tables": 45.9,
+          "finalize_overhead": 14.75
+        },
+        "throughput_at_median": {
+          "faces_per_s_stage1": 39992.9,
+          "profile_pts_per_s_stage1": 84057.1,
+          "faces_per_s_stage3": 279950.0,
+          "active_cells_per_s_stage4": 9650.0,
+          "active_cells_per_s_total_2d": 4429.5
+        },
+        "median_cpu_total_s": 2.4219,
+        "median_peak_rss_mb": 121.44,
+        "median_io_read_mb": 3.37,
+        "median_io_write_mb": 0.12,
+        "all_runs_matched_oracle": false
+      },
+      "runs_w1_local": [
+        {
+          "fixture": "weise-701",
+          "storage": "local_nvme",
+          "worker_limit": 1,
+          "wall_seconds": 4.0081,
+          "startup_teardown_seconds": 3.3581,
+          "phases": {
+            "stage1_face_profiles_s": 0.14,
+            "stage2_mannings_classifications_s": 0.07,
+            "stage3_face_tables_s": 0.02,
+            "stage4_cell_tables_s": 0.31,
+            "area_name": "2DArea",
+            "total_2d_s": 0.65,
+            "finalize_and_overhead_inside_2d_s": 0.11,
+            "stage_pct": {
+              "stage1_face_profiles": 21.54,
+              "stage2_mannings_classifications": 10.77,
+              "stage3_face_tables": 3.08,
+              "stage4_cell_tables": 47.69,
+              "finalize_overhead": 16.92
+            }
+          },
+          "process_metrics": {
+            "cpu_user_s": 1.9844,
+            "cpu_system_s": 0.4688,
+            "cpu_total_s": 2.4531,
+            "effective_cpu_utilization": 0.612,
+            "peak_rss_mb": 121.44,
+            "peak_active_threads": 2,
+            "peak_thread_count": 21,
+            "io_read_mb": 3.37,
+            "io_write_mb": 0.12,
+            "io_read_count": 1136,
+            "io_write_count": 3020
+          },
+          "changed_datasets_vs_oracle": {
+            "2DArea": [
+              "Faces Area Elevation Values",
+              "Faces Low Elevation Centroid",
+              "Faces Profile Values"
+            ]
+          },
+          "result_hdf_sha256": "a4a67caff86b5f422022f5fc2e1446f10f79ea10d7a1faea086fe52c930f7e99",
+          "raw_native_lines": [
+            "HDF.PInvoke identity verified: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\\bin64\\hdf5.dll (module base address; shared object/reference state)",
+            "LAYER=2D Face Profiles Time (1/4): 0.14 sec (2DArea)",
+            "LAYER=2D Manning's n layer time (2/4): 0.07 sec (2DArea)",
+            "LAYER=2D Face Tables time (3/4): 0.02 sec (2DArea)",
+            "LAYER=2D Cell Tables time (4/4): 0.31 sec (2DArea)",
+            "2D Flow Area '2DArea' tables complete 0.65 sec"
+          ]
+        },
+        {
+          "fixture": "weise-701",
+          "storage": "local_nvme",
+          "worker_limit": 1,
+          "wall_seconds": 2.241,
+          "startup_teardown_seconds": 1.641,
+          "phases": {
+            "stage1_face_profiles_s": 0.14,
+            "stage2_mannings_classifications_s": 0.07,
+            "stage3_face_tables_s": 0.03,
+            "stage4_cell_tables_s": 0.28,
+            "area_name": "2DArea",
+            "total_2d_s": 0.6,
+            "finalize_and_overhead_inside_2d_s": 0.08,
+            "stage_pct": {
+              "stage1_face_profiles": 23.33,
+              "stage2_mannings_classifications": 11.67,
+              "stage3_face_tables": 5.0,
+              "stage4_cell_tables": 46.67,
+              "finalize_overhead": 13.33
+            }
+          },
+          "process_metrics": {
+            "cpu_user_s": 1.8281,
+            "cpu_system_s": 0.5156,
+            "cpu_total_s": 2.3438,
+            "effective_cpu_utilization": 1.046,
+            "peak_rss_mb": 121.64,
+            "peak_active_threads": 2,
+            "peak_thread_count": 21,
+            "io_read_mb": 3.37,
+            "io_write_mb": 0.12,
+            "io_read_count": 1136,
+            "io_write_count": 3020
+          },
+          "changed_datasets_vs_oracle": {
+            "2DArea": [
+              "Faces Area Elevation Values",
+              "Faces Low Elevation Centroid",
+              "Faces Profile Values"
+            ]
+          },
+          "result_hdf_sha256": "ef624fc50be1d55f83da6ab86aeb08443f68f8a22c5419c36ecc660da5a4062d",
+          "raw_native_lines": [
+            "HDF.PInvoke identity verified: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\\bin64\\hdf5.dll (module base address; shared object/reference state)",
+            "LAYER=2D Face Profiles Time (1/4): 0.14 sec (2DArea)",
+            "LAYER=2D Manning's n layer time (2/4): 0.07 sec (2DArea)",
+            "LAYER=2D Face Tables time (3/4): 0.03 sec (2DArea)",
+            "LAYER=2D Cell Tables time (4/4): 0.28 sec (2DArea)",
+            "2D Flow Area '2DArea' tables complete 0.60 sec"
+          ]
+        },
+        {
+          "fixture": "weise-701",
+          "storage": "local_nvme",
+          "worker_limit": 1,
+          "wall_seconds": 2.2698,
+          "startup_teardown_seconds": 1.6598,
+          "phases": {
+            "stage1_face_profiles_s": 0.15,
+            "stage2_mannings_classifications_s": 0.07,
+            "stage3_face_tables_s": 0.02,
+            "stage4_cell_tables_s": 0.28,
+            "area_name": "2DArea",
+            "total_2d_s": 0.61,
+            "finalize_and_overhead_inside_2d_s": 0.09,
+            "stage_pct": {
+              "stage1_face_profiles": 24.59,
+              "stage2_mannings_classifications": 11.48,
+              "stage3_face_tables": 3.28,
+              "stage4_cell_tables": 45.9,
+              "finalize_overhead": 14.75
+            }
+          },
+          "process_metrics": {
+            "cpu_user_s": 1.9062,
+            "cpu_system_s": 0.5156,
+            "cpu_total_s": 2.4219,
+            "effective_cpu_utilization": 1.067,
+            "peak_rss_mb": 121.27,
+            "peak_active_threads": 4,
+            "peak_thread_count": 21,
+            "io_read_mb": 3.37,
+            "io_write_mb": 0.12,
+            "io_read_count": 1136,
+            "io_write_count": 3020
+          },
+          "changed_datasets_vs_oracle": {
+            "2DArea": [
+              "Faces Area Elevation Values",
+              "Faces Low Elevation Centroid",
+              "Faces Profile Values"
+            ]
+          },
+          "result_hdf_sha256": "653b731cd81980684ccb56bb4ec8fbc71a28c52128a0fe2f936c94feebf1928c",
+          "raw_native_lines": [
+            "HDF.PInvoke identity verified: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\\bin64\\hdf5.dll (module base address; shared object/reference state)",
+            "LAYER=2D Face Profiles Time (1/4): 0.15 sec (2DArea)",
+            "LAYER=2D Manning's n layer time (2/4): 0.07 sec (2DArea)",
+            "LAYER=2D Face Tables time (3/4): 0.02 sec (2DArea)",
+            "LAYER=2D Cell Tables time (4/4): 0.28 sec (2DArea)",
+            "2D Flow Area '2DArea' tables complete 0.61 sec"
+          ]
+        }
+      ]
+    },
+    "ether-hollow-701": {
+      "description": "Medium steep debris-flow terrain, constant Manning's n, dense volume curves",
+      "workload": {
+        "hdf_size_bytes": 16030381,
+        "areas": {
+          "DebrisFlowArea": {
+            "total_cells": 10647,
+            "active_cells": 10201,
+            "virtual_cells": 446,
+            "faces": 20797,
+            "face_profile_points_total": 383365,
+            "face_profile_points_mean": 18.43,
+            "face_profile_points_max": 196,
+            "face_table_rows_total": 433251,
+            "face_table_rows_mean": 20.83,
+            "cell_table_rows_total": 1149093,
+            "cell_table_rows_mean": 112.65,
+            "cell_area_median": 1089.0,
+            "multiple_face_mann_n": false,
+            "composite_lc": false,
+            "has_infiltration": false,
+            "has_percent_impervious": false,
+            "has_sediment": false,
+            "stage4_nominal_subgrid_samples_upper": 102010000
+          }
+        },
+        "rasters": [
+          {
+            "relative_path": "Terrain/Terrain.EtherHollow_terrain_ft.tif",
+            "size_mb": 8.867
+          }
+        ],
+        "file_version": "HEC-RAS 7.0.1 June 2026",
+        "units": "US Customary"
+      },
+      "summary_w1_local": {
+        "n_runs": 3,
+        "median_wall_s": 6.2029,
+        "wall_range_s": [
+          6.0817,
+          6.2501
+        ],
+        "median_startup_teardown_s": 1.6701,
+        "median_total_2d_s": 4.48,
+        "total_2d_range_s": [
+          4.46,
+          4.58
+        ],
+        "median_stages_s": {
+          "stage1_face_profiles": 0.59,
+          "stage2_mannings_classifications": 0.01,
+          "stage3_face_tables": 0.95,
+          "stage4_cell_tables": 2.82,
+          "finalize_overhead": 0.1
+        },
+        "median_stages_pct_of_2d": {
+          "stage1_face_profiles": 13.17,
+          "stage2_mannings_classifications": 0.22,
+          "stage3_face_tables": 21.21,
+          "stage4_cell_tables": 62.95,
+          "finalize_overhead": 2.23
+        },
+        "throughput_at_median": {
+          "faces_per_s_stage1": 35249.2,
+          "profile_pts_per_s_stage1": 649771.2,
+          "faces_per_s_stage3": 21891.6,
+          "active_cells_per_s_stage4": 3617.4,
+          "active_cells_per_s_total_2d": 2277.0
+        },
+        "median_cpu_total_s": 7.9375,
+        "median_peak_rss_mb": 168.83,
+        "median_io_read_mb": 12.8,
+        "median_io_write_mb": 14.63,
+        "all_runs_matched_oracle": true
+      },
+      "runs_w1_local": [
+        {
+          "fixture": "ether-hollow-701",
+          "storage": "local_nvme",
+          "worker_limit": 1,
+          "wall_seconds": 6.2029,
+          "startup_teardown_seconds": 1.7229,
+          "phases": {
+            "stage1_face_profiles_s": 0.6,
+            "stage2_mannings_classifications_s": 0.01,
+            "stage3_face_tables_s": 0.95,
+            "stage4_cell_tables_s": 2.82,
+            "area_name": "DebrisFlowArea",
+            "total_2d_s": 4.48,
+            "finalize_and_overhead_inside_2d_s": 0.1,
+            "stage_pct": {
+              "stage1_face_profiles": 13.39,
+              "stage2_mannings_classifications": 0.22,
+              "stage3_face_tables": 21.21,
+              "stage4_cell_tables": 62.95,
+              "finalize_overhead": 2.23
+            }
+          },
+          "process_metrics": {
+            "cpu_user_s": 7.125,
+            "cpu_system_s": 0.8125,
+            "cpu_total_s": 7.9375,
+            "effective_cpu_utilization": 1.28,
+            "peak_rss_mb": 168.91,
+            "peak_active_threads": 2,
+            "peak_thread_count": 20,
+            "io_read_mb": 12.8,
+            "io_write_mb": 14.63,
+            "io_read_count": 1270,
+            "io_write_count": 614
+          },
+          "changed_datasets_vs_oracle": {},
+          "result_hdf_sha256": "4e4f36543095acfcbde050e72584ba41c5ca7faf97cbe312771061c07946c260",
+          "raw_native_lines": [
+            "HDF.PInvoke identity verified: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\\bin64\\hdf5.dll (module base address; shared object/reference state)",
+            "LAYER=2D Face Profiles Time (1/4): 0.60 sec (DebrisFlowArea)",
+            "LAYER=2D Manning's n layer time (2/4): 0.01 sec (DebrisFlowArea)",
+            "LAYER=2D Face Tables time (3/4): 0.95 sec (DebrisFlowArea)",
+            "LAYER=2D Cell Tables time (4/4): 2.82 sec (DebrisFlowArea)",
+            "2D Flow Area 'DebrisFlowArea' tables complete 4.48 sec"
+          ]
+        },
+        {
+          "fixture": "ether-hollow-701",
+          "storage": "local_nvme",
+          "worker_limit": 1,
+          "wall_seconds": 6.0817,
+          "startup_teardown_seconds": 1.6217,
+          "phases": {
+            "stage1_face_profiles_s": 0.59,
+            "stage2_mannings_classifications_s": 0.01,
+            "stage3_face_tables_s": 0.94,
+            "stage4_cell_tables_s": 2.82,
+            "area_name": "DebrisFlowArea",
+            "total_2d_s": 4.46,
+            "finalize_and_overhead_inside_2d_s": 0.1,
+            "stage_pct": {
+              "stage1_face_profiles": 13.23,
+              "stage2_mannings_classifications": 0.22,
+              "stage3_face_tables": 21.08,
+              "stage4_cell_tables": 63.23,
+              "finalize_overhead": 2.24
+            }
+          },
+          "process_metrics": {
+            "cpu_user_s": 6.7188,
+            "cpu_system_s": 1.1562,
+            "cpu_total_s": 7.875,
+            "effective_cpu_utilization": 1.295,
+            "peak_rss_mb": 165.68,
+            "peak_active_threads": 2,
+            "peak_thread_count": 19,
+            "io_read_mb": 12.8,
+            "io_write_mb": 14.63,
+            "io_read_count": 1270,
+            "io_write_count": 614
+          },
+          "changed_datasets_vs_oracle": {},
+          "result_hdf_sha256": "1447c96a63698fa9610f48021c4de7150c1313cc4f403060cb5d53cb0ab741b9",
+          "raw_native_lines": [
+            "HDF.PInvoke identity verified: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\\bin64\\hdf5.dll (module base address; shared object/reference state)",
+            "LAYER=2D Face Profiles Time (1/4): 0.59 sec (DebrisFlowArea)",
+            "LAYER=2D Manning's n layer time (2/4): 0.01 sec (DebrisFlowArea)",
+            "LAYER=2D Face Tables time (3/4): 0.94 sec (DebrisFlowArea)",
+            "LAYER=2D Cell Tables time (4/4): 2.82 sec (DebrisFlowArea)",
+            "2D Flow Area 'DebrisFlowArea' tables complete 4.46 sec"
+          ]
+        },
+        {
+          "fixture": "ether-hollow-701",
+          "storage": "local_nvme",
+          "worker_limit": 1,
+          "wall_seconds": 6.2501,
+          "startup_teardown_seconds": 1.6701,
+          "phases": {
+            "stage1_face_profiles_s": 0.59,
+            "stage2_mannings_classifications_s": 0.01,
+            "stage3_face_tables_s": 0.95,
+            "stage4_cell_tables_s": 2.94,
+            "area_name": "DebrisFlowArea",
+            "total_2d_s": 4.58,
+            "finalize_and_overhead_inside_2d_s": 0.09,
+            "stage_pct": {
+              "stage1_face_profiles": 12.88,
+              "stage2_mannings_classifications": 0.22,
+              "stage3_face_tables": 20.74,
+              "stage4_cell_tables": 64.19,
+              "finalize_overhead": 1.97
+            }
+          },
+          "process_metrics": {
+            "cpu_user_s": 7.2812,
+            "cpu_system_s": 0.7812,
+            "cpu_total_s": 8.0625,
+            "effective_cpu_utilization": 1.29,
+            "peak_rss_mb": 168.83,
+            "peak_active_threads": 2,
+            "peak_thread_count": 20,
+            "io_read_mb": 12.8,
+            "io_write_mb": 14.63,
+            "io_read_count": 1270,
+            "io_write_count": 614
+          },
+          "changed_datasets_vs_oracle": {},
+          "result_hdf_sha256": "fcdfda3de70190c4eef2becf33699c4c748ba79faa941811df019e2f44968f47",
+          "raw_native_lines": [
+            "HDF.PInvoke identity verified: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\\bin64\\hdf5.dll (module base address; shared object/reference state)",
+            "LAYER=2D Face Profiles Time (1/4): 0.59 sec (DebrisFlowArea)",
+            "LAYER=2D Manning's n layer time (2/4): 0.01 sec (DebrisFlowArea)",
+            "LAYER=2D Face Tables time (3/4): 0.95 sec (DebrisFlowArea)",
+            "LAYER=2D Cell Tables time (4/4): 2.94 sec (DebrisFlowArea)",
+            "2D Flow Area 'DebrisFlowArea' tables complete 4.58 sec"
+          ]
+        }
+      ]
+    },
+    "bald-eagle-701": {
+      "description": "Medium multi-source terrain (2 TIFFs), LandCover, SCS Infiltration, Imperviousness",
+      "workload": {
+        "hdf_size_bytes": 15429975,
+        "areas": {
+          "BaldEagleCr": {
+            "total_cells": 19597,
+            "active_cells": 18066,
+            "virtual_cells": 1531,
+            "faces": 37594,
+            "face_profile_points_total": 666881,
+            "face_profile_points_mean": 17.74,
+            "face_profile_points_max": 103,
+            "face_table_rows_total": 434012,
+            "face_table_rows_mean": 11.54,
+            "cell_table_rows_total": 636950,
+            "cell_table_rows_mean": 35.26,
+            "cell_area_median": 62500.0,
+            "multiple_face_mann_n": false,
+            "composite_lc": false,
+            "has_infiltration": true,
+            "has_percent_impervious": true,
+            "has_sediment": false,
+            "stage4_nominal_subgrid_samples_upper": 180660000
+          }
+        },
+        "rasters": [
+          {
+            "relative_path": "Land Classification/LandCover.tif",
+            "size_mb": 13.267
+          },
+          {
+            "relative_path": "Soils Data/Hydrologic Soil Groups.tif",
+            "size_mb": 10.441
+          },
+          {
+            "relative_path": "Terrain/Terrain50.baldeagledem.tif",
+            "size_mb": 178.162
+          },
+          {
+            "relative_path": "Terrain/Terrain50.dtm_20ft.tif",
+            "size_mb": 11.329
+          }
+        ],
+        "file_version": "HEC-RAS 7.0.1 June 2026",
+        "units": "US Customary"
+      },
+      "summary_w1_local": {
+        "n_runs": 3,
+        "median_wall_s": 14.4908,
+        "wall_range_s": [
+          14.0215,
+          19.466
+        ],
+        "median_startup_teardown_s": 1.9808,
+        "median_total_2d_s": 12.51,
+        "total_2d_range_s": [
+          12.19,
+          16.59
+        ],
+        "median_stages_s": {
+          "stage1_face_profiles": 5.65,
+          "stage2_mannings_classifications": 0.94,
+          "stage3_face_tables": 1.01,
+          "stage4_cell_tables": 4.82,
+          "finalize_overhead": 0.09
+        },
+        "median_stages_pct_of_2d": {
+          "stage1_face_profiles": 45.16,
+          "stage2_mannings_classifications": 7.51,
+          "stage3_face_tables": 8.07,
+          "stage4_cell_tables": 38.53,
+          "finalize_overhead": 0.72
+        },
+        "throughput_at_median": {
+          "faces_per_s_stage1": 6653.8,
+          "profile_pts_per_s_stage1": 118032.0,
+          "faces_per_s_stage3": 37221.8,
+          "active_cells_per_s_stage4": 3748.1,
+          "active_cells_per_s_total_2d": 1444.1
+        },
+        "median_cpu_total_s": 21.4375,
+        "median_peak_rss_mb": 392.54,
+        "median_io_read_mb": 43.96,
+        "median_io_write_mb": 13.4,
+        "all_runs_matched_oracle": true
+      },
+      "runs_w1_local": [
+        {
+          "fixture": "bald-eagle-701",
+          "storage": "local_nvme",
+          "worker_limit": 1,
+          "wall_seconds": 19.466,
+          "startup_teardown_seconds": 2.876,
+          "phases": {
+            "stage1_face_profiles_s": 6.72,
+            "stage2_mannings_classifications_s": 1.51,
+            "stage3_face_tables_s": 1.21,
+            "stage4_cell_tables_s": 6.97,
+            "area_name": "BaldEagleCr",
+            "total_2d_s": 16.59,
+            "finalize_and_overhead_inside_2d_s": 0.18,
+            "stage_pct": {
+              "stage1_face_profiles": 40.51,
+              "stage2_mannings_classifications": 9.1,
+              "stage3_face_tables": 7.29,
+              "stage4_cell_tables": 42.01,
+              "finalize_overhead": 1.08
+            }
+          },
+          "process_metrics": {
+            "cpu_user_s": 20.25,
+            "cpu_system_s": 0.9219,
+            "cpu_total_s": 21.1719,
+            "effective_cpu_utilization": 1.088,
+            "peak_rss_mb": 340.45,
+            "peak_active_threads": 3,
+            "peak_thread_count": 21,
+            "io_read_mb": 43.96,
+            "io_write_mb": 13.4,
+            "io_read_count": 4865,
+            "io_write_count": 621
+          },
+          "changed_datasets_vs_oracle": {},
+          "result_hdf_sha256": "b64f3927e2164ef7ed648cbc7b4855f08a800de3a1663a20732697e9b59bba6f",
+          "raw_native_lines": [
+            "HDF.PInvoke identity verified: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\\bin64\\hdf5.dll (module base address; shared object/reference state)",
+            "LAYER=2D Face Profiles Time (1/4): 6.72 sec (BaldEagleCr)",
+            "LAYER=2D Manning's n layer time (2/4): 1.51 sec (BaldEagleCr)",
+            "LAYER=2D Face Tables time (3/4): 1.21 sec (BaldEagleCr)",
+            "LAYER=2D Cell Tables time (4/4): 6.97 sec (BaldEagleCr)",
+            "2D Flow Area 'BaldEagleCr' tables complete 16.59 sec"
+          ]
+        },
+        {
+          "fixture": "bald-eagle-701",
+          "storage": "local_nvme",
+          "worker_limit": 1,
+          "wall_seconds": 14.4908,
+          "startup_teardown_seconds": 1.9808,
+          "phases": {
+            "stage1_face_profiles_s": 5.65,
+            "stage2_mannings_classifications_s": 0.94,
+            "stage3_face_tables_s": 1.01,
+            "stage4_cell_tables_s": 4.82,
+            "area_name": "BaldEagleCr",
+            "total_2d_s": 12.51,
+            "finalize_and_overhead_inside_2d_s": 0.09,
+            "stage_pct": {
+              "stage1_face_profiles": 45.16,
+              "stage2_mannings_classifications": 7.51,
+              "stage3_face_tables": 8.07,
+              "stage4_cell_tables": 38.53,
+              "finalize_overhead": 0.72
+            }
+          },
+          "process_metrics": {
+            "cpu_user_s": 20.0312,
+            "cpu_system_s": 1.7031,
+            "cpu_total_s": 21.7344,
+            "effective_cpu_utilization": 1.5,
+            "peak_rss_mb": 403.64,
+            "peak_active_threads": 3,
+            "peak_thread_count": 22,
+            "io_read_mb": 43.96,
+            "io_write_mb": 13.4,
+            "io_read_count": 4865,
+            "io_write_count": 620
+          },
+          "changed_datasets_vs_oracle": {},
+          "result_hdf_sha256": "cc12bcd8a2e6dc380ea61f5b1afee26e6e076c205d4a59952fb57312e6d8532b",
+          "raw_native_lines": [
+            "HDF.PInvoke identity verified: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\\bin64\\hdf5.dll (module base address; shared object/reference state)",
+            "LAYER=2D Face Profiles Time (1/4): 5.65 sec (BaldEagleCr)",
+            "LAYER=2D Manning's n layer time (2/4): 0.94 sec (BaldEagleCr)",
+            "LAYER=2D Face Tables time (3/4): 1.01 sec (BaldEagleCr)",
+            "LAYER=2D Cell Tables time (4/4): 4.82 sec (BaldEagleCr)",
+            "2D Flow Area 'BaldEagleCr' tables complete 12.51 sec"
+          ]
+        },
+        {
+          "fixture": "bald-eagle-701",
+          "storage": "local_nvme",
+          "worker_limit": 1,
+          "wall_seconds": 14.0215,
+          "startup_teardown_seconds": 1.8315,
+          "phases": {
+            "stage1_face_profiles_s": 5.51,
+            "stage2_mannings_classifications_s": 0.92,
+            "stage3_face_tables_s": 0.92,
+            "stage4_cell_tables_s": 4.75,
+            "area_name": "BaldEagleCr",
+            "total_2d_s": 12.19,
+            "finalize_and_overhead_inside_2d_s": 0.09,
+            "stage_pct": {
+              "stage1_face_profiles": 45.2,
+              "stage2_mannings_classifications": 7.55,
+              "stage3_face_tables": 7.55,
+              "stage4_cell_tables": 38.97,
+              "finalize_overhead": 0.74
+            }
+          },
+          "process_metrics": {
+            "cpu_user_s": 19.75,
+            "cpu_system_s": 1.6875,
+            "cpu_total_s": 21.4375,
+            "effective_cpu_utilization": 1.529,
+            "peak_rss_mb": 392.54,
+            "peak_active_threads": 3,
+            "peak_thread_count": 22,
+            "io_read_mb": 43.96,
+            "io_write_mb": 13.4,
+            "io_read_count": 4865,
+            "io_write_count": 619
+          },
+          "changed_datasets_vs_oracle": {},
+          "result_hdf_sha256": "d070fc80f888ad309540c13a5fcf917cf96f388b46738c963b191c0e48a7345b",
+          "raw_native_lines": [
+            "HDF.PInvoke identity verified: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\\bin64\\hdf5.dll (module base address; shared object/reference state)",
+            "LAYER=2D Face Profiles Time (1/4): 5.51 sec (BaldEagleCr)",
+            "LAYER=2D Manning's n layer time (2/4): 0.92 sec (BaldEagleCr)",
+            "LAYER=2D Face Tables time (3/4): 0.92 sec (BaldEagleCr)",
+            "LAYER=2D Cell Tables time (4/4): 4.75 sec (BaldEagleCr)",
+            "2D Flow Area 'BaldEagleCr' tables complete 12.19 sec"
+          ]
+        }
+      ]
+    },
+    "cummins-ebfe-701": {
+      "description": "Large greenfield BLE watershed (194k cells, 895 breaklines, 10 m DEM, NLCD 2021)",
+      "workload": {
+        "hdf_size_bytes": 132513922,
+        "areas": {
+          "Cummins2D": {
+            "total_cells": 194186,
+            "active_cells": 191810,
+            "virtual_cells": 2376,
+            "faces": 429628,
+            "face_profile_points_total": 6477403,
+            "face_profile_points_mean": 15.08,
+            "face_profile_points_max": 83,
+            "face_table_rows_total": 3420672,
+            "face_table_rows_mean": 7.96,
+            "cell_table_rows_total": 4062882,
+            "cell_table_rows_mean": 21.18,
+            "cell_area_median": 40000.0,
+            "multiple_face_mann_n": false,
+            "composite_lc": false,
+            "has_infiltration": false,
+            "has_percent_impervious": false,
+            "has_sediment": false,
+            "stage4_nominal_subgrid_samples_upper": 1918100000
+          }
+        },
+        "rasters": [
+          {
+            "relative_path": "Provisional_NLCD2021/nlcd_aligned.tif",
+            "size_mb": 3.649
+          },
+          {
+            "relative_path": "Provisional_NLCD2021/Provisional_NLCD2021.tif",
+            "size_mb": 6.976
+          },
+          {
+            "relative_path": "Terrain/Terrain.cummins_development_dem_10m.tif",
+            "size_mb": 271.963
+          }
+        ],
+        "file_version": "HEC-RAS 7.0.1 June 2026",
+        "units": "SI Units"
+      },
+      "summary_w1_local": {
+        "n_runs": 3,
+        "median_wall_s": 91.3852,
+        "wall_range_s": [
+          89.6605,
+          93.2186
+        ],
+        "median_startup_teardown_s": 3.9386,
+        "median_total_2d_s": 87.43,
+        "total_2d_range_s": [
+          85.91,
+          89.28
+        ],
+        "median_stages_s": {
+          "stage1_face_profiles": 11.26,
+          "stage2_mannings_classifications": 0.42,
+          "stage3_face_tables": 6.44,
+          "stage4_cell_tables": 69.05,
+          "finalize_overhead": 0.14
+        },
+        "median_stages_pct_of_2d": {
+          "stage1_face_profiles": 12.88,
+          "stage2_mannings_classifications": 0.48,
+          "stage3_face_tables": 7.37,
+          "stage4_cell_tables": 78.98,
+          "finalize_overhead": 0.16
+        },
+        "throughput_at_median": {
+          "faces_per_s_stage1": 38155.2,
+          "profile_pts_per_s_stage1": 575257.8,
+          "faces_per_s_stage3": 66712.4,
+          "active_cells_per_s_stage4": 2777.8,
+          "active_cells_per_s_total_2d": 2193.9
+        },
+        "median_cpu_total_s": 130.875,
+        "median_peak_rss_mb": 1049.66,
+        "median_io_read_mb": 678.74,
+        "median_io_write_mb": 108.35,
+        "all_runs_matched_oracle": true
+      },
+      "runs_w1_local": [
+        {
+          "fixture": "cummins-ebfe-701",
+          "storage": "local_nvme",
+          "worker_limit": 1,
+          "wall_seconds": 91.3852,
+          "startup_teardown_seconds": 3.9552,
+          "phases": {
+            "stage1_face_profiles_s": 11.38,
+            "stage2_mannings_classifications_s": 0.42,
+            "stage3_face_tables_s": 6.44,
+            "stage4_cell_tables_s": 69.05,
+            "area_name": "Cummins2D",
+            "total_2d_s": 87.43,
+            "finalize_and_overhead_inside_2d_s": 0.14,
+            "stage_pct": {
+              "stage1_face_profiles": 13.02,
+              "stage2_mannings_classifications": 0.48,
+              "stage3_face_tables": 7.37,
+              "stage4_cell_tables": 78.98,
+              "finalize_overhead": 0.16
+            }
+          },
+          "process_metrics": {
+            "cpu_user_s": 119.0312,
+            "cpu_system_s": 13.4375,
+            "cpu_total_s": 132.4688,
+            "effective_cpu_utilization": 1.45,
+            "peak_rss_mb": 1094.62,
+            "peak_active_threads": 4,
+            "peak_thread_count": 18,
+            "io_read_mb": 678.74,
+            "io_write_mb": 108.35,
+            "io_read_count": 11160,
+            "io_write_count": 2689
+          },
+          "changed_datasets_vs_oracle": {},
+          "result_hdf_sha256": "8ac3677c3406bca1e62881ee64699fcf7c5ff0e13338550cdad62cc54bff0662",
+          "raw_native_lines": [
+            "HDF.PInvoke identity verified: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\\bin64\\hdf5.dll (module base address; shared object/reference state)",
+            "LAYER=2D Face Profiles Time (1/4): 11.38 sec (Cummins2D)",
+            "LAYER=2D Manning's n layer time (2/4): 0.42 sec (Cummins2D)",
+            "LAYER=2D Face Tables time (3/4): 6.44 sec (Cummins2D)",
+            "LAYER=2D Cell Tables time (4/4): 69.05 sec (Cummins2D)",
+            "2D Flow Area 'Cummins2D' tables complete 87.43 sec"
+          ]
+        },
+        {
+          "fixture": "cummins-ebfe-701",
+          "storage": "local_nvme",
+          "worker_limit": 1,
+          "wall_seconds": 93.2186,
+          "startup_teardown_seconds": 3.9386,
+          "phases": {
+            "stage1_face_profiles_s": 11.26,
+            "stage2_mannings_classifications_s": 0.44,
+            "stage3_face_tables_s": 6.59,
+            "stage4_cell_tables_s": 70.86,
+            "area_name": "Cummins2D",
+            "total_2d_s": 89.28,
+            "finalize_and_overhead_inside_2d_s": 0.13,
+            "stage_pct": {
+              "stage1_face_profiles": 12.61,
+              "stage2_mannings_classifications": 0.49,
+              "stage3_face_tables": 7.38,
+              "stage4_cell_tables": 79.37,
+              "finalize_overhead": 0.15
+            }
+          },
+          "process_metrics": {
+            "cpu_user_s": 117.3438,
+            "cpu_system_s": 13.5312,
+            "cpu_total_s": 130.875,
+            "effective_cpu_utilization": 1.404,
+            "peak_rss_mb": 1049.66,
+            "peak_active_threads": 4,
+            "peak_thread_count": 18,
+            "io_read_mb": 678.38,
+            "io_write_mb": 108.35,
+            "io_read_count": 11160,
+            "io_write_count": 2689
+          },
+          "changed_datasets_vs_oracle": {},
+          "result_hdf_sha256": "8d16ff23a23e84bff67b0951b998f7bd84707c23f6c5d30300bd47e99010b3f4",
+          "raw_native_lines": [
+            "HDF.PInvoke identity verified: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\\bin64\\hdf5.dll (module base address; shared object/reference state)",
+            "LAYER=2D Face Profiles Time (1/4): 11.26 sec (Cummins2D)",
+            "LAYER=2D Manning's n layer time (2/4): 0.44 sec (Cummins2D)",
+            "LAYER=2D Face Tables time (3/4): 6.59 sec (Cummins2D)",
+            "LAYER=2D Cell Tables time (4/4): 70.86 sec (Cummins2D)",
+            "2D Flow Area 'Cummins2D' tables complete 89.28 sec"
+          ]
+        },
+        {
+          "fixture": "cummins-ebfe-701",
+          "storage": "local_nvme",
+          "worker_limit": 1,
+          "wall_seconds": 89.6605,
+          "startup_teardown_seconds": 3.7505,
+          "phases": {
+            "stage1_face_profiles_s": 11.03,
+            "stage2_mannings_classifications_s": 0.42,
+            "stage3_face_tables_s": 6.29,
+            "stage4_cell_tables_s": 68.03,
+            "area_name": "Cummins2D",
+            "total_2d_s": 85.91,
+            "finalize_and_overhead_inside_2d_s": 0.14,
+            "stage_pct": {
+              "stage1_face_profiles": 12.84,
+              "stage2_mannings_classifications": 0.49,
+              "stage3_face_tables": 7.32,
+              "stage4_cell_tables": 79.19,
+              "finalize_overhead": 0.16
+            }
+          },
+          "process_metrics": {
+            "cpu_user_s": 117.6562,
+            "cpu_system_s": 12.2656,
+            "cpu_total_s": 129.9219,
+            "effective_cpu_utilization": 1.449,
+            "peak_rss_mb": 1036.31,
+            "peak_active_threads": 4,
+            "peak_thread_count": 18,
+            "io_read_mb": 680.45,
+            "io_write_mb": 108.35,
+            "io_read_count": 11181,
+            "io_write_count": 2689
+          },
+          "changed_datasets_vs_oracle": {},
+          "result_hdf_sha256": "1d8acef7f8eac06444698c4beb98d3ba22f4d3b7805ecdc04322a59680bb1748",
+          "raw_native_lines": [
+            "HDF.PInvoke identity verified: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\\bin64\\hdf5.dll (module base address; shared object/reference state)",
+            "LAYER=2D Face Profiles Time (1/4): 11.03 sec (Cummins2D)",
+            "LAYER=2D Manning's n layer time (2/4): 0.42 sec (Cummins2D)",
+            "LAYER=2D Face Tables time (3/4): 6.29 sec (Cummins2D)",
+            "LAYER=2D Cell Tables time (4/4): 68.03 sec (Cummins2D)",
+            "2D Flow Area 'Cummins2D' tables complete 85.91 sec"
+          ]
+        }
+      ]
+    }
+  },
+  "smb_comparison": {
+    "fixture": "bald-eagle-701",
+    "storage": "smb_h_drive",
+    "worker_limit": 1,
+    "wall_seconds": 14.7858,
+    "startup_teardown_seconds": 2.3858,
+    "phases": {
+      "stage1_face_profiles_s": 5.62,
+      "stage2_mannings_classifications_s": 0.95,
+      "stage3_face_tables_s": 0.93,
+      "stage4_cell_tables_s": 4.79,
+      "area_name": "BaldEagleCr",
+      "total_2d_s": 12.4,
+      "finalize_and_overhead_inside_2d_s": 0.11,
+      "stage_pct": {
+        "stage1_face_profiles": 45.32,
+        "stage2_mannings_classifications": 7.66,
+        "stage3_face_tables": 7.5,
+        "stage4_cell_tables": 38.63,
+        "finalize_overhead": 0.89
+      }
+    },
+    "process_metrics": {
+      "cpu_user_s": 20.3281,
+      "cpu_system_s": 1.6094,
+      "cpu_total_s": 21.9375,
+      "effective_cpu_utilization": 1.484,
+      "peak_rss_mb": 344.84,
+      "peak_active_threads": 3,
+      "peak_thread_count": 24,
+      "io_read_mb": 43.98,
+      "io_write_mb": 13.41,
+      "io_read_count": 4884,
+      "io_write_count": 628
+    },
+    "changed_datasets_vs_oracle": {},
+    "result_hdf_sha256": "15eea34d759c68651521e91a7f185eeb3707caca4c437f3e57c0b74e9e753d72",
+    "raw_native_lines": [
+      "HDF.PInvoke identity verified: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\\bin64\\hdf5.dll (module base address; shared object/reference state)",
+      "LAYER=2D Face Profiles Time (1/4): 5.62 sec (BaldEagleCr)",
+      "LAYER=2D Manning's n layer time (2/4): 0.95 sec (BaldEagleCr)",
+      "LAYER=2D Face Tables time (3/4): 0.93 sec (BaldEagleCr)",
+      "LAYER=2D Cell Tables time (4/4): 4.79 sec (BaldEagleCr)",
+      "2D Flow Area 'BaldEagleCr' tables complete 12.40 sec"
+    ]
+  },
+  "worker4_comparison": {
+    "bald-eagle-701": {
+      "fixture": "bald-eagle-701",
+      "storage": "local_nvme",
+      "worker_limit": 4,
+      "wall_seconds": 11.124,
+      "startup_teardown_seconds": 1.834,
+      "phases": {
+        "stage1_face_profiles_s": 2.85,
+        "stage2_mannings_classifications_s": 0.96,
+        "stage3_face_tables_s": 0.9,
+        "stage4_cell_tables_s": 4.48,
+        "area_name": "BaldEagleCr",
+        "total_2d_s": 9.29,
+        "finalize_and_overhead_inside_2d_s": 0.1,
+        "stage_pct": {
+          "stage1_face_profiles": 30.68,
+          "stage2_mannings_classifications": 10.33,
+          "stage3_face_tables": 9.69,
+          "stage4_cell_tables": 48.22,
+          "finalize_overhead": 1.08
+        }
+      },
+      "process_metrics": {
+        "cpu_user_s": 22.8594,
+        "cpu_system_s": 2.9531,
+        "cpu_total_s": 25.8125,
+        "effective_cpu_utilization": 2.32,
+        "peak_rss_mb": 348.71,
+        "peak_active_threads": 6,
+        "peak_thread_count": 24,
+        "io_read_mb": 43.96,
+        "io_write_mb": 13.4,
+        "io_read_count": 4865,
+        "io_write_count": 620
+      },
+      "changed_datasets_vs_oracle": {},
+      "result_hdf_sha256": "0b99b4246150699a82492c3c97690e6ad4443b4df4de6d9afe16e47d3b4f8702",
+      "raw_native_lines": [
+        "HDF.PInvoke identity verified: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\\bin64\\hdf5.dll (module base address; shared object/reference state)",
+        "LAYER=2D Face Profiles Time (1/4): 2.85 sec (BaldEagleCr)",
+        "LAYER=2D Manning's n layer time (2/4): 0.96 sec (BaldEagleCr)",
+        "LAYER=2D Face Tables time (3/4): 0.90 sec (BaldEagleCr)",
+        "LAYER=2D Cell Tables time (4/4): 4.48 sec (BaldEagleCr)",
+        "2D Flow Area 'BaldEagleCr' tables complete 9.29 sec"
+      ]
+    },
+    "cummins-ebfe-701": {
+      "fixture": "cummins-ebfe-701",
+      "storage": "local_nvme",
+      "worker_limit": 4,
+      "wall_seconds": 82.8982,
+      "startup_teardown_seconds": 3.7982,
+      "phases": {
+        "stage1_face_profiles_s": 7.69,
+        "stage2_mannings_classifications_s": 0.41,
+        "stage3_face_tables_s": 6.21,
+        "stage4_cell_tables_s": 64.65,
+        "area_name": "Cummins2D",
+        "total_2d_s": 79.1,
+        "finalize_and_overhead_inside_2d_s": 0.14,
+        "stage_pct": {
+          "stage1_face_profiles": 9.72,
+          "stage2_mannings_classifications": 0.52,
+          "stage3_face_tables": 7.85,
+          "stage4_cell_tables": 81.73,
+          "finalize_overhead": 0.18
+        }
+      },
+      "process_metrics": {
+        "cpu_user_s": 137.0625,
+        "cpu_system_s": 28.0469,
+        "cpu_total_s": 165.1094,
+        "effective_cpu_utilization": 1.992,
+        "peak_rss_mb": 1091.01,
+        "peak_active_threads": 6,
+        "peak_thread_count": 21,
+        "io_read_mb": 680.37,
+        "io_write_mb": 108.35,
+        "io_read_count": 11181,
+        "io_write_count": 2686
+      },
+      "changed_datasets_vs_oracle": {},
+      "result_hdf_sha256": "65d93839364c558353be38ad9e58dd05338b830d9b703e4b2caadd0b01c7e1b4",
+      "raw_native_lines": [
+        "HDF.PInvoke identity verified: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\\bin64\\hdf5.dll (module base address; shared object/reference state)",
+        "LAYER=2D Face Profiles Time (1/4): 7.69 sec (Cummins2D)",
+        "LAYER=2D Manning's n layer time (2/4): 0.41 sec (Cummins2D)",
+        "LAYER=2D Face Tables time (3/4): 6.21 sec (Cummins2D)",
+        "LAYER=2D Cell Tables time (4/4): 64.65 sec (Cummins2D)",
+        "2D Flow Area 'Cummins2D' tables complete 79.10 sec"
+      ]
+    }
+  }
+}

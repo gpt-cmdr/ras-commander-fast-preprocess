@@ -1,0 +1,133 @@
+{
+ "reference": "a local work folder",
+ "run": "a local work folder",
+ "areas": {
+  "Scott_AFB_2D": {
+   "per_dataset": {
+    "Faces Profile": {
+     "differ": 10,
+     "first": [
+      39739,
+      39740,
+      39741,
+      46023,
+      46024,
+      47082,
+      47083,
+      59289,
+      59290,
+      59292
+     ]
+    },
+    "Faces Area Elevation": {
+     "differ": 10,
+     "first": [
+      39739,
+      39740,
+      39741,
+      46023,
+      46024,
+      47082,
+      47083,
+      59289,
+      59290,
+      59292
+     ]
+    },
+    "Cells Volume Elevation": {
+     "differ": 8,
+     "first": [
+      23260,
+      23261,
+      23268,
+      23269,
+      23275,
+      23276,
+      23281,
+      23282
+     ]
+    },
+    "FacePoints Elevation": {
+     "differ": 3,
+     "first": [
+      34044,
+      34045,
+      34056
+     ]
+    },
+    "Faces Minimum Elevation": {
+     "differ": 5,
+     "first": [
+      39740,
+      46024,
+      47082,
+      59289,
+      59290
+     ]
+    },
+    "Faces Low Elevation Centroid": {
+     "differ": 10,
+     "first": [
+      39739,
+      39740,
+      39741,
+      46023,
+      46024,
+      47082,
+      47083,
+      59289,
+      59290,
+      59292
+     ]
+    },
+    "Cells Minimum Elevation": {
+     "differ": 2,
+     "first": [
+      23260,
+      23268
+     ]
+    },
+    "Cells Surface Area": {
+     "differ": 0,
+     "first": []
+    },
+    "Cells Center Manning's n": {
+     "differ": 0,
+     "first": []
+    }
+   },
+   "faces_differing": [
+    39739,
+    39740,
+    39741,
+    46023,
+    46024,
+    47082,
+    47083,
+    59289,
+    59290,
+    59292
+   ],
+   "faces_differing_count": 10,
+   "cells_differing": [
+    23260,
+    23261,
+    23268,
+    23269,
+    23275,
+    23276,
+    23281,
+    23282
+   ],
+   "cells_differing_count": 8,
+   "watched_faces_equal": {
+    "26934": true,
+    "22181": true,
+    "41710": true
+   },
+   "watched_cells_equal": {
+    "7808": true
+   }
+  }
+ }
+}

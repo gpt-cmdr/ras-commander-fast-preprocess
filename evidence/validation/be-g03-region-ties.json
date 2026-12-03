@@ -1,0 +1,33 @@
+{
+  "case": "be-g03",
+  "divergence": "Stage 2 face single-n at calibration-region boundary ties; Stage 3 Faces Area Elevation Values column 4 only",
+  "faces": [
+    {
+      "face": 13975,
+      "rust_n": 0.04,
+      "native_n": 0.12,
+      "midpoint": [
+        2057176.6645871014,
+        350536.189093717
+      ],
+      "boundary": "exactly on horizontal region edge 746 (exact cross 0)"
+    },
+    {
+      "face": 46143,
+      "rust_n": 0.12,
+      "native_n": 0.04,
+      "midpoint": [
+        2071459.418192521,
+        358744.17815352953
+      ],
+      "boundary": "1.04e-10 ft inside oblique edge 715 (exact cross -1.2e-7, ring clockwise)"
+    }
+  ],
+  "region": "Geometry/Land Cover (Mannings n) region 0 \"Main Channel n\", 801 points, clockwise; both faces are in External Faces",
+  "tests": {
+    "thinned region polygon (OverridePolygonFiltered rule)": "rejected: would change 30 other External Faces that already match native",
+    "exact orientation, boundary exclusive": "rejected: fixes 13975 and 46143 but breaks 41333 and 41337, which lie exactly on the same horizontal edge 746 and are inside natively",
+    "conclusion": "native resolves on-edge points with its polygon TIN (point location in triangles), whose float result depends on the triangle used; not reproduced. Change reverted."
+  },
+  "impact": "2 of 54,636 faces; all other faces, cells and tables bitwise; identical against the plan-compute producer"
+}

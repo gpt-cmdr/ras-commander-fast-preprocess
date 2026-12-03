@@ -1,0 +1,992 @@
+{
+ "schema": "ras-preprocess-io-profile-h/v1",
+ "date": "2026-11-24",
+ "host": "a CLB host, 8 logical CPUs, 48 GB",
+ "drive_probe": [
+  {
+   "file": "a local work folder",
+   "size_bytes": 1073741824,
+   "drive": "C:",
+   "seq_unbuffered": {
+    "bytes": 1073741824,
+    "seconds": 0.3692,
+    "mib_s": 2773.2,
+    "request_mib": 8
+   },
+   "rand_unbuffered": {
+    "requests": 300,
+    "request_kib": 64,
+    "seconds": 0.0716,
+    "iops": 4190.6,
+    "mib_s": 261.9,
+    "lat_ms_median": 0.231,
+    "lat_ms_p95": 0.284
+   },
+   "rand_cached": {
+    "requests": 300,
+    "request_kib": 64,
+    "seconds": 0.0767,
+    "iops": 3910.7,
+    "mib_s": 244.4,
+    "lat_ms_median": 0.248,
+    "lat_ms_p95": 0.305
+   },
+   "cpu_count": 8
+  },
+  {
+   "file": "a local work folder",
+   "size_bytes": 11759583827,
+   "drive": "D:",
+   "seq_unbuffered": {
+    "bytes": 1073741824,
+    "seconds": 2.1586,
+    "mib_s": 474.4,
+    "request_mib": 8
+   },
+   "rand_unbuffered": {
+    "requests": 300,
+    "request_kib": 64,
+    "seconds": 0.0897,
+    "iops": 3343.1,
+    "mib_s": 208.9,
+    "lat_ms_median": 0.294,
+    "lat_ms_p95": 0.342
+   },
+   "rand_cached": {
+    "requests": 300,
+    "request_kib": 64,
+    "seconds": 0.095,
+    "iops": 3159.4,
+    "mib_s": 197.5,
+    "lat_ms_median": 0.312,
+    "lat_ms_p95": 0.353
+   },
+   "cpu_count": 8
+  },
+  {
+   "file": "a local work folder",
+   "size_bytes": 2857598009,
+   "drive": "I:",
+   "seq_unbuffered": {
+    "bytes": 1073741824,
+    "seconds": 0.4037,
+    "mib_s": 2536.8,
+    "request_mib": 8
+   },
+   "rand_unbuffered": {
+    "requests": 300,
+    "request_kib": 64,
+    "seconds": 0.0769,
+    "iops": 3900.2,
+    "mib_s": 243.8,
+    "lat_ms_median": 0.249,
+    "lat_ms_p95": 0.419
+   },
+   "rand_cached": {
+    "requests": 300,
+    "request_kib": 64,
+    "seconds": 0.0673,
+    "iops": 4458.2,
+    "mib_s": 278.6,
+    "lat_ms_median": 0.224,
+    "lat_ms_p95": 0.267
+   },
+   "cpu_count": 8
+  },
+  {
+   "file": "T:\\FEMA eBFE\\Organized\\Tickfaw_08070203\\RAS Model\\Tickfaw\\Terrain\\Terrain_Repaired.WS1_Repaired3.tif",
+   "size_bytes": 2857598009,
+   "drive": "T:",
+   "seq_unbuffered": {
+    "bytes": 1073741824,
+    "seconds": 1.8039,
+    "mib_s": 567.6,
+    "request_mib": 8
+   },
+   "rand_unbuffered": {
+    "requests": 300,
+    "request_kib": 64,
+    "seconds": 2.0819,
+    "iops": 144.1,
+    "mib_s": 9.0,
+    "lat_ms_median": 5.177,
+    "lat_ms_p95": 24.127
+   },
+   "rand_cached": {
+    "requests": 300,
+    "request_kib": 64,
+    "seconds": 0.0945,
+    "iops": 3174.5,
+    "mib_s": 198.4,
+    "lat_ms_median": 0.313,
+    "lat_ms_p95": 0.395
+   },
+   "cpu_count": 8
+  },
+  {
+   "file": "a local work folder",
+   "size_bytes": 11759583827,
+   "drive": "H:",
+   "seq_unbuffered": {
+    "bytes": 1073741824,
+    "seconds": 1.503,
+    "mib_s": 681.3,
+    "request_mib": 8
+   },
+   "rand_unbuffered": {
+    "requests": 300,
+    "request_kib": 64,
+    "seconds": 5.4897,
+    "iops": 54.6,
+    "mib_s": 3.4,
+    "lat_ms_median": 18.868,
+    "lat_ms_p95": 31.085
+   },
+   "rand_cached": {
+    "requests": 300,
+    "request_kib": 64,
+    "seconds": 0.1127,
+    "iops": 2660.8,
+    "mib_s": 166.3,
+    "lat_ms_median": 0.374,
+    "lat_ms_p95": 0.518
+   },
+   "cpu_count": 8
+  }
+ ],
+ "drive_probe_note": "scripts/io_probe.py, FILE_FLAG_NO_BUFFERING; D: repeat on the Cummins 1 m geometry HDF gave 493.5 and 463.6 MiB/s sequential; I: plan HDF 2376.9 MiB/s",
+ "baseline_open_cold_warm": [
+  {
+   "label": "baseline-open-tickfaw",
+   "cache": "cold",
+   "wall_s": 46.574,
+   "io": {
+    "read_count": 182202,
+    "read_bytes": 559894093,
+    "write_count": 0,
+    "write_bytes": 0
+   },
+   "peak_working_set_mib": 8544.9,
+   "time": "2026-11-24T20:38:17",
+   "contended": true,
+   "other_load_cpus": 0.7,
+   "terrain_open_s": 42.2612049,
+   "total_s": 46.2414431,
+   "open_profile": null
+  },
+  {
+   "label": "baseline-open-tickfaw",
+   "cache": "warm",
+   "wall_s": 44.638,
+   "io": {
+    "read_count": 182202,
+    "read_bytes": 559894093,
+    "write_count": 6,
+    "write_bytes": 1840654
+   },
+   "peak_working_set_mib": 8545.4,
+   "time": "2026-11-24T20:39:02",
+   "contended": false,
+   "other_load_cpus": 0.349,
+   "terrain_open_s": 41.0339238,
+   "total_s": 44.5632088,
+   "open_profile": null
+  },
+  {
+   "label": "baseline-open-cummins1m",
+   "cache": "cold",
+   "wall_s": 144.213,
+   "io": {
+    "read_count": 294505,
+    "read_bytes": 2097556508,
+    "write_count": 6,
+    "write_bytes": 4810264
+   },
+   "peak_working_set_mib": 24812.3,
+   "time": "2026-11-24T20:41:27",
+   "contended": false,
+   "other_load_cpus": 0.47,
+   "terrain_open_s": 128.6831354,
+   "total_s": 144.036398,
+   "open_profile": null
+  },
+  {
+   "label": "baseline-open-cummins1m",
+   "cache": "warm",
+   "wall_s": 135.027,
+   "io": {
+    "read_count": 294506,
+    "read_bytes": 2097647124,
+    "write_count": 6,
+    "write_bytes": 4810266
+   },
+   "peak_working_set_mib": 24812.5,
+   "time": "2026-11-24T20:43:42",
+   "contended": true,
+   "other_load_cpus": 0.687,
+   "terrain_open_s": 121.9679132,
+   "total_s": 134.8536704,
+   "open_profile": null
+  }
+ ],
+ "instrumented_open_eager_vs_lazy": [
+  {
+   "label": "open-eager-tickfaw",
+   "cache": "warm",
+   "wall_s": 46.323,
+   "io": {
+    "read_count": 182206,
+    "read_bytes": 562548301,
+    "write_count": 6,
+    "write_bytes": 1853274
+   },
+   "peak_working_set_mib": 8681.1,
+   "time": "2026-11-24T20:48:28",
+   "contended": true,
+   "other_load_cpus": 1.254,
+   "terrain_open_s": 42.3124735,
+   "total_s": 45.9484232,
+   "open_profile": [
+    {
+     "name": "hdf_open",
+     "seconds": 0.0002962,
+     "read_ops": 36,
+     "read_bytes": 3312
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/tiff_open",
+     "seconds": 0.0169162,
+     "read_ops": 361,
+     "read_bytes": 4197056
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/0/min_max",
+     "seconds": 0.0029954,
+     "read_ops": 25,
+     "read_bytes": 169672,
+     "decoded_bytes": 735840
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/0/mask",
+     "seconds": 30.2596633,
+     "read_ops": 63512,
+     "read_bytes": 22036760,
+     "decoded_bytes": 4018667520
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/0/perimeter",
+     "seconds": 0.6605864,
+     "read_ops": 63516,
+     "read_bytes": 20256711,
+     "decoded_bytes": 125828640
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/1/min_max",
+     "seconds": 0.0010115,
+     "read_ops": 17,
+     "read_bytes": 49215,
+     "decoded_bytes": 184464
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/1/mask",
+     "seconds": 7.2844197,
+     "read_ops": 15924,
+     "read_bytes": 5690670,
+     "decoded_bytes": 1007419392
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/1/perimeter",
+     "seconds": 0.1621306,
+     "read_ops": 15928,
+     "read_bytes": 7421206,
+     "decoded_bytes": 31543344
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/2/min_max",
+     "seconds": 0.0003907,
+     "read_ops": 17,
+     "read_bytes": 16230,
+     "decoded_bytes": 46368
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/2/mask",
+     "seconds": 1.8149317,
+     "read_ops": 4006,
+     "read_bytes": 1518337,
+     "decoded_bytes": 253231104
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/2/perimeter",
+     "seconds": 0.0439578,
+     "read_ops": 4008,
+     "read_bytes": 2412558,
+     "decoded_bytes": 7928928
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/3/min_max",
+     "seconds": 0.0002409,
+     "read_ops": 17,
+     "read_bytes": 6044,
+     "decoded_bytes": 11592
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/3/mask",
+     "seconds": 0.4505145,
+     "read_ops": 1002,
+     "read_bytes": 426030,
+     "decoded_bytes": 63307776
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/3/perimeter",
+     "seconds": 0.0110887,
+     "read_ops": 1002,
+     "read_bytes": 743488,
+     "decoded_bytes": 1982232
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/4/min_max",
+     "seconds": 0.0001736,
+     "read_ops": 17,
+     "read_bytes": 2907,
+     "decoded_bytes": 3036
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/4/mask",
+     "seconds": 0.1226538,
+     "read_ops": 265,
+     "read_bytes": 135078,
+     "decoded_bytes": 16580608
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/4/perimeter",
+     "seconds": 0.0028586,
+     "read_ops": 265,
+     "read_bytes": 214176,
+     "decoded_bytes": 519156
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/5/min_max",
+     "seconds": 0.0001069,
+     "read_ops": 17,
+     "read_bytes": 1920,
+     "decoded_bytes": 864
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/5/mask",
+     "seconds": 0.0348372,
+     "read_ops": 78,
+     "read_bytes": 49156,
+     "decoded_bytes": 4718592
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/5/perimeter",
+     "seconds": 0.0008208,
+     "read_ops": 78,
+     "read_bytes": 57481,
+     "decoded_bytes": 147744
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/6/min_max",
+     "seconds": 8.56e-05,
+     "read_ops": 17,
+     "read_bytes": 1546,
+     "decoded_bytes": 216
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/6/mask",
+     "seconds": 0.0087795,
+     "read_ops": 20,
+     "read_bytes": 18623,
+     "decoded_bytes": 1179648
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/6/perimeter",
+     "seconds": 0.0002335,
+     "read_ops": 20,
+     "read_bytes": 14798,
+     "decoded_bytes": 36936
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/7/min_max",
+     "seconds": 7.5e-05,
+     "read_ops": 17,
+     "read_bytes": 1413,
+     "decoded_bytes": 72
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/7/mask",
+     "seconds": 0.0025581,
+     "read_ops": 8,
+     "read_bytes": 7205,
+     "decoded_bytes": 393216
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/7/perimeter",
+     "seconds": 6.98e-05,
+     "read_ops": 8,
+     "read_bytes": 3289,
+     "decoded_bytes": 12312
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/8/min_max",
+     "seconds": 5.16e-05,
+     "read_ops": 17,
+     "read_bytes": 1367,
+     "decoded_bytes": 24
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/8/mask",
+     "seconds": 0.0008664,
+     "read_ops": 4,
+     "read_bytes": 2707,
+     "decoded_bytes": 131072
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/8/perimeter",
+     "seconds": 2.71e-05,
+     "read_ops": 4,
+     "read_bytes": 688,
+     "decoded_bytes": 4104
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/9/min_max",
+     "seconds": 5.28e-05,
+     "read_ops": 17,
+     "read_bytes": 1356,
+     "decoded_bytes": 12
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/9/mask",
+     "seconds": 0.0004314,
+     "read_ops": 3,
+     "read_bytes": 1384,
+     "decoded_bytes": 65536
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/9/perimeter",
+     "seconds": 1.41e-05,
+     "read_ops": 3,
+     "read_bytes": 153,
+     "decoded_bytes": 2052
+    }
+   ]
+  },
+  {
+   "label": "open-lazy-tickfaw",
+   "cache": "warm",
+   "wall_s": 4.131,
+   "io": {
+    "read_count": 30112,
+    "read_bytes": 522216653,
+    "write_count": 6,
+    "write_bytes": 1846198
+   },
+   "peak_working_set_mib": 769.4,
+   "time": "2026-11-24T20:48:32",
+   "contended": true,
+   "other_load_cpus": 2.897,
+   "terrain_open_s": 0.0203802,
+   "total_s": 4.0569342,
+   "open_profile": [
+    {
+     "name": "hdf_open",
+     "seconds": 0.0002106,
+     "read_ops": 36,
+     "read_bytes": 3312
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/tiff_open",
+     "seconds": 0.0155694,
+     "read_ops": 361,
+     "read_bytes": 4197056
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/0/min_max",
+     "seconds": 0.0027532,
+     "read_ops": 25,
+     "read_bytes": 169672,
+     "decoded_bytes": 735840
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/1/min_max",
+     "seconds": 0.0006673,
+     "read_ops": 17,
+     "read_bytes": 49215,
+     "decoded_bytes": 184464
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/2/min_max",
+     "seconds": 0.000207,
+     "read_ops": 17,
+     "read_bytes": 16230,
+     "decoded_bytes": 46368
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/3/min_max",
+     "seconds": 0.0001001,
+     "read_ops": 17,
+     "read_bytes": 6044,
+     "decoded_bytes": 11592
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/4/min_max",
+     "seconds": 6.64e-05,
+     "read_ops": 17,
+     "read_bytes": 2907,
+     "decoded_bytes": 3036
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/5/min_max",
+     "seconds": 5.98e-05,
+     "read_ops": 17,
+     "read_bytes": 1920,
+     "decoded_bytes": 864
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/6/min_max",
+     "seconds": 5.58e-05,
+     "read_ops": 17,
+     "read_bytes": 1546,
+     "decoded_bytes": 216
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/7/min_max",
+     "seconds": 7.81e-05,
+     "read_ops": 17,
+     "read_bytes": 1413,
+     "decoded_bytes": 72
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/8/min_max",
+     "seconds": 4.45e-05,
+     "read_ops": 17,
+     "read_bytes": 1367,
+     "decoded_bytes": 24
+    },
+    {
+     "name": "Terrain_Repaired.WS1_Repaired3/9/min_max",
+     "seconds": 4.82e-05,
+     "read_ops": 17,
+     "read_bytes": 1356,
+     "decoded_bytes": 12
+    }
+   ]
+  },
+  {
+   "label": "open-eager-cummins1m",
+   "cache": "warm",
+   "wall_s": 137.536,
+   "io": {
+    "read_count": 294524,
+    "read_bytes": 2102995996,
+    "write_count": 6,
+    "write_bytes": 4822988
+   },
+   "peak_working_set_mib": 24820.2,
+   "time": "2026-11-24T20:51:01",
+   "contended": true,
+   "other_load_cpus": 1.299,
+   "terrain_open_s": 124.2206234,
+   "total_s": 137.3526585,
+   "open_profile": [
+    {
+     "name": "hdf_open",
+     "seconds": 0.0003089,
+     "read_ops": 36,
+     "read_bytes": 3472
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/tiff_open",
+     "seconds": 0.0340178,
+     "read_ops": 877,
+     "read_bytes": 10838368
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/0/min_max",
+     "seconds": 0.0082401,
+     "read_ops": 27,
+     "read_bytes": 515702,
+     "decoded_bytes": 2098656
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/0/mask",
+     "seconds": 88.5803594,
+     "read_ops": 2891,
+     "read_bytes": 51370893,
+     "decoded_bytes": 11461459968
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/0/perimeter",
+     "seconds": 2.2245198,
+     "read_ops": 185312,
+     "read_bytes": 74819130,
+     "decoded_bytes": 358870176
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/1/min_max",
+     "seconds": 0.0028209,
+     "read_ops": 17,
+     "read_bytes": 156625,
+     "decoded_bytes": 526176
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/1/mask",
+     "seconds": 21.9186003,
+     "read_ops": 722,
+     "read_bytes": 13196858,
+     "decoded_bytes": 2873622528
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/1/perimeter",
+     "seconds": 0.5063217,
+     "read_ops": 46390,
+     "read_bytes": 26990809,
+     "decoded_bytes": 89976096
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/2/min_max",
+     "seconds": 0.0007568,
+     "read_ops": 17,
+     "read_bytes": 46312,
+     "decoded_bytes": 131544
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/2/mask",
+     "seconds": 5.3501988,
+     "read_ops": 186,
+     "read_bytes": 3467814,
+     "decoded_bytes": 718405632
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/2/perimeter",
+     "seconds": 0.1311061,
+     "read_ops": 11548,
+     "read_bytes": 8495952,
+     "decoded_bytes": 22494024
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/3/min_max",
+     "seconds": 0.0003601,
+     "read_ops": 17,
+     "read_bytes": 14125,
+     "decoded_bytes": 33264
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/3/mask",
+     "seconds": 1.3407487,
+     "read_ops": 46,
+     "read_bytes": 968657,
+     "decoded_bytes": 181665792
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/3/perimeter",
+     "seconds": 0.0341698,
+     "read_ops": 2898,
+     "read_bytes": 2457736,
+     "decoded_bytes": 5688144
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/4/min_max",
+     "seconds": 0.0002602,
+     "read_ops": 17,
+     "read_bytes": 5101,
+     "decoded_bytes": 8448
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/4/mask",
+     "seconds": 0.3426672,
+     "read_ops": 13,
+     "read_bytes": 282879,
+     "decoded_bytes": 46137344
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/4/perimeter",
+     "seconds": 0.0077113,
+     "read_ops": 738,
+     "read_bytes": 640720,
+     "decoded_bytes": 1444608
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/5/min_max",
+     "seconds": 0.0001203,
+     "read_ops": 17,
+     "read_bytes": 2526,
+     "decoded_bytes": 2112
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/5/mask",
+     "seconds": 0.0843891,
+     "read_ops": 5,
+     "read_bytes": 96823,
+     "decoded_bytes": 11534336
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/5/perimeter",
+     "seconds": 0.0021214,
+     "read_ops": 188,
+     "read_bytes": 163438,
+     "decoded_bytes": 361152
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/6/min_max",
+     "seconds": 0.0001481,
+     "read_ops": 17,
+     "read_bytes": 1795,
+     "decoded_bytes": 576
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/6/mask",
+     "seconds": 0.0228726,
+     "read_ops": 3,
+     "read_bytes": 35172,
+     "decoded_bytes": 3145728
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/6/perimeter",
+     "seconds": 0.0005837,
+     "read_ops": 50,
+     "read_bytes": 41589,
+     "decoded_bytes": 98496
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/7/min_max",
+     "seconds": 9.05e-05,
+     "read_ops": 17,
+     "read_bytes": 1489,
+     "decoded_bytes": 144
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/7/mask",
+     "seconds": 0.0059948,
+     "read_ops": 3,
+     "read_bytes": 13353,
+     "decoded_bytes": 786432
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/7/perimeter",
+     "seconds": 0.0002402,
+     "read_ops": 14,
+     "read_bytes": 9999,
+     "decoded_bytes": 24624
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/8/min_max",
+     "seconds": 9.2e-05,
+     "read_ops": 17,
+     "read_bytes": 1395,
+     "decoded_bytes": 48
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/8/mask",
+     "seconds": 0.0020642,
+     "read_ops": 3,
+     "read_bytes": 5480,
+     "decoded_bytes": 262144
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/8/perimeter",
+     "seconds": 7.15e-05,
+     "read_ops": 6,
+     "read_bytes": 2598,
+     "decoded_bytes": 8208
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/9/min_max",
+     "seconds": 6e-05,
+     "read_ops": 17,
+     "read_bytes": 1356,
+     "decoded_bytes": 12
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/9/mask",
+     "seconds": 0.000564,
+     "read_ops": 3,
+     "read_bytes": 1963,
+     "decoded_bytes": 65536
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/9/perimeter",
+     "seconds": 2.36e-05,
+     "read_ops": 3,
+     "read_bytes": 153,
+     "decoded_bytes": 2052
+    }
+   ]
+  },
+  {
+   "label": "open-lazy-cummins1m",
+   "cache": "warm",
+   "wall_s": 12.988,
+   "io": {
+    "read_count": 46083,
+    "read_bytes": 1921980335,
+    "write_count": 6,
+    "write_bytes": 4815864
+   },
+   "peak_working_set_mib": 2612.1,
+   "time": "2026-11-24T20:51:14",
+   "contended": false,
+   "other_load_cpus": 0.248,
+   "terrain_open_s": 0.047312,
+   "total_s": 12.8155868,
+   "open_profile": [
+    {
+     "name": "hdf_open",
+     "seconds": 0.0001956,
+     "read_ops": 36,
+     "read_bytes": 3472
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/tiff_open",
+     "seconds": 0.0346764,
+     "read_ops": 877,
+     "read_bytes": 10838368
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/0/min_max",
+     "seconds": 0.0092882,
+     "read_ops": 27,
+     "read_bytes": 515702,
+     "decoded_bytes": 2098656
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/1/min_max",
+     "seconds": 0.0017213,
+     "read_ops": 17,
+     "read_bytes": 156625,
+     "decoded_bytes": 526176
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/2/min_max",
+     "seconds": 0.0004836,
+     "read_ops": 17,
+     "read_bytes": 46312,
+     "decoded_bytes": 131544
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/3/min_max",
+     "seconds": 0.0001537,
+     "read_ops": 17,
+     "read_bytes": 14125,
+     "decoded_bytes": 33264
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/4/min_max",
+     "seconds": 8.58e-05,
+     "read_ops": 17,
+     "read_bytes": 5101,
+     "decoded_bytes": 8448
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/5/min_max",
+     "seconds": 5.8e-05,
+     "read_ops": 17,
+     "read_bytes": 2526,
+     "decoded_bytes": 2112
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/6/min_max",
+     "seconds": 4.54e-05,
+     "read_ops": 17,
+     "read_bytes": 1795,
+     "decoded_bytes": 576
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/7/min_max",
+     "seconds": 4.31e-05,
+     "read_ops": 17,
+     "read_bytes": 1489,
+     "decoded_bytes": 144
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/8/min_max",
+     "seconds": 4.12e-05,
+     "read_ops": 17,
+     "read_bytes": 1395,
+     "decoded_bytes": 48
+    },
+    {
+     "name": "Terrain.terrain_1m_usft_repaired/9/min_max",
+     "seconds": 6.37e-05,
+     "read_ops": 17,
+     "read_bytes": 1356,
+     "decoded_bytes": 12
+    }
+   ]
+  }
+ ],
+ "geometry_read_probe_s": {
+  "tickfaw": {
+   "all_serial_t1": 3.59,
+   "all_serial_t8": 3.58,
+   "all_parallel_t8": 1.24,
+   "topology_t1": 0.47,
+   "topology_t8": 0.38
+  },
+  "cummins1m": {
+   "all_serial_t1": 15.56,
+   "all_serial_t8": 13.06,
+   "all_parallel_t8": 3.09,
+   "topology_t1": 1.09,
+   "topology_t8": 0.45
+  }
+ },
+ "row_read_us_per_tile": {
+  "read_slice": {
+   "tickfaw": 19205,
+   "cummins1m": 40084,
+   "cummins10m": 800
+  },
+  "read_rows_columns_chunked": {
+   "tickfaw": 1549,
+   "cummins1m": 1573,
+   "cummins10m": 1529
+  },
+  "chunk_rows_direct": {
+   "tickfaw": 33.7,
+   "cummins1m": 90.9,
+   "cummins10m": 42.0,
+   "bald_eagle": 67.3
+  }
+ },
+ "stage4_cell_order_tickfaw_t8": {
+  "id": {
+   "misses": [
+    45554,
+    45195
+   ],
+   "loop_s": [
+    14.11,
+    14.66
+   ]
+  },
+  "hilbert": {
+   "misses": [
+    29630,
+    29555
+   ],
+   "loop_s": [
+    13.21,
+    12.85
+   ]
+  }
+ },
+ "tiff_io_ab_tickfaw_stage1_t8_loop_s": {
+  "buffered_8k": [
+   6.86,
+   7.57
+  ],
+  "buffered_256k": [
+   6.91,
+   6.68
+  ],
+  "mmap": [
+   6.65,
+   6.68
+  ],
+  "row_cache_1GiB": [
+   6.47,
+   6.48
+  ]
+ }
+}

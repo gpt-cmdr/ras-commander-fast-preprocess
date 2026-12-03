@@ -1,0 +1,1096 @@
+{
+ "schema": "ras-preprocess-ebfe-g/v1",
+ "model": "cummins10m",
+ "rust_bench_sets": {
+  "baseline-g": {
+   "stage1": {
+    "1": {
+     "n": 3,
+     "median_basis": "all (contended included)",
+     "loop_s": 2.585,
+     "loop_min_s": 2.572,
+     "terrain_open_min_s": 1.262,
+     "other_load_at_min": 1.251,
+     "terrain_open_s": 1.274,
+     "geometry_read_s": null,
+     "stages_s": null,
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "baseline-g"
+     ],
+     "own_cpu_s": 5.48,
+     "process_wall_s": 5.598,
+     "contended_runs": 3,
+     "other_load_cpus": [
+      2.842,
+      1.184,
+      1.251
+     ]
+    },
+    "2": {
+     "n": 3,
+     "median_basis": "all (contended included)",
+     "loop_s": 1.384,
+     "loop_min_s": 1.377,
+     "terrain_open_min_s": 1.239,
+     "other_load_at_min": 0.0,
+     "terrain_open_s": 1.257,
+     "geometry_read_s": null,
+     "stages_s": null,
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "baseline-g"
+     ],
+     "own_cpu_s": 5.42,
+     "process_wall_s": 4.481,
+     "contended_runs": 1,
+     "other_load_cpus": [
+      1.352,
+      0.0,
+      0.0
+     ]
+    },
+    "4": {
+     "n": 3,
+     "median_basis": "all (contended included)",
+     "loop_s": 0.851,
+     "loop_min_s": 0.825,
+     "terrain_open_min_s": 1.257,
+     "other_load_at_min": 0.393,
+     "terrain_open_s": 1.262,
+     "geometry_read_s": null,
+     "stages_s": null,
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "baseline-g"
+     ],
+     "own_cpu_s": 5.47,
+     "process_wall_s": 3.838,
+     "contended_runs": 1,
+     "other_load_cpus": [
+      0.0,
+      0.393,
+      1.872
+     ]
+    },
+    "8": {
+     "n": 3,
+     "median_basis": "uncontended",
+     "loop_s": 0.679,
+     "loop_min_s": 0.632,
+     "terrain_open_min_s": 1.286,
+     "other_load_at_min": 0.0,
+     "terrain_open_s": 1.287,
+     "geometry_read_s": null,
+     "stages_s": null,
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "baseline-g"
+     ],
+     "own_cpu_s": 5.58,
+     "process_wall_s": 3.776,
+     "contended_runs": 0,
+     "other_load_cpus": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "stage2-default": {
+    "1": {
+     "n": 3,
+     "median_basis": "uncontended",
+     "loop_s": 0.961,
+     "loop_min_s": 0.955,
+     "terrain_open_min_s": null,
+     "other_load_at_min": 0.0,
+     "terrain_open_s": null,
+     "geometry_read_s": null,
+     "stages_s": null,
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "baseline-g"
+     ],
+     "own_cpu_s": 0.97,
+     "process_wall_s": 1.957,
+     "contended_runs": 0,
+     "other_load_cpus": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "2": {
+     "n": 3,
+     "median_basis": "uncontended",
+     "loop_s": 0.943,
+     "loop_min_s": 0.935,
+     "terrain_open_min_s": null,
+     "other_load_at_min": 0.0,
+     "terrain_open_s": null,
+     "geometry_read_s": null,
+     "stages_s": null,
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "baseline-g"
+     ],
+     "own_cpu_s": 0.95,
+     "process_wall_s": 1.922,
+     "contended_runs": 0,
+     "other_load_cpus": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "4": {
+     "n": 3,
+     "median_basis": "uncontended",
+     "loop_s": 0.92,
+     "loop_min_s": 0.919,
+     "terrain_open_min_s": null,
+     "other_load_at_min": 0.0,
+     "terrain_open_s": null,
+     "geometry_read_s": null,
+     "stages_s": null,
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "baseline-g"
+     ],
+     "own_cpu_s": 0.98,
+     "process_wall_s": 2.104,
+     "contended_runs": 0,
+     "other_load_cpus": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "8": {
+     "n": 3,
+     "median_basis": "uncontended",
+     "loop_s": 0.924,
+     "loop_min_s": 0.904,
+     "terrain_open_min_s": null,
+     "other_load_at_min": 0.0,
+     "terrain_open_s": null,
+     "geometry_read_s": null,
+     "stages_s": null,
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "baseline-g"
+     ],
+     "own_cpu_s": 0.97,
+     "process_wall_s": 2.237,
+     "contended_runs": 0,
+     "other_load_cpus": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "stage2-native": {
+    "1": {
+     "n": 3,
+     "median_basis": "uncontended",
+     "loop_s": 0.952,
+     "loop_min_s": 0.952,
+     "terrain_open_min_s": null,
+     "other_load_at_min": 0.0,
+     "terrain_open_s": null,
+     "geometry_read_s": null,
+     "stages_s": null,
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "baseline-g"
+     ],
+     "own_cpu_s": 0.95,
+     "process_wall_s": 1.986,
+     "contended_runs": 0,
+     "other_load_cpus": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "2": {
+     "n": 3,
+     "median_basis": "uncontended",
+     "loop_s": 0.923,
+     "loop_min_s": 0.906,
+     "terrain_open_min_s": null,
+     "other_load_at_min": 0.0,
+     "terrain_open_s": null,
+     "geometry_read_s": null,
+     "stages_s": null,
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "baseline-g"
+     ],
+     "own_cpu_s": 0.95,
+     "process_wall_s": 1.991,
+     "contended_runs": 0,
+     "other_load_cpus": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "4": {
+     "n": 3,
+     "median_basis": "uncontended",
+     "loop_s": 0.913,
+     "loop_min_s": 0.903,
+     "terrain_open_min_s": null,
+     "other_load_at_min": 0.0,
+     "terrain_open_s": null,
+     "geometry_read_s": null,
+     "stages_s": null,
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "baseline-g"
+     ],
+     "own_cpu_s": 0.97,
+     "process_wall_s": 2.233,
+     "contended_runs": 0,
+     "other_load_cpus": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "8": {
+     "n": 3,
+     "median_basis": "uncontended",
+     "loop_s": 0.902,
+     "loop_min_s": 0.9,
+     "terrain_open_min_s": null,
+     "other_load_at_min": 0.0,
+     "terrain_open_s": null,
+     "geometry_read_s": null,
+     "stages_s": null,
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "baseline-g"
+     ],
+     "own_cpu_s": 0.95,
+     "process_wall_s": 2.263,
+     "contended_runs": 0,
+     "other_load_cpus": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "stage4": {
+    "1": {
+     "n": 3,
+     "median_basis": "all (contended included)",
+     "loop_s": 18.419,
+     "loop_min_s": 17.849,
+     "terrain_open_min_s": 1.252,
+     "other_load_at_min": 0.52,
+     "terrain_open_s": 1.271,
+     "geometry_read_s": null,
+     "stages_s": null,
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "baseline-g"
+     ],
+     "own_cpu_s": 21.17,
+     "process_wall_s": 21.142,
+     "contended_runs": 3,
+     "other_load_cpus": [
+      1.812,
+      0.52,
+      2.233
+     ]
+    },
+    "2": {
+     "n": 3,
+     "median_basis": "all (contended included)",
+     "loop_s": 9.694,
+     "loop_min_s": 9.573,
+     "terrain_open_min_s": 1.277,
+     "other_load_at_min": 0.909,
+     "terrain_open_s": 1.289,
+     "geometry_read_s": null,
+     "stages_s": null,
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "baseline-g"
+     ],
+     "own_cpu_s": 21.17,
+     "process_wall_s": 12.471,
+     "contended_runs": 3,
+     "other_load_cpus": [
+      2.226,
+      1.196,
+      0.909
+     ]
+    },
+    "4": {
+     "n": 3,
+     "median_basis": "all (contended included)",
+     "loop_s": 4.855,
+     "loop_min_s": 4.648,
+     "terrain_open_min_s": 1.261,
+     "other_load_at_min": 1.257,
+     "terrain_open_s": 1.266,
+     "geometry_read_s": null,
+     "stages_s": null,
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "baseline-g"
+     ],
+     "own_cpu_s": 21.16,
+     "process_wall_s": 7.643,
+     "contended_runs": 3,
+     "other_load_cpus": [
+      0.566,
+      1.257,
+      1.605
+     ]
+    },
+    "8": {
+     "n": 3,
+     "median_basis": "all (contended included)",
+     "loop_s": 3.274,
+     "loop_min_s": 3.02,
+     "terrain_open_min_s": 1.284,
+     "other_load_at_min": 0.817,
+     "terrain_open_s": 1.287,
+     "geometry_read_s": null,
+     "stages_s": null,
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "baseline-g"
+     ],
+     "own_cpu_s": 21.86,
+     "process_wall_s": 6.042,
+     "contended_runs": 3,
+     "other_load_cpus": [
+      1.191,
+      0.503,
+      0.817
+     ]
+    }
+   }
+  },
+  "workstream-h": {
+   "stage1": {
+    "1": {
+     "n": 3,
+     "median_basis": "uncontended",
+     "loop_s": 2.66,
+     "loop_min_s": 2.659,
+     "terrain_open_min_s": 0.002,
+     "other_load_at_min": 0.0,
+     "terrain_open_s": 0.003,
+     "geometry_read_s": 0.18,
+     "stages_s": null,
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "workstream-h"
+     ],
+     "own_cpu_s": 3.62,
+     "process_wall_s": 3.69,
+     "contended_runs": 0,
+     "other_load_cpus": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "2": {
+     "n": 3,
+     "median_basis": "uncontended",
+     "loop_s": 1.499,
+     "loop_min_s": 1.492,
+     "terrain_open_min_s": 0.003,
+     "other_load_at_min": 0.0,
+     "terrain_open_s": 0.003,
+     "geometry_read_s": 0.177,
+     "stages_s": null,
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "workstream-h"
+     ],
+     "own_cpu_s": 3.7,
+     "process_wall_s": 2.575,
+     "contended_runs": 0,
+     "other_load_cpus": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "4": {
+     "n": 3,
+     "median_basis": "uncontended",
+     "loop_s": 0.877,
+     "loop_min_s": 0.871,
+     "terrain_open_min_s": 0.003,
+     "other_load_at_min": 0.0,
+     "terrain_open_s": 0.003,
+     "geometry_read_s": 0.18,
+     "stages_s": null,
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "workstream-h"
+     ],
+     "own_cpu_s": 3.72,
+     "process_wall_s": 1.956,
+     "contended_runs": 0,
+     "other_load_cpus": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "8": {
+     "n": 3,
+     "median_basis": "uncontended",
+     "loop_s": 0.717,
+     "loop_min_s": 0.704,
+     "terrain_open_min_s": 0.003,
+     "other_load_at_min": 0.0,
+     "terrain_open_s": 0.003,
+     "geometry_read_s": 0.179,
+     "stages_s": null,
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "workstream-h"
+     ],
+     "own_cpu_s": 3.91,
+     "process_wall_s": 1.783,
+     "contended_runs": 0,
+     "other_load_cpus": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "stage2-default": {
+    "1": {
+     "n": 3,
+     "median_basis": "uncontended",
+     "loop_s": 0.274,
+     "loop_min_s": 0.272,
+     "terrain_open_min_s": null,
+     "other_load_at_min": 0.0,
+     "terrain_open_s": null,
+     "geometry_read_s": null,
+     "stages_s": null,
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "workstream-h"
+     ],
+     "own_cpu_s": 0.28,
+     "process_wall_s": 1.659,
+     "contended_runs": 0,
+     "other_load_cpus": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "2": {
+     "n": 3,
+     "median_basis": "uncontended",
+     "loop_s": 0.239,
+     "loop_min_s": 0.238,
+     "terrain_open_min_s": null,
+     "other_load_at_min": 0.0,
+     "terrain_open_s": null,
+     "geometry_read_s": null,
+     "stages_s": null,
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "workstream-h"
+     ],
+     "own_cpu_s": 0.28,
+     "process_wall_s": 1.588,
+     "contended_runs": 0,
+     "other_load_cpus": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "4": {
+     "n": 3,
+     "median_basis": "uncontended",
+     "loop_s": 0.229,
+     "loop_min_s": 0.229,
+     "terrain_open_min_s": null,
+     "other_load_at_min": 0.0,
+     "terrain_open_s": null,
+     "geometry_read_s": null,
+     "stages_s": null,
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "workstream-h"
+     ],
+     "own_cpu_s": 0.28,
+     "process_wall_s": 1.546,
+     "contended_runs": 0,
+     "other_load_cpus": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "8": {
+     "n": 3,
+     "median_basis": "uncontended",
+     "loop_s": 0.229,
+     "loop_min_s": 0.229,
+     "terrain_open_min_s": null,
+     "other_load_at_min": 0.0,
+     "terrain_open_s": null,
+     "geometry_read_s": null,
+     "stages_s": null,
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "workstream-h"
+     ],
+     "own_cpu_s": 0.3,
+     "process_wall_s": 1.461,
+     "contended_runs": 0,
+     "other_load_cpus": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "stage2-native": {
+    "1": {
+     "n": 3,
+     "median_basis": "uncontended",
+     "loop_s": 0.269,
+     "loop_min_s": 0.268,
+     "terrain_open_min_s": null,
+     "other_load_at_min": 0.0,
+     "terrain_open_s": null,
+     "geometry_read_s": null,
+     "stages_s": null,
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "workstream-h"
+     ],
+     "own_cpu_s": 0.28,
+     "process_wall_s": 1.551,
+     "contended_runs": 0,
+     "other_load_cpus": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "2": {
+     "n": 3,
+     "median_basis": "uncontended",
+     "loop_s": 0.245,
+     "loop_min_s": 0.24,
+     "terrain_open_min_s": null,
+     "other_load_at_min": 0.0,
+     "terrain_open_s": null,
+     "geometry_read_s": null,
+     "stages_s": null,
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "workstream-h"
+     ],
+     "own_cpu_s": 0.3,
+     "process_wall_s": 1.577,
+     "contended_runs": 0,
+     "other_load_cpus": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "4": {
+     "n": 3,
+     "median_basis": "uncontended",
+     "loop_s": 0.228,
+     "loop_min_s": 0.224,
+     "terrain_open_min_s": null,
+     "other_load_at_min": 0.0,
+     "terrain_open_s": null,
+     "geometry_read_s": null,
+     "stages_s": null,
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "workstream-h"
+     ],
+     "own_cpu_s": 0.28,
+     "process_wall_s": 1.538,
+     "contended_runs": 0,
+     "other_load_cpus": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "8": {
+     "n": 3,
+     "median_basis": "uncontended",
+     "loop_s": 0.23,
+     "loop_min_s": 0.23,
+     "terrain_open_min_s": null,
+     "other_load_at_min": 0.0,
+     "terrain_open_s": null,
+     "geometry_read_s": null,
+     "stages_s": null,
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "workstream-h"
+     ],
+     "own_cpu_s": 0.3,
+     "process_wall_s": 1.457,
+     "contended_runs": 0,
+     "other_load_cpus": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "stage4": {
+    "1": {
+     "n": 3,
+     "median_basis": "all (contended included)",
+     "loop_s": 16.745,
+     "loop_min_s": 16.604,
+     "terrain_open_min_s": 0.002,
+     "other_load_at_min": 0.051,
+     "terrain_open_s": 0.002,
+     "geometry_read_s": 0.463,
+     "stages_s": null,
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "workstream-h"
+     ],
+     "own_cpu_s": 17.55,
+     "process_wall_s": 17.801,
+     "contended_runs": 1,
+     "other_load_cpus": [
+      3.084,
+      0.051,
+      0.087
+     ]
+    },
+    "2": {
+     "n": 3,
+     "median_basis": "all (contended included)",
+     "loop_s": 8.506,
+     "loop_min_s": 8.438,
+     "terrain_open_min_s": 0.002,
+     "other_load_at_min": 0.0,
+     "terrain_open_s": 0.003,
+     "geometry_read_s": 0.326,
+     "stages_s": null,
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "workstream-h"
+     ],
+     "own_cpu_s": 17.72,
+     "process_wall_s": 9.41,
+     "contended_runs": 1,
+     "other_load_cpus": [
+      0.556,
+      0.058,
+      0.0
+     ]
+    },
+    "4": {
+     "n": 3,
+     "median_basis": "uncontended",
+     "loop_s": 4.333,
+     "loop_min_s": 4.329,
+     "terrain_open_min_s": 0.003,
+     "other_load_at_min": 0.0,
+     "terrain_open_s": 0.003,
+     "geometry_read_s": 0.293,
+     "stages_s": null,
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "workstream-h"
+     ],
+     "own_cpu_s": 17.83,
+     "process_wall_s": 5.216,
+     "contended_runs": 0,
+     "other_load_cpus": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "8": {
+     "n": 3,
+     "median_basis": "uncontended",
+     "loop_s": 2.421,
+     "loop_min_s": 2.416,
+     "terrain_open_min_s": 0.003,
+     "other_load_at_min": 0.0,
+     "terrain_open_s": 0.003,
+     "geometry_read_s": 0.279,
+     "stages_s": null,
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "workstream-h"
+     ],
+     "own_cpu_s": 18.08,
+     "process_wall_s": 3.299,
+     "contended_runs": 0,
+     "other_load_cpus": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "all": {
+    "1": {
+     "n": 3,
+     "median_basis": "all (contended included)",
+     "loop_s": 21.793,
+     "loop_min_s": 21.607,
+     "terrain_open_min_s": 0.003,
+     "other_load_at_min": 0.276,
+     "terrain_open_s": 0.003,
+     "geometry_read_s": 0.18,
+     "stages_s": {
+      "geometry_read": 0.18,
+      "stage1": 2.705,
+      "stage2": 0.076,
+      "stage3": 2.276,
+      "stage4": 16.121,
+      "terrain_open": 0.003,
+      "write": 0.32
+     },
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "workstream-h"
+     ],
+     "own_cpu_s": 21.44,
+     "process_wall_s": 21.838,
+     "contended_runs": 2,
+     "other_load_cpus": [
+      0.893,
+      0.276,
+      0.929
+     ]
+    },
+    "2": {
+     "n": 3,
+     "median_basis": "all (contended included)",
+     "loop_s": 11.502,
+     "loop_min_s": 11.376,
+     "terrain_open_min_s": 0.003,
+     "other_load_at_min": 0.0,
+     "terrain_open_s": 0.003,
+     "geometry_read_s": 0.181,
+     "stages_s": {
+      "geometry_read": 0.181,
+      "stage1": 1.552,
+      "stage2": 0.055,
+      "stage3": 1.264,
+      "stage4": 8.033,
+      "terrain_open": 0.003,
+      "write": 0.323
+     },
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "workstream-h"
+     ],
+     "own_cpu_s": 21.47,
+     "process_wall_s": 11.542,
+     "contended_runs": 1,
+     "other_load_cpus": [
+      1.189,
+      0.0,
+      0.0
+     ]
+    },
+    "4": {
+     "n": 3,
+     "median_basis": "uncontended",
+     "loop_s": 6.309,
+     "loop_min_s": 6.284,
+     "terrain_open_min_s": 0.003,
+     "other_load_at_min": 0.0,
+     "terrain_open_s": 0.003,
+     "geometry_read_s": 0.177,
+     "stages_s": {
+      "geometry_read": 0.177,
+      "stage1": 0.923,
+      "stage2": 0.046,
+      "stage3": 0.663,
+      "stage4": 4.106,
+      "terrain_open": 0.003,
+      "write": 0.324
+     },
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "workstream-h"
+     ],
+     "own_cpu_s": 21.67,
+     "process_wall_s": 6.354,
+     "contended_runs": 0,
+     "other_load_cpus": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "8": {
+     "n": 3,
+     "median_basis": "uncontended",
+     "loop_s": 4.123,
+     "loop_min_s": 4.022,
+     "terrain_open_min_s": 0.003,
+     "other_load_at_min": 0.0,
+     "terrain_open_s": 0.003,
+     "geometry_read_s": 0.18,
+     "stages_s": {
+      "geometry_read": 0.18,
+      "stage1": 0.768,
+      "stage2": 0.048,
+      "stage3": 0.536,
+      "stage4": 2.202,
+      "terrain_open": 0.003,
+      "write": 0.327
+     },
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "workstream-h"
+     ],
+     "own_cpu_s": 21.88,
+     "process_wall_s": 4.16,
+     "contended_runs": 0,
+     "other_load_cpus": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   }
+  },
+  "workstream-h-all": {
+   "all": {
+    "1": {
+     "n": 3,
+     "median_basis": "all (contended included)",
+     "loop_s": 23.071,
+     "loop_min_s": 22.766,
+     "terrain_open_min_s": 0.003,
+     "other_load_at_min": 0.153,
+     "terrain_open_s": 0.003,
+     "geometry_read_s": 0.18,
+     "stages_s": {
+      "geometry_read": 0.18,
+      "stage1": 2.766,
+      "stage2": 0.077,
+      "stage3": 2.276,
+      "stage4": 17.437,
+      "terrain_open": 0.003,
+      "write": 0.315
+     },
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "workstream-h-all"
+     ],
+     "own_cpu_s": 22.67,
+     "process_wall_s": 23.098,
+     "contended_runs": 2,
+     "other_load_cpus": [
+      1.956,
+      0.734,
+      0.153
+     ]
+    },
+    "2": {
+     "n": 3,
+     "median_basis": "uncontended",
+     "loop_s": 12.028,
+     "loop_min_s": 11.912,
+     "terrain_open_min_s": 0.003,
+     "other_load_at_min": 0.041,
+     "terrain_open_s": 0.003,
+     "geometry_read_s": 0.176,
+     "stages_s": {
+      "geometry_read": 0.176,
+      "stage1": 1.544,
+      "stage2": 0.049,
+      "stage3": 1.229,
+      "stage4": 8.608,
+      "terrain_open": 0.003,
+      "write": 0.317
+     },
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "workstream-h-all"
+     ],
+     "own_cpu_s": 22.52,
+     "process_wall_s": 12.054,
+     "contended_runs": 0,
+     "other_load_cpus": [
+      0.041,
+      0.012,
+      0.0
+     ]
+    },
+    "4": {
+     "n": 3,
+     "median_basis": "uncontended",
+     "loop_s": 6.677,
+     "loop_min_s": 6.64,
+     "terrain_open_min_s": 0.003,
+     "other_load_at_min": 0.0,
+     "terrain_open_s": 0.003,
+     "geometry_read_s": 0.177,
+     "stages_s": {
+      "geometry_read": 0.177,
+      "stage1": 1.041,
+      "stage2": 0.045,
+      "stage3": 0.662,
+      "stage4": 4.366,
+      "terrain_open": 0.003,
+      "write": 0.315
+     },
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "workstream-h-all"
+     ],
+     "own_cpu_s": 22.88,
+     "process_wall_s": 6.707,
+     "contended_runs": 0,
+     "other_load_cpus": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "8": {
+     "n": 3,
+     "median_basis": "uncontended",
+     "loop_s": 4.169,
+     "loop_min_s": 4.102,
+     "terrain_open_min_s": 0.003,
+     "other_load_at_min": 0.0,
+     "terrain_open_s": 0.003,
+     "geometry_read_s": 0.176,
+     "stages_s": {
+      "geometry_read": 0.176,
+      "stage1": 0.723,
+      "stage2": 0.037,
+      "stage3": 0.425,
+      "stage4": 2.374,
+      "terrain_open": 0.003,
+      "write": 0.325
+     },
+     "input_volume": [
+      "D: local"
+     ],
+     "binary": [
+      "workstream-h-all"
+     ],
+     "own_cpu_s": 22.98,
+     "process_wall_s": 4.196,
+     "contended_runs": 0,
+     "other_load_cpus": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   }
+  }
+ }
+}

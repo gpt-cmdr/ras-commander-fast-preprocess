@@ -1,0 +1,284 @@
+"""Guarded write-back of Rust Stage 2, 3 and 4 products into a staged HEC-RAS 7.0.1 ``.g##.hdf``.
+
+The bundle comes from ``cargo run --release -p ras-commander-fast-preprocess-stage4 --example emit_products``
+(``manifest.json`` plus one raw little-endian file per dataset). The writer extends the
+workstream A guarded pattern (``scripts/solver_handoff.py``) from four face datasets to every
+Stage 2-4 product:
+
+1. preconditions: exact root ``File Version``, ``Complete Geometry=True``, every target dataset
+   already exists with the same dtype; a dataset whose row count changes is resized only when
+   its HDF ``maxshape`` allows it (no dataset is ever re-created);
+2. engine attributes in the manifest (tolerances, ``Manning's n``, ``Multiple Face Mann n``,
+   ``Composite LC``) must equal the file's area attributes, because the writer never changes
+   attributes (no cache, hash or date attribute is touched);
+3. our own validation, because HEC-RAS 7.0.1 accepts any table without checking it:
+   finite, positive cell n; finite family parameters and classification indices >= -1;
+   face tables contiguous, finite, non-negative, strictly increasing elevations, minimum =
+   first row; cell tables contiguous, ghost cells (count 0) and only they have a NaN minimum,
+   strictly increasing elevations, volumes starting at 0 and non-decreasing, minimum = first
+   elevation, finite surface areas, positive for real cells; and the cross-stage rule that every real cell's
+   minimum is at most each adjacent face's minimum (the native base clamp);
+4. a full-file backup, in-place writes that keep layout, filters and attributes, exact
+   byte readback, restore from backup on any failure, optional mtime restore;
+5. the root attribute ``ras-commander Corrections`` (the ``;``-separated ids of the manifest's
+   ``corrections``) when the bundle was made with an opt-in correction of a native defect that
+   changed the output (e.g. ``--correct-rotated-ellipse-crossings``, defect W-1), so the file
+   says it differs from native HEC-RAS output. It is the only attribute the writer ever adds,
+   and it is never written for native-equivalent bundles (``corrections`` empty or absent);
+6. a receipt: per-dataset "written equals what was there", the SHA-256 of every dataset in
+   the file before and after (so untouched datasets are proven untouched), and the file
+   SHA-256 before and after.
+
+Usage::
+
+    python scripts/hdf_writeback.py <staged g.hdf> <bundle dir> [--receipt r.json] [--keep-mtime]
+
+Never point it at an original project folder.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import shutil
+from pathlib import Path
+
+import h5py
+import numpy as np
+
+FILE_VERSION = "HEC-RAS 7.0.1 June 2026"
+CORRECTIONS_ATTRIBUTE = "ras-commander Corrections"
+
+
+def sha256(path: Path) -> str:
+    with path.open("rb") as s:
+        return hashlib.file_digest(s, "sha256").hexdigest()
+
+
+def dataset_hashes(path: Path) -> dict[str, str]:
+    out: dict[str, str] = {}
+    with h5py.File(path, "r") as f:
+        def visit(name, obj):
+            if isinstance(obj, h5py.Dataset):
+                a = obj[()]
+                b = a.tobytes() if isinstance(a, np.ndarray) else repr(a).encode()
+                out[name] = hashlib.sha256(str(obj.dtype).encode() + str(obj.shape).encode() + b).hexdigest()
+        f.visititems(visit)
+    return out
+
+
+def load_bundle(bundle: Path) -> tuple[dict, dict[tuple[str, str], np.ndarray]]:
+    m = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
+    arrays = {}
+    for e in m["datasets"]:
+        a = np.fromfile(bundle / e["file"], dtype=np.dtype(e["dtype"]))
+        arrays[(e["area"], e["dataset"])] = a.reshape(e["shape"])
+    return m, arrays
+
+
+class ValidationError(ValueError):
+    pass
+
+
+def _check(cond: bool, msg: str) -> None:
+    if not cond:
+        raise ValidationError(msg)
+
+
+def _packed(info: np.ndarray, rows: int, what: str, allow_zero: bool) -> tuple[np.ndarray, np.ndarray]:
+    _check(info.ndim == 2 and info.shape[1] == 2, f"{what} Info must be [n, 2]")
+    starts, counts = info[:, 0].astype(np.int64), info[:, 1].astype(np.int64)
+    _check(bool(np.all(counts >= (0 if allow_zero else 1))), f"{what} Info has invalid counts")
+    _check(np.array_equal(starts, np.concatenate(([0], np.cumsum(counts[:-1])))), f"{what} Info is not contiguous")
+    _check(int(counts.sum()) == rows, f"{what} Info does not cover Values exactly")
+    return starts, counts
+
+
+def _strictly_increasing(z: np.ndarray, counts: np.ndarray, what: str) -> None:
+    owner = np.repeat(np.arange(counts.size), counts)
+    same = owner[1:] == owner[:-1]
+    _check(bool(np.all(np.diff(z.astype(np.float64))[same] > 0)), f"{what}: elevations must strictly increase")
+
+
+def validate_area(area: str, t: dict[str, np.ndarray], g: h5py.Group) -> list[str]:
+    """Raise ValidationError on the first violated rule; return the rules checked."""
+    checked = []
+    n_cells = g["Cells Face and Orientation Info"].shape[0]
+    n_faces = g["Faces FacePoint Indexes"].shape[0]
+    if "Cells Center Manning's n" in t:
+        n = t["Cells Center Manning's n"]
+        _check(n.shape == (n_cells,), "Cells Center Manning's n: one value per cell")
+        _check(bool(np.all(np.isfinite(n) & (n > 0))), "Cells Center Manning's n must be finite and positive")
+        checked.append("stage2 cell n finite positive")
+    for k, v in t.items():
+        if "/" not in k:
+            continue
+        if k.endswith("Classifications"):
+            _check(bool(np.all(v >= -1)), f"{k}: class indices must be >= -1")
+            want = n_faces if k.endswith("Face Center Classifications") else None
+            if want is not None:
+                _check(v.shape == (want,), f"{k}: one value per face")
+        else:
+            _check(bool(np.all(np.isfinite(v))), f"{k}: values must be finite")
+    if any("/" in k for k in t):
+        checked.append("stage2 family parameters finite, classes >= -1")
+    if "Faces Area Elevation Info" in t:
+        info, vals = t["Faces Area Elevation Info"], t["Faces Area Elevation Values"]
+        _check(info.shape == (n_faces, 2) and vals.ndim == 2 and vals.shape[1] == 4, "face table shapes")
+        starts, counts = _packed(info, vals.shape[0], "Faces Area Elevation", allow_zero=False)
+        _check(bool(np.all(np.isfinite(vals)) and np.all(vals[:, 1:] >= 0)), "face Values non-finite or negative")
+        _strictly_increasing(vals[:, 0], counts, "Faces Area Elevation Values")
+        for k in ("Faces Minimum Elevation", "Faces Low Elevation Centroid"):
+            _check(t[k].shape == (n_faces,), f"{k}: one value per face")
+        _check(np.array_equal(t["Faces Minimum Elevation"], vals[starts, 0]), "Faces Minimum Elevation != first row")
+        checked.append("stage3 face tables")
+    if "Cells Volume Elevation Info" in t:
+        info, vals = t["Cells Volume Elevation Info"], t["Cells Volume Elevation Values"]
+        _check(info.shape == (n_cells, 2) and vals.ndim == 2 and vals.shape[1] == 2, "cell table shapes")
+        starts, counts = _packed(info, vals.shape[0], "Cells Volume Elevation", allow_zero=True)
+        _check(bool(np.all(np.isfinite(vals))), "cell Values must be finite")
+        _strictly_increasing(vals[:, 0], counts, "Cells Volume Elevation Values (elevation)")
+        owner = np.repeat(np.arange(n_cells), counts)
+        same = owner[1:] == owner[:-1]
+        _check(bool(np.all(np.diff(vals[:, 1].astype(np.float64))[same] >= 0)), "cell volumes must not decrease")
+        real = counts > 0
+        _check(bool(np.all(vals[starts[real], 1] == 0)), "cell volume curves must start at 0")
+        cmin = t["Cells Minimum Elevation"]
+        _check(cmin.shape == (n_cells,), "Cells Minimum Elevation: one value per cell")
+        _check(bool(np.all(np.isnan(cmin[~real]))), "ghost cells (empty curve) must have a NaN minimum")
+        _check(np.array_equal(cmin[real], vals[starts[real], 0]), "Cells Minimum Elevation != first curve elevation")
+        sa = t["Cells Surface Area"]
+        _check(sa.shape == (n_cells,) and bool(np.all(np.isfinite(sa))), "Cells Surface Area must be finite")
+        # Ghost cells are degenerate rings (native areas of about +-2e-13); real cells must be positive.
+        _check(bool(np.all(sa[real] > 0)), "real cells must have a positive surface area")
+        checked.append("stage4 cell tables")
+        fmin = t.get("Faces Minimum Elevation")
+        if fmin is None:
+            fmin = g["Faces Minimum Elevation"][()]
+        cfi = g["Cells Face and Orientation Info"][()]
+        cfv = g["Cells Face and Orientation Values"][()]
+        cell_of = np.repeat(np.arange(n_cells), cfi[:, 1])
+        fm = fmin[cfv[:, 0]].astype(np.float64)
+        cm = cmin[cell_of].astype(np.float64)
+        ok = np.isnan(fm) | np.isnan(cm) | (cm <= fm)
+        _check(bool(np.all(ok)), f"cell minimum above an adjacent face minimum in {int((~ok).sum())} cell-face pairs")
+        checked.append("cross-stage cell minimum <= adjacent face minima")
+    if "FacePoints Elevation" in t:
+        fp = t["FacePoints Elevation"]
+        _check(fp.shape == g["FacePoints Coordinate"].shape[:1], "FacePoints Elevation: one value per face point")
+        _check(bool(np.all(np.isfinite(fp))), "FacePoints Elevation must be finite")
+        checked.append("stage4 face-point elevations")
+    return checked
+
+
+def _attr_equal(a, want) -> bool:
+    if want is None:
+        return True
+    v = np.asarray(a).ravel()
+    if v.size != 1:
+        return False
+    v = v[0]
+    if isinstance(want, bool) or (isinstance(want, int) and not isinstance(v, (float, np.floating))):
+        return int(v) == int(want)
+    return np.float32(v) == np.float32(want)
+
+
+def write_back(g_hdf: Path, bundle: Path, restore_mtime: bool = True) -> dict:
+    manifest, arrays = load_bundle(bundle)
+    st = g_hdf.stat()
+    rec: dict = {"geometry_hdf": str(g_hdf), "bundle": str(bundle), "mode": manifest.get("mode"), "areas": {}}
+    corrections = [c["id"] for c in manifest.get("corrections") or []]
+    rec["corrections"] = corrections
+    by_area: dict[str, dict[str, np.ndarray]] = {}
+    for (area, ds), a in arrays.items():
+        by_area.setdefault(area, {})[ds] = a
+    with h5py.File(g_hdf, "r") as f:
+        fv = f.attrs["File Version"]
+        fv = fv.decode() if isinstance(fv, bytes) else str(fv)
+        if fv != FILE_VERSION:
+            raise ValueError(f"root File Version {fv!r} != {FILE_VERSION!r}")
+        cg = f["Geometry"].attrs.get("Complete Geometry", b"")
+        if (cg.decode() if isinstance(cg, bytes) else str(cg)).lower() != "true":
+            raise ValueError("Complete Geometry is not True")
+        for am in manifest["areas"]:
+            area = am["area"]
+            g = f[f"Geometry/2D Flow Areas/{area}"]
+            bad = [k for k, v in am["attributes"].items() if k not in g.attrs or not _attr_equal(g.attrs[k], v)]
+            if bad:
+                raise ValueError(f"{area}: engine attributes differ from the file: {bad}")
+            t = by_area.get(area, {})
+            for ds, a in t.items():
+                if ds not in g:
+                    raise ValueError(f"{area}/{ds} does not exist; the writer never creates datasets")
+                d = g[ds]
+                if d.dtype.newbyteorder("=") != a.dtype.newbyteorder("="):
+                    raise TypeError(f"{area}/{ds}: dtype {a.dtype} != native {d.dtype}")
+                if d.shape != a.shape:
+                    if d.ndim != a.ndim or d.shape[1:] != a.shape[1:]:
+                        raise ValueError(f"{area}/{ds}: shape {a.shape} incompatible with {d.shape}")
+                    if d.maxshape[0] is not None and d.maxshape[0] < a.shape[0]:
+                        raise ValueError(f"{area}/{ds}: {a.shape[0]} rows exceed maxshape {d.maxshape}")
+            ar = {"validation": validate_area(area, t, g),
+                  "written_equals_existing": {ds: bool(g[ds].shape == a.shape and g[ds][()].tobytes() == a.astype(g[ds].dtype).tobytes())
+                                              for ds, a in t.items()},
+                  "attributes_verified": sorted(am["attributes"])}
+            rec["areas"][area] = ar
+    rec["sha256_before"] = sha256(g_hdf)
+    before = dataset_hashes(g_hdf)
+    backup = g_hdf.with_name(g_hdf.name + ".pre-writeback.bak")
+    shutil.copy2(g_hdf, backup)
+    rec["backup"] = str(backup)
+    try:
+        with h5py.File(g_hdf, "r+") as f:
+            for area, t in by_area.items():
+                g = f[f"Geometry/2D Flow Areas/{area}"]
+                for ds, a in t.items():
+                    d = g[ds]
+                    if d.shape != a.shape:
+                        d.resize(a.shape)
+                    d[...] = a.astype(d.dtype)
+            if corrections:
+                f.attrs[CORRECTIONS_ATTRIBUTE] = np.bytes_(";".join(corrections))
+        with h5py.File(g_hdf, "r") as f:
+            for area, t in by_area.items():
+                g = f[f"Geometry/2D Flow Areas/{area}"]
+                for ds, a in t.items():
+                    if g[ds][()].tobytes() != a.astype(g[ds].dtype).tobytes():
+                        raise RuntimeError(f"{area}/{ds} failed exact readback")
+    except Exception:
+        shutil.copy2(backup, g_hdf)
+        raise
+    if restore_mtime:
+        os.utime(g_hdf, ns=(st.st_atime_ns, st.st_mtime_ns))
+    after = dataset_hashes(g_hdf)
+    written = {f"Geometry/2D Flow Areas/{a}/{ds}" for a, t in by_area.items() for ds in t}
+    rec["datasets_tracked"] = len(before)
+    rec["datasets_written"] = len(written)
+    rec["datasets_changed"] = sorted(k for k in before.keys() | after.keys() if before.get(k) != after.get(k))
+    rec["untouched_datasets_changed"] = sorted(k for k in rec["datasets_changed"] if k not in written)
+    rec["sha256_after"] = sha256(g_hdf)
+    rec["file_byte_identical"] = rec["sha256_after"] == rec["sha256_before"]
+    rec["mtime_restored"] = restore_mtime
+    if rec["untouched_datasets_changed"]:
+        shutil.copy2(backup, g_hdf)
+        raise RuntimeError(f"datasets outside the bundle changed: {rec['untouched_datasets_changed'][:5]}")
+    return rec
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("geometry_hdf", type=Path)
+    ap.add_argument("bundle", type=Path)
+    ap.add_argument("--receipt", type=Path)
+    ap.add_argument("--keep-mtime", action="store_true", help="keep the new write mtime")
+    args = ap.parse_args()
+    rec = write_back(args.geometry_hdf, args.bundle, restore_mtime=not args.keep_mtime)
+    text = json.dumps(rec, indent=2)
+    if args.receipt:
+        args.receipt.write_text(text, encoding="utf-8")
+    print(text)
+
+
+if __name__ == "__main__":
+    main()

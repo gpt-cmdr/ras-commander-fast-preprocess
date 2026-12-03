@@ -1,0 +1,54 @@
+{
+ "bald-eagle": {
+  "units": "us",
+  "sort": "legacy-quicksort",
+  "faces": 37594,
+  "cells": 19597,
+  "s1_bitwise": 37594,
+  "facepoints_bitwise": 19529,
+  "s2_bitwise": 19597,
+  "s3_bitwise": 37594,
+  "s4_bitwise_cells": 19597,
+  "s4_max_ulp": 0,
+  "total_seconds": 0.94
+ },
+ "cummins10m": {
+  "units": "us",
+  "sort": "legacy-quicksort",
+  "faces": 429628,
+  "cells": 194186,
+  "s1_bitwise": 429628,
+  "facepoints_bitwise": 237819,
+  "s2_bitwise": 194186,
+  "s3_bitwise": 429628,
+  "s4_bitwise_cells": 194186,
+  "s4_max_ulp": 0,
+  "total_seconds": 5.92
+ },
+ "tickfaw": {
+  "units": "us",
+  "sort": "legacy-quicksort",
+  "faces": 1098094,
+  "cells": 512675,
+  "s1_bitwise": 1098094,
+  "facepoints_bitwise": 589204,
+  "s2_bitwise": 512675,
+  "s3_bitwise": 1098094,
+  "s4_bitwise_cells": 512675,
+  "s4_max_ulp": 0,
+  "total_seconds": 31.69
+ },
+ "cummins1m": {
+  "units": "us",
+  "sort": "legacy-quicksort",
+  "faces": 3103758,
+  "cells": 1519331,
+  "s1_bitwise": 3103758,
+  "facepoints_bitwise": 1591993,
+  "s2_bitwise": 1519331,
+  "s3_bitwise": 3103758,
+  "s4_bitwise_cells": 1519331,
+  "s4_max_ulp": 0,
+  "total_seconds": 115.3
+ }
+}

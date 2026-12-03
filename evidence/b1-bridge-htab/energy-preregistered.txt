@@ -1,0 +1,8 @@
+AverageConveyance Q=126.75635 Ok(EnergyProfile { stages: [203.74042, 204.30345, 204.46399, 204.54349], residuals: [0.0054473877, 0.00061035156, 7.6293945e-5], iterations: [5, 3, 3] })
+AverageConveyance Q=316.89087 Ok(EnergyProfile { stages: [204.24527, 204.9307, 205.14442, 205.26038], residuals: [0.0002593994, 0.0012512207, 0.00033569336], iterations: [5, 3, 3] })
+AverageSlope Q=126.75635 Ok(EnergyProfile { stages: [203.74042, 204.51839, 204.60953, 204.6655], residuals: [0.00019836426, 0.00024414063, 1.5258789e-5], iterations: [5, 3, 3] })
+AverageSlope Q=316.89087 Ok(EnergyProfile { stages: [204.24527, 205.09535, 205.25487, 205.35468], residuals: [0.00018310547, 0.00019836426, 0.0001373291], iterations: [6, 3, 3] })
+GeometricMean Q=126.75635 Ok(EnergyProfile { stages: [203.74042, 204.34868, 204.49173, 204.56648], residuals: [0.0013427734, 0.00018310547, 3.0517578e-5], iterations: [5, 3, 3] })
+GeometricMean Q=316.89087 Ok(EnergyProfile { stages: [204.24527, 204.97221, 205.17073, 205.28304], residuals: [0.00018310547, 0.000289917, 0.0002746582], iterations: [5, 3, 3] })
+HarmonicMean Q=126.75635 Ok(EnergyProfile { stages: [203.74042, 204.2692, 204.44377, 204.52657], residuals: [0.0004272461, 0.0020751953, 0.00010681152], iterations: [7, 3, 3] })
+HarmonicMean Q=316.89087 Ok(EnergyProfile { stages: [204.24527, 204.90147, 205.12631, 205.24428], residuals: [0.00024414063, 0.0026245117, 0.00036621094], iterations: [5, 3, 3] })

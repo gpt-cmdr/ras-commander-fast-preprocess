@@ -1,0 +1,95 @@
+{
+ "Scott_AFB_2D": {
+  "Faces Profile": {
+   "rows": 65501,
+   "rows_differ": 2,
+   "count_mismatch_rows": 0,
+   "max_abs_same_count": [
+    1e-07,
+    0.0
+   ],
+   "max_ulp_same_count": 1,
+   "max_curve_diff": [
+    0.0689015
+   ],
+   "first_rows": [
+    22181,
+    41710
+   ]
+  },
+  "Faces Area Elevation": {
+   "rows": 65501,
+   "rows_differ": 0,
+   "count_mismatch_rows": 0,
+   "max_abs_same_count": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "max_ulp_same_count": 0,
+   "max_curve_diff": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "first_rows": []
+  },
+  "Cells Volume Elevation": {
+   "rows": 27957,
+   "rows_differ": 0,
+   "count_mismatch_rows": 0,
+   "max_abs_same_count": [
+    0.0,
+    0.0
+   ],
+   "max_ulp_same_count": 0,
+   "max_curve_diff": [
+    0.0
+   ],
+   "first_rows": []
+  },
+  "FacePoints Elevation": {
+   "elements": 38377,
+   "differ": 0,
+   "max_abs": 0.0,
+   "max_ulp": 0,
+   "first": []
+  },
+  "Faces Minimum Elevation": {
+   "elements": 65501,
+   "differ": 0,
+   "max_abs": 0.0,
+   "max_ulp": 0,
+   "first": []
+  },
+  "Faces Low Elevation Centroid": {
+   "elements": 65501,
+   "differ": 0,
+   "max_abs": 0.0,
+   "max_ulp": 0,
+   "first": []
+  },
+  "Cells Minimum Elevation": {
+   "elements": 27957,
+   "differ": 0,
+   "max_abs": 0.0,
+   "max_ulp": 0,
+   "first": []
+  },
+  "Cells Surface Area": {
+   "elements": 27957,
+   "differ": 0,
+   "max_abs": 0.0,
+   "max_ulp": 0,
+   "first": []
+  },
+  "Cells Center Manning's n": {
+   "elements": 27957,
+   "differ": 0,
+   "max_abs": 0.0,
+   "max_ulp": 0,
+   "first": []
+  }
+ }
+}

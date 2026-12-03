@@ -1,0 +1,846 @@
+{
+ "base0": {
+  "base": "muncie",
+  "register_rasmap": true,
+  "forms": [],
+  "native_oracle": {
+   "wall_s": 4.31,
+   "file_version": "b'HEC-RAS 7.0.1 June 2026'",
+   "sha256": "2f453e1cbbcbe9689ebcd6c44792e8dfc1dae489f62a91cfa1fd058fe50a5405"
+  }
+ },
+ "base0t": {
+  "base": "muncie-t0",
+  "register_rasmap": true,
+  "forms": [],
+  "native_oracle": {
+   "wall_s": 3.44,
+   "file_version": "b'HEC-RAS 7.0.1 June 2026'",
+   "sha256": "dbbcb44d4defc62703ac885dd06882c70d1a45db7a1cb8fb5211a3091dad1532"
+  }
+ },
+ "be_base": {
+  "base": "be09",
+  "register_rasmap": true,
+  "forms": [],
+  "native_oracle": {
+   "wall_s": 15.3,
+   "file_version": "b'HEC-RAS 7.0.1 June 2026'",
+   "sha256": "e5f13a4b165df6288d2fa953339fc6906b325bf1b4a9a8d46bffcebdffcc32ad"
+  }
+ },
+ "be_multi": {
+  "base": "be09",
+  "register_rasmap": true,
+  "forms": [
+   [
+    "polygon",
+    "set_value",
+    "P17786"
+   ],
+   [
+    "ellipse",
+    "take_lower",
+    "E17858"
+   ],
+   [
+    "channel",
+    "take_lower",
+    "C17714"
+   ],
+   [
+    "high_ground",
+    "take_higher",
+    "L17670"
+   ],
+   [
+    "polygon",
+    "take_higher",
+    "H17611"
+   ],
+   [
+    "polygon",
+    "set_value",
+    "T15216"
+   ],
+   [
+    "ellipse",
+    "set_value",
+    "F15173"
+   ]
+  ],
+  "native_oracle": {
+   "wall_s": 24.16,
+   "file_version": "b'HEC-RAS 7.0.1 June 2026'",
+   "sha256": "40b7b1ba6e638ac226fe0333979cb4dede193400caf011cd4d47a63c5a064a23"
+  },
+  "native_changes_vs_base": {
+   "BaldEagleCr": {
+    "faces_profile": 0,
+    "faces_table": 0,
+    "cells_table": 5,
+    "FacePoints Elevation": 0,
+    "Faces Minimum Elevation": 0,
+    "Cells Minimum Elevation": 2
+   }
+  }
+ },
+ "c0t": {
+  "base": "muncie-t0",
+  "register_rasmap": true,
+  "forms": [
+   [
+    "channel",
+    "take_lower",
+    "Chan1"
+   ]
+  ],
+  "native_oracle": {
+   "wall_s": 4.47,
+   "file_version": "b'HEC-RAS 7.0.1 June 2026'",
+   "sha256": "dafab6af66e08e3c8873d412b828da1cf29da33c43fbf334db4266c91dabde80"
+  },
+  "native_changes_vs_base": {
+   "2D Interior Area": {
+    "faces_profile": 19,
+    "faces_table": 9,
+    "cells_table": 4,
+    "FacePoints Elevation": 1,
+    "Faces Minimum Elevation": 2,
+    "Cells Minimum Elevation": 1
+   }
+  }
+ },
+ "c1t": {
+  "base": "muncie-t0",
+  "register_rasmap": true,
+  "forms": [
+   [
+    "channel",
+    "take_lower",
+    "Chan1"
+   ]
+  ],
+  "native_oracle": {
+   "wall_s": 4.58,
+   "file_version": "b'HEC-RAS 7.0.1 June 2026'",
+   "sha256": "7999f505929828cde674214d8356c402a5a3c935bf9b492a7f9534188571b71e"
+  },
+  "native_changes_vs_base": {
+   "2D Interior Area": {
+    "faces_profile": 25,
+    "faces_table": 25,
+    "cells_table": 18,
+    "FacePoints Elevation": 8,
+    "Faces Minimum Elevation": 25,
+    "Cells Minimum Elevation": 18
+   }
+  }
+ },
+ "c2t": {
+  "base": "muncie-t0",
+  "register_rasmap": true,
+  "forms": [
+   [
+    "channel",
+    "take_lower",
+    "Chan2"
+   ]
+  ],
+  "native_oracle": {
+   "wall_s": 6.68,
+   "file_version": "b'HEC-RAS 7.0.1 June 2026'",
+   "sha256": "df88e99e6e3ff362cc8c12432a6b8dbc9b670724ec12746681ec4e54dbe0f10f"
+  },
+  "native_changes_vs_base": {
+   "2D Interior Area": {
+    "faces_profile": 25,
+    "faces_table": 25,
+    "cells_table": 18,
+    "FacePoints Elevation": 8,
+    "Faces Minimum Elevation": 25,
+    "Cells Minimum Elevation": 18
+   }
+  }
+ },
+ "c3t": {
+  "base": "muncie-t0",
+  "register_rasmap": true,
+  "forms": [
+   [
+    "channel",
+    "take_lower",
+    "Chan3"
+   ]
+  ],
+  "native_oracle": {
+   "wall_s": 7.27,
+   "file_version": "b'HEC-RAS 7.0.1 June 2026'",
+   "sha256": "33b1961e5cd2b4d15b704ee47b4b9a0c87be77bf390a8b405eca7588b663edef"
+  },
+  "native_changes_vs_base": {
+   "2D Interior Area": {
+    "faces_profile": 25,
+    "faces_table": 25,
+    "cells_table": 18,
+    "FacePoints Elevation": 8,
+    "Faces Minimum Elevation": 25,
+    "Cells Minimum Elevation": 18
+   }
+  }
+ },
+ "c4t": {
+  "base": "muncie-t0",
+  "register_rasmap": true,
+  "forms": [
+   [
+    "channel",
+    "take_lower",
+    "Chan4"
+   ]
+  ],
+  "native_oracle": {
+   "wall_s": 5.23,
+   "file_version": "b'HEC-RAS 7.0.1 June 2026'",
+   "sha256": "b6c071d50f43e6c884cfe4111c962bb7e049eb986d7cc7e44eed48ee8c25ed12"
+  },
+  "native_changes_vs_base": {
+   "2D Interior Area": {
+    "faces_profile": 31,
+    "faces_table": 31,
+    "cells_table": 22,
+    "FacePoints Elevation": 10,
+    "Faces Minimum Elevation": 31,
+    "Cells Minimum Elevation": 22
+   }
+  }
+ },
+ "i_chan": {
+  "base": "muncie",
+  "register_rasmap": true,
+  "forms": [
+   [
+    "channel",
+    "take_lower",
+    "Culv"
+   ]
+  ],
+  "native_oracle": {
+   "wall_s": 3.76,
+   "file_version": "b'HEC-RAS 7.0.1 June 2026'",
+   "sha256": "f87adf7217a6a75d7f0180eb03248e5f3611051b4dc8dfe62ac2a9a5e5a85366"
+  },
+  "native_changes_vs_base": {
+   "2D Interior Area": {
+    "faces_profile": 0,
+    "faces_table": 0,
+    "cells_table": 1,
+    "FacePoints Elevation": 0,
+    "Faces Minimum Elevation": 0,
+    "Cells Minimum Elevation": 1
+   }
+  }
+ },
+ "i_ell": {
+  "base": "muncie",
+  "register_rasmap": true,
+  "forms": [
+   [
+    "ellipse",
+    "set_value",
+    "Ell"
+   ]
+  ],
+  "native_oracle": {
+   "wall_s": 3.7,
+   "file_version": "b'HEC-RAS 7.0.1 June 2026'",
+   "sha256": "34d6bc7d2f588f9a92644c0181630b108dad3032f970eb2c826d9c22d8a54d39"
+  },
+  "native_changes_vs_base": {
+   "2D Interior Area": {
+    "faces_profile": 0,
+    "faces_table": 0,
+    "cells_table": 3,
+    "FacePoints Elevation": 0,
+    "Faces Minimum Elevation": 0,
+    "Cells Minimum Elevation": 1
+   }
+  }
+ },
+ "i_levee": {
+  "base": "muncie",
+  "register_rasmap": true,
+  "forms": [
+   [
+    "high_ground",
+    "take_higher",
+    "Berm"
+   ]
+  ],
+  "native_oracle": {
+   "wall_s": 3.6,
+   "file_version": "b'HEC-RAS 7.0.1 June 2026'",
+   "sha256": "20491342b9d914946ecc38b7942a6627b278f97df807ce75fd4c6d254ba3aa42"
+  },
+  "native_changes_vs_base": {
+   "2D Interior Area": {
+    "faces_profile": 0,
+    "faces_table": 0,
+    "cells_table": 1,
+    "FacePoints Elevation": 0,
+    "Faces Minimum Elevation": 0,
+    "Cells Minimum Elevation": 0
+   }
+  }
+ },
+ "i_levee2": {
+  "base": "muncie",
+  "register_rasmap": true,
+  "forms": [
+   [
+    "high_ground",
+    "take_higher",
+    "Berm"
+   ]
+  ],
+  "native_oracle": {
+   "wall_s": 3.52,
+   "file_version": "b'HEC-RAS 7.0.1 June 2026'",
+   "sha256": "91dd051a7ad0bf62e29233999abd2e41c50815b8b1071ee11819175c4a0afbeb"
+  },
+  "native_changes_vs_base": {
+   "2D Interior Area": {
+    "faces_profile": 0,
+    "faces_table": 0,
+    "cells_table": 1,
+    "FacePoints Elevation": 0,
+    "Faces Minimum Elevation": 0,
+    "Cells Minimum Elevation": 0
+   }
+  }
+ },
+ "i_levee3": {
+  "base": "muncie",
+  "register_rasmap": true,
+  "forms": [
+   [
+    "high_ground",
+    "take_higher",
+    "BermClamp"
+   ]
+  ],
+  "native_oracle": {
+   "wall_s": 3.53,
+   "file_version": "b'HEC-RAS 7.0.1 June 2026'",
+   "sha256": "38fefa8084697c9b9087bf30d6de4332aaa598aebfa888a2eea3a3f0e75b1bca"
+  },
+  "native_changes_vs_base": {
+   "2D Interior Area": {
+    "faces_profile": 0,
+    "faces_table": 0,
+    "cells_table": 1,
+    "FacePoints Elevation": 0,
+    "Faces Minimum Elevation": 0,
+    "Cells Minimum Elevation": 0
+   }
+  }
+ },
+ "i_multi": {
+  "base": "muncie",
+  "register_rasmap": true,
+  "forms": [
+   [
+    "polygon",
+    "set_value",
+    "PadSet"
+   ],
+   [
+    "polygon",
+    "take_higher",
+    "PadHi"
+   ],
+   [
+    "polygon",
+    "take_lower",
+    "PadLo"
+   ],
+   [
+    "ellipse",
+    "set_value",
+    "Ell"
+   ],
+   [
+    "channel",
+    "take_lower",
+    "Culv"
+   ],
+   [
+    "high_ground",
+    "take_higher",
+    "Berm"
+   ],
+   [
+    "polygon",
+    "set_value",
+    "PadUnder"
+   ],
+   [
+    "ellipse",
+    "take_lower",
+    "EllOver"
+   ]
+  ],
+  "native_oracle": {
+   "wall_s": 3.95,
+   "file_version": "b'HEC-RAS 7.0.1 June 2026'",
+   "sha256": "67e980f173299fc4d64946448019be1ad5a9022be8b853f62af90ef3d1332032"
+  },
+  "native_changes_vs_base": {
+   "2D Interior Area": {
+    "faces_profile": 0,
+    "faces_table": 0,
+    "cells_table": 8,
+    "FacePoints Elevation": 0,
+    "Faces Minimum Elevation": 0,
+    "Cells Minimum Elevation": 3
+   }
+  }
+ },
+ "i_multi2": {
+  "base": "muncie",
+  "register_rasmap": true,
+  "forms": [
+   [
+    "polygon",
+    "set_value",
+    "PadSet"
+   ],
+   [
+    "polygon",
+    "take_higher",
+    "PadHi"
+   ],
+   [
+    "polygon",
+    "take_lower",
+    "PadLo"
+   ],
+   [
+    "ellipse",
+    "set_value",
+    "Ell"
+   ],
+   [
+    "channel",
+    "take_lower",
+    "S"
+   ],
+   [
+    "high_ground",
+    "take_higher",
+    "Berm"
+   ],
+   [
+    "high_ground",
+    "take_higher",
+    "BermClamp"
+   ],
+   [
+    "polygon",
+    "set_value",
+    "PadUnder"
+   ],
+   [
+    "ellipse",
+    "take_lower",
+    "EllOver"
+   ],
+   [
+    "channel",
+    "take_lower",
+    "BurnOverPad"
+   ]
+  ],
+  "native_oracle": {
+   "wall_s": 3.54,
+   "file_version": "b'HEC-RAS 7.0.1 June 2026'",
+   "sha256": "3eecefb7dca754fd0aefb73214dd09c0ee88f862d7e86af270a23e7e4cd88f49"
+  },
+  "native_changes_vs_base": {
+   "2D Interior Area": {
+    "faces_profile": 0,
+    "faces_table": 0,
+    "cells_table": 10,
+    "FacePoints Elevation": 0,
+    "Faces Minimum Elevation": 0,
+    "Cells Minimum Elevation": 4
+   }
+  }
+ },
+ "i_poly_hi": {
+  "base": "muncie",
+  "register_rasmap": true,
+  "forms": [
+   [
+    "polygon",
+    "take_higher",
+    "PadHi"
+   ]
+  ],
+  "native_oracle": {
+   "wall_s": 3.69,
+   "file_version": "b'HEC-RAS 7.0.1 June 2026'",
+   "sha256": "65499164d730bc7fb2af03839015c0edb9e66971f787837d4da4181eab636d66"
+  },
+  "native_changes_vs_base": {
+   "2D Interior Area": {
+    "faces_profile": 0,
+    "faces_table": 0,
+    "cells_table": 1,
+    "FacePoints Elevation": 0,
+    "Faces Minimum Elevation": 0,
+    "Cells Minimum Elevation": 0
+   }
+  }
+ },
+ "i_poly_lo": {
+  "base": "muncie",
+  "register_rasmap": true,
+  "forms": [
+   [
+    "polygon",
+    "take_lower",
+    "PadLo"
+   ]
+  ],
+  "native_oracle": {
+   "wall_s": 3.73,
+   "file_version": "b'HEC-RAS 7.0.1 June 2026'",
+   "sha256": "23f0b925db3ba16f8e06befef19b2999b907ae68e474dfec395a97681f902057"
+  },
+  "native_changes_vs_base": {
+   "2D Interior Area": {
+    "faces_profile": 0,
+    "faces_table": 0,
+    "cells_table": 1,
+    "FacePoints Elevation": 0,
+    "Faces Minimum Elevation": 0,
+    "Cells Minimum Elevation": 1
+   }
+  }
+ },
+ "i_poly_set": {
+  "base": "muncie",
+  "register_rasmap": true,
+  "forms": [
+   [
+    "polygon",
+    "set_value",
+    "PadSet"
+   ]
+  ],
+  "native_oracle": {
+   "wall_s": 3.78,
+   "file_version": "b'HEC-RAS 7.0.1 June 2026'",
+   "sha256": "ba58f2ddd47366afef6a46e5a4730a42455629b6196543e6a38be91779a274e0"
+  },
+  "native_changes_vs_base": {
+   "2D Interior Area": {
+    "faces_profile": 0,
+    "faces_table": 0,
+    "cells_table": 1,
+    "FacePoints Elevation": 0,
+    "Faces Minimum Elevation": 0,
+    "Cells Minimum Elevation": 0
+   }
+  }
+ },
+ "j_bend_flat": {
+  "base": "muncie",
+  "register_rasmap": true,
+  "forms": [
+   [
+    "channel",
+    "take_lower",
+    "B"
+   ]
+  ],
+  "native_oracle": {
+   "wall_s": 3.79,
+   "file_version": "b'HEC-RAS 7.0.1 June 2026'",
+   "sha256": "c2f4d599669cd2d91e463feda24ace5043aee4981d8311ef85ef9111aadd962d"
+  }
+ },
+ "j_bend_full": {
+  "base": "muncie",
+  "register_rasmap": true,
+  "forms": [
+   [
+    "channel",
+    "take_lower",
+    "B"
+   ]
+  ],
+  "native_oracle": {
+   "wall_s": 3.98,
+   "file_version": "b'HEC-RAS 7.0.1 June 2026'",
+   "sha256": "d8eb385c961b61dc945b4bfc7b49bdcf6936138ba6a5cdb06bcebb37f9d23eef"
+  }
+ },
+ "j_bend_sym": {
+  "base": "muncie",
+  "register_rasmap": true,
+  "forms": [
+   [
+    "channel",
+    "take_lower",
+    "B"
+   ]
+  ],
+  "native_oracle": {
+   "wall_s": 3.71,
+   "file_version": "b'HEC-RAS 7.0.1 June 2026'",
+   "sha256": "1f6cd3e47883ad357631683b49f59e12944672ebc730dfed17926a72ee3bc25e"
+  }
+ },
+ "j_straight_clamp": {
+  "base": "muncie",
+  "register_rasmap": true,
+  "forms": [
+   [
+    "channel",
+    "take_lower",
+    "S"
+   ]
+  ],
+  "native_oracle": {
+   "wall_s": 3.68,
+   "file_version": "b'HEC-RAS 7.0.1 June 2026'",
+   "sha256": "a2b3014ff0aa838e24facdda8b7e70936b9099f38029883b6441224eb14da5a0"
+  }
+ },
+ "j_straight_full": {
+  "base": "muncie",
+  "register_rasmap": true,
+  "forms": [
+   [
+    "channel",
+    "take_lower",
+    "S"
+   ]
+  ],
+  "native_oracle": {
+   "wall_s": 4.5,
+   "file_version": "b'HEC-RAS 7.0.1 June 2026'",
+   "sha256": "fb36328665636868b970fcfd1f31d42768784aa7932a1af3f35d5a3d9c34272e"
+  }
+ },
+ "p1": {
+  "base": "muncie",
+  "register_rasmap": true,
+  "forms": [
+   [
+    "polygon",
+    "set_value",
+    "Pad1"
+   ]
+  ],
+  "native_oracle": {
+   "wall_s": 6.01,
+   "file_version": "b'HEC-RAS 7.0.1 June 2026'",
+   "sha256": "57136cb1f34e63f7211a300c13a0156070255828563c24c24da5f420781c02af"
+  },
+  "native_changes_vs_base": {
+   "2D Interior Area": {
+    "faces_profile": 37,
+    "faces_table": 37,
+    "cells_table": 25,
+    "FacePoints Elevation": 13,
+    "Faces Minimum Elevation": 24,
+    "Cells Minimum Elevation": 10
+   }
+  }
+ },
+ "p1h": {
+  "base": "muncie",
+  "register_rasmap": false,
+  "forms": [
+   [
+    "polygon",
+    "set_value",
+    "Pad1"
+   ]
+  ],
+  "native_oracle": {
+   "wall_s": 4.15,
+   "file_version": "b'HEC-RAS 7.0.1 June 2026'",
+   "sha256": "9651a4cf3264f9ed594e868f59bacb9cc384c50eaed6ce3c0fd82be79ea1b845"
+  },
+  "native_changes_vs_base": {
+   "2D Interior Area": {
+    "faces_profile": 37,
+    "faces_table": 37,
+    "cells_table": 25,
+    "FacePoints Elevation": 13,
+    "Faces Minimum Elevation": 24,
+    "Cells Minimum Elevation": 10
+   }
+  }
+ },
+ "p1t": {
+  "base": "muncie-t0",
+  "register_rasmap": true,
+  "forms": [
+   [
+    "polygon",
+    "set_value",
+    "Pad1"
+   ]
+  ],
+  "native_oracle": {
+   "wall_s": 4.34,
+   "file_version": "b'HEC-RAS 7.0.1 June 2026'",
+   "sha256": "e41654242cdf105890084edb2c3b35b87793a2f38ac04f8c30f717a14e3aee46"
+  },
+  "native_changes_vs_base": {
+   "2D Interior Area": {
+    "faces_profile": 37,
+    "faces_table": 37,
+    "cells_table": 25,
+    "FacePoints Elevation": 13,
+    "Faces Minimum Elevation": 24,
+    "Cells Minimum Elevation": 10
+   }
+  }
+ },
+ "p2": {
+  "base": "muncie",
+  "register_rasmap": true,
+  "forms": [
+   [
+    "polygon",
+    "set_value",
+    "Rect"
+   ]
+  ],
+  "native_oracle": {
+   "wall_s": 4.48,
+   "file_version": "b'HEC-RAS 7.0.1 June 2026'",
+   "sha256": "d8cf19248c1115d0714106945fae797074baa0ba12fa6a67a88c545b440283ba"
+  },
+  "native_changes_vs_base": {
+   "2D Interior Area": {
+    "faces_profile": 24,
+    "faces_table": 24,
+    "cells_table": 16,
+    "FacePoints Elevation": 9,
+    "Faces Minimum Elevation": 18,
+    "Cells Minimum Elevation": 9
+   }
+  }
+ },
+ "p2t": {
+  "base": "muncie-t0",
+  "register_rasmap": true,
+  "forms": [
+   [
+    "polygon",
+    "set_value",
+    "Rect"
+   ]
+  ],
+  "native_oracle": {
+   "wall_s": 4.81,
+   "file_version": "b'HEC-RAS 7.0.1 June 2026'",
+   "sha256": "adbe19cbe95dfe4e7a84068b0bdb1de6c3c2f3beb8a8428bc53235514fcfbfa5"
+  },
+  "native_changes_vs_base": {
+   "2D Interior Area": {
+    "faces_profile": 24,
+    "faces_table": 24,
+    "cells_table": 16,
+    "FacePoints Elevation": 9,
+    "Faces Minimum Elevation": 18,
+    "Cells Minimum Elevation": 9
+   }
+  }
+ },
+ "p5t": {
+  "base": "muncie-t0",
+  "register_rasmap": true,
+  "forms": [
+   [
+    "polygon",
+    "set_value",
+    "Rect5"
+   ]
+  ],
+  "native_oracle": {
+   "wall_s": 4.6,
+   "file_version": "b'HEC-RAS 7.0.1 June 2026'",
+   "sha256": "be1caee87c1fe85e6393b1a9c58a239ec7cb7c12e5da192cef9ed33c5af38ffa"
+  },
+  "native_changes_vs_base": {
+   "2D Interior Area": {
+    "faces_profile": 24,
+    "faces_table": 24,
+    "cells_table": 16,
+    "FacePoints Elevation": 9,
+    "Faces Minimum Elevation": 18,
+    "Cells Minimum Elevation": 9
+   }
+  }
+ },
+ "p6t": {
+  "base": "muncie-t0",
+  "register_rasmap": true,
+  "forms": [
+   [
+    "polygon",
+    "set_value",
+    "Diamond"
+   ]
+  ],
+  "native_oracle": {
+   "wall_s": 4.09,
+   "file_version": "b'HEC-RAS 7.0.1 June 2026'",
+   "sha256": "893a0729dfcd66c93429878fcffa9ecbca258f529c4904af04c03d55afa7e143"
+  },
+  "native_changes_vs_base": {
+   "2D Interior Area": {
+    "faces_profile": 48,
+    "faces_table": 48,
+    "cells_table": 31,
+    "FacePoints Elevation": 18,
+    "Faces Minimum Elevation": 35,
+    "Cells Minimum Elevation": 15
+   }
+  }
+ },
+ "p7t": {
+  "base": "muncie-t0",
+  "register_rasmap": true,
+  "forms": [
+   [
+    "polygon",
+    "set_value",
+    "Para"
+   ]
+  ],
+  "native_oracle": {
+   "wall_s": 4.27,
+   "file_version": "b'HEC-RAS 7.0.1 June 2026'",
+   "sha256": "e2cdaa3d805e5ecf8d0fadb0a13d50df735daa7fef09bedb4a60a483dd184224"
+  },
+  "native_changes_vs_base": {
+   "2D Interior Area": {
+    "faces_profile": 33,
+    "faces_table": 33,
+    "cells_table": 22,
+    "FacePoints Elevation": 12,
+    "Faces Minimum Elevation": 24,
+    "Cells Minimum Elevation": 11
+   }
+  }
+ }
+}

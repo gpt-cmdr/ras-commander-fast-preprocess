@@ -1,0 +1,5 @@
+{"base": "muncie", "geom": "Muncie.g02", "terrain": "Terrain/Terrain.hdf", "mods": [
+ {"kind": "ellipse", "name": "Ell", "mode": "set_value", "ellipses": [
+   {"center": [408050.3, 1802899.7], "radius_x": 15.2, "radius_y": 9.3, "elevation": 944.21},
+   {"center": [408150.6, 1802900.4], "radius_x": 11.0, "radius_y": 16.4, "elevation": 939.83, "mode": "take_lower"},
+   {"center": [408249.1, 1802899.2], "radius_x": 13.7, "elevation": 943.6, "mode": "take_higher"}]}]}

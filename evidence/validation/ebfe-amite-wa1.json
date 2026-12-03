@@ -1,0 +1,125 @@
+{
+  "case": "ebfe-amite-wa1",
+  "source": "T:\\FEMA eBFE\\Organized\\Amite_08070202\\RAS Model\\WA1",
+  "geometry": "WA1_LA.g01",
+  "prep_done": {
+    "case": "ebfe-amite-wa1",
+    "step": "prep",
+    "source": "T:\\FEMA eBFE\\Organized\\Amite_08070202\\RAS Model\\WA1",
+    "features_note": "",
+    "copy": {
+      "robocopy_rc": 1,
+      "seconds": 15.9,
+      "copied_bytes": 7051476784,
+      "delivered_hdf": "a local work folder",
+      "delivered_sha256": "1aa704b62d091f1358d07aac7d833cf0caa79bb382daf3c1dfa245fd8907189d"
+    },
+    "delivered_inventory": {
+      "file_version": "HEC-RAS 7.0.1 June 2026",
+      "units": "US Customary",
+      "terrain_ref": ".\\Terrain\\Terrain.hdf",
+      "land_cover_ref": ".\\Land Cover\\LandCover.tif",
+      "infiltration_ref": null,
+      "total_cells": 0,
+      "total_faces": 0,
+      "terrain": {
+        "sources": [
+          [
+            "Terrain.DEM_10ft",
+            1857.26
+          ]
+        ],
+        "stitch_tin": true,
+        "root_modifications": [],
+        "terrain_link": "HardLink"
+      },
+      "areas": {}
+    },
+    "text_features": {
+      "breaklines": 62,
+      "refinement_regions": 0,
+      "lcmann_region_tables": 0,
+      "lcmann_table_rows_header": [
+        "0"
+      ],
+      "connections": 1,
+      "storage_areas_2d": 1,
+      "program_version": "5.01"
+    },
+    "plan": "02",
+    "plans_sharing_geometry": [
+      "02",
+      "01",
+      "05",
+      "04",
+      "03",
+      "06",
+      "07"
+    ],
+    "geometry_preprocessor": {
+      "success": false,
+      "seconds": 1.7,
+      "error": "- Error generating Mesh. Please review mesh for errors.",
+      "error_count": 2,
+      "warning_count": 0,
+      "first_error_line": "- Error generating Mesh. Please review mesh for errors.",
+      "return_code": 0,
+      "timed_out": false,
+      "output_changed": false,
+      "executable_sha256": null,
+      "elapsed_seconds": 1.735966682434082,
+      "stdout_tail": "Current executing assembly Folder: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\r\nServer: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\\PipeServer.exe\r\nStarting async client on 'e63749e2-c15d-485b-9959-b6e27e5c2a54'\r\nClient connected.\r\nCurrent executing assembly Folder: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\r\nServer: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\\PipeServer.exe\r\nStarting async client on '5670bcdd-72fd-41d1-84b2-24dddcf8d302'\r\nClient connected.\r\nCurrent executing assembly Folder: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\r\nServer: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\\PipeServer.exe\r\nStarting async client on 'e658dff5-70e5-4efa-bdec-257bee8f649d'\r\nClient connected.\r\n"
+    },
+    "converted": false,
+    "fallback": "delivered geometry HDF (7.0.1 conversion failed); Mapper recompute on the delivered mesh",
+    "pristine_sha256": "1aa704b62d091f1358d07aac7d833cf0caa79bb382daf3c1dfa245fd8907189d",
+    "pristine_inventory": {
+      "file_version": "HEC-RAS 5.0.3 September 2016",
+      "units": "US Customary",
+      "terrain_ref": ".\\Terrain\\Terrain.hdf",
+      "land_cover_ref": ".\\Land Cover\\LandCover.tif",
+      "infiltration_ref": null,
+      "total_cells": 46319,
+      "total_faces": 92802,
+      "terrain": {
+        "sources": [],
+        "stitch_tin": null,
+        "probe_error": "FileNotFoundError(2, \"Unable to synchronously open file (unable to open file: name = 'a local work folder', errno = 2, error message = 'No such file or directory', flags = 0, o_flags = 0)\")"
+      },
+      "areas": {
+        "WA1_LA": {
+          "cells_total": 46319,
+          "cells_active": 45163,
+          "faces": 92802,
+          "face_points": 47640,
+          "profile_points_mean": null,
+          "profile_points_max": null,
+          "long_faces_gt_1000": null,
+          "face_length_max": 435.952,
+          "classification_groups": [],
+          "flags": {
+            "Composite LC": null,
+            "Multiple Face Mann n": null,
+            "Face Profile Tolerance": 0.009999999776482582,
+            "Manning's n": 0.05999999865889549
+          }
+        }
+      }
+    },
+    "finished": "2026-11-26 07:02:25"
+  },
+  "oracle_error": {
+    "case": "ebfe-amite-wa1",
+    "step": "oracle",
+    "error": "ValueError('WA1_LA missing [\"Cells Center Manning\\'s n\"]')",
+    "traceback": "Traceback (most recent call last):\n  File \"a local work folder\", line 603, in run_case\n    rec = STEPS[s](c)\n  File \"a local work folder\", line 440, in step_oracle\n    cap = capture(p[\"oracle\"], [])\n  File \"a network share\", line 93, in capture\n    raise ValueError(f\"{name} missing {sorted(missing)}\")\nValueError: WA1_LA missing [\"Cells Center Manning's n\"]\n",
+    "at": "2026-11-26 07:02:27"
+  },
+  "rust_error": {
+    "case": "ebfe-amite-wa1",
+    "step": "rust",
+    "error": "RuntimeError('no native 7.0.1 producer: Mapper oracle failed and the model was not converted')",
+    "traceback": "Traceback (most recent call last):\n  File \"a local work folder\", line 603, in run_case\n    rec = STEPS[s](c)\n  File \"a local work folder\", line 549, in step_rust\n    raise RuntimeError(\"no native 7.0.1 producer: Mapper oracle failed and the model was not converted\")\nRuntimeError: no native 7.0.1 producer: Mapper oracle failed and the model was not converted\n",
+    "at": "2026-11-26 07:02:27"
+  }
+}

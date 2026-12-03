@@ -1,0 +1,29 @@
+{
+  "variant": "ga-full-clc",
+  "spec": {
+    "mfn": false,
+    "clc": true,
+    "infiltration": "green_ampt",
+    "fill_ga": true
+  },
+  "steps": [
+    {
+      "add_infiltration_layer": "a local work folder Data\\InfilGA.hdf"
+    },
+    {
+      "set_infiltration_sidecar_parameters": {
+        "Residual Soil Water Content": 0.027,
+        "Pore Size Distribution Index": 0.22
+      }
+    },
+    {
+      "associate_geometry_layers": "a local work folder"
+    },
+    {
+      "run_geometry_preprocessor": "GeometryPreprocessResult(SUCCESS, plan=03, geom=09, flow_type=Unsteady, time=142.6s)",
+      "success": true,
+      "error": null,
+      "seconds": 142.64
+    }
+  ]
+}

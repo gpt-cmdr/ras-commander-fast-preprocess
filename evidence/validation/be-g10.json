@@ -1,0 +1,2032 @@
+{
+  "case": "be-g10",
+  "source": "a local work folder",
+  "geometry": "BaldEagleDamBrk.g10",
+  "prep_done": {
+    "case": "be-g10",
+    "step": "prep",
+    "source": "a local work folder",
+    "features_note": "",
+    "copy": {
+      "robocopy_rc": 1,
+      "seconds": 2.9,
+      "copied_bytes": 328584841,
+      "delivered_hdf": "a local work folder",
+      "delivered_sha256": "21d52a610b0ce9e6389c35e34c8cda27f65298b15f4f96eaf0ea01380125441e"
+    },
+    "delivered_inventory": {
+      "file_version": "HEC-RAS 6.2.0 March 2022",
+      "units": "US Customary",
+      "terrain_ref": ".\\Terrain\\Terrain50.hdf",
+      "land_cover_ref": ".\\Land Classification\\LandCover.hdf",
+      "infiltration_ref": null,
+      "total_cells": 5679,
+      "total_faces": 10937,
+      "terrain": {
+        "sources": [
+          [
+            "Terrain50.baldeagledem",
+            178.16
+          ],
+          [
+            "Terrain50.dtm_20ft",
+            11.33
+          ]
+        ],
+        "stitch_tin": true,
+        "root_modifications": [],
+        "terrain_link": "HardLink"
+      },
+      "areas": {
+        "Upstream2D": {
+          "cells_total": 5679,
+          "cells_active": null,
+          "faces": 10937,
+          "face_points": 5608,
+          "profile_points_mean": null,
+          "profile_points_max": null,
+          "long_faces_gt_1000": null,
+          "face_length_max": 383.086,
+          "classification_groups": [
+            "Reach Connections"
+          ],
+          "flags": {
+            "Composite LC": null,
+            "Multiple Face Mann n": null,
+            "Face Profile Tolerance": null,
+            "Manning's n": null
+          }
+        }
+      }
+    },
+    "text_features": {
+      "breaklines": 0,
+      "refinement_regions": 0,
+      "lcmann_region_tables": 0,
+      "lcmann_table_rows_header": [
+        "16"
+      ],
+      "connections": 0,
+      "storage_areas_2d": 1,
+      "program_version": "5.03"
+    },
+    "plan": "17",
+    "plans_sharing_geometry": [
+      "17"
+    ],
+    "geometry_preprocessor": {
+      "success": true,
+      "seconds": 108.5,
+      "error": null,
+      "error_count": 0,
+      "warning_count": 0,
+      "first_error_line": null,
+      "return_code": 0,
+      "timed_out": false,
+      "output_changed": false,
+      "executable_sha256": null,
+      "elapsed_seconds": 108.47495603561401,
+      "stdout_tail": "Current executing assembly Folder: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\r\nServer: C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.1\\PipeServer.exe\r\nStarting async client on '22103be6-97cf-470c-b040-d2f5c77dd101'\r\nClient connected.\r\n  Updating mesh 'Geometry/2D Flow Areas/Upstream2D' to date 26Nov2026 06:36:32\r\n"
+    },
+    "pristine_sha256": "880985fc230e2a1a40121266229e67fc6813f687b7c430a76620ef72e23b8df1",
+    "pristine_inventory": {
+      "file_version": "HEC-RAS 7.0.1 June 2026",
+      "units": "US Customary",
+      "terrain_ref": ".\\Terrain\\Terrain50.hdf",
+      "land_cover_ref": ".\\Land Classification\\LandCover.hdf",
+      "infiltration_ref": null,
+      "total_cells": 5679,
+      "total_faces": 10937,
+      "terrain": {
+        "sources": [],
+        "stitch_tin": null,
+        "probe_error": "FileNotFoundError(2, \"Unable to synchronously open file (unable to open file: name = 'a local work folder', errno = 2, error message = 'No such file or directory', flags = 0, o_flags = 0)\")"
+      },
+      "areas": {
+        "Upstream2D": {
+          "cells_total": 5679,
+          "cells_active": 5330,
+          "faces": 10937,
+          "face_points": 5608,
+          "profile_points_mean": 18.02,
+          "profile_points_max": 47,
+          "long_faces_gt_1000": 0,
+          "face_length_max": 383.086,
+          "classification_groups": [
+            "Reach Connections"
+          ],
+          "flags": {
+            "Composite LC": 0,
+            "Multiple Face Mann n": 0,
+            "Face Profile Tolerance": 0.009999999776482582,
+            "Manning's n": 0.05999999865889549
+          }
+        }
+      }
+    },
+    "finished": "2026-11-26 06:38:15"
+  },
+  "oracle_done": {
+    "case": "be-g10",
+    "step": "oracle",
+    "wall_s": 7.33,
+    "oracle": "a local work folder",
+    "oracle_sha256": "dd5eb4bf694ba3f51597b8431b624f1e86da4adedd3cadf961e1a3c5ed3306ce",
+    "native_stage_lines": [
+      "LAYER=2D Face Profiles Time (1/4): 2.01 sec (Upstream2D)",
+      "LAYER=2D Manning's n layer time (2/4): 0.09 sec (Upstream2D)",
+      "LAYER=2D Face Tables time (3/4): 0.37 sec (Upstream2D)",
+      "LAYER=2D Cell Tables time (4/4): 2.15 sec (Upstream2D)",
+      "2D Flow Area 'Upstream2D' tables complete 4.76 sec"
+    ],
+    "areas": {
+      "Upstream2D": {
+        "total_cells": 5679,
+        "cells_with_volume_curves": 5330,
+        "faces": 10937
+      }
+    },
+    "file_version": "HEC-RAS 7.0.1 June 2026",
+    "finished": "2026-11-26 06:38:22"
+  },
+  "rust_done": {
+    "case": "be-g10",
+    "step": "rust",
+    "binary": "a local work folder",
+    "binary_sha256": "9bb7acfad3371b96970d040388ee77a9244ac945b763d7a8b9f6fca2e354f6e7",
+    "variants": {
+      "mapper/introsort": {
+        "args": [
+          "all",
+          "a local work folder",
+          "--compare",
+          "--report",
+          "a local work folder",
+          "--threads",
+          "8",
+          "--sort",
+          "introsort",
+          "--mode",
+          "native",
+          "--out",
+          "a local work folder"
+        ],
+        "producer": "mapper",
+        "primary": true,
+        "rc": 0,
+        "wall_s": 0.33,
+        "stderr_tail": "ras-preprocess: wrote a local work folder",
+        "parity": {
+          "Upstream2D": {
+            "faces": 10937,
+            "cells": 5679,
+            "stage1": {
+              "faces": 10937,
+              "faces_compared": 10937,
+              "excluded_stitch_tin_faces": 0,
+              "bitwise_faces": 10937,
+              "bitwise_rate": 1.0,
+              "bitwise_faces_all": 10937,
+              "bitwise_rate_all": 1.0,
+              "count_mismatch_faces": 0,
+              "value_mismatch_faces": 0,
+              "max_station_abs_diff": 0.0,
+              "max_elevation_abs_diff": 0.0,
+              "max_station_ulp": 0,
+              "max_elevation_ulp": 0,
+              "endpoint_only_faces": 0,
+              "mismatch_multi_tile_faces": 0,
+              "native_points": 197074,
+              "rust_points": 197074,
+              "facepoints_elevation_bitwise": 5608,
+              "facepoints_elevation_total": 5608,
+              "facepoints_elevation_max_abs_diff": 0.0,
+              "first_mismatches": []
+            },
+            "stage2_cell_n": {
+              "values": 5679,
+              "bitwise": 5679,
+              "max_ulp": 0
+            },
+            "stage3": {
+              "faces": 10937,
+              "faces_bitwise": 10937,
+              "row_count_mismatches": 0,
+              "max_ulp": 0,
+              "faces_minimum_elevation": {
+                "values": 10937,
+                "bitwise": 10937,
+                "max_ulp": 0
+              },
+              "faces_low_elevation_centroid": {
+                "values": 10937,
+                "bitwise": 10937,
+                "max_ulp": 0
+              }
+            },
+            "stage4": {
+              "area": "Upstream2D",
+              "cells": 5679,
+              "excluded_stitch_tin_cells": 0,
+              "volume_all": {
+                "cells": 5679,
+                "row_count_mismatch": 0,
+                "bitwise_cells": 5679,
+                "bitwise_rate": 1.0,
+                "values_compared": 390948,
+                "values_bitwise": 390948,
+                "max_ulp": 0,
+                "first_mismatch": null,
+                "first_row_count_mismatch": null
+              },
+              "volume": {
+                "cells": 5679,
+                "row_count_mismatch": 0,
+                "bitwise_cells": 5679,
+                "bitwise_rate": 1.0,
+                "values_compared": 390948,
+                "values_bitwise": 390948,
+                "max_ulp": 0,
+                "first_mismatch": null,
+                "first_row_count_mismatch": null
+              },
+              "surface_area": {
+                "compared": 5679,
+                "bitwise": 5679,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "minimum_elevation_all": {
+                "compared": 5679,
+                "bitwise": 5679,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "minimum_elevation": {
+                "compared": 5679,
+                "bitwise": 5679,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "facepoints_elevation": {
+                "compared": 5608,
+                "bitwise": 5608,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              }
+            },
+            "seconds": {
+              "geometry_read": 0.0436395,
+              "terrain_open": 0.0616643,
+              "stage2": 0.0164785,
+              "stage1_stage4_sweep": 0.1204657,
+              "stage3": 0.0195839,
+              "stage4_clamp": 0.001162,
+              "compare": 0.0010632,
+              "write": 0.0149828
+            }
+          }
+        },
+        "total_seconds": 0.2897699,
+        "bundle_compare": {
+          "Upstream2D/Faces Profile Info": {
+            "stage": 1,
+            "shape_rust": [
+              10937,
+              2
+            ],
+            "shape_native": [
+              10937,
+              2
+            ],
+            "elements": 21874,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Faces Profile Values": {
+            "stage": 1,
+            "shape_rust": [
+              197074,
+              2
+            ],
+            "shape_native": [
+              197074,
+              2
+            ],
+            "elements": 394148,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Cells Center Manning's n": {
+            "stage": 2,
+            "shape_rust": [
+              5679
+            ],
+            "shape_native": [
+              5679
+            ],
+            "elements": 5679,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Faces Area Elevation Info": {
+            "stage": 3,
+            "shape_rust": [
+              10937,
+              2
+            ],
+            "shape_native": [
+              10937,
+              2
+            ],
+            "elements": 21874,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Faces Area Elevation Values": {
+            "stage": 3,
+            "shape_rust": [
+              134567,
+              4
+            ],
+            "shape_native": [
+              134567,
+              4
+            ],
+            "elements": 538268,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Faces Minimum Elevation": {
+            "stage": 3,
+            "shape_rust": [
+              10937
+            ],
+            "shape_native": [
+              10937
+            ],
+            "elements": 10937,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Faces Low Elevation Centroid": {
+            "stage": 3,
+            "shape_rust": [
+              10937
+            ],
+            "shape_native": [
+              10937
+            ],
+            "elements": 10937,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Cells Volume Elevation Info": {
+            "stage": 4,
+            "shape_rust": [
+              5679,
+              2
+            ],
+            "shape_native": [
+              5679,
+              2
+            ],
+            "elements": 11358,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Cells Volume Elevation Values": {
+            "stage": 4,
+            "shape_rust": [
+              195474,
+              2
+            ],
+            "shape_native": [
+              195474,
+              2
+            ],
+            "elements": 390948,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Cells Surface Area": {
+            "stage": 4,
+            "shape_rust": [
+              5679
+            ],
+            "shape_native": [
+              5679
+            ],
+            "elements": 5679,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Cells Minimum Elevation": {
+            "stage": 4,
+            "shape_rust": [
+              5679
+            ],
+            "shape_native": [
+              5679
+            ],
+            "elements": 5679,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/FacePoints Elevation": {
+            "stage": 4,
+            "shape_rust": [
+              5608
+            ],
+            "shape_native": [
+              5608
+            ],
+            "elements": 5608,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          }
+        }
+      },
+      "mapper/legacy": {
+        "args": [
+          "all",
+          "a local work folder",
+          "--compare",
+          "--report",
+          "a local work folder",
+          "--threads",
+          "8",
+          "--sort",
+          "legacy",
+          "--mode",
+          "native"
+        ],
+        "producer": "mapper",
+        "primary": false,
+        "rc": 0,
+        "wall_s": 0.27,
+        "stderr_tail": "",
+        "parity": {
+          "Upstream2D": {
+            "faces": 10937,
+            "cells": 5679,
+            "stage1": {
+              "faces": 10937,
+              "faces_compared": 10937,
+              "excluded_stitch_tin_faces": 0,
+              "bitwise_faces": 10937,
+              "bitwise_rate": 1.0,
+              "bitwise_faces_all": 10937,
+              "bitwise_rate_all": 1.0,
+              "count_mismatch_faces": 0,
+              "value_mismatch_faces": 0,
+              "max_station_abs_diff": 0.0,
+              "max_elevation_abs_diff": 0.0,
+              "max_station_ulp": 0,
+              "max_elevation_ulp": 0,
+              "endpoint_only_faces": 0,
+              "mismatch_multi_tile_faces": 0,
+              "native_points": 197074,
+              "rust_points": 197074,
+              "facepoints_elevation_bitwise": 5608,
+              "facepoints_elevation_total": 5608,
+              "facepoints_elevation_max_abs_diff": 0.0,
+              "first_mismatches": []
+            },
+            "stage2_cell_n": {
+              "values": 5679,
+              "bitwise": 5679,
+              "max_ulp": 0
+            },
+            "stage3": {
+              "faces": 10937,
+              "faces_bitwise": 10937,
+              "row_count_mismatches": 0,
+              "max_ulp": 0,
+              "faces_minimum_elevation": {
+                "values": 10937,
+                "bitwise": 10937,
+                "max_ulp": 0
+              },
+              "faces_low_elevation_centroid": {
+                "values": 10937,
+                "bitwise": 10937,
+                "max_ulp": 0
+              }
+            },
+            "stage4": {
+              "area": "Upstream2D",
+              "cells": 5679,
+              "excluded_stitch_tin_cells": 0,
+              "volume_all": {
+                "cells": 5679,
+                "row_count_mismatch": 0,
+                "bitwise_cells": 5679,
+                "bitwise_rate": 1.0,
+                "values_compared": 390948,
+                "values_bitwise": 390948,
+                "max_ulp": 0,
+                "first_mismatch": null,
+                "first_row_count_mismatch": null
+              },
+              "volume": {
+                "cells": 5679,
+                "row_count_mismatch": 0,
+                "bitwise_cells": 5679,
+                "bitwise_rate": 1.0,
+                "values_compared": 390948,
+                "values_bitwise": 390948,
+                "max_ulp": 0,
+                "first_mismatch": null,
+                "first_row_count_mismatch": null
+              },
+              "surface_area": {
+                "compared": 5679,
+                "bitwise": 5679,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "minimum_elevation_all": {
+                "compared": 5679,
+                "bitwise": 5679,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "minimum_elevation": {
+                "compared": 5679,
+                "bitwise": 5679,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "facepoints_elevation": {
+                "compared": 5608,
+                "bitwise": 5608,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              }
+            },
+            "seconds": {
+              "geometry_read": 0.0347145,
+              "terrain_open": 0.0558521,
+              "stage2": 0.0163345,
+              "stage1_stage4_sweep": 0.115412,
+              "stage3": 0.0186708,
+              "stage4_clamp": 0.0013412,
+              "compare": 0.0011569
+            }
+          }
+        },
+        "total_seconds": 0.2477766
+      },
+      "pc/introsort": {
+        "args": [
+          "all",
+          "a local work folder",
+          "--compare",
+          "--report",
+          "a local work folder",
+          "--threads",
+          "8",
+          "--sort",
+          "introsort",
+          "--mode",
+          "native",
+          "--out",
+          "a local work folder"
+        ],
+        "producer": "pc",
+        "primary": true,
+        "rc": 0,
+        "wall_s": 0.3,
+        "stderr_tail": "ras-preprocess: wrote a local work folder",
+        "parity": {
+          "Upstream2D": {
+            "faces": 10937,
+            "cells": 5679,
+            "stage1": {
+              "faces": 10937,
+              "faces_compared": 10937,
+              "excluded_stitch_tin_faces": 0,
+              "bitwise_faces": 10937,
+              "bitwise_rate": 1.0,
+              "bitwise_faces_all": 10937,
+              "bitwise_rate_all": 1.0,
+              "count_mismatch_faces": 0,
+              "value_mismatch_faces": 0,
+              "max_station_abs_diff": 0.0,
+              "max_elevation_abs_diff": 0.0,
+              "max_station_ulp": 0,
+              "max_elevation_ulp": 0,
+              "endpoint_only_faces": 0,
+              "mismatch_multi_tile_faces": 0,
+              "native_points": 197074,
+              "rust_points": 197074,
+              "facepoints_elevation_bitwise": 5608,
+              "facepoints_elevation_total": 5608,
+              "facepoints_elevation_max_abs_diff": 0.0,
+              "first_mismatches": []
+            },
+            "stage2_cell_n": {
+              "values": 5679,
+              "bitwise": 5679,
+              "max_ulp": 0
+            },
+            "stage3": {
+              "faces": 10937,
+              "faces_bitwise": 10937,
+              "row_count_mismatches": 0,
+              "max_ulp": 0,
+              "faces_minimum_elevation": {
+                "values": 10937,
+                "bitwise": 10937,
+                "max_ulp": 0
+              },
+              "faces_low_elevation_centroid": {
+                "values": 10937,
+                "bitwise": 10937,
+                "max_ulp": 0
+              }
+            },
+            "stage4": {
+              "area": "Upstream2D",
+              "cells": 5679,
+              "excluded_stitch_tin_cells": 0,
+              "volume_all": {
+                "cells": 5679,
+                "row_count_mismatch": 0,
+                "bitwise_cells": 5679,
+                "bitwise_rate": 1.0,
+                "values_compared": 390948,
+                "values_bitwise": 390948,
+                "max_ulp": 0,
+                "first_mismatch": null,
+                "first_row_count_mismatch": null
+              },
+              "volume": {
+                "cells": 5679,
+                "row_count_mismatch": 0,
+                "bitwise_cells": 5679,
+                "bitwise_rate": 1.0,
+                "values_compared": 390948,
+                "values_bitwise": 390948,
+                "max_ulp": 0,
+                "first_mismatch": null,
+                "first_row_count_mismatch": null
+              },
+              "surface_area": {
+                "compared": 5679,
+                "bitwise": 5679,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "minimum_elevation_all": {
+                "compared": 5679,
+                "bitwise": 5679,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "minimum_elevation": {
+                "compared": 5679,
+                "bitwise": 5679,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "facepoints_elevation": {
+                "compared": 5608,
+                "bitwise": 5608,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              }
+            },
+            "seconds": {
+              "geometry_read": 0.0334647,
+              "terrain_open": 0.0571882,
+              "stage2": 0.0160765,
+              "stage1_stage4_sweep": 0.1295345,
+              "stage3": 0.026128,
+              "stage4_clamp": 0.0012753,
+              "compare": 0.0011108,
+              "write": 0.0083893
+            }
+          }
+        },
+        "total_seconds": 0.277564,
+        "bundle_compare": {
+          "Upstream2D/Faces Profile Info": {
+            "stage": 1,
+            "shape_rust": [
+              10937,
+              2
+            ],
+            "shape_native": [
+              10937,
+              2
+            ],
+            "elements": 21874,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Faces Profile Values": {
+            "stage": 1,
+            "shape_rust": [
+              197074,
+              2
+            ],
+            "shape_native": [
+              197074,
+              2
+            ],
+            "elements": 394148,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Cells Center Manning's n": {
+            "stage": 2,
+            "shape_rust": [
+              5679
+            ],
+            "shape_native": [
+              5679
+            ],
+            "elements": 5679,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Faces Area Elevation Info": {
+            "stage": 3,
+            "shape_rust": [
+              10937,
+              2
+            ],
+            "shape_native": [
+              10937,
+              2
+            ],
+            "elements": 21874,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Faces Area Elevation Values": {
+            "stage": 3,
+            "shape_rust": [
+              134567,
+              4
+            ],
+            "shape_native": [
+              134567,
+              4
+            ],
+            "elements": 538268,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Faces Minimum Elevation": {
+            "stage": 3,
+            "shape_rust": [
+              10937
+            ],
+            "shape_native": [
+              10937
+            ],
+            "elements": 10937,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Faces Low Elevation Centroid": {
+            "stage": 3,
+            "shape_rust": [
+              10937
+            ],
+            "shape_native": [
+              10937
+            ],
+            "elements": 10937,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Cells Volume Elevation Info": {
+            "stage": 4,
+            "shape_rust": [
+              5679,
+              2
+            ],
+            "shape_native": [
+              5679,
+              2
+            ],
+            "elements": 11358,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Cells Volume Elevation Values": {
+            "stage": 4,
+            "shape_rust": [
+              195474,
+              2
+            ],
+            "shape_native": [
+              195474,
+              2
+            ],
+            "elements": 390948,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Cells Surface Area": {
+            "stage": 4,
+            "shape_rust": [
+              5679
+            ],
+            "shape_native": [
+              5679
+            ],
+            "elements": 5679,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Cells Minimum Elevation": {
+            "stage": 4,
+            "shape_rust": [
+              5679
+            ],
+            "shape_native": [
+              5679
+            ],
+            "elements": 5679,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/FacePoints Elevation": {
+            "stage": 4,
+            "shape_rust": [
+              5608
+            ],
+            "shape_native": [
+              5608
+            ],
+            "elements": 5608,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          }
+        }
+      },
+      "pc/legacy": {
+        "args": [
+          "all",
+          "a local work folder",
+          "--compare",
+          "--report",
+          "a local work folder",
+          "--threads",
+          "8",
+          "--sort",
+          "legacy",
+          "--mode",
+          "native"
+        ],
+        "producer": "pc",
+        "primary": false,
+        "rc": 0,
+        "wall_s": 0.3,
+        "stderr_tail": "",
+        "parity": {
+          "Upstream2D": {
+            "faces": 10937,
+            "cells": 5679,
+            "stage1": {
+              "faces": 10937,
+              "faces_compared": 10937,
+              "excluded_stitch_tin_faces": 0,
+              "bitwise_faces": 10937,
+              "bitwise_rate": 1.0,
+              "bitwise_faces_all": 10937,
+              "bitwise_rate_all": 1.0,
+              "count_mismatch_faces": 0,
+              "value_mismatch_faces": 0,
+              "max_station_abs_diff": 0.0,
+              "max_elevation_abs_diff": 0.0,
+              "max_station_ulp": 0,
+              "max_elevation_ulp": 0,
+              "endpoint_only_faces": 0,
+              "mismatch_multi_tile_faces": 0,
+              "native_points": 197074,
+              "rust_points": 197074,
+              "facepoints_elevation_bitwise": 5608,
+              "facepoints_elevation_total": 5608,
+              "facepoints_elevation_max_abs_diff": 0.0,
+              "first_mismatches": []
+            },
+            "stage2_cell_n": {
+              "values": 5679,
+              "bitwise": 5679,
+              "max_ulp": 0
+            },
+            "stage3": {
+              "faces": 10937,
+              "faces_bitwise": 10937,
+              "row_count_mismatches": 0,
+              "max_ulp": 0,
+              "faces_minimum_elevation": {
+                "values": 10937,
+                "bitwise": 10937,
+                "max_ulp": 0
+              },
+              "faces_low_elevation_centroid": {
+                "values": 10937,
+                "bitwise": 10937,
+                "max_ulp": 0
+              }
+            },
+            "stage4": {
+              "area": "Upstream2D",
+              "cells": 5679,
+              "excluded_stitch_tin_cells": 0,
+              "volume_all": {
+                "cells": 5679,
+                "row_count_mismatch": 0,
+                "bitwise_cells": 5679,
+                "bitwise_rate": 1.0,
+                "values_compared": 390948,
+                "values_bitwise": 390948,
+                "max_ulp": 0,
+                "first_mismatch": null,
+                "first_row_count_mismatch": null
+              },
+              "volume": {
+                "cells": 5679,
+                "row_count_mismatch": 0,
+                "bitwise_cells": 5679,
+                "bitwise_rate": 1.0,
+                "values_compared": 390948,
+                "values_bitwise": 390948,
+                "max_ulp": 0,
+                "first_mismatch": null,
+                "first_row_count_mismatch": null
+              },
+              "surface_area": {
+                "compared": 5679,
+                "bitwise": 5679,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "minimum_elevation_all": {
+                "compared": 5679,
+                "bitwise": 5679,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "minimum_elevation": {
+                "compared": 5679,
+                "bitwise": 5679,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "facepoints_elevation": {
+                "compared": 5608,
+                "bitwise": 5608,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              }
+            },
+            "seconds": {
+              "geometry_read": 0.0343029,
+              "terrain_open": 0.0563652,
+              "stage2": 0.0200267,
+              "stage1_stage4_sweep": 0.1360511,
+              "stage3": 0.0215858,
+              "stage4_clamp": 0.0011854,
+              "compare": 0.0010059
+            }
+          }
+        },
+        "total_seconds": 0.2751011
+      }
+    },
+    "producers": {
+      "mapper": "a local work folder",
+      "pc": "a local work folder"
+    },
+    "native_mapper_vs_pc": {
+      "Upstream2D": {
+        "differ": [],
+        "only_in_first": [],
+        "only_in_second": []
+      }
+    },
+    "finished": "2026-11-26 07:30:59"
+  },
+  "rust_j_done": {
+    "case": "be-g10",
+    "step": "rust",
+    "binary": "a local work folder",
+    "binary_sha256": "859b0bdc7b5602a2badaa382e058bf3bf37a85f0ad3a19c8fb92eb17bfdd4f5e",
+    "variants": {
+      "mapper/introsort": {
+        "args": [
+          "all",
+          "a local work folder",
+          "--compare",
+          "--report",
+          "a local work folder",
+          "--threads",
+          "8",
+          "--sort",
+          "introsort",
+          "--mode",
+          "native",
+          "--out",
+          "a local work folder"
+        ],
+        "producer": "mapper",
+        "primary": true,
+        "rc": 0,
+        "wall_s": 0.32,
+        "stderr_tail": "ras-preprocess: wrote a local work folder",
+        "parity": {
+          "Upstream2D": {
+            "faces": 10937,
+            "cells": 5679,
+            "stage1": {
+              "faces": 10937,
+              "faces_compared": 10937,
+              "excluded_stitch_tin_faces": 0,
+              "bitwise_faces": 10937,
+              "bitwise_rate": 1.0,
+              "bitwise_faces_all": 10937,
+              "bitwise_rate_all": 1.0,
+              "count_mismatch_faces": 0,
+              "value_mismatch_faces": 0,
+              "max_station_abs_diff": 0.0,
+              "max_elevation_abs_diff": 0.0,
+              "max_station_ulp": 0,
+              "max_elevation_ulp": 0,
+              "endpoint_only_faces": 0,
+              "mismatch_multi_tile_faces": 0,
+              "native_points": 197074,
+              "rust_points": 197074,
+              "facepoints_elevation_bitwise": 5608,
+              "facepoints_elevation_total": 5608,
+              "facepoints_elevation_max_abs_diff": 0.0,
+              "first_mismatches": []
+            },
+            "stage2_cell_n": {
+              "values": 5679,
+              "bitwise": 5679,
+              "max_ulp": 0
+            },
+            "stage3": {
+              "faces": 10937,
+              "faces_bitwise": 10937,
+              "row_count_mismatches": 0,
+              "max_ulp": 0,
+              "faces_minimum_elevation": {
+                "values": 10937,
+                "bitwise": 10937,
+                "max_ulp": 0
+              },
+              "faces_low_elevation_centroid": {
+                "values": 10937,
+                "bitwise": 10937,
+                "max_ulp": 0
+              }
+            },
+            "stage4": {
+              "area": "Upstream2D",
+              "cells": 5679,
+              "excluded_stitch_tin_cells": 0,
+              "volume_all": {
+                "cells": 5679,
+                "row_count_mismatch": 0,
+                "bitwise_cells": 5679,
+                "bitwise_rate": 1.0,
+                "values_compared": 390948,
+                "values_bitwise": 390948,
+                "max_ulp": 0,
+                "first_mismatch": null,
+                "first_row_count_mismatch": null
+              },
+              "volume": {
+                "cells": 5679,
+                "row_count_mismatch": 0,
+                "bitwise_cells": 5679,
+                "bitwise_rate": 1.0,
+                "values_compared": 390948,
+                "values_bitwise": 390948,
+                "max_ulp": 0,
+                "first_mismatch": null,
+                "first_row_count_mismatch": null
+              },
+              "surface_area": {
+                "compared": 5679,
+                "bitwise": 5679,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "minimum_elevation_all": {
+                "compared": 5679,
+                "bitwise": 5679,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "minimum_elevation": {
+                "compared": 5679,
+                "bitwise": 5679,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "facepoints_elevation": {
+                "compared": 5608,
+                "bitwise": 5608,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              }
+            },
+            "seconds": {
+              "geometry_read": 0.0422241,
+              "terrain_open": 0.0613809,
+              "stage2": 0.0169967,
+              "stage1_stage4_sweep": 0.1377362,
+              "stage3": 0.0171921,
+              "stage4_clamp": 0.0012379,
+              "compare": 0.0009828,
+              "write": 0.0090289
+            }
+          }
+        },
+        "total_seconds": 0.2914261,
+        "bundle_compare": {
+          "Upstream2D/Faces Profile Info": {
+            "stage": 1,
+            "shape_rust": [
+              10937,
+              2
+            ],
+            "shape_native": [
+              10937,
+              2
+            ],
+            "elements": 21874,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Faces Profile Values": {
+            "stage": 1,
+            "shape_rust": [
+              197074,
+              2
+            ],
+            "shape_native": [
+              197074,
+              2
+            ],
+            "elements": 394148,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Cells Center Manning's n": {
+            "stage": 2,
+            "shape_rust": [
+              5679
+            ],
+            "shape_native": [
+              5679
+            ],
+            "elements": 5679,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Faces Area Elevation Info": {
+            "stage": 3,
+            "shape_rust": [
+              10937,
+              2
+            ],
+            "shape_native": [
+              10937,
+              2
+            ],
+            "elements": 21874,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Faces Area Elevation Values": {
+            "stage": 3,
+            "shape_rust": [
+              134567,
+              4
+            ],
+            "shape_native": [
+              134567,
+              4
+            ],
+            "elements": 538268,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Faces Minimum Elevation": {
+            "stage": 3,
+            "shape_rust": [
+              10937
+            ],
+            "shape_native": [
+              10937
+            ],
+            "elements": 10937,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Faces Low Elevation Centroid": {
+            "stage": 3,
+            "shape_rust": [
+              10937
+            ],
+            "shape_native": [
+              10937
+            ],
+            "elements": 10937,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Cells Volume Elevation Info": {
+            "stage": 4,
+            "shape_rust": [
+              5679,
+              2
+            ],
+            "shape_native": [
+              5679,
+              2
+            ],
+            "elements": 11358,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Cells Volume Elevation Values": {
+            "stage": 4,
+            "shape_rust": [
+              195474,
+              2
+            ],
+            "shape_native": [
+              195474,
+              2
+            ],
+            "elements": 390948,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Cells Surface Area": {
+            "stage": 4,
+            "shape_rust": [
+              5679
+            ],
+            "shape_native": [
+              5679
+            ],
+            "elements": 5679,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Cells Minimum Elevation": {
+            "stage": 4,
+            "shape_rust": [
+              5679
+            ],
+            "shape_native": [
+              5679
+            ],
+            "elements": 5679,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/FacePoints Elevation": {
+            "stage": 4,
+            "shape_rust": [
+              5608
+            ],
+            "shape_native": [
+              5608
+            ],
+            "elements": 5608,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          }
+        }
+      },
+      "mapper/legacy": {
+        "args": [
+          "all",
+          "a local work folder",
+          "--compare",
+          "--report",
+          "a local work folder",
+          "--threads",
+          "8",
+          "--sort",
+          "legacy",
+          "--mode",
+          "native"
+        ],
+        "producer": "mapper",
+        "primary": false,
+        "rc": 0,
+        "wall_s": 0.3,
+        "stderr_tail": "",
+        "parity": {
+          "Upstream2D": {
+            "faces": 10937,
+            "cells": 5679,
+            "stage1": {
+              "faces": 10937,
+              "faces_compared": 10937,
+              "excluded_stitch_tin_faces": 0,
+              "bitwise_faces": 10937,
+              "bitwise_rate": 1.0,
+              "bitwise_faces_all": 10937,
+              "bitwise_rate_all": 1.0,
+              "count_mismatch_faces": 0,
+              "value_mismatch_faces": 0,
+              "max_station_abs_diff": 0.0,
+              "max_elevation_abs_diff": 0.0,
+              "max_station_ulp": 0,
+              "max_elevation_ulp": 0,
+              "endpoint_only_faces": 0,
+              "mismatch_multi_tile_faces": 0,
+              "native_points": 197074,
+              "rust_points": 197074,
+              "facepoints_elevation_bitwise": 5608,
+              "facepoints_elevation_total": 5608,
+              "facepoints_elevation_max_abs_diff": 0.0,
+              "first_mismatches": []
+            },
+            "stage2_cell_n": {
+              "values": 5679,
+              "bitwise": 5679,
+              "max_ulp": 0
+            },
+            "stage3": {
+              "faces": 10937,
+              "faces_bitwise": 10937,
+              "row_count_mismatches": 0,
+              "max_ulp": 0,
+              "faces_minimum_elevation": {
+                "values": 10937,
+                "bitwise": 10937,
+                "max_ulp": 0
+              },
+              "faces_low_elevation_centroid": {
+                "values": 10937,
+                "bitwise": 10937,
+                "max_ulp": 0
+              }
+            },
+            "stage4": {
+              "area": "Upstream2D",
+              "cells": 5679,
+              "excluded_stitch_tin_cells": 0,
+              "volume_all": {
+                "cells": 5679,
+                "row_count_mismatch": 0,
+                "bitwise_cells": 5679,
+                "bitwise_rate": 1.0,
+                "values_compared": 390948,
+                "values_bitwise": 390948,
+                "max_ulp": 0,
+                "first_mismatch": null,
+                "first_row_count_mismatch": null
+              },
+              "volume": {
+                "cells": 5679,
+                "row_count_mismatch": 0,
+                "bitwise_cells": 5679,
+                "bitwise_rate": 1.0,
+                "values_compared": 390948,
+                "values_bitwise": 390948,
+                "max_ulp": 0,
+                "first_mismatch": null,
+                "first_row_count_mismatch": null
+              },
+              "surface_area": {
+                "compared": 5679,
+                "bitwise": 5679,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "minimum_elevation_all": {
+                "compared": 5679,
+                "bitwise": 5679,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "minimum_elevation": {
+                "compared": 5679,
+                "bitwise": 5679,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "facepoints_elevation": {
+                "compared": 5608,
+                "bitwise": 5608,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              }
+            },
+            "seconds": {
+              "geometry_read": 0.0368769,
+              "terrain_open": 0.0592168,
+              "stage2": 0.0186576,
+              "stage1_stage4_sweep": 0.139724,
+              "stage3": 0.0214871,
+              "stage4_clamp": 0.0012396,
+              "compare": 0.0010545
+            }
+          }
+        },
+        "total_seconds": 0.2825868
+      },
+      "pc/introsort": {
+        "args": [
+          "all",
+          "a local work folder",
+          "--compare",
+          "--report",
+          "a local work folder",
+          "--threads",
+          "8",
+          "--sort",
+          "introsort",
+          "--mode",
+          "native",
+          "--out",
+          "a local work folder"
+        ],
+        "producer": "pc",
+        "primary": true,
+        "rc": 0,
+        "wall_s": 0.33,
+        "stderr_tail": "ras-preprocess: wrote a local work folder",
+        "parity": {
+          "Upstream2D": {
+            "faces": 10937,
+            "cells": 5679,
+            "stage1": {
+              "faces": 10937,
+              "faces_compared": 10937,
+              "excluded_stitch_tin_faces": 0,
+              "bitwise_faces": 10937,
+              "bitwise_rate": 1.0,
+              "bitwise_faces_all": 10937,
+              "bitwise_rate_all": 1.0,
+              "count_mismatch_faces": 0,
+              "value_mismatch_faces": 0,
+              "max_station_abs_diff": 0.0,
+              "max_elevation_abs_diff": 0.0,
+              "max_station_ulp": 0,
+              "max_elevation_ulp": 0,
+              "endpoint_only_faces": 0,
+              "mismatch_multi_tile_faces": 0,
+              "native_points": 197074,
+              "rust_points": 197074,
+              "facepoints_elevation_bitwise": 5608,
+              "facepoints_elevation_total": 5608,
+              "facepoints_elevation_max_abs_diff": 0.0,
+              "first_mismatches": []
+            },
+            "stage2_cell_n": {
+              "values": 5679,
+              "bitwise": 5679,
+              "max_ulp": 0
+            },
+            "stage3": {
+              "faces": 10937,
+              "faces_bitwise": 10937,
+              "row_count_mismatches": 0,
+              "max_ulp": 0,
+              "faces_minimum_elevation": {
+                "values": 10937,
+                "bitwise": 10937,
+                "max_ulp": 0
+              },
+              "faces_low_elevation_centroid": {
+                "values": 10937,
+                "bitwise": 10937,
+                "max_ulp": 0
+              }
+            },
+            "stage4": {
+              "area": "Upstream2D",
+              "cells": 5679,
+              "excluded_stitch_tin_cells": 0,
+              "volume_all": {
+                "cells": 5679,
+                "row_count_mismatch": 0,
+                "bitwise_cells": 5679,
+                "bitwise_rate": 1.0,
+                "values_compared": 390948,
+                "values_bitwise": 390948,
+                "max_ulp": 0,
+                "first_mismatch": null,
+                "first_row_count_mismatch": null
+              },
+              "volume": {
+                "cells": 5679,
+                "row_count_mismatch": 0,
+                "bitwise_cells": 5679,
+                "bitwise_rate": 1.0,
+                "values_compared": 390948,
+                "values_bitwise": 390948,
+                "max_ulp": 0,
+                "first_mismatch": null,
+                "first_row_count_mismatch": null
+              },
+              "surface_area": {
+                "compared": 5679,
+                "bitwise": 5679,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "minimum_elevation_all": {
+                "compared": 5679,
+                "bitwise": 5679,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "minimum_elevation": {
+                "compared": 5679,
+                "bitwise": 5679,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "facepoints_elevation": {
+                "compared": 5608,
+                "bitwise": 5608,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              }
+            },
+            "seconds": {
+              "geometry_read": 0.036234,
+              "terrain_open": 0.0582005,
+              "stage2": 0.0166144,
+              "stage1_stage4_sweep": 0.1541044,
+              "stage3": 0.020165,
+              "stage4_clamp": 0.0012297,
+              "compare": 0.0010112,
+              "write": 0.00894
+            }
+          }
+        },
+        "total_seconds": 0.3010416,
+        "bundle_compare": {
+          "Upstream2D/Faces Profile Info": {
+            "stage": 1,
+            "shape_rust": [
+              10937,
+              2
+            ],
+            "shape_native": [
+              10937,
+              2
+            ],
+            "elements": 21874,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Faces Profile Values": {
+            "stage": 1,
+            "shape_rust": [
+              197074,
+              2
+            ],
+            "shape_native": [
+              197074,
+              2
+            ],
+            "elements": 394148,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Cells Center Manning's n": {
+            "stage": 2,
+            "shape_rust": [
+              5679
+            ],
+            "shape_native": [
+              5679
+            ],
+            "elements": 5679,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Faces Area Elevation Info": {
+            "stage": 3,
+            "shape_rust": [
+              10937,
+              2
+            ],
+            "shape_native": [
+              10937,
+              2
+            ],
+            "elements": 21874,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Faces Area Elevation Values": {
+            "stage": 3,
+            "shape_rust": [
+              134567,
+              4
+            ],
+            "shape_native": [
+              134567,
+              4
+            ],
+            "elements": 538268,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Faces Minimum Elevation": {
+            "stage": 3,
+            "shape_rust": [
+              10937
+            ],
+            "shape_native": [
+              10937
+            ],
+            "elements": 10937,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Faces Low Elevation Centroid": {
+            "stage": 3,
+            "shape_rust": [
+              10937
+            ],
+            "shape_native": [
+              10937
+            ],
+            "elements": 10937,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Cells Volume Elevation Info": {
+            "stage": 4,
+            "shape_rust": [
+              5679,
+              2
+            ],
+            "shape_native": [
+              5679,
+              2
+            ],
+            "elements": 11358,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Cells Volume Elevation Values": {
+            "stage": 4,
+            "shape_rust": [
+              195474,
+              2
+            ],
+            "shape_native": [
+              195474,
+              2
+            ],
+            "elements": 390948,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Cells Surface Area": {
+            "stage": 4,
+            "shape_rust": [
+              5679
+            ],
+            "shape_native": [
+              5679
+            ],
+            "elements": 5679,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/Cells Minimum Elevation": {
+            "stage": 4,
+            "shape_rust": [
+              5679
+            ],
+            "shape_native": [
+              5679
+            ],
+            "elements": 5679,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          },
+          "Upstream2D/FacePoints Elevation": {
+            "stage": 4,
+            "shape_rust": [
+              5608
+            ],
+            "shape_native": [
+              5608
+            ],
+            "elements": 5608,
+            "mismatched_elements": 0,
+            "mismatched_rows": 0,
+            "max_ulp": 0,
+            "status": "bitwise"
+          }
+        }
+      },
+      "pc/legacy": {
+        "args": [
+          "all",
+          "a local work folder",
+          "--compare",
+          "--report",
+          "a local work folder",
+          "--threads",
+          "8",
+          "--sort",
+          "legacy",
+          "--mode",
+          "native"
+        ],
+        "producer": "pc",
+        "primary": false,
+        "rc": 0,
+        "wall_s": 0.34,
+        "stderr_tail": "",
+        "parity": {
+          "Upstream2D": {
+            "faces": 10937,
+            "cells": 5679,
+            "stage1": {
+              "faces": 10937,
+              "faces_compared": 10937,
+              "excluded_stitch_tin_faces": 0,
+              "bitwise_faces": 10937,
+              "bitwise_rate": 1.0,
+              "bitwise_faces_all": 10937,
+              "bitwise_rate_all": 1.0,
+              "count_mismatch_faces": 0,
+              "value_mismatch_faces": 0,
+              "max_station_abs_diff": 0.0,
+              "max_elevation_abs_diff": 0.0,
+              "max_station_ulp": 0,
+              "max_elevation_ulp": 0,
+              "endpoint_only_faces": 0,
+              "mismatch_multi_tile_faces": 0,
+              "native_points": 197074,
+              "rust_points": 197074,
+              "facepoints_elevation_bitwise": 5608,
+              "facepoints_elevation_total": 5608,
+              "facepoints_elevation_max_abs_diff": 0.0,
+              "first_mismatches": []
+            },
+            "stage2_cell_n": {
+              "values": 5679,
+              "bitwise": 5679,
+              "max_ulp": 0
+            },
+            "stage3": {
+              "faces": 10937,
+              "faces_bitwise": 10937,
+              "row_count_mismatches": 0,
+              "max_ulp": 0,
+              "faces_minimum_elevation": {
+                "values": 10937,
+                "bitwise": 10937,
+                "max_ulp": 0
+              },
+              "faces_low_elevation_centroid": {
+                "values": 10937,
+                "bitwise": 10937,
+                "max_ulp": 0
+              }
+            },
+            "stage4": {
+              "area": "Upstream2D",
+              "cells": 5679,
+              "excluded_stitch_tin_cells": 0,
+              "volume_all": {
+                "cells": 5679,
+                "row_count_mismatch": 0,
+                "bitwise_cells": 5679,
+                "bitwise_rate": 1.0,
+                "values_compared": 390948,
+                "values_bitwise": 390948,
+                "max_ulp": 0,
+                "first_mismatch": null,
+                "first_row_count_mismatch": null
+              },
+              "volume": {
+                "cells": 5679,
+                "row_count_mismatch": 0,
+                "bitwise_cells": 5679,
+                "bitwise_rate": 1.0,
+                "values_compared": 390948,
+                "values_bitwise": 390948,
+                "max_ulp": 0,
+                "first_mismatch": null,
+                "first_row_count_mismatch": null
+              },
+              "surface_area": {
+                "compared": 5679,
+                "bitwise": 5679,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "minimum_elevation_all": {
+                "compared": 5679,
+                "bitwise": 5679,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "minimum_elevation": {
+                "compared": 5679,
+                "bitwise": 5679,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              },
+              "facepoints_elevation": {
+                "compared": 5608,
+                "bitwise": 5608,
+                "bitwise_rate": 1.0,
+                "max_ulp": 0,
+                "within_1_ulp": 0,
+                "first_mismatch": null
+              }
+            },
+            "seconds": {
+              "geometry_read": 0.0366091,
+              "terrain_open": 0.0587006,
+              "stage2": 0.0167419,
+              "stage1_stage4_sweep": 0.1657316,
+              "stage3": 0.0287729,
+              "stage4_clamp": 0.0018113,
+              "compare": 0.0010322
+            }
+          }
+        },
+        "total_seconds": 0.3143926
+      }
+    },
+    "producers": {
+      "mapper": "a local work folder",
+      "pc": "a local work folder"
+    },
+    "native_mapper_vs_pc": {
+      "Upstream2D": {
+        "differ": [],
+        "only_in_first": [],
+        "only_in_second": []
+      }
+    },
+    "finished": "2026-11-26 07:35:17"
+  }
+}

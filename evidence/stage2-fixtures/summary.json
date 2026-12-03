@@ -1,0 +1,1670 @@
+{
+  "hecras_version": "7.0.1",
+  "fixture_roots": [
+    "a local work folder",
+    "a local work folder",
+    "a local work folder"
+  ],
+  "variants": {
+    "base": {
+      "spec": {
+        "mfn": false,
+        "clc": false,
+        "infiltration": null
+      },
+      "paths": {
+        "prep": "a local work folder",
+        "run1": "a local work folder",
+        "run2": "a local work folder"
+      },
+      "repeats": 2,
+      "repeats_byte_identical": true,
+      "repeatability_vs_run1": {
+        "run2": {
+          "added": [],
+          "removed": [],
+          "changed": [],
+          "attr_changed": []
+        }
+      },
+      "run1_vs_prep": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "attr_changed": [
+          "Geometry/2D Flow Areas/BaldEagleCr@Property Tables LC Hash"
+        ]
+      },
+      "runs": {
+        "run1": {
+          "wall_s": 17.902,
+          "phases": {
+            "stage1_s": 5.95,
+            "stage2_s": 1.02,
+            "stage3_s": 1.1,
+            "stage4_s": 6.56,
+            "total_2d_s": 14.81
+          },
+          "stage2_lines": [
+            "Computing 2D Flow Area 'BaldEagleCr' tables: Manning's n calibration regions have changed.",
+            "LAYER=Processing 2D Manning's n layer (2/4) (BaldEagleCr)",
+            "LAYER=Processing Infiltration Data (2/4) (BaldEagleCr)",
+            "LAYER=Processing Percent Impervious Data (2/4) (BaldEagleCr)",
+            "LAYER=2D Manning's n layer time (2/4): 1.02 sec (BaldEagleCr)"
+          ]
+        },
+        "run2": {
+          "wall_s": 21.04,
+          "phases": {
+            "stage1_s": 7.17,
+            "stage2_s": 1.25,
+            "stage3_s": 1.31,
+            "stage4_s": 7.19,
+            "total_2d_s": 17.12
+          },
+          "stage2_lines": [
+            "Computing 2D Flow Area 'BaldEagleCr' tables: Manning's n calibration regions have changed.",
+            "LAYER=Processing 2D Manning's n layer (2/4) (BaldEagleCr)",
+            "LAYER=Processing Infiltration Data (2/4) (BaldEagleCr)",
+            "LAYER=Processing Percent Impervious Data (2/4) (BaldEagleCr)",
+            "LAYER=2D Manning's n layer time (2/4): 1.25 sec (BaldEagleCr)"
+          ]
+        }
+      },
+      "area_attrs": {
+        "Cell Average Size": 63656.63671875,
+        "Cell Maximum Index": 9064,
+        "Cell Maximum Size": 205597.9375,
+        "Cell Minimum Area Fraction": 0.009999999776482582,
+        "Cell Minimum Size": 3001.450927734375,
+        "Cell Volume Tolerance": 0.009999999776482582,
+        "Composite LC": 0,
+        "Connection Profile Hash": [
+          227,
+          176,
+          196,
+          66,
+          152,
+          252,
+          28,
+          20,
+          154,
+          251,
+          244,
+          200,
+          153,
+          111,
+          185,
+          36,
+          39,
+          174,
+          65,
+          228,
+          100,
+          155,
+          147,
+          76,
+          164,
+          149,
+          153,
+          27,
+          120,
+          82,
+          184,
+          85
+        ],
+        "Data Date": "10Apr2019 14:18:36",
+        "Extents": [
+          1965981.77456347,
+          2084790.1384913,
+          289578.11400543,
+          371007.582554372
+        ],
+        "Face Area Conveyance Ratio": 0.019999999552965164,
+        "Face Area Elevation Tolerance": 0.009999999776482582,
+        "Face Profile Tolerance": 0.009999999776482582,
+        "Infiltration Date Last Modified": "21OCT2026 17:10:24",
+        "Infiltration File Date": "21OCT2026 17:10:24",
+        "Infiltration Filename": ".\\Soils Data\\Infiltration.hdf",
+        "Infiltration Layername": "Infiltration",
+        "Infiltration Override Table Hash": [
+          227,
+          176,
+          196,
+          66,
+          152,
+          252,
+          28,
+          20,
+          154,
+          251,
+          244,
+          200,
+          153,
+          111,
+          185,
+          36,
+          39,
+          174,
+          65,
+          228,
+          100,
+          155,
+          147,
+          76,
+          164,
+          149,
+          153,
+          27,
+          120,
+          82,
+          184,
+          85
+        ],
+        "Laminar Depth": 0.20000000298023224,
+        "Land Cover Date Last Modified": "21OCT2026 17:10:24",
+        "Land Cover File Date": "21OCT2026 17:10:24",
+        "Land Cover Filename": ".\\Land Classification\\LandCover.hdf",
+        "Land Cover Layername": "LandCover",
+        "Manning's n": 0.03999999910593033,
+        "Multiple Face Mann n": 0,
+        "Percent Impervious Date Last Modified": "21OCT2026 17:10:24",
+        "Percent Impervious File Date": "21OCT2026 17:10:24",
+        "Percent Impervious Filename": ".\\Land Classification\\LandCover.hdf",
+        "Percent Impervious Layername": "LandCover",
+        "Property Tables LC Hash": [
+          203,
+          5,
+          164,
+          150,
+          22,
+          144,
+          114,
+          124,
+          88,
+          130,
+          39,
+          122,
+          92,
+          235,
+          209,
+          198,
+          154,
+          7,
+          245,
+          226,
+          23,
+          44,
+          44,
+          49,
+          209,
+          21,
+          111,
+          19,
+          61,
+          109,
+          81,
+          134
+        ],
+        "Property Tables Last Computed": "23NOV2026 06:36:41",
+        "Terrain File Date": "21OCT2026 17:10:25",
+        "Terrain Filename": ".\\Terrain\\Terrain50.hdf",
+        "Version": "1.0"
+      },
+      "stage2_dump": "a local work folder"
+    },
+    "clc": {
+      "spec": {
+        "mfn": false,
+        "clc": true,
+        "infiltration": null
+      },
+      "paths": {
+        "prep": "a local work folder",
+        "run1": "a local work folder",
+        "run2": "a local work folder"
+      },
+      "repeats": 2,
+      "repeats_byte_identical": true,
+      "repeatability_vs_run1": {
+        "run2": {
+          "added": [],
+          "removed": [],
+          "changed": [],
+          "attr_changed": []
+        }
+      },
+      "run1_vs_prep": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "attr_changed": [
+          "Geometry/2D Flow Areas/BaldEagleCr@Property Tables LC Hash"
+        ]
+      },
+      "runs": {
+        "run1": {
+          "wall_s": 65.295,
+          "phases": {
+            "stage1_s": 8.28,
+            "stage2_s": 0.99,
+            "stage3_s": 1.68,
+            "stage4_s": 50.25,
+            "total_2d_s": 61.43
+          },
+          "stage2_lines": [
+            "Computing 2D Flow Area 'BaldEagleCr' tables: Manning's n calibration regions have changed.",
+            "LAYER=Processing 2D Manning's n layer (2/4) (BaldEagleCr)",
+            "LAYER=Processing Infiltration Data (2/4) (BaldEagleCr)",
+            "LAYER=Processing Percent Impervious Data (2/4) (BaldEagleCr)",
+            "LAYER=2D Manning's n layer time (2/4): 0.99 sec (BaldEagleCr)"
+          ]
+        },
+        "run2": {
+          "wall_s": 60.903,
+          "phases": {
+            "stage1_s": 7.37,
+            "stage2_s": 1.12,
+            "stage3_s": 1.35,
+            "stage4_s": 47.87,
+            "total_2d_s": 57.91
+          },
+          "stage2_lines": [
+            "Computing 2D Flow Area 'BaldEagleCr' tables: Manning's n calibration regions have changed.",
+            "LAYER=Processing 2D Manning's n layer (2/4) (BaldEagleCr)",
+            "LAYER=Processing Infiltration Data (2/4) (BaldEagleCr)",
+            "LAYER=Processing Percent Impervious Data (2/4) (BaldEagleCr)",
+            "LAYER=2D Manning's n layer time (2/4): 1.12 sec (BaldEagleCr)"
+          ]
+        }
+      },
+      "area_attrs": {
+        "Cell Average Size": 63656.63671875,
+        "Cell Maximum Index": 9064,
+        "Cell Maximum Size": 205597.9375,
+        "Cell Minimum Area Fraction": 0.009999999776482582,
+        "Cell Minimum Size": 3001.450927734375,
+        "Cell Volume Tolerance": 0.009999999776482582,
+        "Composite LC": 1,
+        "Connection Profile Hash": [
+          227,
+          176,
+          196,
+          66,
+          152,
+          252,
+          28,
+          20,
+          154,
+          251,
+          244,
+          200,
+          153,
+          111,
+          185,
+          36,
+          39,
+          174,
+          65,
+          228,
+          100,
+          155,
+          147,
+          76,
+          164,
+          149,
+          153,
+          27,
+          120,
+          82,
+          184,
+          85
+        ],
+        "Data Date": "10Apr2019 14:18:36",
+        "Extents": [
+          1965981.77456347,
+          2084790.1384913,
+          289578.11400543,
+          371007.582554372
+        ],
+        "Face Area Conveyance Ratio": 0.019999999552965164,
+        "Face Area Elevation Tolerance": 0.009999999776482582,
+        "Face Profile Tolerance": 0.009999999776482582,
+        "Infiltration Date Last Modified": "21OCT2026 17:10:24",
+        "Infiltration File Date": "21OCT2026 17:10:24",
+        "Infiltration Filename": ".\\Soils Data\\Infiltration.hdf",
+        "Infiltration Layername": "Infiltration",
+        "Infiltration Override Table Hash": [
+          227,
+          176,
+          196,
+          66,
+          152,
+          252,
+          28,
+          20,
+          154,
+          251,
+          244,
+          200,
+          153,
+          111,
+          185,
+          36,
+          39,
+          174,
+          65,
+          228,
+          100,
+          155,
+          147,
+          76,
+          164,
+          149,
+          153,
+          27,
+          120,
+          82,
+          184,
+          85
+        ],
+        "Laminar Depth": 0.20000000298023224,
+        "Land Cover Date Last Modified": "21OCT2026 17:10:24",
+        "Land Cover File Date": "21OCT2026 17:10:24",
+        "Land Cover Filename": ".\\Land Classification\\LandCover.hdf",
+        "Land Cover Layername": "LandCover",
+        "Manning's n": 0.03999999910593033,
+        "Multiple Face Mann n": 0,
+        "Percent Impervious Date Last Modified": "21OCT2026 17:10:24",
+        "Percent Impervious File Date": "21OCT2026 17:10:24",
+        "Percent Impervious Filename": ".\\Land Classification\\LandCover.hdf",
+        "Percent Impervious Layername": "LandCover",
+        "Property Tables LC Hash": [
+          203,
+          5,
+          164,
+          150,
+          22,
+          144,
+          114,
+          124,
+          88,
+          130,
+          39,
+          122,
+          92,
+          235,
+          209,
+          198,
+          154,
+          7,
+          245,
+          226,
+          23,
+          44,
+          44,
+          49,
+          209,
+          21,
+          111,
+          19,
+          61,
+          109,
+          81,
+          134
+        ],
+        "Property Tables Last Computed": "23NOV2026 06:39:51",
+        "Terrain File Date": "21OCT2026 17:10:25",
+        "Terrain Filename": ".\\Terrain\\Terrain50.hdf",
+        "Version": "1.0"
+      },
+      "stage2_dump": "a local work folder"
+    },
+    "mfn": {
+      "spec": {
+        "mfn": true,
+        "clc": false,
+        "infiltration": null
+      },
+      "paths": {
+        "prep": "a local work folder",
+        "run1": "a local work folder",
+        "run2": "a local work folder"
+      },
+      "repeats": 2,
+      "repeats_byte_identical": true,
+      "repeatability_vs_run1": {
+        "run2": {
+          "added": [],
+          "removed": [],
+          "changed": [],
+          "attr_changed": []
+        }
+      },
+      "run1_vs_prep": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "attr_changed": [
+          "Geometry/2D Flow Areas/BaldEagleCr@Property Tables LC Hash"
+        ]
+      },
+      "runs": {
+        "run1": {
+          "wall_s": 23.868,
+          "phases": {
+            "stage1_s": 6.63,
+            "stage2_s": 7.0,
+            "stage3_s": 1.2,
+            "stage4_s": 5.25,
+            "total_2d_s": 20.23
+          },
+          "stage2_lines": [
+            "Computing 2D Flow Area 'BaldEagleCr' tables: Manning's n calibration regions have changed.",
+            "LAYER=Processing 2D Manning's n layer (2/4) (BaldEagleCr)",
+            "LAYER=Processing Infiltration Data (2/4) (BaldEagleCr)",
+            "LAYER=Processing Percent Impervious Data (2/4) (BaldEagleCr)",
+            "LAYER=2D Manning's n layer time (2/4): 7.00 sec (BaldEagleCr)"
+          ]
+        },
+        "run2": {
+          "wall_s": 23.58,
+          "phases": {
+            "stage1_s": 6.27,
+            "stage2_s": 7.52,
+            "stage3_s": 1.3,
+            "stage4_s": 5.52,
+            "total_2d_s": 20.73
+          },
+          "stage2_lines": [
+            "Computing 2D Flow Area 'BaldEagleCr' tables: Manning's n calibration regions have changed.",
+            "LAYER=Processing 2D Manning's n layer (2/4) (BaldEagleCr)",
+            "LAYER=Processing Infiltration Data (2/4) (BaldEagleCr)",
+            "LAYER=Processing Percent Impervious Data (2/4) (BaldEagleCr)",
+            "LAYER=2D Manning's n layer time (2/4): 7.52 sec (BaldEagleCr)"
+          ]
+        }
+      },
+      "area_attrs": {
+        "Cell Average Size": 63656.63671875,
+        "Cell Maximum Index": 9064,
+        "Cell Maximum Size": 205597.9375,
+        "Cell Minimum Area Fraction": 0.009999999776482582,
+        "Cell Minimum Size": 3001.450927734375,
+        "Cell Volume Tolerance": 0.009999999776482582,
+        "Composite LC": 0,
+        "Connection Profile Hash": [
+          227,
+          176,
+          196,
+          66,
+          152,
+          252,
+          28,
+          20,
+          154,
+          251,
+          244,
+          200,
+          153,
+          111,
+          185,
+          36,
+          39,
+          174,
+          65,
+          228,
+          100,
+          155,
+          147,
+          76,
+          164,
+          149,
+          153,
+          27,
+          120,
+          82,
+          184,
+          85
+        ],
+        "Data Date": "10Apr2019 14:18:36",
+        "Extents": [
+          1965981.77456347,
+          2084790.1384913,
+          289578.11400543,
+          371007.582554372
+        ],
+        "Face Area Conveyance Ratio": 0.019999999552965164,
+        "Face Area Elevation Tolerance": 0.009999999776482582,
+        "Face Profile Tolerance": 0.009999999776482582,
+        "Infiltration Date Last Modified": "21OCT2026 17:10:24",
+        "Infiltration File Date": "21OCT2026 17:10:24",
+        "Infiltration Filename": ".\\Soils Data\\Infiltration.hdf",
+        "Infiltration Layername": "Infiltration",
+        "Infiltration Override Table Hash": [
+          227,
+          176,
+          196,
+          66,
+          152,
+          252,
+          28,
+          20,
+          154,
+          251,
+          244,
+          200,
+          153,
+          111,
+          185,
+          36,
+          39,
+          174,
+          65,
+          228,
+          100,
+          155,
+          147,
+          76,
+          164,
+          149,
+          153,
+          27,
+          120,
+          82,
+          184,
+          85
+        ],
+        "Laminar Depth": 0.20000000298023224,
+        "Land Cover Date Last Modified": "21OCT2026 17:10:24",
+        "Land Cover File Date": "21OCT2026 17:10:24",
+        "Land Cover Filename": ".\\Land Classification\\LandCover.hdf",
+        "Land Cover Layername": "LandCover",
+        "Manning's n": 0.03999999910593033,
+        "Multiple Face Mann n": 1,
+        "Percent Impervious Date Last Modified": "21OCT2026 17:10:24",
+        "Percent Impervious File Date": "21OCT2026 17:10:24",
+        "Percent Impervious Filename": ".\\Land Classification\\LandCover.hdf",
+        "Percent Impervious Layername": "LandCover",
+        "Property Tables LC Hash": [
+          203,
+          5,
+          164,
+          150,
+          22,
+          144,
+          114,
+          124,
+          88,
+          130,
+          39,
+          122,
+          92,
+          235,
+          209,
+          198,
+          154,
+          7,
+          245,
+          226,
+          23,
+          44,
+          44,
+          49,
+          209,
+          21,
+          111,
+          19,
+          61,
+          109,
+          81,
+          134
+        ],
+        "Property Tables Last Computed": "23NOV2026 06:41:46",
+        "Terrain File Date": "21OCT2026 17:10:25",
+        "Terrain Filename": ".\\Terrain\\Terrain50.hdf",
+        "Version": "1.0"
+      },
+      "stage2_dump": "a local work folder"
+    },
+    "both": {
+      "spec": {
+        "mfn": true,
+        "clc": true,
+        "infiltration": null
+      },
+      "paths": {
+        "prep": "a local work folder",
+        "run1": "a local work folder",
+        "run2": "a local work folder"
+      },
+      "repeats": 2,
+      "repeats_byte_identical": true,
+      "repeatability_vs_run1": {
+        "run2": {
+          "added": [],
+          "removed": [],
+          "changed": [],
+          "attr_changed": []
+        }
+      },
+      "run1_vs_prep": {
+        "added": [],
+        "removed": [],
+        "changed": [
+          "Geometry/2D Flow Areas/BaldEagleCr/Cells Center Manning's n",
+          "Geometry/2D Flow Areas/BaldEagleCr/Faces Area Elevation Info",
+          "Geometry/2D Flow Areas/BaldEagleCr/Faces Area Elevation Values",
+          "Geometry/2D Flow Areas/BaldEagleCr/Faces Low Elevation Centroid",
+          "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Abstraction Ratio",
+          "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Cell Center Classifications",
+          "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Curve Number",
+          "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Minimum Infiltration Rate",
+          "Geometry/2D Flow Areas/BaldEagleCr/Percent Impervious/Cell Center Classifications",
+          "Geometry/2D Flow Areas/BaldEagleCr/Percent Impervious/Percent Impervious"
+        ],
+        "attr_changed": [
+          "Geometry/2D Flow Areas/BaldEagleCr@Composite LC",
+          "Geometry/2D Flow Areas/BaldEagleCr@Multiple Face Mann n",
+          "Geometry/2D Flow Areas/BaldEagleCr@Property Tables LC Hash"
+        ]
+      },
+      "runs": {
+        "run1": {
+          "wall_s": 80.688,
+          "phases": {
+            "stage1_s": 9.45,
+            "stage2_s": 13.72,
+            "stage3_s": 1.6,
+            "stage4_s": 51.78,
+            "total_2d_s": 76.72
+          },
+          "stage2_lines": [
+            "Computing 2D Flow Area 'BaldEagleCr' tables: Tolerances have changed.",
+            "LAYER=Processing 2D Manning's n layer (2/4) (BaldEagleCr)",
+            "LAYER=Processing Infiltration Data (2/4) (BaldEagleCr)",
+            "LAYER=Processing Percent Impervious Data (2/4) (BaldEagleCr)",
+            "LAYER=2D Manning's n layer time (2/4): 13.72 sec (BaldEagleCr)"
+          ]
+        },
+        "run2": {
+          "wall_s": 64.162,
+          "phases": {
+            "stage1_s": 6.1,
+            "stage2_s": 6.32,
+            "stage3_s": 1.13,
+            "stage4_s": 47.07,
+            "total_2d_s": 60.73
+          },
+          "stage2_lines": [
+            "Computing 2D Flow Area 'BaldEagleCr' tables: Tolerances have changed.",
+            "LAYER=Processing 2D Manning's n layer (2/4) (BaldEagleCr)",
+            "LAYER=Processing Infiltration Data (2/4) (BaldEagleCr)",
+            "LAYER=Processing Percent Impervious Data (2/4) (BaldEagleCr)",
+            "LAYER=2D Manning's n layer time (2/4): 6.32 sec (BaldEagleCr)"
+          ]
+        }
+      },
+      "area_attrs": {
+        "Cell Average Size": 63656.63671875,
+        "Cell Maximum Index": 9064,
+        "Cell Maximum Size": 205597.9375,
+        "Cell Minimum Area Fraction": 0.009999999776482582,
+        "Cell Minimum Size": 3001.450927734375,
+        "Cell Volume Tolerance": 0.009999999776482582,
+        "Composite LC": 1,
+        "Connection Profile Hash": [
+          227,
+          176,
+          196,
+          66,
+          152,
+          252,
+          28,
+          20,
+          154,
+          251,
+          244,
+          200,
+          153,
+          111,
+          185,
+          36,
+          39,
+          174,
+          65,
+          228,
+          100,
+          155,
+          147,
+          76,
+          164,
+          149,
+          153,
+          27,
+          120,
+          82,
+          184,
+          85
+        ],
+        "Data Date": "10Apr2019 14:18:36",
+        "Extents": [
+          1965981.77456347,
+          2084790.1384913,
+          289578.11400543,
+          371007.582554372
+        ],
+        "Face Area Conveyance Ratio": 0.019999999552965164,
+        "Face Area Elevation Tolerance": 0.009999999776482582,
+        "Face Profile Tolerance": 0.009999999776482582,
+        "Infiltration Date Last Modified": "21OCT2026 17:10:24",
+        "Infiltration File Date": "21OCT2026 17:10:24",
+        "Infiltration Filename": ".\\Soils Data\\Infiltration.hdf",
+        "Infiltration Layername": "Infiltration",
+        "Infiltration Override Table Hash": [
+          227,
+          176,
+          196,
+          66,
+          152,
+          252,
+          28,
+          20,
+          154,
+          251,
+          244,
+          200,
+          153,
+          111,
+          185,
+          36,
+          39,
+          174,
+          65,
+          228,
+          100,
+          155,
+          147,
+          76,
+          164,
+          149,
+          153,
+          27,
+          120,
+          82,
+          184,
+          85
+        ],
+        "Laminar Depth": 0.20000000298023224,
+        "Land Cover Date Last Modified": "21OCT2026 17:10:24",
+        "Land Cover File Date": "21OCT2026 17:10:24",
+        "Land Cover Filename": ".\\Land Classification\\LandCover.hdf",
+        "Land Cover Layername": "LandCover",
+        "Manning's n": 0.03999999910593033,
+        "Multiple Face Mann n": 1,
+        "Percent Impervious Date Last Modified": "21OCT2026 17:10:24",
+        "Percent Impervious File Date": "21OCT2026 17:10:24",
+        "Percent Impervious Filename": ".\\Land Classification\\LandCover.hdf",
+        "Percent Impervious Layername": "LandCover",
+        "Property Tables LC Hash": [
+          58,
+          239,
+          243,
+          186,
+          132,
+          52,
+          188,
+          158,
+          74,
+          144,
+          159,
+          172,
+          145,
+          91,
+          160,
+          226,
+          109,
+          177,
+          2,
+          58,
+          115,
+          104,
+          219,
+          239,
+          203,
+          135,
+          15,
+          105,
+          119,
+          160,
+          141,
+          114
+        ],
+        "Property Tables Last Computed": "23NOV2026 08:19:57",
+        "Terrain File Date": "21OCT2026 17:10:25",
+        "Terrain Filename": ".\\Terrain\\Terrain50.hdf",
+        "Version": "1.0"
+      },
+      "stage2_dump": "a local work folder"
+    },
+    "dc": {
+      "spec": {
+        "mfn": false,
+        "clc": false,
+        "infiltration": "deficit_constant"
+      },
+      "paths": {
+        "prep": "a local work folder",
+        "run1": "a local work folder",
+        "run2": "a local work folder"
+      },
+      "repeats": 2,
+      "repeats_byte_identical": true,
+      "repeatability_vs_run1": {
+        "run2": {
+          "added": [],
+          "removed": [],
+          "changed": [],
+          "attr_changed": []
+        }
+      },
+      "run1_vs_prep": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "attr_changed": [
+          "Geometry/2D Flow Areas/BaldEagleCr@Infiltration Layername",
+          "Geometry/2D Flow Areas/BaldEagleCr@Property Tables LC Hash",
+          "Geometry/2D Flow Areas/BaldEagleCr/Infiltration@Infiltration Layername"
+        ]
+      },
+      "runs": {
+        "run1": {
+          "wall_s": 19.636,
+          "phases": {
+            "stage1_s": 7.23,
+            "stage2_s": 1.22,
+            "stage3_s": 1.1,
+            "stage4_s": 6.78,
+            "total_2d_s": 16.46
+          },
+          "stage2_lines": [
+            "Computing 2D Flow Area 'BaldEagleCr' tables: Manning's n calibration regions have changed.",
+            "LAYER=Processing 2D Manning's n layer (2/4) (BaldEagleCr)",
+            "LAYER=Processing Infiltration Data (2/4) (BaldEagleCr)",
+            "LAYER=Processing Percent Impervious Data (2/4) (BaldEagleCr)",
+            "LAYER=2D Manning's n layer time (2/4): 1.22 sec (BaldEagleCr)"
+          ]
+        },
+        "run2": {
+          "wall_s": 20.794,
+          "phases": {
+            "stage1_s": 7.39,
+            "stage2_s": 1.66,
+            "stage3_s": 1.2,
+            "stage4_s": 7.28,
+            "total_2d_s": 17.69
+          },
+          "stage2_lines": [
+            "Computing 2D Flow Area 'BaldEagleCr' tables: Manning's n calibration regions have changed.",
+            "LAYER=Processing 2D Manning's n layer (2/4) (BaldEagleCr)",
+            "LAYER=Processing Infiltration Data (2/4) (BaldEagleCr)",
+            "LAYER=Processing Percent Impervious Data (2/4) (BaldEagleCr)",
+            "LAYER=2D Manning's n layer time (2/4): 1.66 sec (BaldEagleCr)"
+          ]
+        }
+      },
+      "area_attrs": {
+        "Cell Average Size": 63656.63671875,
+        "Cell Maximum Index": 9064,
+        "Cell Maximum Size": 205597.9375,
+        "Cell Minimum Area Fraction": 0.009999999776482582,
+        "Cell Minimum Size": 3001.450927734375,
+        "Cell Volume Tolerance": 0.009999999776482582,
+        "Composite LC": 0,
+        "Connection Profile Hash": [
+          227,
+          176,
+          196,
+          66,
+          152,
+          252,
+          28,
+          20,
+          154,
+          251,
+          244,
+          200,
+          153,
+          111,
+          185,
+          36,
+          39,
+          174,
+          65,
+          228,
+          100,
+          155,
+          147,
+          76,
+          164,
+          149,
+          153,
+          27,
+          120,
+          82,
+          184,
+          85
+        ],
+        "Data Date": "10Apr2019 14:18:36",
+        "Extents": [
+          1965981.77456347,
+          2084790.1384913,
+          289578.11400543,
+          371007.582554372
+        ],
+        "Face Area Conveyance Ratio": 0.019999999552965164,
+        "Face Area Elevation Tolerance": 0.009999999776482582,
+        "Face Profile Tolerance": 0.009999999776482582,
+        "Infiltration Date Last Modified": "23NOV2026 09:31:29",
+        "Infiltration File Date": "23NOV2026 09:31:29",
+        "Infiltration Filename": ".\\Soils Data\\InfilDC.hdf",
+        "Infiltration Layername": "InfilDC",
+        "Infiltration Override Table Hash": [
+          227,
+          176,
+          196,
+          66,
+          152,
+          252,
+          28,
+          20,
+          154,
+          251,
+          244,
+          200,
+          153,
+          111,
+          185,
+          36,
+          39,
+          174,
+          65,
+          228,
+          100,
+          155,
+          147,
+          76,
+          164,
+          149,
+          153,
+          27,
+          120,
+          82,
+          184,
+          85
+        ],
+        "Laminar Depth": 0.20000000298023224,
+        "Land Cover Date Last Modified": "21OCT2026 17:10:24",
+        "Land Cover File Date": "21OCT2026 17:10:24",
+        "Land Cover Filename": ".\\Land Classification\\LandCover.hdf",
+        "Land Cover Layername": "LandCover",
+        "Manning's n": 0.03999999910593033,
+        "Multiple Face Mann n": 0,
+        "Percent Impervious Date Last Modified": "21OCT2026 17:10:24",
+        "Percent Impervious File Date": "21OCT2026 17:10:24",
+        "Percent Impervious Filename": ".\\Land Classification\\LandCover.hdf",
+        "Percent Impervious Layername": "LandCover",
+        "Property Tables LC Hash": [
+          203,
+          5,
+          164,
+          150,
+          22,
+          144,
+          114,
+          124,
+          88,
+          130,
+          39,
+          122,
+          92,
+          235,
+          209,
+          198,
+          154,
+          7,
+          245,
+          226,
+          23,
+          44,
+          44,
+          49,
+          209,
+          21,
+          111,
+          19,
+          61,
+          109,
+          81,
+          134
+        ],
+        "Property Tables Last Computed": "23NOV2026 09:32:28",
+        "Terrain File Date": "21OCT2026 17:10:25",
+        "Terrain Filename": ".\\Terrain\\Terrain50.hdf",
+        "Version": "1.0"
+      },
+      "stage2_dump": "a local work folder"
+    },
+    "ga-full": {
+      "spec": {
+        "mfn": false,
+        "clc": false,
+        "infiltration": "green_ampt",
+        "fill_ga": true
+      },
+      "paths": {
+        "prep": "a local work folder",
+        "run1": "a local work folder",
+        "run2": "a local work folder"
+      },
+      "repeats": 2,
+      "repeats_byte_identical": true,
+      "repeatability_vs_run1": {
+        "run2": {
+          "added": [],
+          "removed": [],
+          "changed": [],
+          "attr_changed": []
+        }
+      },
+      "run1_vs_prep": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "attr_changed": [
+          "Geometry/2D Flow Areas/BaldEagleCr@Infiltration Layername",
+          "Geometry/2D Flow Areas/BaldEagleCr@Property Tables LC Hash",
+          "Geometry/2D Flow Areas/BaldEagleCr/Infiltration@Infiltration Layername"
+        ]
+      },
+      "runs": {
+        "run1": {
+          "wall_s": 20.37,
+          "phases": {
+            "stage1_s": 7.03,
+            "stage2_s": 1.57,
+            "stage3_s": 1.29,
+            "stage4_s": 6.85,
+            "total_2d_s": 16.9
+          },
+          "stage2_lines": [
+            "Computing 2D Flow Area 'BaldEagleCr' tables: Manning's n calibration regions have changed.",
+            "LAYER=Processing 2D Manning's n layer (2/4) (BaldEagleCr)",
+            "LAYER=Processing Infiltration Data (2/4) (BaldEagleCr)",
+            "LAYER=Processing Percent Impervious Data (2/4) (BaldEagleCr)",
+            "LAYER=2D Manning's n layer time (2/4): 1.57 sec (BaldEagleCr)"
+          ]
+        },
+        "run2": {
+          "wall_s": 24.508,
+          "phases": {
+            "stage1_s": 10.54,
+            "stage2_s": 1.82,
+            "stage3_s": 1.22,
+            "stage4_s": 7.24,
+            "total_2d_s": 20.93
+          },
+          "stage2_lines": [
+            "Computing 2D Flow Area 'BaldEagleCr' tables: Manning's n calibration regions have changed.",
+            "LAYER=Processing 2D Manning's n layer (2/4) (BaldEagleCr)",
+            "LAYER=Processing Infiltration Data (2/4) (BaldEagleCr)",
+            "LAYER=Processing Percent Impervious Data (2/4) (BaldEagleCr)",
+            "LAYER=2D Manning's n layer time (2/4): 1.82 sec (BaldEagleCr)"
+          ]
+        }
+      },
+      "area_attrs": {
+        "Cell Average Size": 63656.63671875,
+        "Cell Maximum Index": 9064,
+        "Cell Maximum Size": 205597.9375,
+        "Cell Minimum Area Fraction": 0.009999999776482582,
+        "Cell Minimum Size": 3001.450927734375,
+        "Cell Volume Tolerance": 0.009999999776482582,
+        "Composite LC": 0,
+        "Connection Profile Hash": [
+          227,
+          176,
+          196,
+          66,
+          152,
+          252,
+          28,
+          20,
+          154,
+          251,
+          244,
+          200,
+          153,
+          111,
+          185,
+          36,
+          39,
+          174,
+          65,
+          228,
+          100,
+          155,
+          147,
+          76,
+          164,
+          149,
+          153,
+          27,
+          120,
+          82,
+          184,
+          85
+        ],
+        "Data Date": "10Apr2019 14:18:36",
+        "Extents": [
+          1965981.77456347,
+          2084790.1384913,
+          289578.11400543,
+          371007.582554372
+        ],
+        "Face Area Conveyance Ratio": 0.019999999552965164,
+        "Face Area Elevation Tolerance": 0.009999999776482582,
+        "Face Profile Tolerance": 0.009999999776482582,
+        "Infiltration Date Last Modified": "23NOV2026 09:35:52",
+        "Infiltration File Date": "23NOV2026 09:35:52",
+        "Infiltration Filename": ".\\Soils Data\\InfilGA.hdf",
+        "Infiltration Layername": "InfilGA",
+        "Infiltration Override Table Hash": [
+          227,
+          176,
+          196,
+          66,
+          152,
+          252,
+          28,
+          20,
+          154,
+          251,
+          244,
+          200,
+          153,
+          111,
+          185,
+          36,
+          39,
+          174,
+          65,
+          228,
+          100,
+          155,
+          147,
+          76,
+          164,
+          149,
+          153,
+          27,
+          120,
+          82,
+          184,
+          85
+        ],
+        "Laminar Depth": 0.20000000298023224,
+        "Land Cover Date Last Modified": "21OCT2026 17:10:24",
+        "Land Cover File Date": "21OCT2026 17:10:24",
+        "Land Cover Filename": ".\\Land Classification\\LandCover.hdf",
+        "Land Cover Layername": "LandCover",
+        "Manning's n": 0.03999999910593033,
+        "Multiple Face Mann n": 0,
+        "Percent Impervious Date Last Modified": "21OCT2026 17:10:24",
+        "Percent Impervious File Date": "21OCT2026 17:10:24",
+        "Percent Impervious Filename": ".\\Land Classification\\LandCover.hdf",
+        "Percent Impervious Layername": "LandCover",
+        "Property Tables LC Hash": [
+          203,
+          5,
+          164,
+          150,
+          22,
+          144,
+          114,
+          124,
+          88,
+          130,
+          39,
+          122,
+          92,
+          235,
+          209,
+          198,
+          154,
+          7,
+          245,
+          226,
+          23,
+          44,
+          44,
+          49,
+          209,
+          21,
+          111,
+          19,
+          61,
+          109,
+          81,
+          134
+        ],
+        "Property Tables Last Computed": "23NOV2026 09:36:33",
+        "Terrain File Date": "21OCT2026 17:10:25",
+        "Terrain Filename": ".\\Terrain\\Terrain50.hdf",
+        "Version": "1.0"
+      },
+      "stage2_dump": "a local work folder"
+    },
+    "ga-full-clc": {
+      "spec": {
+        "mfn": false,
+        "clc": true,
+        "infiltration": "green_ampt",
+        "fill_ga": true
+      },
+      "paths": {
+        "prep": "a local work folder",
+        "run1": "a local work folder",
+        "run2": "a local work folder"
+      },
+      "repeats": 2,
+      "repeats_byte_identical": true,
+      "repeatability_vs_run1": {
+        "run2": {
+          "added": [],
+          "removed": [],
+          "changed": [],
+          "attr_changed": []
+        }
+      },
+      "run1_vs_prep": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "attr_changed": [
+          "Geometry/2D Flow Areas/BaldEagleCr@Infiltration Layername",
+          "Geometry/2D Flow Areas/BaldEagleCr@Property Tables LC Hash",
+          "Geometry/2D Flow Areas/BaldEagleCr/Infiltration@Infiltration Layername"
+        ]
+      },
+      "runs": {
+        "run1": {
+          "wall_s": 83.048,
+          "phases": {
+            "stage1_s": 6.99,
+            "stage2_s": 0.87,
+            "stage3_s": 1.32,
+            "stage4_s": 70.21,
+            "total_2d_s": 79.5
+          },
+          "stage2_lines": [
+            "Computing 2D Flow Area 'BaldEagleCr' tables: Manning's n calibration regions have changed.",
+            "LAYER=Processing 2D Manning's n layer (2/4) (BaldEagleCr)",
+            "LAYER=Processing Infiltration Data (2/4) (BaldEagleCr)",
+            "LAYER=Processing Percent Impervious Data (2/4) (BaldEagleCr)",
+            "LAYER=2D Manning's n layer time (2/4): 0.87 sec (BaldEagleCr)"
+          ]
+        },
+        "run2": {
+          "wall_s": 88.481,
+          "phases": {
+            "stage1_s": 8.33,
+            "stage2_s": 1.21,
+            "stage3_s": 1.45,
+            "stage4_s": 71.85,
+            "total_2d_s": 83.05
+          },
+          "stage2_lines": [
+            "Computing 2D Flow Area 'BaldEagleCr' tables: Manning's n calibration regions have changed.",
+            "LAYER=Processing 2D Manning's n layer (2/4) (BaldEagleCr)",
+            "LAYER=Processing Infiltration Data (2/4) (BaldEagleCr)",
+            "LAYER=Processing Percent Impervious Data (2/4) (BaldEagleCr)",
+            "LAYER=2D Manning's n layer time (2/4): 1.21 sec (BaldEagleCr)"
+          ]
+        }
+      },
+      "area_attrs": {
+        "Cell Average Size": 63656.63671875,
+        "Cell Maximum Index": 9064,
+        "Cell Maximum Size": 205597.9375,
+        "Cell Minimum Area Fraction": 0.009999999776482582,
+        "Cell Minimum Size": 3001.450927734375,
+        "Cell Volume Tolerance": 0.009999999776482582,
+        "Composite LC": 1,
+        "Connection Profile Hash": [
+          227,
+          176,
+          196,
+          66,
+          152,
+          252,
+          28,
+          20,
+          154,
+          251,
+          244,
+          200,
+          153,
+          111,
+          185,
+          36,
+          39,
+          174,
+          65,
+          228,
+          100,
+          155,
+          147,
+          76,
+          164,
+          149,
+          153,
+          27,
+          120,
+          82,
+          184,
+          85
+        ],
+        "Data Date": "10Apr2019 14:18:36",
+        "Extents": [
+          1965981.77456347,
+          2084790.1384913,
+          289578.11400543,
+          371007.582554372
+        ],
+        "Face Area Conveyance Ratio": 0.019999999552965164,
+        "Face Area Elevation Tolerance": 0.009999999776482582,
+        "Face Profile Tolerance": 0.009999999776482582,
+        "Infiltration Date Last Modified": "23NOV2026 09:37:23",
+        "Infiltration File Date": "23NOV2026 09:37:23",
+        "Infiltration Filename": ".\\Soils Data\\InfilGA.hdf",
+        "Infiltration Layername": "InfilGA",
+        "Infiltration Override Table Hash": [
+          227,
+          176,
+          196,
+          66,
+          152,
+          252,
+          28,
+          20,
+          154,
+          251,
+          244,
+          200,
+          153,
+          111,
+          185,
+          36,
+          39,
+          174,
+          65,
+          228,
+          100,
+          155,
+          147,
+          76,
+          164,
+          149,
+          153,
+          27,
+          120,
+          82,
+          184,
+          85
+        ],
+        "Laminar Depth": 0.20000000298023224,
+        "Land Cover Date Last Modified": "21OCT2026 17:10:24",
+        "Land Cover File Date": "21OCT2026 17:10:24",
+        "Land Cover Filename": ".\\Land Classification\\LandCover.hdf",
+        "Land Cover Layername": "LandCover",
+        "Manning's n": 0.03999999910593033,
+        "Multiple Face Mann n": 0,
+        "Percent Impervious Date Last Modified": "21OCT2026 17:10:24",
+        "Percent Impervious File Date": "21OCT2026 17:10:24",
+        "Percent Impervious Filename": ".\\Land Classification\\LandCover.hdf",
+        "Percent Impervious Layername": "LandCover",
+        "Property Tables LC Hash": [
+          203,
+          5,
+          164,
+          150,
+          22,
+          144,
+          114,
+          124,
+          88,
+          130,
+          39,
+          122,
+          92,
+          235,
+          209,
+          198,
+          154,
+          7,
+          245,
+          226,
+          23,
+          44,
+          44,
+          49,
+          209,
+          21,
+          111,
+          19,
+          61,
+          109,
+          81,
+          134
+        ],
+        "Property Tables Last Computed": "23NOV2026 09:43:06",
+        "Terrain File Date": "21OCT2026 17:10:25",
+        "Terrain Filename": ".\\Terrain\\Terrain50.hdf",
+        "Version": "1.0"
+      },
+      "stage2_dump": "a local work folder"
+    }
+  },
+  "notes": {
+    "ga": "Green-Ampt with the starter layer (Residual Soil Water Content and Pore Size Distribution Index stored as -9999): HEC-RAS 7.0.1 property-table computation fails, consistent with defect D-2 (all Green-Ampt variables mandatory). The prep geometry HDF kept the previous SCS tables; no run copies exist. See ga-full for the filled layer.",
+    "both": "The prep geometry write produced a 21-row Calibration Table (the 16 LCMann rows plus four slash-named duplicates) instead of 17 rows; the polyline (MFN) base table then loses every LCMann override (defect D-5).",
+    "network_share": "Infiltration variants are prepared off the H: share; on it RAS Mapper doubles the UNC prefix of the layer's relative land cover dependency and the prep blocks on a 'Could not find required data file' dialog."
+  },
+  "diff_vs_base": {
+    "clc": {
+      "added": [],
+      "removed": [],
+      "changed": [
+        "Geometry/2D Flow Areas/Attributes",
+        "Geometry/2D Flow Areas/BaldEagleCr/Cells Center Manning's n",
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Abstraction Ratio",
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Cell Center Classifications",
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Curve Number",
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Minimum Infiltration Rate",
+        "Geometry/2D Flow Areas/BaldEagleCr/Percent Impervious/Cell Center Classifications",
+        "Geometry/2D Flow Areas/BaldEagleCr/Percent Impervious/Percent Impervious",
+        "Geometry/Land Cover (Manning's n)/Internal Cells"
+      ],
+      "attr_changed": [
+        "Geometry/2D Flow Areas/BaldEagleCr@Composite LC"
+      ]
+    },
+    "mfn": {
+      "added": [],
+      "removed": [],
+      "changed": [
+        "Geometry/2D Flow Areas/Attributes",
+        "Geometry/2D Flow Areas/BaldEagleCr/Faces Area Elevation Info",
+        "Geometry/2D Flow Areas/BaldEagleCr/Faces Area Elevation Values",
+        "Geometry/2D Flow Areas/BaldEagleCr/Faces Low Elevation Centroid",
+        "Geometry/Land Cover (Manning's n)/Internal Cells"
+      ],
+      "attr_changed": [
+        "Geometry/2D Flow Areas/BaldEagleCr@Multiple Face Mann n"
+      ]
+    },
+    "both": {
+      "added": [
+        "Geometry/GeomPreprocess/Property Tables",
+        "Geometry/GeomPreprocess/Property Tables/Cell Info",
+        "Geometry/GeomPreprocess/Property Tables/Cell Value",
+        "Geometry/GeomPreprocess/Property Tables/XSEC Info",
+        "Geometry/GeomPreprocess/Property Tables/XSEC Value"
+      ],
+      "removed": [
+        "Geometry/Cross Sections",
+        "Geometry/Cross Sections/Flow Distribution",
+        "Geometry/Cross Sections/Flow Distribution/Area",
+        "Geometry/Cross Sections/Flow Distribution/Conveyance",
+        "Geometry/Cross Sections/Flow Distribution/Flow Normalized Shear Factor",
+        "Geometry/Cross Sections/Flow Distribution/Flow Normalized Velocity Factor",
+        "Geometry/Cross Sections/Flow Distribution/Info",
+        "Geometry/Cross Sections/Flow Distribution/Stations",
+        "Geometry/Cross Sections/Flow Distribution/Top Width",
+        "Geometry/Cross Sections/Flow Distribution/Water Surface",
+        "Geometry/Cross Sections/Flow Distribution/Wetted Perimeter",
+        "Geometry/Cross Sections/Property Tables",
+        "Geometry/Cross Sections/Property Tables/Cell Info",
+        "Geometry/Cross Sections/Property Tables/Cell Value",
+        "Geometry/Cross Sections/Property Tables/XSEC Info",
+        "Geometry/Cross Sections/Property Tables/XSEC Value",
+        "Geometry/Land Cover (Manning's n)/External Faces",
+        "Geometry/Land Cover (Manning's n)/Internal Cells",
+        "Geometry/Land Cover (Manning's n)/Internal Faces",
+        "Geometry/Structures/Property Tables"
+      ],
+      "changed": [
+        "Geometry/2D Flow Areas/Attributes",
+        "Geometry/2D Flow Areas/BaldEagleCr/Cells Center Manning's n",
+        "Geometry/2D Flow Areas/BaldEagleCr/Faces Area Elevation Info",
+        "Geometry/2D Flow Areas/BaldEagleCr/Faces Area Elevation Values",
+        "Geometry/2D Flow Areas/BaldEagleCr/Faces Low Elevation Centroid",
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Abstraction Ratio",
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Cell Center Classifications",
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Curve Number",
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Minimum Infiltration Rate",
+        "Geometry/2D Flow Areas/BaldEagleCr/Percent Impervious/Cell Center Classifications",
+        "Geometry/2D Flow Areas/BaldEagleCr/Percent Impervious/Percent Impervious",
+        "Geometry/Boundary Condition Lines/Attributes",
+        "Geometry/Land Cover (Manning's n)/Attributes",
+        "Geometry/Land Cover (Manning's n)/Calibration Table",
+        "Geometry/Reference Lines/Attributes",
+        "Geometry/Reference Points/Attributes"
+      ],
+      "attr_changed": [
+        "/@File Type",
+        "Geometry/2D Flow Areas/BaldEagleCr@Composite LC",
+        "Geometry/2D Flow Areas/BaldEagleCr@Multiple Face Mann n",
+        "Geometry/2D Flow Areas/BaldEagleCr@Property Tables LC Hash",
+        "Geometry/Reference Points/Points@Column",
+        "Geometry/Reference Points/Points@Feature Type"
+      ]
+    },
+    "dc": {
+      "added": [
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Initial Deficit",
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Maximum Deficit",
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Potential Percolation Rate"
+      ],
+      "removed": [
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Abstraction Ratio",
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Curve Number",
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Minimum Infiltration Rate",
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Properties"
+      ],
+      "changed": [
+        "Geometry/Land Cover (Manning's n)/Internal Cells"
+      ],
+      "attr_changed": [
+        "Geometry@Infiltration Filename",
+        "Geometry@Infiltration Layername",
+        "Geometry/2D Flow Areas/BaldEagleCr@Infiltration Filename",
+        "Geometry/2D Flow Areas/BaldEagleCr@Infiltration Layername",
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration@Infiltration Filename",
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration@Infiltration Layername"
+      ]
+    },
+    "ga-full": {
+      "added": [
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Initial Soil Water Content",
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Pore Size Distribution Index",
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Residual Soil Water Content",
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Saturated Hydraulic Conductivity",
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Saturated Soil Water Content",
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Wetting Front Suction"
+      ],
+      "removed": [
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Abstraction Ratio",
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Curve Number",
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Minimum Infiltration Rate",
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Properties"
+      ],
+      "changed": [
+        "Geometry/Land Cover (Manning's n)/Internal Cells"
+      ],
+      "attr_changed": [
+        "Geometry@Infiltration Filename",
+        "Geometry@Infiltration Layername",
+        "Geometry/2D Flow Areas/BaldEagleCr@Infiltration Filename",
+        "Geometry/2D Flow Areas/BaldEagleCr@Infiltration Layername",
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration@Infiltration Filename",
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration@Infiltration Layername"
+      ]
+    },
+    "ga-full-clc": {
+      "added": [
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Initial Soil Water Content",
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Pore Size Distribution Index",
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Residual Soil Water Content",
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Saturated Hydraulic Conductivity",
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Saturated Soil Water Content",
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Wetting Front Suction"
+      ],
+      "removed": [
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Abstraction Ratio",
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Curve Number",
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Minimum Infiltration Rate",
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Properties"
+      ],
+      "changed": [
+        "Geometry/2D Flow Areas/Attributes",
+        "Geometry/2D Flow Areas/BaldEagleCr/Cells Center Manning's n",
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Cell Center Classifications",
+        "Geometry/2D Flow Areas/BaldEagleCr/Percent Impervious/Cell Center Classifications",
+        "Geometry/2D Flow Areas/BaldEagleCr/Percent Impervious/Percent Impervious",
+        "Geometry/Land Cover (Manning's n)/Internal Cells"
+      ],
+      "attr_changed": [
+        "Geometry@Infiltration Filename",
+        "Geometry@Infiltration Layername",
+        "Geometry/2D Flow Areas/BaldEagleCr@Composite LC",
+        "Geometry/2D Flow Areas/BaldEagleCr@Infiltration Filename",
+        "Geometry/2D Flow Areas/BaldEagleCr@Infiltration Layername",
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration@Infiltration Filename",
+        "Geometry/2D Flow Areas/BaldEagleCr/Infiltration@Infiltration Layername"
+      ]
+    }
+  },
+  "base_vs_archive": {
+    "added": [],
+    "removed": [],
+    "changed": [
+      "Geometry/Land Cover (Manning's n)/Internal Cells"
+    ],
+    "attr_changed": [
+      "Geometry/2D Flow Areas/BaldEagleCr@Property Tables LC Hash"
+    ]
+  }
+}

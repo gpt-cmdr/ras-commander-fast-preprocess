@@ -1,0 +1,1595 @@
+//! Compiled 1D solver connectivity (workstream S2): `Node Info`, `NODE2ICS`, `IBC_CON`,
+//! `Reach Connections`, `Skyline` and `GeomPreprocess/Storage Areas` (`NSAC`, `NSACON`).
+//!
+//! The tables follow from the authored geometry: the river reaches, their cross sections,
+//! the structures, the storage and 2D areas, and the junction endpoint order of the
+//! plain-text geometry. The rules reproduce the native 7.0.2 outputs of the S2 fixtures
+//! Anything those sources do not
+//! cover is refused with a reason instead of guessed.
+//!
+//! Solver unknowns are numbered reach by reach: two per cross section (discharge, then
+//! stage). The row of each 1D storage area follows the last reach that references it (a
+//! lateral structure's headwater reach or a reach end at the area); an area no reach
+//! references follows the first reach. The `Skyline` profile is the envelope of the
+//! equation pattern: `ILEFT` is each row's distance to its lowest column and `IHIGH` each
+//! column's distance to its highest row; elimination fill stays inside that envelope.
+
+use std::collections::BTreeMap;
+
+use anyhow::{Context, Result, bail, ensure};
+use hdf5_reader::{Dataset, Hdf5File};
+use ras_commander_fast_preprocess_hdf::attrs::{decode_attributes, decode_compound_records};
+use ras_commander_fast_preprocess_hdf::{AttrValue, GeometryHdf};
+
+use crate::JunctionLayout;
+
+pub const GEOM_PREPROCESS: &str = "Geometry/GeomPreprocess";
+/// Groups this module writes, relative to `Geometry/GeomPreprocess`.
+pub const TOPOLOGY_GROUPS: [&str; 6] = [
+    "IBC_CON",
+    "NODE2ICS",
+    "Node Info",
+    "Reach Connections",
+    "Skyline",
+    "Storage Areas",
+];
+
+type Record = BTreeMap<String, AttrValue>;
+
+/// The element type of a product dataset.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Element {
+    I32,
+    F32,
+    F64,
+    /// Fixed-length ASCII, space padded (`H5T_STR_SPACEPAD`), of this width.
+    Text(usize),
+    /// `Node Info/Node Attributes`: River S16, Reach S16, Station S8, Name S16, Type S16,
+    /// `Snet Type` int32 (76 bytes, strings space padded).
+    NodeAttributes,
+}
+
+impl Element {
+    /// The numpy-style type string recorded in the bundle manifest.
+    pub fn dtype(&self) -> String {
+        match self {
+            Self::I32 => "<i4".into(),
+            Self::F32 => "<f4".into(),
+            Self::F64 => "<f8".into(),
+            Self::Text(width) => format!("|S{width}"),
+            Self::NodeAttributes => "node-attributes".into(),
+        }
+    }
+
+    pub fn size(&self) -> usize {
+        match self {
+            Self::I32 | Self::F32 => 4,
+            Self::F64 => 8,
+            Self::Text(width) => *width,
+            Self::NodeAttributes => NODE_RECORD,
+        }
+    }
+}
+
+/// One computed dataset: its full path, shape, element type and little-endian bytes.
+#[derive(Clone, Debug)]
+pub struct Product {
+    pub path: String,
+    pub shape: Vec<usize>,
+    pub element: Element,
+    pub bytes: Vec<u8>,
+}
+
+impl Product {
+    fn i32(path: String, shape: Vec<usize>, values: &[i32]) -> Self {
+        Self {
+            path,
+            shape,
+            element: Element::I32,
+            bytes: values.iter().flat_map(|v| v.to_le_bytes()).collect(),
+        }
+    }
+
+    fn f32(path: String, shape: Vec<usize>, values: &[f32]) -> Self {
+        Self {
+            path,
+            shape,
+            element: Element::F32,
+            bytes: values.iter().flat_map(|v| v.to_le_bytes()).collect(),
+        }
+    }
+
+    pub(crate) fn f64(path: String, values: &[f64]) -> Self {
+        Self {
+            path,
+            shape: vec![values.len()],
+            element: Element::F64,
+            bytes: values.iter().flat_map(|v| v.to_le_bytes()).collect(),
+        }
+    }
+
+    fn text(path: String, width: usize, values: &[String]) -> Self {
+        let mut bytes = Vec::with_capacity(width * values.len());
+        for value in values {
+            bytes.extend(padded(value, width));
+        }
+        Self {
+            path,
+            shape: vec![values.len()],
+            element: Element::Text(width),
+            bytes,
+        }
+    }
+}
+
+/// An int32 scalar attribute on a product group.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GroupAttribute {
+    pub group: String,
+    pub name: String,
+    pub value: i32,
+}
+
+/// The compiled connectivity of one geometry.
+#[derive(Clone, Debug, Default)]
+pub struct Topology {
+    pub products: Vec<Product>,
+    pub attributes: Vec<GroupAttribute>,
+    /// Groups below `Geometry/GeomPreprocess` that the products replace whole.
+    pub groups: Vec<String>,
+    pub nodes: usize,
+    pub internal_boundaries: usize,
+    pub rows: usize,
+}
+
+const NODE_RECORD: usize = 76;
+
+fn padded(value: &str, width: usize) -> Vec<u8> {
+    let mut bytes: Vec<u8> = value.bytes().take(width).collect();
+    bytes.resize(width, b' ');
+    bytes
+}
+
+fn truncate(value: &str, width: usize) -> String {
+    value.chars().take(width).collect()
+}
+
+// ------------------------------------------------------------------ authored inputs
+
+#[derive(Clone, Debug)]
+struct ReachInput {
+    river: String,
+    reach: String,
+    us: End,
+    ds: End,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum End {
+    External,
+    Junction(String),
+    StorageArea(String),
+}
+
+#[derive(Clone, Debug)]
+struct SectionInput {
+    river: String,
+    reach: String,
+    station: String,
+    name: String,
+}
+
+#[derive(Clone, Debug)]
+struct StructureInput {
+    kind: String,
+    river: String,
+    reach: String,
+    station: String,
+    connection: String,
+    us_type: String,
+    us_station: String,
+    us_area: String,
+    ds_type: String,
+    ds_river: String,
+    ds_reach: String,
+    ds_station: String,
+    ds_area: String,
+    node_name: String,
+    mode: String,
+    use_rc_family: bool,
+}
+
+impl StructureInput {
+    /// A connection evaluated through a rating family (WR, SA Conn Sp): native gives
+    /// one to a Weir/Gate/Culverts connection with Use RC Family set, culverts or not.
+    fn family_connection(&self) -> bool {
+        self.kind == "Connection" && self.mode == "Weir/Gate/Culverts" && self.use_rc_family
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum AreaKind {
+    Storage,
+    TwoD,
+}
+
+/// One end of a pump station: a cross section, or a storage or 2D area.
+#[derive(Clone, Debug)]
+struct PumpEnd {
+    river: String,
+    reach: String,
+    station: String,
+    area: String,
+}
+
+#[derive(Clone, Debug)]
+struct PumpInput {
+    name: String,
+    inlet: PumpEnd,
+    outlet: PumpEnd,
+}
+
+/// The authored inputs of the connectivity compiler.
+#[derive(Clone, Debug, Default)]
+pub struct TopologyInput {
+    reaches: Vec<ReachInput>,
+    sections: Vec<SectionInput>,
+    structures: Vec<StructureInput>,
+    areas: Vec<(String, AreaKind)>,
+    pumps: Vec<PumpInput>,
+}
+
+fn records(dataset: &Dataset) -> Result<Vec<Record>> {
+    decode_compound_records(&dataset.read_raw_bytes()?, dataset.dtype())
+        .context("expected a compound HDF5 dataset")
+}
+
+fn rows_of(file: &Hdf5File, path: &str) -> Result<Vec<Record>> {
+    match file.dataset(path) {
+        Ok(ds) if ds.shape().first().is_some_and(|n| *n > 0) => records(&ds),
+        _ => Ok(Vec::new()),
+    }
+}
+
+fn text(row: &Record, key: &str) -> Result<String> {
+    row.get(key)
+        .and_then(AttrValue::as_str)
+        .map(|s| s.trim().to_owned())
+        .with_context(|| format!("missing text field {key}"))
+}
+
+fn integer(row: &Record, key: &str) -> Result<i32> {
+    let value = row
+        .get(key)
+        .and_then(AttrValue::as_i64)
+        .with_context(|| format!("missing integer field {key}"))?;
+    Ok(i32::try_from(value)?)
+}
+
+fn end(kind: &str, name: String) -> Result<End> {
+    Ok(match kind {
+        "External" => End::External,
+        "Junction" => End::Junction(name),
+        "Storage Area" => End::StorageArea(name),
+        other => bail!("reach end type {other:?} is not qualified"),
+    })
+}
+
+/// `Storage Area=` names of the plain-text geometry, in text order.
+fn text_area_order(text: &str) -> Vec<String> {
+    text.lines()
+        .filter_map(|line| line.strip_prefix("Storage Area="))
+        .map(|rest| rest.split(',').next().unwrap_or_default().trim().to_owned())
+        .collect()
+}
+
+/// Read the authored inputs. `text_geometry` is the plain-text `.g##`, used for the area
+/// order when the geometry holds both storage and 2D areas.
+pub fn read_topology_input(
+    hdf: &GeometryHdf,
+    text_geometry: Option<&str>,
+) -> Result<TopologyInput> {
+    let file = hdf.file();
+    let reaches = rows_of(file, "Geometry/River Centerlines/Attributes")?
+        .iter()
+        .map(|row| {
+            Ok(ReachInput {
+                river: text(row, "River Name")?,
+                reach: text(row, "Reach Name")?,
+                us: end(&text(row, "US Type")?, text(row, "US Name")?)?,
+                ds: end(&text(row, "DS Type")?, text(row, "DS Name")?)?,
+            })
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let sections = rows_of(file, "Geometry/Cross Sections/Attributes")?
+        .iter()
+        .map(|row| {
+            Ok(SectionInput {
+                river: text(row, "River")?,
+                reach: text(row, "Reach")?,
+                station: text(row, "RS")?,
+                name: text(row, "Name")?,
+            })
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let structures = rows_of(file, "Geometry/Structures/Attributes")?
+        .iter()
+        .map(|row| {
+            Ok(StructureInput {
+                kind: text(row, "Type")?,
+                river: text(row, "River")?,
+                reach: text(row, "Reach")?,
+                station: text(row, "RS")?,
+                connection: text(row, "Connection")?,
+                us_type: text(row, "US Type")?,
+                us_station: text(row, "US RS")?,
+                us_area: text(row, "US SA/2D")?,
+                ds_type: text(row, "DS Type")?,
+                ds_river: text(row, "DS River")?,
+                ds_reach: text(row, "DS Reach")?,
+                ds_station: text(row, "DS RS")?,
+                ds_area: text(row, "DS SA/2D")?,
+                node_name: text(row, "Node Name")?,
+                mode: text(row, "Mode")?,
+                use_rc_family: integer(row, "Use RC Family")? != 0,
+            })
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let storage: Vec<String> = rows_of(file, "Geometry/Storage Areas/Attributes")?
+        .iter()
+        .map(|row| text(row, "Name"))
+        .collect::<Result<_>>()?;
+    let two_d: Vec<String> = rows_of(file, "Geometry/2D Flow Areas/Attributes")?
+        .iter()
+        .map(|row| text(row, "Name"))
+        .collect::<Result<_>>()?;
+    let mut areas: Vec<(String, AreaKind)> = storage
+        .iter()
+        .map(|n| (n.clone(), AreaKind::Storage))
+        .chain(two_d.iter().map(|n| (n.clone(), AreaKind::TwoD)))
+        .collect();
+    if !storage.is_empty() && !two_d.is_empty() {
+        // Native lists all areas in one sequence; with both kinds only the text gives it.
+        let order = text_geometry.map(text_area_order).unwrap_or_default();
+        let mut ordered = Vec::new();
+        for name in &order {
+            if let Some(area) = areas.iter().find(|(n, _)| n == name) {
+                ordered.push(area.clone());
+            }
+        }
+        ensure!(
+            ordered.len() == areas.len(),
+            "the storage and 2D area order needs the plain-text geometry"
+        );
+        areas = ordered;
+    }
+    let pumps = rows_of(file, "Geometry/Pump Stations/Attributes")?
+        .iter()
+        .map(|row| {
+            let side = |prefix: &str| -> Result<PumpEnd> {
+                Ok(PumpEnd {
+                    river: text(row, &format!("{prefix} River"))?,
+                    reach: text(row, &format!("{prefix} Reach"))?,
+                    station: text(row, &format!("{prefix} RS"))?,
+                    area: text(row, &format!("{prefix} SA/2D"))?,
+                })
+            };
+            Ok(PumpInput {
+                name: text(row, "Name")?,
+                inlet: side("Inlet")?,
+                outlet: side("Outlet")?,
+            })
+        })
+        .collect::<Result<Vec<_>>>()?;
+    Ok(TopologyInput {
+        reaches,
+        sections,
+        structures,
+        areas,
+        pumps,
+    })
+}
+
+// ------------------------------------------------------------------ compiler
+
+fn station_value(station: &str) -> Result<f64> {
+    station
+        .trim_end_matches('*')
+        .trim()
+        .parse()
+        .with_context(|| format!("river station {station:?} is not numeric"))
+}
+
+#[derive(Clone, Debug)]
+enum NodeKind {
+    Area,
+    Connection(usize),
+    Pump(usize),
+    Section,
+    Structure(usize),
+}
+
+#[derive(Clone, Debug)]
+struct Node {
+    river: String,
+    reach: String,
+    station: String,
+    name: String,
+    label: &'static str,
+    snet: i32,
+    kind: NodeKind,
+    /// 1-based physical cross-section index (the upstream bounding section for a structure).
+    section: i32,
+    /// 0-based reach of a section or structure node.
+    reach_index: usize,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Class {
+    Sp,
+    La,
+    Ls,
+    Br,
+    Cv,
+    Wr,
+    Pd,
+}
+
+impl Class {
+    fn code(self) -> &'static str {
+        match self {
+            Self::Sp => "SP",
+            Self::La => "LA",
+            Self::Ls => "LS",
+            Self::Br => "BR",
+            Self::Cv => "CV",
+            Self::Wr => "WR",
+            Self::Pd => "PD",
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+struct Record2 {
+    class: Class,
+    kind: i32,
+    i1: i32,
+    n1: i32,
+    n2: i32,
+    nlscon: i32,
+    a: String,
+    b: String,
+    name: String,
+    node: i32,
+    snet: i32,
+    ix: i32,
+    type_pt: i32,
+    hc_pt: i32,
+    /// A lateral's headwater section and reach, or a connection's two areas.
+    coupling: Coupling,
+}
+
+#[derive(Clone, Debug)]
+enum Coupling {
+    None,
+    /// Lateral from headwater section `u` to storage area `area` (list index, 0-based).
+    LateralToArea {
+        u: usize,
+        area: usize,
+        reach: usize,
+    },
+    /// Lateral from headwater section `u` to tailwater section `tw`.
+    LateralToSection {
+        u: usize,
+        tw: usize,
+    },
+    /// Connection between two areas (0-based list indices).
+    Areas(usize, usize),
+}
+
+/// Compile the connectivity tables. Unobserved configurations are refused with a reason.
+pub fn compile(input: &TopologyInput, junctions: &[JunctionLayout]) -> Result<Topology> {
+    let refusals = refusals(input, junctions);
+    if !refusals.is_empty() {
+        return Err(crate::Refused { reasons: refusals }.into());
+    }
+    compile_unchecked(input, junctions)
+}
+
+/// The reasons [compile] would refuse a geometry (empty when it is qualified).
+pub fn refusal_reasons(input: &TopologyInput, junctions: &[JunctionLayout]) -> Vec<String> {
+    refusals(input, junctions)
+}
+
+/// Compile without the qualification refusals, for comparisons with native output only:
+/// pump stations, for example, are encoded from the observed native rules but stay
+/// unqualified. Errors still stop configurations the compiler cannot represent.
+pub fn compile_unchecked(input: &TopologyInput, junctions: &[JunctionLayout]) -> Result<Topology> {
+    let area_index = |name: &str| -> Result<usize> {
+        input
+            .areas
+            .iter()
+            .position(|(n, _)| n == name)
+            .with_context(|| format!("area {name:?} is not a storage or 2D area"))
+    };
+
+    // Physical sections per reach, in HDF order.
+    let mut reach_sections: Vec<Vec<usize>> = Vec::with_capacity(input.reaches.len());
+    for reach in &input.reaches {
+        let ids: Vec<usize> = input
+            .sections
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| s.river == reach.river && s.reach == reach.reach)
+            .map(|(i, _)| i + 1)
+            .collect();
+        ensure!(
+            !ids.is_empty(),
+            "reach {} {} has no cross sections",
+            reach.river,
+            reach.reach
+        );
+        ensure!(
+            ids.windows(2).all(|w| w[1] == w[0] + 1),
+            "the cross sections of reach {} {} are not contiguous",
+            reach.river,
+            reach.reach
+        );
+        if let Some(previous) = reach_sections.last() {
+            ensure!(
+                previous.last().is_some_and(|&last| last + 1 == ids[0]),
+                "reach {} {} does not follow the previous reach's sections",
+                reach.river,
+                reach.reach
+            );
+        }
+        reach_sections.push(ids);
+    }
+    ensure!(
+        reach_sections.iter().map(Vec::len).sum::<usize>() == input.sections.len(),
+        "cross sections outside the river reaches"
+    );
+    let section_index = |river: &str, reach: &str, station: &str| -> Option<usize> {
+        input
+            .sections
+            .iter()
+            .position(|s| s.river == river && s.reach == reach && s.station == station)
+            .map(|i| i + 1)
+    };
+
+    // ---- nodes
+    let mut nodes: Vec<Node> = Vec::new();
+    for (name, kind) in &input.areas {
+        nodes.push(Node {
+            river: String::new(),
+            reach: String::new(),
+            station: String::new(),
+            name: name.clone(),
+            label: match kind {
+                AreaKind::Storage => "Storage Area",
+                AreaKind::TwoD => "2D Area",
+            },
+            snet: 8,
+            kind: NodeKind::Area,
+            section: 0,
+            reach_index: 0,
+        });
+    }
+    for (index, structure) in input.structures.iter().enumerate() {
+        if structure.kind != "Connection" {
+            continue;
+        }
+        let up = area_index(&structure.us_area)?;
+        let down = area_index(&structure.ds_area)?;
+        let two_d = [up, down].map(|i| input.areas[i].1 == AreaKind::TwoD);
+        let (label, snet) = if two_d.iter().any(|&b| b) {
+            ("SA 2D Conn", 6)
+        } else if structure.family_connection() {
+            ("SA Conn Sp", 11)
+        } else {
+            ("SA Connection", 10)
+        };
+        nodes.push(Node {
+            river: String::new(),
+            reach: String::new(),
+            station: String::new(),
+            name: structure.connection.clone(),
+            label,
+            snet,
+            kind: NodeKind::Connection(index),
+            section: 0,
+            reach_index: 0,
+        });
+    }
+    // Pump stations follow the connections; native assigns them no Type label.
+    for (index, pump) in input.pumps.iter().enumerate() {
+        nodes.push(Node {
+            river: String::new(),
+            reach: String::new(),
+            station: String::new(),
+            name: truncate(&pump.name, 16),
+            label: "",
+            snet: 12,
+            kind: NodeKind::Pump(index),
+            section: 0,
+            reach_index: 0,
+        });
+    }
+    // Observed encoding: a cross section is its index, a storage
+    // area minus its index; a 2D area is 0 at the inlet and minus its index at the outlet.
+    let pump_end = |end: &PumpEnd, inlet: bool| -> Result<i32> {
+        if !end.area.is_empty() {
+            let a = area_index(&end.area)?;
+            return Ok(match input.areas[a].1 {
+                AreaKind::TwoD if inlet => 0,
+                _ => -i32::try_from(a + 1)?,
+            });
+        }
+        let x = section_index(&end.river, &end.reach, &end.station).with_context(|| {
+            format!(
+                "pump end section {} {} {} not found",
+                end.river, end.reach, end.station
+            )
+        })?;
+        Ok(i32::try_from(x)?)
+    };
+    for (reach_index, (reach, ids)) in input.reaches.iter().zip(&reach_sections).enumerate() {
+        let in_reach: Vec<usize> = input
+            .structures
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| {
+                s.kind != "Connection" && s.river == reach.river && s.reach == reach.reach
+            })
+            .map(|(i, _)| i)
+            .collect();
+        let mut placed = vec![false; in_reach.len()];
+        for (k, &id) in ids.iter().enumerate() {
+            let section = &input.sections[id - 1];
+            nodes.push(Node {
+                river: section.river.clone(),
+                reach: section.reach.clone(),
+                station: section.station.clone(),
+                name: truncate(&section.name, 16),
+                label: "Cross Section",
+                snet: 1,
+                kind: NodeKind::Section,
+                section: i32::try_from(id)?,
+                reach_index,
+            });
+            let here = station_value(&section.station)?;
+            let next = match ids.get(k + 1) {
+                Some(&n) => station_value(&input.sections[n - 1].station)?,
+                None => f64::NEG_INFINITY,
+            };
+            let mut gap = Vec::new();
+            for (slot, &s) in in_reach.iter().enumerate() {
+                let value = station_value(&input.structures[s].station)?;
+                if next < value && value < here {
+                    gap.push(s);
+                    placed[slot] = true;
+                }
+            }
+            ensure!(
+                gap.len() <= 1,
+                "two structures between the same cross sections of {} {} are not qualified",
+                reach.river,
+                reach.reach
+            );
+            for s in gap {
+                ensure!(
+                    k + 1 < ids.len(),
+                    "structure after the last section of its reach"
+                );
+                let structure = &input.structures[s];
+                let (label, snet) = match structure.kind.as_str() {
+                    "Inline" => ("Inline Weir", 5),
+                    "Lateral" => ("Lateral Struct", 6),
+                    "Bridge" => ("Bridge", 3),
+                    "Culvert" => ("Culvert", 2),
+                    other => bail!("structure type {other:?} is not qualified"),
+                };
+                nodes.push(Node {
+                    river: section.river.clone(),
+                    reach: section.reach.clone(),
+                    station: structure.station.clone(),
+                    name: truncate(&structure.node_name, 16),
+                    label,
+                    snet,
+                    kind: NodeKind::Structure(s),
+                    section: i32::try_from(id)?,
+                    reach_index,
+                });
+            }
+        }
+        ensure!(
+            placed.iter().all(|&p| p),
+            "a structure of {} {} lies outside its reach's cross sections",
+            reach.river,
+            reach.reach
+        );
+    }
+
+    // ---- NODE2ICS and IBC_CON
+    let num = nodes.len();
+    let mut node2ics = vec![0i32; num];
+    let mut node2ibc = vec![0i32; num];
+    let mut node2nrc = vec![0i32; num];
+    let mut ics2node = vec![0i32; num];
+    let mut records: Vec<Record2> = Vec::new();
+    let mut families = 0i32;
+    let (mut ix_spla, mut ix_cross) = (0i32, 0i32);
+    let (mut tp_sp, mut tp_la, mut tp_wr, mut tp_pd) = (0i32, 0i32, 0i32, 0i32);
+    for (k, node) in nodes.iter().enumerate() {
+        let number = i32::try_from(k + 1)?;
+        node2ics[k] = node.section;
+        if matches!(node.kind, NodeKind::Section) {
+            ics2node[usize::try_from(node.section)? - 1] = number;
+        }
+        let record = match &node.kind {
+            NodeKind::Structure(s) => {
+                let structure = &input.structures[*s];
+                let u = node.section;
+                let a = format!("{} {}", node.river, node.reach);
+                match structure.kind.as_str() {
+                    "Inline" => Some((
+                        Class::Sp,
+                        2,
+                        u,
+                        u,
+                        u + 1,
+                        0,
+                        a,
+                        format!("{} Inl Struct", structure.station),
+                        Coupling::None,
+                    )),
+                    "Bridge" | "Culvert" => {
+                        families += 1;
+                        node2nrc[k] = families;
+                        let class = if structure.kind == "Bridge" {
+                            Class::Br
+                        } else {
+                            Class::Cv
+                        };
+                        Some((
+                            class,
+                            5,
+                            u,
+                            u,
+                            u + 1,
+                            0,
+                            a,
+                            format!("{} Inl Struct", structure.station),
+                            Coupling::None,
+                        ))
+                    }
+                    "Lateral" => {
+                        let b = format!("{} Lat Struct", structure.station);
+                        let u_index = usize::try_from(u)?;
+                        ensure!(
+                            structure.us_type == "XS"
+                                && structure.us_station == input.sections[u_index - 1].station,
+                            "lateral structure {} {} {}: its headwater is not the bounding upstream section",
+                            structure.river,
+                            structure.reach,
+                            structure.station
+                        );
+                        match structure.ds_type.as_str() {
+                            "SA" => {
+                                let area = area_index(&structure.ds_area)?;
+                                let nl = -i32::try_from(area + 1)?;
+                                Some((
+                                    Class::La,
+                                    3,
+                                    u,
+                                    u,
+                                    u,
+                                    nl,
+                                    a,
+                                    b,
+                                    Coupling::LateralToArea {
+                                        u: u_index,
+                                        area,
+                                        reach: node.reach_index,
+                                    },
+                                ))
+                            }
+                            "XS" => {
+                                let tw = section_index(
+                                    &structure.ds_river,
+                                    &structure.ds_reach,
+                                    &structure.ds_station,
+                                )
+                                .with_context(|| {
+                                    format!(
+                                        "lateral structure {}: tailwater section not found",
+                                        structure.station
+                                    )
+                                })?;
+                                let tw_reach = reach_sections
+                                    .iter()
+                                    .position(|ids| ids.contains(&tw))
+                                    .context("tailwater reach")?;
+                                ensure!(
+                                    reach_sections[tw_reach].last() != Some(&tw),
+                                    "a lateral structure whose tailwater is the last section of a reach is not qualified"
+                                );
+                                Some((
+                                    Class::Ls,
+                                    3,
+                                    u,
+                                    u,
+                                    u,
+                                    i32::try_from(tw)?,
+                                    a,
+                                    b,
+                                    Coupling::LateralToSection { u: u_index, tw },
+                                ))
+                            }
+                            // No tailwater: the flow leaves the system (Manning's n Calibration).
+                            "--" => Some((Class::Ls, 3, u, u, u, 0, a, b, Coupling::None)),
+                            other => {
+                                bail!("lateral structure tailwater type {other:?} is not qualified")
+                            }
+                        }
+                    }
+                    _ => unreachable!("rejected while placing nodes"),
+                }
+            }
+            NodeKind::Connection(s) => {
+                let structure = &input.structures[*s];
+                let up = area_index(&structure.us_area)?;
+                let down = area_index(&structure.ds_area)?;
+                let (n1, nl) = (-i32::try_from(up + 1)?, -i32::try_from(down + 1)?);
+                let (a, b) = ("SA Connection".to_owned(), structure.connection.clone());
+                match node.snet {
+                    6 if input.areas[up].1 == AreaKind::TwoD
+                        && input.areas[down].1 == AreaKind::TwoD =>
+                    {
+                        None
+                    }
+                    6 => Some((Class::La, 3, 1, n1, 0, nl, a, b, Coupling::None)),
+                    11 => {
+                        families += 1;
+                        node2nrc[k] = families;
+                        Some((Class::Wr, 9, 0, n1, 0, nl, a, b, Coupling::Areas(up, down)))
+                    }
+                    _ => Some((Class::Sp, 8, 1, n1, 0, nl, a, b, Coupling::Areas(up, down))),
+                }
+            }
+            NodeKind::Pump(index) => {
+                let pump = &input.pumps[*index];
+                let inlet = pump_end(&pump.inlet, true)?;
+                let outlet = pump_end(&pump.outlet, false)?;
+                Some((
+                    Class::Pd,
+                    7,
+                    inlet,
+                    inlet,
+                    0,
+                    outlet,
+                    " Pump Div".to_owned(),
+                    pump.name.clone(),
+                    Coupling::None,
+                ))
+            }
+            _ => None,
+        };
+        let Some((class, kind, i1, n1, n2, nlscon, a, b, coupling)) = record else {
+            continue;
+        };
+        let (ix, type_pt, hc_pt) = match class {
+            Class::Sp => {
+                ix_spla += 1;
+                tp_sp += 1;
+                (ix_spla, tp_sp, 0)
+            }
+            Class::La | Class::Ls => {
+                ix_spla += 1;
+                tp_la += 1;
+                (ix_spla, tp_la, 0)
+            }
+            Class::Br | Class::Cv => {
+                ix_cross += 1;
+                (ix_cross, 0, 0)
+            }
+            Class::Wr => {
+                // snet_type_pt: SA connections (SP and WR) and inline weirs share one
+                // sequence (Manning's n Calibration); snet_hc_pt counts WR records alone.
+                ix_cross += 1;
+                tp_sp += 1;
+                tp_wr += 1;
+                (ix_cross, tp_sp, tp_wr)
+            }
+            Class::Pd => {
+                tp_pd += 1;
+                (tp_pd, tp_pd, 0)
+            }
+        };
+        records.push(Record2 {
+            class,
+            kind,
+            i1,
+            n1,
+            n2,
+            nlscon,
+            a,
+            b,
+            name: match &node.kind {
+                NodeKind::Connection(s) => truncate(&input.structures[*s].connection, 16),
+                NodeKind::Pump(index) => truncate(&input.pumps[*index].name, 16),
+                _ => node.name.clone(),
+            },
+            node: number,
+            snet: node.snet,
+            ix,
+            type_pt,
+            hc_pt,
+            coupling,
+        });
+        node2ibc[k] = i32::try_from(records.len())?;
+    }
+
+    let gp = |rest: &str| format!("{GEOM_PREPROCESS}/{rest}");
+    let mut products = Vec::new();
+    let mut attributes = Vec::new();
+    let mut attribute = |group: &str, name: &str, value: usize| -> Result<()> {
+        attributes.push(GroupAttribute {
+            group: gp(group),
+            name: name.to_owned(),
+            value: i32::try_from(value)?,
+        });
+        Ok(())
+    };
+    let mut node_bytes = Vec::with_capacity(num * NODE_RECORD);
+    for node in &nodes {
+        for (value, width) in [
+            (&node.river, 16),
+            (&node.reach, 16),
+            (&node.station, 8),
+            (&node.name, 16),
+            (&node.label.to_owned(), 16),
+        ] {
+            node_bytes.extend(padded(value, width));
+        }
+        node_bytes.extend(node.snet.to_le_bytes());
+    }
+    products.push(Product {
+        path: gp("Node Info/Node Attributes"),
+        shape: vec![num],
+        element: Element::NodeAttributes,
+        bytes: node_bytes,
+    });
+    attribute("NODE2ICS", "NUM", num)?;
+    for (name, values) in [
+        ("ICS2NODE", &ics2node),
+        ("NODE2IBC", &node2ibc),
+        ("NODE2ICS", &node2ics),
+        ("NODE2NRC", &node2nrc),
+    ] {
+        products.push(Product::i32(
+            gp(&format!("NODE2ICS/{name}")),
+            vec![num],
+            values,
+        ));
+    }
+    let msp = records
+        .iter()
+        .filter(|r| matches!(r.class, Class::Sp | Class::La | Class::Ls))
+        .count();
+    attribute("IBC_CON", "MSP", msp)?;
+    attribute("IBC_CON", "NIBC", records.len())?;
+    if !records.is_empty() {
+        let n = records.len();
+        let strings = |values: Vec<String>| -> (usize, Vec<String>) {
+            (
+                values.iter().map(String::len).max().unwrap_or(0).max(1),
+                values,
+            )
+        };
+        let (width, apart) = strings(records.iter().map(|r| r.a.clone()).collect());
+        products.push(Product::text(gp("IBC_CON/APART"), width, &apart));
+        let (width, bpart) = strings(records.iter().map(|r| r.b.clone()).collect());
+        products.push(Product::text(gp("IBC_CON/BPART"), width, &bpart));
+        products.push(Product::text(
+            gp("IBC_CON/CIBCTYP"),
+            2,
+            &records
+                .iter()
+                .map(|r| r.class.code().to_owned())
+                .collect::<Vec<_>>(),
+        ));
+        for (name, values) in [
+            ("I1IBC", records.iter().map(|r| r.i1).collect::<Vec<_>>()),
+            ("IBCIX", records.iter().map(|r| r.ix).collect()),
+            ("IBCTYP", records.iter().map(|r| r.kind).collect()),
+            ("N1IBC", records.iter().map(|r| r.n1).collect()),
+            ("N2IBC", records.iter().map(|r| r.n2).collect()),
+        ] {
+            products.push(Product::i32(
+                gp(&format!("IBC_CON/{name}")),
+                vec![n],
+                &values,
+            ));
+        }
+        if records.iter().any(|r| !r.name.trim().is_empty()) {
+            let width = records.iter().map(|r| r.name.len()).max().unwrap_or(1);
+            products.push(Product::text(
+                gp("IBC_CON/NAME"),
+                width,
+                &records.iter().map(|r| r.name.clone()).collect::<Vec<_>>(),
+            ));
+        }
+        for (name, values) in [
+            (
+                "NLSCON",
+                records.iter().map(|r| r.nlscon).collect::<Vec<_>>(),
+            ),
+            ("snet_hc_pt", records.iter().map(|r| r.hc_pt).collect()),
+            ("snet_node_pt", records.iter().map(|r| r.node).collect()),
+            ("snet_node_type", records.iter().map(|r| r.snet).collect()),
+            ("snet_type_pt", records.iter().map(|r| r.type_pt).collect()),
+        ] {
+            products.push(Product::i32(
+                gp(&format!("IBC_CON/{name}")),
+                vec![n],
+                &values,
+            ));
+        }
+    }
+
+    // ---- Reach Connections
+    let nr = input.reaches.len();
+    let key = |river: &str, reach: &str| -> Result<usize> {
+        input
+            .reaches
+            .iter()
+            .position(|r| r.river == river && r.reach == reach)
+            .with_context(|| format!("junction reach {river} {reach} not found"))
+    };
+    let icsu: Vec<i32> = reach_sections.iter().map(|ids| ids[0] as i32).collect();
+    let icsd: Vec<i32> = reach_sections
+        .iter()
+        .map(|ids| *ids.last().unwrap() as i32)
+        .collect();
+    let mut iustyp = vec![0i32; nr];
+    let mut idstyp = vec![0i32; nr];
+    let mut nnucon = vec![0i32; nr];
+    let mut nndcon = vec![0i32; nr];
+    let mut irucon = vec![[0i32; 5]; nr];
+    let mut irdcon = vec![[0i32; 5]; nr];
+    let mut nucon = vec![[0i32; 5]; nr];
+    let mut ndcon = vec![[0i32; 5]; nr];
+    let mut qsignu = vec![[0f32; 5]; nr];
+    let mut qsignd = vec![[0f32; 5]; nr];
+    for layout in junctions {
+        let up: Vec<usize> = layout
+            .upstream
+            .iter()
+            .map(|[a, b]| key(a, b))
+            .collect::<Result<_>>()?;
+        let down: Vec<usize> = layout
+            .downstream
+            .iter()
+            .map(|[a, b]| key(a, b))
+            .collect::<Result<_>>()?;
+        if down.len() == 1 && up.len() >= 2 {
+            let d = down[0];
+            iustyp[d] = 2;
+            for (slot, &u) in up.iter().enumerate() {
+                irucon[d][slot] = i32::try_from(u + 1)?;
+                nucon[d][slot] = icsd[u];
+                qsignu[d][slot] = 1.0;
+                idstyp[u] = 6;
+                nndcon[u] = 1;
+                irdcon[u][0] = i32::try_from(d + 1)?;
+                ndcon[u][0] = icsu[d];
+            }
+            nucon[d][up.len()] = icsu[d];
+            qsignu[d][up.len()] = -1.0;
+            nnucon[d] = i32::try_from(up.len())?;
+        } else {
+            let u = up[0];
+            idstyp[u] = 5;
+            for (slot, &d) in down.iter().enumerate() {
+                irdcon[u][slot] = i32::try_from(d + 1)?;
+                ndcon[u][slot] = icsu[d];
+                qsignd[u][slot] = -1.0;
+                iustyp[d] = 3;
+                nnucon[d] = 1;
+                irucon[d][0] = i32::try_from(u + 1)?;
+                nucon[d][0] = icsd[u];
+            }
+            ndcon[u][down.len()] = icsd[u];
+            qsignd[u][down.len()] = 1.0;
+            nndcon[u] = i32::try_from(down.len())?;
+        }
+    }
+    for (i, reach) in input.reaches.iter().enumerate() {
+        if let End::StorageArea(name) = &reach.us {
+            let a = i32::try_from(area_index(name)? + 1)?;
+            iustyp[i] = 5;
+            nnucon[i] = 1;
+            nucon[i][0] = a;
+            irucon[i][0] = -a;
+        }
+        if let End::StorageArea(name) = &reach.ds {
+            let a = i32::try_from(area_index(name)? + 1)?;
+            idstyp[i] = 7;
+            nndcon[i] = 1;
+            ndcon[i][0] = a;
+            irdcon[i][0] = -a;
+        }
+    }
+
+    // ---- unknown numbering
+    // The last reach referencing each area. An area reached only through connections or
+    // pumps follows the first reach; an area nothing references gets no row (Manning's n
+    // Calibration, area 6356).
+    let mut last_reference: Vec<Option<usize>> = vec![None; input.areas.len()];
+    let mut refer = |a: usize, reach: usize| {
+        last_reference[a] = Some(last_reference[a].map_or(reach, |r| r.max(reach)));
+    };
+    for (i, reach) in input.reaches.iter().enumerate() {
+        for e in [&reach.us, &reach.ds] {
+            if let End::StorageArea(name) = e {
+                refer(area_index(name)?, i);
+            }
+        }
+    }
+    for record in &records {
+        match record.coupling {
+            Coupling::LateralToArea { area, reach, .. } => refer(area, reach),
+            Coupling::Areas(a, b) => {
+                refer(a, 0);
+                refer(b, 0);
+            }
+            Coupling::None => {
+                for code in [record.n1, record.nlscon] {
+                    if record.class == Class::Pd && code < 0 {
+                        refer(usize::try_from(-code)? - 1, 0);
+                    }
+                }
+            }
+            Coupling::LateralToSection { .. } => {}
+        }
+    }
+    let nxs = input.sections.len();
+    let mut col_q = vec![0usize; nxs + 1];
+    let mut col_z = vec![0usize; nxs + 1];
+    let mut area_row = vec![0usize; input.areas.len()];
+    let mut next = 0usize;
+    for (i, ids) in reach_sections.iter().enumerate() {
+        for &x in ids {
+            col_q[x] = next + 1;
+            col_z[x] = next + 2;
+            next += 2;
+        }
+        for (a, (_, kind)) in input.areas.iter().enumerate() {
+            if *kind == AreaKind::Storage && last_reference[a] == Some(i) {
+                next += 1;
+                area_row[a] = next;
+            }
+        }
+    }
+    let nrow = next;
+    attribute("Reach Connections", "NRCH", nr)?;
+    attribute("Reach Connections", "NROW", nrow)?;
+    let flat = |v: &[[i32; 5]]| v.iter().flatten().copied().collect::<Vec<_>>();
+    let flatf = |v: &[[f32; 5]]| v.iter().flatten().copied().collect::<Vec<_>>();
+    let rc = |name: &str| gp(&format!("Reach Connections/{name}"));
+    products.push(Product::i32(rc("ICSD"), vec![nr], &icsd));
+    products.push(Product::i32(rc("ICSU"), vec![nr], &icsu));
+    products.push(Product::i32(rc("IDSTYP"), vec![nr], &idstyp));
+    products.push(Product::i32(rc("IRDCON"), vec![nr, 5], &flat(&irdcon)));
+    products.push(Product::i32(rc("IRUCON"), vec![nr, 5], &flat(&irucon)));
+    products.push(Product::i32(rc("IUSTYP"), vec![nr], &iustyp));
+    products.push(Product::i32(rc("NDCON"), vec![nr, 5], &flat(&ndcon)));
+    products.push(Product::i32(rc("NNDCON"), vec![nr], &nndcon));
+    products.push(Product::i32(rc("NNUCON"), vec![nr], &nnucon));
+    products.push(Product::i32(rc("NUCON"), vec![nr, 5], &flat(&nucon)));
+    products.push(Product::f32(rc("QSIGND"), vec![nr, 5], &flatf(&qsignd)));
+    products.push(Product::f32(rc("QSIGNU"), vec![nr, 5], &flatf(&qsignu)));
+
+    // ---- equation pattern and Skyline
+    let mut pattern: Vec<Vec<usize>> = (0..=nrow).map(|r| vec![r]).collect();
+    let mut add = |r: usize, c: usize| pattern[r].push(c);
+    for (i, ids) in reach_sections.iter().enumerate() {
+        let (h, t) = (ids[0], *ids.last().unwrap());
+        let q = |x: usize| col_q[x];
+        let z = |x: usize| col_z[x];
+        add(q(h), z(h));
+        match iustyp[i] {
+            0 | 5 => {
+                ensure!(
+                    ids.len() >= 2,
+                    "a reach with an external or storage-area head needs two sections"
+                );
+                add(q(h), q(h + 1));
+                add(q(h), z(h + 1));
+            }
+            2 => {
+                for &x in &nucon[i][..usize::try_from(nnucon[i])?] {
+                    add(q(h), q(usize::try_from(x)?));
+                }
+            }
+            3 => add(q(h), z(usize::try_from(nucon[i][0])?)),
+            _ => {}
+        }
+        if let End::StorageArea(name) = &input.reaches[i].us {
+            add(q(h), area_row[area_index(name)?]);
+        }
+        for x in h..t {
+            for r in [z(x), q(x + 1)] {
+                for c in [q(x), z(x), q(x + 1), z(x + 1)] {
+                    add(r, c);
+                }
+            }
+        }
+        match idstyp[i] {
+            0 => add(z(t), q(t)),
+            6 => add(z(t), z(usize::try_from(ndcon[i][0])?)),
+            5 => {
+                add(z(t), q(t));
+                for &x in &ndcon[i][..usize::try_from(nndcon[i])?] {
+                    add(z(t), q(usize::try_from(x)?));
+                }
+            }
+            7 => {
+                let End::StorageArea(name) = &input.reaches[i].ds else {
+                    unreachable!()
+                };
+                add(z(t), area_row[area_index(name)?]);
+            }
+            _ => {}
+        }
+    }
+    for (i, reach) in input.reaches.iter().enumerate() {
+        for (e, x) in [(&reach.us, icsu[i]), (&reach.ds, icsd[i])] {
+            if let End::StorageArea(name) = e {
+                let row = area_row[area_index(name)?];
+                let x = usize::try_from(x)?;
+                add(row, col_q[x]);
+                add(row, col_z[x]);
+            }
+        }
+    }
+    for record in &records {
+        match record.coupling {
+            Coupling::LateralToArea { u, area, .. } => {
+                if input.areas[area].1 == AreaKind::Storage {
+                    let row = area_row[area];
+                    add(col_z[u], row);
+                    add(col_q[u + 1], row);
+                    add(row, col_z[u]);
+                    add(row, col_z[u + 1]);
+                }
+            }
+            Coupling::LateralToSection { u, tw } => {
+                for r in [col_z[u], col_q[u + 1]] {
+                    add(r, col_z[tw]);
+                    add(r, col_z[tw + 1]);
+                }
+                for r in [col_z[tw], col_q[tw + 1]] {
+                    add(r, col_z[u]);
+                    add(r, col_z[u + 1]);
+                }
+            }
+            Coupling::Areas(a, b) => {
+                if input.areas[a].1 == AreaKind::Storage && input.areas[b].1 == AreaKind::Storage {
+                    add(area_row[a], area_row[b]);
+                    add(area_row[b], area_row[a]);
+                }
+            }
+            Coupling::None => {}
+        }
+    }
+    let mut ileft = vec![0i32; nrow];
+    let mut min_row: Vec<usize> = (0..=nrow).collect();
+    for r in 1..=nrow {
+        let low = pattern[r].iter().copied().min().unwrap_or(r);
+        ileft[r - 1] = i32::try_from(r - low)?;
+        for &c in &pattern[r] {
+            if c > r && r < min_row[c] {
+                min_row[c] = r;
+            }
+        }
+    }
+    let ihigh: Vec<i32> = (1..=nrow)
+        .map(|c| i32::try_from(c - min_row[c]))
+        .collect::<Result<_, _>>()?;
+    let mut idia = vec![0i32; nrow];
+    if nrow > 0 {
+        idia[0] = 1 + ihigh[0];
+        for k in 1..nrow {
+            idia[k] = idia[k - 1] + ileft[k - 1] + ihigh[k] + 1;
+        }
+    }
+    let mut iright = vec![0i32; nrow];
+    for (i, ids) in reach_sections.iter().enumerate() {
+        for &x in ids {
+            iright[col_q[x] - 1] = 1;
+            iright[col_z[x] - 1] = 2;
+        }
+        if idstyp[i] == 0 {
+            iright[col_z[*ids.last().unwrap()] - 1] = 0;
+        }
+    }
+    let mut icsprw = vec![0i32; nrow];
+    let mut icidx = vec![1i32];
+    let mut icsp: Vec<i32> = Vec::new();
+    let mut previous: Option<Vec<i32>> = None;
+    let mut group = 0i32;
+    for r in 1..=nrow {
+        let start = r + usize::try_from(iright[r - 1])? + 1;
+        let far: Vec<i32> = (start..=nrow)
+            .filter(|&c| min_row[c] <= r)
+            .map(|c| c as i32)
+            .collect();
+        if previous.as_ref() != Some(&far) {
+            group += 1;
+            icsp.extend(&far);
+            icidx.push(i32::try_from(icsp.len() + 1)?);
+            previous = Some(far);
+        }
+        icsprw[r - 1] = group;
+    }
+    icsp.push(0);
+    let irowz: Vec<i32> = (1..=nxs).map(|x| col_z[x] as i32).collect();
+    let irowzsa: Vec<i32> = area_row.iter().map(|&r| r as i32).collect();
+    attribute("Skyline", "NROW", nrow)?;
+    let sk = |name: &str| gp(&format!("Skyline/{name}"));
+    products.push(Product::i32(sk("ICIDX"), vec![icidx.len()], &icidx));
+    products.push(Product::i32(sk("ICSP"), vec![icsp.len()], &icsp));
+    products.push(Product::i32(sk("ICSPRW"), vec![nrow], &icsprw));
+    products.push(Product::i32(sk("IDIA"), vec![nrow], &idia));
+    products.push(Product::i32(sk("IHIGH"), vec![nrow], &ihigh));
+    products.push(Product::i32(sk("ILEFT"), vec![nrow], &ileft));
+    products.push(Product::i32(sk("IRIGHT"), vec![nrow], &iright));
+    products.push(Product::i32(sk("IROWZ"), vec![nxs], &irowz));
+    products.push(Product::i32(sk("IROWZSA"), vec![irowzsa.len()], &irowzsa));
+
+    // ---- Storage Areas
+    let mut groups: Vec<String> = TOPOLOGY_GROUPS[..5]
+        .iter()
+        .map(|g| (*g).to_owned())
+        .collect();
+    if !input.areas.is_empty() {
+        let mut nsac = vec![0i32; input.areas.len()];
+        let mut lists: Vec<Vec<i32>> = vec![Vec::new(); input.areas.len()];
+        for (i, reach) in input.reaches.iter().enumerate() {
+            if let End::StorageArea(name) = &reach.us {
+                let a = area_index(name)?;
+                nsac[a] += 1;
+                lists[a].push(-icsu[i]);
+            }
+            if let End::StorageArea(name) = &reach.ds {
+                let a = area_index(name)?;
+                nsac[a] += 1;
+                lists[a].push(icsd[i]);
+            }
+        }
+        products.push(Product::i32(
+            gp("Storage Areas/NSAC"),
+            vec![nsac.len()],
+            &nsac,
+        ));
+        let nsacon: Vec<i32> = input
+            .areas
+            .iter()
+            .zip(&lists)
+            .filter(|((_, kind), _)| *kind == AreaKind::Storage)
+            .flat_map(|(_, list)| list.iter().copied())
+            .collect();
+        if nsac.iter().sum::<i32>() > 0 {
+            products.push(Product::i32(
+                gp("Storage Areas/NSACON"),
+                vec![nsacon.len()],
+                &nsacon,
+            ));
+        }
+        groups.push(TOPOLOGY_GROUPS[5].to_owned());
+    }
+    Ok(Topology {
+        products,
+        attributes,
+        groups,
+        nodes: num,
+        internal_boundaries: records.len(),
+        rows: nrow,
+    })
+}
+
+/// Configurations the S2 fixtures do not cover. The compiler refuses them.
+fn refusals(input: &TopologyInput, junctions: &[JunctionLayout]) -> Vec<String> {
+    let mut out = Vec::new();
+    if input.reaches.is_empty() {
+        let storage = input
+            .areas
+            .iter()
+            .filter(|(_, k)| *k == AreaKind::Storage)
+            .count();
+        out.push(if storage > 0 {
+            format!(
+                "storage-areas: {storage} storage area(s) without river reaches are not qualified"
+            )
+        } else {
+            "a geometry without river reaches has no qualified solver connectivity".to_owned()
+        });
+    }
+    if !input.pumps.is_empty() {
+        out.push(format!(
+            "pump-stations: {} pump station(s) are not qualified",
+            input.pumps.len()
+        ));
+    }
+    for s in &input.structures {
+        let label = if s.kind == "Connection" {
+            s.connection.clone()
+        } else {
+            format!("{} {} {}", s.river, s.reach, s.station)
+        };
+        match s.kind.as_str() {
+            "Inline" | "Bridge" | "Culvert" => {}
+            "Lateral" => {
+                if s.us_type != "XS" {
+                    out.push(format!(
+                        "lateral structure {label}: headwater type {:?} is not qualified",
+                        s.us_type
+                    ));
+                }
+                if !matches!(s.ds_type.as_str(), "SA" | "XS" | "--") {
+                    out.push(format!(
+                        "lateral structure {label}: tailwater type {:?} is not qualified",
+                        s.ds_type
+                    ));
+                }
+            }
+            "Connection" => {
+                let kinds = [&s.us_area, &s.ds_area]
+                    .map(|n| input.areas.iter().find(|(a, _)| a == n).map(|(_, k)| *k));
+                match kinds {
+                    // Gates are evaluated by the solver; the gated Dummy Connection of
+                    // RuleAndTimeSeries is bitwise.
+                    [Some(AreaKind::Storage), Some(AreaKind::Storage)] => {}
+                    [Some(AreaKind::TwoD), Some(AreaKind::TwoD)] => {}
+                    [Some(_), Some(_)] => out.push(format!(
+                        "storage-area connection {label}: SA/2D connection topology is not qualified on a HEC-RAS 7.0.2 fixture"
+                    )),
+                    _ => out.push(format!("storage-area connection {label}: an endpoint is not a storage or 2D area")),
+                }
+            }
+            other => out.push(format!(
+                "structure {label}: type {other:?} is not qualified"
+            )),
+        }
+    }
+    let mut junction_names: Vec<&str> = Vec::new();
+    for e in input.reaches.iter().flat_map(|r| [&r.us, &r.ds]) {
+        if let End::Junction(n) = e
+            && !junction_names.contains(&n.as_str())
+        {
+            junction_names.push(n);
+        }
+    }
+    for name in &junction_names {
+        if !junctions.iter().any(|j| j.name == *name) {
+            out.push(format!(
+                "junction {name}: its endpoint order needs the plain-text geometry"
+            ));
+        }
+    }
+    for layout in junctions {
+        let (u, d) = (layout.upstream.len(), layout.downstream.len());
+        let ok = (d == 1 && (2..=4).contains(&u)) || (u == 1 && (2..=4).contains(&d));
+        if !ok {
+            out.push(format!(
+                "junction {}: {u} upstream and {d} downstream reaches are not a qualified confluence or split",
+                layout.name
+            ));
+            continue;
+        }
+        for (names, downstream_side) in [(&layout.upstream, false), (&layout.downstream, true)] {
+            for [river, reach] in names {
+                let found = input
+                    .reaches
+                    .iter()
+                    .find(|r| &r.river == river && &r.reach == reach);
+                let matches = found.is_some_and(|r| {
+                    let e = if downstream_side { &r.us } else { &r.ds };
+                    *e == End::Junction(layout.name.clone())
+                });
+                if !matches {
+                    out.push(format!(
+                        "junction {}: reach {river} {reach} does not end at it",
+                        layout.name
+                    ));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Compare the products with the native datasets and attributes of a geometry or plan
+/// HDF. Returns `(path, status)` per dataset and attribute, plus native datasets in the
+/// replaced groups that the engine does not produce.
+pub fn compare(hdf: &GeometryHdf, topology: &Topology) -> Result<Vec<(String, String)>> {
+    let file = hdf.file();
+    let mut out = Vec::new();
+    for product in &topology.products {
+        let status = match file.dataset(&product.path) {
+            Ok(ds) => {
+                let shape: Vec<usize> = ds.shape().iter().map(|&n| n as usize).collect();
+                if shape != product.shape {
+                    format!(
+                        "different shape: native {shape:?}, engine {:?}",
+                        product.shape
+                    )
+                } else {
+                    let raw = ds.read_raw_bytes()?;
+                    if element_size(ds.dtype()) != Some(product.element.size()) {
+                        "different element size".to_owned()
+                    } else if raw == product.bytes {
+                        "bitwise".to_owned()
+                    } else {
+                        let size = product.element.size().max(1);
+                        let unequal = raw
+                            .chunks(size)
+                            .zip(product.bytes.chunks(size))
+                            .filter(|(a, b)| a != b)
+                            .count();
+                        format!("different: {unequal} of {} elements", raw.len() / size)
+                    }
+                }
+            }
+            Err(_) => "missing in native".to_owned(),
+        };
+        out.push((product.path.clone(), status));
+    }
+    for group in &topology.groups {
+        let path = format!("{GEOM_PREPROCESS}/{group}");
+        let Ok(handle) = file.group(&path) else {
+            out.push((path, "group missing in native".to_owned()));
+            continue;
+        };
+        let (_, datasets) = handle.member_names()?;
+        for name in datasets {
+            let full = format!("{path}/{name}");
+            if !topology.products.iter().any(|p| p.path == full) {
+                out.push((full, "native only".to_owned()));
+            }
+        }
+    }
+    for attribute in &topology.attributes {
+        let native = file
+            .group(&attribute.group)
+            .ok()
+            .and_then(|g| g.attributes().ok())
+            .and_then(|attrs| {
+                decode_attributes(&attrs)
+                    .get(&attribute.name)
+                    .and_then(AttrValue::as_i64)
+            });
+        let status = match native {
+            Some(v) if v == i64::from(attribute.value) => "bitwise".to_owned(),
+            Some(v) => format!("different: native {v}, engine {}", attribute.value),
+            None => "missing in native".to_owned(),
+        };
+        out.push((format!("{}@{}", attribute.group, attribute.name), status));
+    }
+    Ok(out)
+}
+
+fn element_size(dtype: &hdf5_reader::Datatype) -> Option<usize> {
+    use hdf5_reader::Datatype as D;
+    match dtype {
+        D::FixedPoint { size, .. } | D::FloatingPoint { size, .. } => Some(usize::from(*size)),
+        D::String {
+            size: hdf5_reader::StringSize::Fixed(n),
+            ..
+        } => usize::try_from(*n).ok(),
+        D::Compound { size, .. } => usize::try_from(*size).ok(),
+        _ => None,
+    }
+}

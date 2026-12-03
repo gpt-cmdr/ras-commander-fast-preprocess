@@ -1,0 +1,4 @@
+{"base": "muncie", "geom": "Muncie.g02", "terrain": "Terrain/Terrain.hdf", "mods": [
+ {"kind": "high_ground", "name": "Berm", "polyline_points": [[408131.4, 1803093.6], [408149.2, 1803106.3], [408168.1, 1803098.7]],
+  "top_width": 3.0, "left_slope": 2.0, "right_slope": 3.0, "max_extent": 13.0,
+  "profile_points": [[0.0, 942.71], [50.0, 943.02]], "mode": "take_higher"}]}

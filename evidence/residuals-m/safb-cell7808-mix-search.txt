@@ -1,0 +1,23 @@
+mix 16 reproduces native cell 7808
+mix 17 reproduces native cell 7808
+mix 18 reproduces native cell 7808
+mix 19 reproduces native cell 7808
+mix 20 reproduces native cell 7808
+mix 21 reproduces native cell 7808
+mix 22 reproduces native cell 7808
+mix 23 reproduces native cell 7808
+mix 24 reproduces native cell 7808
+mix 25 reproduces native cell 7808
+mix 26 reproduces native cell 7808
+mix 27 reproduces native cell 7808
+mix 28 reproduces native cell 7808
+mix 29 reproduces native cell 7808
+mix 30 reproduces native cell 7808
+mix 31 reproduces native cell 7808
+mix 48 reproduces native cell 7808
+mix 49 reproduces native cell 7808
+mix 50 reproduces native cell 7808
+mix 51 reproduces native cell 7808
+2048 of 4096 mixes bitwise; 2 distinct curves:
+  first mix 0: 2048 mixes, 27 rows (native 27), max |dz| or |dV|/1000 0.13411425
+  first mix 16: 2048 mixes, 27 rows (native 27), max |dz| or |dV|/1000 0

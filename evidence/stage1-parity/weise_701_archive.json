@@ -1,0 +1,115 @@
+{
+  "fixture": "weise_701_archive",
+  "geometry": "a local work folder",
+  "areas": [
+    {
+      "area": "2DArea",
+      "producer": "plan compute",
+      "sort": "introsort",
+      "parity": {
+        "faces": 5599,
+        "faces_compared": 5599,
+        "excluded_stitch_tin_faces": 0,
+        "bitwise_faces": 5599,
+        "bitwise_rate": 1.0,
+        "bitwise_faces_all": 5599,
+        "bitwise_rate_all": 1.0,
+        "count_mismatch_faces": 0,
+        "value_mismatch_faces": 0,
+        "max_station_abs_diff": 0.0,
+        "max_elevation_abs_diff": 0.0,
+        "max_station_ulp": 0,
+        "max_elevation_ulp": 0,
+        "endpoint_only_faces": 0,
+        "mismatch_multi_tile_faces": 0,
+        "native_points": 11768,
+        "rust_points": 11768,
+        "facepoints_elevation_bitwise": 2898,
+        "facepoints_elevation_total": 2898,
+        "facepoints_elevation_max_abs_diff": 0.0,
+        "first_mismatches": []
+      },
+      "other_sort": {
+        "sort": "legacy-quicksort",
+        "bitwise_rate_all": 0.9942846936953027,
+        "value_mismatch_faces": 32,
+        "max_elevation_abs_diff": 4.887580871582031e-6
+      },
+      "terrio_decode_output_hash_equal": true,
+      "stage3_chain": {
+        "units": "SI (1.0)",
+        "faces": 5599,
+        "faces_compared": 5599,
+        "excluded_faces": 0,
+        "bitwise_tables": 5599,
+        "bitwise_rate": 1.0,
+        "minimum_elevation_bitwise": 5599,
+        "low_elevation_centroid_bitwise": 5599,
+        "max_values_ulp": 0,
+        "max_values_abs_diff": 0.0,
+        "table_mismatch_faces_with_profile_mismatch": 0,
+        "table_mismatch_faces_with_bitwise_profile": 0,
+        "error": null
+      },
+      "stage3_chain_all_faces": {
+        "units": "SI (1.0)",
+        "faces": 5599,
+        "faces_compared": 5599,
+        "excluded_faces": 0,
+        "bitwise_tables": 5599,
+        "bitwise_rate": 1.0,
+        "minimum_elevation_bitwise": 5599,
+        "low_elevation_centroid_bitwise": 5599,
+        "max_values_ulp": 0,
+        "max_values_abs_diff": 0.0,
+        "table_mismatch_faces_with_profile_mismatch": 0,
+        "table_mismatch_faces_with_bitwise_profile": 0,
+        "error": null
+      },
+      "run": {
+        "faces": 5599,
+        "threads": 8,
+        "filter_tol": 0.003000000026077032,
+        "sort": "introsort",
+        "seconds": 0.0119665,
+        "polyline_seconds": 0.0025141,
+        "merge_seconds": 0.0008351,
+        "stitch_tin_seconds": 1e-7,
+        "finish_seconds": 0.0013295,
+        "sources": [
+          {
+            "name": "Terrain_With_Walls_0p01m.1D_Flume_With_Walls",
+            "tiles_touched": 7,
+            "tile_segment_entries": 5706,
+            "bin_seconds": 0.0002809,
+            "sample_seconds": 0.0065425,
+            "fast_decoded_tiles": 7,
+            "terrio_decoded_tiles": 0,
+            "decode_thread_seconds": 0.0333935
+          }
+        ],
+        "stitch_tin_triangles": 0,
+        "stitch_tin_faces": 0,
+        "obstructed_faces": 0,
+        "modification_seconds": 0.0,
+        "empty_faces": 0,
+        "multi_tile_faces": 103,
+        "profile_points": 11768,
+        "output_hash": "699bb011883c244c",
+        "cache": {
+          "hits": 0,
+          "misses": 7,
+          "joined": 0,
+          "evictions": 0,
+          "failed_loads": 0,
+          "resident_bytes": 2308124,
+          "resident_blocks": 7,
+          "peak_bytes": 2308124,
+          "budget_bytes": 1073741824,
+          "load_seconds": 0.033366,
+          "hit_rate": 0.0
+        }
+      }
+    }
+  ]
+}

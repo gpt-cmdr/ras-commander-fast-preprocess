@@ -1,0 +1,138 @@
+{
+ "47150": {
+  "rust_vs_oracle": [
+   false,
+   107.099853515625,
+   0.0484730564057827
+  ],
+  "rust_vs_modeller": [
+   true,
+   0.0,
+   0.0
+  ],
+  "oracle_vs_modeller": [
+   false,
+   107.099853515625,
+   0.05094238743185997
+  ]
+ },
+ "224889": {
+  "rust_vs_oracle": [
+   true,
+   0.0,
+   0.0
+  ],
+  "rust_vs_modeller": [
+   true,
+   0.0,
+   0.0
+  ],
+  "oracle_vs_modeller": [
+   true,
+   0.0,
+   0.0
+  ]
+ },
+ "233562": {
+  "rust_vs_oracle": [
+   false,
+   13.23638916015625,
+   0.02335025742650032
+  ],
+  "rust_vs_modeller": [
+   true,
+   0.0,
+   0.0
+  ],
+  "oracle_vs_modeller": [
+   false,
+   13.23638916015625,
+   0.023908527567982674
+  ]
+ },
+ "241568": {
+  "rust_vs_oracle": [
+   false,
+   1.6649169921875,
+   0.0006550130201503634
+  ],
+  "rust_vs_modeller": [
+   true,
+   0.0,
+   0.0
+  ],
+  "oracle_vs_modeller": [
+   false,
+   1.6649169921875,
+   0.0006545842625200748
+  ]
+ },
+ "244975": {
+  "rust_vs_oracle": [
+   false,
+   3.783935546875,
+   0.0026249494403600693
+  ],
+  "rust_vs_modeller": [
+   true,
+   0.0,
+   0.0
+  ],
+  "oracle_vs_modeller": [
+   false,
+   3.783935546875,
+   0.0026180772110819817
+  ]
+ },
+ "245563": {
+  "rust_vs_oracle": [
+   true,
+   0.0,
+   0.0
+  ],
+  "rust_vs_modeller": [
+   true,
+   0.0,
+   0.0
+  ],
+  "oracle_vs_modeller": [
+   true,
+   0.0,
+   0.0
+  ]
+ },
+ "246105": {
+  "rust_vs_oracle": [
+   false,
+   2.30322265625,
+   0.0014374202582985163
+  ],
+  "rust_vs_modeller": [
+   true,
+   0.0,
+   0.0
+  ],
+  "oracle_vs_modeller": [
+   false,
+   2.30322265625,
+   0.0014353570295497775
+  ]
+ },
+ "246133": {
+  "rust_vs_oracle": [
+   false,
+   0.0003662109375,
+   0.0
+  ],
+  "rust_vs_modeller": [
+   true,
+   0.0,
+   0.0
+  ],
+  "oracle_vs_modeller": [
+   false,
+   0.0003662109375,
+   0.0
+  ]
+ }
+}

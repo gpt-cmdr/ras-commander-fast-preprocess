@@ -1,0 +1,43 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+license = "MIT"
+publish = true
+repository = "https://github.com/gpt-cmdr/ras-commander-fast-preprocess"
+homepage = "https://github.com/gpt-cmdr/ras-commander-fast-preprocess"
+authors = ["William M. Katzenmeyer"]
+keywords = ["hec-ras", "hydraulics", "preprocessor", "hdf5", "flood"]
+categories = ["science", "science::geo"]
+
+[workspace.dependencies]
+# terrio from crates.io (MIT AND MPL-2.0 AND Apache-2.0; see THIRD_PARTY_NOTICES), built
+# for its pure-Rust GeoTIFF/COG lazy window reads only (`geotiff`). Its HDF5/NetCDF reader
+# (`netcdf-hdf5`) and the HEC-RAS layers (`hecras`) stay off: the workspace reads geometry
+# HDF itself, through `hdf5-reader`.
+terrio = { version = "0.11.0", default-features = false, features = ["geotiff"] }
+# The HDF5 reader the other RAS Commander engines (fast-hdf, fast-unsteady) pin, so one
+# dependency graph builds one reader.
+hdf5-reader = { version = "=0.12.1", default-features = false }
+rayon = "1.10"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+
+ras-commander-fast-preprocess-hdf = { path = "crates/ras-preprocess-hdf", version = "0.1.0" }
+ras-commander-fast-preprocess-terrain = { path = "crates/ras-preprocess-terrain", version = "0.1.0" }
+
+# Decoding deflate chunks and GeoTIFF tiles unoptimized makes fixture tests slow; optimize
+# dependencies in dev/test builds while keeping workspace crates quick to compile.
+[profile.dev.package."*"]
+opt-level = 3
+debug = false
+
+[profile.dev]
+debug = 1

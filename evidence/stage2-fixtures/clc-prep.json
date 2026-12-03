@@ -1,0 +1,16 @@
+{
+  "variant": "clc",
+  "spec": {
+    "mfn": false,
+    "clc": true,
+    "infiltration": null
+  },
+  "steps": [
+    {
+      "run_geometry_preprocessor": "GeometryPreprocessResult(SUCCESS, plan=03, geom=09, flow_type=Unsteady, time=82.8s)",
+      "success": true,
+      "error": null,
+      "seconds": 82.83
+    }
+  ]
+}

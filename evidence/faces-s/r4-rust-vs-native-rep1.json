@@ -1,0 +1,155 @@
+{
+ "2D Interior Area": {
+  "Faces Profile": {
+   "rows": 11164,
+   "rows_differ": 51,
+   "count_mismatch_rows": 51,
+   "max_abs_same_count": [
+    0.0,
+    0.0
+   ],
+   "max_ulp_same_count": 0,
+   "max_curve_diff": [
+    5.8390503
+   ],
+   "first_rows": [
+    1115,
+    1116,
+    1117,
+    1210,
+    1211,
+    1213,
+    1215,
+    1216,
+    1217,
+    1218
+   ]
+  },
+  "Faces Area Elevation": {
+   "rows": 11164,
+   "rows_differ": 34,
+   "count_mismatch_rows": 23,
+   "max_abs_same_count": [
+    0.0084229,
+    0.2038999,
+    0.0075722,
+    0.0
+   ],
+   "max_ulp_same_count": 427609,
+   "max_curve_diff": [
+    211.1342983,
+    50.0186958,
+    0.0
+   ],
+   "first_rows": [
+    1117,
+    1213,
+    1216,
+    1217,
+    1218,
+    1219,
+    1220,
+    1221,
+    1222,
+    1323
+   ]
+  },
+  "Cells Volume Elevation": {
+   "rows": 5765,
+   "rows_differ": 21,
+   "count_mismatch_rows": 20,
+   "max_abs_same_count": [
+    0.3496094,
+    516.3754883
+   ],
+   "max_ulp_same_count": 27132954,
+   "max_curve_diff": [
+    9988.8913269
+   ],
+   "first_rows": [
+    562,
+    563,
+    564,
+    565,
+    611,
+    612,
+    613,
+    614,
+    615,
+    616
+   ]
+  },
+  "FacePoints Elevation": {
+   "elements": 5774,
+   "differ": 5,
+   "max_abs": 4.43634033203125,
+   "max_ulp": 72685,
+   "first": [
+    629,
+    630,
+    1816,
+    1817,
+    1818
+   ]
+  },
+  "Faces Minimum Elevation": {
+   "elements": 11164,
+   "differ": 8,
+   "max_abs": 3.779541015625,
+   "max_ulp": 61924,
+   "first": [
+    1216,
+    1218,
+    1219,
+    3525,
+    3527,
+    3528,
+    3532,
+    3681
+   ]
+  },
+  "Faces Low Elevation Centroid": {
+   "elements": 11164,
+   "differ": 30,
+   "max_abs": 36.74763488769531,
+   "max_ulp": 24987541,
+   "first": [
+    1213,
+    1216,
+    1217,
+    1218,
+    1219,
+    1220,
+    1221,
+    1323,
+    1324,
+    1326
+   ]
+  },
+  "Cells Minimum Elevation": {
+   "elements": 5765,
+   "differ": 2,
+   "max_abs": 0.31976318359375,
+   "max_ulp": 5239,
+   "first": [
+    563,
+    1708
+   ]
+  },
+  "Cells Surface Area": {
+   "elements": 5765,
+   "differ": 0,
+   "max_abs": 0.0,
+   "max_ulp": 0,
+   "first": []
+  },
+  "Cells Center Manning's n": {
+   "elements": 5765,
+   "differ": 0,
+   "max_abs": 0.0,
+   "max_ulp": 0,
+   "first": []
+  },
+  "_native_not_in_bundle": []
+ }
+}

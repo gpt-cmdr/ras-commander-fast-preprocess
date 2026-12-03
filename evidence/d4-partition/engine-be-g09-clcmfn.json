@@ -1,0 +1,61 @@
+{
+ "case": "be-g09-clcmfn",
+ "oracle": "a local work folder",
+ "oracle_sha256": "bf7e73033223d00263977188de3efad755496d124af78cacc7d1ef60bf9f6ad8",
+ "runs": {
+  "new-default": {
+   "binary": "a local work folder",
+   "binary_sha256": "d8c6f84667ffcd26bc10e9576a4f192c6bec9b42229b0f753782378e5580d345",
+   "args": [
+    "all",
+    "a local work folder",
+    "--threads",
+    "8",
+    "--sort",
+    "introsort",
+    "--out",
+    "a local work folder"
+   ],
+   "rc": 0,
+   "wall_s": 1.8,
+   "notices": [
+    "hecras-composite-mask-worker-dependent"
+   ],
+   "corrections": [],
+   "vs": {
+    "oracle": {
+     "datasets": 20,
+     "bitwise": 20,
+     "differs": {}
+    }
+   }
+  },
+  "old-native": {
+   "binary": "a local work folder",
+   "binary_sha256": "84d26d684583e5afe8f6451029ecc4a1650c1e0379fdfa642875c48d22bf76d4",
+   "args": [
+    "all",
+    "a local work folder",
+    "--threads",
+    "8",
+    "--sort",
+    "introsort",
+    "--out",
+    "a local work folder",
+    "--mode",
+    "native"
+   ],
+   "rc": 0,
+   "wall_s": 1.9,
+   "notices": [],
+   "corrections": [],
+   "vs": {
+    "oracle": {
+     "datasets": 20,
+     "bitwise": 20,
+     "differs": {}
+    }
+   }
+  }
+ }
+}

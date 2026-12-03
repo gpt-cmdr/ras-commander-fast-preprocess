@@ -1,0 +1,231 @@
+{
+  "description": "Rust Stage 3 (default build, Rust powf) vs native HEC-RAS 7.0.1 face tables from stored face profiles. Face n from native column 4 (single-n). thread_invariant = parallel output equal to serial at 1/2/4/8 Rayon threads.",
+  "tool": "cargo run --release -p ras-preprocess-core --features rayon --example stage3_emit",
+  "weise_66": "not applicable: HEC-RAS 6.6 geometry HDFs store no Faces Profile Info/Values, so the stored-profile Stage 3 seam has no input.",
+  "fixtures": [
+    {
+      "fixture": "a local work folder",
+      "pow": "Std",
+      "areas": [
+        {
+          "area": "BaldEagleCr",
+          "faces": 37594,
+          "compared": 37594,
+          "bitwise_faces": 37594,
+          "bitwise_pct": 100.0,
+          "max_ulp": 0,
+          "row_count_differences": 0,
+          "long_faces": [],
+          "units": "UsCustomary",
+          "serial_ms": 702.72,
+          "value_rows": 434012,
+          "thread_invariant": {
+            "1": true,
+            "2": true,
+            "4": true,
+            "8": true
+          }
+        }
+      ],
+      "source": "a local work folder",
+      "source_sha256": "e9bb10b319a5882e4c6bc8c9d43f3b5e89eee548b2eecf03775f0223ed311867",
+      "producer": "plan-compute",
+      "file_units": "US Customary",
+      "multiple_face_mann_n": [
+        0
+      ]
+    },
+    {
+      "fixture": "a local work folder",
+      "pow": "Std",
+      "areas": [
+        {
+          "area": "Cummins2D",
+          "faces": 429628,
+          "compared": 429628,
+          "bitwise_faces": 429628,
+          "bitwise_pct": 100.0,
+          "max_ulp": 0,
+          "row_count_differences": 0,
+          "long_faces": [],
+          "units": "UsCustomary",
+          "serial_ms": 4849.46,
+          "value_rows": 3420672,
+          "thread_invariant": {
+            "1": true,
+            "2": true,
+            "4": true,
+            "8": true
+          }
+        }
+      ],
+      "source": "a local work folder",
+      "source_sha256": "3efcbfa08da767d425efd89dd916a98188243f4d3dc10ad9bde4fb1d25198778",
+      "producer": "compute-property-tables",
+      "file_units": "SI Units",
+      "multiple_face_mann_n": [
+        0
+      ]
+    },
+    {
+      "fixture": "a local work folder",
+      "pow": "Std",
+      "areas": [
+        {
+          "area": "DebrisFlowArea",
+          "faces": 20797,
+          "compared": 20797,
+          "bitwise_faces": 20797,
+          "bitwise_pct": 100.0,
+          "max_ulp": 0,
+          "row_count_differences": 0,
+          "long_faces": [],
+          "units": "UsCustomary",
+          "serial_ms": 348.22,
+          "value_rows": 433251,
+          "thread_invariant": {
+            "1": true,
+            "2": true,
+            "4": true,
+            "8": true
+          }
+        }
+      ],
+      "source": "a local work folder",
+      "source_sha256": "19d81c0dca31c9ec67055e444d42d407ed5b7baa177753e33657c46201b7a3c1",
+      "producer": "unknown",
+      "file_units": "US Customary",
+      "multiple_face_mann_n": [
+        0
+      ]
+    },
+    {
+      "fixture": "a local work folder",
+      "pow": "Std",
+      "areas": [
+        {
+          "area": "2DArea",
+          "faces": 5599,
+          "compared": 5599,
+          "bitwise_faces": 5599,
+          "bitwise_pct": 100.0,
+          "max_ulp": 0,
+          "row_count_differences": 0,
+          "long_faces": [],
+          "units": "Si",
+          "serial_ms": 2.63,
+          "value_rows": 12838,
+          "thread_invariant": {
+            "1": true,
+            "2": true,
+            "4": true,
+            "8": true
+          }
+        }
+      ],
+      "source": "a local work folder",
+      "source_sha256": "e13a8e0615879f3e68f82bc14759fc111fb4717a80c6edbe3fc0a92e1e5d3559",
+      "producer": "plan-compute",
+      "file_units": "SI Units",
+      "multiple_face_mann_n": [
+        0
+      ]
+    },
+    {
+      "fixture": "a local work folder",
+      "pow": "Std",
+      "areas": [
+        {
+          "area": "2DArea",
+          "faces": 5599,
+          "compared": 5599,
+          "bitwise_faces": 5599,
+          "bitwise_pct": 100.0,
+          "max_ulp": 0,
+          "row_count_differences": 0,
+          "long_faces": [],
+          "units": "UsCustomary",
+          "serial_ms": 2.76,
+          "value_rows": 12838,
+          "thread_invariant": {
+            "1": true,
+            "2": true,
+            "4": true,
+            "8": true
+          }
+        }
+      ],
+      "source": "a local work folder",
+      "source_sha256": "a3c7e45b481bd62c37b8cf123d4258a7bb64686068e51b4a48741b0c2624b91c",
+      "producer": "compute-property-tables",
+      "file_units": "SI Units",
+      "multiple_face_mann_n": [
+        0
+      ]
+    },
+    {
+      "fixture": "a local work folder",
+      "pow": "Std",
+      "areas": [
+        {
+          "area": "2DArea",
+          "faces": 5599,
+          "compared": 5599,
+          "bitwise_faces": 5599,
+          "bitwise_pct": 100.0,
+          "max_ulp": 0,
+          "row_count_differences": 0,
+          "long_faces": [],
+          "units": "UsCustomary",
+          "serial_ms": 2.66,
+          "value_rows": 12838,
+          "thread_invariant": {
+            "1": true,
+            "2": true,
+            "4": true,
+            "8": true
+          }
+        }
+      ],
+      "source": "a local work folder",
+      "source_sha256": "829f5780c4fcd8637a61a66242e8d743b994e9e5d0c92262fb5683c700ef5a98",
+      "producer": "compute-property-tables",
+      "file_units": "SI Units",
+      "multiple_face_mann_n": [
+        0
+      ]
+    },
+    {
+      "fixture": "a local work folder",
+      "pow": "Std",
+      "areas": [
+        {
+          "area": "2DArea",
+          "faces": 5599,
+          "compared": 5599,
+          "bitwise_faces": 5599,
+          "bitwise_pct": 100.0,
+          "max_ulp": 0,
+          "row_count_differences": 0,
+          "long_faces": [],
+          "units": "Si",
+          "serial_ms": 2.93,
+          "value_rows": 12838,
+          "thread_invariant": {
+            "1": true,
+            "2": true,
+            "4": true,
+            "8": true
+          }
+        }
+      ],
+      "source": "a local work folder",
+      "source_sha256": "2300ae281d8673d09d3279f14a92972d06a266cc0866381488eb97d05ac5ec72",
+      "producer": "plan-compute",
+      "file_units": "SI Units",
+      "multiple_face_mann_n": [
+        0
+      ]
+    }
+  ]
+}

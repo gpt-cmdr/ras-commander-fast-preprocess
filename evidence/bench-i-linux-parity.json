@@ -1,0 +1,212 @@
+{
+  "description": "Workstream I Linux parity on clb03-slurm (job 75077): final `ras-preprocess all --compare --sort legacy --threads 8` (Cummins 10 m --units us), each stage fed by the Rust stage before it, against the native HEC-RAS 7.0.1 tables in each geometry HDF; and SHA-256 of every raw dataset of `all --out` (manifest.json excluded: it records paths) for Linux baseline (6380ce7) at 8 threads, Linux final at 8 and 1 threads, and the Windows final binary (i-final, 9bb7acfa) at 8 threads on a CLB host.",
+  "compare": {
+    "bald-eagle": [
+      {
+        "area": "BaldEagleCr",
+        "faces": 37594,
+        "cells": 19597,
+        "s1_bitwise_faces": 37594,
+        "s1_max_ulp": 0,
+        "s1_facepoints": [
+          19529,
+          19529
+        ],
+        "s2_cell_n": [
+          19597,
+          19597
+        ],
+        "s2_max_ulp": 0,
+        "s3_faces_bitwise": 37594,
+        "s3_face_min": 37594,
+        "s3_centroid": 37594,
+        "s3_max_ulp": 0,
+        "s4_volume_cells": 19597,
+        "s4_max_ulp": 0,
+        "s4_surface_area": 19597,
+        "s4_min_elev": 19597,
+        "s4_facepoints": 19529,
+        "sweep_decodes": 138,
+        "bitwise_every_stage": true
+      }
+    ],
+    "cummins10m": [
+      {
+        "area": "Cummins2D",
+        "faces": 429628,
+        "cells": 194186,
+        "s1_bitwise_faces": 429628,
+        "s1_max_ulp": 0,
+        "s1_facepoints": [
+          237819,
+          237819
+        ],
+        "s2_cell_n": [
+          194186,
+          194186
+        ],
+        "s2_max_ulp": 0,
+        "s3_faces_bitwise": 429628,
+        "s3_face_min": 429628,
+        "s3_centroid": 429628,
+        "s3_max_ulp": 0,
+        "s4_volume_cells": 194186,
+        "s4_max_ulp": 0,
+        "s4_surface_area": 194186,
+        "s4_min_elev": 194186,
+        "s4_facepoints": 237819,
+        "sweep_decodes": 977,
+        "bitwise_every_stage": true
+      }
+    ],
+    "tickfaw": [
+      {
+        "area": "2D_FlowArea_rev2",
+        "faces": 1098094,
+        "cells": 512675,
+        "s1_bitwise_faces": 1098094,
+        "s1_max_ulp": 0,
+        "s1_facepoints": [
+          589204,
+          589204
+        ],
+        "s2_cell_n": [
+          512675,
+          512675
+        ],
+        "s2_max_ulp": 0,
+        "s3_faces_bitwise": 1098094,
+        "s3_face_min": 1098094,
+        "s3_centroid": 1098094,
+        "s3_max_ulp": 0,
+        "s4_volume_cells": 512675,
+        "s4_max_ulp": 0,
+        "s4_surface_area": 512675,
+        "s4_min_elev": 512675,
+        "s4_facepoints": 589204,
+        "sweep_decodes": 29795,
+        "bitwise_every_stage": true
+      }
+    ],
+    "cummins1m": [
+      {
+        "area": "Cummins2D",
+        "faces": 3103758,
+        "cells": 1519331,
+        "s1_bitwise_faces": 3103758,
+        "s1_max_ulp": 0,
+        "s1_facepoints": [
+          1591993,
+          1591993
+        ],
+        "s2_cell_n": [
+          1519331,
+          1519331
+        ],
+        "s2_max_ulp": 0,
+        "s3_faces_bitwise": 3103758,
+        "s3_face_min": 3103758,
+        "s3_centroid": 3103758,
+        "s3_max_ulp": 0,
+        "s4_volume_cells": 1519331,
+        "s4_max_ulp": 0,
+        "s4_surface_area": 1519331,
+        "s4_min_elev": 1519331,
+        "s4_facepoints": 1591993,
+        "sweep_decodes": 94383,
+        "bitwise_every_stage": true
+      }
+    ]
+  },
+  "bundles": {
+    "bald-eagle": {
+      "linux-baseline-8": {
+        "datasets": 20,
+        "identical_to_linux_baseline": true,
+        "differing": []
+      },
+      "linux-final-8": {
+        "datasets": 20,
+        "identical_to_linux_baseline": true,
+        "differing": []
+      },
+      "linux-final-1": {
+        "datasets": 20,
+        "identical_to_linux_baseline": true,
+        "differing": []
+      },
+      "windows-final-8": {
+        "datasets": 20,
+        "identical_to_linux_baseline": true,
+        "differing": []
+      }
+    },
+    "cummins10m": {
+      "linux-baseline-8": {
+        "datasets": 12,
+        "identical_to_linux_baseline": true,
+        "differing": []
+      },
+      "linux-final-8": {
+        "datasets": 12,
+        "identical_to_linux_baseline": true,
+        "differing": []
+      },
+      "linux-final-1": {
+        "datasets": 12,
+        "identical_to_linux_baseline": true,
+        "differing": []
+      },
+      "windows-final-8": {
+        "datasets": 12,
+        "identical_to_linux_baseline": true,
+        "differing": []
+      }
+    },
+    "tickfaw": {
+      "linux-baseline-8": {
+        "datasets": 12,
+        "identical_to_linux_baseline": true,
+        "differing": []
+      },
+      "linux-final-8": {
+        "datasets": 12,
+        "identical_to_linux_baseline": true,
+        "differing": []
+      },
+      "linux-final-1": {
+        "datasets": 12,
+        "identical_to_linux_baseline": true,
+        "differing": []
+      },
+      "windows-final-8": {
+        "datasets": 12,
+        "identical_to_linux_baseline": true,
+        "differing": []
+      }
+    },
+    "cummins1m": {
+      "linux-baseline-8": {
+        "datasets": 17,
+        "identical_to_linux_baseline": true,
+        "differing": []
+      },
+      "linux-final-8": {
+        "datasets": 17,
+        "identical_to_linux_baseline": true,
+        "differing": []
+      },
+      "linux-final-1": {
+        "datasets": 17,
+        "identical_to_linux_baseline": true,
+        "differing": []
+      },
+      "windows-final-8": {
+        "datasets": 17,
+        "identical_to_linux_baseline": true,
+        "differing": []
+      }
+    }
+  },
+  "all_bitwise_and_identical": true
+}

@@ -1,0 +1,30 @@
+{
+  "preprocessor_success": true,
+  "region": "Span Both n",
+  "ring": [
+    [
+      2002317.0,
+      320878.0
+    ],
+    [
+      2002317.0,
+      325878.0
+    ],
+    [
+      2007317.0,
+      325878.0
+    ],
+    [
+      2007317.0,
+      320878.0
+    ]
+  ],
+  "attributes": [
+    [
+      "Span Both n",
+      "BaldEagleCr"
+    ]
+  ],
+  "file_version": "b'HEC-RAS 7.0.1 June 2026'",
+  "internal_cells": 39
+}
