@@ -13,7 +13,10 @@ use clap::Args as ClapArgs;
 use ras_commander_fast_preprocess_hdf::{AreaParts, GeometryHdf, resolve_terrain_hdf};
 use ras_commander_fast_preprocess_stage4::output::write_results;
 use ras_commander_fast_preprocess_stage4::parity::compare;
-use ras_commander_fast_preprocess_stage4::{DEFAULT_CACHE_BYTES, Terrain, run_area};
+use ras_commander_fast_preprocess_stage4::resample::{
+    NATIVE_SEGMENT_HASH_TYPE_ID, ResampleOptions,
+};
+use ras_commander_fast_preprocess_stage4::{DEFAULT_CACHE_BYTES, Terrain, run_area_with};
 
 #[derive(ClapArgs, Debug)]
 pub struct Args {
@@ -31,6 +34,10 @@ pub struct Args {
     /// Decoded-tile cache budget in MiB.
     #[arg(long, default_value_t = DEFAULT_CACHE_BYTES / (1 << 20))]
     cache_mib: u64,
+    /// CLR runtime type id `t` mixed into native Stage 4 stitch-TIN edge hashes
+    /// (`K(t) = t * 711650207 + 2506965631 mod 2^32`, defect N-3). Default: 9.
+    #[arg(long, default_value_t = NATIVE_SEGMENT_HASH_TYPE_ID)]
+    stitch_tin_type_id: u32,
     /// Compare with the native Stage 4 datasets stored in the input.
     #[arg(long)]
     compare: bool,
@@ -106,17 +113,18 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
             args.report.as_deref(),
         )?;
         let open_s = open.elapsed().as_secs_f64();
+        let resample = ResampleOptions::with_stitch_type_id(args.stitch_tin_type_id);
         if let Some(c) = args.dump_cell {
             println!(
                 "{}",
-                serde_json::to_string_pretty(&dump_cell(&area, &terrain, c)?)?
+                serde_json::to_string_pretty(&dump_cell(&area, &terrain, c, resample)?)?
             );
             return Ok(());
         }
         let mut runs = Vec::new();
         let mut last = None;
         for _ in 0..args.repeat.max(1) {
-            let r = pool.install(|| run_area(&area, &terrain, args.limit))?;
+            let r = pool.install(|| run_area_with(&area, &terrain, resample, args.limit))?;
             runs.push(r.report.seconds);
             last = Some(r);
         }
@@ -139,6 +147,7 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
     let mut report = serde_json::json!({
         "geometry": args.g_hdf.display().to_string(),
         "threads": pool.current_num_threads(),
+        "stitch_tin_type_id": args.stitch_tin_type_id,
         "total_seconds": total.elapsed().as_secs_f64(),
         "areas": reports,
     });
@@ -163,13 +172,16 @@ fn dump_cell(
     area: &ras_commander_fast_preprocess_hdf::Area2D,
     terrain: &Terrain,
     cell: usize,
+    resample: ResampleOptions,
 ) -> anyhow::Result<serde_json::Value> {
     use ras_commander_fast_preprocess_stage4::pipeline::{
         AreaMesh, Worker, compute_cell, params_of,
     };
     let mesh = AreaMesh::from_area(area)?;
     let mut w = Worker::default();
-    let (r, grid) = compute_cell(&mesh, terrain, params_of(area)?, cell, &mut w)?;
+    let mut params = params_of(area)?;
+    params.resample = resample;
+    let (r, grid) = compute_cell(&mesh, terrain, params, cell, &mut w)?;
     let mut info = serde_json::json!({
         "cell": cell,
         "flags": r.flags,

@@ -1305,4 +1305,73 @@ mod tests {
             ((bits as u32) ^ ((bits >> 32) as u32)) as i32
         );
     }
+
+    /// Stepped regular-grid mosaic seam: two overlapping sources facing each other across
+    /// co-circular 10x10 ft gap squares (issue #1 / native defect N-3). Different CLR type-id
+    /// hash mixes (`K(9)` vs `K(175)`) produce deterministic, valid triangulations whose
+    /// diagonal choices across co-circular squares depend on the edge order.
+    #[test]
+    fn co_circular_mosaic_seam_depends_on_type_mix_and_is_deterministic() {
+        let k9 = 9u32.wrapping_mul(711_650_207).wrapping_add(2_506_965_631) as i32;
+        let k175 = 175u32.wrapping_mul(711_650_207).wrapping_add(2_506_965_631) as i32;
+        // Realistic state-plane base coordinates with a stepped 10-ft gap between two sources.
+        let x0 = 3_150_356.708_663_496f64;
+        let y0 = 10_244_506.250_756_39f64;
+        let z = |ix: i32, iy: i32| -> f64 {
+            // Non-planar surface (saddle term ix * iy) so '/' and '\' diagonals give distinct
+            // elevations at pixel centres inside every 10x10 co-circular square.
+            885.0 + 0.3 * (ix as f64) + 0.2 * (iy as f64) + 0.25 * ((ix * iy) as f64)
+        };
+        let mut src_a = Vec::new();
+        let mut src_b = Vec::new();
+        // 6-column horizontal mosaic seam: north source (data above y0+10) faces south source
+        // (data below y0) across six co-circular 10x10 ft gap squares [x0+10c, x0+10(c+1)] x [y0, y0+10].
+        // Because K(9) and K(175) invert the relative order of adjacent a.x hashes, the insertion
+        // order of each square's opposing vertices changes and flips co-circular diagonals.
+        for c in 0..6i32 {
+            let sx = x0 + (c as f64) * 10.0;
+            // North source south edge (C -> D, data on right = north): (sx+10, y0+10) -> (sx, y0+10)
+            src_a.push(seg(
+                sx + 10.0,
+                y0 + 10.0,
+                z(c + 1, 1),
+                sx,
+                y0 + 10.0,
+                z(c, 1),
+                10.0,
+            ));
+            // South source north edge (A -> B, data on right = south): (sx, y0) -> (sx+10, y0)
+            src_b.push(seg(sx, y0, z(c, 0), sx + 10.0, y0, z(c + 1, 0), 10.0));
+        }
+
+        let grid = RasterGrid::new(10, 60, x0 + 60.0, x0, y0 + 10.0, y0);
+        let run = |mix: i32| -> Vec<f32> {
+            let mut a = src_a.clone();
+            let mut b = src_b.clone();
+            sort_source_segments(&mut a, mix);
+            sort_source_segments(&mut b, mix);
+            a.extend_from_slice(&b);
+            let tin = build_stitch_tin(&a, STAGE4_TOLERANCE)
+                .expect("valid stitch TIN")
+                .expect("non-empty stitch TIN");
+            assert!(tin.triangle_count() > 0, "expected surviving gap triangles");
+            let mut vals = vec![-9999.0f32; grid.cell_count()];
+            assert!(tin.rasterize(&grid, &mut vals));
+            vals
+        };
+
+        let v9_a = run(k9);
+        let v9_b = run(k9);
+        let v175_a = run(k175);
+        let v175_b = run(k175);
+        // Same mix is 100% deterministic.
+        assert_eq!(v9_a, v9_b);
+        assert_eq!(v175_a, v175_b);
+        // Both fill the stepped gap with valid elevations.
+        let filled9 = v9_a.iter().filter(|&&v| v != -9999.0).count();
+        let filled175 = v175_a.iter().filter(|&&v| v != -9999.0).count();
+        assert!(filled9 > 0 && filled9 == filled175);
+        // K(9) and K(175) reorder the distinct a.x hashes across the co-circular squares.
+        assert_ne!(v9_a, v175_a);
+    }
 }

@@ -597,3 +597,21 @@ fn help_lists_supported_version_flags() {
     );
     assert!(!help.contains("--require-701"), "{help}");
 }
+
+/// `--stitch-tin-type-id` is listed on both `stage4 --help` and `all --help`, and rejects
+/// non-numeric values with usage exit code 2.
+#[test]
+fn help_lists_stitch_tin_type_id_flag() {
+    for sub in ["stage4", "all"] {
+        let out = bin().args([sub, "--help"]).output().unwrap();
+        assert!(out.status.success(), "{sub}");
+        let help = String::from_utf8_lossy(&out.stdout);
+        assert!(help.contains("--stitch-tin-type-id"), "{sub}: {help}");
+
+        let bad = bin()
+            .args([sub, "dummy.g01.hdf", "--stitch-tin-type-id", "not-a-number"])
+            .output()
+            .unwrap();
+        assert_eq!(bad.status.code(), Some(2), "{sub}");
+    }
+}
