@@ -117,7 +117,13 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
         if let Some(c) = args.dump_cell {
             println!(
                 "{}",
-                serde_json::to_string_pretty(&dump_cell(&area, &terrain, c, resample)?)?
+                serde_json::to_string_pretty(&dump_cell(
+                    &area,
+                    &terrain,
+                    c,
+                    args.stitch_tin_type_id,
+                    resample,
+                )?)?
             );
             return Ok(());
         }
@@ -172,6 +178,7 @@ fn dump_cell(
     area: &ras_commander_fast_preprocess_hdf::Area2D,
     terrain: &Terrain,
     cell: usize,
+    stitch_tin_type_id: u32,
     resample: ResampleOptions,
 ) -> anyhow::Result<serde_json::Value> {
     use ras_commander_fast_preprocess_stage4::pipeline::{
@@ -184,6 +191,7 @@ fn dump_cell(
     let (r, grid) = compute_cell(&mesh, terrain, params, cell, &mut w)?;
     let mut info = serde_json::json!({
         "cell": cell,
+        "stitch_tin_type_id": stitch_tin_type_id,
         "flags": r.flags,
         "stitch_segments": r.stitch_segments,
         "level": r.level,
