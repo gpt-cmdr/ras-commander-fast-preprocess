@@ -69,6 +69,9 @@ pub struct ResampleOptions {
     pub segment_hash_mix: i32,
 }
 
+/// Default fitted CLR runtime type id `t` for [`NATIVE_SEGMENT_HASH_MIX`] (defect N-3).
+pub const NATIVE_SEGMENT_HASH_TYPE_ID: u32 = 9;
+
 /// The constant the CLR XORs into `ValueType.GetHashCode` of a the native segment type, which orders each
 /// source's stitch edges: K(t) = t·711650207 + 2506965631 (mod 2^32) for the runtime type id t
 /// the CLR assigns to the native segment type. t is assigned per process at first use, so
@@ -81,19 +84,26 @@ pub struct ResampleOptions {
 /// fits Scott AFB but leaves Vermilion's cells 106323, 149088, 269708 and 272827 off by up to
 /// 10.5 ft³. Below 4,096 the two oracles admit 257 values of t; 9, 10 and 15 are the ones
 /// below 16, and no oracle tells them apart.
-pub const NATIVE_SEGMENT_HASH_MIX: i32 = segment_hash_type_constant(9);
+pub const NATIVE_SEGMENT_HASH_MIX: i32 = segment_hash_type_constant(NATIVE_SEGMENT_HASH_TYPE_ID);
 
 /// K(t) = t·711650207 + 2506965631 (mod 2^32), as a signed 32-bit value.
 pub const fn segment_hash_type_constant(t: u32) -> i32 {
     t.wrapping_mul(711_650_207).wrapping_add(2_506_965_631) as i32
 }
 
-impl Default for ResampleOptions {
-    fn default() -> Self {
+impl ResampleOptions {
+    /// Native stitch-TIN resampling using CLR runtime type id `t` (`K(t)`).
+    pub const fn with_stitch_type_id(t: u32) -> Self {
         Self {
             stitch_tin: true,
-            segment_hash_mix: NATIVE_SEGMENT_HASH_MIX,
+            segment_hash_mix: segment_hash_type_constant(t),
         }
+    }
+}
+
+impl Default for ResampleOptions {
+    fn default() -> Self {
+        Self::with_stitch_type_id(NATIVE_SEGMENT_HASH_TYPE_ID)
     }
 }
 
@@ -468,10 +478,21 @@ mod tests {
 
     #[test]
     fn segment_hash_constant_is_k9() {
+        assert_eq!(NATIVE_SEGMENT_HASH_TYPE_ID, 9);
+        assert_eq!(
+            ResampleOptions::with_stitch_type_id(NATIVE_SEGMENT_HASH_TYPE_ID),
+            ResampleOptions::default()
+        );
         assert_eq!(NATIVE_SEGMENT_HASH_MIX as u32, 0x132F_8B16);
         assert_eq!(NATIVE_SEGMENT_HASH_MIX, 321_882_902);
         // K(7), fast-map's export-process value, kept for reference.
         assert_eq!(segment_hash_type_constant(7) as u32, 0xBE59_B3D8);
+        // K(175), fitted on the FEMA eBFE San Gabriel LBSG_505 g06 3-TIFF mosaic (issue #1).
+        assert_eq!(segment_hash_type_constant(175) as u32, 0x9484_5430);
+        assert_eq!(
+            ResampleOptions::with_stitch_type_id(175).segment_hash_mix,
+            segment_hash_type_constant(175)
+        );
         // Bit 4 is set for t = 0..15 and clear for t = 16..23 (workstream M saw only bit 4).
         assert!((0..16).all(|t| segment_hash_type_constant(t) & 16 != 0));
         assert!((16..24).all(|t| segment_hash_type_constant(t) & 16 == 0));

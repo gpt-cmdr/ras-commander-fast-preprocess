@@ -26,7 +26,10 @@ pub mod stage1_eval;
 pub mod sweep;
 pub mod terrain;
 
-pub use pipeline::{AreaStage4, CellResult, RunReport, Stage4Error, Stage4Params, run_area};
+pub use pipeline::{
+    AreaStage4, CellResult, RunReport, Stage4Error, Stage4Params, run_area, run_area_with,
+};
+pub use sweep::{run_area_stages_1_and_4, run_area_stages_1_and_4_with};
 pub use terrain::{Terrain, TerrainError};
 
 /// Default tile-cache budget: 1 GiB of decoded tiles (about 3,200 256² tiles).

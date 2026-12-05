@@ -31,12 +31,15 @@ use ras_commander_fast_preprocess_core::{FaceRoughness, FaceTableParams, compute
 use ras_commander_fast_preprocess_hdf::{Area2D, AreaParts, GeometryHdf, resolve_terrain_hdf};
 use ras_commander_fast_preprocess_stage4::parity::compare as compare_stage4;
 use ras_commander_fast_preprocess_stage4::pipeline::AreaMesh;
+use ras_commander_fast_preprocess_stage4::resample::{
+    NATIVE_SEGMENT_HASH_TYPE_ID, ResampleOptions,
+};
 use ras_commander_fast_preprocess_stage4::stage1::{
     Stage1Params, StoredStitchTin, run_area_stage1,
 };
 use ras_commander_fast_preprocess_stage4::stage1_eval::compare_profiles;
-use ras_commander_fast_preprocess_stage4::sweep::run_area_stages_1_and_4;
-use ras_commander_fast_preprocess_stage4::{DEFAULT_CACHE_BYTES, Terrain, run_area};
+use ras_commander_fast_preprocess_stage4::sweep::run_area_stages_1_and_4_with;
+use ras_commander_fast_preprocess_stage4::{DEFAULT_CACHE_BYTES, Terrain, run_area_with};
 use ras_commander_fast_preprocess_terrain::stage2::{
     CompositeMask, MfnBaseOverrides, Stage2Options, Stage2Products, TiffTileRule,
     compute_stage2_area,
@@ -78,6 +81,10 @@ pub struct Args {
     /// .NET sort tie order of the native producer (Stage 1).
     #[arg(long, value_enum, default_value = "introsort")]
     sort: Sort,
+    /// CLR runtime type id `t` mixed into native Stage 4 stitch-TIN edge hashes
+    /// (`K(t) = t * 711650207 + 2506965631 mod 2^32`, defect N-3). Default: 9.
+    #[arg(long, default_value_t = NATIVE_SEGMENT_HASH_TYPE_ID)]
+    stitch_tin_type_id: u32,
     /// Stage 3 conveyance unit constant. Default: `us` (1.486), because native HEC-RAS 7.0.1
     /// applies it to SI models too (workstream J section 4); `root` takes it from the root
     /// `Units System`.
@@ -400,6 +407,7 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
             stitch_tin: true,
             fast_decode: true,
         };
+        let resample = ResampleOptions::with_stitch_type_id(args.stitch_tin_type_id);
         // Stage 1 and the terrain half of Stage 4 share one sweep over the terrain tiles; the
         // Stage 4 base clamp waits for Stage 3 (workstream I). `RAS_PREPROCESS_ALL_SWEEP=separate`
         // runs the stages one after the other instead.
@@ -411,7 +419,16 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
         } else {
             let out = pool
                 // Nothing reads the terrain after the sweep, so its tiles are released.
-                .install(|| run_area_stages_1_and_4(&area, &terrain, tin.as_ref(), s1_params, true))
+                .install(|| {
+                    run_area_stages_1_and_4_with(
+                        &area,
+                        &terrain,
+                        tin.as_ref(),
+                        s1_params,
+                        resample,
+                        true,
+                    )
+                })
                 .map_err(|e| anyhow::anyhow!("{name}: stages 1 and 4: {e}"))?;
             let cache = terrain.cache_stats();
             lap(&mut sec, "stage1_stage4_sweep");
@@ -492,7 +509,7 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
                 s4
             }
             None => {
-                let s4 = pool.install(|| run_area(&area, &terrain, None))?;
+                let s4 = pool.install(|| run_area_with(&area, &terrain, resample, None))?;
                 lap(&mut sec, "stage4");
                 s4
             }
@@ -699,6 +716,7 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
         "geometry": args.g_hdf.display().to_string(),
         "threads": pool.current_num_threads(),
         "sort": sort.name(),
+        "stitch_tin_type_id": args.stitch_tin_type_id,
         // Former field: `native` unless a Stage 2 correction was requested.
         "mode": if correct_d4 { "corrected" } else { "native" },
         "stage2_corrections_requested": {"composite_mask": correct_d4, "network_share_mfn_drop": share_mfn_drop},

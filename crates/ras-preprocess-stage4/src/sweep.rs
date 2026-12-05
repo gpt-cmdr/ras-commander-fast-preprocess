@@ -39,6 +39,7 @@ use crate::pipeline::{
     AreaMesh, AreaStage4, CellResult, Stage4Error, Worker, compute_cell_unclamped, hilbert_index,
     pack_results, params_of,
 };
+use crate::resample::ResampleOptions;
 use crate::stage1::{
     AreaStage1, SampleStats, Stage1Error, Stage1Params, Stage1Plan, StoredStitchTin, TilePieces,
 };
@@ -106,9 +107,30 @@ pub fn run_area_stages_1_and_4(
     s1_params: Stage1Params,
     release_tiles: bool,
 ) -> Result<SweepOutput, SweepError> {
+    run_area_stages_1_and_4_with(
+        area,
+        terrain,
+        stitch,
+        s1_params,
+        ResampleOptions::default(),
+        release_tiles,
+    )
+}
+
+/// [`run_area_stages_1_and_4`] with explicit Stage 4 terrain-resampling options (e.g.
+/// [`ResampleOptions::with_stitch_type_id`]).
+pub fn run_area_stages_1_and_4_with(
+    area: &Area2D,
+    terrain: &Terrain,
+    stitch: Option<&StoredStitchTin>,
+    s1_params: Stage1Params,
+    resample: ResampleOptions,
+    release_tiles: bool,
+) -> Result<SweepOutput, SweepError> {
     let t_plan = Instant::now();
     let mesh = AreaMesh::topology_only(area)?;
-    let s4_params = params_of(area)?;
+    let mut s4_params = params_of(area)?;
+    s4_params.resample = resample;
     let plan = Stage1Plan::new(area, terrain, s1_params)?;
     let n_cells = mesh.topology.cell_count();
     let items = schedule(area, terrain, &plan, n_cells);

@@ -379,9 +379,21 @@ pub fn run_area(
     terrain: &Terrain,
     limit: Option<usize>,
 ) -> Result<AreaStage4, Stage4Error> {
+    run_area_with(area, terrain, ResampleOptions::default(), limit)
+}
+
+/// [`run_area`] with explicit terrain-resampling options (e.g. a non-default Stage 4 stitch-TIN
+/// CLR type id via [`ResampleOptions::with_stitch_type_id`]).
+pub fn run_area_with(
+    area: &Area2D,
+    terrain: &Terrain,
+    resample: ResampleOptions,
+    limit: Option<usize>,
+) -> Result<AreaStage4, Stage4Error> {
     let start = Instant::now();
     let mesh = AreaMesh::from_area(area)?;
-    let params = params_of(area)?;
+    let mut params = params_of(area)?;
+    params.resample = resample;
     let total = mesh.topology.cell_count();
     let n = limit.map_or(total, |l| l.min(total));
     // Cells are scheduled in chunks of 64 along a Hilbert curve over their centres, so the

@@ -597,3 +597,43 @@ fn help_lists_supported_version_flags() {
     );
     assert!(!help.contains("--require-701"), "{help}");
 }
+
+/// `--stitch-tin-type-id` is listed as a value-taking numeric option on both `stage4 --help` and
+/// `all --help`, rejects non-numeric values with a value-parse error naming the option, and
+/// rejects a missing value.
+#[test]
+fn help_lists_stitch_tin_type_id_flag() {
+    for sub in ["stage4", "all"] {
+        let out = bin().args([sub, "--help"]).output().unwrap();
+        assert!(out.status.success(), "{sub}");
+        let help = String::from_utf8_lossy(&out.stdout);
+        assert!(help.contains("--stitch-tin-type-id"), "{sub}: {help}");
+
+        // Use `=` form so Clap can never mistake the value for a positional argument if the flag
+        // regressed to a no-value boolean.
+        let bad = bin()
+            .args([sub, "dummy.g01.hdf", "--stitch-tin-type-id=not-a-number"])
+            .output()
+            .unwrap();
+        assert_eq!(bad.status.code(), Some(2), "{sub}");
+        let stderr = String::from_utf8_lossy(&bad.stderr);
+        assert!(
+            stderr.contains("--stitch-tin-type-id")
+                && stderr.contains("invalid value 'not-a-number'")
+                && stderr.contains("invalid digit"),
+            "{sub}: unexpected stderr: {stderr}"
+        );
+
+        let missing = bin()
+            .args([sub, "dummy.g01.hdf", "--stitch-tin-type-id"])
+            .output()
+            .unwrap();
+        assert_eq!(missing.status.code(), Some(2), "{sub}");
+        let missing_err = String::from_utf8_lossy(&missing.stderr);
+        assert!(
+            missing_err.contains("--stitch-tin-type-id")
+                && missing_err.contains("a value is required"),
+            "{sub}: unexpected stderr for missing value: {missing_err}"
+        );
+    }
+}

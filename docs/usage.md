@@ -28,9 +28,9 @@ Build with a target directory on a local disk (the H: share breaks build scripts
 set CARGO_TARGET_DIR=a local work folder
 cargo build --release -p ras-commander-fast-preprocess-cli
 python scripts/stage_local.py <model>\<name>.g01.hdf a local work folder
-ras-preprocess all    a local work folder --out <bundle_dir> [--compare] [--threads N] [--sort introsort|legacy] [--correct-rotated-ellipse-crossings] [--correct-composite-mask] [--hecras-network-share-mfn-drop] [--correct-green-ampt-optional] [--hecras-workers N] [--hecras-processors P] [--rebuild-pipes] [--power-body host|l9|legacy]
-ras-preprocess stage1 <g.hdf> --out s1.hdf [--compare] [--chain-stage3] [--correct-rotated-ellipse-crossings]
-ras-preprocess stage4 <g.hdf> --out s4.hdf [--compare]
+ras-preprocess all    a local work folder --out <bundle_dir> [--compare] [--threads N] [--sort introsort|legacy] [--stitch-tin-type-id T] [--correct-rotated-ellipse-crossings] [--correct-composite-mask] [--hecras-network-share-mfn-drop] [--correct-green-ampt-optional] [--hecras-workers N] [--hecras-processors P] [--rebuild-pipes] [--power-body host|l9|legacy]
+ras-preprocess stage1 <g.hdf> --out s1.hdf [--compare] [--chain-stage3] [--sort introsort|legacy] [--correct-rotated-ellipse-crossings]
+ras-preprocess stage4 <g.hdf> --out s4.hdf [--compare] [--stitch-tin-type-id T]
 ```
 
 - `stage_local.py` copies the geometry HDF and everything the preprocessor reads for it. It resolves terrain, land cover, infiltration and soils from the geometry HDF attributes, the layer HDFs and the `.rasmap`. It keeps the relative layout, verifies SHA-256 and never writes to the source.
@@ -39,6 +39,8 @@ ras-preprocess stage4 <g.hdf> --out s4.hdf [--compare]
   - The bundle lists them in `manifest.json` under `geometry_datasets` (full HDF path, NumPy dtype string, shape, file; compound records packed, strings null-padded).
   - With `--compare`, the report's `land_cover_regions` gives their parity.
   - On native 7.0.2 Muncie g04 every dataset is bitwise except `Internal Cells`, which has native's set in index order. Native's order is not established.
+- `--sort introsort|legacy` (on `stage1` and `all`; default `introsort`): selects the `.NET` `List<T>.Sort` tie order for Stage 1 face profiles. Use `introsort` (the default) for HEC-RAS plan-compute outputs and post-`ras-commander` PR #895 pythonnet recomputes; use `--sort legacy` when comparing against pre-PR #895 or unconfigured legacy-target pythonnet `RasMap.recompute_property_tables` oracles (see [validation.md](validation.md#21-native-oracle-procedure)).
+- `--stitch-tin-type-id <T>` (on `stage4` and `all`; default `9`): overrides the CLR runtime type id `t` mixed into Stage 4 stitch-TIN edge hashes (`K(t) = t·711650207 + 2506965631 mod 2^32`, defect N-3 in [native-defects.md](native-defects.md#n-3-stitch-edge-order-uses-a-process-assigned-type-id)) for diagnostic parity verification against a native oracle from another host or `.NET` process.
 - `--units`: by default Stage 3 uses the US conveyance constant 1.486 on every model, SI included, as native HEC-RAS 7.0.1 does. `--units root` takes the constant from the root `Units System` (1.0 for SI). `--units us|si` force either constant.
 - **Former `--mode native|corrected`** (hidden). `native` uses the defaults. `corrected` enables `--correct-composite-mask` and defaults `--units` to `root`. The report's `mode` is `corrected` when the Composite LC mask correction is requested and `native` otherwise.
 - Terrain modifications (the terrain HDF's `/Modifications`, including clone terrains that reach their data through HDF5 external links) are applied in Stage 1 (face profiles) and Stage 4 (cell tables), including where they cross faces (workstreams K, L, M, N, O).
