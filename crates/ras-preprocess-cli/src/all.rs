@@ -233,6 +233,19 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
     } else {
         None
     };
+    // In mixed Storage Area + 2D geometries (no 1D river reaches), compute
+    // `Geometry/Storage Areas/Polygon Area` before writing anything so an unreadable
+    // storage-area table fails closed.
+    let storage_polygon_area = if one_d.is_none()
+        && scope.sa_2d_qualified()
+        && g.file()
+            .dataset("Geometry/Storage Areas/Attributes")
+            .is_ok()
+    {
+        ras_commander_fast_preprocess_xs::polygon_areas(&g)?
+    } else {
+        None
+    };
     let names = match &args.area {
         Some(a) => vec![a.clone()],
         None if one_d.is_some() || rebuilt_pipes.is_some() => g.area_names().unwrap_or_default(),
@@ -712,6 +725,40 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
             "parity": parity,
         });
     }
+    let storage_areas_report = if let Some(product) = &storage_polygon_area {
+        if let Some(b) = bundle.as_mut() {
+            b.put_geometry(
+                &product.path,
+                &product.element.dtype(),
+                product.shape.clone(),
+                &product.bytes,
+            )?;
+        }
+        let count = product.shape.first().copied().unwrap_or(0);
+        let mut entry = json!({
+            "count": count,
+            "dataset": product.path,
+        });
+        if args.compare {
+            let rust_vals: Vec<f64> = product
+                .bytes
+                .as_chunks::<8>()
+                .0
+                .iter()
+                .map(|c| f64::from_le_bytes(*c))
+                .collect();
+            let native_vals: Option<Vec<f64>> = g
+                .file()
+                .dataset(&product.path)
+                .ok()
+                .and_then(|ds| ds.read_array::<f64>().ok())
+                .map(|arr| arr.into_raw_vec_and_offset().0);
+            entry["polygon_area"] = compare_f64(&rust_vals, native_vals.as_deref());
+        }
+        Some(entry)
+    } else {
+        None
+    };
     let mut report = json!({
         "geometry": args.g_hdf.display().to_string(),
         "threads": pool.current_num_threads(),
@@ -728,6 +775,9 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
         "land_cover_regions": regions_report,
         "total_seconds": total.elapsed().as_secs_f64(),
     });
+    if let Some(sa) = storage_areas_report {
+        report["storage_areas"] = sa;
+    }
     version.record(&mut report);
     scope.record(&args.g_hdf, &mut report);
     notices.emit(&mut report);
@@ -901,6 +951,40 @@ fn compare_f32(rust: &[f32], native: Option<&[f32]>) -> Value {
             ));
             if a.is_finite() && b.is_finite() {
                 max_abs = max_abs.max((*a as f64 - *b as f64).abs());
+            }
+            if first.len() < 10 {
+                first.push(k);
+            }
+        }
+    }
+    json!({"values": rust.len(), "bitwise": eq, "max_ulp": max_ulp, "max_abs": max_abs, "first_differing": first})
+}
+
+/// Bitwise comparison of a float64 scalar dataset: matching values, max ulp and max abs diff.
+fn compare_f64(rust: &[f64], native: Option<&[f64]>) -> Value {
+    let Some(native) = native else {
+        return json!({"native": "absent"});
+    };
+    if rust.len() != native.len() {
+        return json!({"length_mismatch": [rust.len(), native.len()]});
+    }
+    let (mut eq, mut max_ulp, mut max_abs) = (0usize, 0u64, 0f64);
+    let mut first = Vec::new();
+    for (k, (&a, &b)) in rust.iter().zip(native).enumerate() {
+        if a.to_bits() == b.to_bits() {
+            eq += 1;
+        } else {
+            if a.is_finite() && b.is_finite() {
+                max_abs = max_abs.max((a - b).abs());
+                let ord = |x: f64| -> u64 {
+                    let bits = x.to_bits();
+                    if bits >> 63 != 0 {
+                        !bits
+                    } else {
+                        bits | (1 << 63)
+                    }
+                };
+                max_ulp = max_ulp.max(ord(a).abs_diff(ord(b)));
             }
             if first.len() < 10 {
                 first.push(k);

@@ -360,19 +360,8 @@ fn clcmfn_g01_one_mask() {
         return;
     };
     for w in ["1", "4"] {
-        // g01 has a storage area joined to the 2D area (validation of the 2D tables only).
-        let (v, _) = run(
-            &p,
-            &[
-                "--sort",
-                "introsort",
-                "--hecras-workers",
-                w,
-                "--allow-unqualified-component",
-                "storage-areas,sa-connections",
-            ],
-        )
-        .unwrap();
+        // g01 has a storage area joined to the 2D area (qualified under mixed SA + 2D).
+        let (v, _) = run(&p, &["--sort", "introsort", "--hecras-workers", w]).unwrap();
         assert_eq!(cell_n_bitwise(&v).0, cell_n_bitwise(&v).1, "workers {w}");
         assert_eq!(ids(&v, "notices"), vec![NOTICE]);
     }

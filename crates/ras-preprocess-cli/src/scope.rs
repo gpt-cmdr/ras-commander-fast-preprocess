@@ -47,6 +47,11 @@ pub const EXIT_REFUSED: u8 = 3;
 /// The `refused` record's `reason` for this check.
 pub const REASON: &str = "unqualified-geometry-components";
 
+/// The `refused` record's `reason` when a mixed Storage Area + 2D geometry uses a
+/// storage-area or SA-connection form the engine does not compute (association tables,
+/// unsupported storage mode, or a connection evaluated through a rating family).
+pub const SA_2D_REASON: &str = "sa-2d-refused";
+
 /// Components the engine is qualified to process with a geometry, because the 2D stages
 /// already reproduce native output on geometries that hold them.
 ///
@@ -77,6 +82,16 @@ pub const REASON: &str = "unqualified-geometry-components";
 ///   storage-area association tables are refused by `all` before anything is written. Inline
 ///   structures, bridges and culverts stay unqualified.
 ///
+/// - `storage-areas` and `sa-connections` in a **mixed Storage Area + 2D** geometry (2D flow
+///   areas without 1D river reaches, cross sections, junctions, or lateral structures; HEC-RAS
+///   7.0.1 and 7.0.2, issue #2, [`Scope::sa_2d_qualified`]): `all` computes the 2D tables and
+///   `Geometry/Storage Areas/Polygon Area`, keeping authored `Volume Elevation` curves,
+///   `Default Weir Connectivity`, and `GeomPreprocess` as stored. Bitwise on Bald Eagle g01,
+///   g12, and g13 in both 7.0.1 and 7.0.2 (and LWI ELC 2D tables). Storage-area association
+///   tables, unsupported storage-area modes, and SA connections with culverts, rating families
+///   (`Use RC Family`), or bridge modes are refused before anything is written
+///   ([`SA_2D_REASON`]).
+///
 /// - `pipe-networks`, `pipe-conduits`, `pipe-nodes`: HEC-RAS 7.0.2 pipe networks, in a geometry
 ///   labelled `HEC-RAS 7.0.2 October 2026` only ([`pipe_version_refusal`]). On every 7.0.2
 ///   fixture of two independent networks (Davis, six variants; BeaverLake, two) each regenerated
@@ -101,7 +116,22 @@ pub const QUALIFIED: &[Component] = &[
     Component::PumpStations,
 ];
 
-/// The 1D components qualified only in a 1D-only HEC-RAS 7.0.2 geometry: the river
+/// The 1D river components qualified only in a 1D-only HEC-RAS 7.0.2 geometry (never beside
+/// 2D flow areas).
+pub const ONE_D_RIVER_COMPONENTS: [Component; 4] = [
+    Component::RiverReaches,
+    Component::CrossSections,
+    Component::Junctions,
+    Component::LateralStructures,
+];
+
+/// Storage-area components qualified either in a 1D-only HEC-RAS 7.0.2 geometry (beside cross
+/// sections) or in a mixed Storage Area + 2D geometry (beside 2D flow areas, without 1D river
+/// components).
+pub const SA_COMPONENTS: [Component; 2] =
+    [Component::StorageAreas, Component::StorageAreaConnections];
+
+/// The 1D components qualified in a 1D-only HEC-RAS 7.0.2 geometry: the river
 /// components of workstream D1 and the storage and structure components of workstream S2.
 pub const XS_COMPONENTS: [Component; 6] = [
     Component::RiverReaches,
@@ -115,15 +145,38 @@ pub const XS_COMPONENTS: [Component; 6] = [
 /// The only `File Version` label in which the engine accepts 1D river components.
 pub const XS_FILE_VERSION: &str = "HEC-RAS 7.0.2 October 2026";
 
+/// Whether the geometry is a mixed Storage Area + 2D geometry (2D flow areas with storage areas
+/// and/or SA connections, and no 1D river reaches, cross sections, junctions or lateral
+/// structures).
+fn is_mixed_sa_2d(features: &GeometryFeatures, has_2d_areas: bool) -> bool {
+    if !has_2d_areas {
+        return false;
+    }
+    let has_river = features
+        .features
+        .iter()
+        .any(|f| ONE_D_RIVER_COMPONENTS.contains(&f.component) && f.count > 0);
+    let has_sa = features
+        .features
+        .iter()
+        .any(|f| SA_COMPONENTS.contains(&f.component) && f.count > 0);
+    !has_river && has_sa
+}
+
 /// Why the 1D river components of a geometry are outside the qualified scope, if it has any:
 /// a `File Version` other than HEC-RAS 7.0.2, or 2D flow areas in the same geometry (the mixed
-/// 1D/2D layout is not qualified). Such components are refused like unqualified ones, and
-/// `--allow-unqualified-component` admits them for validation only (no 1D tables are written).
+/// 1D/2D layout is not qualified). Pure Storage Area + 2D geometries (no 1D river components)
+/// are handled by the mixed SA/2D scope instead. Such components are refused like unqualified
+/// ones, and `--allow-unqualified-component` admits them for validation only (no 1D tables are
+/// written).
 fn xs_scope_reason(
     features: &GeometryFeatures,
     file_version: Option<&str>,
     has_2d_areas: bool,
 ) -> Option<String> {
+    if is_mixed_sa_2d(features, has_2d_areas) {
+        return None;
+    }
     let one_d = features
         .features
         .iter()
@@ -144,13 +197,213 @@ fn xs_scope_reason(
     } else if has_2d_areas {
         "the geometry also has 2D flow areas: mixed 1D/2D geometries are not qualified".to_string()
     } else if !cross_sections {
-        "the geometry has no cross sections: storage areas and their connections are qualified \
-         only with the 1D river tables"
+        "the geometry has no cross sections or 2D flow areas: storage areas and their connections \
+         are qualified only with the 1D river tables (HEC-RAS 7.0.2) or 2D flow areas"
             .to_string()
     } else {
         return None;
     };
     Some(why)
+}
+
+/// Storage-area and SA-connection forms inside a mixed SA + 2D geometry that the engine does
+/// not compute and must refuse before anything is written.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Sa2dRefusalItem {
+    pub component: Component,
+    pub reason: String,
+}
+
+fn sa_2d_refusals(
+    g: &GeometryHdf,
+    features: &GeometryFeatures,
+) -> anyhow::Result<Vec<Sa2dRefusalItem>> {
+    use ras_commander_fast_preprocess_hdf::attrs::{AttrValue, decode_compound_records};
+    use std::collections::BTreeSet;
+
+    let mut items = Vec::new();
+    let file = g.file();
+
+    // 1. Storage-area association subgroups (infiltration, land cover, etc.) are not computed.
+    if let Ok(group) = file.group(ras_commander_fast_preprocess_xs::STORAGE_AREAS) {
+        let (mut groups, _) = group.member_names()?;
+        groups.sort();
+        if !groups.is_empty() {
+            items.push(Sa2dRefusalItem {
+                component: Component::StorageAreas,
+                reason: format!(
+                    "storage-areas: association tables ({}) are not computed",
+                    groups.join(", ")
+                ),
+            });
+        }
+    }
+
+    // 2. Storage-area Mode must be authored (`Elev Vol RC`, `Area x Depth`, or blank).
+    if let Ok(ds) = file.dataset("Geometry/Storage Areas/Attributes")
+        && let Some(rows) = decode_compound_records(&ds.read_raw_bytes()?, ds.dtype())
+    {
+        for row in rows {
+            let name = row
+                .get("Name")
+                .and_then(AttrValue::as_str)
+                .unwrap_or_default()
+                .trim()
+                .to_owned();
+            let mode = row
+                .get("Mode")
+                .and_then(AttrValue::as_str)
+                .unwrap_or_default()
+                .trim()
+                .to_owned();
+            if !matches!(mode.as_str(), "" | "Elev Vol RC" | "Area x Depth") {
+                items.push(Sa2dRefusalItem {
+                    component: Component::StorageAreas,
+                    reason: format!(
+                        "storage-areas: storage area {name:?} uses unsupported mode {mode:?}"
+                    ),
+                });
+            }
+        }
+    }
+
+    // 3. SA connections (SA/2D or SA/SA — at least one side not a 2D area) with culverts,
+    //    rating families (`Use RC Family`), or unsupported modes are refused.
+    let mut areas_2d: BTreeSet<String> = g
+        .area_names()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|n| n.trim().to_string())
+        .collect();
+    if let Ok(records) = g.flow_area_records() {
+        areas_2d.extend(
+            records
+                .into_iter()
+                .map(|r| r.name.trim().to_string())
+                .filter(|n| !n.is_empty()),
+        );
+    }
+
+    if let Ok(ds) = file.dataset(features::STRUCTURES_TABLE) {
+        if let Some(rows) = decode_compound_records(&ds.read_raw_bytes()?, ds.dtype()) {
+            for row in rows {
+                let text = |k: &str| {
+                    row.get(k)
+                        .and_then(AttrValue::as_str)
+                        .unwrap_or_default()
+                        .trim()
+                        .to_owned()
+                };
+                let integer = |k: &str| row.get(k).and_then(AttrValue::as_i64).unwrap_or(0);
+                if text("Type") != "Connection" {
+                    continue;
+                }
+                let us = text("US SA/2D");
+                let ds_side = text("DS SA/2D");
+                if areas_2d.contains(&us) && areas_2d.contains(&ds_side) {
+                    continue;
+                }
+                let conn = text("Connection");
+                let mode = text("Mode");
+                let culverts = integer("Culvert Groups");
+                let use_rc = integer("Use RC Family") != 0;
+                if culverts > 0 {
+                    items.push(Sa2dRefusalItem {
+                        component: Component::StorageAreaConnections,
+                        reason: format!(
+                            "sa-connections: connection {conn:?} has {culverts} culvert group(s) \
+                             evaluated through a rating family, which the engine does not compute"
+                        ),
+                    });
+                } else if mode == "Weir/Gate/Culverts" && use_rc {
+                    items.push(Sa2dRefusalItem {
+                        component: Component::StorageAreaConnections,
+                        reason: format!(
+                            "sa-connections: connection {conn:?} is evaluated through a rating \
+                             family (Use RC Family), which the engine does not compute"
+                        ),
+                    });
+                } else if !matches!(mode.as_str(), "" | "Weir/Gate/Culverts" | "Linear Routing") {
+                    items.push(Sa2dRefusalItem {
+                        component: Component::StorageAreaConnections,
+                        reason: format!(
+                            "sa-connections: connection {conn:?} uses unsupported mode {mode:?}"
+                        ),
+                    });
+                }
+            }
+        }
+    } else if let Some(text_path) = &features.text_file
+        && let Ok(bytes) = std::fs::read(text_path)
+    {
+        // Plain-text fallback when the HDF lacks `Geometry/Structures/Attributes`.
+        struct TextConn {
+            name: String,
+            up: Option<String>,
+            dn: Option<String>,
+            has_culvert: bool,
+            use_rc: bool,
+        }
+        let text = String::from_utf8_lossy(&bytes);
+        let mut conn: Option<TextConn> = None;
+        let flush = |c: Option<TextConn>, items: &mut Vec<Sa2dRefusalItem>| {
+            let Some(c) = c else {
+                return;
+            };
+            let both_2d = matches!((&c.up, &c.dn), (Some(u), Some(d)) if areas_2d.contains(u) && areas_2d.contains(d));
+            if both_2d {
+                return;
+            }
+            if c.has_culvert {
+                items.push(Sa2dRefusalItem {
+                    component: Component::StorageAreaConnections,
+                    reason: format!(
+                        "sa-connections: connection {:?} has culverts evaluated through a \
+                         rating family, which the engine does not compute",
+                        c.name
+                    ),
+                });
+            } else if c.use_rc {
+                items.push(Sa2dRefusalItem {
+                    component: Component::StorageAreaConnections,
+                    reason: format!(
+                        "sa-connections: connection {:?} is evaluated through a rating \
+                         family (Use RC Family), which the engine does not compute",
+                        c.name
+                    ),
+                });
+            }
+        };
+        for raw in text.lines() {
+            let line = raw.trim_end_matches(['\r', '\n']);
+            if let Some(v) = line.strip_prefix("Connection=") {
+                flush(conn.take(), &mut items);
+                let name = v.split(',').next().unwrap_or("").trim().to_string();
+                conn = Some(TextConn {
+                    name,
+                    up: None,
+                    dn: None,
+                    has_culvert: false,
+                    use_rc: false,
+                });
+            } else if let Some(c) = conn.as_mut() {
+                if let Some(v) = line.strip_prefix("Connection Up SA=") {
+                    c.up = Some(v.trim().to_string());
+                } else if let Some(v) = line.strip_prefix("Connection Dn SA=") {
+                    c.dn = Some(v.trim().to_string());
+                } else if line.starts_with("Culvert=") {
+                    c.has_culvert = true;
+                } else if let Some(v) = line.strip_prefix("Connection Use RC Family=")
+                    && v.trim() != "0"
+                {
+                    c.use_rc = true;
+                }
+            }
+        }
+        flush(conn, &mut items);
+    }
+
+    Ok(items)
 }
 
 /// Whether a component is qualified. The 1D river components are qualified only in a 1D-only
@@ -268,6 +521,13 @@ pub struct Scope {
     /// Why the 1D river components are not qualified in this geometry
     /// ([`Scope::one_d_qualified`]), when it has some.
     pub one_d_note: Option<String>,
+    /// Whether this geometry is in the qualified mixed Storage Area + 2D scope
+    /// (2D flow areas + storage areas / SA connections, no 1D river components, and no
+    /// refused storage-area or SA-connection forms).
+    pub sa_2d_qualified: bool,
+    /// Storage-area / SA-connection form refusals inside a mixed SA + 2D geometry that were
+    /// not overridden with `--allow-unqualified-component`.
+    pub sa_2d_refusals: Vec<Sa2dRefusalItem>,
 }
 
 impl Scope {
@@ -276,8 +536,17 @@ impl Scope {
         let features = features::scan(g)?;
         let file_version = g.root_attributes()?.file_version;
         let has_2d_areas = g.area_names().is_ok_and(|names| !names.is_empty());
-        // The 1D components are qualified only in a 1D-only 7.0.2 geometry.
+        let mixed_sa_2d = is_mixed_sa_2d(&features, has_2d_areas);
+        // The 1D river components are qualified only in a 1D-only 7.0.2 geometry; pure SA + 2D
+        // geometries (no 1D river components) are qualified in both 7.0.1 and 7.0.2 subject to
+        // `sa_2d_refusals`.
         let one_d_note = xs_scope_reason(&features, file_version.as_deref(), has_2d_areas);
+        let all_sa_2d_refusals = if mixed_sa_2d {
+            sa_2d_refusals(g, &features)?
+        } else {
+            Vec::new()
+        };
+        let sa_2d_qualified = mixed_sa_2d && all_sa_2d_refusals.is_empty();
         // Pump stations are qualified only in a 7.0.2 geometry with pipe conduits (P1).
         let pipe_pumps = features
             .features
@@ -290,41 +559,85 @@ impl Scope {
             && file_version.as_deref() == Some(PIPE_FILE_VERSION);
         let (mut refused, mut allowed) = (Vec::new(), Vec::new());
         for f in &features.features {
+            let sa_form_refused = all_sa_2d_refusals
+                .iter()
+                .any(|r| r.component == f.component);
             if is_qualified(f.component)
                 && !(one_d_note.is_some() && XS_COMPONENTS.contains(&f.component))
                 && (f.component != Component::PumpStations || pipe_pumps)
+                && !sa_form_refused
             {
                 continue;
             }
             if allow.contains(&f.component) {
                 allowed.push(f.clone());
-            } else {
+            } else if !sa_form_refused {
                 refused.push(f.clone());
             }
         }
+        let sa_2d_refusals = all_sa_2d_refusals
+            .into_iter()
+            .filter(|r| !allow.contains(&r.component))
+            .collect();
         Ok(Self {
             features,
             refused,
             allowed,
             one_d_note,
+            sa_2d_qualified,
+            sa_2d_refusals,
         })
     }
 
     /// The `refused` record, or `None` when the geometry is in scope.
     pub fn refusal(&self, g_hdf: &Path) -> Option<Value> {
-        (!self.refused.is_empty()).then(|| {
-            json!({
+        if !self.refused.is_empty() {
+            return Some(json!({
                 "reason": REASON,
                 "message": self.message(g_hdf),
                 "components": self.refused,
-            })
-        })
+            }));
+        }
+        if !self.sa_2d_refusals.is_empty() {
+            let reasons: Vec<&str> = self
+                .sa_2d_refusals
+                .iter()
+                .map(|r| r.reason.as_str())
+                .collect();
+            let comps: Vec<&FeatureCount> = self
+                .features
+                .features
+                .iter()
+                .filter(|f| {
+                    self.sa_2d_refusals
+                        .iter()
+                        .any(|r| r.component == f.component)
+                })
+                .collect();
+            let message = format!(
+                "refused: {}: {} (nothing was written)",
+                g_hdf.display(),
+                reasons.join("; "),
+            );
+            return Some(json!({
+                "reason": SA_2D_REASON,
+                "message": message,
+                "items": reasons,
+                "components": comps,
+            }));
+        }
+        None
     }
 
     /// Whether the 1D river components of this geometry are qualified (none, or a 1D-only
     /// HEC-RAS 7.0.2 geometry) rather than allowed or refused.
     pub fn one_d_qualified(&self) -> bool {
         self.one_d_note.is_none()
+    }
+
+    /// Whether the geometry is in the qualified mixed Storage Area + 2D scope.
+    pub fn sa_2d_qualified(&self) -> bool {
+        self.sa_2d_qualified
     }
 
     /// The refusal message, with the reason the 1D river components are refused, if they are.
@@ -411,10 +724,10 @@ fn describe(f: &FeatureCount) -> String {
 pub fn refusal_message(g_hdf: &Path, refused: &[FeatureCount]) -> String {
     format!(
         "refused: {}: the geometry has components this engine is not qualified to preprocess: {}. \
-         The engine computes 2D flow-area tables, the 1D tables (cross sections, storage areas, \
-         lateral structures, SA/SA connections) of 1D-only HEC-RAS 7.0.2 geometry and HEC-RAS \
-         7.0.2 pipe networks with their pump stations; preprocess this geometry with native \
-         HEC-RAS (nothing was written)",
+         The engine computes 2D flow-area tables (including mixed Storage Area + 2D geometries), \
+         the 1D tables (cross sections, storage areas, lateral structures, SA/SA connections) of \
+         1D-only HEC-RAS 7.0.2 geometry and HEC-RAS 7.0.2 pipe networks with their pump stations; \
+         preprocess this geometry with native HEC-RAS (nothing was written)",
         g_hdf.display(),
         refused.iter().map(describe).collect::<Vec<_>>().join("; "),
     )
@@ -597,6 +910,36 @@ mod tests {
             (Component::CrossSections, 0),
         ]);
         assert!(xs_scope_reason(&two_d, Some("HEC-RAS 7.0.1 June 2026"), true).is_none());
+    }
+
+    #[test]
+    fn mixed_sa_2d_is_qualified_in_701_and_702_without_1d_rivers() {
+        let sa_2d = features(&[
+            (Component::StorageAreas, 1),
+            (Component::StorageAreaConnections, 1),
+            (Component::TwoDConnections, 3),
+        ]);
+        assert!(is_mixed_sa_2d(&sa_2d, true));
+        for label in [
+            Some("HEC-RAS 7.0.1 June 2026"),
+            Some(XS_FILE_VERSION),
+            Some("HEC-RAS 6.2.0 March 2022"),
+        ] {
+            assert!(xs_scope_reason(&sa_2d, label, true).is_none(), "{label:?}");
+        }
+        // Without 2D flow areas (SA-only, no cross sections), still refused.
+        assert!(!is_mixed_sa_2d(&sa_2d, false));
+        assert!(xs_scope_reason(&sa_2d, Some(XS_FILE_VERSION), false).is_some());
+        // With 1D river components alongside 2D flow areas (mixed 1D/2D), still refused.
+        let mixed_1d_2d = features(&[
+            (Component::RiverReaches, 1),
+            (Component::CrossSections, 20),
+            (Component::StorageAreas, 1),
+            (Component::StorageAreaConnections, 1),
+        ]);
+        assert!(!is_mixed_sa_2d(&mixed_1d_2d, true));
+        let m = xs_scope_reason(&mixed_1d_2d, Some(XS_FILE_VERSION), true).expect("refused");
+        assert!(m.contains("mixed 1D/2D"), "{m}");
     }
 
     #[test]

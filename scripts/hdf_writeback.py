@@ -48,6 +48,11 @@ import h5py
 import numpy as np
 
 FILE_VERSION = "HEC-RAS 7.0.1 June 2026"
+SUPPORTED_FILE_VERSIONS = {
+    FILE_VERSION,
+    "HEC-RAS 7.0.2 October 2026",
+}
+STORAGE_POLYGON_AREA = "Geometry/Storage Areas/Polygon Area"
 CORRECTIONS_ATTRIBUTE = "ras-commander Corrections"
 
 
@@ -75,6 +80,18 @@ def load_bundle(bundle: Path) -> tuple[dict, dict[tuple[str, str], np.ndarray]]:
         a = np.fromfile(bundle / e["file"], dtype=np.dtype(e["dtype"]))
         arrays[(e["area"], e["dataset"])] = a.reshape(e["shape"])
     return m, arrays
+
+
+def load_geometry_datasets(bundle: Path, manifest: dict) -> dict[str, np.ndarray]:
+    """Load supported geometry-level datasets (e.g. Storage Areas/Polygon Area) from the bundle."""
+    out: dict[str, np.ndarray] = {}
+    for e in manifest.get("geometry_datasets") or []:
+        path = e.get("dataset")
+        if path != STORAGE_POLYGON_AREA:
+            continue
+        a = np.fromfile(bundle / e["file"], dtype=np.dtype(e["dtype"]))
+        out[path] = a.reshape(e["shape"])
+    return out
 
 
 class ValidationError(ValueError):
@@ -186,6 +203,7 @@ def _attr_equal(a, want) -> bool:
 
 def write_back(g_hdf: Path, bundle: Path, restore_mtime: bool = True) -> dict:
     manifest, arrays = load_bundle(bundle)
+    geom_arrays = load_geometry_datasets(bundle, manifest)
     st = g_hdf.stat()
     rec: dict = {"geometry_hdf": str(g_hdf), "bundle": str(bundle), "mode": manifest.get("mode"), "areas": {}}
     corrections = [c["id"] for c in manifest.get("corrections") or []]
@@ -196,8 +214,8 @@ def write_back(g_hdf: Path, bundle: Path, restore_mtime: bool = True) -> dict:
     with h5py.File(g_hdf, "r") as f:
         fv = f.attrs["File Version"]
         fv = fv.decode() if isinstance(fv, bytes) else str(fv)
-        if fv != FILE_VERSION:
-            raise ValueError(f"root File Version {fv!r} != {FILE_VERSION!r}")
+        if fv not in SUPPORTED_FILE_VERSIONS:
+            raise ValueError(f"root File Version {fv!r} not in {sorted(SUPPORTED_FILE_VERSIONS)!r}")
         cg = f["Geometry"].attrs.get("Complete Geometry", b"")
         if (cg.decode() if isinstance(cg, bytes) else str(cg)).lower() != "true":
             raise ValueError("Complete Geometry is not True")
@@ -224,6 +242,20 @@ def write_back(g_hdf: Path, bundle: Path, restore_mtime: bool = True) -> dict:
                                               for ds, a in t.items()},
                   "attributes_verified": sorted(am["attributes"])}
             rec["areas"][area] = ar
+        if geom_arrays:
+            geom_eq = {}
+            for path, a in geom_arrays.items():
+                if path not in f:
+                    raise ValueError(f"{path} does not exist; the writer never creates datasets")
+                d = f[path]
+                if d.dtype.newbyteorder("=") != a.dtype.newbyteorder("="):
+                    raise TypeError(f"{path}: dtype {a.dtype} != native {d.dtype}")
+                if d.shape != a.shape:
+                    raise ValueError(f"{path}: shape {a.shape} != native {d.shape}")
+                if path == STORAGE_POLYGON_AREA:
+                    _check(bool(np.all(np.isfinite(a) & (a >= 0))), f"{path}: values must be finite and non-negative")
+                geom_eq[path] = bool(d[()].tobytes() == a.astype(d.dtype).tobytes())
+            rec["geometry_datasets"] = {"written_equals_existing": geom_eq}
     rec["sha256_before"] = sha256(g_hdf)
     before = dataset_hashes(g_hdf)
     backup = g_hdf.with_name(g_hdf.name + ".pre-writeback.bak")
@@ -238,6 +270,9 @@ def write_back(g_hdf: Path, bundle: Path, restore_mtime: bool = True) -> dict:
                     if d.shape != a.shape:
                         d.resize(a.shape)
                     d[...] = a.astype(d.dtype)
+            for path, a in geom_arrays.items():
+                d = f[path]
+                d[...] = a.astype(d.dtype)
             if corrections:
                 f.attrs[CORRECTIONS_ATTRIBUTE] = np.bytes_(";".join(corrections))
         with h5py.File(g_hdf, "r") as f:
@@ -246,13 +281,17 @@ def write_back(g_hdf: Path, bundle: Path, restore_mtime: bool = True) -> dict:
                 for ds, a in t.items():
                     if g[ds][()].tobytes() != a.astype(g[ds].dtype).tobytes():
                         raise RuntimeError(f"{area}/{ds} failed exact readback")
+            for path, a in geom_arrays.items():
+                d = f[path]
+                if d[()].tobytes() != a.astype(d.dtype).tobytes():
+                    raise RuntimeError(f"{path} failed exact readback")
     except Exception:
         shutil.copy2(backup, g_hdf)
         raise
     if restore_mtime:
         os.utime(g_hdf, ns=(st.st_atime_ns, st.st_mtime_ns))
     after = dataset_hashes(g_hdf)
-    written = {f"Geometry/2D Flow Areas/{a}/{ds}" for a, t in by_area.items() for ds in t}
+    written = {f"Geometry/2D Flow Areas/{a}/{ds}" for a, t in by_area.items() for ds in t} | set(geom_arrays)
     rec["datasets_tracked"] = len(before)
     rec["datasets_written"] = len(written)
     rec["datasets_changed"] = sorted(k for k in before.keys() | after.keys() if before.get(k) != after.get(k))
