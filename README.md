@@ -46,13 +46,18 @@ the report and the output files ([docs/native-defects.md](docs/native-defects.md
 
 ## Install
 
-Install the published wheel from PyPI (bundles `ras-preprocess` for Windows `x86_64` and Linux `x86_64`):
+Install the published wheel from PyPI (bundles the `ras-preprocess` binary for Windows `x86_64` and Linux `x86_64`):
 
 ```text
 pip install ras-commander-fast-preprocess
 ```
 
-Or install from crates.io / build from source with Rust 1.90 or later:
+The PyPI wheel ships the `ras-preprocess` executable only (no Python dependencies or helper scripts).
+To drive write-back through Python, either use RAS Commander (`GeomPreprocessor.compute_rust_experimental` /
+`validate_rust_equivalence`), or clone this repository for `scripts/stage_local.py` and
+`scripts/hdf_writeback.py` and install `h5py` (`pip install h5py`).
+
+Or install the CLI from crates.io / build from source with Rust 1.90 or later:
 
 ```text
 cargo install ras-commander-fast-preprocess-cli
@@ -75,11 +80,13 @@ python scripts/hdf_writeback.py <staged copy>.g01.hdf <bundle_dir>
   also reports, per stage and dataset, whether its tables equal the native tables already
   stored in the input.
 - `--threads N`: on an 8+ core host, **`--threads 6`** is typically the best single-job balance
-  of speed and efficiency (`23.7×–30.6×` faster than native HEC-RAS 7.0.1 on standard 2D eBFE
-  models while retaining `61%–77%` parallel efficiency and capturing `82%–96%` of 8-thread speed).
-  Use **`--threads 4`** for concurrent multi-model batches, small (`< 50k`-cell) models, or
-  modification/region-heavy models (typical guidance, not universal; use fewer threads on smaller
-  hosts). See the [2026-12-04 thread-scaling & peak-memory benchmark](docs/benchmarks/2026-12-04-thread-scaling.md).
+  of speed and efficiency across the six standard 2D eBFE models (`11.9×–30.6×` faster than
+  native HEC-RAS 7.0.1 at `6T`, or `24.1×–30.6×` excluding Stage 2–heavy `dmf3_g01`, while
+  retaining `61%–77%` parallel efficiency and capturing `82%–93%` of 8-thread speed; separately,
+  modification-heavy `upgu3` captures `96%`). Use **`--threads 4`** for concurrent multi-model
+  batches, small (`< 50k`-cell) models, or modification/region-heavy models (typical guidance,
+  not universal; use fewer threads on smaller hosts). See the
+  [2026-12-04 EST / 2026-12-05 UTC thread-scaling & peak-memory benchmark](docs/benchmarks/2026-12-04-thread-scaling.md).
 - `pipes`, `structures` and `xs-htab` compute and compare the pipe-network, 2D-structure and
   1D tables on their own.
 - Stage the model on a local disk first; `scripts/stage_local.py` copies a geometry and every
@@ -115,7 +122,7 @@ geometry, for example with RAS Commander's side-by-side harness
 ## Documentation
 
 - [Usage](docs/usage.md): subcommands, scope rules, version handling, reports and data locations.
-- [Thread-scaling & peak-memory benchmark (2026-12-04)](docs/benchmarks/2026-12-04-thread-scaling.md): 1–8 thread scaling, per-stage breakdown, peak RAM, and model-set notes across 10 public models.
+- [Thread-scaling & peak-memory benchmark (2026-12-04 EST / 2026-12-05 UTC)](docs/benchmarks/2026-12-04-thread-scaling.md): 1–8 thread scaling, per-stage breakdown, peak RAM, and model-set notes across 10 public models.
 - [Known gaps](docs/known-gaps.md): refused classes and why.
 - [Validation record](docs/validation.md) and [native defects](docs/native-defects.md).
 - [Specification](docs/specification.md).
