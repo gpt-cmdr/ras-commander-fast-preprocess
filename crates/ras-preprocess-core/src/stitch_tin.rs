@@ -1306,15 +1306,21 @@ mod tests {
         );
     }
 
-    /// Stepped regular-grid mosaic seam: two overlapping sources facing each other across
-    /// co-circular 10x10 ft gap squares (issue #1 / native defect N-3). Different CLR type-id
-    /// hash mixes (`K(9)` vs `K(175)`) produce deterministic, valid triangulations whose
-    /// diagonal choices across co-circular squares depend on the edge order.
+    /// Stepped/horizontal regular-grid mosaic seam with masked-nodata gap pixels: two overlapping
+    /// sources facing each other across co-circular 10x10 ft gap squares (issue #1 / native defect
+    /// N-3). Exercises the masked-nodata fill path and Stage 4 cell-volume curve computation:
+    /// different CLR type-id hash mixes (`K(9)` vs `K(175)`) fill every masked-nodata gap pixel
+    /// deterministically, while yielding distinct triangulations and volume-elevation curves
+    /// across the co-circular squares.
     #[test]
     fn co_circular_mosaic_seam_depends_on_type_mix_and_is_deterministic() {
+        use crate::cell_volume::{
+            CellScratch, CellTable, CellTableParams, NODATA, compute_cell_curve,
+        };
+
         let k9 = 9u32.wrapping_mul(711_650_207).wrapping_add(2_506_965_631) as i32;
         let k175 = 175u32.wrapping_mul(711_650_207).wrapping_add(2_506_965_631) as i32;
-        // Realistic state-plane base coordinates with a stepped 10-ft gap between two sources.
+        // Realistic state-plane base coordinates with a 10-ft gap between two sources.
         let x0 = 3_150_356.708_663_496f64;
         let y0 = 10_244_506.250_756_39f64;
         let z = |ix: i32, iy: i32| -> f64 {
@@ -1344,8 +1350,33 @@ mod tests {
             src_b.push(seg(sx, y0, z(c, 0), sx + 10.0, y0, z(c + 1, 0), 10.0));
         }
 
-        let grid = RasterGrid::new(10, 60, x0 + 60.0, x0, y0 + 10.0, y0);
-        let run = |mix: i32| -> Vec<f32> {
+        // Cell sub-grid spanning the north source [y0+10..y0+20], the 10-ft NoData mosaic gap
+        // [y0..y0+10], and the south source [y0-10..y0] (30x60 ft, 1 ft pixels).
+        let grid = RasterGrid::new(30, 60, x0 + 60.0, x0, y0 + 20.0, y0 - 10.0);
+        let mask = vec![true; grid.cell_count()];
+        let mut base_vals = vec![NODATA; grid.cell_count()];
+        for r in 0..grid.rows {
+            let cy = grid.cell_center_y(r);
+            if cy > y0 + 10.0 || cy < y0 {
+                for c in 0..grid.cols {
+                    base_vals[(r * grid.cols + c) as usize] = 886.0;
+                }
+            }
+        }
+        // Pre-TIN resample has masked NoData pixels strictly inside the 10-ft mosaic seam gap.
+        let pre_masked_nodata = base_vals
+            .iter()
+            .zip(&mask)
+            .filter(|&(&v, &m)| m && v == NODATA)
+            .count();
+        assert_eq!(pre_masked_nodata, 10 * 60);
+
+        let table_params = CellTableParams {
+            volume_tolerance: 0.01,
+            min_area_fraction: 0.01,
+        };
+        let cell_area = 30.0 * 60.0;
+        let run = |mix: i32| -> (Vec<f32>, Vec<(u32, u32)>) {
             let mut a = src_a.clone();
             let mut b = src_b.clone();
             sort_source_segments(&mut a, mix);
@@ -1355,23 +1386,48 @@ mod tests {
                 .expect("valid stitch TIN")
                 .expect("non-empty stitch TIN");
             assert!(tin.triangle_count() > 0, "expected surviving gap triangles");
-            let mut vals = vec![-9999.0f32; grid.cell_count()];
+            let mut vals = base_vals.clone();
             assert!(tin.rasterize(&grid, &mut vals));
-            vals
+            // Every masked-nodata pixel in the mosaic gap is filled by the stitch TIN.
+            let post_masked_nodata = vals
+                .iter()
+                .zip(&mask)
+                .filter(|&(&v, &m)| m && v == NODATA)
+                .count();
+            assert_eq!(post_masked_nodata, 0);
+
+            let mut ws = CellScratch::default();
+            let mut curve = CellTable::default();
+            compute_cell_curve(
+                &grid,
+                &vals,
+                &mask,
+                cell_area,
+                table_params,
+                &mut ws,
+                &mut curve,
+            );
+            let curve_bits = curve
+                .points
+                .iter()
+                .map(|p| (p.y.to_bits(), p.x.to_bits()))
+                .collect();
+            (vals, curve_bits)
         };
 
-        let v9_a = run(k9);
-        let v9_b = run(k9);
-        let v175_a = run(k175);
-        let v175_b = run(k175);
-        // Same mix is 100% deterministic.
+        let (v9_a, c9_a) = run(k9);
+        let (v9_b, c9_b) = run(k9);
+        let (v175_a, c175_a) = run(k175);
+        let (v175_b, c175_b) = run(k175);
+        // Same mix is 100% deterministic for both rasterized pixels and Stage 4 cell curves.
         assert_eq!(v9_a, v9_b);
+        assert_eq!(c9_a, c9_b);
         assert_eq!(v175_a, v175_b);
-        // Both fill the stepped gap with valid elevations.
-        let filled9 = v9_a.iter().filter(|&&v| v != -9999.0).count();
-        let filled175 = v175_a.iter().filter(|&&v| v != -9999.0).count();
-        assert!(filled9 > 0 && filled9 == filled175);
-        // K(9) and K(175) reorder the distinct a.x hashes across the co-circular squares.
+        assert_eq!(c175_a, c175_b);
+        assert!(!c9_a.is_empty() && !c175_a.is_empty());
+        // K(9) and K(175) reorder the distinct a.x hashes across the co-circular seam squares,
+        // changing both the gap pixels and the resulting Stage 4 volume-elevation curve.
         assert_ne!(v9_a, v175_a);
+        assert_ne!(c9_a, c175_a);
     }
 }
