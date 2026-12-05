@@ -1097,17 +1097,53 @@ fn mixed_sa_2d_refuses_associations_rating_families_and_1d_rivers() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 
-    // 2. SA/2D connection with culverts or `Use RC Family` in plain-text geometry.
-    for (tag, extra_line, needle) in [
-        ("sa2d-culvert", "Culvert=C1,1,2\n", "culverts"),
-        ("sa2d-rc", "Connection Use RC Family=-1\n", "Use RC Family"),
+    // 2. SA/2D connection and storage-area refusals in plain-text geometry.
+    for (tag, sa_extra, conn_extra, needle) in [
+        ("sa2d-culvert", "", "Culvert=C1,1,2\n", "culverts"),
+        ("sa2d-conn-culv", "", "Conn Culv=C1\n", "culverts"),
+        (
+            "sa2d-rc",
+            "",
+            "Connection Use RC Family=-1\n",
+            "Use RC Family",
+        ),
+        (
+            "sa2d-conn-rc",
+            "",
+            "Conn Use RC Family=True\n",
+            "Use RC Family",
+        ),
+        (
+            "sa2d-bridge-rt",
+            "",
+            "Conn Routing Type= 32 \n",
+            "Conn Routing Type",
+        ),
+        (
+            "sa2d-conn-mode",
+            "",
+            "Connection Mode=Bridge Opening\n",
+            "unsupported mode",
+        ),
+        (
+            "sa2d-sa-type",
+            "Storage Area Type= 2 \n",
+            "",
+            "Storage Area Type",
+        ),
+        (
+            "sa2d-sa-mode",
+            "Storage Area Mode=Terrain\n",
+            "",
+            "unsupported mode",
+        ),
     ] {
         let dir = temp_dir(tag);
         let path = synthetic_with_2d_area(&dir, &[], &[], "HEC-RAS 7.0.2 October 2026");
         let text = format!(
             "Storage Area=MeshA,1,2\nStorage Area Is2D=-1\n\
-             Storage Area=Pond,1,2\nStorage Area Is2D=0\n\
-             Connection=Dam,1,2\nConnection Up SA=Pond\nConnection Dn SA=MeshA\n{extra_line}"
+             Storage Area=Pond,1,2\nStorage Area Is2D=0\n{sa_extra}\
+             Connection=Dam,1,2\nConnection Up SA=Pond\nConnection Dn SA=MeshA\n{conn_extra}"
         );
         std::fs::write(dir.join("Synthetic.g01"), text).unwrap();
         let out_path = dir.join("bundle");
@@ -1128,6 +1164,86 @@ fn mixed_sa_2d_refuses_associations_rating_families_and_1d_rivers() {
         );
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    // 2b. Undecodable (non-compound) Storage Areas/Attributes table fails closed.
+    let dir = temp_dir("sa2d-bad-attrs");
+    let path = synthetic_with_2d_area(
+        &dir,
+        &[("Geometry/Storage Areas/Attributes", 1)],
+        &[],
+        "HEC-RAS 7.0.2 October 2026",
+    );
+    let out_path = dir.join("bundle");
+    let out = bin()
+        .arg("all")
+        .arg(&path)
+        .arg("--out")
+        .arg(&out_path)
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(EXIT_REFUSED));
+    assert!(!out_path.exists());
+    let v = json(&out);
+    assert_eq!(v["refused"]["reason"], "sa-2d-refused", "{v}");
+    assert!(
+        v["refused"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("could not be decoded as a compound table"),
+        "{v}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+
+    // 2c. Subgroup names with terminal control characters are escaped in refusal output.
+    let dir = temp_dir("sa2d-esc");
+    let path = synthetic_with_2d_area(
+        &dir,
+        &[("Geometry/Storage Areas/Attributes", 1)],
+        &["Geometry/Storage Areas/\x1b[31mEvil"],
+        "HEC-RAS 7.0.2 October 2026",
+    );
+    let out_path = dir.join("bundle");
+    let out = bin()
+        .arg("all")
+        .arg(&path)
+        .arg("--out")
+        .arg(&out_path)
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(EXIT_REFUSED));
+    assert!(!out_path.exists());
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        !stderr.contains('\x1b'),
+        "raw ESC leaked to stderr: {stderr:?}"
+    );
+    assert!(stderr.contains("\\u{1b}[31mEvil"), "{stderr}");
+    let _ = std::fs::remove_dir_all(&dir);
+
+    // 2d. Qualified text-only mixed SA+2D (no HDF Storage Areas/Attributes) fails closed in `all`
+    // rather than silently omitting `Geometry/Storage Areas/Polygon Area`.
+    let dir = temp_dir("sa2d-text-only-all");
+    let path = synthetic_with_2d_area(&dir, &[], &[], "HEC-RAS 7.0.2 October 2026");
+    std::fs::write(dir.join("Synthetic.g01"), TEXT_SA_2D).unwrap();
+    let out_path = dir.join("bundle");
+    let out = bin()
+        .arg("all")
+        .arg(&path)
+        .arg("--out")
+        .arg(&out_path)
+        .output()
+        .unwrap();
+    assert!(
+        !out.status.success(),
+        "expected failure when HDF SA table is absent"
+    );
+    assert!(!out_path.exists());
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("Geometry/Storage Areas/Attributes is absent or empty"),
+        "{stderr}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
 
     // 3. Mixed 1D river + SA + 2D stays refused as unqualified-geometry-components.
     let dir = temp_dir("sa2d-1d");

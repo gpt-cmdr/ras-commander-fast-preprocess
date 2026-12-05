@@ -83,14 +83,17 @@ pub const SA_2D_REASON: &str = "sa-2d-refused";
 ///   structures, bridges and culverts stay unqualified.
 ///
 /// - `storage-areas` and `sa-connections` in a **mixed Storage Area + 2D** geometry (2D flow
-///   areas without 1D river reaches, cross sections, junctions, or lateral structures; HEC-RAS
-///   7.0.1 and 7.0.2, issue #2, [`Scope::sa_2d_qualified`]): `all` computes the 2D tables and
+///   areas without 1D river reaches, cross sections, junctions, or lateral structures;
+///   [`Scope::sa_2d_qualified`], issue #2): `all` computes the 2D tables and
 ///   `Geometry/Storage Areas/Polygon Area`, keeping authored `Volume Elevation` curves,
-///   `Default Weir Connectivity`, and `GeomPreprocess` as stored. Bitwise on Bald Eagle g01,
-///   g12, and g13 in both 7.0.1 and 7.0.2 (and LWI ELC 2D tables). Storage-area association
-///   tables, unsupported storage-area modes, and SA connections with culverts, rating families
-///   (`Use RC Family`), or bridge modes are refused before anything is written
-///   ([`SA_2D_REASON`]).
+///   `Default Weir Connectivity`, and `GeomPreprocess` as stored. Validated bitwise on Bald Eagle
+///   g01, g12, and g13 in both HEC-RAS 7.0.1 and 7.0.2 (and LWI ELC 2D tables). Like pure 2D and
+///   `2d-connections`, root `File Version` warnings and strict `--require-supported-version`
+///   enforcement are handled by [`crate::version`] (RAS Mapper recomputes preserve 6.x `File
+///   Version` labels; `scripts/hdf_writeback.py` strictly enforces `7.0.1` / `7.0.2`).
+///   Storage-area association tables, unsupported storage-area modes, undecodable attribute
+///   tables, and SA connections with culverts, rating families (`Use RC Family`), or bridge modes
+///   are refused before anything is written ([`SA_2D_REASON`]).
 ///
 /// - `pipe-networks`, `pipe-conduits`, `pipe-nodes`: HEC-RAS 7.0.2 pipe networks, in a geometry
 ///   labelled `HEC-RAS 7.0.2 October 2026` only ([`pipe_version_refusal`]). On every 7.0.2
@@ -214,53 +217,260 @@ pub struct Sa2dRefusalItem {
     pub reason: String,
 }
 
+/// Escape terminal control characters from untrusted HDF group/object names while leaving
+/// ordinary printable labels intact.
+fn sanitize_label(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        if c.is_control() {
+            out.extend(c.escape_debug());
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// Plain-text boolean flag (`False` / `0` / blank => false; `True` / `-1` / `1` / unknown => true
+/// so unrecognized values fail closed).
+fn parse_text_bool_flag(v: &str) -> bool {
+    !matches!(v.trim().to_ascii_lowercase().as_str(), "" | "0" | "false")
+}
+
+struct TextSa {
+    name: String,
+    is_2d: bool,
+    sa_type: Option<String>,
+    mode: Option<String>,
+}
+
+struct TextConn {
+    name: String,
+    up: Option<String>,
+    dn: Option<String>,
+    has_culvert: bool,
+    use_rc: bool,
+    routing_type: Option<String>,
+    mode: Option<String>,
+}
+
+struct ParsedTextSa2d {
+    storage_areas: Vec<TextSa>,
+    connections: Vec<TextConn>,
+}
+
+fn parse_text_sa_2d(text: &str) -> ParsedTextSa2d {
+    enum Section {
+        None,
+        Storage(TextSa),
+        Connection(TextConn),
+    }
+    let mut storage_areas = Vec::new();
+    let mut connections = Vec::new();
+    let mut cur = Section::None;
+    let flush = |sec: Section, sas: &mut Vec<TextSa>, conns: &mut Vec<TextConn>| match sec {
+        Section::None => {}
+        Section::Storage(s) => sas.push(s),
+        Section::Connection(c) => conns.push(c),
+    };
+    for raw in text.lines() {
+        let line = raw.trim_end_matches(['\r', '\n']);
+        if let Some(v) = line.strip_prefix("Storage Area=") {
+            flush(
+                std::mem::replace(&mut cur, Section::None),
+                &mut storage_areas,
+                &mut connections,
+            );
+            let name = v.split(',').next().unwrap_or("").trim().to_string();
+            cur = Section::Storage(TextSa {
+                name,
+                is_2d: false,
+                sa_type: None,
+                mode: None,
+            });
+        } else if let Some(v) = line.strip_prefix("Connection=") {
+            flush(
+                std::mem::replace(&mut cur, Section::None),
+                &mut storage_areas,
+                &mut connections,
+            );
+            let name = v.split(',').next().unwrap_or("").trim().to_string();
+            cur = Section::Connection(TextConn {
+                name,
+                up: None,
+                dn: None,
+                has_culvert: false,
+                use_rc: false,
+                routing_type: None,
+                mode: None,
+            });
+        } else if line.starts_with("River Reach=")
+            || line.starts_with("Junct Name=")
+            || line.starts_with("Pump Station=")
+            || line.starts_with("BC Line Name=")
+        {
+            flush(
+                std::mem::replace(&mut cur, Section::None),
+                &mut storage_areas,
+                &mut connections,
+            );
+        } else {
+            match &mut cur {
+                Section::Storage(sa) => {
+                    if let Some(v) = line.strip_prefix("Storage Area Is2D=") {
+                        sa.is_2d = v.trim() == "-1";
+                    } else if let Some(v) = line.strip_prefix("Storage Area Type=") {
+                        sa.sa_type = Some(v.trim().to_string());
+                    } else if let Some(v) = line.strip_prefix("Storage Area Mode=") {
+                        sa.mode = Some(v.trim().to_string());
+                    }
+                }
+                Section::Connection(c) => {
+                    if let Some(v) = line
+                        .strip_prefix("Connection Up SA=")
+                        .or_else(|| line.strip_prefix("From Storage Area="))
+                        .or_else(|| line.strip_prefix("From 2D Area="))
+                    {
+                        c.up = Some(v.trim().to_string());
+                    } else if let Some(v) = line
+                        .strip_prefix("Connection Dn SA=")
+                        .or_else(|| line.strip_prefix("To Storage Area="))
+                        .or_else(|| line.strip_prefix("To 2D Area="))
+                    {
+                        c.dn = Some(v.trim().to_string());
+                    } else if line.starts_with("Culvert=")
+                        || line.starts_with("Connection Culv=")
+                        || line.starts_with("Conn Culv")
+                    {
+                        c.has_culvert = true;
+                    } else if let Some(v) = line
+                        .strip_prefix("Conn Use RC Family=")
+                        .or_else(|| line.strip_prefix("Connection Use RC Family="))
+                    {
+                        c.use_rc = parse_text_bool_flag(v);
+                    } else if let Some(v) = line.strip_prefix("Conn Routing Type=") {
+                        c.routing_type = Some(v.trim().to_string());
+                    } else if let Some(v) = line.strip_prefix("Connection Mode=") {
+                        c.mode = Some(v.trim().to_string());
+                    }
+                }
+                Section::None => {}
+            }
+        }
+    }
+    flush(cur, &mut storage_areas, &mut connections);
+    ParsedTextSa2d {
+        storage_areas,
+        connections,
+    }
+}
+
 fn sa_2d_refusals(
     g: &GeometryHdf,
     features: &GeometryFeatures,
+    file_version: Option<&str>,
 ) -> anyhow::Result<Vec<Sa2dRefusalItem>> {
+    use anyhow::Context;
     use ras_commander_fast_preprocess_hdf::attrs::{AttrValue, decode_compound_records};
-    use std::collections::BTreeSet;
+    use std::collections::{BTreeMap, BTreeSet};
 
     let mut items = Vec::new();
     let file = g.file();
+
+    let text_parsed = match &features.text_file {
+        Some(path) => {
+            let bytes = std::fs::read(path)
+                .with_context(|| format!("reading plain-text geometry {}", path.display()))?;
+            let text = String::from_utf8_lossy(&bytes);
+            Some(parse_text_sa_2d(&text))
+        }
+        None => None,
+    };
 
     // 1. Storage-area association subgroups (infiltration, land cover, etc.) are not computed.
     if let Ok(group) = file.group(ras_commander_fast_preprocess_xs::STORAGE_AREAS) {
         let (mut groups, _) = group.member_names()?;
         groups.sort();
         if !groups.is_empty() {
+            let safe: Vec<String> = groups.iter().map(|s| sanitize_label(s)).collect();
             items.push(Sa2dRefusalItem {
                 component: Component::StorageAreas,
                 reason: format!(
                     "storage-areas: association tables ({}) are not computed",
-                    groups.join(", ")
+                    safe.join(", ")
                 ),
             });
         }
     }
 
     // 2. Storage-area Mode must be authored (`Elev Vol RC`, `Area x Depth`, or blank).
-    if let Ok(ds) = file.dataset("Geometry/Storage Areas/Attributes")
-        && let Some(rows) = decode_compound_records(&ds.read_raw_bytes()?, ds.dtype())
-    {
-        for row in rows {
-            let name = row
-                .get("Name")
-                .and_then(AttrValue::as_str)
-                .unwrap_or_default()
-                .trim()
-                .to_owned();
-            let mode = row
-                .get("Mode")
-                .and_then(AttrValue::as_str)
-                .unwrap_or_default()
-                .trim()
-                .to_owned();
-            if !matches!(mode.as_str(), "" | "Elev Vol RC" | "Area x Depth") {
+    if let Ok(ds) = file.dataset("Geometry/Storage Areas/Attributes") {
+        let row_count = ds.shape().first().copied().unwrap_or(0);
+        if row_count > 0 {
+            match decode_compound_records(&ds.read_raw_bytes()?, ds.dtype()) {
+                Some(rows) => {
+                    for (idx, row) in rows.iter().enumerate() {
+                        let name = row
+                            .get("Name")
+                            .and_then(AttrValue::as_str)
+                            .unwrap_or_default()
+                            .trim();
+                        let Some(mode) = row.get("Mode").and_then(AttrValue::as_str).map(str::trim)
+                        else {
+                            items.push(Sa2dRefusalItem {
+                                component: Component::StorageAreas,
+                                reason: format!(
+                                    "storage-areas: storage area {name:?} (row {idx}) is missing a \
+                                     string Mode attribute"
+                                ),
+                            });
+                            continue;
+                        };
+                        if !matches!(mode, "" | "Elev Vol RC" | "Area x Depth") {
+                            items.push(Sa2dRefusalItem {
+                                component: Component::StorageAreas,
+                                reason: format!(
+                                    "storage-areas: storage area {name:?} uses unsupported mode \
+                                     {mode:?}"
+                                ),
+                            });
+                        }
+                    }
+                }
+                None => {
+                    items.push(Sa2dRefusalItem {
+                        component: Component::StorageAreas,
+                        reason: "storage-areas: Geometry/Storage Areas/Attributes could not be \
+                                 decoded as a compound table"
+                            .to_string(),
+                    });
+                }
+            }
+        }
+    } else if let Some(parsed) = &text_parsed {
+        for sa in &parsed.storage_areas {
+            if sa.is_2d {
+                continue;
+            }
+            if let Some(sa_type) = &sa.sa_type
+                && !matches!(sa_type.as_str(), "" | "0" | "1")
+            {
                 items.push(Sa2dRefusalItem {
                     component: Component::StorageAreas,
                     reason: format!(
-                        "storage-areas: storage area {name:?} uses unsupported mode {mode:?}"
+                        "storage-areas: storage area {:?} uses unsupported Storage Area Type {:?}",
+                        sa.name, sa_type
+                    ),
+                });
+            }
+            if let Some(mode) = &sa.mode
+                && !matches!(mode.as_str(), "" | "Elev Vol RC" | "Area x Depth")
+            {
+                items.push(Sa2dRefusalItem {
+                    component: Component::StorageAreas,
+                    reason: format!(
+                        "storage-areas: storage area {:?} uses unsupported mode {:?}",
+                        sa.name, mode
                     ),
                 });
             }
@@ -283,76 +493,164 @@ fn sa_2d_refusals(
                 .filter(|n| !n.is_empty()),
         );
     }
+    if let Some(parsed) = &text_parsed {
+        areas_2d.extend(
+            parsed
+                .storage_areas
+                .iter()
+                .filter(|s| s.is_2d)
+                .map(|s| s.name.clone()),
+        );
+    }
 
     if let Ok(ds) = file.dataset(features::STRUCTURES_TABLE) {
-        if let Some(rows) = decode_compound_records(&ds.read_raw_bytes()?, ds.dtype()) {
-            for row in rows {
-                let text = |k: &str| {
-                    row.get(k)
-                        .and_then(AttrValue::as_str)
-                        .unwrap_or_default()
-                        .trim()
-                        .to_owned()
-                };
-                let integer = |k: &str| row.get(k).and_then(AttrValue::as_i64).unwrap_or(0);
-                if text("Type") != "Connection" {
-                    continue;
+        let row_count = ds.shape().first().copied().unwrap_or(0);
+        if row_count > 0 {
+            let text_use_rc: BTreeMap<&str, bool> = text_parsed
+                .as_ref()
+                .map(|p| {
+                    p.connections
+                        .iter()
+                        .map(|c| (c.name.as_str(), c.use_rc))
+                        .collect()
+                })
+                .unwrap_or_default();
+            let strict_rc_col =
+                file_version.is_some_and(|v| crate::version::SUPPORTED_FILE_VERSIONS.contains(&v));
+            match decode_compound_records(&ds.read_raw_bytes()?, ds.dtype()) {
+                Some(rows) => {
+                    for (idx, row) in rows.iter().enumerate() {
+                        let Some(kind) = row.get("Type").and_then(AttrValue::as_str).map(str::trim)
+                        else {
+                            items.push(Sa2dRefusalItem {
+                                component: Component::StorageAreaConnections,
+                                reason: format!(
+                                    "sa-connections: Geometry/Structures/Attributes row {idx} is \
+                                     missing a string Type attribute"
+                                ),
+                            });
+                            continue;
+                        };
+                        if kind != "Connection" {
+                            continue;
+                        }
+                        let conn = row
+                            .get("Connection")
+                            .and_then(AttrValue::as_str)
+                            .unwrap_or_default()
+                            .trim();
+                        let (Some(us), Some(ds_side)) = (
+                            row.get("US SA/2D")
+                                .and_then(AttrValue::as_str)
+                                .map(str::trim),
+                            row.get("DS SA/2D")
+                                .and_then(AttrValue::as_str)
+                                .map(str::trim),
+                        ) else {
+                            items.push(Sa2dRefusalItem {
+                                component: Component::StorageAreaConnections,
+                                reason: format!(
+                                    "sa-connections: connection {conn:?} (row {idx}) is missing \
+                                     US SA/2D or DS SA/2D attributes"
+                                ),
+                            });
+                            continue;
+                        };
+                        if areas_2d.contains(us) && areas_2d.contains(ds_side) {
+                            continue;
+                        }
+                        let Some(mode) = row.get("Mode").and_then(AttrValue::as_str).map(str::trim)
+                        else {
+                            items.push(Sa2dRefusalItem {
+                                component: Component::StorageAreaConnections,
+                                reason: format!(
+                                    "sa-connections: connection {conn:?} is missing a string Mode \
+                                     attribute"
+                                ),
+                            });
+                            continue;
+                        };
+                        let Some(culverts) = row.get("Culvert Groups").and_then(AttrValue::as_i64)
+                        else {
+                            items.push(Sa2dRefusalItem {
+                                component: Component::StorageAreaConnections,
+                                reason: format!(
+                                    "sa-connections: connection {conn:?} is missing an integer \
+                                     Culvert Groups attribute"
+                                ),
+                            });
+                            continue;
+                        };
+                        let use_rc = match row.get("Use RC Family") {
+                            Some(v) => match v.as_i64() {
+                                Some(n) => n != 0,
+                                None => {
+                                    items.push(Sa2dRefusalItem {
+                                        component: Component::StorageAreaConnections,
+                                        reason: format!(
+                                            "sa-connections: connection {conn:?} has a non-integer \
+                                             Use RC Family attribute"
+                                        ),
+                                    });
+                                    continue;
+                                }
+                            },
+                            None if strict_rc_col => {
+                                items.push(Sa2dRefusalItem {
+                                    component: Component::StorageAreaConnections,
+                                    reason: format!(
+                                        "sa-connections: connection {conn:?} is missing an integer \
+                                         Use RC Family attribute"
+                                    ),
+                                });
+                                continue;
+                            }
+                            None => text_use_rc.get(conn).copied().unwrap_or(false),
+                        };
+                        if culverts > 0 {
+                            items.push(Sa2dRefusalItem {
+                                component: Component::StorageAreaConnections,
+                                reason: format!(
+                                    "sa-connections: connection {conn:?} has {culverts} culvert \
+                                     group(s) evaluated through a rating family, which the engine \
+                                     does not compute"
+                                ),
+                            });
+                        } else if mode == "Weir/Gate/Culverts" && use_rc {
+                            items.push(Sa2dRefusalItem {
+                                component: Component::StorageAreaConnections,
+                                reason: format!(
+                                    "sa-connections: connection {conn:?} is evaluated through a \
+                                     rating family (Use RC Family), which the engine does not \
+                                     compute"
+                                ),
+                            });
+                        } else if !matches!(mode, "" | "Weir/Gate/Culverts" | "Linear Routing") {
+                            items.push(Sa2dRefusalItem {
+                                component: Component::StorageAreaConnections,
+                                reason: format!(
+                                    "sa-connections: connection {conn:?} uses unsupported mode \
+                                     {mode:?}"
+                                ),
+                            });
+                        }
+                    }
                 }
-                let us = text("US SA/2D");
-                let ds_side = text("DS SA/2D");
-                if areas_2d.contains(&us) && areas_2d.contains(&ds_side) {
-                    continue;
-                }
-                let conn = text("Connection");
-                let mode = text("Mode");
-                let culverts = integer("Culvert Groups");
-                let use_rc = integer("Use RC Family") != 0;
-                if culverts > 0 {
+                None => {
                     items.push(Sa2dRefusalItem {
                         component: Component::StorageAreaConnections,
-                        reason: format!(
-                            "sa-connections: connection {conn:?} has {culverts} culvert group(s) \
-                             evaluated through a rating family, which the engine does not compute"
-                        ),
-                    });
-                } else if mode == "Weir/Gate/Culverts" && use_rc {
-                    items.push(Sa2dRefusalItem {
-                        component: Component::StorageAreaConnections,
-                        reason: format!(
-                            "sa-connections: connection {conn:?} is evaluated through a rating \
-                             family (Use RC Family), which the engine does not compute"
-                        ),
-                    });
-                } else if !matches!(mode.as_str(), "" | "Weir/Gate/Culverts" | "Linear Routing") {
-                    items.push(Sa2dRefusalItem {
-                        component: Component::StorageAreaConnections,
-                        reason: format!(
-                            "sa-connections: connection {conn:?} uses unsupported mode {mode:?}"
-                        ),
+                        reason: "sa-connections: Geometry/Structures/Attributes could not be \
+                                 decoded as a compound table"
+                            .to_string(),
                     });
                 }
             }
         }
-    } else if let Some(text_path) = &features.text_file
-        && let Ok(bytes) = std::fs::read(text_path)
-    {
-        // Plain-text fallback when the HDF lacks `Geometry/Structures/Attributes`.
-        struct TextConn {
-            name: String,
-            up: Option<String>,
-            dn: Option<String>,
-            has_culvert: bool,
-            use_rc: bool,
-        }
-        let text = String::from_utf8_lossy(&bytes);
-        let mut conn: Option<TextConn> = None;
-        let flush = |c: Option<TextConn>, items: &mut Vec<Sa2dRefusalItem>| {
-            let Some(c) = c else {
-                return;
-            };
+    } else if let Some(parsed) = &text_parsed {
+        for c in &parsed.connections {
             let both_2d = matches!((&c.up, &c.dn), (Some(u), Some(d)) if areas_2d.contains(u) && areas_2d.contains(d));
             if both_2d {
-                return;
+                continue;
             }
             if c.has_culvert {
                 items.push(Sa2dRefusalItem {
@@ -372,35 +670,28 @@ fn sa_2d_refusals(
                         c.name
                     ),
                 });
-            }
-        };
-        for raw in text.lines() {
-            let line = raw.trim_end_matches(['\r', '\n']);
-            if let Some(v) = line.strip_prefix("Connection=") {
-                flush(conn.take(), &mut items);
-                let name = v.split(',').next().unwrap_or("").trim().to_string();
-                conn = Some(TextConn {
-                    name,
-                    up: None,
-                    dn: None,
-                    has_culvert: false,
-                    use_rc: false,
+            } else if let Some(rt) = &c.routing_type
+                && !matches!(rt.as_str(), "" | "1" | "2")
+            {
+                items.push(Sa2dRefusalItem {
+                    component: Component::StorageAreaConnections,
+                    reason: format!(
+                        "sa-connections: connection {:?} uses unsupported Conn Routing Type {:?}",
+                        c.name, rt
+                    ),
                 });
-            } else if let Some(c) = conn.as_mut() {
-                if let Some(v) = line.strip_prefix("Connection Up SA=") {
-                    c.up = Some(v.trim().to_string());
-                } else if let Some(v) = line.strip_prefix("Connection Dn SA=") {
-                    c.dn = Some(v.trim().to_string());
-                } else if line.starts_with("Culvert=") {
-                    c.has_culvert = true;
-                } else if let Some(v) = line.strip_prefix("Connection Use RC Family=")
-                    && v.trim() != "0"
-                {
-                    c.use_rc = true;
-                }
+            } else if let Some(mode) = &c.mode
+                && !matches!(mode.as_str(), "" | "Weir/Gate/Culverts" | "Linear Routing")
+            {
+                items.push(Sa2dRefusalItem {
+                    component: Component::StorageAreaConnections,
+                    reason: format!(
+                        "sa-connections: connection {:?} uses unsupported mode {:?}",
+                        c.name, mode
+                    ),
+                });
             }
         }
-        flush(conn, &mut items);
     }
 
     Ok(items)
@@ -542,7 +833,7 @@ impl Scope {
         // `sa_2d_refusals`.
         let one_d_note = xs_scope_reason(&features, file_version.as_deref(), has_2d_areas);
         let all_sa_2d_refusals = if mixed_sa_2d {
-            sa_2d_refusals(g, &features)?
+            sa_2d_refusals(g, &features, file_version.as_deref())?
         } else {
             Vec::new()
         };

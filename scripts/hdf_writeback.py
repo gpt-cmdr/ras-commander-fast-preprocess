@@ -1,25 +1,30 @@
-"""Guarded write-back of Rust Stage 2, 3 and 4 products into a staged HEC-RAS 7.0.1 ``.g##.hdf``.
+"""Guarded write-back of Rust Stage 2, 3 and 4 products into a staged HEC-RAS 7.0.1/7.0.2 ``.g##.hdf``.
 
-The bundle comes from ``cargo run --release -p ras-commander-fast-preprocess-stage4 --example emit_products``
+The bundle comes from ``ras-preprocess all --out <bundle>`` or
+``cargo run --release -p ras-commander-fast-preprocess-stage4 --example emit_products``
 (``manifest.json`` plus one raw little-endian file per dataset). The writer extends the
 workstream A guarded pattern (``scripts/solver_handoff.py``) from four face datasets to every
-Stage 2-4 product:
+Stage 2-4 product and qualified geometry-level datasets (such as ``Geometry/Storage Areas/Polygon Area``):
 
-1. preconditions: exact root ``File Version``, ``Complete Geometry=True``, every target dataset
-   already exists with the same dtype; a dataset whose row count changes is resized only when
-   its HDF ``maxshape`` allows it (no dataset is ever re-created);
+1. preconditions: exact root ``File Version`` in ``SUPPORTED_FILE_VERSIONS`` matching the bundle's
+   ``file_version`` (when present), ``Complete Geometry=True``, every target dataset already exists
+   with the same dtype; a dataset whose row count changes is resized only when its HDF ``maxshape``
+   allows it (no dataset is ever re-created); storage-area polygon inputs match the bundle's
+   recorded SHA-256 fingerprint before writing ``Polygon Area``;
 2. engine attributes in the manifest (tolerances, ``Manning's n``, ``Multiple Face Mann n``,
    ``Composite LC``) must equal the file's area attributes, because the writer never changes
    attributes (no cache, hash or date attribute is touched);
-3. our own validation, because HEC-RAS 7.0.1 accepts any table without checking it:
+3. our own validation, because HEC-RAS accepts any table without checking it:
    finite, positive cell n; finite family parameters and classification indices >= -1;
    face tables contiguous, finite, non-negative, strictly increasing elevations, minimum =
    first row; cell tables contiguous, ghost cells (count 0) and only they have a NaN minimum,
    strictly increasing elevations, volumes starting at 0 and non-decreasing, minimum = first
    elevation, finite surface areas, positive for real cells; and the cross-stage rule that every real cell's
    minimum is at most each adjacent face's minimum (the native base clamp);
-4. a full-file backup, in-place writes that keep layout, filters and attributes, exact
-   byte readback, restore from backup on any failure, optional mtime restore;
+4. per-target exclusive lock file, unique pre-writeback backup, writes into a staged sibling copy
+   that keep layout, filters and attributes, exact byte readback and untouched-dataset verification
+   on the staged copy, optional mtime restore, and atomic ``os.replace`` onto the target only after
+   every check succeeds;
 5. the root attribute ``ras-commander Corrections`` (the ``;``-separated ids of the manifest's
    ``corrections``) when the bundle was made with an opt-in correction of a native defect that
    changed the output (e.g. ``--correct-rotated-ellipse-crossings``, defect W-1), so the file
@@ -38,10 +43,12 @@ Never point it at an original project folder.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
 import os
 import shutil
+import uuid
 from pathlib import Path
 
 import h5py
@@ -53,6 +60,11 @@ SUPPORTED_FILE_VERSIONS = {
     "HEC-RAS 7.0.2 October 2026",
 }
 STORAGE_POLYGON_AREA = "Geometry/Storage Areas/Polygon Area"
+STORAGE_POLYGON_INPUTS = (
+    ("Geometry/Storage Areas/Polygon Info", "<i4"),
+    ("Geometry/Storage Areas/Polygon Parts", "<i4"),
+    ("Geometry/Storage Areas/Polygon Points", "<f8"),
+)
 CORRECTIONS_ATTRIBUTE = "ras-commander Corrections"
 
 
@@ -92,6 +104,48 @@ def load_geometry_datasets(bundle: Path, manifest: dict) -> dict[str, np.ndarray
         a = np.fromfile(bundle / e["file"], dtype=np.dtype(e["dtype"]))
         out[path] = a.reshape(e["shape"])
     return out
+
+
+def _geometry_dataset_meta(manifest: dict) -> dict[str, dict]:
+    out: dict[str, dict] = {}
+    for e in manifest.get("geometry_datasets") or []:
+        path = e.get("dataset")
+        if path:
+            out[path] = e
+    return out
+
+
+def storage_polygon_inputs_sha256(f: h5py.File) -> str:
+    """Canonical SHA-256 of Storage Areas polygon inputs, matching Rust `polygon_inputs_sha256`."""
+    h = hashlib.sha256()
+    for path, dtype_str in STORAGE_POLYGON_INPUTS:
+        if path not in f:
+            raise ValueError(f"{path} does not exist; cannot verify Storage Areas polygon inputs")
+        d = f[path]
+        shape_csv = ",".join(str(dim) for dim in d.shape)
+        h.update(f"{path}:{shape_csv}:{dtype_str}\n".encode("utf-8"))
+        h.update(np.asarray(d[()], dtype=np.dtype(dtype_str)).tobytes())
+    return h.hexdigest()
+
+
+@contextlib.contextmanager
+def _writeback_lock(g_hdf: Path):
+    """Acquire an exclusive sibling lock file so concurrent write-backs fail fast."""
+    lock_path = g_hdf.with_name(f".{g_hdf.name}.writeback.lock")
+    try:
+        fd = os.open(str(lock_path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except FileExistsError as exc:
+        raise RuntimeError(
+            f"write-back already in progress for {g_hdf} (lock file exists: {lock_path})"
+        ) from exc
+    try:
+        try:
+            os.write(fd, f"pid={os.getpid()}\n".encode("ascii"))
+        finally:
+            os.close(fd)
+        yield lock_path
+    finally:
+        lock_path.unlink(missing_ok=True)
 
 
 class ValidationError(ValueError):
@@ -204,105 +258,130 @@ def _attr_equal(a, want) -> bool:
 def write_back(g_hdf: Path, bundle: Path, restore_mtime: bool = True) -> dict:
     manifest, arrays = load_bundle(bundle)
     geom_arrays = load_geometry_datasets(bundle, manifest)
-    st = g_hdf.stat()
-    rec: dict = {"geometry_hdf": str(g_hdf), "bundle": str(bundle), "mode": manifest.get("mode"), "areas": {}}
-    corrections = [c["id"] for c in manifest.get("corrections") or []]
-    rec["corrections"] = corrections
-    by_area: dict[str, dict[str, np.ndarray]] = {}
-    for (area, ds), a in arrays.items():
-        by_area.setdefault(area, {})[ds] = a
-    with h5py.File(g_hdf, "r") as f:
-        fv = f.attrs["File Version"]
-        fv = fv.decode() if isinstance(fv, bytes) else str(fv)
-        if fv not in SUPPORTED_FILE_VERSIONS:
-            raise ValueError(f"root File Version {fv!r} not in {sorted(SUPPORTED_FILE_VERSIONS)!r}")
-        cg = f["Geometry"].attrs.get("Complete Geometry", b"")
-        if (cg.decode() if isinstance(cg, bytes) else str(cg)).lower() != "true":
-            raise ValueError("Complete Geometry is not True")
-        for am in manifest["areas"]:
-            area = am["area"]
-            g = f[f"Geometry/2D Flow Areas/{area}"]
-            bad = [k for k, v in am["attributes"].items() if k not in g.attrs or not _attr_equal(g.attrs[k], v)]
-            if bad:
-                raise ValueError(f"{area}: engine attributes differ from the file: {bad}")
-            t = by_area.get(area, {})
-            for ds, a in t.items():
-                if ds not in g:
-                    raise ValueError(f"{area}/{ds} does not exist; the writer never creates datasets")
-                d = g[ds]
-                if d.dtype.newbyteorder("=") != a.dtype.newbyteorder("="):
-                    raise TypeError(f"{area}/{ds}: dtype {a.dtype} != native {d.dtype}")
-                if d.shape != a.shape:
-                    if d.ndim != a.ndim or d.shape[1:] != a.shape[1:]:
-                        raise ValueError(f"{area}/{ds}: shape {a.shape} incompatible with {d.shape}")
-                    if d.maxshape[0] is not None and d.maxshape[0] < a.shape[0]:
-                        raise ValueError(f"{area}/{ds}: {a.shape[0]} rows exceed maxshape {d.maxshape}")
-            ar = {"validation": validate_area(area, t, g),
-                  "written_equals_existing": {ds: bool(g[ds].shape == a.shape and g[ds][()].tobytes() == a.astype(g[ds].dtype).tobytes())
-                                              for ds, a in t.items()},
-                  "attributes_verified": sorted(am["attributes"])}
-            rec["areas"][area] = ar
-        if geom_arrays:
-            geom_eq = {}
-            for path, a in geom_arrays.items():
-                if path not in f:
-                    raise ValueError(f"{path} does not exist; the writer never creates datasets")
-                d = f[path]
-                if d.dtype.newbyteorder("=") != a.dtype.newbyteorder("="):
-                    raise TypeError(f"{path}: dtype {a.dtype} != native {d.dtype}")
-                if d.shape != a.shape:
-                    raise ValueError(f"{path}: shape {a.shape} != native {d.shape}")
-                if path == STORAGE_POLYGON_AREA:
-                    _check(bool(np.all(np.isfinite(a) & (a >= 0))), f"{path}: values must be finite and non-negative")
-                geom_eq[path] = bool(d[()].tobytes() == a.astype(d.dtype).tobytes())
-            rec["geometry_datasets"] = {"written_equals_existing": geom_eq}
-    rec["sha256_before"] = sha256(g_hdf)
-    before = dataset_hashes(g_hdf)
-    backup = g_hdf.with_name(g_hdf.name + ".pre-writeback.bak")
-    shutil.copy2(g_hdf, backup)
-    rec["backup"] = str(backup)
-    try:
-        with h5py.File(g_hdf, "r+") as f:
-            for area, t in by_area.items():
-                g = f[f"Geometry/2D Flow Areas/{area}"]
-                for ds, a in t.items():
-                    d = g[ds]
-                    if d.shape != a.shape:
-                        d.resize(a.shape)
-                    d[...] = a.astype(d.dtype)
-            for path, a in geom_arrays.items():
-                d = f[path]
-                d[...] = a.astype(d.dtype)
-            if corrections:
-                f.attrs[CORRECTIONS_ATTRIBUTE] = np.bytes_(";".join(corrections))
+    geom_meta = _geometry_dataset_meta(manifest)
+    with _writeback_lock(g_hdf):
+        st = g_hdf.stat()
+        rec: dict = {"geometry_hdf": str(g_hdf), "bundle": str(bundle), "mode": manifest.get("mode"), "areas": {}}
+        corrections = [c["id"] for c in manifest.get("corrections") or []]
+        rec["corrections"] = corrections
+        by_area: dict[str, dict[str, np.ndarray]] = {}
+        for (area, ds), a in arrays.items():
+            by_area.setdefault(area, {})[ds] = a
         with h5py.File(g_hdf, "r") as f:
-            for area, t in by_area.items():
+            fv = f.attrs["File Version"]
+            fv = fv.decode() if isinstance(fv, bytes) else str(fv)
+            if fv not in SUPPORTED_FILE_VERSIONS:
+                raise ValueError(f"root File Version {fv!r} not in {sorted(SUPPORTED_FILE_VERSIONS)!r}")
+            if "file_version" in manifest and manifest["file_version"] != fv:
+                raise ValueError(
+                    f"bundle file_version {manifest['file_version']!r} does not match target File Version {fv!r}"
+                )
+            cg = f["Geometry"].attrs.get("Complete Geometry", b"")
+            if (cg.decode() if isinstance(cg, bytes) else str(cg)).lower() != "true":
+                raise ValueError("Complete Geometry is not True")
+            for am in manifest["areas"]:
+                area = am["area"]
                 g = f[f"Geometry/2D Flow Areas/{area}"]
+                bad = [k for k, v in am["attributes"].items() if k not in g.attrs or not _attr_equal(g.attrs[k], v)]
+                if bad:
+                    raise ValueError(f"{area}: engine attributes differ from the file: {bad}")
+                t = by_area.get(area, {})
                 for ds, a in t.items():
-                    if g[ds][()].tobytes() != a.astype(g[ds].dtype).tobytes():
-                        raise RuntimeError(f"{area}/{ds} failed exact readback")
-            for path, a in geom_arrays.items():
-                d = f[path]
-                if d[()].tobytes() != a.astype(d.dtype).tobytes():
-                    raise RuntimeError(f"{path} failed exact readback")
-    except Exception:
-        shutil.copy2(backup, g_hdf)
-        raise
-    if restore_mtime:
-        os.utime(g_hdf, ns=(st.st_atime_ns, st.st_mtime_ns))
-    after = dataset_hashes(g_hdf)
-    written = {f"Geometry/2D Flow Areas/{a}/{ds}" for a, t in by_area.items() for ds in t} | set(geom_arrays)
-    rec["datasets_tracked"] = len(before)
-    rec["datasets_written"] = len(written)
-    rec["datasets_changed"] = sorted(k for k in before.keys() | after.keys() if before.get(k) != after.get(k))
-    rec["untouched_datasets_changed"] = sorted(k for k in rec["datasets_changed"] if k not in written)
-    rec["sha256_after"] = sha256(g_hdf)
-    rec["file_byte_identical"] = rec["sha256_after"] == rec["sha256_before"]
-    rec["mtime_restored"] = restore_mtime
-    if rec["untouched_datasets_changed"]:
-        shutil.copy2(backup, g_hdf)
-        raise RuntimeError(f"datasets outside the bundle changed: {rec['untouched_datasets_changed'][:5]}")
-    return rec
+                    if ds not in g:
+                        raise ValueError(f"{area}/{ds} does not exist; the writer never creates datasets")
+                    d = g[ds]
+                    if d.dtype.newbyteorder("=") != a.dtype.newbyteorder("="):
+                        raise TypeError(f"{area}/{ds}: dtype {a.dtype} != native {d.dtype}")
+                    if d.shape != a.shape:
+                        if d.ndim != a.ndim or d.shape[1:] != a.shape[1:]:
+                            raise ValueError(f"{area}/{ds}: shape {a.shape} incompatible with {d.shape}")
+                        if d.maxshape[0] is not None and d.maxshape[0] < a.shape[0]:
+                            raise ValueError(f"{area}/{ds}: {a.shape[0]} rows exceed maxshape {d.maxshape}")
+                ar = {"validation": validate_area(area, t, g),
+                      "written_equals_existing": {ds: bool(g[ds].shape == a.shape and g[ds][()].tobytes() == a.astype(g[ds].dtype).tobytes())
+                                                  for ds, a in t.items()},
+                      "attributes_verified": sorted(am["attributes"])}
+                rec["areas"][area] = ar
+            if geom_arrays:
+                geom_eq = {}
+                geom_inputs_verified = {}
+                for path, a in geom_arrays.items():
+                    if path not in f:
+                        raise ValueError(f"{path} does not exist; the writer never creates datasets")
+                    d = f[path]
+                    if d.dtype.newbyteorder("=") != a.dtype.newbyteorder("="):
+                        raise TypeError(f"{path}: dtype {a.dtype} != native {d.dtype}")
+                    if d.shape != a.shape:
+                        raise ValueError(f"{path}: shape {a.shape} != native {d.shape}")
+                    if path == STORAGE_POLYGON_AREA:
+                        _check(bool(np.all(np.isfinite(a) & (a >= 0))), f"{path}: values must be finite and non-negative")
+                        want_sha = geom_meta.get(path, {}).get("source_inputs_sha256")
+                        if not want_sha:
+                            raise ValueError(
+                                f"{path}: manifest entry is missing source_inputs_sha256; refusing unverified write"
+                            )
+                        got_sha = storage_polygon_inputs_sha256(f)
+                        if got_sha != want_sha:
+                            raise ValueError(
+                                f"{path}: target polygon inputs sha256 {got_sha} != bundle source {want_sha}; "
+                                "refusing to write stale Polygon Area"
+                            )
+                        geom_inputs_verified[path] = True
+                    geom_eq[path] = bool(d[()].tobytes() == a.astype(d.dtype).tobytes())
+                rec["geometry_datasets"] = {
+                    "written_equals_existing": geom_eq,
+                    "source_inputs_sha256_verified": geom_inputs_verified,
+                }
+        rec["sha256_before"] = sha256(g_hdf)
+        before = dataset_hashes(g_hdf)
+        token = f"{os.getpid()}.{uuid.uuid4().hex[:8]}"
+        backup = g_hdf.with_name(f"{g_hdf.name}.pre-writeback.{token}.bak")
+        staged = g_hdf.with_name(f".{g_hdf.name}.writeback-stage.{token}.tmp")
+        shutil.copy2(g_hdf, backup)
+        rec["backup"] = str(backup)
+        try:
+            shutil.copy2(g_hdf, staged)
+            with h5py.File(staged, "r+") as f:
+                for area, t in by_area.items():
+                    g = f[f"Geometry/2D Flow Areas/{area}"]
+                    for ds, a in t.items():
+                        d = g[ds]
+                        if d.shape != a.shape:
+                            d.resize(a.shape)
+                        d[...] = a.astype(d.dtype)
+                for path, a in geom_arrays.items():
+                    d = f[path]
+                    d[...] = a.astype(d.dtype)
+                if corrections:
+                    f.attrs[CORRECTIONS_ATTRIBUTE] = np.bytes_(";".join(corrections))
+            with h5py.File(staged, "r") as f:
+                for area, t in by_area.items():
+                    g = f[f"Geometry/2D Flow Areas/{area}"]
+                    for ds, a in t.items():
+                        if g[ds][()].tobytes() != a.astype(g[ds].dtype).tobytes():
+                            raise RuntimeError(f"{area}/{ds} failed exact readback")
+                for path, a in geom_arrays.items():
+                    d = f[path]
+                    if d[()].tobytes() != a.astype(d.dtype).tobytes():
+                        raise RuntimeError(f"{path} failed exact readback")
+            after = dataset_hashes(staged)
+            written = {f"Geometry/2D Flow Areas/{a}/{ds}" for a, t in by_area.items() for ds in t} | set(geom_arrays)
+            rec["datasets_tracked"] = len(before)
+            rec["datasets_written"] = len(written)
+            rec["datasets_changed"] = sorted(k for k in before.keys() | after.keys() if before.get(k) != after.get(k))
+            rec["untouched_datasets_changed"] = sorted(k for k in rec["datasets_changed"] if k not in written)
+            rec["sha256_after"] = sha256(staged)
+            rec["file_byte_identical"] = rec["sha256_after"] == rec["sha256_before"]
+            rec["mtime_restored"] = restore_mtime
+            if rec["untouched_datasets_changed"]:
+                raise RuntimeError(f"datasets outside the bundle changed: {rec['untouched_datasets_changed'][:5]}")
+            if restore_mtime:
+                os.utime(staged, ns=(st.st_atime_ns, st.st_mtime_ns))
+            os.replace(staged, g_hdf)
+        except Exception:
+            staged.unlink(missing_ok=True)
+            raise
+        return rec
 
 
 def main() -> None:

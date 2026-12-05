@@ -234,15 +234,27 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
         None
     };
     // In mixed Storage Area + 2D geometries (no 1D river reaches), compute
-    // `Geometry/Storage Areas/Polygon Area` before writing anything so an unreadable
-    // storage-area table fails closed.
-    let storage_polygon_area = if one_d.is_none()
-        && scope.sa_2d_qualified()
-        && g.file()
-            .dataset("Geometry/Storage Areas/Attributes")
-            .is_ok()
-    {
-        ras_commander_fast_preprocess_xs::polygon_areas(&g)?
+    // `Geometry/Storage Areas/Polygon Area` before writing anything so an absent or unreadable
+    // storage-area table fails closed rather than silently omitting Polygon Area.
+    let sa_count = scope
+        .features
+        .count(ras_commander_fast_preprocess_hdf::Component::StorageAreas);
+    let storage_polygon_area = if one_d.is_none() && scope.sa_2d_qualified() && sa_count > 0 {
+        let product = ras_commander_fast_preprocess_xs::polygon_areas(&g)?.ok_or_else(|| {
+            anyhow::anyhow!(
+                "qualified mixed Storage Area + 2D geometry has {sa_count} storage area(s) but \
+                 Geometry/Storage Areas/Attributes is absent or empty in {}",
+                args.g_hdf.display()
+            )
+        })?;
+        let inputs_sha256 = ras_commander_fast_preprocess_xs::polygon_inputs_sha256(&g)?
+            .ok_or_else(|| {
+                anyhow::anyhow!(
+                    "Geometry/Storage Areas polygon inputs are missing in {}",
+                    args.g_hdf.display()
+                )
+            })?;
+        Some((product, inputs_sha256))
     } else {
         None
     };
@@ -659,7 +671,7 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
         for (name, dtype, shape, bytes) in r.datasets() {
             let path = LandCoverRegions::path(&name);
             if let Some(b) = bundle.as_mut() {
-                b.put_geometry(&path, &dtype, shape.clone(), &bytes)?;
+                b.put_geometry(&path, &dtype, shape.clone(), &bytes, None)?;
             }
             if args.compare {
                 let entry = match g.read_raw(&path)? {
@@ -725,19 +737,21 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
             "parity": parity,
         });
     }
-    let storage_areas_report = if let Some(product) = &storage_polygon_area {
+    let storage_areas_report = if let Some((product, inputs_sha256)) = &storage_polygon_area {
         if let Some(b) = bundle.as_mut() {
             b.put_geometry(
                 &product.path,
                 &product.element.dtype(),
                 product.shape.clone(),
                 &product.bytes,
+                Some(inputs_sha256.as_str()),
             )?;
         }
         let count = product.shape.first().copied().unwrap_or(0);
         let mut entry = json!({
             "count": count,
             "dataset": product.path,
+            "source_inputs_sha256": inputs_sha256,
         });
         if args.compare {
             let rust_vals: Vec<f64> = product
@@ -747,12 +761,35 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
                 .iter()
                 .map(|c| f64::from_le_bytes(*c))
                 .collect();
-            let native_vals: Option<Vec<f64>> = g
+            let sa_group = g
                 .file()
-                .dataset(&product.path)
-                .ok()
-                .and_then(|ds| ds.read_array::<f64>().ok())
-                .map(|arr| arr.into_raw_vec_and_offset().0);
+                .group(ras_commander_fast_preprocess_xs::STORAGE_AREAS)
+                .with_context(|| {
+                    format!(
+                        "opening {} to compare {}",
+                        ras_commander_fast_preprocess_xs::STORAGE_AREAS,
+                        product.path
+                    )
+                })?;
+            let (_, sa_datasets) = sa_group.member_names().with_context(|| {
+                format!(
+                    "listing {} to compare {}",
+                    ras_commander_fast_preprocess_xs::STORAGE_AREAS,
+                    product.path
+                )
+            })?;
+            let native_vals: Option<Vec<f64>> =
+                if sa_datasets.iter().any(|name| name == "Polygon Area") {
+                    let ds = sa_group
+                        .dataset("Polygon Area")
+                        .with_context(|| format!("opening {}", product.path))?;
+                    let arr = ds
+                        .read_array::<f64>()
+                        .with_context(|| format!("reading {}", product.path))?;
+                    Some(arr.into_raw_vec_and_offset().0)
+                } else {
+                    None
+                };
             entry["polygon_area"] = compare_f64(&rust_vals, native_vals.as_deref());
         }
         Some(entry)
@@ -1132,6 +1169,7 @@ impl Bundle {
         dtype: &str,
         shape: Vec<usize>,
         bytes: &[u8],
+        source_inputs_sha256: Option<&str>,
     ) -> anyhow::Result<()> {
         let file = format!(
             "geometry.{}.bin",
@@ -1139,8 +1177,11 @@ impl Bundle {
                 .replace(['/', ' ', '\'', '(', ')'], "_")
         );
         std::fs::write(self.dir.join(&file), bytes).with_context(|| format!("writing {file}"))?;
-        self.geometry_entries
-            .push(json!({"dataset": path, "dtype": dtype, "shape": shape, "file": file}));
+        let mut entry = json!({"dataset": path, "dtype": dtype, "shape": shape, "file": file});
+        if let Some(sha) = source_inputs_sha256 {
+            entry["source_inputs_sha256"] = json!(sha);
+        }
+        self.geometry_entries.push(entry);
         Ok(())
     }
 
