@@ -166,31 +166,73 @@ def _add_ellipse_layer(
     )
 
 
-def build_stage(out_dir: pathlib.Path, source_zip: pathlib.Path | None = None) -> None:
+def _safe_extract_target(out_root: pathlib.Path, rel_posix: str) -> pathlib.Path:
+    """Resolve a zip member path strictly inside ``out_root`` (reject traversal/absolute/drive paths)."""
+    if not rel_posix or rel_posix.startswith(("/", "\\")):
+        raise ValueError(f"Unsafe absolute archive member path: {rel_posix!r}")
+    norm = rel_posix.replace("\\", "/")
+    parts = [p for p in norm.split("/") if p]
+    if not parts or any(p in (".", "..") or ":" in p for p in parts):
+        raise ValueError(f"Unsafe archive member path: {rel_posix!r}")
+    dst = (out_root / pathlib.Path(*parts)).resolve()
+    if not dst.is_relative_to(out_root):
+        raise ValueError(f"Archive member escapes output directory: {rel_posix!r}")
+    return dst
+
+
+def build_stage(
+    out_dir: pathlib.Path,
+    source_zip: pathlib.Path | None = None,
+    *,
+    overwrite: bool = False,
+) -> None:
     from ras_commander import RasExamples
     from ras_commander.terrain import RasTerrainModWriter
 
-    if out_dir.exists():
-        shutil.rmtree(out_dir)
-    out_dir.mkdir(parents=True)
+    out_resolved = out_dir.resolve()
+    if source_zip is not None:
+        zip_resolved = source_zip.resolve()
+        if not zip_resolved.is_file():
+            raise FileNotFoundError(f"Source archive not found: {source_zip}")
+        if zip_resolved.is_relative_to(out_resolved):
+            raise ValueError(
+                f"Refusing to stage into {out_dir}: --source-zip ({source_zip}) lies inside the output directory"
+            )
+        if not zipfile.is_zipfile(zip_resolved):
+            raise ValueError(f"Source archive is not a valid zip file: {source_zip}")
+
+    if out_resolved.exists():
+        if not out_resolved.is_dir():
+            raise ValueError(f"Output path exists and is not a directory: {out_dir}")
+        if any(out_resolved.iterdir()):
+            if not overwrite:
+                raise FileExistsError(
+                    f"Output directory is non-empty: {out_dir} (pass --overwrite to replace it)"
+                )
+            shutil.rmtree(out_resolved)
+    out_resolved.mkdir(parents=True, exist_ok=True)
 
     if source_zip is not None:
         prefix = "2D Sediment Transport/Chippewa_2D/"
+        extracted_count = 0
         with zipfile.ZipFile(source_zip) as zf:
             for info in zf.infolist():
                 if info.filename.startswith(prefix) and not info.is_dir():
                     rel = info.filename[len(prefix) :]
-                    dst = out_dir / rel
+                    dst = _safe_extract_target(out_resolved, rel)
                     dst.parent.mkdir(parents=True, exist_ok=True)
                     dst.write_bytes(zf.read(info.filename))
+                    extracted_count += 1
+        if extracted_count == 0:
+            raise ValueError(f"Source archive {source_zip} contains no entries under {prefix!r}")
     else:
-        extracted = RasExamples.extract_project("Chippewa_2D", output_path=out_dir)
-        if pathlib.Path(extracted) != out_dir:
+        extracted = RasExamples.extract_project("Chippewa_2D", output_path=out_resolved)
+        if pathlib.Path(extracted).resolve() != out_resolved:
             for item in pathlib.Path(extracted).iterdir():
-                shutil.move(str(item), str(out_dir / item.name))
+                shutil.move(str(item), str(out_resolved / item.name))
 
-    terrain_hdf = out_dir / "External Dependencies" / "100ft.hdf"
-    rasmap = out_dir / "Chippewa_2D.rasmap"
+    terrain_hdf = out_resolved / "External Dependencies" / "100ft.hdf"
+    rasmap = out_resolved / "Chippewa_2D.rasmap"
 
     RasTerrainModWriter.add_modification_polygon(
         terrain_hdf_path=terrain_hdf,
@@ -285,8 +327,13 @@ def run_native(stage_dir: pathlib.Path, version: str) -> None:
     os.environ["COMPlus_ThreadPool_ForceMaxWorkerThreads"] = "1"
     p02 = stage_dir / "Chippewa_2D.p02"
     txt = p02.read_text(encoding="utf-8", errors="replace")
-    txt = txt.replace("Run Sediment=-1", "Run Sediment= 0")
-    txt = txt.replace("Simulation Date=02apr2019,0000,05may2019,2400", "Simulation Date=02apr2019,0000,02apr2019,0600")
+    for old, new in (
+        ("Run Sediment=-1", "Run Sediment= 0"),
+        ("Simulation Date=02apr2019,0000,05may2019,2400", "Simulation Date=02apr2019,0000,02apr2019,0600"),
+    ):
+        if txt.count(old) != 1:
+            raise RuntimeError(f"{p02.name} must contain exactly one {old!r}")
+        txt = txt.replace(old, new)
     p02.write_text(txt, encoding="utf-8")
     rp = RasPrj()
     init_ras_project(stage_dir, version, ras_object=rp, hide_intro=True)
@@ -299,10 +346,15 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("output_dir", type=pathlib.Path)
     ap.add_argument("--source-zip", type=pathlib.Path, default=None)
+    ap.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="replace an existing non-empty output directory",
+    )
     ap.add_argument("--run-native", action="store_true")
     ap.add_argument("--version", default="7.0.2")
     args = ap.parse_args()
-    build_stage(args.output_dir, args.source_zip)
+    build_stage(args.output_dir, args.source_zip, overwrite=args.overwrite)
     if args.run_native:
         run_native(args.output_dir, args.version)
 

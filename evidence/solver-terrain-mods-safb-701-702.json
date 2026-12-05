@@ -1,6 +1,17 @@
 {
   "model": "Scott AFB (SAFB_RAS2D g01/p07, USGS ScienceBase Silver Creek, 13 terrain mod layers)",
-  "simulation_window": "23MAR2023 06:00 to 23MAR2023 06:30 (5MIN output)",
+  "simulation_window": "23MAR2023 06:00 to 23MAR2023 06:30 (15MIN Mapping Interval; 0.5 h 2D IC ramp-up; 5MIN Hydrograph Output Interval)",
+  "plan_output_schedule": {
+    "computation_interval": "1SEC",
+    "hydrograph_output_interval": "5MIN",
+    "mapping_output_interval": "15MIN",
+    "ic_ramp_up_hours": 0.5,
+    "saved_mapping_times": [
+      "23MAR2023 06:00",
+      "23MAR2023 06:15",
+      "23MAR2023 06:30"
+    ]
+  },
   "versions": {
     "7.0.1": {
       "hecras_version": "7.0.1",
