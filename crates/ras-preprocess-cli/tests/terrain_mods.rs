@@ -581,3 +581,212 @@ fn w_correction_recorded_in_manifest_and_hdf() {
     }
     let _ = std::fs::remove_dir_all(&tmp);
 }
+
+fn chippewa_public_fixture() -> PathBuf {
+    let p = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/fixtures/chippewa_terrain_mods/Chippewa_2D.g01.hdf");
+    assert!(
+        p.is_file(),
+        "committed public CI fixture missing at {}",
+        p.display()
+    );
+    p
+}
+
+/// Public CI fixture (Chippewa_2D + 6 face-crossing modification layers authored via
+/// RasTerrainModWriter / RAS Mapper layout, native HEC-RAS 7.0.2 oracle verified bitwise
+/// identical to 7.0.1 across all 28 2D datasets). Runs unconditionally in CI with no scope
+/// override and no external fixture environment variables.
+#[test]
+fn ci_public_chippewa_terrain_mods_bitwise() {
+    let path = chippewa_public_fixture();
+    let mut hashes = Vec::new();
+    for threads in ["1", "4"] {
+        let out = Command::new(env!("CARGO_BIN_EXE_ras-preprocess"))
+            .arg("all")
+            .arg(&path)
+            .args([
+                "--compare",
+                "--require-supported-version",
+                "--threads",
+                threads,
+            ])
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "chippewa threads={threads}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(v["file_version"], "HEC-RAS 7.0.2 October 2026");
+        assert_eq!(v["refused"], serde_json::Value::Null);
+        assert_eq!(v["corrections"], serde_json::json!([]));
+        let areas = v["areas"].as_array().unwrap();
+        assert_eq!(areas.len(), 1);
+        let a = &areas[0];
+        let p = &a["parity"];
+        assert_eq!(a["faces"].as_u64(), Some(814));
+        assert_eq!(a["cells"].as_u64(), Some(433));
+        assert_eq!(a["stage1"]["obstructed_faces"].as_u64(), Some(135));
+        assert_eq!(a["stage1"]["corrected_faces"].as_u64(), Some(0));
+        assert_eq!(
+            p["stage1"]["bitwise_faces_all"].as_u64(),
+            Some(814),
+            "stage1: {}",
+            p["stage1"]
+        );
+        assert_eq!(
+            p["stage1"]["facepoints_elevation_bitwise"].as_u64(),
+            Some(461)
+        );
+        assert_eq!(p["stage2_cell_n"]["bitwise"].as_u64(), Some(433));
+        assert_eq!(
+            p["stage2_families"]["Sediment Bed Material"]["Cell Center Classifications"]["equal"]
+                .as_u64(),
+            Some(354)
+        );
+        assert_eq!(
+            p["stage2_families"]["Sediment Bed Material"]["Face Center Classifications"]["equal"]
+                .as_u64(),
+            Some(814)
+        );
+        assert_eq!(p["stage3"]["faces_bitwise"].as_u64(), Some(814));
+        assert_eq!(
+            p["stage3"]["faces_minimum_elevation"]["bitwise"].as_u64(),
+            Some(814)
+        );
+        assert_eq!(
+            p["stage3"]["faces_low_elevation_centroid"]["bitwise"].as_u64(),
+            Some(814)
+        );
+        assert_eq!(
+            p["stage4"]["volume_all"]["bitwise_cells"].as_u64(),
+            Some(433)
+        );
+        assert_eq!(
+            p["stage4"]["volume_all"]["values_bitwise"].as_u64(),
+            Some(12682)
+        );
+        assert_eq!(
+            p["stage4"]["minimum_elevation_all"]["bitwise"].as_u64(),
+            Some(433)
+        );
+        assert_eq!(p["stage4"]["surface_area"]["bitwise"].as_u64(), Some(433));
+        hashes.push(a["stage1"]["output_hash"].as_str().unwrap().to_string());
+    }
+    assert_eq!(
+        hashes[0], hashes[1],
+        "1-thread and 4-thread Stage 1 hashes must match"
+    );
+}
+
+/// Public CI fixture W-1 check: `--correct-rotated-ellipse-crossings` alters the 7 faces crossed
+/// by the rotated non-circular ellipse, records the correction in JSON, `manifest.json`, and
+/// `stage1 --out` root attributes, while default mode stays native-equivalent and unflagged.
+#[test]
+fn ci_public_chippewa_w1_correction_opt_in_and_markers() {
+    let path = chippewa_public_fixture();
+    let out = Command::new(env!("CARGO_BIN_EXE_ras-preprocess"))
+        .arg("all")
+        .arg(&path)
+        .args([
+            "--compare",
+            "--require-supported-version",
+            "--threads",
+            "4",
+            CORRECTION_FLAG,
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["corrections"][0]["id"], CORRECTION_ID);
+    assert_eq!(
+        v["corrections"][0]["layers"],
+        serde_json::json!(["Ellipses_FaceCross"])
+    );
+    let a = &v["areas"][0];
+    let p = &a["parity"];
+    assert_eq!(a["stage1"]["corrected_faces"].as_u64(), Some(7));
+    assert_eq!(
+        a["stage1"]["corrected_layers"],
+        serde_json::json!(["Ellipses_FaceCross"])
+    );
+    assert_eq!(p["stage1"]["bitwise_faces_all"].as_u64(), Some(807));
+    assert_eq!(p["stage3"]["faces_bitwise"].as_u64(), Some(807));
+    assert_eq!(
+        p["stage1"]["facepoints_elevation_bitwise"].as_u64(),
+        Some(461)
+    );
+    assert_eq!(p["stage2_cell_n"]["bitwise"].as_u64(), Some(433));
+    assert_eq!(
+        p["stage4"]["volume_all"]["bitwise_cells"].as_u64(),
+        Some(433)
+    );
+
+    let tmp = std::env::temp_dir().join(format!(
+        "ras-preprocess-ci-chippewa-w1-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&tmp);
+    std::fs::create_dir_all(&tmp).unwrap();
+    for (flag, tag) in [(false, "off"), (true, "on")] {
+        let bundle = tmp.join(format!("bundle-{tag}"));
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_ras-preprocess"));
+        cmd.arg("all")
+            .arg(&path)
+            .args(["--threads", "4", "--out"])
+            .arg(&bundle);
+        if flag {
+            cmd.arg(CORRECTION_FLAG);
+        }
+        let out = cmd.output().unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let m: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(bundle.join("manifest.json")).unwrap())
+                .unwrap();
+        let s1 = tmp.join(format!("s1-{tag}.hdf"));
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_ras-preprocess"));
+        cmd.arg("stage1")
+            .arg(&path)
+            .args(["--threads", "4", "--out"])
+            .arg(&s1);
+        if flag {
+            cmd.arg(CORRECTION_FLAG);
+        }
+        let out = cmd.output().unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let root = ras_commander_fast_preprocess_hdf::GeometryHdf::open(&s1)
+            .unwrap()
+            .root_attributes()
+            .unwrap();
+        if flag {
+            assert_eq!(m["corrections"][0]["id"], CORRECTION_ID);
+            assert_eq!(
+                m["corrections"][0]["layers"],
+                serde_json::json!(["Ellipses_FaceCross"])
+            );
+            assert_eq!(
+                root.ras_commander_corrections.as_deref(),
+                Some(CORRECTION_ID)
+            );
+        } else {
+            assert_eq!(m["corrections"], serde_json::json!([]));
+            assert_eq!(root.ras_commander_corrections, None);
+        }
+    }
+    let _ = std::fs::remove_dir_all(&tmp);
+}

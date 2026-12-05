@@ -407,17 +407,22 @@ The first run differed only on w_rot face 848, which lies outside its ellipse's 
 
 The 2026-11-29 gap sweep retained its native 7.0.1 and 7.0.2 HDFs and run receipts, along with comparison reports, at a local work folder.
 
-### 4.10 Solver handoff (workstreams A and F)
+### 4.10 Solver handoff (workstreams A and F, and modified terrain)
 
-Rust tables were written into staged `.g##.hdf` copies with the guarded writer and solved with HEC-RAS 7.0.1 `RasCmdr.compute_plan(dest_folder=..., force_rerun=True)`. Every run reported "Mesh property tables are current".
+Rust tables were written into staged `.g##.hdf` copies with the guarded writer and solved with HEC-RAS 7.0.1 (and 7.0.2 for SV-04) via `RasCmdr.compute_plan(..., force_rerun=True)`. Every run reported "Mesh property tables are current".
 
 | ID | Case | Tables written | Result |
 |---|---|---|---|
 | SV-01 | Ether Hollow p01 | Rust Stage 3 (A), then Rust Stage 2–4 (F) | cell WSE, depth and face velocity, series and maxima, bitwise equal to native; compute messages equal. Canaries (n × 1.25; cell volume × 1.05) change results (max 0.70 ft, 0.59 ft), so the solver reads the written tables |
 | SV-02 | Bald Eagle p03 (g09) | as SV-01 | bitwise equal; canaries change WSE by up to 3.55 ft (n) and 1.15 ft (volume) |
 | SV-03 | Bald Eagle p03, `clc` geometry, D-4 corrected vs native | corrected Stage 2 | no rain: bitwise. 2.0 in at 1 in/hr: infiltration −1.04 acre-ft (−0.037%); maximum WSE differs in 8,830 cells, max +1.24 / −0.69 ft; time series up to 3.29 ft at cell 17721 |
+| SV-04 | Scott AFB (`SAFB_RAS2D` p07 / g01, 13 terrain-modification layers, 6,592 obstructed faces; 30-min window with 0.5 h IC ramp-up) | Rust Stage 1–4 (12 datasets) on fresh local-disk HEC-RAS 7.0.1 and 7.0.2 native geometries | both 7.0.1 and 7.0.2 report `"Scott_AFB_2D: Mesh property tables are current."` with no geometry recompute; all 10 unsteady output arrays (`Water Surface`, `Face Velocity`, `Depth`, maxima, minima) and all 7 `Volume Accounting` attributes are bitwise identical to native (2,558 wet cells, max depth 5.90 ft), with 0 untouched datasets changed (only known N-3 stitch-TIN cell `7808` differed in `Cells Volume Elevation Values` prior to solve). Cell-volume × 1.25 canaries also report current tables and diverge cleanly on both 7.0.1 and 7.0.2 (WSE max Δ 3.11 ft, face velocity max Δ 3.41 ft/s, wet cells 2,558 → 2,324), proving the solver consumes the Rust-written modified-terrain tables |
 
-Because the native tables are byte-identical to native, SV-01 and SV-02 prove that the solver accepts the Rust tables, not that it accepts tables that differ from native. Evidence: `evidence/solver-handoff-*.json`, `evidence/solver-full-rust-701.json`, `evidence/solver-d4-composite-impact-701.json`. Scripts: `scripts/solver_handoff.py`, `scripts/solver_full_rust.py`, `scripts/hdf_writeback.py`.
+Because the native tables are byte-identical to native, SV-01 and SV-02 prove that the solver accepts the Rust tables, not that it accepts tables that differ from native. SV-04 extends solver-handoff proof to real modified terrain across both HEC-RAS 7.0.1 and 7.0.2. Evidence: `evidence/solver-handoff-*.json`, `evidence/solver-full-rust-701.json`, `evidence/solver-d4-composite-impact-701.json`, `evidence/solver-terrain-mods-safb-701-702.json`. Scripts: `scripts/solver_handoff.py`, `scripts/solver_full_rust.py`, `scripts/hdf_writeback.py`.
+
+#### Public CI terrain-modifications fixture (`Chippewa_2D`)
+
+To eliminate CI skipping for terrain-modification face-crossing coverage, `tests/fixtures/chippewa_terrain_mods/` commits a compact public fixture derived from the HEC-RAS 7.0 `Chippewa_2D` example (433 cells, 814 faces, pure 2D, no scope overrides) with six face-crossing modification layers authored via `RasTerrainModWriter` and RAS Mapper's chunked/gzip `/Modifications` layout: `Channel_FaceCross` (`Levee`/`Channel`, `SetIfLower`), `Fill_GroundLine` (`Levee`/`Levee`, `SetValue`), `Levee_FaceCross` (`Levee`/`Levee`, `SetIfHigher`, bent sloped polyline), `Pond_ControlPts` (`Polygon`, `boundary_from_terrain` + 3 `Control Points`), `Polygons_Const` (`Polygon`, `SetValue`/`SetIfLower`/`Add`), and `Ellipses_FaceCross` (`Circle`, circle + axis-aligned ellipse + rotated non-circular ellipse exercising W-1 on 7 faces + overlapping `Add` circle). Native HEC-RAS 7.0.1 and 7.0.2 preprocessors produced 28/28 bitwise-identical 2D datasets on local disk (135 obstructed faces, 97 faces with changed minimum elevation), and the engine matches both releases bitwise across Stages 1–4. The committed native 7.0.2 oracle runs unconditionally in CI (`ci_public_chippewa_terrain_mods_bitwise`, `ci_public_chippewa_w1_correction_opt_in_and_markers`), alongside fail-closed unit tests covering all six currently refused modification types (`unsupported_native_types_are_refused`). Reproducer: `scripts/build_chippewa_terrain_mods_fixture.py`.
 
 ### 4.11 D1 cross-section hydraulic property tables
 
@@ -579,7 +584,7 @@ What has **not** been validated against native output:
 
 **Versions.**
 - HEC-RAS versions other than 7.0.1 and 7.0.2. The 6.6 lane was dropped by maintainer decision (2026-11-28); 6.6 geometry HDFs store no face profiles, so Stage 1 cannot be compared there. Geometry with another `File Version` is processed with a warning.
-- 7.0.1 natives of the W cases (w_rot, w_edge, w_multi); the 7.0.1/7.0.2 identity on that path rests on l1/l1t.
+- 7.0.1 natives of the Muncie W cases (`w_rot`, `w_edge`, `w_multi`); 7.0.1/7.0.2 identity on the rotated-ellipse W-1 path is now directly verified on the public `Chippewa_2D` CI fixture (7 W-1 faces, 28/28 2D datasets identical between 7.0.1 and 7.0.2) in addition to `l1`/`l1t`.
 - 7.0.2 runs of Vermilion, the Stage 2 fixtures other than `both`, and the K cases.
 
 **Rotated ellipses (W-1).**

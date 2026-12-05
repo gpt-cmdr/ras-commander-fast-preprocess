@@ -1,0 +1,626 @@
+{
+  "model": "Scott AFB (SAFB_RAS2D g01/p07, USGS ScienceBase Silver Creek, 13 terrain mod layers)",
+  "simulation_window": "23MAR2023 06:00 to 23MAR2023 06:30 (5MIN output)",
+  "versions": {
+    "7.0.1": {
+      "hecras_version": "7.0.1",
+      "parity": {
+        "file_version": "HEC-RAS 7.0.1 June 2026",
+        "faces": 65501,
+        "cells": 27957,
+        "obstructed_faces": 6592,
+        "stage1_bitwise": [
+          65501,
+          65501
+        ],
+        "facepoints_bitwise": [
+          38377,
+          38377
+        ],
+        "stage2_cell_n_bitwise": [
+          27957,
+          27957
+        ],
+        "stage3_faces_bitwise": [
+          65501,
+          65501
+        ],
+        "stage4_vol_bitwise": [
+          27956,
+          27957
+        ],
+        "stage4_vol_first_mismatch": 7808,
+        "stage4_zmin_bitwise": [
+          27957,
+          27957
+        ],
+        "stage4_area_bitwise": [
+          27957,
+          27957
+        ]
+      },
+      "variants": {
+        "baseline": {
+          "compute_ok": true,
+          "geom_hdf_sha256_before_run": "6a1969cd7e9b5b44844b5150845b3378bfcc244cd2dfbab3237004fb6467aa97",
+          "geom_hdf_sha256_after_run": "085e97a308e8540d1716e9def7daf3a3bfb97c15486ec60e405b594e877980ba",
+          "geom_hdf_unchanged_by_solver": false,
+          "property_tables_current": true,
+          "property_tables_recomputed": false,
+          "property_table_message_lines": [
+            "Scott_AFB_2D: Mesh property tables are current."
+          ],
+          "volume_accounting": {
+            "Error": 0.006331451237201691,
+            "Error Percent": 0.01671694777905941,
+            "Total Boundary Flux of Water In": 19.42148780822754,
+            "Total Boundary Flux of Water Out": 0.06583281606435776,
+            "Vol Accounting in": "Acre Feet",
+            "Volume Ending": 37.81494140625,
+            "Volume Starting": 18.45295524597168
+          },
+          "max_depth_ft": 5.898345947265625,
+          "wet_cells": 2558,
+          "writeback": null
+        },
+        "rust": {
+          "compute_ok": true,
+          "geom_hdf_sha256_before_run": "67356232aad22f3ad6a785a7b850111644b376cf816bdc9485f43b458ba0db27",
+          "geom_hdf_sha256_after_run": "7e98c887e3e2810e57cb50795f4ecdad828c8988b97e6a0b6407aa5a27457f8e",
+          "geom_hdf_unchanged_by_solver": false,
+          "property_tables_current": true,
+          "property_tables_recomputed": false,
+          "property_table_message_lines": [
+            "Scott_AFB_2D: Mesh property tables are current."
+          ],
+          "volume_accounting": {
+            "Error": 0.006331451237201691,
+            "Error Percent": 0.01671694777905941,
+            "Total Boundary Flux of Water In": 19.42148780822754,
+            "Total Boundary Flux of Water Out": 0.06583281606435776,
+            "Vol Accounting in": "Acre Feet",
+            "Volume Ending": 37.81494140625,
+            "Volume Starting": 18.45295524597168
+          },
+          "max_depth_ft": 5.898345947265625,
+          "wet_cells": 2558,
+          "writeback": {
+            "datasets_written": 12,
+            "datasets_tracked": 189,
+            "datasets_changed": [
+              "Geometry/2D Flow Areas/Scott_AFB_2D/Cells Volume Elevation Values"
+            ],
+            "untouched_datasets_changed": [],
+            "file_byte_identical": false,
+            "mtime_restored": true,
+            "all_written_equal_existing": false
+          }
+        },
+        "canary": {
+          "compute_ok": true,
+          "geom_hdf_sha256_before_run": "368414b574da4eb108f715d61e13ba1120781cfda4cd96abc60cfe4ccb5c6e8f",
+          "geom_hdf_sha256_after_run": "09e8bee60faa3ed2b76f87250c71c3215a0808b813597846a7c621071486ad30",
+          "geom_hdf_unchanged_by_solver": false,
+          "property_tables_current": true,
+          "property_tables_recomputed": false,
+          "property_table_message_lines": [
+            "Scott_AFB_2D: Mesh property tables are current."
+          ],
+          "volume_accounting": {
+            "Error": 0.009835761040449142,
+            "Error Percent": 0.02596859261393547,
+            "Total Boundary Flux of Water In": 19.42148780822754,
+            "Total Boundary Flux of Water Out": 0.017365455627441406,
+            "Vol Accounting in": "Acre Feet",
+            "Volume Ending": 37.86807632446289,
+            "Volume Starting": 18.454116821289062
+          },
+          "max_depth_ft": 5.780853271484375,
+          "wet_cells": 2324,
+          "writeback": {
+            "datasets_written": 12,
+            "datasets_tracked": 189,
+            "datasets_changed": [
+              "Geometry/2D Flow Areas/Scott_AFB_2D/Cells Volume Elevation Values"
+            ],
+            "untouched_datasets_changed": [],
+            "file_byte_identical": false,
+            "mtime_restored": true,
+            "all_written_equal_existing": false
+          }
+        }
+      },
+      "rust_vs_baseline": {
+        "ts_wse": {
+          "shape": [
+            3,
+            27957
+          ],
+          "bitwise": true,
+          "n_diff": 0,
+          "max_abs_diff": 0.0
+        },
+        "ts_face_velocity": {
+          "shape": [
+            3,
+            65501
+          ],
+          "bitwise": true,
+          "n_diff": 0,
+          "max_abs_diff": 0.0
+        },
+        "max_wse": {
+          "shape": [
+            2,
+            27957
+          ],
+          "bitwise": true,
+          "n_diff": 0,
+          "max_abs_diff": 0.0
+        },
+        "max_face_velocity": {
+          "shape": [
+            2,
+            65501
+          ],
+          "bitwise": true,
+          "n_diff": 0,
+          "max_abs_diff": 0.0
+        },
+        "min_wse": {
+          "shape": [
+            2,
+            27957
+          ],
+          "bitwise": true,
+          "n_diff": 0,
+          "max_abs_diff": 0.0
+        },
+        "min_face_velocity": {
+          "shape": [
+            2,
+            65501
+          ],
+          "bitwise": true,
+          "n_diff": 0,
+          "max_abs_diff": 0.0
+        },
+        "ts_depth": {
+          "shape": [
+            3,
+            27957
+          ],
+          "bitwise": true,
+          "n_diff": 0,
+          "max_abs_diff": 0.0
+        },
+        "max_wse_ts": {
+          "shape": [
+            27957
+          ],
+          "bitwise": true,
+          "n_diff": 0,
+          "max_abs_diff": 0.0
+        },
+        "max_depth_ts": {
+          "shape": [
+            27957
+          ],
+          "bitwise": true,
+          "n_diff": 0,
+          "max_abs_diff": 0.0
+        },
+        "max_abs_face_velocity_ts": {
+          "shape": [
+            65501
+          ],
+          "bitwise": true,
+          "n_diff": 0,
+          "max_abs_diff": 0.0
+        }
+      },
+      "rust_vs_baseline_all_bitwise": true,
+      "rust_vs_baseline_volume_accounting_identical": true,
+      "canary_vs_baseline": {
+        "ts_wse": {
+          "shape": [
+            3,
+            27957
+          ],
+          "bitwise": false,
+          "n_diff": 6010,
+          "max_abs_diff": 3.110198974609375
+        },
+        "ts_face_velocity": {
+          "shape": [
+            3,
+            65501
+          ],
+          "bitwise": false,
+          "n_diff": 8051,
+          "max_abs_diff": 3.412373512983322
+        },
+        "max_wse": {
+          "shape": [
+            2,
+            27957
+          ],
+          "bitwise": false,
+          "n_diff": 3158,
+          "max_abs_diff": 1.410858154296875
+        },
+        "max_face_velocity": {
+          "shape": [
+            2,
+            65501
+          ],
+          "bitwise": false,
+          "n_diff": 5236,
+          "max_abs_diff": 3.412373512983322
+        },
+        "min_wse": {
+          "shape": [
+            2,
+            27957
+          ],
+          "bitwise": false,
+          "n_diff": 1757,
+          "max_abs_diff": 1.74029541015625
+        },
+        "min_face_velocity": {
+          "shape": [
+            2,
+            65501
+          ],
+          "bitwise": false,
+          "n_diff": 3285,
+          "max_abs_diff": 2.289273262023926
+        },
+        "ts_depth": {
+          "shape": [
+            3,
+            27957
+          ],
+          "bitwise": false,
+          "n_diff": 5988,
+          "max_abs_diff": 3.110198974609375
+        },
+        "max_wse_ts": {
+          "shape": [
+            27957
+          ],
+          "bitwise": false,
+          "n_diff": 2210,
+          "max_abs_diff": 1.410858154296875
+        },
+        "max_depth_ts": {
+          "shape": [
+            27957
+          ],
+          "bitwise": false,
+          "n_diff": 2202,
+          "max_abs_diff": 1.410858154296875
+        },
+        "max_abs_face_velocity_ts": {
+          "shape": [
+            65501
+          ],
+          "bitwise": false,
+          "n_diff": 3148,
+          "max_abs_diff": 2.925260066986084
+        }
+      },
+      "canary_diverged": true
+    },
+    "7.0.2": {
+      "hecras_version": "7.0.2",
+      "parity": {
+        "file_version": "HEC-RAS 7.0.2 October 2026",
+        "faces": 65501,
+        "cells": 27957,
+        "obstructed_faces": 6592,
+        "stage1_bitwise": [
+          65501,
+          65501
+        ],
+        "facepoints_bitwise": [
+          38377,
+          38377
+        ],
+        "stage2_cell_n_bitwise": [
+          27957,
+          27957
+        ],
+        "stage3_faces_bitwise": [
+          65501,
+          65501
+        ],
+        "stage4_vol_bitwise": [
+          27956,
+          27957
+        ],
+        "stage4_vol_first_mismatch": 7808,
+        "stage4_zmin_bitwise": [
+          27957,
+          27957
+        ],
+        "stage4_area_bitwise": [
+          27957,
+          27957
+        ]
+      },
+      "variants": {
+        "baseline": {
+          "compute_ok": true,
+          "geom_hdf_sha256_before_run": "47fdcf09611eb96c453e4a4b4addd02a0766040f00ba3c73b76c2ddf86241572",
+          "geom_hdf_sha256_after_run": "3dccb0c0c7a49f558e6d8c3c41080f32ef64e219175c79a35af10169cf5e44ff",
+          "geom_hdf_unchanged_by_solver": false,
+          "property_tables_current": true,
+          "property_tables_recomputed": false,
+          "property_table_message_lines": [
+            "Scott_AFB_2D: Mesh property tables are current."
+          ],
+          "volume_accounting": {
+            "Error": 0.006437995936721563,
+            "Error Percent": 0.016998205333948135,
+            "Total Boundary Flux of Water In": 19.42148780822754,
+            "Total Boundary Flux of Water Out": 0.06584429740905762,
+            "Vol Accounting in": "Acre Feet",
+            "Volume Ending": 37.815155029296875,
+            "Volume Starting": 18.453075408935547
+          },
+          "max_depth_ft": 5.898162841796875,
+          "wet_cells": 2558,
+          "writeback": null
+        },
+        "rust": {
+          "compute_ok": true,
+          "geom_hdf_sha256_before_run": "385a79e35a2410aa5764f5bd06c1e681fb2b9a041d703be34cfb08b8816c1567",
+          "geom_hdf_sha256_after_run": "235642100992d9d1bb8d1459063164ba41e572c2f091329bef1bb075495af350",
+          "geom_hdf_unchanged_by_solver": false,
+          "property_tables_current": true,
+          "property_tables_recomputed": false,
+          "property_table_message_lines": [
+            "Scott_AFB_2D: Mesh property tables are current."
+          ],
+          "volume_accounting": {
+            "Error": 0.006437995936721563,
+            "Error Percent": 0.016998205333948135,
+            "Total Boundary Flux of Water In": 19.42148780822754,
+            "Total Boundary Flux of Water Out": 0.06584429740905762,
+            "Vol Accounting in": "Acre Feet",
+            "Volume Ending": 37.815155029296875,
+            "Volume Starting": 18.453075408935547
+          },
+          "max_depth_ft": 5.898162841796875,
+          "wet_cells": 2558,
+          "writeback": {
+            "datasets_written": 12,
+            "datasets_tracked": 167,
+            "datasets_changed": [
+              "Geometry/2D Flow Areas/Scott_AFB_2D/Cells Volume Elevation Values"
+            ],
+            "untouched_datasets_changed": [],
+            "file_byte_identical": false,
+            "mtime_restored": true,
+            "all_written_equal_existing": false
+          }
+        },
+        "canary": {
+          "compute_ok": true,
+          "geom_hdf_sha256_before_run": "b295382b46b54f67e191eb080aa079418c161026bab7c1d59e0d67fdc6255fa0",
+          "geom_hdf_sha256_after_run": "c8cd825edd5180a15f0e1a8197deb2db821ecae5cdc7a101355c84abba1b08b6",
+          "geom_hdf_unchanged_by_solver": false,
+          "property_tables_current": true,
+          "property_tables_recomputed": false,
+          "property_table_message_lines": [
+            "Scott_AFB_2D: Mesh property tables are current."
+          ],
+          "volume_accounting": {
+            "Error": 0.009552009403705597,
+            "Error Percent": 0.025219332426786423,
+            "Total Boundary Flux of Water In": 19.42148780822754,
+            "Total Boundary Flux of Water Out": 0.017365455627441406,
+            "Vol Accounting in": "Acre Feet",
+            "Volume Ending": 37.86792755126953,
+            "Volume Starting": 18.454254150390625
+          },
+          "max_depth_ft": 5.780670166015625,
+          "wet_cells": 2324,
+          "writeback": {
+            "datasets_written": 12,
+            "datasets_tracked": 167,
+            "datasets_changed": [
+              "Geometry/2D Flow Areas/Scott_AFB_2D/Cells Volume Elevation Values"
+            ],
+            "untouched_datasets_changed": [],
+            "file_byte_identical": false,
+            "mtime_restored": true,
+            "all_written_equal_existing": false
+          }
+        }
+      },
+      "rust_vs_baseline": {
+        "ts_wse": {
+          "shape": [
+            3,
+            27957
+          ],
+          "bitwise": true,
+          "n_diff": 0,
+          "max_abs_diff": 0.0
+        },
+        "ts_face_velocity": {
+          "shape": [
+            3,
+            65501
+          ],
+          "bitwise": true,
+          "n_diff": 0,
+          "max_abs_diff": 0.0
+        },
+        "max_wse": {
+          "shape": [
+            2,
+            27957
+          ],
+          "bitwise": true,
+          "n_diff": 0,
+          "max_abs_diff": 0.0
+        },
+        "max_face_velocity": {
+          "shape": [
+            2,
+            65501
+          ],
+          "bitwise": true,
+          "n_diff": 0,
+          "max_abs_diff": 0.0
+        },
+        "min_wse": {
+          "shape": [
+            2,
+            27957
+          ],
+          "bitwise": true,
+          "n_diff": 0,
+          "max_abs_diff": 0.0
+        },
+        "min_face_velocity": {
+          "shape": [
+            2,
+            65501
+          ],
+          "bitwise": true,
+          "n_diff": 0,
+          "max_abs_diff": 0.0
+        },
+        "ts_depth": {
+          "shape": [
+            3,
+            27957
+          ],
+          "bitwise": true,
+          "n_diff": 0,
+          "max_abs_diff": 0.0
+        },
+        "max_wse_ts": {
+          "shape": [
+            27957
+          ],
+          "bitwise": true,
+          "n_diff": 0,
+          "max_abs_diff": 0.0
+        },
+        "max_depth_ts": {
+          "shape": [
+            27957
+          ],
+          "bitwise": true,
+          "n_diff": 0,
+          "max_abs_diff": 0.0
+        },
+        "max_abs_face_velocity_ts": {
+          "shape": [
+            65501
+          ],
+          "bitwise": true,
+          "n_diff": 0,
+          "max_abs_diff": 0.0
+        }
+      },
+      "rust_vs_baseline_all_bitwise": true,
+      "rust_vs_baseline_volume_accounting_identical": true,
+      "canary_vs_baseline": {
+        "ts_wse": {
+          "shape": [
+            3,
+            27957
+          ],
+          "bitwise": false,
+          "n_diff": 6010,
+          "max_abs_diff": 3.110595703125
+        },
+        "ts_face_velocity": {
+          "shape": [
+            3,
+            65501
+          ],
+          "bitwise": false,
+          "n_diff": 8050,
+          "max_abs_diff": 3.411139488220215
+        },
+        "max_wse": {
+          "shape": [
+            2,
+            27957
+          ],
+          "bitwise": false,
+          "n_diff": 3158,
+          "max_abs_diff": 1.4110107421875
+        },
+        "max_face_velocity": {
+          "shape": [
+            2,
+            65501
+          ],
+          "bitwise": false,
+          "n_diff": 5232,
+          "max_abs_diff": 3.411139488220215
+        },
+        "min_wse": {
+          "shape": [
+            2,
+            27957
+          ],
+          "bitwise": false,
+          "n_diff": 1758,
+          "max_abs_diff": 1.7396240234375
+        },
+        "min_face_velocity": {
+          "shape": [
+            2,
+            65501
+          ],
+          "bitwise": false,
+          "n_diff": 3292,
+          "max_abs_diff": 2.289274215698242
+        },
+        "ts_depth": {
+          "shape": [
+            3,
+            27957
+          ],
+          "bitwise": false,
+          "n_diff": 5988,
+          "max_abs_diff": 3.110595703125
+        },
+        "max_wse_ts": {
+          "shape": [
+            27957
+          ],
+          "bitwise": false,
+          "n_diff": 2210,
+          "max_abs_diff": 1.4110107421875
+        },
+        "max_depth_ts": {
+          "shape": [
+            27957
+          ],
+          "bitwise": false,
+          "n_diff": 2202,
+          "max_abs_diff": 1.4110107421875
+        },
+        "max_abs_face_velocity_ts": {
+          "shape": [
+            65501
+          ],
+          "bitwise": false,
+          "n_diff": 3147,
+          "max_abs_diff": 2.933784008026123
+        }
+      },
+      "canary_diverged": true
+    }
+  }
+}
