@@ -61,6 +61,9 @@ Processed, but with limited or no native comparison:
 - The 1D path writes back through Python (`scripts/xs_tables/write_back.py`, h5py); it is not
   pure Rust end to end.
 
+- Manning's n region `Internal Cells` matches native 7.0.2 in the Muncie g04 fixture. Native 7.0.1 orders cells differently within the same spatial bins.
+- LWI Vermilion has six differing long faces and five differing low-elevation centroids. The native-defect record describes the long-face integration race.
+
 See [validation.md, section 8](validation.md#8-coverage-gaps) for the full list of coverage
 gaps and [native-defects.md](native-defects.md) for the native HEC-RAS defects the engine
 reproduces by default and the opt-in corrections.

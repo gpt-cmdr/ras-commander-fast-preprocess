@@ -292,14 +292,30 @@ These are described in —
 - The Cummins SI geometry was computed with the US Customary conveyance constant 1.486. This should be confirmed against a GUI recompute (implementation-plan.md, P1.3 status).
 - On Weise, the RasMapper recompute path and the plan-compute path produce different face-profile endpoints, by up to 4.9e-6 m (status/workstream-a.md).
 
+## D-7. Extra flagged edges after a containment TIN edge split
+
+When the Stage 2 containment TIN splits a flagged edge, native's edge lookup marks all four
+edges incident to the split vertex. The engine reproduces those flags by default. Use
+`--correct-split-spokes` to flag only the two halves of the original edge. The default reproduces
+the native Vermilion infiltration parameters, including cell 68803.
+[R2b comparison](../evidence/residuals-r2b/fullcmp-ve-r2b.json)
+
+## D-8. Composite LC omits a GeoTIFF tile at a narrow overlap
+
+Native can omit the final tile row or column when it compares the partial-pixel range to a
+map-unit epsilon. The omitted pixels contribute as NoData. The engine reproduces this behavior
+in the Composite LC pass. Use `--correct-tiff-tile-drop` to read every overlapping GeoTIFF
+tile. The default reproduces the 60 affected cells in the Bald Eagle g09 fixture with 120 ft
+land cover. [R2b comparison](../evidence/residuals-r2b/fullcmp-lc120-r2b.json)
+
 ## Open items
 
 1. ~~Solver comparison for D-4.~~ Done on Bald Eagle `clc` p03 (2026-11-23; see D-4, Effect on models). Without rain the results are bitwise identical. With 2 in of rain, infiltration changes by −0.037% and maximum WSE changes by up to 1.24 ft (193 cells over 0.1 ft). Remaining: repeat with a real design-storm or rain-on-grid plan, and with Green-Ampt or Deficit & Constant layers, which may also act on ponded water without rain (not tested).
 2. ~~Confirm D-4 scheduling dependence natively.~~ **Rule found (R2, 2026-12-01):** the .NET `Parallel.For` schedule, bitwise with every native run at limits 1 to 16 on `clc`, g01 and g02 (see D-4). Remaining: a host with another processor count, and a model that is not Bald Eagle. Earlier notes: Confirmed on Bald Eagle `clc` (2026-11-23): limit 8 differs from limits 1, 2 and 4 in one cell (see D-4). Partition study (2026-11-29, see D-4): limits 1 to 4 equal one mask for the whole pass on `clc` and on g01 with Composite LC (87,039 cells); limits 5 to 8 start a second mask at cell 10,000 on `clc`; 16 differs again. Remaining: the rule above 4 workers and its dependence on the processor count, and a model that is not Bald Eagle (Cummins with Composite LC at 1, 4 and 8 workers).
 3. ~~Decide D-2 and D-3.~~ Decided in R2 (see D-1, D-2, D-3).
-4. **Polygon containment near a ring's closure (workstream P; resolved by workstreams R and S except one cell; narrowed in R2: native's infiltration class at 68803 equals Rust's, both region parts are closed, and the centre lies 615 ft from the apex where the bridge and closing constraints snap, question R2-2).** Workstream R's converted-ring DevTin explains ELC and Vermilion except Vermilion infiltration cell 68803. Workstream T showed that this is not a constraint-enforcement question. Rust already keeps crossing constraint edges as describes. In the arrangement of every converted-ring segment of `Barren Land`, the cell centre lies in the unbounded face, 24 ft from any bounded face, so no reachability flood can make it inside; native's 1000 there comes from another mechanism. Original note: native puts some points inside a land cover classification polygon or calibration region although they lie outside the stored ring (winding number 0), clustered near the ring's first and last vertices (ELC `Water`; Vermilion infiltration regions; Vermilion `VermRi_BayWater`).
+4. ~~Polygon containment near a ring's closure.~~ D-7 resolves the remaining Vermilion infiltration cell, 68803.
 5. ~~**Levee control points at a feature end.**~~ **Closed in R2:** ELC face 49594 came from the equal-station merge action, not from the control points. Earlier note, workstream P (resolved by workstream R except ELC face 49594): Workstream T compared native the native routine for the feature with Rust's ribbon TIN: identical (379 points, 594 triangles, every z). The remaining 0.029 ft is in the splice: native leaves the levee at a base vertex where it is 0.0286 ft above the base.
-6. **Composite LC with land cover coarser than the cells (workstream T; narrowed in R2: all 60 differing cells straddle a 256-pixel tile edge of the GeoTIFF; question R2-3).** On Bald Eagle g09 with a 120 ft land cover raster, 60 of 19,597 cells differ in Composite LC averages (`Cells Center Manning's n`, infiltration, percent impervious), with the base binary too. The sub-grid fit for pixels larger than the cell is not yet traced (question T-3).
+6. ~~Composite LC with land cover coarser than the cells.~~ D-8 resolves the 60 tile-edge cells in the Bald Eagle 120 ft test.
 
 ## P1. Pipe-network defects in 7.0.2
 
