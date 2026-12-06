@@ -7,7 +7,8 @@
 use anyhow::{Context, Result, bail, ensure};
 use ras_commander_fast_preprocess_hdf::GeometryHdf;
 
-use crate::geometry::{Record, floats, integer, records, text};
+use crate::bridge::geometry::{pairs, profile, rectangular_face, rectangular_window};
+use crate::geometry::{Record, floats, integer, read_geometry, records, text};
 
 const STRUCTURES: &str = "Geometry/Structures";
 const ATTRIBUTES: &str = "Geometry/Structures/Attributes";
@@ -134,6 +135,187 @@ fn read_opening(row: &Record) -> Result<Opening> {
     })
 }
 
+/// Internal station-elevation profiles of one rectangular bridge opening.
+/// Both arrays hold the upstream face first and downstream face second.
+#[derive(Debug)]
+pub struct BridgeFaceProfiles {
+    pub opening_index: usize,
+    pub open: [Vec<[f32; 2]>; 2],
+    pub with_piers: [Vec<[f32; 2]>; 2],
+}
+
+/// Build the rectangular bridge-face profiles from the crossing deck, piers
+/// and bounding sections. The deck windows delimit the bridge faces. The
+/// authored stagnation limits bound the flow split at the approach sections.
+pub fn bridge_face_profiles(hdf: &GeometryHdf) -> Result<Vec<(String, Vec<BridgeFaceProfiles>)>> {
+    let crossings = read_multiple_openings(hdf)?;
+    if !crossings
+        .iter()
+        .flat_map(|crossing| &crossing.openings)
+        .any(|opening| opening.kind == OpeningKind::Bridge)
+    {
+        return Ok(crossings
+            .into_iter()
+            .map(|crossing| (crossing.name, Vec::new()))
+            .collect());
+    }
+
+    let file = hdf.file();
+    let attributes = records(&file.dataset(ATTRIBUTES)?)?;
+    let table = records(&file.dataset(&format!("{STRUCTURES}/Table Info"))?)?;
+    let profiles = pairs(file, "Profile Data")?;
+    let (piers, pier_data) = match file.dataset(&format!("{STRUCTURES}/Pier Attributes")) {
+        Ok(dataset) => (records(&dataset)?, pairs(file, "Pier Data")?),
+        Err(_) => (Vec::new(), Vec::new()),
+    };
+    let geometry = read_geometry(hdf)?;
+    crossings
+        .into_iter()
+        .map(|crossing| {
+            let bridges: Vec<_> = crossing
+                .openings
+                .iter()
+                .enumerate()
+                .filter(|(_, opening)| opening.kind == OpeningKind::Bridge)
+                .collect();
+            if bridges.is_empty() {
+                return Ok((crossing.name, Vec::new()));
+            }
+            let row = &attributes[crossing.structure_index];
+            let info = table
+                .get(crossing.structure_index)
+                .context("missing Table Info")?;
+            let build = |face: &str, upstream: bool| {
+                ensure!(
+                    integer(info, &format!("{face} BR Profile (Count)"))? == 0
+                        && integer(info, &format!("{face} XS Profile (Count)"))? == 0,
+                    "{}: explicit {face} bridge ground profile",
+                    crossing.name,
+                );
+                let id = format!(
+                    "{}, {} ({})",
+                    text(row, &format!("{face} River"))?,
+                    text(row, &format!("{face} Reach"))?,
+                    text(row, &format!("{face} RS"))?,
+                );
+                let approach = geometry
+                    .sections
+                    .iter()
+                    .find(|s| s.id == id)
+                    .with_context(|| format!("missing {face} approach {id}"))?;
+                let deck = profile(&profiles, info, &format!("{face} BR Lid Profile"))?;
+                let windows: Vec<_> = deck
+                    .windows(4)
+                    .filter_map(|points| <&[[f32; 2]; 4]>::try_from(points).ok())
+                    .filter(|points| rectangular_window(points))
+                    .collect();
+                ensure!(
+                    windows.len() == bridges.len(),
+                    "{}: {face} deck has {} rectangular windows for {} bridge openings",
+                    crossing.name,
+                    windows.len(),
+                    bridges.len(),
+                );
+                let mut selected = vec![Vec::new(); windows.len()];
+                for pier in &piers {
+                    if usize::try_from(integer(pier, "Structure ID")?)? != crossing.structure_index
+                    {
+                        continue;
+                    }
+                    let station = floats(pier, &format!("{face} Station"))?;
+                    let index = windows
+                        .iter()
+                        .position(|p| p[1][0] < station && station < p[2][0])
+                        .with_context(|| {
+                            format!(
+                                "{}: {face} pier at {station} is outside the bridge windows",
+                                crossing.name
+                            )
+                        })?;
+                    selected[index].push(pier);
+                }
+                windows
+                    .into_iter()
+                    .zip(selected)
+                    .zip(&bridges)
+                    .map(|((window, local_piers), (index, opening))| {
+                        let limits = if upstream {
+                            opening.upstream
+                        } else {
+                            opening.downstream
+                        };
+                        ensure!(
+                            limits.left <= window[1][0] && window[2][0] <= limits.right,
+                            "{}: {face} deck window is outside the limits of opening {}",
+                            crossing.name,
+                            index + 1,
+                        );
+                        rectangular_face(
+                            approach,
+                            window,
+                            local_piers.into_iter(),
+                            &pier_data,
+                            face,
+                        )
+                    })
+                    .collect::<Result<Vec<_>>>()
+            };
+            let upstream = build("US", true)?;
+            let downstream = build("DS", false)?;
+            let faces = upstream
+                .into_iter()
+                .zip(downstream)
+                .zip(bridges)
+                .map(|((us, ds), (opening_index, _))| BridgeFaceProfiles {
+                    opening_index,
+                    open: [us.open.points, ds.open.points],
+                    with_piers: [us.section.points, ds.section.points],
+                })
+                .collect();
+            Ok((crossing.name, faces))
+        })
+        .collect()
+}
+
+/// Discharge coordinates of the 7.0.2 multiple-opening free-flow grid.
+///
+/// The hydraulic range search supplies the maximum discharge and, when
+/// present, the discharge at the 70% point. The first three nonzero points
+/// use fractions of point five in both grid layouts.
+pub fn free_flow_discharges(requested: u32, lower: Option<f32>, maximum: f32) -> Result<Vec<f32>> {
+    ensure!(
+        (8..=100).contains(&requested),
+        "invalid free-flow point count"
+    );
+    ensure!(maximum.is_finite() && maximum > 0.0, "invalid maximum discharge");
+    ensure!(
+        lower.is_none_or(|flow| flow.is_finite() && flow > 0.0 && flow < maximum),
+        "expected two positive increasing discharges",
+    );
+
+    let count = requested as usize;
+    let mut flows = vec![0.0; count];
+    let (hinge, hinge_flow) = lower.map_or((count, maximum), |flow| {
+        ((requested as f32 * 0.7) as usize, flow)
+    });
+    for (index, flow) in flows.iter_mut().enumerate().take(hinge - 1).skip(4) {
+        *flow = ((index - 2) as f32 / (hinge - 3) as f32) * hinge_flow;
+    }
+    flows[hinge - 1] = hinge_flow;
+    let fifth = flows[4];
+    flows[1..4].copy_from_slice(&[fifth * 0.1, fifth * 0.25, fifth * 0.6]);
+
+    if hinge < count {
+        let upper_steps = (count - hinge) as f32;
+        let upper_span = maximum - hinge_flow;
+        for (index, flow) in flows[hinge..count - 1].iter_mut().enumerate() {
+            *flow = ((index + 1) as f32 / upper_steps) * upper_span + hinge_flow;
+        }
+        flows[count - 1] = maximum;
+    }
+    Ok(flows)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -192,6 +374,20 @@ mod tests {
             }
         );
         assert_eq!(crossing.openings[2].upstream.left, 85.0);
+    }
+
+    #[test]
+    fn free_flow_grid_uses_one_or_two_linear_segments() {
+        assert_eq!(
+            free_flow_discharges(10, Some(40.0), 100.0).unwrap(),
+            [0.0, 2.0, 5.0, 12.0, 20.0, 30.0, 40.0, 60.0, 80.0, 100.0],
+        );
+        assert_eq!(
+            free_flow_discharges(11, None, 80.0).unwrap(),
+            [0.0, 2.0, 5.0, 12.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0],
+        );
+        assert!(free_flow_discharges(7, None, 100.0).is_err());
+        assert!(free_flow_discharges(10, Some(40.0), 40.0).is_err());
     }
 
     #[test]

@@ -985,14 +985,30 @@ this qualification. Earlier HEC-RAS releases provide supplementary evidence.
 
 The cross-section crate reads `Geometry/Structures/Multiple Opening Attributes` in authored
 order and resolves its `Structure ID` to the parent structure. Each opening has its own upstream
-and downstream stagnation limits. Adjacent ranges can overlap. The 7.0.1 scope fixture for
-`MULTOPEN.g02` contains a five-barrel culvert opening and two bridge openings at Beaver Creek,
-Kentwood, river station 5.4. The native HDF contains the authored opening records and no
-structure property tables. The geometry bytes in the 6.6 and 7.0 example archives are identical.
-
-The `multiple-openings` refusal remains in effect. Qualification requires a fresh native
-structure property-table reference and comparison of the generated tables and connectivity.
+and downstream stagnation limits. Adjacent ranges can overlap. `MULTOPEN.g02` contains a
+five-barrel culvert opening and two bridge openings at Beaver Creek, Kentwood, river station 5.4.
+The geometry bytes in the 6.6 and 7.0 example archives are identical.
 [HEC-RAS Applications Guide, Multiple Openings](https://www.hec.usace.army.mil/confluence/rasdocs/rasappguide/latest/multiple-openings-example-5)
+
+Two independent HEC-RAS 7.0.2 preprocessing runs used RAS Commander with the pinned Wine image
+and a staged unsteady plan referencing the stock geometry. Both runs generated the 1D tables
+from scratch. The 70 compared geometry datasets matched bitwise across the runs. The native
+structure output has one rating family with 50 free-flow points, 50 submerged curves and
+1,137 stored rows. The crossing adds one solver node and no auxiliary cross-section row.
+
+The Rust diagnostics compare the solver connectivity and eight internal bridge-face profiles
+with native output. The free-flow discharge and submerged tailwater grid comparisons use
+range endpoints from the native reference. Reducing the authored headwater limit from
+220.5 ft to 215.0 ft produced a single-segment discharge grid and an 800-row family. That
+variant generated its tables before the unsteady solver exceeded the reduced rating range.
+A cross-section diagnostic found different reach-cell counts at the two ends of the reach.
+The native cell grids start at the lowest ground elevation there, below the cross-section
+invert inside the levees.
+
+The `multiple-openings` refusal remains in effect. Full qualification requires generating the
+combined rating family from authored geometry, including its hydraulic range, flow allocation
+among openings, and headwater at each free-flow and submerged point. It also requires a solver
+run using the generated tables. Native 6.6 and 6.4.1 equivalence remains open.
 
 ## 9. ras-commander harness runs
 
@@ -1058,6 +1074,7 @@ Resolved on 2026-11-29 and removed from this list: the X regression count (12 ca
 | `RAS_PREPROCESS_TERRAIN_MODS_O_FIXTURES` | a local work folder | O cases | `terrain_mods` |
 | `RAS_PREPROCESS_TERRAIN_MODS_ELLIPSE_FIXTURES` | a local work folder | W cases, l1, l1t (7.0.2) | `terrain_mods` |
 | `RAS_PREPROCESS_XS_FIXTURES` | a local work folder | D1 cross-section geometry and plan pairs (7.0.2) | `native_grid`, `native_bitwise`, `native_tables`, `one_d` |
+| `RAS_PREPROCESS_MULTIPLE_OPENING_FIXTURE` | `<RAS_PREPROCESS_XS_FIXTURES>/multiple-openings` | 7.0.2 native `beaver.g02.hdf` and `beaver.x02` for `MULTOPEN.g02`, plus `beaver-hw215.g02.hdf` for its 215 ft headwater-limit variant | `native_tables` (tests matching `multiple_opening`) |
 | `RAS_PREPROCESS_S2_FIXTURES` | a local work folder | S2 geometries: inline, lidded, pilot and end-walled sections (7.0.2) | `native_bitwise`, `native_tables` (and S2's `storage_s2`) |
 | `RAS_PREPROCESS_D4_FIXTURES` | a local work folder | `clc` native 7.0.2 runs at 7 worker limits | `stage2_corrections` |
 | `RAS_PREPROCESS_D2_FIXTURE` | a local work folder | ga-full with the two Green-Ampt optional variables blanked | `stage2_corrections` |

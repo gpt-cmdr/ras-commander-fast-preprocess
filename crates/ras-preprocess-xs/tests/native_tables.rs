@@ -14,7 +14,8 @@ use std::path::PathBuf;
 use anyhow::Result;
 use ras_commander_fast_preprocess_hdf::GeometryHdf;
 use ras_commander_fast_preprocess_xs::{
-    PowerBody, Refused, Values, junction_layouts, read_geometry, set_power_body, tables,
+    PowerBody, Refused, Values, compare_topology, compile_topology, compile_topology_unchecked,
+    junction_layouts, read_geometry, read_topology_input, set_power_body, tables,
 };
 
 fn fixtures() -> PathBuf {
@@ -147,6 +148,181 @@ fn junction_without_text_geometry_is_refused() -> Result<()> {
 fn beaver_creek_writes_every_native_table() -> Result<()> {
     // River station 5.13 combines a permanent ineffective block with a levee.
     assert_native("bridge", "beaver.g01.hdf", None)
+}
+
+fn multiple_opening_fixture(filename: &str) -> Option<PathBuf> {
+    let dir = std::env::var_os("RAS_PREPROCESS_MULTIPLE_OPENING_FIXTURE")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| fixtures().join("multiple-openings"));
+    let path = dir.join(filename);
+    if !path.is_file() {
+        fixture_policy::missing(format_args!("multiple-opening fixture {}", path.display()));
+        return None;
+    }
+    Some(path)
+}
+
+// The line arguments identify point-count records in the frozen native
+// beaver.x02 that RAS wrote for the modified (multiple-opening) geometry.
+fn native_profile_at(lines: &[&str], count_line: usize) -> Result<Vec<[f32; 2]>> {
+    let count = lines[count_line - 1].trim().parse::<usize>()?;
+    let words = lines[count_line..count_line + count.div_ceil(5)]
+        .iter()
+        .flat_map(|line| line.as_bytes().chunks_exact(8))
+        .take(2 * count)
+        .map(|word| Ok(std::str::from_utf8(word)?.trim().parse::<f32>()?))
+        .collect::<Result<Vec<_>>>()?;
+    assert_eq!(words.len(), 2 * count);
+    Ok(words.chunks_exact(2).map(|p| [p[0], p[1]]).collect())
+}
+
+#[test]
+fn multiple_opening_bridge_faces_match_native() -> Result<()> {
+    use ras_commander_fast_preprocess_xs::multiple_openings::bridge_face_profiles;
+
+    let Some(path) = multiple_opening_fixture("beaver.g02.hdf") else {
+        return Ok(());
+    };
+    let run_path = path.with_file_name("beaver.x02");
+    if !run_path.is_file() {
+        fixture_policy::missing(format_args!(
+            "multiple-opening run file {}",
+            run_path.display()
+        ));
+        return Ok(());
+    }
+    let hdf = GeometryHdf::open(&path)?;
+    let crossings = bridge_face_profiles(&hdf)?;
+    let [(crossing, faces)] = crossings.as_slice() else {
+        panic!("expected one multiple-opening crossing");
+    };
+    assert_eq!(crossing, "Beaver Creek, Kentwood (5.4)");
+    let [main, relief] = faces.as_slice() else {
+        panic!("expected two bridge openings");
+    };
+    assert_eq!([main.opening_index, relief.opening_index], [1, 2]);
+
+    let run = std::fs::read_to_string(run_path)?;
+    let lines: Vec<_> = run.lines().collect();
+    for (actual, counts) in [
+        (&main.open, [245, 289]),
+        (&main.with_piers, [267, 311]),
+        (&relief.open, [374, 408]),
+        (&relief.with_piers, [388, 423]),
+    ] {
+        for (points, line) in actual.iter().zip(counts) {
+            let native = native_profile_at(&lines, line)?;
+            assert_eq!(points.len(), native.len(), "native record at line {line}");
+            for (i, (a, b)) in points.iter().zip(native).enumerate() {
+                assert_eq!(
+                    a.map(f32::to_bits),
+                    b.map(f32::to_bits),
+                    "native record at line {line}, point {i}",
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn multiple_opening_rating_grids_match_native() -> Result<()> {
+    use ras_commander_fast_preprocess_xs::{
+        bridge::tailwaters, multiple_openings::free_flow_discharges,
+    };
+
+    let Some(path) = multiple_opening_fixture("beaver.g02.hdf") else {
+        return Ok(());
+    };
+    let hdf = GeometryHdf::open(&path)?;
+    let family = "Geometry/Structures/Property Tables/Beaver Creek, Kentwood (5.4)";
+    let values = hdf
+        .file()
+        .dataset(&format!("{family}/Values"))?
+        .read_array::<f32>()?;
+    let info = hdf
+        .file()
+        .dataset(&format!("{family}/Info"))?
+        .read_array::<i32>()?;
+    assert_eq!(info.shape(), [51, 2]);
+    assert_eq!(values.shape(), [1137, 2]);
+    // Range endpoints observed in the native free-flow curve, at rows 35 and 50.
+    let flow = free_flow_discharges(
+        50,
+        Some(f32::from_bits(0x46938a0d)),
+        f32::from_bits(0x4786c4cc),
+    )?;
+    for (i, q) in flow.iter().enumerate() {
+        assert_eq!(q.to_bits(), values[[i, 0]].to_bits(), "flow row {}", i + 1);
+    }
+
+    // The same spacing routine serves the submerged tailwaters. The default
+    // upper limit on this crossing is half a foot below the last free-flow stage.
+    let stages = tailwaters(f32::from_bits(0x434b368e), values[[49, 1]] - 0.5, 50);
+    for (i, stage) in stages.iter().enumerate() {
+        let start = usize::try_from(info[[i + 1, 0]])?;
+        assert_eq!(0, values[[start, 0]].to_bits());
+        assert_eq!(
+            stage.to_bits(),
+            values[[start, 1]].to_bits(),
+            "tailwater row {}",
+            i + 1
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn multiple_opening_single_segment_rating_grid_matches_native() -> Result<()> {
+    use ras_commander_fast_preprocess_xs::multiple_openings::free_flow_discharges;
+
+    let Some(path) = multiple_opening_fixture("beaver-hw215.g02.hdf") else {
+        return Ok(());
+    };
+    let hdf = GeometryHdf::open(&path)?;
+    let family = "Geometry/Structures/Property Tables/Beaver Creek, Kentwood (5.4)";
+    let values = hdf
+        .file()
+        .dataset(&format!("{family}/Values"))?
+        .read_array::<f32>()?;
+    assert_eq!(values.shape(), [800, 2]);
+    let discharges = free_flow_discharges(50, None, f32::from_bits(0x466e146a))?;
+    for (i, discharge) in discharges.iter().enumerate() {
+        assert_eq!(
+            discharge.to_bits(),
+            values[[i, 0]].to_bits(),
+            "flow row {}",
+            i + 1,
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn multiple_opening_connectivity_matches_native() -> Result<()> {
+    let Some(path) = multiple_opening_fixture("beaver.g02.hdf") else {
+        return Ok(());
+    };
+    let hdf = GeometryHdf::open(&path)?;
+    let input = read_topology_input(&hdf, None)?;
+    let topology = compile_topology_unchecked(&input, &[])?;
+    let compared = compare_topology(&hdf, &topology)?;
+    assert!(!compared.is_empty());
+    let unequal: Vec<_> = compared
+        .iter()
+        .filter(|(_, status)| status != "bitwise")
+        .collect();
+    assert!(
+        unequal.is_empty(),
+        "multiple-opening connectivity: {unequal:?}"
+    );
+
+    // The connectivity diagnostic cannot authorize a write while the crossing's
+    // combined rating family is still unqualified.
+    assert!(compile_topology(&input, &[]).is_err());
+    let geometry = read_geometry(&hdf)?;
+    assert!(tables(&geometry, None).err().is_some_and(|e| e.is::<Refused>()));
+    Ok(())
 }
 
 #[test]

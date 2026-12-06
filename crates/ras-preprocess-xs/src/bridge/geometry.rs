@@ -525,18 +525,33 @@ fn interior<'a>(
         "bridge face has an explicit ground profile"
     );
     let lid = profile(profiles, info, &format!("{face} BR Lid Profile"))?;
-    ensure!(
-        lid.len() == 6
-            && lid[1][0] == lid[2][0]
-            && lid[3][0] == lid[4][0]
-            && lid[2][1] == lid[3][1]
-            && lid[1][1] < lid[2][1]
-            && lid[4][1] < lid[3][1],
-        "bridge face does not have a single rectangular deck opening"
-    );
-    let left = lid[2][0];
-    let right = lid[3][0];
-    let soffit = lid[2][1];
+    let window = lid
+        .get(1..5)
+        .and_then(|points| <&[[f32; 2]; 4]>::try_from(points).ok())
+        .filter(|points| lid.len() == 6 && rectangular_window(points))
+        .context("bridge face does not have a single rectangular deck opening")?;
+    rectangular_face(approach, window, piers, pier_data, face)
+}
+
+pub(crate) fn rectangular_window(lid: &[[f32; 2]; 4]) -> bool {
+    lid[0][0] == lid[1][0]
+        && lid[1][0] < lid[2][0]
+        && lid[2][0] == lid[3][0]
+        && lid[1][1] == lid[2][1]
+        && lid[0][1] < lid[1][1]
+        && lid[3][1] < lid[2][1]
+}
+
+pub(crate) fn rectangular_face<'a>(
+    approach: &Section,
+    lid: &[[f32; 2]; 4],
+    piers: impl Iterator<Item = &'a Record>,
+    pier_data: &[[f32; 2]],
+    face: &str,
+) -> Result<Face> {
+    let left = lid[1][0];
+    let right = lid[2][0];
+    let soffit = lid[1][1];
     ensure!(
         left < right
             && approach.points.first().is_some_and(|p| p[0] <= left)
@@ -640,19 +655,19 @@ fn interior<'a>(
         // field G: the lid's walls stand on the ground at the opening ends,
         // so the lid acts from the higher end (213.5 on both Beaver faces,
         //).
-        lid_min: lid[1][1]
+        lid_min: lid[0][1]
             .max(ground_at(&approach.points, left)?)
-            .max(lid[4][1].max(ground_at(&approach.points, right)?))
+            .max(lid[3][1].max(ground_at(&approach.points, right)?))
             .min(soffit),
     })
 }
 
 /// A bridge face section, the same opening without piers, and its soffit.
-pub(super) struct Face {
-    pub(super) section: Section,
+pub(crate) struct Face {
+    pub(crate) section: Section,
     pub(super) tall: Section,
     pub(super) openings: Vec<(f32, f32)>,
-    pub(super) open: Section,
+    pub(crate) open: Section,
     pub(super) soffit: f32,
     pub(super) lid_min: f32,
     /// Ground under each pier, from its left to its right edge.
