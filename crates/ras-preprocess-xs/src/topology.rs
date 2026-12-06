@@ -510,7 +510,23 @@ enum Coupling {
 
 /// Compile the connectivity tables. Unobserved configurations are refused with a reason.
 pub fn compile(input: &TopologyInput, junctions: &[JunctionLayout]) -> Result<Topology> {
-    let refusals = refusals(input, junctions);
+    compile_with_lateral_tailwater(input, junctions, false)
+}
+
+/// Compile the 1D solver connectivity of a 7.0.2 mixed geometry with laterals to the mesh.
+pub fn compile_with_mesh_laterals(
+    input: &TopologyInput,
+    junctions: &[JunctionLayout],
+) -> Result<Topology> {
+    compile_with_lateral_tailwater(input, junctions, true)
+}
+
+fn compile_with_lateral_tailwater(
+    input: &TopologyInput,
+    junctions: &[JunctionLayout],
+    mesh_laterals: bool,
+) -> Result<Topology> {
+    let refusals = refusals(input, junctions, mesh_laterals);
     if !refusals.is_empty() {
         return Err(crate::Refused { reasons: refusals }.into());
     }
@@ -519,7 +535,7 @@ pub fn compile(input: &TopologyInput, junctions: &[JunctionLayout]) -> Result<To
 
 /// The reasons [compile] would refuse a geometry (empty when it is qualified).
 pub fn refusal_reasons(input: &TopologyInput, junctions: &[JunctionLayout]) -> Vec<String> {
-    refusals(input, junctions)
+    refusals(input, junctions, false)
 }
 
 /// Compile without the qualification refusals, for comparisons with native output only:
@@ -799,7 +815,7 @@ pub fn compile_unchecked(input: &TopologyInput, junctions: &[JunctionLayout]) ->
                             "SA" | "2D" => {
                                 let area = area_index(&structure.ds_area)?;
                                 // Native lateral IBC records address both kinds by the shared
-                                // area index. The mixed 2D case remains comparison-only.
+                                // area index.
                                 let nl = -i32::try_from(area + 1)?;
                                 Some((
                                     Class::La,
@@ -1432,7 +1448,7 @@ pub fn compile_unchecked(input: &TopologyInput, junctions: &[JunctionLayout]) ->
 }
 
 /// Configurations the S2 fixtures do not cover. The compiler refuses them.
-fn refusals(input: &TopologyInput, junctions: &[JunctionLayout]) -> Vec<String> {
+fn refusals(input: &TopologyInput, junctions: &[JunctionLayout], mesh_laterals: bool) -> Vec<String> {
     let mut out = Vec::new();
     if input.reaches.is_empty() {
         let storage = input
@@ -1469,7 +1485,9 @@ fn refusals(input: &TopologyInput, junctions: &[JunctionLayout]) -> Vec<String> 
                         s.us_type
                     ));
                 }
-                if !matches!(s.ds_type.as_str(), "SA" | "XS" | "--") {
+                if !matches!(s.ds_type.as_str(), "SA" | "XS" | "--")
+                    && !(mesh_laterals && s.ds_type == "2D")
+                {
                     out.push(format!(
                         "lateral structure {label}: tailwater type {:?} is not qualified",
                         s.ds_type

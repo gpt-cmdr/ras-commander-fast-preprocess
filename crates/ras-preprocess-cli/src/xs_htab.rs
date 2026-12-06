@@ -521,6 +521,26 @@ pub fn compute(
     text_geometry: Option<PathBuf>,
     power_body: ras_commander_fast_preprocess_xs::PowerBody,
 ) -> Result<OneD> {
+    compute_with_scope(hdf, g_hdf, text_geometry, power_body, false)
+}
+
+pub fn compute_mixed(
+    hdf: &GeometryHdf,
+    g_hdf: &std::path::Path,
+    text_geometry: Option<PathBuf>,
+    power_body: ras_commander_fast_preprocess_xs::PowerBody,
+) -> Result<OneD> {
+    compute_with_scope(hdf, g_hdf, text_geometry, power_body, true)
+}
+
+fn compute_with_scope(
+    hdf: &GeometryHdf,
+    g_hdf: &std::path::Path,
+    text_geometry: Option<PathBuf>,
+    power_body: ras_commander_fast_preprocess_xs::PowerBody,
+    mixed: bool,
+) -> Result<OneD> {
+    use ras_commander_fast_preprocess_xs as xs;
     let reasons = structure_refusals(hdf)?;
     if !reasons.is_empty() {
         return Err(ras_commander_fast_preprocess_xs::Refused { reasons }.into());
@@ -535,7 +555,22 @@ pub fn compute(
     };
     // The connectivity refusals are cheap and come before the cross-section tables.
     let started = std::time::Instant::now();
-    let (topology, polygon_area) = connectivity(hdf, text.as_deref())?;
+    let (topology, polygon_area) = if mixed {
+        let input = xs::read_topology_input(hdf, text.as_deref())?;
+        let layout = text.as_deref().map(xs::junction_layouts).transpose()?.unwrap_or_default();
+        let topology = xs::compile_with_mesh_laterals(&input, &layout)?;
+        let reasons: Vec<_> = xs::compare_topology(hdf, &topology)?
+            .into_iter()
+            .filter(|(_, status)| status != "bitwise")
+            .map(|(path, status)| format!("{path}: {status}"))
+            .collect();
+        if !reasons.is_empty() {
+            return Err(xs::Refused { reasons }.into());
+        }
+        (topology, None)
+    } else {
+        connectivity(hdf, text.as_deref())?
+    };
     ras_commander_fast_preprocess_xs::set_power_body(power_body);
     let geometry = ras_commander_fast_preprocess_xs::read_geometry(hdf)?;
     let read_seconds = started.elapsed().as_secs_f64();
@@ -546,7 +581,23 @@ pub fn compute(
         _ => None,
     };
     let computed = std::time::Instant::now();
-    let tables = ras_commander_fast_preprocess_xs::tables(&geometry, layouts.as_deref())?;
+    let tables = if mixed {
+        let tables = xs::tables_with_mesh(&geometry, layouts.as_deref())?;
+        for table in &tables.datasets {
+            let equal = hdf.read_raw(&table.path)?.is_some_and(|(shape, raw)| {
+                shape.iter().copied().eq(table.shape.iter().map(|n| *n as u64))
+                    && raw == table.values.le_bytes()
+            });
+            if !equal {
+                return Err(xs::Refused {
+                    reasons: vec![format!("{}: generated cross-section table differs from native", table.path)],
+                }.into());
+            }
+        }
+        tables
+    } else {
+        xs::tables(&geometry, layouts.as_deref())?
+    };
     Ok(OneD {
         geometry_hdf: g_hdf.to_path_buf(),
         text_geometry: text_path.filter(|_| text.is_some()),

@@ -346,7 +346,9 @@ def section_ids(f: h5py.File) -> list[str]:
     return [f"{dec(r)}, {dec(c)} ({dec(s)})" for r, c, s in zip(a["River"], a["Reach"], a["RS"])]
 
 
-def check_target(f: h5py.File, manifest: dict, source: Path | None) -> list[str]:
+def check_target(
+    f: h5py.File, manifest: dict, source: Path | None, *, retain_connectivity: bool = False
+) -> list[str]:
     checks = []
     fv = f.attrs.get("File Version", b"")
     fv = fv.decode() if isinstance(fv, bytes) else str(fv)
@@ -360,7 +362,8 @@ def check_target(f: h5py.File, manifest: dict, source: Path | None) -> list[str]
         checks.append("native connectivity tables present and retained")
     else:
         _check(gp is not None and "XSEC Properties" in gp, "the target lacks Geometry/GeomPreprocess/XSEC Properties")
-        checks.append("connectivity tables replaced from the bundle")
+        checks.append("native connectivity verified against the bundle" if retain_connectivity
+                      else "connectivity tables replaced from the bundle")
     ics = gp.get("XSEC Properties")
     if ics is not None and "ICS" in ics.attrs:
         _check(int(ics.attrs["ICS"]) == manifest["section_count"], "XSEC Properties ICS != section count")

@@ -6,9 +6,8 @@
 //! the placeholder 1D network. This crate regenerates:
 //!
 //! - the six `2DBR *` tables of 2D bridges ([`bridge`]);
-//! - `Default Weir Connectivity` (face points and stations) of SA/2D connections, in Ras.exe's
-//!   x87 extended-precision arithmetic ([`weir`], [`x87`]); the river side of lateral structures
-//!   is refused, so the table is written only for geometries without them;
+//! - `Default Weir Connectivity` of SA/2D connections and the supported lateral structures,
+//!   including the river cross-section stations and 2D face points;
 //!
 //! and checks the RasGeomPreprocess inventory rules ([`inventory`]). The 2D-bridge family of
 //! curves (`Property Tables/<area>, <bridge>`) is not regenerated: it is the 1D four-section
@@ -18,6 +17,7 @@ pub mod bridge;
 pub mod input;
 pub mod inventory;
 pub mod output;
+mod river;
 pub mod walk;
 pub mod weir;
 pub mod x87;
@@ -90,7 +90,7 @@ fn structure_parity(native: &Hdf5File, table: &str, product: &Dataset, id: usize
     json!({"bitwise": differing == 0, "rows": ours.len(), "native_rows": theirs.len(), "differing_rows": differing})
 }
 
-/// One stored `Default Weir Connectivity` row of a structure.
+/// One `Default Weir Connectivity` row after resolving its face point or river station.
 #[derive(Debug, Clone)]
 struct NativeRow {
     side: String,
@@ -98,15 +98,25 @@ struct NativeRow {
     station: Option<f32>,
 }
 
-fn facepoints_match(ours: &[weir::Row], theirs: &[NativeRow]) -> bool {
+impl From<&weir::Row> for NativeRow {
+    fn from(row: &weir::Row) -> Self {
+        Self {
+            side: row.side.into(),
+            facepoint: row.facepoint.to_string(),
+            station: row.station,
+        }
+    }
+}
+
+fn facepoints_match(ours: &[NativeRow], theirs: &[NativeRow]) -> bool {
     ours.len() == theirs.len()
         && ours
             .iter()
             .zip(theirs)
-            .all(|(a, b)| a.side == b.side && a.facepoint.to_string() == b.facepoint)
+            .all(|(a, b)| a.side == b.side && a.facepoint == b.facepoint)
 }
 
-fn stations_match(ours: &[weir::Row], theirs: &[NativeRow]) -> bool {
+fn stations_match(ours: &[NativeRow], theirs: &[NativeRow]) -> bool {
     facepoints_match(ours, theirs)
         && ours
             .iter()
@@ -115,7 +125,7 @@ fn stations_match(ours: &[weir::Row], theirs: &[NativeRow]) -> bool {
 }
 
 /// Per-side row counts and bitwise outcome.
-fn side_parity(ours: &[weir::Row], theirs: &[NativeRow]) -> Value {
+fn side_parity(ours: &[NativeRow], theirs: &[NativeRow]) -> Value {
     let mut out = serde_json::Map::new();
     for side in ["HW", "TW"] {
         let a = ours
@@ -135,7 +145,7 @@ fn side_parity(ours: &[weir::Row], theirs: &[NativeRow]) -> Value {
             .iter()
             .zip(&b)
             .filter(|(x, y)| {
-                x.facepoint.to_string() != y.facepoint
+                x.facepoint != y.facepoint
                     || x.station.map(f32::to_bits) != y.station.map(f32::to_bits)
             })
             .count()
@@ -197,16 +207,19 @@ pub fn run(file: &Hdf5File, native: &Hdf5File) -> Result<Option<Outcome>> {
         output::compare_group(native, STRUCTURES, &all_tables)?
     };
 
-    let maps = weir::build(&input);
-    let rows = maps.iter().flat_map(|m| m.rows.clone()).collect::<Vec<_>>();
-    let complete = maps
-        .iter()
-        .all(|m| m.refused.is_none() && m.stations_refused.is_none());
-    let weir_product = if complete {
-        output::weir_product(&rows)
-    } else {
-        None
-    };
+    let river_headwaters = river::read(file, &input)?;
+    let maps = weir::build_with_headwaters(&input, |id| {
+        river_headwaters.get(&id).and_then(|r| r.as_ref().ok())
+    });
+    // Inline structures and 1D road crossings do not contribute weir-map rows.
+    // Keep their diagnostic refusals while comparing the complete weir-map dataset.
+    let complete = maps.iter().zip(&input.structures).all(|(map, structure)| {
+        let one_d_crossing = matches!(structure.kind.as_str(), "Inline" | "Bridge" | "Culvert")
+            && structure.us.kind == "XS"
+            && structure.ds.kind == "XS";
+        (!river_headwaters.is_empty() && one_d_crossing)
+            || (map.refused.is_none() && map.stations_refused.is_none())
+    });
     let weir_path = format!("{STRUCTURES}/{}", output::WEIR_CONNECTIVITY);
     let native_weir = native
         .dataset(&weir_path)
@@ -215,6 +228,7 @@ pub fn run(file: &Hdf5File, native: &Hdf5File) -> Result<Option<Outcome>> {
         .transpose()?
         .unwrap_or_default();
     let mut weir_rows = Vec::new();
+    let mut product_rows = Vec::new();
     for m in &maps {
         let theirs = native_weir
             .iter()
@@ -240,12 +254,51 @@ pub fn run(file: &Hdf5File, native: &Hdf5File) -> Result<Option<Outcome>> {
             "notes": m.notes,
             "native_rows": theirs.len(),
         });
+        if let Some(headwater) = river_headwaters.get(&m.structure) {
+            row["river_headwater"] = match headwater {
+                Ok(headwater) => {
+                    let stations = &headwater.stations;
+                    let target = theirs.iter().filter(|r| r.side == "HW");
+                    let native_count = target.clone().count();
+                    let unequal = stations
+                        .iter()
+                        .zip(target)
+                        .filter(|((id, z), r)| {
+                            id != &r.facepoint || Some(z.to_bits()) != r.station.map(f32::to_bits)
+                        })
+                        .count()
+                        + stations.len().abs_diff(native_count);
+                    json!({
+                        "status": if unequal == 0 { "bitwise" } else { "different" },
+                        "rows": stations.len(),
+                        "native_rows": native_count,
+                        "differing_rows": unequal,
+                    })
+                }
+                Err(error) => json!({"status": "refused", "reason": error.to_string()}),
+            };
+        }
         if m.refused.is_none() {
-            row["rows"] = json!(m.rows.len());
-            row["sides"] = side_parity(&m.rows, &theirs);
-            row["facepoints_identical"] = json!(facepoints_match(&m.rows, &theirs));
+            let ours = river_headwaters
+                .get(&m.structure)
+                .and_then(|r| r.as_ref().ok())
+                .into_iter()
+                .flat_map(|headwater| &headwater.stations)
+                .map(|(id, station)| NativeRow {
+                    side: "HW".into(),
+                    facepoint: id.clone(),
+                    station: Some(*station),
+                })
+                .chain(m.rows.iter().map(NativeRow::from))
+                .collect::<Vec<_>>();
+            row["rows"] = json!(ours.len());
+            row["sides"] = side_parity(&ours, &theirs);
+            row["facepoints_identical"] = json!(facepoints_match(&ours, &theirs));
             if m.stations_refused.is_none() {
-                row["stations_bitwise"] = json!(stations_match(&m.rows, &theirs));
+                row["stations_bitwise"] = json!(stations_match(&ours, &theirs));
+            }
+            if complete {
+                product_rows.extend(ours.into_iter().map(|row| (m.structure, row)));
             }
         } else if !m.diagnostic_rows.is_empty() {
             let sides = m
@@ -258,20 +311,29 @@ pub fn run(file: &Hdf5File, native: &Hdf5File) -> Result<Option<Outcome>> {
                 .filter(|t| sides.contains(t.side.as_str()))
                 .cloned()
                 .collect::<Vec<_>>();
-            row["diagnostic_2d_sides"] = side_parity(&m.diagnostic_rows, &native_2d);
+            let ours = m.diagnostic_rows.iter().map(NativeRow::from).collect::<Vec<_>>();
+            row["diagnostic_2d_sides"] = side_parity(&ours, &native_2d);
             row["diagnostic_2d_facepoints_identical"] =
-                json!(facepoints_match(&m.diagnostic_rows, &native_2d));
+                json!(facepoints_match(&ours, &native_2d));
             if m.stations_refused.is_none() {
                 row["diagnostic_2d_stations_bitwise"] =
-                    json!(stations_match(&m.diagnostic_rows, &native_2d));
+                    json!(stations_match(&ours, &native_2d));
             }
         }
         weir_rows.push(row);
     }
+    let mut weir_product = complete.then(|| {
+        output::weir_product_records(product_rows.iter().map(|(id, row)| {
+            (*id, row.side.as_str(), row.facepoint.as_str(), row.station)
+        }))
+    }).flatten();
     let weir_dataset = match &weir_product {
         Some(p) => output::compare_dataset(native, &weir_path, p)?,
         None => json!({"status": "not_reproduced", "reason": "some structure's rows are refused"}),
     };
+    if !river_headwaters.is_empty() && weir_dataset["bitwise"] != true {
+        weir_product = None;
+    }
     let report = json!({
         "two_d_bridges": {
             "structures": bridge_rows,

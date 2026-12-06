@@ -336,10 +336,39 @@ both versions. On the Muncie g04 7.0.1 reference, the Manning's n region
 have the same bin order and membership. All eight region datasets match
 the 7.0.2 reference.
 
-Strict `all` still refuses all five geometries. Full `Default Weir Connectivity`
-needs the river-side lateral station calculations. On Bald Eagle, native also
-produces bridge rating families on g06, g08 and g10 and inline structure products
-on g06 and g08. Combined write-back and solver handoff remain unverified.
+The 7.0.2 comparison reports show bitwise agreement for all 73 reported 1D
+datasets and attributes on Bald Eagle g06 and all 74 on g08 and g10. These
+counts include solver topology, cross-section properties, reach and junction
+cell tables where present, flow distribution and storage polygon areas.
+Both Muncie geometries match all 71 reported 1D datasets and attributes.
+
+`ras-preprocess structures` regenerates the default river- and mesh-side
+lateral station rows from authored inputs. It uses cut-line endpoints for
+drawn weirs and the active headwater station chart for the mesh endpoints of
+undrawn weirs. Both retained native versions match the complete
+`Default Weir Connectivity` table on Muncie g02 and g04 (158 rows each) and on Bald Eagle g06, g08 and
+g10 (181, 10 and 42 rows, respectively).
+
+The 7.0.2 combined Muncie write-back matched 25 cross-section datasets,
+40 solver-connectivity datasets, six group attributes, 12 mesh datasets and
+158 weir-map rows in each geometry. Muncie g04 additionally matched all eight
+land-cover region datasets. The writer stages the cross-section, mesh and weir
+tables in one copy and verifies the retained solver connectivity and land-cover
+region tables byte for byte before replacing it.
+
+HEC-RAS 7.0.2 completed Muncie g02/p03 and g04/p04 through
+`RasCmdr.compute_plan` on CLB04 with `Run HTab=-1` and `UNET Use Existing IB Tables=-1`. The
+input geometry products retained their bytes. The plan HDFs reproduced all 78
+checked geometry datasets for g02 and all 86 for g04. Results matched across
+257 datasets for p03 and 277 for p04. In each plan, the two compute-message
+datasets and the compute-process metadata differed.
+
+`ras-preprocess all` admits the qualified 7.0.2 layout when a completed native
+geometry contains one reach, one mesh, cross sections, and laterals. It verifies
+the generated 1D and lateral data against that geometry and emits one bundle for
+`scripts/hdf_writeback.py`. Stage-only CLI commands keep their mixed river
+guard. Bald Eagle requires bridge rating families on g06, g08 and g10 and
+inline structure products on g06 and g08. Mixed 7.0.1 remains in comparison scope.
 
 ### 3.10 Muncie
 
@@ -911,14 +940,14 @@ Retained at a local work folder (`RAS_PREPROCESS_STRUCT_FIXTURES`).
 | bald-p04 (g13) | perimeter SA → 2D Dam, 3 levees | — | 4/4 (Dam via the inferred perimeter rule) | refused | all match |
 | bald-p05 (g03) | 7 2D bridges, 3 levees, Sayers Dam | Faces 186, Cells 128, DS Cells 81, BU 67, BD 78 bitwise; US Cells 79 rows, 2 differ | 11/11 | 5 bridges without a weir profile bitwise (zero); 6 refused | all match |
 | bald-p18 (g11) | two-mesh Dam | — | 1/1 (12 HW, 13 TW) | refused | all match |
-| muncie-p03, -p04 | 2 laterals | — | refused (laterals); diagnostic: 7300 identical, 13214 has one extra start face point | refused | not checked |
+| muncie-p03, -p04 | 2 laterals | — | 26 river stations and 132 mesh face points per geometry | all 158 rows bitwise per geometry | not checked |
 
 **Write-back.** On p05 the five qualified tables are identical to native after `structures --out` and `scripts/structures_2d/write_back.py` (`roundtrip.py`): bytes, dtype, shape, maximum shape, chunks, compression and attributes all match, and no other dataset changes.
 
 **Refused.**
 - The 2D-bridge family of curves: the 1D bridge engine at `8841aa0` reproduces no whole table.
 - Weir-map stations of structures with a centerline weir profile: 13 of 15 straight-line rows are bitwise, curved lines are off by feet.
-- Lateral structures.
+- Lateral structures outside the stationing cases above.
 - Skewed or multi-segment bridges and `Bridge Opening (2D)`: no fixture.
 
 **Residual.** `2DBR US Cells`, Highway 150 Lowe: one zero-length touch row pair is assigned to the neighbouring cell. Its XS3 start lies about 1e-10 ft inside cell 24705 by exact arithmetic, yet native places it in 24703.

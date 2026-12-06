@@ -20,7 +20,8 @@
 use serde_json::{Value, json};
 
 use crate::input::{Input, Mesh, Point, Structure};
-use crate::walk::{Walk, faces_along_polyline, perimeter_walk};
+use crate::walk::{Walk, faces_along_polyline, implicit_crest_walk, perimeter_walk};
+use crate::river::Headwater;
 use crate::x87::{self, Ext};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -53,12 +54,23 @@ pub fn build(input: &Input) -> Vec<StructureMap> {
     input
         .structures
         .iter()
-        .map(|s| structure_map(input, s))
+        .map(|s| structure_map(input, s, None))
+        .collect()
+}
+
+pub(crate) fn build_with_headwaters<'a>(
+    input: &Input,
+    headwater: impl Fn(usize) -> Option<&'a Headwater>,
+) -> Vec<StructureMap> {
+    input
+        .structures
+        .iter()
+        .map(|s| structure_map(input, s, headwater(s.id)))
         .collect()
 }
 
 /// Sum of the length kernel over consecutive vertices, accumulated in double.
-fn polyline_length(points: &[Point]) -> f64 {
+pub(crate) fn polyline_length(points: &[Point]) -> f64 {
     points.windows(2).fold(0.0, |sum, w| {
         (Ext::new(sum) + Ext::new(x87::length(w[0], w[1]))).f64()
     })
@@ -75,7 +87,7 @@ fn oriented_face(mesh: &Mesh, face: usize, forward: bool) -> Vec<Point> {
 
 /// Nearest point of a polyline to `p` (strict less, first minimum wins; t clamped), returned as
 /// the along-line distance of that point.
-fn along_nearest(line: &[Point], p: Point) -> f64 {
+pub(crate) fn along_nearest(line: &[Point], p: Point) -> f64 {
     let mut best: Option<(f64, f64)> = None;
     let mut before = 0.0f64;
     for w in line.windows(2) {
@@ -179,7 +191,30 @@ fn refuse(map: &mut StructureMap, why: impl Into<String>) {
     map.rows.clear();
 }
 
-fn structure_map(input: &Input, s: &Structure) -> StructureMap {
+/// The implicit crest is projected onto the 2D perimeter route at both ends.
+fn implicit_stations(mesh: &Mesh, walk: &Walk, ends: &[Point], crest_length: f32) -> Option<Vec<f32>> {
+    let faces: Vec<_> = walk.steps.iter()
+        .map(|step| oriented_face(mesh, step.face, step.forward))
+        .collect();
+    let mut distances = Vec::with_capacity(faces.len() + 1);
+    distances.push(0.0);
+    for f in &faces {
+        let length = (Ext::new(*distances.last()?) + Ext::new(polyline_length(f))).f64();
+        distances.push(length);
+    }
+    let start = Ext::new(along_nearest(faces.first()?, ends[0]));
+    let last = along_nearest(faces.last()?, ends[1]);
+    let span = Ext::new(distances[faces.len() - 1]) + Ext::new(last) - start;
+    if span.f64() <= 0.0 || !span.f64().is_finite() {
+        return None;
+    }
+    Some(distances.into_iter().map(|d| {
+        let fraction = ((Ext::new(d) - start) / span).f32();
+        (Ext::from(fraction) * Ext::from(crest_length)).f32()
+    }).collect())
+}
+
+fn structure_map(input: &Input, s: &Structure, headwater: Option<&Headwater>) -> StructureMap {
     let same_area = s.us.is_2d() && s.ds.is_2d() && s.us.area == s.ds.area;
     let mut map = StructureMap {
         structure: s.id,
@@ -199,7 +234,18 @@ fn structure_map(input: &Input, s: &Structure) -> StructureMap {
         );
         return map;
     }
-    let Some(line) = s.line().filter(|l| l.len() >= 2) else {
+    if headwater.is_some() && s.ds.kind == "SA" {
+        return map;
+    }
+    let implicit = match headwater.and_then(|h| h.implicit_tailwater.as_ref()) {
+        Some(Ok(ends)) => Some(ends.as_slice()),
+        Some(Err(error)) => {
+            refuse(&mut map, format!("the undrawn lateral crest: {error}"));
+            return map;
+        }
+        None => None,
+    };
+    let Some(line) = implicit.or_else(|| s.line().filter(|l| l.len() >= 2)) else {
         refuse(
             &mut map,
             format!(
@@ -219,7 +265,7 @@ fn structure_map(input: &Input, s: &Structure) -> StructureMap {
         ));
     }
     let centerline_length = polyline_length(line);
-    if !same_area && centerline_length < 10.0 {
+    if implicit.is_none() && !same_area && centerline_length < 10.0 {
         map.stations_refused = Some(
             "centerline shorter than 10: Ras.exe may round to 3 decimals; that branch has no \
              native fixture"
@@ -230,6 +276,9 @@ fn structure_map(input: &Input, s: &Structure) -> StructureMap {
     for (label, side) in [("HW", &s.us), ("TW", &s.ds)] {
         if !side.is_2d() {
             if lateral && side.kind == "XS" {
+                if label == "HW" && headwater.is_some() {
+                    continue;
+                }
                 map.notes.push(format!(
                     "{label}: river side (cross-section stations) is not reproduced"
                 ));
@@ -264,17 +313,32 @@ fn structure_map(input: &Input, s: &Structure) -> StructureMap {
             };
             (walk, Some(stations))
         } else {
-            let walk = match perimeter_walk(mesh, line) {
+            let walk = if implicit.is_some() {
+                implicit_crest_walk(mesh, line)
+            } else {
+                perimeter_walk(mesh, line)
+            };
+            let walk = match walk {
                 Ok(w) => w,
                 Err(why) => {
                     refuse(&mut map, format!("{label} perimeter walk: {why}"));
                     return map;
                 }
             };
-            let stations = ends.map(|(p1, _)| two_area_stations(mesh, &walk, line, p1, 2));
+            let stations = if implicit.is_some() {
+                ends.and_then(|(_, pn)| implicit_stations(mesh, &walk, line, pn))
+            } else {
+                ends.map(|(p1, _)| two_area_stations(mesh, &walk, line, p1, 2))
+            };
             if stations.is_none() {
-                map.stations_refused =
-                    Some("a two-area side without a weir profile has no native fixture".into());
+                map.stations_refused = Some(
+                    if implicit.is_some() {
+                        "undrawn crest endpoints do not span a positive distance along the mesh"
+                    } else {
+                        "a two-area side without a weir profile has no native fixture"
+                    }
+                    .into(),
+                );
             }
             (walk, stations)
         };

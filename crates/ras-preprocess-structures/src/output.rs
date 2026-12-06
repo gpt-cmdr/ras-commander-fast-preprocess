@@ -110,23 +110,32 @@ pub fn bridge_products(tables: &[BridgeTables]) -> Products {
 /// `Default Weir Connectivity`: SID int32, `HW/TW` S2, `RS/FP` S10 (left-justified, null
 /// padded), Station float32. Every row must carry a station.
 pub fn weir_product(rows: &[Row]) -> Option<Dataset> {
+    weir_product_records(
+        rows.iter()
+            .map(|r| (r.structure, r.side, r.facepoint.to_string(), r.station)),
+    )
+}
+
+pub(crate) fn weir_product_records<'a, S: AsRef<str>>(
+    rows: impl IntoIterator<Item = (usize, &'a str, S, Option<f32>)>,
+) -> Option<Dataset> {
     let fields = [
         ("SID", "<i4"),
         ("HW/TW", "|S2"),
         ("RS/FP", "|S10"),
         ("Station", "<f4"),
     ];
-    let mut out = Vec::with_capacity(rows.len());
-    for r in rows {
-        let station = r.station?;
-        let mut rec = vec![0u8; 20];
-        rec[..4].copy_from_slice(&i4(r.structure));
-        rec[4..6].copy_from_slice(r.side.as_bytes());
-        let text = r.facepoint.to_string();
-        if text.len() > 10 {
+    let mut out = Vec::new();
+    for (structure, side, reference, station) in rows {
+        let station = station?;
+        let reference = reference.as_ref();
+        if side.len() != 2 || reference.len() > 10 {
             return None;
         }
-        rec[6..6 + text.len()].copy_from_slice(text.as_bytes());
+        let mut rec = vec![0u8; 20];
+        rec[..4].copy_from_slice(&i4(structure));
+        rec[4..6].copy_from_slice(side.as_bytes());
+        rec[6..6 + reference.len()].copy_from_slice(reference.as_bytes());
         rec[16..20].copy_from_slice(&station.to_le_bytes());
         out.push(rec);
     }
