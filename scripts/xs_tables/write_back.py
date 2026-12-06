@@ -78,6 +78,7 @@ AUTHORED = (
     "Geometry/Storage Areas/Polygon Info", "Geometry/Storage Areas/Polygon Parts",
     "Geometry/Storage Areas/Polygon Points", "Geometry/2D Flow Areas/Attributes",
     "Geometry/Pump Stations/Attributes",
+    "Geometry/Pump Stations/Attributes",
 )
 NODE_FIELDS = (("River", 16), ("Reach", 16), ("Station", 8), ("Name", 16), ("Type", 16))
 HTAB_VARIABLES = (

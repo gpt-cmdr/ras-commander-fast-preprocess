@@ -838,7 +838,8 @@ impl<'a> PreparedSection<'a> {
         let mut run_start: Option<f32> = None;
         for (index, segment) in segments.iter().enumerate() {
             let left_crest = right_crest;
-            right_crest = spill_crest(segment, water);
+            // A profile truncated at a levee has no next segment to spill into.
+            right_crest = index + 1 < segments.len() && spill_crest(segment, water);
             let mut wet = if dry.contains(&segment.parent_index) {
                 Wet::default()
             } else {

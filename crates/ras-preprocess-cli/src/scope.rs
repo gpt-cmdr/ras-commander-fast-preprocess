@@ -6,11 +6,10 @@
 //!
 //! The engine computes the 2D flow-area property tables; the 1D cross-section tables of
 //! 1D-only HEC-RAS 7.0.2 geometries, with their storage areas, lateral structures, SA/SA
-//! connections and compiled solver connectivity; and HEC-RAS 7.0.2 pipe-network and pump
-//! tables (`all --rebuild-pipes`, `pipes --out`). A geometry that holds unsupported inline-structure forms,
-//! bridges, culverts, multiple openings, SA/2D connections, pump stations outside a 7.0.2 pipe
-//! geometry, or 1D components outside the 1D scope (another `File Version`, or beside 2D flow
-//! areas), needs native preprocessing of those components. Every subcommand counts the
+//! connections, qualified pump stations and compiled solver connectivity; and HEC-RAS
+//! 7.0.2 pipe-network and pump tables (`all --rebuild-pipes`, `pipes --out`). A geometry that holds unsupported inline-structure forms,
+//! bridges, culverts, multiple openings, SA/2D connections, or pump stations and other 1D
+//! components outside qualified geometry layouts needs native preprocessing of those components. Every subcommand counts the
 //! authored records of each component ([`ras_commander_fast_preprocess_hdf::features`]): `inspect` reports
 //! them, and `stage1`, `stage4` and `all` refuse, before anything is written, a geometry that
 //! has any component not in [`QUALIFIED`], 1D components outside the 1D scope, or pump
@@ -106,10 +105,9 @@ pub const SA_2D_REASON: &str = "sa-2d-refused";
 ///   pipe dataset and each pipe dataset after write-back is bitwise equal to native 7.0.2, except
 ///   a pinned 1-ULP (5.7e-14 ft) display-ring station on one Davis variant. `pipes --out` and
 ///   `write_back.py` write the tables; `all` retains current native tables.
-/// - `pump-stations`: pumps in a 7.0.2 pipe geometry. Both computed pump cell datasets and
-///   the authored inputs match native on independent Davis and BeaverLake networks, including
-///   a BeaverLake inlet spanning three cells. Pump stations outside pipe geometries remain
-///   unqualified.
+/// - `pump-stations`: pumps in a 7.0.2 pipe geometry, or one station with a storage-area
+///   or same-reach cross-section inlet and a cross-section outlet in a 7.0.2 1D-only geometry.
+///   The 1D bundle includes the compiled pump connectivity. Pump geometry and rules are authored.
 pub const QUALIFIED: &[Component] = &[
     Component::TwoDConnections,
     Component::RiverReaches,
@@ -808,8 +806,7 @@ pub fn parse_allowed(values: &[String]) -> anyhow::Result<Vec<Component>> {
         .filter(|v| !v.is_empty())
     {
         if v == "all" {
-            // The 1D components are qualified only in some geometries, and pump stations
-            // only in a 7.0.2 pipe geometry.
+            // These components are qualified only in specific geometry configurations.
             out.extend(Component::ALL.into_iter().filter(|c| {
                 !is_qualified(*c) || XS_COMPONENTS.contains(c) || *c == Component::PumpStations
             }));
@@ -869,7 +866,11 @@ impl Scope {
             Vec::new()
         };
         let sa_2d_qualified = mixed_sa_2d && all_sa_2d_refusals.is_empty();
-        // Pump stations are qualified only in a 7.0.2 geometry with pipe conduits (P1).
+        // The pipe path computes pump cells. The 1D path checks endpoint support and computes
+        // the pump's solver connectivity with the cross-section bundle.
+        let one_d_pumps = file_version.as_deref() == Some(XS_FILE_VERSION)
+            && !has_2d_areas
+            && features.count(Component::CrossSections) > 0;
         let pipe_pumps = features
             .features
             .iter()
@@ -886,7 +887,7 @@ impl Scope {
                 .any(|r| r.component == f.component);
             if is_qualified(f.component)
                 && !(one_d_note.is_some() && XS_COMPONENTS.contains(&f.component))
-                && (f.component != Component::PumpStations || pipe_pumps)
+                && (f.component != Component::PumpStations || pipe_pumps || one_d_pumps)
                 && !sa_form_refused
             {
                 continue;
@@ -1048,7 +1049,7 @@ pub fn refusal_message(g_hdf: &Path, refused: &[FeatureCount]) -> String {
         "refused: {}: the geometry has components this engine is not qualified to preprocess: {}. \
          The engine computes 2D flow-area tables (including mixed Storage Area + 2D geometries), \
          the 1D tables (cross sections, storage areas, lateral structures, SA/SA connections) of \
-         1D-only HEC-RAS 7.0.2 geometry and HEC-RAS 7.0.2 pipe networks with their pump stations; \
+         1D-only HEC-RAS 7.0.2 geometry, including qualified pumps, and HEC-RAS 7.0.2 pipe networks; \
          preprocess this geometry with native HEC-RAS (nothing was written)",
         g_hdf.display(),
         refused.iter().map(describe).collect::<Vec<_>>().join("; "),
