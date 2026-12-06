@@ -1203,3 +1203,41 @@ area. Other mixed connections with the family flag or culverts still require nat
 The default barrel also compares bitwise on the combined g12 variant in native 6.6 and 6.4.1.
 Both versions use an earlier structure layout without `Default Weir Connectivity`.
 The write-back qualification requires the 7.0.2 layout and version label.
+
+### 13.1 Stock 1D examples on HEC-RAS 7.0.2 under Wine
+
+The 1D runtime check compared CulvertFlap g01 with independent Windows HEC-RAS
+7.0.2 and matched 105 of 105 geometry datasets. Six datasets differed from
+Windows for 2D Bald Eagle g11, and one differed for mixed Muncie g04. Use
+Windows references for 2D and mixed geometry comparisons.
+
+RAS Commander rebuilt the geometry HDFs from the 7.0 example archive under
+Wine using image SHA-256
+`2209d103cbbd3f3d26ca43ead51a668b8c7b21072e049761344227ee88ed3575`.
+Jobs `82490` and `82494` supplied 12 fresh 1D HDFs. The Rust CLI at
+`93bf5bf` ran on Windows with its production guards enabled. Each bitwise count
+covers every dataset emitted by `ras-preprocess all --compare --out`.
+[Input, HDF and per-dataset hashes](evidence/stock-1d-702-wine.json).
+
+| Stock example | Geometry | Strict comparison |
+|---|---|---|
+| Internal Stage and Flow Boundary Condition | g01 | Refused inline structure |
+| Inline Structure with Gated Spillways | g01 | Refused inline structure |
+| JunctionHydraulics | g04 | Fresh native geometry unavailable |
+| Lateral Strcuture with Gates | g01 | Bitwise, 66/66 |
+| Lateral Structure connected to a River Reach | g01 | Refused bridges and culverts |
+| Mixed Flow Regime | g01 | Refused invalid cross-section Manning's n stations or values |
+| Multiple Reaches with Hydraulic Structures | g02 | Fresh native geometry unavailable |
+| Storage Area Hydraulic Connection | g01 | Refused storage-area connection using a rating family |
+| Example 19 - Hydrologic Routing - ModPuls | g03 | Bitwise, 51/51 |
+| Example 21 - Overflow Gates | g01, g02, g03, g04, g05 | Refused inline structures in each geometry |
+
+The Windows 7.0.2 recaptures for JunctionHydraulics g04/p03 and Multiple Reaches
+with Hydraulic Structures g02/p02 both timed out during geometry preprocessing.
+Neither produced a comparable native geometry HDF. The same stock geometries
+also lacked fresh native geometry HDFs in the Slurm run.
+
+A separate steady-plan pilot (Critical Creek g01, job `82521`) regenerated
+the geometry HDF. It contained none of the 51 emitted dataset paths, and the
+plan HDF contained seven. Steady-only geometries are outside the unsteady
+release scope.
