@@ -39,7 +39,7 @@ pub struct PressureSolution {
     pub pressure_energy: f32,
     pub split: Option<super::pressure::Split>,
     pub face: u8,
-    /// Submergence veto or a failed split.
+    /// The roadway flow has reached the bridge's maximum weir submergence.
     pub vetoed: bool,
     /// The last sluice iteration failed.
     pub failed: bool,
@@ -478,7 +478,7 @@ impl<'a> BridgeSolver<'a> {
             self.saved_split = Some((split.opening, flow - split.opening));
         }
         result.failed = p.failed;
-        if !p.failed {
+        if !p.failed && !p.vetoed {
             // run field H is cleared once the energy answer's faces reach
             // their low chords, or its
             // energy is above the upstream face's deck top field I
