@@ -77,7 +77,7 @@ pub fn critical_stage_energy(section: &SectionHydraulics<'_>, flow: f32, tol: f3
     // points per sub-grid, with its retries kept (bitwise on 33764's 199
     // traced section evaluations). The count formula stays on sections that never try
     // the parabola: 40 there loses every bitwise fixture.
-    let c = section.critical_grid(flow, tol, parabolic_attempted(section.section()));
+    let c = section.culvert_critical_grid(flow, tol, parabolic_attempted(section.section()));
     (c.stage, c.energy)
 }
 
@@ -306,9 +306,7 @@ impl<'a, 's> Approach<'a, 's> {
                 if near && e <= e1 + 0.01 {
                     return self.converged(s, e);
                 }
-                if evaluations >= PARABOLIC_EVALUATIONS {
-                    break 'triple;
-                }
+                // Finish the current pull-back before checking the evaluation limit.
                 if near || e > e1 {
                     s = 0.3 * s + 0.7 * s1;
                     e = eval(s, trace);
@@ -422,7 +420,7 @@ impl<'a, 's> Approach<'a, 's> {
     /// (`reuse`: from the section's step-1 critical instead). Returns the
     /// critical stage and energy.
     pub fn critical(&self, flow: f32, reuse: bool) -> (f32, f32) {
-        let critical = self.section.critical(flow, TOLERANCE);
+        let critical = self.section.culvert_critical_grid(flow, TOLERANCE, false);
         let cache = reuse.then_some(Cached {
             stage: critical.stage,
             flow,
@@ -483,7 +481,7 @@ impl<'a, 's> Approach<'a, 's> {
             let (stage, energy) = critical_stage_energy(self.section, flow, TOLERANCE);
             crate::bridge::CriticalReplay { stage, energy }
         } else {
-            self.section.critical(flow, TOLERANCE)
+            self.section.culvert_critical_grid(flow, TOLERANCE, false)
         };
         let id = self.section.section().id.clone();
         // The reusable critical of the section. Within a point solve it is

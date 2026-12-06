@@ -21,7 +21,7 @@ no table for the unqualified component.
 | Class (component id) | Refused where | Reason |
 |---|---|---|
 | 1D bridges (`bridges`) | Every geometry | The bridge family of curves (pressure, weir, WSPRO, sloped low chords, submerged curves) is not complete, and no structure table is bitwise against native HEC-RAS 7.0.2. The `bridge-htab` and `bridge-energy` subcommands are comparison diagnostics only and write no tables. |
-| 1D culverts (`culverts`) | Every geometry | Culvert families are bitwise on some single-shape fixtures only; roadway iteration, multi-group culverts and some submerged outlets are open, and no HEC-RAS plan compute has been qualified from written culvert tables. `culvert-htab` is a comparison diagnostic; its `--out` bundle is refused without `--allow-unqualified-component culverts`. |
+| 1D culverts (`culverts`) | Every geometry | Culvert Hydraulics and six authored-maximum variants match the retained 7.0.2 rating tables. Junction Hydraulics and Multiple Culverts still have unmatched curves. Generation requires the paired native plan run file (`.x##`). `culvert-htab --generate --out` writes matching families for validation with `--allow-unqualified-component culverts`. |
 | Multiple openings (`multiple-openings`) | Every geometry | Not implemented: their tables depend on the bridge and culvert families above. |
 | Inline structures (`inline-structures`) | Every geometry | The connectivity and the auxiliary cross-section rows are bitwise, but the structure's own rating tables are not computed. |
 | Other structure types (`other-structures`) | Every geometry | Not implemented or compared. |

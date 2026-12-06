@@ -87,41 +87,51 @@ impl History {
         if n < 2 {
             return (0.0, SENTINEL, energy(1));
         }
-        let mut k = self.last.max(2).min(n);
+        let start = self.last.max(2).min(n);
         let (mut q, upper, lower);
         let mut last = self.last;
-        if (e - energy(k)).abs() <= NEAR {
-            q = flow(k);
-            let mut j = k - 1;
-            while j > 1 && e <= energy(j) + NEAR {
-                j -= 1;
+        if (e - energy(start)).abs() <= NEAR {
+            // Begin at the cached point so an unchanged bracket uses its successor.
+            q = flow(start);
+            let mut j = start;
+            let mut low = energy(start - 1);
+            if e < low + NEAR {
+                loop {
+                    low = energy(j - 1);
+                    j -= 1;
+                    if j == 1 || e > low + NEAR {
+                        break;
+                    }
+                }
             }
-            lower = energy(j);
+            lower = low;
             upper = if j < n && e + NEAR <= energy(j + 1) {
                 energy(j + 1)
             } else {
                 SENTINEL
             };
         } else {
-            if k == n {
-                k = n - 1;
-            }
-            loop {
-                if e > energy(k + 1) && k + 1 < n {
-                    k += 1;
-                } else if e < energy(k) && k > 1 {
-                    k -= 1;
-                } else {
+            // Walk onto exact ties. The outer points can only be the far end.
+            let mut j = if start >= n { n - 1 } else { start };
+            let up = energy(j) < e || j == 1;
+            let next = |j: usize| if up { j + 1 } else { j - 1 };
+            let inside = |k: usize| 1 < k && k < n;
+            while inside(next(j)) {
+                let k = next(j);
+                if (up && e < energy(k)) || (!up && e > energy(k)) {
                     break;
                 }
+                j = k;
             }
-            let (lo, hi) = (k, k + 1);
-            q = interpolate(energy(lo), flow(lo), energy(hi), flow(hi), e);
+            let k = next(j);
+            let (lo, hi) = (j.min(k), j.max(k));
+            let (near, far) = (j, k);
+            q = interpolate(energy(near), flow(near), energy(far), flow(far), e);
             if lo == 1 {
                 let q2 = flow(2);
                 q *= q * q / (q2 * q2);
             }
-            last = lo;
+            last = near;
             upper = if flow(hi) > q + NEAR {
                 energy(hi)
             } else {
@@ -275,7 +285,8 @@ pub fn solve_groups(
     // statistics, balance and the best allocation.
     let record = |q: &[f32], e: &[f32], best: &mut (f32, Vec<f32>)| -> (Stats, bool) {
         let s = stats(q, e);
-        let balanced = !(0..n).any(|j| e[j] >= LIMIT && z_f[j] < s.max);
+        // A dry group below the mean participating energy makes the split unbalanced.
+        let balanced = !(0..n).any(|j| e[j] >= LIMIT && z_f[j] < s.mean);
         let spread = (s.max - s.min).abs();
         if balanced && spread < best.0 {
             *best = (spread, q.to_vec());
@@ -625,4 +636,28 @@ fn fallback(
         }
     }
     (dagger, out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn history_walk_keeps_an_exact_interior_point() {
+        let mut history = History {
+            points: vec![
+                (0.0, 0.0),
+                (10.0, 1.0),
+                (20.0, 2.0),
+                (30.0, 3.0),
+                (40.0, 4.0),
+            ],
+            last: 2,
+        };
+        assert_eq!(history.at(3.0), (30.0, 4.0, 2.0));
+        assert_eq!(history.last, 4);
+        assert_eq!(history.at(3.005), (30.0, 4.0, 2.0));
+        assert_eq!(history.at(2.0), (20.0, SENTINEL, 1.0));
+        assert_eq!(history.last, 3);
+    }
 }

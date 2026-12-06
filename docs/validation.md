@@ -914,24 +914,43 @@ Qmax from the native table.
 
 ### 12.2 C1 culvert family of curves
 
-C1 checks the native culvert discharge column given anchors fitted from the
-native series. It uses a separate hydraulic replay to measure residuals at
-native discharge. See the C1 status for
-per-structure comparisons and trace requests.
+`culvert-htab --generate` regenerates the free-flow and submerged rating
+curves from a HEC-RAS 7.0.2 geometry HDF and the paired plan run file
+(`.x##`). It compares the complete `Info` and `Values` arrays against
+the native HDF. A curve count compares each curve's rows separately.
+A row count compares the same storage positions, so a different curve length
+can shift subsequent rows.
 
-| Test or fixture | Verification | Scope |
-| --- | --- | --- |
-| `native_culvert::documented_west_fork_discharge_grids` | 402 discharge values across four West Fork structures | Linear, geometric and logarithmic grids and extensions |
-| Culvert coefficient unit tests | Six opt-in flags activate independently | Coefficient lookup |
-| Culvert Hydraulics | `Info` and `Values` repeat bitwise in two guarded 7.0.2 runs | Native fixture |
-| Example 4 and nine single-shape variants | `Info` and `Values` repeat bitwise in two guarded 7.0.2 runs each | Native fixtures under a local work folder |
-| `culvert::outlet::critical_and_normal_depth_match_the_native_replay` | 4 critical and normal depths bitwise, 2 full-flag crown results | replay values |
-| `native_culvert::culvert_hydraulics_traced_point_solves` | Downstream boundary 866/866, barrel energy below the roadway 491/509, headwater from energy 755/866, Rust Qlow bitwise | The 866 traced point solves |
-| `culvert-htab --free-flow` on 13 structures | 131 of 299 barrel-only free-flow rows bitwise; Qlow bitwise on 8 structures | Roadway rows, groups and submerged curves open |
-| `native_culvert::culvert_hydraulics_submerged_schedule_and_packing` | 808/808 traced submerged solves requested in native order; 50/50 curves and 760/760 `Values` rows packed bitwise | Study section 9 driven by the traced solves |
-| `native_culvert::qmax_culvert_hydraulics_whole_family` | Whole family from geometry: free flow 51/51, 31/51 curves, 723/777 rows | Authored-maximum variant, no roadway contact |
-| `culvert-htab --generate` on five steep authored-maximum variants | Free flow 51/51 each; 5–6 of 51 curves | Submerged S1 pool at small flow open |
-| Culvert family write-back | Open: no family bitwise end to end | Roadway iteration, groups and one-ulp submerged outlets open |
+The comparisons use retained 7.0.2 fixtures in US customary units.
+Culvert Hydraulics includes roadway overtopping. The authored-maximum
+variants set the maximum headwater to 215.5 ft and constrain the discharge
+so the curves stay below the roadway.
+
+| Geometry (plan 01) | Bitwise curves | Bitwise `Values` rows |
+| --- | ---: | ---: |
+| Culvert Hydraulics `Beav_Culvert.g01` | 51/51 | 811/811 |
+| Authored maximum, original barrels | 51/51 | 777/777 |
+| Authored maximum, box | 51/51 | 609/609 |
+| Authored maximum, circular | 51/51 | 563/563 |
+| Authored maximum, ellipse | 51/51 | 625/625 |
+| Authored maximum, semicircle | 51/51 | 622/622 |
+| Authored maximum, arch | 51/51 | 671/671 |
+| Junction Hydraulics `JunctionHydraulics.g01` culvert | 34/51 | 801/832 |
+| Example 4 `MULTCULV.g01` with an unsteady plan | 48/51 | 398/852 |
+
+The generated bundles are validation products. With the explicit
+`--allow-unqualified-component culverts` override, the diagnostic writes
+only the families that match both native arrays bitwise. The production
+geometry preprocessor continues to refuse 1D culverts. The diagnostic
+requires the 7.0.2 HDF layout. HEC-RAS 6.6 and 6.4.1 culvert HTAB
+equivalence is unverified.
+
+The native comparison suite is opt-in. Set
+`RAS_PREPROCESS_REQUIRE_FIXTURES=1`, `RAS_PREPROCESS_C1_FIXTURES`,
+`RAS_PREPROCESS_C1_RUN_FILES`, and `RAS_PREPROCESS_XS_FIXTURES` for
+`cargo test --locked -p ras-commander-fast-preprocess-xs --test native_culvert`.
+Per-PR CI runs the fixture-free tests, including the upper-range bracket,
+group history ties, and retention of the second point during thinning.
 
 ## 13. 1D storage areas, structures and solver connectivity (workstream S2)
 
