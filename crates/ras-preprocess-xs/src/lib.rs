@@ -20,6 +20,7 @@ mod flow;
 mod geometry;
 mod inline;
 mod lid;
+pub mod multiple_openings;
 mod pilot;
 mod text;
 pub use cells::{CellPair, cell_pair_rows, reach_cell_pairs, reach_cell_rows};

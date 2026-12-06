@@ -22,7 +22,7 @@ no table for the unqualified component.
 |---|---|---|
 | 1D bridges (`bridges`) | Every geometry | The bridge family of curves (pressure, weir, WSPRO, sloped low chords, submerged curves) is not complete, and no structure table is bitwise against native HEC-RAS 7.0.2. The `bridge-htab` and `bridge-energy` subcommands are comparison diagnostics only and write no tables. |
 | 1D culverts (`culverts`) | Every geometry | Culvert families are bitwise on some single-shape fixtures only; roadway iteration, multi-group culverts and some submerged outlets are open, and no HEC-RAS plan compute has been qualified from written culvert tables. `culvert-htab` is a comparison diagnostic; its `--out` bundle is refused without `--allow-unqualified-component culverts`. |
-| Multiple openings (`multiple-openings`) | Every geometry | Not implemented: their tables depend on the bridge and culvert families above. |
+| Multiple openings (`multiple-openings`) | Every geometry | The authored opening layout is readable. Structure rating tables and solver connectivity still require native HEC-RAS. |
 | Inline structures (`inline-structures`) | Every geometry | The connectivity and the auxiliary cross-section rows are bitwise, but the structure's own rating tables are not computed. |
 | Other structure types (`other-structures`) | Every geometry | Not implemented or compared. |
 | River reaches, cross sections, junctions (`river-reaches`, `cross-sections`, `junctions`) | Any geometry other than a 1D-only geometry labelled `HEC-RAS 7.0.2 October 2026` | The 1D tables are qualified only for HEC-RAS 7.0.2 and only without 2D flow areas. Mixed 1D/2D geometry and earlier `File Version` labels have no native comparison. |
