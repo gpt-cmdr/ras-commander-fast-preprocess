@@ -1,0 +1,1648 @@
+{
+  "engine_commit": "93bf5bf8f0196e77442c69b5aea1c67d0a373f0e",
+  "native_runtime": "Windows HEC-RAS 7.0.2",
+  "native_producer": "RAS Commander native plan preprocess",
+  "comparison": "Strict all --compare --out, on locally staged copies",
+  "counts": {
+    "refused": 31,
+    "bundle bitwise": 14,
+    "output differs": 2
+  },
+  "cases": [
+    {
+      "project": "Balde Eagle Creek",
+      "geometry": "g01",
+      "geometry_member": "1D Unsteady Flow Hydraulics/Balde Eagle Creek/BaldEagle.g01",
+      "geometry_crc32": "ca66f2f6",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "bald-creek-1d-p01-180s",
+      "producer_receipt_sha256": "3f5003959b8b69958bfba0886bbcd78a6ecb3505171b46e6299e783836567898",
+      "original_hdf_sha256": "f9e903cd1918ee623ebbf2b7e99eab8d2dced49c7883b8597461130a43c5646c",
+      "native_hdf_sha256": "e2ef656a3c1a374d3fd89c2ff6a7d48f90ca1e2fc1c986c2be9ec1366cc5e0fe",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "refused",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "bridges",
+        "inline-structures"
+      ],
+      "emitted_datasets": 0,
+      "differing_datasets": []
+    },
+    {
+      "project": "Baxter RAS Mapper",
+      "geometry": "g02",
+      "geometry_member": "1D Steady Flow Hydraulics/Baxter RAS Mapper/RAS Model/Baxter.g02",
+      "geometry_crc32": "063cbaa2",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "baxter-p02",
+      "producer_receipt_sha256": "85aae60a6b6b5c11ecb35871ff4cb08056d23cb45ce9a70728b5d2fb520883d2",
+      "original_hdf_sha256": "4c1fcf863aee57c555447e5de4b34e48731690bff2f070a61803f035697e2158",
+      "native_hdf_sha256": "2a2f5c85c64e92c3db6c5435750111b15bddbf740a29d00f41910eeedade48a1",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "refused",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "bridges"
+      ],
+      "emitted_datasets": 0,
+      "differing_datasets": []
+    },
+    {
+      "project": "Bridge Hydraulics",
+      "geometry": "g01",
+      "geometry_member": "1D Unsteady Flow Hydraulics/Bridge Hydraulics/beaver.g01",
+      "geometry_crc32": "80003493",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "beaver-bridge-p03",
+      "producer_receipt_sha256": "e00158541ccbd60409aed69ada5bf30173be5e86a99754f40bff1cc8429f01ab",
+      "original_hdf_sha256": "5d5ad71c905033b76fd1e47e8ebae240a9e5f3d5791703908a51455a90186c93",
+      "native_hdf_sha256": "af42385bc61447305d416ab05bac3997d5d24c70d3442053d8500e5a572712fd",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "refused",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "bridges"
+      ],
+      "emitted_datasets": 0,
+      "differing_datasets": []
+    },
+    {
+      "project": "ContractionExpansionMinorLosses",
+      "geometry": "g01",
+      "geometry_member": "1D Unsteady Flow Hydraulics/ContractionExpansionMinorLosses/ContExp.g01",
+      "geometry_crc32": "28367264",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "contexp-p01",
+      "producer_receipt_sha256": "e89d1670e0cf904c65636f09d5138f769fd5b4d087d8e5ed0ca2e141758624ca",
+      "original_hdf_sha256": "2c1f449539dd468c5860c98581bfef0e2bf71a5b379a7249b65ae2e1030dc117",
+      "native_hdf_sha256": "db20c1d2ec1135bed9b5a5c225c6890484f2c4c06ccd2923c89ad391c8ee8169",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "refused",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "inline-structures"
+      ],
+      "emitted_datasets": 0,
+      "differing_datasets": []
+    },
+    {
+      "project": "ContractionExpansionMinorLosses",
+      "geometry": "g02",
+      "geometry_member": "1D Unsteady Flow Hydraulics/ContractionExpansionMinorLosses/ContExp.g02",
+      "geometry_crc32": "0286225e",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "contexp-p03",
+      "producer_receipt_sha256": "ea94ae529babf23f5b1a08402ab726773fbab910a656a996725d323e75afbc12",
+      "original_hdf_sha256": "7a850fbea4f044f0b3a5de5621ba242c80e7f4e7d5b0bf111352fee67460be01",
+      "native_hdf_sha256": "0ebf500b91316cc529fdadb7a10d26d458324bbe5c4b798bcd25dfca3e55f9b4",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "refused",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "inline-structures"
+      ],
+      "emitted_datasets": 0,
+      "differing_datasets": []
+    },
+    {
+      "project": "ContractionExpansionMinorLosses",
+      "geometry": "g03",
+      "geometry_member": "1D Unsteady Flow Hydraulics/ContractionExpansionMinorLosses/ContExp.g03",
+      "geometry_crc32": "2ef1c083",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "contexp-p04",
+      "producer_receipt_sha256": "111e099317409278fa831d215178af9d66756e9d0bdf8bfb74f1fc595db50d79",
+      "original_hdf_sha256": "d5aae3df2846840ed71c69e955c2d0f5586ce610a754b0b293ed2d189edfac51",
+      "native_hdf_sha256": "a453106406af0abef07bccc951c229ea5bc69227414a860a80078dda1e310ff7",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "refused",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "inline-structures"
+      ],
+      "emitted_datasets": 0,
+      "differing_datasets": []
+    },
+    {
+      "project": "Culvert Hydraulics",
+      "geometry": "g01",
+      "geometry_member": "1D Unsteady Flow Hydraulics/Culvert Hydraulics/Beav_Culvert.g01",
+      "geometry_crc32": "072d3842",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "beav-culvert-p01",
+      "producer_receipt_sha256": "c92c61b1a0557a26e558876e03bf8b0792c7885bcce1a027b279e882e32729c7",
+      "original_hdf_sha256": null,
+      "native_hdf_sha256": "be9b8fe2e2d720ae27c46a3ca94d6780172cca21d0779b3e3ea2add7ee56cb39",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "refused",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "culverts"
+      ],
+      "emitted_datasets": 0,
+      "differing_datasets": []
+    },
+    {
+      "project": "Culverts with Flap Gates",
+      "geometry": "g01",
+      "geometry_member": "1D Unsteady Flow Hydraulics/Culverts with Flap Gates/CulvertFlap.g01",
+      "geometry_crc32": "19e0ff04",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "culvertflap-p01",
+      "producer_receipt_sha256": "4900975ab076815e1fce12de951168601d5c6af233f090126252114d53bda4e5",
+      "original_hdf_sha256": null,
+      "native_hdf_sha256": "652a4c8dc2d3e26c36b1090dc51e2d08a3571fa94311258bfd2442be92f904db",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "bundle bitwise",
+      "result": "bitwise \u2014 66/66 emitted datasets",
+      "scope_guard_components": [],
+      "emitted_datasets": 66,
+      "differing_datasets": []
+    },
+    {
+      "project": "Dam Breaching",
+      "geometry": "g01",
+      "geometry_member": "1D Unsteady Flow Hydraulics/Dam Breaching/BaldEagleDamBrk.g01",
+      "geometry_crc32": "5101f613",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "bald-1d-p04",
+      "producer_receipt_sha256": "0f0cce874a37ed5c45cce3d85b56359cc0d1188286437a30b11c506a0f3fad7f",
+      "original_hdf_sha256": "6515db4a4e4376f1d2ea5bec492682ea5ec3eb48132f09998b5bc676429d140b",
+      "native_hdf_sha256": "91b7a990532b1ae2555b13836f2e89e4bf92613328524c07e32d6d25809ebcb0",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "refused",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "bridges",
+        "inline-structures"
+      ],
+      "emitted_datasets": 0,
+      "differing_datasets": []
+    },
+    {
+      "project": "Dam Breaching",
+      "geometry": "g02",
+      "geometry_member": "1D Unsteady Flow Hydraulics/Dam Breaching/BaldEagleDamBrk.g02",
+      "geometry_crc32": "5df9b6f7",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "bald-1d-p02-180s",
+      "producer_receipt_sha256": "0e909cf377ae8ad5302ac02a505a21f87c276908c7d8d5654ee8e152b900543b",
+      "original_hdf_sha256": "b9e88097a8538b058ca614aea9262dd6564f45dd147674ecf8a61f8b597e9f55",
+      "native_hdf_sha256": "fd0fc578b70544d66728a6dc223ba7ac402dbef6f8cf5c3222f29f87d3fa99aa",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "refused",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "bridges",
+        "inline-structures"
+      ],
+      "emitted_datasets": 0,
+      "differing_datasets": []
+    },
+    {
+      "project": "Dam Breaching",
+      "geometry": "g03",
+      "geometry_member": "1D Unsteady Flow Hydraulics/Dam Breaching/BaldEagleDamBrk.g03",
+      "geometry_crc32": "ed26a9a5",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "bald-1d-p08",
+      "producer_receipt_sha256": "a86afab6174465ff06e676fb4e0d099ceafbd5cf0b266620ecfa2e942c3fe2ec",
+      "original_hdf_sha256": "e128e9c21d96c1f0c4f1872a741790e15d5113a4dea43513ce45e4ea918e168f",
+      "native_hdf_sha256": "f8ba997b7188f82b1ad22ac386c57d8a6570dfce4da6330ae765699de9acab13",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "refused",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "bridges",
+        "inline-structures"
+      ],
+      "emitted_datasets": 0,
+      "differing_datasets": []
+    },
+    {
+      "project": "Elevation Controled Gates",
+      "geometry": "g01",
+      "geometry_member": "1D Unsteady Flow Hydraulics/Elevation Controled Gates/ElevControledGates.g01",
+      "geometry_crc32": "e85903c9",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "elev-gates-p01",
+      "producer_receipt_sha256": "b812c32a6aa23c52b6c4daef726f45f521eb332deec2347559fc710c4cc7a65c",
+      "original_hdf_sha256": null,
+      "native_hdf_sha256": "a0cbeb1e2487656d17f4b9e86f5a757a14ca4cc0d0fd7cf7de2af7aac528ce23",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "refused",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "inline-structures"
+      ],
+      "emitted_datasets": 0,
+      "differing_datasets": []
+    },
+    {
+      "project": "Example 17 - Unsteady Flow Application",
+      "geometry": "g01",
+      "geometry_member": "Applications Guide/Example 17 - Unsteady Flow Application/Diamond.g01",
+      "geometry_crc32": "c63f81f1",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "diamond-p01",
+      "producer_receipt_sha256": "c0d0427c7a5539d3713402168676f3aa105c535e4e299bae6a117af418f4540a",
+      "original_hdf_sha256": "0872cca565f0638c3abdd67bc8fb773ca7c70095ae728125e06a9233b90688a4",
+      "native_hdf_sha256": "7a55e8b923b7e10f86aa46166d032f8d861706d7e964c8df75bcaddf3a2c39d2",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "refused",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "bridges",
+        "culverts"
+      ],
+      "emitted_datasets": 0,
+      "differing_datasets": []
+    },
+    {
+      "project": "Example 18 - Advanced Inline Structure",
+      "geometry": "g01",
+      "geometry_member": "Applications Guide/Example 18 - Advanced Inline Structure/InlineStructureE.g01",
+      "geometry_crc32": "bf5c6a0a",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "inline-advanced-p01",
+      "producer_receipt_sha256": "85e86c4f31a7b14c1a23fdd04e5c675da0914e4804b947c1ce67c5a18db53f02",
+      "original_hdf_sha256": null,
+      "native_hdf_sha256": "a0f8c9994ad3eea684043447d7e6e9ccdac03f3712271e3fc7b4c99ff2be8f48",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "refused",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "inline-structures"
+      ],
+      "emitted_datasets": 0,
+      "differing_datasets": []
+    },
+    {
+      "project": "Example 19 - Hydrologic Routing - ModPuls",
+      "geometry": "g02",
+      "geometry_member": "Applications Guide/Example 19 - Hydrologic Routing - ModPuls/ModPulsRoutingTes.g02",
+      "geometry_crc32": "e639060a",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "modpuls-p03",
+      "producer_receipt_sha256": "2e3f54d8b07d86ab5a5354120dc20961c004c205af8df02b24f293a19b55a801",
+      "original_hdf_sha256": null,
+      "native_hdf_sha256": "77088f04b69b5d9777f6f48be4847acd35677e6dce3916853357a9e8217c3b7b",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "bundle bitwise",
+      "result": "bitwise \u2014 51/51 emitted datasets",
+      "scope_guard_components": [],
+      "emitted_datasets": 51,
+      "differing_datasets": []
+    },
+    {
+      "project": "Example 20 - HagerLatWeir",
+      "geometry": "g02",
+      "geometry_member": "Applications Guide/Example 20 - HagerLatWeir/HagerLatWeir.g02",
+      "geometry_crc32": "fbe5da8c",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "hager-p06",
+      "producer_receipt_sha256": "f274678e525052e147d14418f67bdf7f79444e12ac6027ccf3dec24acbc9e0f6",
+      "original_hdf_sha256": null,
+      "native_hdf_sha256": "ea7de6b51df96a6b769b4fb2491e541283067d403d0ec4544633e3288b73018f",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "bundle bitwise",
+      "result": "bitwise \u2014 64/64 emitted datasets",
+      "scope_guard_components": [],
+      "emitted_datasets": 64,
+      "differing_datasets": []
+    },
+    {
+      "project": "Example 20 - HagerLatWeir",
+      "geometry": "g04",
+      "geometry_member": "Applications Guide/Example 20 - HagerLatWeir/HagerLatWeir.g04",
+      "geometry_crc32": "6555d504",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "hager-p07",
+      "producer_receipt_sha256": "17e63e8687a1d6769f2149760b3dfb4f96e4fc960a01524b0b0728a67c15bb62",
+      "original_hdf_sha256": null,
+      "native_hdf_sha256": "c78f36f295d4890db6f5427c2a329bade51b266bcb036757a84d8751f9a19f75",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "bundle bitwise",
+      "result": "bitwise \u2014 64/64 emitted datasets",
+      "scope_guard_components": [],
+      "emitted_datasets": 64,
+      "differing_datasets": []
+    },
+    {
+      "project": "Example 20 - HagerLatWeir",
+      "geometry": "g05",
+      "geometry_member": "Applications Guide/Example 20 - HagerLatWeir/HagerLatWeir.g05",
+      "geometry_crc32": "70f75e15",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "hager-p08",
+      "producer_receipt_sha256": "5ca808d837b2fc4781d2d1d771190e1331d91f8fe4bd6defbd0b5af3e6023eb9",
+      "original_hdf_sha256": null,
+      "native_hdf_sha256": "6649117af37bda9221c33870457b52ae4db43c9b2621b0cadab790b5ab4dfc90",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "bundle bitwise",
+      "result": "bitwise \u2014 64/64 emitted datasets",
+      "scope_guard_components": [],
+      "emitted_datasets": 64,
+      "differing_datasets": []
+    },
+    {
+      "project": "Example 22 - Groundwater Interflow",
+      "geometry": "g01",
+      "geometry_member": "Applications Guide/Example 22 - Groundwater Interflow/BeaverSALeak.g01",
+      "geometry_crc32": "5c806ddc",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "beaver-sa-leak-p01",
+      "producer_receipt_sha256": "4ee9f826e8a5864309aa5cdc53d66e68503455d2e10c00d9e8a86a560dde3ae6",
+      "original_hdf_sha256": "c28ccc279bc8951c8d67c5be77bb71a8e91884aebb094868d734d08c50ed4df6",
+      "native_hdf_sha256": "25af26596fc39304256ce2eb2ab1079c50c7c2323a7dd9d0589de743e577cf0e",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "refused",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "culverts"
+      ],
+      "emitted_datasets": 0,
+      "differing_datasets": []
+    },
+    {
+      "project": "Example 22 - Groundwater Interflow",
+      "geometry": "g01",
+      "geometry_member": "Applications Guide/Example 22 - Groundwater Interflow/GroundwaterInterac.g01",
+      "geometry_crc32": "63d408d9",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "groundwater-p01",
+      "producer_receipt_sha256": "23252a0b646c4a7b4c9302f938f65ab680b4fdc1517e8602c6f99fdc43ca3c95",
+      "original_hdf_sha256": "43148e78909d55f294f4292b5ed5f566980e7425e2da591cce4d4c6652d1cb90",
+      "native_hdf_sha256": "b9e87e0a0271284676fcff1d34eda272eeb6c16a6da0869399b71d37c3d04fb1",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "bundle bitwise",
+      "result": "bitwise \u2014 68/68 emitted datasets",
+      "scope_guard_components": [],
+      "emitted_datasets": 68,
+      "differing_datasets": []
+    },
+    {
+      "project": "Example 22 - Groundwater Interflow",
+      "geometry": "g02",
+      "geometry_member": "Applications Guide/Example 22 - Groundwater Interflow/GroundwaterInterac.g02",
+      "geometry_crc32": "20471d9c",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "groundwater-p02-strict-dialog",
+      "producer_receipt_sha256": "4feadda0ce148f752d0e39fbfffcc0246db1a0a313f8b831503f4f50d0a2470d",
+      "original_hdf_sha256": null,
+      "native_hdf_sha256": "ac5e155f2551a9d670f7786c8fe1da776896ff0c56cf6def01e86898a54f024a",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "refused",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "bridges",
+        "culverts"
+      ],
+      "emitted_datasets": 0,
+      "differing_datasets": []
+    },
+    {
+      "project": "Example 23 - Urban Modeling",
+      "geometry": "g04",
+      "geometry_member": "Applications Guide/Example 23 - Urban Modeling/OrleansEx.g04",
+      "geometry_crc32": "2176477a",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "orleans-p02",
+      "producer_receipt_sha256": "7b74ad71172502efe9c18de110c19f009362d60cdb5ed8d4ba809f199576428c",
+      "original_hdf_sha256": "e4086b14362e330b2cd3844487b804e3877efad27abb351d8dd1143c628688df",
+      "native_hdf_sha256": "02e70a114fe6294e68d42a39d23f0757b48b5bf5e48c7ad9a182715231649e3e",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "refused",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "inline-structures",
+        "pump-stations"
+      ],
+      "emitted_datasets": 0,
+      "differing_datasets": []
+    },
+    {
+      "project": "Example 24 - Mannings-n-Calibration",
+      "geometry": "g01",
+      "geometry_member": "Applications Guide/Example 24 - Mannings-n-Calibration/Manning'snCalibra.g01",
+      "geometry_crc32": "e30e2a7d",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "mannings-calibration-p01",
+      "producer_receipt_sha256": "1d699b098365140f6ab7d60e38d0c056653152edaa42fcdfef32d6495ed3bab4",
+      "original_hdf_sha256": "c2cbf2daccacd1093204e0f61b022c86b471f47cb52c153f0f5ff8e0213c82b9",
+      "native_hdf_sha256": "e83d0bab243b2a0d50a9f653e41eb4da33d181cb236a06f5b89c30e388f3a3c4",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "refused",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "inline-structures"
+      ],
+      "emitted_datasets": 0,
+      "differing_datasets": []
+    },
+    {
+      "project": "JunctionHydraulics",
+      "geometry": "g01",
+      "geometry_member": "1D Unsteady Flow Hydraulics/JunctionHydraulics/JunctionHydraulics.g01",
+      "geometry_crc32": "b5317a4c",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "junction-p01",
+      "producer_receipt_sha256": "7fc02afe9a63e1df151cb042bc7e379e14c9e07ec4cd543451c310980dbf4a3f",
+      "original_hdf_sha256": "209ff180be8e0b7741988aa533f1f4209426e26014b92108847f7f04832b5191",
+      "native_hdf_sha256": "0ced9703b40b896a43f004581dd31aa19dba96a50ee5eadb8d3f570b16fb5871",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "refused",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "bridges",
+        "culverts"
+      ],
+      "emitted_datasets": 0,
+      "differing_datasets": []
+    },
+    {
+      "project": "JunctionHydraulics",
+      "geometry": "g02",
+      "geometry_member": "1D Unsteady Flow Hydraulics/JunctionHydraulics/JunctionHydraulics.g02",
+      "geometry_crc32": "09d489e9",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "junction-p02",
+      "producer_receipt_sha256": "7499a5a03be0f81eef5c33e2a707b43de4c95e6ceb44f88cec6110e848a8775a",
+      "original_hdf_sha256": "e20b8a97e5afae8400ddf10976c2cecca6bccf57fdc8ad743b93c3a9feb72d75",
+      "native_hdf_sha256": "08b4a9ac28bf6cfed150a409c983c739d8a8fbe14705de0342d81a839d836b80",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "refused",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "bridges",
+        "culverts"
+      ],
+      "emitted_datasets": 0,
+      "differing_datasets": []
+    },
+    {
+      "project": "Lateral Structure Overflow Weir",
+      "geometry": "g01",
+      "geometry_member": "1D Unsteady Flow Hydraulics/Lateral Structure Overflow Weir/LatMultXS.g01",
+      "geometry_crc32": "8fabf641",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "latmultxs-p01",
+      "producer_receipt_sha256": "6000dfe2b8fa062d7c4f02cc960ec836a824365c4c3b3af7effa1c0dd7b08e29",
+      "original_hdf_sha256": null,
+      "native_hdf_sha256": "116c90c7e9f9673b355f0205aef9e23929a11590cef9601c63b50a3638125f9c",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "bundle bitwise",
+      "result": "bitwise \u2014 66/66 emitted datasets",
+      "scope_guard_components": [],
+      "emitted_datasets": 66,
+      "differing_datasets": []
+    },
+    {
+      "project": "Lateral Structure with Culverts",
+      "geometry": "g01",
+      "geometry_member": "1D Unsteady Flow Hydraulics/Lateral Structure with Culverts/LatWeirCulverts.g01",
+      "geometry_crc32": "22e2fd8b",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "latweirculverts-p01",
+      "producer_receipt_sha256": "477457357cde1a1176620a51186eaac33917ca0c51432c7191c483c3c0a5e4e4",
+      "original_hdf_sha256": null,
+      "native_hdf_sha256": "b6716ee4f5b84b2e29e3097fa7dd91ce2f9407dc3049e77f96e71583dac413cf",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "bundle bitwise",
+      "result": "bitwise \u2014 66/66 emitted datasets",
+      "scope_guard_components": [],
+      "emitted_datasets": 66,
+      "differing_datasets": []
+    },
+    {
+      "project": "Lateral Structure with Culverts and Gates",
+      "geometry": "g01",
+      "geometry_member": "1D Unsteady Flow Hydraulics/Lateral Structure with Culverts and Gates/Beav_Lateral.g01",
+      "geometry_crc32": "e2a5db4f",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "beav-lateral-p01",
+      "producer_receipt_sha256": "60b270c2ddefa1ef93a88fd68cd60b3b782c219df828d6efd95a2307bd138ffc",
+      "original_hdf_sha256": null,
+      "native_hdf_sha256": "7ce2d363c02e762c0090c7384ffe2d8ce16b30150d7101e40420763f84fc6a80",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "bundle bitwise",
+      "result": "bitwise \u2014 66/66 emitted datasets",
+      "scope_guard_components": [],
+      "emitted_datasets": 66,
+      "differing_datasets": []
+    },
+    {
+      "project": "Levee Breaching",
+      "geometry": "g01",
+      "geometry_member": "1D Unsteady Flow Hydraulics/Levee Breaching/LeveeBreach.g01",
+      "geometry_crc32": "615d2342",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "levee-breach-p01",
+      "producer_receipt_sha256": "3a66df21037a504a653d563381ca82117ab73ab1d580596f6974b8b9711a516c",
+      "original_hdf_sha256": "120ca7a054f7d6ba2857a3a2185aeaac66a5618c555d7993ccc5466248c7e82b",
+      "native_hdf_sha256": "8ac2e39bf221bee3acec153a6f9348491572b63497f3479879f6e8c7b8245db9",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "bundle bitwise",
+      "result": "bitwise \u2014 66/66 emitted datasets",
+      "scope_guard_components": [],
+      "emitted_datasets": 66,
+      "differing_datasets": []
+    },
+    {
+      "project": "Multiple Reaches with Hydraulic Structures",
+      "geometry": "g01",
+      "geometry_member": "1D Unsteady Flow Hydraulics/Multiple Reaches with Hydraulic Structures/3ReachUnsteady.g01",
+      "geometry_crc32": "13c31296",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "three-reach-p01",
+      "producer_receipt_sha256": "e8f1b4706323cf07290f5971befc3b8f1d8c95b9d42b304dc61a2495bfc2a3a2",
+      "original_hdf_sha256": null,
+      "native_hdf_sha256": "98efe316160a93b9388b990d8a4e2eb748fe6890a139c52e567e22a3713f04c4",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "refused",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "bridges",
+        "culverts"
+      ],
+      "emitted_datasets": 0,
+      "differing_datasets": []
+    },
+    {
+      "project": "Muncie",
+      "geometry": "g01",
+      "geometry_member": "2D Unsteady Flow Hydraulics/Muncie/Muncie.g01",
+      "geometry_crc32": "1029cde4",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "muncie-p01-stock",
+      "producer_receipt_sha256": "7b55063a847ed2ea59728c676d650fade4d569c91775fa5cdab1787381bcefc7",
+      "original_hdf_sha256": "2dcf367d4c25dce68a021bd5c66a3fc3361ef245a9cdba58e78de94d1d6a0529",
+      "native_hdf_sha256": "44410b32d44d03ff9c655154f55b6378e1a16796060d216514be0b8c8ad42835",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "bundle bitwise",
+      "result": "bitwise \u2014 67/67 emitted datasets",
+      "scope_guard_components": [],
+      "emitted_datasets": 67,
+      "differing_datasets": []
+    },
+    {
+      "project": "NavigationDam",
+      "geometry": "g02",
+      "geometry_member": "1D Unsteady Flow Hydraulics/NavigationDam/ROCK_TEST.g02",
+      "geometry_crc32": "8564ffbd",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "rock-navigation-p02",
+      "producer_receipt_sha256": "d77fd5583ff46ec89dde6a74335c66e99355df3512e168cac5a20f4041a64cdf",
+      "original_hdf_sha256": "52d7e816e0c08ba0eb85281928db72defbf324cf8c009215fe3119dd81c5b3ae",
+      "native_hdf_sha256": "232181f6b203eab155ba4d9b0610fe897487c833111d8bfeb58f49d402e65890",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "refused",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "inline-structures"
+      ],
+      "emitted_datasets": 0,
+      "differing_datasets": []
+    },
+    {
+      "project": "NavigationDam",
+      "geometry": "g02",
+      "geometry_member": "1D Unsteady Flow Hydraulics/NavigationDam/StPaul.g02",
+      "geometry_crc32": "57cc6c9c",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "stpaul-navigation-p03",
+      "producer_receipt_sha256": "103563715d455b6a7da8c3ca1f590655b5ddb2c88860f67cfeb252f0209eb29b",
+      "original_hdf_sha256": "a8185b7919b2d018808387b4f1b4ef0b71bf321c22e37ca19804fcfb37d74b87",
+      "native_hdf_sha256": "81d0086fce6d8f7f5cd75d0a5d045b4ddcc776528a220d8a8df9e0114bc47e66",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "refused",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "inline-structures"
+      ],
+      "emitted_datasets": 0,
+      "differing_datasets": []
+    },
+    {
+      "project": "Pumping Station",
+      "geometry": "g01",
+      "geometry_member": "1D Unsteady Flow Hydraulics/Pumping Station/Pumps.g01",
+      "geometry_crc32": "fd4e313e",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "pumps-p01",
+      "producer_receipt_sha256": "e626354df3a8df0b5205e5990770e39b6b1970b9fdea584c6711b214e7d69848",
+      "original_hdf_sha256": null,
+      "native_hdf_sha256": "80ce86c8b40c791b75efd0a011d41c5bbb154887739b4ea0820a27fe2420758f",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "refused",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "pump-stations"
+      ],
+      "emitted_datasets": 0,
+      "differing_datasets": []
+    },
+    {
+      "project": "Pumping Station with Rules",
+      "geometry": "g01",
+      "geometry_member": "1D Unsteady Flow Hydraulics/Pumping Station with Rules/PumpRule.g01",
+      "geometry_crc32": "5812b3a5",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "pumprule-p03",
+      "producer_receipt_sha256": "1313af536ae7b6a7e730d1538b2c713fc906efca88bb1ec802787adf67f92daf",
+      "original_hdf_sha256": null,
+      "native_hdf_sha256": "e9ad4e03a9adbaf8cf386168cbbc8d29dd5eb63b92a36382622efc96510b2518",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "refused",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "inline-structures",
+        "pump-stations"
+      ],
+      "emitted_datasets": 0,
+      "differing_datasets": []
+    },
+    {
+      "project": "Pumping Station with Rules",
+      "geometry": "g01",
+      "geometry_member": "1D Unsteady Flow Hydraulics/Pumping Station with Rules/Pumps.g01",
+      "geometry_crc32": "02dd1213",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "pumps-with-rules-p01",
+      "producer_receipt_sha256": "616bf70b1ed236df0d1217e385377228152ddcc64d2e154780e67fb5e855dbfa",
+      "original_hdf_sha256": null,
+      "native_hdf_sha256": "e19332c82e1960988b7d2225bca3ba6dd2effee9c681ef1eca4533f7efd2034f",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "refused",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "pump-stations"
+      ],
+      "emitted_datasets": 0,
+      "differing_datasets": []
+    },
+    {
+      "project": "Rule Operations",
+      "geometry": "g01",
+      "geometry_member": "1D Unsteady Flow Hydraulics/Rule Operations/Canal.g01",
+      "geometry_crc32": "79141965",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "canal-p01",
+      "producer_receipt_sha256": "b8c9ffc31ca6a3b864e112c61a6e9856b8415e0ab15aa5a26b015bd68640c05a",
+      "original_hdf_sha256": null,
+      "native_hdf_sha256": "8f04a3990a6b2afdd1c8750a0c4edcdafa69f634ae175a7c3ccee1f09959b028",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "refused",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "bridges",
+        "inline-structures"
+      ],
+      "emitted_datasets": 0,
+      "differing_datasets": []
+    },
+    {
+      "project": "Rule Operations",
+      "geometry": "g01",
+      "geometry_member": "1D Unsteady Flow Hydraulics/Rule Operations/RuleAndTimeSeries.g01",
+      "geometry_crc32": "c2b16af3",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "rule-series-p01",
+      "producer_receipt_sha256": "3064a045ad7272b163abe78bf350e3cbc50449bc632539c1e6662db0eba544cf",
+      "original_hdf_sha256": null,
+      "native_hdf_sha256": "1e28af90fb45dddcb16ef301336f57b7debb7e2e2c72faa0e2de9facac543c1c",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "refused",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "inline-structures"
+      ],
+      "emitted_datasets": 0,
+      "differing_datasets": []
+    },
+    {
+      "project": "Rule Operations",
+      "geometry": "g01",
+      "geometry_member": "1D Unsteady Flow Hydraulics/Rule Operations/RulePoolAndLat.g01",
+      "geometry_crc32": "7572c6cd",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "rule-pool-lateral-p01",
+      "producer_receipt_sha256": "92b7776758a3d3f29ed9c1c5e2e9b7ed82b7959a5bea6d2b3afca5002873834a",
+      "original_hdf_sha256": null,
+      "native_hdf_sha256": "9234541f4772e8e3b5c215b0d713b4826f1fc2c5d4157f21ab58337bb5f1862b",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "refused",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "inline-structures"
+      ],
+      "emitted_datasets": 0,
+      "differing_datasets": []
+    },
+    {
+      "project": "Rule Operations",
+      "geometry": "g01",
+      "geometry_member": "1D Unsteady Flow Hydraulics/Rule Operations/RuleTimeofDay.g01",
+      "geometry_crc32": "29693f96",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "rule-time-of-day-p01",
+      "producer_receipt_sha256": "339976636a0d1652a7bda23fa9af801fc23b668830fdd206a24772d6177ed4c8",
+      "original_hdf_sha256": null,
+      "native_hdf_sha256": "4ef1eed9561f9155d71ffe49e5117e460d2d73eaa994c87f1f4946f484c0df19",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "refused",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "inline-structures"
+      ],
+      "emitted_datasets": 0,
+      "differing_datasets": []
+    },
+    {
+      "project": "Simplified Physical Breaching",
+      "geometry": "g02",
+      "geometry_member": "1D Unsteady Flow Hydraulics/Simplified Physical Breaching/BaldEDmbrk.g02",
+      "geometry_crc32": "07c65e4c",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "bald-physical-breach-p01-180s",
+      "producer_receipt_sha256": "c3a4983cda0688a92ef989c31fcb98a7c98f627eb8adbb2e2c221a20a1c0920d",
+      "original_hdf_sha256": null,
+      "native_hdf_sha256": "e95ab994a77f064fd364aa8b3199ae8478dfeabb594291a37f4b39ddaab7052b",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "refused",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "bridges",
+        "inline-structures"
+      ],
+      "emitted_datasets": 0,
+      "differing_datasets": []
+    },
+    {
+      "project": "Simplified Physical Breaching",
+      "geometry": "g02",
+      "geometry_member": "1D Unsteady Flow Hydraulics/Simplified Physical Breaching/L40_Levee_Outflow_H.g02",
+      "geometry_crc32": "f7bc133d",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "l40-levee-p06",
+      "producer_receipt_sha256": "c730cef5457a0adaf0045abca98de68286a9dc4ec1d70466aa7f23af4b33b197",
+      "original_hdf_sha256": null,
+      "native_hdf_sha256": "c9a3b54b4d6d0368f8c9dbb7b2fb1f13247331d8bf6950d69cf111a5d260f4c6",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "output differs",
+      "result": "mismatch \u2014 62/67 emitted datasets bitwise",
+      "scope_guard_components": [],
+      "emitted_datasets": 67,
+      "differing_datasets": [
+        {
+          "path": "Geometry/Cross Sections/Property Tables/XSEC Value",
+          "rust_sha256": "786345dc52828cfdfaab5bd42da4d6519b562b063029a0e49d9d86178424af8c",
+          "rust_shape": [
+            435,
+            23
+          ],
+          "native_sha256": "e24a5a44d4ab5b6a996b8dfb64936a46c88bec7d18ff564e90a5df0983e87f2f",
+          "native_shape": [
+            435,
+            23
+          ],
+          "status": "differs",
+          "l2": 0.055857006104971116,
+          "max_abs": 0.0234375,
+          "nonfinite_position_mismatches": 0
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Skyline/ICIDX",
+          "rust_sha256": "72e95a6a72cefc9978b7ec7213049bd85b8e633dc4f15ff60119f83384440aa4",
+          "rust_shape": [
+            4
+          ],
+          "native_sha256": "b1bce8b9902fcb4ae18bb013571f3d7176b835df96f72b840108b42e82886dd1",
+          "native_shape": [
+            4
+          ],
+          "status": "differs",
+          "l2": 1.7320508075688772,
+          "max_abs": 1.0,
+          "nonfinite_position_mismatches": 0
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Skyline/ICSP",
+          "rust_sha256": "af3e6297c41abca39045a7bafbbe2482f669a136bfcafb3579715284457d8a07",
+          "rust_shape": [
+            4
+          ],
+          "native_sha256": "beedb2d31067d7cffca2ed7fc8ac26121f5fa9d91aca37aa7067402d7f4590e2",
+          "native_shape": [
+            5
+          ],
+          "status": "shape mismatch"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Skyline/IDIA",
+          "rust_sha256": "99217b15f703935e37f707ff045bab33ea49ef35c0d0c032acaa7ffa09a35663",
+          "rust_shape": [
+            16
+          ],
+          "native_sha256": "56da61c6f0af6e2fdbc21278e4766fecc99ab1f11b9403cd66900d6f6cc39204",
+          "native_shape": [
+            16
+          ],
+          "status": "differs",
+          "l2": 1.0,
+          "max_abs": 1.0,
+          "nonfinite_position_mismatches": 0
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Skyline/IHIGH",
+          "rust_sha256": "c7593042a1194366714fcd2a16d30a2ab22551aacc3c17933b1d31aecd62a285",
+          "rust_shape": [
+            16
+          ],
+          "native_sha256": "8f382edb009e5a219d70a6491a2e6ce212a0b237ca45923e30e9bca5ed589962",
+          "native_shape": [
+            16
+          ],
+          "status": "differs",
+          "l2": 1.0,
+          "max_abs": 1.0,
+          "nonfinite_position_mismatches": 0
+        }
+      ]
+    },
+    {
+      "project": "Simplified Physical Breaching",
+      "geometry": "g01",
+      "geometry_member": "1D Unsteady Flow Hydraulics/Simplified Physical Breaching/LeveeBreachErosion.g01",
+      "geometry_crc32": "bf1743f9",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "levee-breach-erosion-p01",
+      "producer_receipt_sha256": "8b4a2ce148409b4d123c7a4e6cd05c4ce377c2b14b869a249032f72de720be79",
+      "original_hdf_sha256": null,
+      "native_hdf_sha256": "2cec29b36223ed3ec50f46855b5a83b80de47930137731428b690f7e821085e3",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "bundle bitwise",
+      "result": "bitwise \u2014 66/66 emitted datasets",
+      "scope_guard_components": [],
+      "emitted_datasets": 66,
+      "differing_datasets": []
+    },
+    {
+      "project": "UngagedAreaInflows",
+      "geometry": "g02",
+      "geometry_member": "1D Unsteady Flow Hydraulics/UngagedAreaInflows/Ungaged_area.g02",
+      "geometry_crc32": "813dced8",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "ungaged-p02",
+      "producer_receipt_sha256": "4bb829b24124d4ef83f0aebec4fab592e8b8ffc41411a458f8aa2dcd979ed87c",
+      "original_hdf_sha256": null,
+      "native_hdf_sha256": "df02fa41189cc74beb6eab989debe0e09fa79dbc75af6ef19de095ac092ef84b",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "output differs",
+      "result": "mismatch \u2014 12/51 emitted datasets bitwise",
+      "scope_guard_components": [],
+      "emitted_datasets": 51,
+      "differing_datasets": [
+        {
+          "path": "Geometry/Cross Sections/Flow Distribution/Area",
+          "rust_sha256": "5ae49c1b6375fede7b1c30816f2c54465ac2f68c6e6be1bafa42d96c1617611b",
+          "rust_shape": [
+            3154,
+            19
+          ],
+          "native_sha256": "405c35d45b335df89130be94d6b947a5e34194c86d700548a1122de1209e1b83",
+          "native_shape": [
+            3286,
+            19
+          ],
+          "status": "shape mismatch"
+        },
+        {
+          "path": "Geometry/Cross Sections/Flow Distribution/Conveyance",
+          "rust_sha256": "9eab2ded97835a962e7e933fca4ce68c5f23248ba639e16b1c7748ecc662f46d",
+          "rust_shape": [
+            3154,
+            19
+          ],
+          "native_sha256": "a72bd2ef27902670861f4fe16ba1265f317cd6988ff271bf79a953b8ee60bbc9",
+          "native_shape": [
+            3286,
+            19
+          ],
+          "status": "shape mismatch"
+        },
+        {
+          "path": "Geometry/Cross Sections/Flow Distribution/Flow Normalized Shear Factor",
+          "rust_sha256": "221a41ba6a860479ae82ea56170da4f3f7b55aebc20220df177388207070a3bd",
+          "rust_shape": [
+            3154,
+            19
+          ],
+          "native_sha256": "923d69951c1d2585fe21f6f3d82495c4133c7af8ba66d24c070da384916fd073",
+          "native_shape": [
+            3286,
+            19
+          ],
+          "status": "shape mismatch"
+        },
+        {
+          "path": "Geometry/Cross Sections/Flow Distribution/Flow Normalized Velocity Factor",
+          "rust_sha256": "7dcae08a88994bc6913be941ca35c12bb4a4ae03f63b5d6b01e15c0e753bea5a",
+          "rust_shape": [
+            3154,
+            19
+          ],
+          "native_sha256": "488e1e22d4fc6ce7f97b57e8854928c313e4503250df43f668b1b5cc052a49c4",
+          "native_shape": [
+            3286,
+            19
+          ],
+          "status": "shape mismatch"
+        },
+        {
+          "path": "Geometry/Cross Sections/Flow Distribution/Info",
+          "rust_sha256": "e5654eb12844bd8c0231f747ff61c5f47350bc2384703733a7aebe33ce02bd1d",
+          "rust_shape": [
+            91,
+            3
+          ],
+          "native_sha256": "12402ac6d7c0345afd86d40674b786d9ab04fb901745ac63db29d161ee114c6a",
+          "native_shape": [
+            93,
+            3
+          ],
+          "status": "shape mismatch"
+        },
+        {
+          "path": "Geometry/Cross Sections/Flow Distribution/Stations",
+          "rust_sha256": "7826ff7d2598ff7c8f12a3709edb6930de9a5aab416050d26ed5796b26a10c31",
+          "rust_shape": [
+            91,
+            20
+          ],
+          "native_sha256": "8ab520c9a65c01948a236f697cb5edcb1c471e295f479c4f2f9a6adbe0562566",
+          "native_shape": [
+            93,
+            20
+          ],
+          "status": "shape mismatch"
+        },
+        {
+          "path": "Geometry/Cross Sections/Flow Distribution/Top Width",
+          "rust_sha256": "a8b782a50293a77467f7ee08c53fb1b3c0749d4672a80fea1d0030d5582c3352",
+          "rust_shape": [
+            3154,
+            19
+          ],
+          "native_sha256": "a9b35c09cf375a79a089b5194f395b3a0fa7fc3bfe218062baa48bd65559ed01",
+          "native_shape": [
+            3286,
+            19
+          ],
+          "status": "shape mismatch"
+        },
+        {
+          "path": "Geometry/Cross Sections/Flow Distribution/Water Surface",
+          "rust_sha256": "68514d9cdee7e87e08d082843439ebf6852afc80d801e49533fda1cf19b10e57",
+          "rust_shape": [
+            3154,
+            3
+          ],
+          "native_sha256": "f5e725224dedb8de0f41d9c824cbf55761cc8b5aac4b8973beff0feffc9058e1",
+          "native_shape": [
+            3286,
+            3
+          ],
+          "status": "shape mismatch"
+        },
+        {
+          "path": "Geometry/Cross Sections/Flow Distribution/Wetted Perimeter",
+          "rust_sha256": "637b0a0e290a4cb56b81481533daa477e429a365c9345951996b66bd5f9b7f6d",
+          "rust_shape": [
+            3154,
+            19
+          ],
+          "native_sha256": "0862da0266d290272edc3a524fea922345ac4d992f3b31e47e8d2547490ba6fe",
+          "native_shape": [
+            3286,
+            19
+          ],
+          "status": "shape mismatch"
+        },
+        {
+          "path": "Geometry/Cross Sections/Property Tables/Cell Info",
+          "rust_sha256": "604105c07ceaad3044ddd36ec2e93c60e3ee539185c2cac6cbee7f8faaa4913d",
+          "rust_shape": [
+            90,
+            2
+          ],
+          "native_sha256": "062bae81752c2ee8cac1951a9db782d911178bb77e85986315c451c6a740fbf4",
+          "native_shape": [
+            92,
+            2
+          ],
+          "status": "shape mismatch"
+        },
+        {
+          "path": "Geometry/Cross Sections/Property Tables/Cell Value",
+          "rust_sha256": "c59a8d307a17d59fc6d1bb420dcc054e8ca04e4783d476a8a1a46cb1bb61f433",
+          "rust_shape": [
+            2790,
+            3
+          ],
+          "native_sha256": "b56c8bad8fbbf89bb066553699361025faa3b79ed5247e1da876857b2fde44ef",
+          "native_shape": [
+            2850,
+            3
+          ],
+          "status": "shape mismatch"
+        },
+        {
+          "path": "Geometry/Cross Sections/Property Tables/XSEC Info",
+          "rust_sha256": "a102f90bdb2e4d9111f8fdc5c15d2a71169ce16af07630e950b8c220f25864dc",
+          "rust_shape": [
+            91,
+            3
+          ],
+          "native_sha256": "60f4048176eba00b35c17ceeac32163a839ac487465aff21ff11d3de129a8f2c",
+          "native_shape": [
+            93,
+            3
+          ],
+          "status": "shape mismatch"
+        },
+        {
+          "path": "Geometry/Cross Sections/Property Tables/XSEC Value",
+          "rust_sha256": "2dbbb6414655a24ca4cee3a5fc1629fb9442c8271269cb7e9a8f8229881f026a",
+          "rust_shape": [
+            3244,
+            23
+          ],
+          "native_sha256": "4f5cf98c511175a86d9dac1f4ad8a36eb31bd0ca6d6d3e28563da015d1b2054e",
+          "native_shape": [
+            3378,
+            23
+          ],
+          "status": "shape mismatch"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/XSEC Properties/ELV",
+          "rust_sha256": "e741f48db524dbfe14ca41bbf523c837ae4797ca19dbe0805f597f2eeb966388",
+          "rust_shape": [
+            91
+          ],
+          "native_sha256": "84dc9090cd0601863ad583adb254c72291c7be89ca95f0ef34be94a84e0de2b9",
+          "native_shape": [
+            93
+          ],
+          "status": "shape mismatch"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/XSEC Properties/Manning Flow Table",
+          "rust_sha256": "47f0149b43961165c5fa224dbd2d1e956cf0a26b86d15ee3e12652c2a6e013ca",
+          "rust_shape": [
+            91
+          ],
+          "native_sha256": "3efddf6dfe905d7626ce129093eba0c053415057485f175ae47fbd9f5781644b",
+          "native_shape": [
+            93
+          ],
+          "status": "shape mismatch"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/XSEC Properties/Manning Seasonal Table",
+          "rust_sha256": "47f0149b43961165c5fa224dbd2d1e956cf0a26b86d15ee3e12652c2a6e013ca",
+          "rust_shape": [
+            91
+          ],
+          "native_sha256": "3efddf6dfe905d7626ce129093eba0c053415057485f175ae47fbd9f5781644b",
+          "native_shape": [
+            93
+          ],
+          "status": "shape mismatch"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/XSEC Properties/Priessman Elevation",
+          "rust_sha256": "35e7ae99da8a35b93ef92578bdc11643d14b64665d43a20fc5801049d4d5f5ab",
+          "rust_shape": [
+            91
+          ],
+          "native_sha256": "87d56a882bcaaabab2a8c4136998c5ff4e3f94c0a7092580260bc30135f69aff",
+          "native_shape": [
+            93
+          ],
+          "status": "shape mismatch"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/XSEC Properties/Priessman Width",
+          "rust_sha256": "47f0149b43961165c5fa224dbd2d1e956cf0a26b86d15ee3e12652c2a6e013ca",
+          "rust_shape": [
+            91
+          ],
+          "native_sha256": "3efddf6dfe905d7626ce129093eba0c053415057485f175ae47fbd9f5781644b",
+          "native_shape": [
+            93
+          ],
+          "status": "shape mismatch"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/XSEC Properties/SLGCH",
+          "rust_sha256": "393ac8627e183ee7a9eeb3fe2d2f159958bd3a2eaa8554dd005173fec2c3ce2d",
+          "rust_shape": [
+            91
+          ],
+          "native_sha256": "ea6d600dd46009a3fa9c3f6777c4d90ae92b02dcfe1db4616a271a3f21d0fe55",
+          "native_shape": [
+            93
+          ],
+          "status": "shape mismatch"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/XSEC Properties/SLGV",
+          "rust_sha256": "189ed23c00916a6dd814e1548ca3a439f6c46e99b335b627a5ea12d922b96285",
+          "rust_shape": [
+            91
+          ],
+          "native_sha256": "8049f5775dc5ff22d472c37096aa08d9bda28e8f5e241f30a9193f6ea579e034",
+          "native_shape": [
+            93
+          ],
+          "status": "shape mismatch"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/XSEC Properties/Top of Pilot Channel",
+          "rust_sha256": "35e7ae99da8a35b93ef92578bdc11643d14b64665d43a20fc5801049d4d5f5ab",
+          "rust_shape": [
+            91
+          ],
+          "native_sha256": "87d56a882bcaaabab2a8c4136998c5ff4e3f94c0a7092580260bc30135f69aff",
+          "native_shape": [
+            93
+          ],
+          "status": "shape mismatch"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/XSEC Properties/ZINC",
+          "rust_sha256": "fee25d958952b27f8e1fa0e6073959eb337d99a26c65bdc159326c150e7cdf81",
+          "rust_shape": [
+            91
+          ],
+          "native_sha256": "c430072aa6d13f0a049ac8928a8c0f2b2f463777503014f11558de0acfdb0f93",
+          "native_shape": [
+            93
+          ],
+          "status": "shape mismatch"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/XSEC Properties/ZMN",
+          "rust_sha256": "3f95bad95404d42edccaa5050b44ec419f64aef8967c90c2fb5c4dff136ee8dd",
+          "rust_shape": [
+            91
+          ],
+          "native_sha256": "ebec67611f0b0b023bde094d79723eea06cf7834b78d00441330ad21e78aa578",
+          "native_shape": [
+            93
+          ],
+          "status": "shape mismatch"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/XSEC Properties/ZSTRT",
+          "rust_sha256": "74a1a9a770bab26133a2ce65c3c622203e77ac94d9b376ef3d1cd56be262da9d",
+          "rust_shape": [
+            91
+          ],
+          "native_sha256": "7ceaf9de7f1011abb68052646ab7ebf5ba7e82913c8ff1602deedb56e057bebe",
+          "native_shape": [
+            93
+          ],
+          "status": "shape mismatch"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/XSEC Properties/Z_OB_Store",
+          "rust_sha256": "35e7ae99da8a35b93ef92578bdc11643d14b64665d43a20fc5801049d4d5f5ab",
+          "rust_shape": [
+            91
+          ],
+          "native_sha256": "87d56a882bcaaabab2a8c4136998c5ff4e3f94c0a7092580260bc30135f69aff",
+          "native_shape": [
+            93
+          ],
+          "status": "shape mismatch"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Node Info/Node Attributes",
+          "rust_sha256": "bc0a804a6af0b5bacf4f9a446cb35a45122e3d39ba4598fa0e43bc01f8aea5f7",
+          "rust_shape": [
+            91
+          ],
+          "native_sha256": "37402e95238312ae7205d2144ab2801b67089aadaa7d25cd88afa2cc055e3495",
+          "native_shape": [
+            95
+          ],
+          "status": "shape mismatch"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/NODE2ICS/ICS2NODE",
+          "rust_sha256": "4ef6cc8071ea5d0e5e06fa23ecd1889b1f935004807818cc0306480c8c943d6a",
+          "rust_shape": [
+            91
+          ],
+          "native_sha256": "98a9e33b9b6d698e5adcc1e4def8d15678b6b368e3684669ac8b456c3e4a86e8",
+          "native_shape": [
+            95
+          ],
+          "status": "shape mismatch"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/NODE2ICS/NODE2IBC",
+          "rust_sha256": "47f0149b43961165c5fa224dbd2d1e956cf0a26b86d15ee3e12652c2a6e013ca",
+          "rust_shape": [
+            91
+          ],
+          "native_sha256": "33fe25e64c5342e214b24dc8a49f8d232e7ef7e3f8f218c78477a444de2019b8",
+          "native_shape": [
+            95
+          ],
+          "status": "shape mismatch"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/NODE2ICS/NODE2ICS",
+          "rust_sha256": "4ef6cc8071ea5d0e5e06fa23ecd1889b1f935004807818cc0306480c8c943d6a",
+          "rust_shape": [
+            91
+          ],
+          "native_sha256": "b37ff4549b9dfc96eba318ffa7fc77ed1cf4b0a95403bea243cc51cbd841b6b7",
+          "native_shape": [
+            95
+          ],
+          "status": "shape mismatch"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/NODE2ICS/NODE2NRC",
+          "rust_sha256": "47f0149b43961165c5fa224dbd2d1e956cf0a26b86d15ee3e12652c2a6e013ca",
+          "rust_shape": [
+            91
+          ],
+          "native_sha256": "08c3e5bbea4fba57201a69d4bf70a0d255df921fdef4924c22da087f9338c2bc",
+          "native_shape": [
+            95
+          ],
+          "status": "shape mismatch"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Reach Connections/ICSD",
+          "rust_sha256": "2ea111b9f81f7210fefea434e9a0ba054543754d83ce8368156138f22eb36134",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "f16013a12cb22d3aaa68b7b619a02a8cb3571c2fc9a5a810b5c4784a68e70d3c",
+          "native_shape": [
+            1
+          ],
+          "status": "differs",
+          "l2": 2.0,
+          "max_abs": 2.0,
+          "nonfinite_position_mismatches": 0
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Skyline/ICIDX",
+          "rust_sha256": "105ca179e176b2d664fd5472efd540c87e29f07dbd720ac6fe68b35fa3bb4bf2",
+          "rust_shape": [
+            3
+          ],
+          "native_sha256": "4b225f7ffdf9100b2aa1f92963a11fdddf8e9d786d23f5a3f5e9de37a3c4a178",
+          "native_shape": [
+            7
+          ],
+          "status": "shape mismatch"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Skyline/ICSP",
+          "rust_sha256": "76029fb05fff48cf67c9abf6a6463ba1b4f98fa2dc2259255c808cb26d5fd4b7",
+          "rust_shape": [
+            3
+          ],
+          "native_sha256": "61688d994ae9f897ab805fa5858aaa219daacbca3d1026fa2fadb259173ffda6",
+          "native_shape": [
+            7
+          ],
+          "status": "shape mismatch"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Skyline/ICSPRW",
+          "rust_sha256": "07dbdfabab8cd0b8f89a1a92f99dd32b528cd6792cbff33fabd1a138fa1d9279",
+          "rust_shape": [
+            182
+          ],
+          "native_sha256": "7ecf3ffec5d9d58c8956baf25bfeec54b548aa829e2f9cc57164b9ec7f96ff53",
+          "native_shape": [
+            186
+          ],
+          "status": "shape mismatch"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Skyline/IDIA",
+          "rust_sha256": "dea099e984ddd60db272049d5ba71f572859404cb13df6749a512b272a6a8784",
+          "rust_shape": [
+            182
+          ],
+          "native_sha256": "ab201d14df8ba1ff4cb7a855b35ae3b5bd1b59cfd5d39f31a73057646153bd2e",
+          "native_shape": [
+            186
+          ],
+          "status": "shape mismatch"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Skyline/IHIGH",
+          "rust_sha256": "3901fa0bfce426846be11fe99b2679278ae11935415af72e9bdafb49cb4cb97a",
+          "rust_shape": [
+            182
+          ],
+          "native_sha256": "69d755438f4ec82c3dc341b38c4ee74aababac674702d30c566f776b9f62c76a",
+          "native_shape": [
+            186
+          ],
+          "status": "shape mismatch"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Skyline/ILEFT",
+          "rust_sha256": "449d159bc8f4f92bed31fa4d89e842ae872afe1ec994245218f029a41ed1d857",
+          "rust_shape": [
+            182
+          ],
+          "native_sha256": "d5c3b100e8df54f54714473c9e284f692972c99b5b9a2cd198ee573a4e3f1d5f",
+          "native_shape": [
+            186
+          ],
+          "status": "shape mismatch"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Skyline/IRIGHT",
+          "rust_sha256": "a1c0abfa3424140dc8b4a78509d96d3aaa8002c8721229e310142a9848a1efda",
+          "rust_shape": [
+            182
+          ],
+          "native_sha256": "dc27888113a860b7b9b890a7c143af0b262090ef7341c6e3ca1bb7b1800f6a72",
+          "native_shape": [
+            186
+          ],
+          "status": "shape mismatch"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Skyline/IROWZ",
+          "rust_sha256": "9ca331c1764308629c64453b562ba2536bea2c5b04ed66362b6d28f1fd1c886d",
+          "rust_shape": [
+            91
+          ],
+          "native_sha256": "6dac1f107d56725affd45fb5714e10afbf6a8662d974b6d72f60bf62c05dfb2a",
+          "native_shape": [
+            93
+          ],
+          "status": "shape mismatch"
+        }
+      ]
+    },
+    {
+      "project": "Unsteady Flow Encroachment Analysis",
+      "geometry": "g01",
+      "geometry_member": "1D Unsteady Flow Hydraulics/Unsteady Flow Encroachment Analysis/UnsteadyEncroachment.g01",
+      "geometry_crc32": "9c4bac7a",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "encroachment-p02",
+      "producer_receipt_sha256": "33c5d37621bd6a6b7fa0b0e5c2bd4fc527016b79f129e66d0b873e27afe10e0f",
+      "original_hdf_sha256": "740befe6418e59139da02c1a496a785a834aeb6bbfac84cf5fe720623ab20d99",
+      "native_hdf_sha256": "9aa864900bc484f471aa6fe9a2c2225027d916fc2551334a58e3d7695476f71c",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "refused",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "bridges"
+      ],
+      "emitted_datasets": 0,
+      "differing_datasets": []
+    },
+    {
+      "project": "Unsteady Sediment with Concentration Rules",
+      "geometry": "g03",
+      "geometry_member": "1D Sediment Transport/Unsteady Sediment with Concentration Rules/SedRuleLat.g03",
+      "geometry_crc32": "e7786aa9",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "sedrulelat-p05",
+      "producer_receipt_sha256": "dfbcb8dc05729f375489daaf49c9e44434efa3f2dd5fafb4c5916d681db1f9ec",
+      "original_hdf_sha256": null,
+      "native_hdf_sha256": "835f350ab4f02a4e583b849f0be86335956201c2254dbccff0a33fe5e6778f7b",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "bundle bitwise",
+      "result": "bitwise \u2014 66/66 emitted datasets",
+      "scope_guard_components": [],
+      "emitted_datasets": 66,
+      "differing_datasets": []
+    },
+    {
+      "project": "Weise_2D",
+      "geometry": "g08",
+      "geometry_member": "2D Sediment Transport/Weise_2D/Weise.g08",
+      "geometry_crc32": "cd65b02a",
+      "matching_geometry_text_archives": [
+        "6.6",
+        "7.0"
+      ],
+      "retained_native_case": "weise-p01",
+      "producer_receipt_sha256": "fb1f58d6c6ab89e174c05f27f24226f0e39052d3a51110941fc169141b23c8e1",
+      "original_hdf_sha256": "1530e9903b54b9ecc1dbe2ecbdc55f91486148ffe57d6c9a2c4c69c7e35da587",
+      "native_hdf_sha256": "68f59eb34746cfc5efc500984251e375ea94e20c3b3e07d3781187901802c055",
+      "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "status": "bundle bitwise",
+      "result": "bitwise \u2014 22/22 emitted datasets",
+      "scope_guard_components": [],
+      "emitted_datasets": 22,
+      "differing_datasets": []
+    }
+  ]
+}

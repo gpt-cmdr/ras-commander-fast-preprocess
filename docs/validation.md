@@ -360,6 +360,30 @@ HEC-RAS example project, authored 6.4, 433 cells and 814 faces, Composite LC and
 
 DavisStormSystem g02 (p02), authored 6.7b5: 2 areas (2,941 + 36 = 2,977 cells, 5,590 faces), pipe network. Bitwise at every stage (J).
 
+### 3.15 Retained stock Windows 7.0.2 geometry comparisons
+
+The [replay record](../evidence/hec-examples-7.0x/archived-plan-geometry-702.json)
+covers 47 cataloged geometry files for which an earlier RAS Commander
+native plan preprocess wrote a 7.0.2 geometry HDF. Each replay verified the native
+receipt and geometry HDF hashes, the original geometry file's CRC against the
+6.6 or 7.0 example archive, and the change from the delivered geometry HDF when
+one was present. Each row identifies its retained native case. The Rust command
+ran on a local copy and compared every emitted dataset.
+
+| Result | Geometries |
+|---|---:|
+| Every emitted dataset bitwise | 14 |
+| Production scope-guard refusal | 31 |
+| Emitted datasets differ | 2 |
+
+Weise `Weise.g08` and Muncie `Muncie.g01` matched 22/22 and 67/67 emitted
+datasets, respectively. UngagedAreaInflows `Ungaged_area.g02` matched 12/51.
+Its native witness has 93 cross-section property rows for 91 authored cross
+sections, and plan p02 specifies two ungaged-area lateral inflows. Simplified
+Physical Breaching `L40_Levee_Outflow_H.g02` matched 62/67. Its `XSEC Value`
+L2 norm is 0.055857 in the stored mixed-column values. Four Skyline datasets
+differ, including a five-element native `ICSP` and a four-element Rust `ICSP`.
+
 ## 4. Controlled cases by workstream
 
 ### 4.1 Workstream B: Stage 2 fixtures
