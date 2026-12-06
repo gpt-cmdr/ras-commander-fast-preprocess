@@ -10,16 +10,22 @@
 use std::sync::Arc;
 
 use hdf5_reader::Hdf5File;
+use ras_commander_fast_preprocess_core::dotnet::math_pow;
 use ras_commander_fast_preprocess_core::face_profile::SortAlgorithm;
 use ras_commander_fast_preprocess_core::polygon_raster::RasterGrid;
 use ras_commander_fast_preprocess_core::profile::Point;
 use ras_commander_fast_preprocess_hdf::attrs::{AttrValue, decode_attributes};
 use ras_commander_fast_preprocess_hdf::landcover::read_compound;
 
+use super::affine::{
+    PierCap, PierShape, RectangleShape, TreeShape, TriangleShape, extent_contains_point,
+    extents_overlap, overlaps_polyline,
+};
 use super::buffer::buffer_polygon;
 use super::contain::Rings;
 use super::ellipse::{EllipseCrossingRule, EllipseShape};
 use super::fm::{self, ControlPoint, ElevationType, GroundLine, GroundLineSubtype, LengthUnits};
+use super::gdip::GdiMatrix;
 use super::order::PolygonIndex;
 use super::splice::{FaceProfile, replace_subsection};
 use super::tin;
@@ -38,33 +44,40 @@ fn parse_et(s: &str) -> Option<ElevationType> {
     }
 }
 
-/// the native routine (binary32).
+/// `RasMapperLib.ElevationModificationGroup::GetReplacementValue` (binary32), returning
+/// `(new_value, used_mod_value)`.
 #[inline]
-pub fn combine(base: f32, m: f32, et: ElevationType) -> f32 {
+pub fn combine_with_flag(base: f32, m: f32, et: ElevationType) -> (f32, bool) {
     if base == NODATA {
-        return m;
+        return (m, true);
     }
     if m == NODATA {
-        return base;
+        return (base, false);
     }
     match et {
-        ElevationType::SetValue => m,
-        ElevationType::Add => base + m,
+        ElevationType::SetValue => (m, true),
+        ElevationType::Add => (base + m, true),
         ElevationType::SetIfHigher => {
             if m > base {
-                m
+                (m, true)
             } else {
-                base
+                (base, false)
             }
         }
         ElevationType::SetIfLower => {
             if m < base {
-                m
+                (m, true)
             } else {
-                base
+                (base, false)
             }
         }
     }
+}
+
+/// the native routine (binary32).
+#[inline]
+pub fn combine(base: f32, m: f32, et: ElevationType) -> f32 {
+    combine_with_flag(base, m, et).0
 }
 
 /// A polygon feature: its TIN (constant polygons too), the buffered Stage 1 footprint.
@@ -96,6 +109,50 @@ pub struct EllipseFeature {
     pub shape: EllipseShape,
 }
 
+#[derive(Debug, Clone)]
+pub struct RectangleFeature {
+    pub index: usize,
+    pub et: ElevationType,
+    pub value: f32,
+    pub shape: RectangleShape,
+}
+
+#[derive(Debug, Clone)]
+pub struct TriangleFeature {
+    pub index: usize,
+    pub et: ElevationType,
+    pub value: f32,
+    pub shape: TriangleShape,
+}
+
+#[derive(Debug, Clone)]
+pub struct PierFeature {
+    pub index: usize,
+    pub et: ElevationType,
+    pub value: f32,
+    pub shape: PierShape,
+}
+
+#[derive(Debug, Clone)]
+pub struct TreeFeature {
+    pub index: usize,
+    pub et: ElevationType,
+    pub value: f32,
+    pub shape: TreeShape,
+}
+
+/// Per-layer precomputed Stage 1 schedule over one 2D area's faces.
+#[derive(Debug, Clone)]
+pub enum Stage1LayerPlan {
+    None,
+    /// Indexed polygon layer: global feature order from the union of per-face spatial-index queries.
+    PolygonOrder(Vec<usize>),
+    /// Tree layer: per tree feature, sorted indices of faces that hit that tree (used to mirror
+    /// native `TreeElevationModificationLayer::ObstructProfiles`'s inner `RootWad.ObstructProfiles`
+    /// loop over all faces).
+    TreeHits(Vec<Vec<usize>>),
+}
+
 /// A polygon layer: its built features in ID order and, from 48 features, its spatial index,
 /// which sets the order native visits them in (see [`super::order`]).
 #[derive(Debug, Clone)]
@@ -109,6 +166,10 @@ pub enum LayerKind {
     Polygons(PolygonLayer),
     GroundLines(Vec<GroundLineFeature>),
     Ellipses(Vec<EllipseFeature>),
+    Rectangles(Vec<RectangleFeature>),
+    Triangles(Vec<TriangleFeature>),
+    Piers(Vec<PierFeature>),
+    Trees(Vec<TreeFeature>),
 }
 
 #[derive(Debug, Clone)]
@@ -184,6 +245,10 @@ enum RawKind {
         cps: Vec<ControlPoint>,
     },
     Ellipses(Vec<EllipseFeature>),
+    Rectangles(Vec<RectangleFeature>),
+    Triangles(Vec<TriangleFeature>),
+    Piers(Vec<PierFeature>),
+    Trees(Vec<TreeFeature>),
 }
 
 #[derive(Debug, Clone)]
@@ -214,6 +279,23 @@ fn read_f64_rows(file: &Hdf5File, path: &str) -> Result<(Vec<f64>, usize), Strin
         .iter()
         .copied()
         .collect();
+    Ok((v, cols.max(1)))
+}
+
+/// Read a 2D `f64` or `f32` dataset as `f64` rows (matching native `HDF5Storage::Read*Features`
+/// accepting both `Double[,]` and `Single[,]`).
+fn read_float_rows(file: &Hdf5File, path: &str) -> Result<(Vec<f64>, usize), String> {
+    let ds = file.dataset(path).map_err(|e| format!("{path}: {e}"))?;
+    let cols = ds.shape().get(1).copied().unwrap_or(1) as usize;
+    let v: Vec<f64> = match ds.read_array::<f64>() {
+        Ok(arr) => arr.iter().copied().collect(),
+        Err(_) => ds
+            .read_array::<f32>()
+            .map_err(|e| format!("{path}: {e}"))?
+            .iter()
+            .map(|&x| x as f64)
+            .collect(),
+    };
     Ok((v, cols.max(1)))
 }
 
@@ -372,28 +454,37 @@ impl RawModifications {
             .to_string();
         let priority = attrs.get("Priority").and_then(AttrValue::as_i64);
         let form = || format!("Type={ty:?} Subtype={sub:?}");
-        let kind = match ty.as_str() {
-            "Polygon" => Self::read_polygons(file, &base)
-                .map_err(|why| refuse(format!("{}: {why}", form())))?,
-            "Circle" => Self::read_ellipses(file, &base)
-                .map_err(|why| refuse(format!("{}: {why}", form())))?,
-            "Levee" => {
-                let st = match sub.as_str() {
-                    "Levee" => GroundLineSubtype::Levee,
-                    "Channel" => GroundLineSubtype::Channel,
-                    _ => {
-                        return Err(refuse(format!(
-                            "{}: ground-line subtype not supported",
-                            form()
-                        )));
-                    }
-                };
-                Self::read_ground_lines(file, &base, st)
-                    .map_err(|why| refuse(format!("{}: {why}", form())))?
-            }
-            // Encroachment polygons, Levee1, Pier, Tree, Rectangle, Triangle: not established.
-            _ => return Err(refuse(format!("{}: form not supported", form()))),
-        };
+        let kind =
+            match ty.as_str() {
+                "Polygon" => Self::read_polygons(file, &base)
+                    .map_err(|why| refuse(format!("{}: {why}", form())))?,
+                "Circle" => Self::read_ellipses(file, &base)
+                    .map_err(|why| refuse(format!("{}: {why}", form())))?,
+                "Rectangle" => Self::read_rectangles(file, &base)
+                    .map_err(|why| refuse(format!("{}: {why}", form())))?,
+                "Triangle" => Self::read_triangles(file, &base)
+                    .map_err(|why| refuse(format!("{}: {why}", form())))?,
+                "Pier" => Self::read_piers(file, &base)
+                    .map_err(|why| refuse(format!("{}: {why}", form())))?,
+                "Tree" => Self::read_trees(file, &base)
+                    .map_err(|why| refuse(format!("{}: {why}", form())))?,
+                "Levee" => {
+                    let st = match sub.as_str() {
+                        "Levee" => GroundLineSubtype::Levee,
+                        "Channel" => GroundLineSubtype::Channel,
+                        _ => {
+                            return Err(refuse(format!(
+                                "{}: ground-line subtype not supported",
+                                form()
+                            )));
+                        }
+                    };
+                    Self::read_ground_lines(file, &base, st)
+                        .map_err(|why| refuse(format!("{}: {why}", form())))?
+                }
+                // Encroachment polygons, Levee1, and any unknown types stay refused.
+                _ => return Err(refuse(format!("{}: form not supported", form()))),
+            };
         Ok(Some(RawLayer {
             name: name.to_string(),
             priority,
@@ -444,6 +535,192 @@ impl RawModifications {
             });
         }
         Ok(RawKind::Ellipses(feats))
+    }
+
+    fn read_rectangles(file: &Hdf5File, base: &str) -> Result<RawKind, String> {
+        let attrs = read_compound(file, &format!("{base}/Attributes"))
+            .map_err(|e| e.to_string())?
+            .ok_or("no Attributes")?;
+        let dpath = format!("{base}/Rectangles");
+        if file.dataset(&dpath).is_err() && attrs.rows.is_empty() {
+            return Ok(RawKind::Rectangles(Vec::new()));
+        }
+        let (v, cols) = read_float_rows(file, &dpath)?;
+        if cols != 5 {
+            return Err(format!("Rectangles has {cols} columns (expected 5)"));
+        }
+        let rows: Vec<&[f64]> = v.chunks_exact(cols).collect();
+        if rows.len() != attrs.rows.len() {
+            return Err(format!(
+                "{} rectangles, {} attribute rows",
+                rows.len(),
+                attrs.rows.len()
+            ));
+        }
+        let mut feats = Vec::new();
+        for (k, c) in rows.iter().enumerate() {
+            let et_s = attrs.text(k, "Elevation Type");
+            let et =
+                parse_et(&et_s).ok_or_else(|| format!("rectangle {k}: elevation type {et_s:?}"))?;
+            let value = attrs.f32(k, "Elevation Value");
+            let shape = RectangleShape::new([c[0], c[1]], c[2], c[3], c[4]);
+            if value.is_nan() || !shape.is_valid() {
+                continue;
+            }
+            feats.push(RectangleFeature {
+                index: k,
+                et,
+                value,
+                shape,
+            });
+        }
+        Ok(RawKind::Rectangles(feats))
+    }
+
+    fn read_triangles(file: &Hdf5File, base: &str) -> Result<RawKind, String> {
+        let attrs = read_compound(file, &format!("{base}/Attributes"))
+            .map_err(|e| e.to_string())?
+            .ok_or("no Attributes")?;
+        let dpath = format!("{base}/Triangles");
+        if file.dataset(&dpath).is_err() && attrs.rows.is_empty() {
+            return Ok(RawKind::Triangles(Vec::new()));
+        }
+        let (v, cols) = read_float_rows(file, &dpath)?;
+        if cols != 9 {
+            return Err(format!("Triangles has {cols} columns (expected 9)"));
+        }
+        let rows: Vec<&[f64]> = v.chunks_exact(cols).collect();
+        if rows.len() != attrs.rows.len() {
+            return Err(format!(
+                "{} triangles, {} attribute rows",
+                rows.len(),
+                attrs.rows.len()
+            ));
+        }
+        let mut feats = Vec::new();
+        for (k, c) in rows.iter().enumerate() {
+            let et_s = attrs.text(k, "Elevation Type");
+            let et =
+                parse_et(&et_s).ok_or_else(|| format!("triangle {k}: elevation type {et_s:?}"))?;
+            let value = attrs.f32(k, "Elevation Value");
+            let shape = TriangleShape::from_points(
+                [c[0], c[1]],
+                [c[2], c[3]],
+                [c[4], c[5]],
+                [c[6], c[7]],
+                c[8],
+            );
+            if value.is_nan() || !shape.is_valid() {
+                continue;
+            }
+            feats.push(TriangleFeature {
+                index: k,
+                et,
+                value,
+                shape,
+            });
+        }
+        Ok(RawKind::Triangles(feats))
+    }
+
+    fn read_piers(file: &Hdf5File, base: &str) -> Result<RawKind, String> {
+        let attrs = read_compound(file, &format!("{base}/Attributes"))
+            .map_err(|e| e.to_string())?
+            .ok_or("no Attributes")?;
+        let dpath = format!("{base}/Piers");
+        if file.dataset(&dpath).is_err() && attrs.rows.is_empty() {
+            return Ok(RawKind::Piers(Vec::new()));
+        }
+        let (v, cols) = read_float_rows(file, &dpath)?;
+        if cols != 15 {
+            return Err(format!("Piers has {cols} columns (expected 15)"));
+        }
+        let rows: Vec<&[f64]> = v.chunks_exact(cols).collect();
+        if rows.len() != attrs.rows.len() {
+            return Err(format!(
+                "{} piers, {} attribute rows",
+                rows.len(),
+                attrs.rows.len()
+            ));
+        }
+        let mut feats = Vec::new();
+        for (k, c) in rows.iter().enumerate() {
+            let et_s = attrs.text(k, "Elevation Type");
+            let et = parse_et(&et_s).ok_or_else(|| format!("pier {k}: elevation type {et_s:?}"))?;
+            let value = attrs.f32(k, "Elevation Value");
+            // `HDF5Storage::ReadPierFeatures`: pick center & width from Body if non-zero,
+            // else TopCap if non-zero, else (overwriting if both set) BottomCap.
+            let (mut center, mut width) = ([0.0, 0.0], 0.0);
+            if c[0] != 0.0 && c[1] != 0.0 {
+                center = [c[0], c[1]];
+                width = c[2];
+            } else {
+                if c[4] != 0.0 && c[5] != 0.0 {
+                    center = [c[4], c[5]];
+                    width = c[6] * 2.0;
+                }
+                if c[9] != 0.0 && c[10] != 0.0 {
+                    center = [c[9], c[10]];
+                    width = c[11] * 2.0;
+                }
+            }
+            let top_type = c[8].round() as i32;
+            let bot_type = c[13].round() as i32;
+            let shape =
+                PierShape::from_params(center, c[14], width, c[3], c[7], top_type, c[12], bot_type)
+                    .map_err(|e| format!("pier {k}: {e}"))?;
+            if value.is_nan() || !shape.is_valid() {
+                continue;
+            }
+            feats.push(PierFeature {
+                index: k,
+                et,
+                value,
+                shape,
+            });
+        }
+        Ok(RawKind::Piers(feats))
+    }
+
+    fn read_trees(file: &Hdf5File, base: &str) -> Result<RawKind, String> {
+        let attrs = read_compound(file, &format!("{base}/Attributes"))
+            .map_err(|e| e.to_string())?
+            .ok_or("no Attributes")?;
+        let dpath = format!("{base}/Trees");
+        if file.dataset(&dpath).is_err() && attrs.rows.is_empty() {
+            return Ok(RawKind::Trees(Vec::new()));
+        }
+        let (v, cols) = read_float_rows(file, &dpath)?;
+        if cols != 8 {
+            return Err(format!("Trees has {cols} columns (expected 8)"));
+        }
+        let rows: Vec<&[f64]> = v.chunks_exact(cols).collect();
+        if rows.len() != attrs.rows.len() {
+            return Err(format!(
+                "{} trees, {} attribute rows",
+                rows.len(),
+                attrs.rows.len()
+            ));
+        }
+        let mut feats = Vec::new();
+        for (k, c) in rows.iter().enumerate() {
+            let et_s = attrs.text(k, "Elevation Type");
+            let et = parse_et(&et_s).ok_or_else(|| format!("tree {k}: elevation type {et_s:?}"))?;
+            let value = attrs.f32(k, "Elevation Value");
+            let trunk_type = c[4].round() as i32;
+            let shape =
+                TreeShape::from_params([c[0], c[1]], c[7], c[2], c[3], trunk_type, c[5], c[6])
+                    .map_err(|e| format!("tree {k}: {e}"))?;
+            // Keep NaN `value` features here because native `ObstructRaster` / `ObstructProfiles`
+            // overwrite `value = 0.0` for `Add` BEFORE testing `Single.IsNaN(value)`.
+            feats.push(TreeFeature {
+                index: k,
+                et,
+                value,
+                shape,
+            });
+        }
+        Ok(RawKind::Trees(feats))
     }
 
     fn read_ground_lines(
@@ -540,7 +817,21 @@ impl RawModifications {
         let info = read_i32_n(file, &format!("{base}/Polygon Info"), 4)?;
         let parts = read_i32_n(file, &format!("{base}/Polygon Parts"), 2)?;
         let ppath = format!("{base}/Polygon Points");
+        let pds = file.dataset(&ppath).map_err(|e| format!("{ppath}: {e}"))?;
         let (pv, pcols) = read_f64_rows(file, &ppath)?;
+        // Match native `HDF5Storage::PointBhwZM`:
+        // 4 cols -> (X, Y, Z, M); 3 cols -> Z if `Column[2] == "Z"`, else M; <3 cols -> XY only.
+        let has_z = if pcols == 4 {
+            true
+        } else if pcols == 3 {
+            let pattrs = decode_attributes(&pds.attributes());
+            pattrs
+                .get("Column")
+                .and_then(AttrValue::as_texts)
+                .is_some_and(|cols| cols.get(2).is_some_and(|c| c == "Z"))
+        } else {
+            false
+        };
         if info.len() != attrs.rows.len() {
             return Err(format!(
                 "{} features, {} attribute rows",
@@ -571,13 +862,9 @@ impl RawModifications {
             let et = parse_et(&et_s).ok_or_else(|| format!("elevation type {et_s:?}"))?;
             let gen_b = attrs.i64(k, "Generate Boundary Elevations").unwrap_or(0) != 0;
             let shape_z = attrs.i64(k, "Use ShapeFile Z Elevations").unwrap_or(0) != 0;
-            if shape_z {
-                return Err(
-                    "polygon with shape-file Z elevations (vertex Z storage not supported)".into(),
-                );
-            }
             let (part0, nparts) = (row[2] as usize, row[3] as usize);
             let mut rings = Vec::new();
+            let mut vertex_z = Vec::new();
             for p in parts
                 .get(part0..part0 + nparts)
                 .ok_or("part index out of range")?
@@ -589,7 +876,20 @@ impl RawModifications {
                 let ring: Vec<[f64; 2]> = (s0..s0 + n)
                     .map(|i| [pv[i * pcols], pv[i * pcols + 1]])
                     .collect();
+                if has_z {
+                    vertex_z.extend((s0..s0 + n).map(|i| pv[i * pcols + 2]));
+                }
                 rings.push(ring);
+            }
+            if shape_z && nparts != 1 {
+                return Err(format!(
+                    "polygon {k}: multi-part polygon with shape-file Z elevations (native throws IndexOutOfRangeException)"
+                ));
+            }
+            if shape_z && !gen_b && (!has_z || vertex_z.iter().any(|z| !z.is_finite())) {
+                return Err(format!(
+                    "polygon {k}: shape-file Z elevations requested but finite Z coordinates are absent"
+                ));
             }
             let profile: Vec<[f64; 2]> = match &prof_info {
                 Some(pi) if k < pi.len() => {
@@ -606,9 +906,9 @@ impl RawModifications {
                 elevation: attrs.f32(k, "Elevation Value") as f64,
                 rings,
                 generate_boundary: gen_b,
-                use_shape_z: false,
+                use_shape_z: shape_z,
                 profile,
-                vertex_z: Vec::new(),
+                vertex_z,
                 elev_pt_tolerance: attrs.rows[k]
                     .get("Elev Pt Tolerance")
                     .and_then(AttrValue::as_f32)
@@ -633,7 +933,11 @@ impl RawModifications {
             RawKind::Polygons { features, .. } => features
                 .iter()
                 .any(|(f, gen_b)| *gen_b && f.profile.is_empty()),
-            RawKind::Ellipses(_) => false,
+            RawKind::Ellipses(_)
+            | RawKind::Rectangles(_)
+            | RawKind::Triangles(_)
+            | RawKind::Piers(_)
+            | RawKind::Trees(_) => false,
         })
     }
 
@@ -648,6 +952,10 @@ impl RawModifications {
         for l in &self.layers {
             let kind = match &l.kind {
                 RawKind::Ellipses(f) => LayerKind::Ellipses(f.clone()),
+                RawKind::Rectangles(f) => LayerKind::Rectangles(f.clone()),
+                RawKind::Triangles(f) => LayerKind::Triangles(f.clone()),
+                RawKind::Piers(f) => LayerKind::Piers(f.clone()),
+                RawKind::Trees(f) => LayerKind::Trees(f.clone()),
                 RawKind::Polygons { features, cps } => {
                     let mut feats = Vec::new();
                     // Every feature's box goes into the spatial index, skipped ones included.
@@ -660,25 +968,30 @@ impl RawModifications {
                         .collect();
                     let mut built: Vec<Option<usize>> = vec![None; features.len()];
                     for (k, (f, _)) in features.iter().enumerate() {
-                        // Native skips an invalid polygon or one whose Elevation Value is NaN.
-                        if f.elevation.is_nan() || f.rings.is_empty() {
+                        // Native skips an invalid polygon or one whose `Elevation Value` is NaN
+                        // (even when `Use ShapeFile Z` or `Generate Boundary Elevations` is set).
+                        let total_pts: usize = f.rings.iter().map(Vec::len).sum();
+                        if f.elevation.is_nan() || f.rings.is_empty() || total_pts == 0 {
                             out.skipped += 1;
                             continue;
                         }
                         let mut f = f.clone();
-                        if f.rings.len() != 1 {
-                            return Err(TerrainError::UnsupportedModification(format!(
-                                "terrain modification layer {:?} polygon {k}: multi-part polygons are not supported",
-                                l.name
-                            )));
-                        }
                         let perimeter_cp = f.generate_boundary
+                            && !f.use_shape_z
                             && cps.iter().any(|c| {
                                 !c.elevation.is_nan()
-                                    && !point_in_ring(&f.rings[0], c.x, c.y)
-                                    && near_ring(&f.rings[0], c.x, c.y, f.elev_pt_tolerance)
+                                    && !fm::point_in_rings(&f.rings, c.x, c.y)
+                                    && f.rings
+                                        .iter()
+                                        .any(|r| near_ring(r, c.x, c.y, f.elev_pt_tolerance))
                             });
                         if f.generate_boundary && !perimeter_cp && f.profile.is_empty() {
+                            if f.rings.len() != 1 {
+                                return Err(TerrainError::UnsupportedModification(format!(
+                                    "terrain modification layer {:?} polygon {k}: multi-part polygons sampling boundary elevations from the terrain are not supported",
+                                    l.name
+                                )));
+                            }
                             // Boundary elevations sampled from the terrain along the perimeter:
                             // the Stage 1 sampler at tolerance 0.01, without modifications.
                             let Some(s) = sampler else {
@@ -696,6 +1009,7 @@ impl RawModifications {
                             if f.profile.is_empty() {
                                 // No terrain under the perimeter: native would have no profile; fall back to the constant.
                                 f.generate_boundary = false;
+                                f.use_shape_z = false;
                             }
                         }
                         let tin = match fm::polygon_tin(&f, cps, units, &l.name, false) {
@@ -880,21 +1194,6 @@ impl RawModifications {
     }
 }
 
-fn point_in_ring(ring: &[[f64; 2]], x: f64, y: f64) -> bool {
-    let n = ring.len();
-    let mut inside = false;
-    let mut j = n - 1;
-    for i in 0..n {
-        let (xi, yi) = (ring[i][0], ring[i][1]);
-        let (xj, yj) = (ring[j][0], ring[j][1]);
-        if (yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi {
-            inside = !inside;
-        }
-        j = i;
-    }
-    inside
-}
-
 fn near_ring(ring: &[[f64; 2]], x: f64, y: f64, tol: f64) -> bool {
     let mut r = ring.to_vec();
     if r.first() != r.last() {
@@ -1011,6 +1310,59 @@ impl Modifications {
                         }
                     }
                 }
+                LayerKind::Rectangles(rects) => {
+                    for rect in rects {
+                        if extent_contains_point(rect.shape.mbb.bbox, x, y)
+                            && rect.shape.contains_point(x, y)
+                        {
+                            elevation = combine(elevation, rect.value, rect.et);
+                        }
+                    }
+                }
+                LayerKind::Triangles(tris) => {
+                    for tri in tris {
+                        if extent_contains_point(tri.shape.mbb.bbox, x, y)
+                            && tri.shape.contains_point(x, y)
+                        {
+                            elevation = combine(elevation, tri.value, tri.et);
+                        }
+                    }
+                }
+                LayerKind::Piers(piers) => {
+                    for pier in piers {
+                        if extent_contains_point(pier.shape.mbb.bbox, x, y)
+                            && pier.shape.contains_point(x, y)
+                        {
+                            elevation = combine(elevation, pier.value, pier.et);
+                        }
+                    }
+                }
+                // Native `TreeElevationModificationLayer::ObstructPoints`: does NOT zero `value`
+                // for `Add`, does NOT add `TrunkDiameter`, and adds `RootWad.Width / 2.0` when
+                // modified and inside the root wad.
+                LayerKind::Trees(trees) => {
+                    for tree in trees {
+                        if !tree.shape.is_valid() || tree.value.is_nan() {
+                            continue;
+                        }
+                        if extent_contains_point(tree.shape.mbb.bbox, x, y) {
+                            let (any_hit, rw_hit, _) = tree.shape.contains_point_parts(x, y);
+                            if any_hit {
+                                let extra = if rw_hit {
+                                    (tree.shape.root_wad_diameter as f32) / 2.0
+                                } else {
+                                    0.0
+                                };
+                                let (mut new_v, used) =
+                                    combine_with_flag(elevation, tree.value, tree.et);
+                                if used {
+                                    new_v += extra;
+                                }
+                                elevation = new_v;
+                            }
+                        }
+                    }
+                }
             }
         }
         elevation
@@ -1097,6 +1449,138 @@ impl Modifications {
                             }
                         }
                     }
+                    LayerKind::Rectangles(fs) => {
+                        for f in fs {
+                            let Some((r0, r1, c0, c1)) = cell_window(grid, f.shape.mbb.bbox) else {
+                                continue;
+                            };
+                            for r in r0..=r1 {
+                                let y = grid.cell_center_y(r as i32);
+                                for c in c0..=c1 {
+                                    if f.shape.contains_point(grid.cell_center_x(c as i32), y) {
+                                        let v = &mut values[r * cols + c];
+                                        *v = combine(*v, f.value, f.et);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    LayerKind::Triangles(fs) => {
+                        for f in fs {
+                            let Some((r0, r1, c0, c1)) = cell_window(grid, f.shape.mbb.bbox) else {
+                                continue;
+                            };
+                            for r in r0..=r1 {
+                                let y = grid.cell_center_y(r as i32);
+                                for c in c0..=c1 {
+                                    if f.shape.contains_point(grid.cell_center_x(c as i32), y) {
+                                        let v = &mut values[r * cols + c];
+                                        *v = combine(*v, f.value, f.et);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    LayerKind::Piers(fs) => {
+                        let grid_ext = [grid.min_x, grid.min_y, grid.max_x, grid.max_y];
+                        for f in fs {
+                            let Some((r0, r1, c0, c1)) = cell_window(grid, f.shape.mbb.bbox) else {
+                                continue;
+                            };
+                            let top_in_view = f
+                                .shape
+                                .top_cap
+                                .as_ref()
+                                .is_some_and(|c| extents_overlap(grid_ext, c.mbb_bbox()));
+                            let bot_in_view = f
+                                .shape
+                                .bottom_cap
+                                .as_ref()
+                                .is_some_and(|c| extents_overlap(grid_ext, c.mbb_bbox()));
+                            let body_in_view = f
+                                .shape
+                                .body
+                                .as_ref()
+                                .is_some_and(|b| extents_overlap(grid_ext, b.mbb.bbox));
+                            // Match native `PierElevationModificationLayer::ObstructRaster`:
+                            // rotates cell centers ONCE using TopCap if TopCap is an Ellipse in
+                            // view, skipping BottomCap rotation even when BottomCap is also an
+                            // Ellipse in view.
+                            let rot_mat = if top_in_view
+                                && let Some(PierCap::Ellipse { shape, .. }) = &f.shape.top_cap
+                            {
+                                Some(GdiMatrix::rotate_at(
+                                    shape.angle as f32,
+                                    shape.center[0] as f32,
+                                    shape.center[1] as f32,
+                                ))
+                            } else if bot_in_view
+                                && let Some(PierCap::Ellipse { shape, .. }) = &f.shape.bottom_cap
+                            {
+                                Some(GdiMatrix::rotate_at(
+                                    shape.angle as f32,
+                                    shape.center[0] as f32,
+                                    shape.center[1] as f32,
+                                ))
+                            } else {
+                                None
+                            };
+                            for r in r0..=r1 {
+                                let y = grid.cell_center_y(r as i32);
+                                for c in c0..=c1 {
+                                    let x = grid.cell_center_x(c as i32);
+                                    let rot_y = rot_mat
+                                        .map(|m| m.apply(x as f32, y as f32).1 as f64)
+                                        .unwrap_or(0.0);
+                                    if f.shape.contains_rotated_pt(
+                                        x,
+                                        y,
+                                        rot_y,
+                                        body_in_view,
+                                        top_in_view,
+                                        bot_in_view,
+                                    ) {
+                                        let v = &mut values[r * cols + c];
+                                        *v = combine(*v, f.value, f.et);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    LayerKind::Trees(fs) => {
+                        for f in fs {
+                            let mut val = if f.et == ElevationType::Add {
+                                0.0f32
+                            } else {
+                                f.value
+                            };
+                            if val.is_nan() {
+                                continue;
+                            }
+                            val += f.shape.trunk_diameter as f32;
+                            let Some((r0, r1, c0, c1)) = cell_window(grid, f.shape.mbb.bbox) else {
+                                continue;
+                            };
+                            let rw_extra = (f.shape.root_wad_diameter as f32) / 2.0
+                                - (f.shape.trunk_diameter as f32) / 2.0;
+                            for r in r0..=r1 {
+                                let y = grid.cell_center_y(r as i32);
+                                for c in c0..=c1 {
+                                    let x = grid.cell_center_x(c as i32);
+                                    let (any_hit, rw_hit, _) = f.shape.contains_point_parts(x, y);
+                                    if any_hit {
+                                        let extra = if rw_hit { rw_extra } else { 0.0 };
+                                        let v = &mut values[r * cols + c];
+                                        let (mut new_v, used) = combine_with_flag(*v, val, f.et);
+                                        if used {
+                                            new_v += extra;
+                                        }
+                                        *v = new_v;
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         });
@@ -1106,6 +1590,9 @@ impl Modifications {
     pub fn extent(&self) -> Option<[f64; 4]> {
         let mut b: Option<[f64; 4]> = None;
         let mut add = |e: [f64; 4]| {
+            if !e.iter().all(|v| v.is_finite()) {
+                return;
+            }
             b = Some(match b {
                 None => e,
                 Some(o) => [
@@ -1132,6 +1619,25 @@ impl Modifications {
                     add(f.shape.bbox());
                     add(f.shape.modification_box());
                 }),
+                LayerKind::Rectangles(fs) => fs.iter().for_each(|f| add(f.shape.mbb.bbox)),
+                LayerKind::Triangles(fs) => fs.iter().for_each(|f| add(f.shape.mbb.bbox)),
+                LayerKind::Piers(fs) => fs.iter().for_each(|f| {
+                    add(f.shape.mbb.bbox);
+                    if let Some(b) = &f.shape.body {
+                        add(b.mbb.bbox);
+                    }
+                    if let Some(tc) = &f.shape.top_cap {
+                        add(tc.mbb_bbox());
+                    }
+                    if let Some(bc) = &f.shape.bottom_cap {
+                        add(bc.mbb_bbox());
+                    }
+                }),
+                LayerKind::Trees(fs) => fs.iter().for_each(|f| {
+                    add(f.shape.mbb.bbox);
+                    add(f.shape.trunk.mbb_bbox());
+                    add(f.shape.root_wad.mbb.bbox);
+                }),
             }
         }
         b
@@ -1140,24 +1646,74 @@ impl Modifications {
     /// Stage 1 on one face: `pts` the face polyline, `seg_len` its native
     /// segment lengths, `total` their sum. `pf` is the profile after the end stations.
     /// Returns whether any modification changed the face.
-    /// Per layer, the Stage 1 feature order of an indexed polygon layer over one 2D area's face
-    /// polylines (`None`: ID order). Native obstructs every face of the area with the layer's
-    /// features in the order of their first appearance in the per-face spatial-index queries,
-    /// faces in index order. Workstream O rejected, on native 7.0.1 oracles, the per-face
-    /// query order, the same union with each face's results filtered by box overlap, and ID order.
+    /// Per layer, the Stage 1 schedule over one 2D area's face polylines:
+    /// - Indexed polygon layers: global feature order from the union of per-face spatial-index
+    ///   queries, faces in index order.
+    /// - Tree layers: per tree feature, sorted indices of faces that hit that tree (to reproduce
+    ///   native `TreeElevationModificationLayer::ObstructProfiles`'s inner `RootWad.ObstructProfiles`
+    ///   calls across all faces).
     pub fn stage1_orders<'a>(
         &self,
         faces: impl Fn(usize) -> &'a [[f64; 2]],
         nf: usize,
-    ) -> Vec<Option<Vec<usize>>> {
+    ) -> Vec<Stage1LayerPlan> {
         self.layers
             .iter()
             .map(|l| match &l.kind {
-                LayerKind::Polygons(pl) => pl
-                    .index
-                    .as_ref()
-                    .map(|ix| ix.union_over((0..nf).map(&faces))),
-                _ => None,
+                LayerKind::Polygons(pl) => match &pl.index {
+                    Some(ix) => Stage1LayerPlan::PolygonOrder(ix.union_over((0..nf).map(&faces))),
+                    None => Stage1LayerPlan::None,
+                },
+                LayerKind::Trees(ts) => {
+                    let per_tree = ts
+                        .iter()
+                        .map(|t| {
+                            let val = if t.et == ElevationType::Add {
+                                0.0f32
+                            } else {
+                                t.value
+                            };
+                            if !t.shape.is_valid() || val.is_nan() {
+                                return Vec::new();
+                            }
+                            let mut hits = Vec::new();
+                            for f in 0..nf {
+                                let pts = faces(f);
+                                if !overlaps_polyline(t.shape.mbb.bbox, pts) {
+                                    continue;
+                                }
+                                if t.shape.contains_polyline(pts) {
+                                    hits.push(f);
+                                    continue;
+                                }
+                                let seg_len: Vec<f64> = pts
+                                    .windows(2)
+                                    .map(|w| {
+                                        math_pow(
+                                            math_pow(w[1][0] - w[0][0], 2.0)
+                                                + math_pow(w[1][1] - w[0][1], 2.0),
+                                            0.5,
+                                        )
+                                    })
+                                    .collect();
+                                let mut total = 0.0;
+                                for &sl in &seg_len {
+                                    total += sl;
+                                }
+                                if !t
+                                    .shape
+                                    .contained_subsegments(pts, &seg_len, total)
+                                    .is_empty()
+                                {
+                                    hits.push(f);
+                                }
+                            }
+                            hits
+                        })
+                        .collect();
+                    Stage1LayerPlan::TreeHits(per_tree)
+                }
+                _ => Stage1LayerPlan::None,
             })
             .collect()
     }
@@ -1171,7 +1727,7 @@ impl Modifications {
         total: f64,
         pf: &mut FaceProfile,
         algo: SortAlgorithm,
-        orders: &[Option<Vec<usize>>],
+        orders: &[Stage1LayerPlan],
     ) -> Result<FaceObstruction, TerrainError> {
         let mut touched_any = false;
         let mut corrected_layers = Vec::new();
@@ -1214,13 +1770,22 @@ impl Modifications {
                     touched_any = true;
                 }
             };
+            let mut splice_const = |pf: &mut FaceProfile,
+                                    iv: &[[f64; 2]],
+                                    val: f32,
+                                    et: ElevationType,
+                                    fidx: usize| {
+                for s in iv {
+                    let sub = [Point::new(s[0] as f32, val), Point::new(s[1] as f32, val)];
+                    splice(pf, std::slice::from_ref(s), &sub, et, fidx);
+                }
+            };
             match &layer.kind {
                 LayerKind::Polygons(pl) => {
-                    let order: Box<dyn Iterator<Item = usize> + '_> =
-                        match orders.get(li).and_then(|o| o.as_ref()) {
-                            Some(o) => Box::new(o.iter().copied()),
-                            None => Box::new(0..pl.features.len()),
-                        };
+                    let order: Box<dyn Iterator<Item = usize> + '_> = match orders.get(li) {
+                        Some(Stage1LayerPlan::PolygonOrder(o)) => Box::new(o.iter().copied()),
+                        _ => Box::new(0..pl.features.len()),
+                    };
                     for i in order {
                         let f = &pl.features[i];
                         let iv = f.footprint.contained(pts, seg_len, total);
@@ -1268,12 +1833,101 @@ impl Modifications {
                                 corrected_layers.push(li);
                             }
                         }
-                        for s in &iv {
-                            let sub = [
-                                Point::new(s[0] as f32, f.value),
-                                Point::new(s[1] as f32, f.value),
-                            ];
-                            splice(pf, std::slice::from_ref(s), &sub, f.et, f.index);
+                        splice_const(pf, &iv, f.value, f.et, f.index);
+                    }
+                }
+                LayerKind::Rectangles(fs) => {
+                    for f in fs {
+                        if !overlaps_polyline(f.shape.mbb.bbox, pts) {
+                            continue;
+                        }
+                        let iv = if f.shape.contains_polyline(pts) {
+                            vec![[0.0, total]]
+                        } else {
+                            f.shape.contained_subsegments(pts, seg_len, total)
+                        };
+                        splice_const(pf, &iv, f.value, f.et, f.index);
+                    }
+                }
+                LayerKind::Triangles(fs) => {
+                    for f in fs {
+                        if !overlaps_polyline(f.shape.mbb.bbox, pts) {
+                            continue;
+                        }
+                        let iv = if f.shape.contains_polyline(pts) {
+                            vec![[0.0, total]]
+                        } else {
+                            f.shape.contained_subsegments(pts, seg_len, total)
+                        };
+                        splice_const(pf, &iv, f.value, f.et, f.index);
+                    }
+                }
+                LayerKind::Piers(fs) => {
+                    for f in fs {
+                        if !overlaps_polyline(f.shape.mbb.bbox, pts) {
+                            continue;
+                        }
+                        let tangent = |e: super::ellipse::EllipseTangent| {
+                            TerrainError::UnsupportedModification(format!(
+                                "terrain modification layer {:?} pier {}: face {face} segment {} is tangent to an ellipse nose cap in binary32 (zero discriminant); HEC-RAS throws an exception here and writes no tables",
+                                layer.name, f.index, e.segment
+                            ))
+                        };
+                        let iv = if f.shape.contains_polyline(pts) {
+                            vec![[0.0, total]]
+                        } else {
+                            f.shape
+                                .contained_subsegments(pts, seg_len, total)
+                                .map_err(tangent)?
+                        };
+                        splice_const(pf, &iv, f.value, f.et, f.index);
+                    }
+                }
+                LayerKind::Trees(fs) => {
+                    for (ti, f) in fs.iter().enumerate() {
+                        let mut val = if f.et == ElevationType::Add {
+                            0.0f32
+                        } else {
+                            f.value
+                        };
+                        if !f.shape.is_valid() || val.is_nan() {
+                            continue;
+                        }
+                        val += f.shape.trunk_diameter as f32;
+                        let rw_val = val + (f.shape.root_wad_diameter as f32) / 2.0
+                            - (f.shape.trunk_diameter as f32) / 2.0;
+                        let hits = match orders.get(li) {
+                            Some(Stage1LayerPlan::TreeHits(v)) => {
+                                v.get(ti).map_or(&[][..], Vec::as_slice)
+                            }
+                            _ => &[],
+                        };
+                        let k_before = hits.partition_point(|&i| i < face);
+                        let k_after = hits.len() - k_before;
+                        let rw_iv = if (k_before > 0 || k_after > 0)
+                            && overlaps_polyline(f.shape.root_wad.mbb.bbox, pts)
+                        {
+                            if f.shape.root_wad.contains_polyline(pts) {
+                                vec![[0.0, total]]
+                            } else {
+                                f.shape.root_wad.contained_subsegments(pts, seg_len, total)
+                            }
+                        } else {
+                            Vec::new()
+                        };
+                        for _ in 0..k_before {
+                            splice_const(pf, &rw_iv, rw_val, f.et, f.index);
+                        }
+                        if overlaps_polyline(f.shape.mbb.bbox, pts) {
+                            let iv = if f.shape.contains_polyline(pts) {
+                                vec![[0.0, total]]
+                            } else {
+                                f.shape.contained_subsegments(pts, seg_len, total)
+                            };
+                            splice_const(pf, &iv, val, f.et, f.index);
+                        }
+                        for _ in 0..k_after {
+                            splice_const(pf, &rw_iv, rw_val, f.et, f.index);
                         }
                     }
                 }
@@ -1315,3 +1969,45 @@ fn debug_face(face: usize) -> bool {
 
 /// Shared handle used by the terrain.
 pub type SharedModifications = Arc<Modifications>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn multipart_polygon_with_terrain_sampled_boundary_is_refused() {
+        let poly = fm::Polygon {
+            elevation_type: ElevationType::SetValue,
+            elevation: 100.0,
+            rings: vec![
+                vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 0.0]],
+                vec![[20.0, 0.0], [30.0, 0.0], [30.0, 10.0], [20.0, 0.0]],
+            ],
+            generate_boundary: true,
+            use_shape_z: false,
+            profile: Vec::new(),
+            vertex_z: Vec::new(),
+            elev_pt_tolerance: 20.0,
+        };
+        let raw = RawModifications {
+            layers: vec![RawLayer {
+                name: "MpBoundary".into(),
+                priority: Some(0),
+                kind: RawKind::Polygons {
+                    features: vec![(poly, true)],
+                    cps: Vec::new(),
+                },
+            }],
+            units: LengthUnits::Feet,
+        };
+        match raw.build(None) {
+            Err(TerrainError::UnsupportedModification(m)) => {
+                assert!(
+                    m.contains("MpBoundary") && m.contains("multi-part polygons sampling boundary"),
+                    "{m}"
+                );
+            }
+            other => panic!("expected UnsupportedModification, got {other:?}"),
+        }
+    }
+}

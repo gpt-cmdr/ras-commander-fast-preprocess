@@ -1963,17 +1963,138 @@ pub fn profile_filter(p: &Profile, tol: f32) -> Profile {
     keep.iter().map(|&i| p[i]).collect()
 }
 
+/// `Polyline::MakePolylineZFromProfile` over an explicit segment list (supports both
+/// single-part rings and multi-part polygons whose `_segmentPointAIndex` omits inter-part jumps).
+fn z_from_profile_segments(segs: &[(Pm, Pm)], prof: &[(f32, f32)], total: f64) -> Vec<Pm> {
+    if segs.is_empty() {
+        return Vec::new();
+    }
+    if prof.len() < 2 {
+        let mut out = vec![segs[0].0];
+        out.extend(segs.iter().map(|s| s.1));
+        return out;
+    }
+    let nseg = segs.len();
+    let mut out = vec![Pm {
+        z: query(prof, 0.0) as f64,
+        m: 0.0,
+        ..segs[0].0
+    }];
+    let (mut k, mut seg, mut cum) = (1usize, 0usize, 0.0f64);
+    let mut walk_seg = 0usize;
+    let mut walk_sum = 0.0f64;
+    loop {
+        let rel = if k < prof.len() - 1 {
+            (prof[k].0 as f64 - cum) as f32
+        } else {
+            f32::MAX
+        };
+        let (a, b) = segs[seg];
+        let l = dist(a, b);
+        let vertex = |cum: f64| {
+            let s = (l + cum) as f32;
+            Pm {
+                z: query(prof, s) as f64,
+                m: s as f64,
+                ..b
+            }
+        };
+        if (rel as f64 - l).abs() < 1e-5 {
+            out.push(vertex(cum));
+            cum += l;
+            k += 1;
+            seg += 1;
+            if seg == nseg {
+                break;
+            }
+        } else if (rel as f64) < l {
+            let target = rel as f64 + cum;
+            let q = if target <= 0.0 {
+                segs[0].0
+            } else if target >= total {
+                segs[nseg - 1].1
+            } else {
+                while walk_seg < nseg {
+                    let sl = dist(segs[walk_seg].0, segs[walk_seg].1);
+                    if target <= walk_sum + sl || walk_seg + 1 == nseg {
+                        break;
+                    }
+                    walk_sum += sl;
+                    walk_seg += 1;
+                }
+                let (wa, wb) = segs[walk_seg];
+                let sl = dist(wa, wb);
+                let f = if sl > 0.0 {
+                    (target - walk_sum) / sl
+                } else {
+                    0.0
+                };
+                Pm::xy(wa.x + (wb.x - wa.x) * f, wa.y + (wb.y - wa.y) * f)
+            };
+            out.push(Pm {
+                x: q.x,
+                y: q.y,
+                z: prof[k].1 as f64,
+                m: prof[k].0 as f64,
+            });
+            k += 1;
+        } else {
+            out.push(vertex(cum));
+            cum += l;
+            seg += 1;
+            if seg == nseg {
+                break;
+            }
+        }
+    }
+    out
+}
+
+/// Nearest point on an explicit segment list.
+fn nearest_on_segments(segs: &[(Pm, Pm)], p: Pm) -> (Pop, f64) {
+    let mut best_d = f64::MAX;
+    let mut best_seg = 0usize;
+    let mut best_frac = 0.0f64;
+    let mut best_pt = segs[0].0;
+    for (i, &(a, b)) in segs.iter().enumerate() {
+        let (dx, dy) = (b.x - a.x, b.y - a.y);
+        let l2 = dx * dx + dy * dy;
+        let f = if l2 > 0.0 {
+            (((p.x - a.x) * dx + (p.y - a.y) * dy) / l2).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let q = Pm::xy(a.x + f * dx, a.y + f * dy);
+        let d = dist(p, q);
+        if d < best_d {
+            best_d = d;
+            best_seg = i;
+            best_frac = f;
+            best_pt = q;
+        }
+    }
+    (
+        Pop {
+            p: best_pt,
+            seg: best_seg,
+            frac: best_frac,
+        },
+        best_d,
+    )
+}
+
 /// The perimeter's points with z from the perimeter profile; vertices before
 /// the first or after the last station interpolate across the ring's start.
-pub fn perimeter_points(ring: &[Pm], prof: &Profile) -> Option<Vec<Pm>> {
-    let len0 = length(ring);
+/// Matches `PolygonElevationModificationLayer::ComputePerimeterPointsFromPerimeterProfile`.
+pub fn perimeter_points_segments(segs: &[(Pm, Pm)], prof: &Profile) -> Option<Vec<Pm>> {
+    let len0: f64 = segs.iter().map(|&(a, b)| dist(a, b)).sum();
     if prof.len() >= 2 {
         let plen = (prof[prof.len() - 1].0 - prof[0].0) as f64;
         if (len0 - plen).abs() > 0.01 && plen > len0 {
             return None;
         }
     }
-    let line = z_from_profile(ring, prof, len0, true);
+    let line = z_from_profile_segments(segs, prof, len0);
     let total = length(&line);
     let cum = cumulative(&line);
     let key = |p: &Pm| [p.x.to_bits(), p.y.to_bits(), p.z.to_bits(), p.m.to_bits()];
@@ -1998,6 +2119,12 @@ pub fn perimeter_points(ring: &[Pm], prof: &Profile) -> Option<Vec<Pm>> {
     Some(out)
 }
 
+/// The perimeter's points with z from the perimeter profile (single ring convenience wrapper).
+pub fn perimeter_points(ring: &[Pm], prof: &Profile) -> Option<Vec<Pm>> {
+    let segs: Vec<(Pm, Pm)> = ring.windows(2).map(|w| (w[0], w[1])).collect();
+    perimeter_points_segments(&segs, prof)
+}
+
 /// Whether a polygon needs RAS Mapper's perimeter TIN rather than the
 /// constant fill: boundary elevations, shape Z, or a control point inside.
 pub fn polygon_needs_tin(f: &Polygon, cps: &[ControlPoint]) -> bool {
@@ -2008,7 +2135,8 @@ pub fn polygon_needs_tin(f: &Polygon, cps: &[ControlPoint]) -> bool {
             .any(|c| !c.elevation.is_nan() && point_in_rings(&f.rings, c.x, c.y))
 }
 
-/// The perimeter TIN of a polygon (single ring).
+/// The perimeter TIN of a polygon (single-part or multi-part, matching native
+/// `PolygonElevationModificationLayer::ComputeDevTin`).
 pub fn polygon_tin(
     f: &Polygon,
     cps: &[ControlPoint],
@@ -2016,30 +2144,79 @@ pub fn polygon_tin(
     name: &str,
     v66: bool,
 ) -> Result<Option<CleanTin>, MapError> {
-    if f.rings.len() != 1 {
-        return Err(MapError::Unsupported(format!(
-            "polygon layer {name:?}: multi-part polygons with boundary elevations, shape Z or control points are not qualified"
-        )));
+    if f.rings.is_empty() {
+        return Ok(None);
     }
-    let mut ring: Vec<Pm> = f.rings[0].iter().map(|p| Pm::xy(p[0], p[1])).collect();
-    if f.use_shape_z {
-        if f.vertex_z.len() != ring.len() {
+    // Build per-part rings matching `Polygon::EnsureFirstPointEqualsLast` (which closes a
+    // single-part ring if unclosed, and leaves multi-part rings as stored).
+    let mut parts: Vec<Vec<Pm>> = Vec::with_capacity(f.rings.len());
+    if f.rings.len() == 1 {
+        let mut ring: Vec<Pm> = f.rings[0].iter().map(|p| Pm::xy(p[0], p[1])).collect();
+        if f.use_shape_z && !f.generate_boundary {
+            if f.vertex_z.len() != ring.len() {
+                return Err(MapError::Unsupported(format!(
+                    "polygon layer {name:?}: shape Z needs one vertex_z per ring vertex"
+                )));
+            }
+            if f.vertex_z.iter().any(|z| !z.is_finite()) {
+                return Err(MapError::Unsupported(format!(
+                    "polygon layer {name:?}: shape Z requires finite vertex_z coordinates"
+                )));
+            }
+            for (p, z) in ring.iter_mut().zip(&f.vertex_z) {
+                p.z = *z;
+            }
+        }
+        if ring.is_empty() {
+            return Ok(None);
+        }
+        let (a, b) = (ring[0], ring[ring.len() - 1]);
+        if !(a.x == b.x && a.y == b.y) {
+            ring.push(a);
+        }
+        // `Polygon::IsValid`: closed needs >= 4 points.
+        if ring.len() < 4 {
+            return Ok(None);
+        }
+        parts.push(ring);
+    } else {
+        if f.use_shape_z {
             return Err(MapError::Unsupported(format!(
-                "polygon layer {name:?}: shape Z needs one vertex_z per ring vertex"
+                "polygon layer {name:?}: multi-part polygon with shape-file Z elevations (native throws IndexOutOfRangeException)"
             )));
         }
-        for (p, z) in ring.iter_mut().zip(&f.vertex_z) {
-            p.z = *z;
+        for r in &f.rings {
+            parts.push(r.iter().map(|p| Pm::xy(p[0], p[1])).collect());
+        }
+        let total_pts: usize = parts.iter().map(Vec::len).sum();
+        if total_pts < 4 {
+            return Ok(None);
         }
     }
-    let (a, b) = (ring[0], ring[ring.len() - 1]);
-    if !(a.x == b.x && a.y == b.y) {
-        ring.push(a);
+
+    // Native `Polyline` segment list across parts (`_segmentPointAIndex` omits inter-part jumps).
+    let mut segs: Vec<(Pm, Pm)> = Vec::new();
+    for part in &parts {
+        for w in part.windows(2) {
+            segs.push((w[0], w[1]));
+        }
     }
+    if segs.is_empty() {
+        return Ok(None);
+    }
+    let mut cum: Vec<f64> = Vec::with_capacity(segs.len());
+    let mut total = 0.0f64;
+    for &(a, b) in &segs {
+        total += dist(a, b);
+        cum.push(total);
+    }
+    let seg_dist_along = |at: &Pop| -> f64 {
+        let base = if at.seg > 0 { cum[at.seg - 1] } else { 0.0 };
+        base + dist(segs[at.seg].0, segs[at.seg].1) * at.frac
+    };
+
     let si = units == LengthUnits::Meters;
     let tol = f.elev_pt_tolerance as f32;
-    let total = length(&ring);
-    let cum = cumulative(&ring);
     let mut pf: Profile = Vec::new();
     let mut stations: Vec<f64> = Vec::new();
     let mut mass: Vec<[f64; 3]> = Vec::new();
@@ -2053,9 +2230,9 @@ pub fn polygon_tin(
             mass.push([c.x, c.y, e as f64]);
             continue;
         }
-        let (at, d) = nearest_on(&ring, Pm::xy(c.x, c.y));
+        let (at, d) = nearest_on_segments(&segs, Pm::xy(c.x, c.y));
         if f.generate_boundary && !f.use_shape_z && d <= tol as f64 {
-            let s = distance_along_fast(&ring, &cum, &at);
+            let s = seg_dist_along(&at);
             if !stations.contains(&s) {
                 pf.push((s as f32, e));
                 stations.push(s);
@@ -2064,8 +2241,9 @@ pub fn polygon_tin(
         }
     }
     if f.use_shape_z && !f.generate_boundary {
+        let ring = &parts[0];
         for i in 0..ring.len() {
-            let s = distance_along_fast(&ring, &cum, &vertex_pop(&ring, i));
+            let s = seg_dist_along(&vertex_pop(ring, i));
             if !stations.contains(&s) {
                 pf.push((s as f32, ring[i].z as f32));
                 stations.push(s);
@@ -2091,6 +2269,9 @@ pub fn polygon_tin(
         }
     }
     if pf.is_empty() {
+        if f.elevation.is_nan() {
+            return Ok(None);
+        }
         let v = f.elevation as f32;
         pf.push((0.0, v));
         pf.push((total as f32, v));
@@ -2098,12 +2279,19 @@ pub fn polygon_tin(
     sort_stations(&mut pf);
     let ftol = if si { 0.01_f32 * 0.3048 } else { 0.01_f32 };
     let pf = profile_filter(&pf, ftol);
-    let Some(pts) = perimeter_points(&ring, &pf) else {
+    let Some(pts) = perimeter_points_segments(&segs, &pf) else {
         return Err(MapError::Unsupported(format!(
             "polygon layer {name:?}: a perimeter profile longer than the perimeter is not qualified"
         )));
     };
-    let perim: Vec<[f64; 3]> = pts.iter().map(|p| [p.x, p.y, p.z]).collect();
+    let mut perim: Vec<[f64; 3]> = pts.iter().map(|p| [p.x, p.y, p.z]).collect();
+    // Native `ComputeDevTin` wraps `pts` in the single-part `new Polygon(pts)` constructor,
+    // which appends `pts[0]` if `pts[0].XY != pts[last].XY`.
+    if let (Some(&first), Some(&last)) = (perim.first(), perim.last())
+        && (first[0] != last[0] || first[1] != last[1])
+    {
+        perim.push(first);
+    }
     let ttol = if si { 0.1_f32 * 0.3048 } else { 0.1_f32 } as f64;
     Ok(export_tin::perimeter_tin(&perim, &mass, ttol).ok())
 }

@@ -157,17 +157,13 @@ fn unknown_layer_type_is_refused_with_its_form() {
 
 #[test]
 fn unsupported_native_types_are_refused() {
-    // Types the native preprocessor applies but whose rules were not established.
+    // Types the native preprocessor applies whose rules are not yet qualified (Phase 3).
     let path = write(
         "untraced-mods.hdf",
         vec![
             ds("Terrain/Stitch TIN Points", 1),
             ds("Modifications/Enc/Dummy", 1),
             ds("Modifications/L1/Dummy", 1),
-            ds("Modifications/Piers/Dummy", 1),
-            ds("Modifications/Rects/Dummy", 1),
-            ds("Modifications/Tris/Dummy", 1),
-            ds("Modifications/Trees/Dummy", 1),
         ],
         vec![
             (
@@ -178,26 +174,81 @@ fn unsupported_native_types_are_refused() {
                 "Modifications/L1".into(),
                 vec![Attr::text("Type", "Levee1")],
             ),
-            (
-                "Modifications/Piers".into(),
-                vec![Attr::text("Type", "Pier")],
-            ),
-            (
-                "Modifications/Rects".into(),
-                vec![Attr::text("Type", "Rectangle")],
-            ),
-            (
-                "Modifications/Tris".into(),
-                vec![Attr::text("Type", "Triangle")],
-            ),
-            (
-                "Modifications/Trees".into(),
-                vec![Attr::text("Type", "Tree")],
-            ),
         ],
     );
     let m = unsupported_message(&path);
-    for l in ["Enc (", "L1 (", "Piers (", "Rects (", "Tris (", "Trees ("] {
+    for l in ["Enc (", "L1 ("] {
         assert!(m.contains(l), "{l}: {m}");
+    }
+}
+
+#[test]
+fn unsupported_polygon_phase2_subforms_are_refused() {
+    use ras_commander_fast_preprocess_stage4::mods::fm::{
+        ElevationType, LengthUnits, MapError, Polygon, polygon_tin,
+    };
+
+    // Single-part shape-file-Z polygon with missing vertex_z must be refused.
+    let no_z = Polygon {
+        elevation_type: ElevationType::SetValue,
+        elevation: 100.0,
+        rings: vec![vec![
+            [0.0, 0.0],
+            [10.0, 0.0],
+            [10.0, 10.0],
+            [0.0, 10.0],
+            [0.0, 0.0],
+        ]],
+        generate_boundary: false,
+        use_shape_z: true,
+        profile: Vec::new(),
+        vertex_z: Vec::new(),
+        elev_pt_tolerance: 20.0,
+    };
+    match polygon_tin(&no_z, &[], LengthUnits::Feet, "NoZ", false) {
+        Err(MapError::Unsupported(m)) => {
+            assert!(m.contains("NoZ") && m.contains("vertex_z"), "{m}");
+        }
+        other => panic!("expected Unsupported for missing shape-file Z, got {other:?}"),
+    }
+
+    // Single-part shape-file-Z polygon with non-finite (NaN) vertex_z must be refused.
+    let nan_z = Polygon {
+        vertex_z: vec![10.0, f64::NAN, 12.0, 11.0, 10.0],
+        ..no_z
+    };
+    match polygon_tin(&nan_z, &[], LengthUnits::Feet, "NanZ", false) {
+        Err(MapError::Unsupported(m)) => {
+            assert!(m.contains("NanZ") && m.contains("finite"), "{m}");
+        }
+        other => panic!("expected Unsupported for NaN shape-file Z, got {other:?}"),
+    }
+
+    // Multi-part polygon with `use_shape_z = true` must be refused (both with and without
+    // `generate_boundary`).
+    for gen_b in [false, true] {
+        let mp_z = Polygon {
+            elevation_type: ElevationType::SetValue,
+            elevation: 100.0,
+            rings: vec![
+                vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 0.0]],
+                vec![[20.0, 0.0], [30.0, 0.0], [30.0, 10.0], [20.0, 0.0]],
+            ],
+            generate_boundary: gen_b,
+            use_shape_z: true,
+            profile: Vec::new(),
+            vertex_z: vec![10.0; 8],
+            elev_pt_tolerance: 20.0,
+        };
+        match polygon_tin(&mp_z, &[], LengthUnits::Feet, "MpShapeZ", false) {
+            Err(MapError::Unsupported(m)) => {
+                assert!(m.contains("MpShapeZ") && m.contains("multi-part"), "{m}");
+            }
+            other => {
+                panic!(
+                    "expected Unsupported for multi-part shape-file Z (gen_b={gen_b}), got {other:?}"
+                )
+            }
+        }
     }
 }
