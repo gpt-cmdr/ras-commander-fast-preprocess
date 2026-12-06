@@ -274,6 +274,59 @@ The `bald-eagle-701` archive was the first Stage 1–4 fixture: Stage 1 bitwise 
 
 Reproduce: `scripts/validation_sweep.py` (steps `prep`, `oracle`, `rust`); `scripts/residuals_m/regress.py --j`; `cargo test --release -p ras-preprocess-cli --test cli all_stages_bald_eagle_bitwise` (`RAS_PREPROCESS_ALL_FIXTURE`).
 
+#### Windows baseline at `93bf5bf`
+
+The example catalogs list ten Bald Eagle geometry files. The table records strict
+`ras-preprocess all --compare --out` results against the Windows native HDFs. The
+counts cover datasets emitted by that command. The separate `structures` comparison
+checks 2D bridge and weir connectivity on its available fixtures. The geometry
+bundle preserves stored connection tables, and 2D bridge families of curves remain
+unsupported. The [baseline evidence](../evidence/hec-examples-7.0x/baseline.json)
+records native and Rust hashes, per-dataset results, and available structure checks.
+
+| Geometry | Native 7.0.2 | Native 7.0.1 | Scope-guard reason |
+|---|---|---|---|
+| g01 | Bitwise, 21/21 | L2, 20/21 bitwise | — |
+| g02 | Bitwise, 20/20 | L2, 19/20 bitwise | — |
+| g03 | Bitwise, 20/20 | L2, 19/20 bitwise | — |
+| g06 | Refused | Refused | river-reaches, cross-sections, bridges, inline-structures, lateral-structures, storage-areas, sa-connections |
+| g08 | Refused | Refused | river-reaches, cross-sections, bridges, inline-structures, lateral-structures, storage-areas |
+| g09 | Bitwise, 28/28 | L2, 27/28 bitwise | — |
+| g10 | Refused | Refused | river-reaches, cross-sections, bridges, lateral-structures, storage-areas |
+| g11 | Bitwise, 24/24 | Bitwise, 24/24 | — |
+| g12 | Bitwise, 13/13 | Bitwise, 13/13 | — |
+| g13 | Bitwise, 21/21 | L2, 20/21 bitwise | — |
+| Chippewa_2D g01 | Bitwise, 14/14 | Pending native capture | — |
+| Muncie g02 | Refused | Refused | river-reaches, cross-sections, lateral-structures |
+| Muncie g04 | Refused | Refused | river-reaches, cross-sections, lateral-structures |
+
+The 7.0.1 L2 cases have one row-order mismatch in the Manning's n calibration
+region `Internal Cells` table. Native and Rust contain the same cell IDs in each
+spatial bin, with the same bin order. Sorting rows within bins gives a zero residual.
+Rust follows the ordering that native 7.0.2 writes.
+The g02 7.0.2 reference was generated through `RasProcess.compute_geometry` and
+matches all 20 emitted datasets.
+
+#### Mixed topology diagnostics on 7.0.2
+
+The comparison path in `xs-htab --compare` builds direct 1D/2D reach connections and
+laterals to 2D flow areas. A 2D flow area has no water-level row in the 1D Skyline
+matrix. A downstream mesh endpoint uses the reach's local discharge in the terminal
+row, and native's packed `NSACON` has a zero slot for each direct mesh connection.
+
+| Geometry | Selected topology datasets and attributes, plus storage polygon area where present | `XSEC Info` |
+|---|---|---|
+| Bald Eagle g06 | 48/48 bitwise | All three columns bitwise |
+| Bald Eagle g08 | 49/49 bitwise | All three columns bitwise |
+| Bald Eagle g10 | 49/49 bitwise | All three columns bitwise |
+| Muncie g02 | 46/46 bitwise | All three columns bitwise |
+| Muncie g04 | 46/46 bitwise | All three columns bitwise |
+
+The [diagnostic evidence](../evidence/hec-examples-7.0x/mixed-topology-702.json)
+records the native and Rust hashes. Whole mixed geometries remain behind the scope
+guard. Bridge and culvert families, inline structure products, compound openings and
+complete mixed-geometry write-back each need their own validation.
+
 ### 3.10 Muncie
 
 | Case | Exercises | Result |
