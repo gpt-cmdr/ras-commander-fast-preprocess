@@ -14,12 +14,18 @@
 //!
 //! - [`MFN_NETWORK_SHARE_ID`] (`all`). An MFN area has a different number of calibration rows
 //!   and land-cover classes. Network-share HEC-RAS may drop the polyline base overrides (D-5).
+//! - [`LONG_FACE_INTEGRATION_ID`] (`all`). Stage 3 integrates long faces serially. Native
+//!   7.0.1 and 7.0.2 can produce different area tables and low-elevation centroids on
+//!   these faces across repeated runs (L-1).
 //!
 //! Each notice that fires is printed once to stderr and recorded in the JSON report's `notices`
 //! array (and the `all --out` bundle's `manifest.json`). `notices` is always present in the
 //! `stage1`, `stage4` and `all` reports and in the manifest, as an empty array when nothing fired.
-//! Neither defect acts in Stage 4 alone, so `stage4` reports carry an empty array.
+//! Stage 4 alone emits an empty array.
 
+use std::collections::BTreeMap;
+
+use ras_commander_fast_preprocess_core::is_long_face;
 use ras_commander_fast_preprocess_stage4::Terrain;
 use serde_json::{Value, json};
 
@@ -47,6 +53,13 @@ pub const COMPOSITE_MASK_ID: &str = "hecras-composite-mask-worker-dependent";
 /// Notice id of the network-share MFN base override drop (D-5).
 pub const MFN_NETWORK_SHARE_ID: &str = "hecras-network-share-mfn-overrides";
 
+/// Notice id of the native long-face integration race (L-1).
+pub const LONG_FACE_INTEGRATION_ID: &str = "hecras-long-face-integration-race";
+
+const LONG_FACE_INTEGRATION_MESSAGE: &str = "The engine integrates long face profiles in \
+segment order. HEC-RAS 7.0.1 and 7.0.2 can vary the area-elevation tables and low-elevation \
+centroids between runs on these faces (defect L-1).";
+
 const MFN_NETWORK_SHARE_MESSAGE: &str = "This geometry uses Multiple Face Mann n and has \
 a different number of calibration rows and land-cover classes. HEC-RAS may ignore LCMann base \
 overrides for face Manning's n when the project runs from a network share (defect D-5). The engine \
@@ -64,7 +77,7 @@ pub fn composite_mask_message(workers: usize, processors: usize) -> String {
     )
 }
 
-/// The notices collected over every terrain a run opens.
+/// The notices collected over every 2D area and terrain a run processes.
 #[derive(Debug, Default)]
 pub struct Notices {
     /// Ground-line layers changed by the 7.0.2 fix, in first-seen order, without repeats.
@@ -74,6 +87,7 @@ pub struct Notices {
     hecras_workers: usize,
     hecras_processors: usize,
     mfn_network_share_areas: Vec<String>,
+    long_faces_by_area: BTreeMap<String, Vec<usize>>,
 }
 
 impl Notices {
@@ -106,6 +120,19 @@ impl Notices {
         }
     }
 
+    /// Record zero-based face IDs from the profile counts used in Stage 3.
+    pub fn add_long_faces(&mut self, area: &str, profile_info: &[[i32; 2]]) {
+        let faces: Vec<_> = profile_info
+            .iter()
+            .enumerate()
+            .filter(|&(_, &[_, count])| usize::try_from(count).is_ok_and(is_long_face))
+            .map(|(face, _)| face)
+            .collect();
+        if !faces.is_empty() {
+            self.long_faces_by_area.insert(area.to_string(), faces);
+        }
+    }
+
     /// The `notices` array of the JSON report.
     pub fn to_json(&self) -> Value {
         let mut v = Vec::new();
@@ -133,6 +160,13 @@ impl Notices {
                 "areas": self.mfn_network_share_areas,
             }));
         }
+        if !self.long_faces_by_area.is_empty() {
+            v.push(json!({
+                "id": LONG_FACE_INTEGRATION_ID,
+                "message": LONG_FACE_INTEGRATION_MESSAGE,
+                "faces_by_area": self.long_faces_by_area,
+            }));
+        }
         Value::Array(v)
     }
 
@@ -155,6 +189,13 @@ impl Notices {
             eprintln!(
                 "ras-preprocess: notice: {MFN_NETWORK_SHARE_MESSAGE} Affected 2D areas: {}.",
                 self.mfn_network_share_areas.join(", ")
+            );
+        }
+        if !self.long_faces_by_area.is_empty() {
+            let areas: Vec<_> = self.long_faces_by_area.keys().map(String::as_str).collect();
+            eprintln!(
+                "ras-preprocess: notice: {LONG_FACE_INTEGRATION_MESSAGE} Affected 2D areas: {}.",
+                areas.join(", ")
             );
         }
         if let Some(obj) = report.as_object_mut() {
@@ -193,6 +234,29 @@ mod tests {
         );
         assert!(composite_mask_message(4, 8).contains("4 worker threads"));
         assert!(composite_mask_message(4, 8).contains("8 logical processors"));
+    }
+
+    #[test]
+    fn long_face_notice_ignores_profiles_at_or_below_the_native_threshold() {
+        let mut notices = Notices::default();
+        notices.add_long_faces("Short", &[[0, 2], [2, 1000]]);
+        assert_eq!(notices.to_json(), json!([]));
+    }
+
+    #[test]
+    fn long_face_notice_groups_zero_based_face_ids_by_area() {
+        let mut notices = Notices::default();
+        notices.add_long_faces("First", &[[0, 2], [2, 1000], [1002, 1001], [2003, 1301]]);
+        notices.add_long_faces("Second", &[[0, 1010], [1010, 2]]);
+        let mut report = json!({});
+        notices.emit(&mut report);
+        let notices = report["notices"].as_array().unwrap();
+        assert_eq!(notices.len(), 1);
+        assert_eq!(notices[0]["id"], LONG_FACE_INTEGRATION_ID);
+        assert_eq!(
+            notices[0]["faces_by_area"],
+            json!({"First": [2, 3], "Second": [0]})
+        );
     }
 
     #[test]

@@ -20,7 +20,7 @@ The library defaults match the CLI: `Stage2Options::default()` copies D-4 for on
 
 | ID | Stage | Defect | Rust default | Other mode |
 |---|---|---|---|---|
-| L-1 | 3 | Long-face (>1,000 profile points) integration race | Corrected (deterministic serial) | None; native output is not reproducible |
+| L-1 | 3 | Long-face (>1,000 profile points) integration race | Deterministic serial integration | Always enabled, with notice `hecras-long-face-integration-race` |
 | D-1 | 2 | `Property Tables LC Hash` never reported current | Emit the hash; currency rule under P1.5 | — |
 | D-2 | 2 | Green-Ampt optional variables treated as mandatory | Native (fails as HEC-RAS does) | Correction: `--correct-green-ampt-optional` (workstream R2) |
 | D-3 | 2 | Calibration-region priority differs between code paths | Native, per path (closed in R2) | None: no single intended order |
@@ -156,18 +156,31 @@ mismatched row counts triggers notice `hecras-network-share-mfn-overrides`. The 
 
 ## L-1. Long faces: integration race
 
-**Where.** The Stage 3 face-table integration switches to a parallel loop for faces with more than 1,000 profile points. That loop adds into shared rows without synchronization and can lose or duplicate additions, so native output changes from run to run.
+**Mechanism.** Stage 3 switches to a parallel integration loop above 1,000 profile points.
+Its workers add into shared rows without synchronization. The row areas and first moments
+feed the centroid calculation, which interpolates the centroid station at 5% of the
+maximum area in the final table. Variation in either quantity can move that station.
 
-**Native evidence (workstream T, LWI Vermilion, 8 long faces: 47150 with 1,301 profile points; 224889, 233562, 241568, 244975, 245563, 246105 and 246133 with 1,010–1,042).** Two native outputs exist for the same mesh: the 7.0.1 EnDMC oracle and the modeller's delivered geometry HDF (`lwi-ve-g01`, 6.4.1 tables).
-- The two disagree on 6 of the 8 long faces (75 %), against 0 of the 515 faces with 600–1,000 points and 0.4 % or less of shorter faces (version effects).
-- Rust's serial integration is **bitwise equal to the delivered native tables on all 8** long faces. It differs from the 7.0.1 oracle on exactly the 6 faces where the two native outputs disagree, in `Faces Area Elevation` (five also in `Faces Low Elevation Centroid`).
-- The oracle's areas are smaller on some faces (47150 by up to 107 ft²) and larger on others.
+**Native evidence.** Two retained Vermilion 7.0.2 Mapper runs used the same staged input and
+one managed worker each. They agree bitwise on 34 of 36 area datasets, including every
+Stage 1 profile and the Stage 3 area-table row layout. They differ in both
+`Faces Area Elevation Values` and `Faces Low Elevation Centroid` on the same six zero-based
+faces: 47150, 233562, 241568, 244975, 246105 and 246133. Their profile counts are 1,301,
+1,010, 1,034, 1,012, 1,042 and 1,017, respectively. The other two long faces, 224889
+(1,053 points) and 245563 (1,026 points), agree across the repeats.
 
-A native run therefore produced exactly the deterministic serial result, and another did not. Evidence: `evidence/closure-t/l1-*.json`
+The 7.0.1 EnDMC comparison with Rust differs on those six area tables and on five of
+their centroids (all except 246133). Workstream T found that the deterministic area
+tables match the delivered 6.4.1 tables on all eight long faces. See
+[Vermilion validation](validation.md#34-lwi-vermilion) and the
+[6.4.1 comparison](../evidence/closure-t/l1-rust-vs-native.json).
 
-**Decision (workstream R2, 2026-12-01).** Keep the deterministic serial result. Native disagrees with itself on these faces. The serial result is one of native's outcomes (the delivered 6.4.1 tables, bitwise on all 8 faces). No rule can match a race.
-
-**Rust behaviour.** Always integrates serially in segment order. These faces are excluded from native bitwise parity, qualified against a serial f64 reference and across thread counts, and listed in every receipt. No fixture has such a face. See implementation-plan.md, decision 3.
+**Rust behaviour.** Stage 3 integrates in segment order and the synthetic long-face tests
+check the result against a serial binary64 reference and across thread counts. The
+`hecras-long-face-integration-race` notice in the `all` JSON report and bundle manifest lists
+every face above the threshold in `faces_by_area`, including faces that match a given run.
+`--compare` reports raw parity counts. Profile comparisons include all faces. The area
+tables and centroids of long faces use the serial qualification reference.
 
 ## N-1. Polygon modifications: control-point quadtree race
 
