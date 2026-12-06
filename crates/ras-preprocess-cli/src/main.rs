@@ -19,10 +19,10 @@
 //!   `HEC-RAS 7.0.2 October 2026` is processed with a warning (`version_warning` in the JSON
 //!   report); `--require-supported-version` (hidden alias `--require-701`) makes it an error.
 //! - Qualified scope ([`scope::QUALIFIED`]): 2D flow areas and 2D/2D connections; river
-//!   reaches, cross sections, junctions, storage areas, lateral structures and SA/SA connections
+//!   reaches, cross sections, junctions, inline weirs and gated spillways, storage areas, lateral structures and SA/SA connections
 //!   in a 1D-only HEC-RAS 7.0.2 geometry (`xs-htab`, `all`); pipe networks, conduits, nodes and
 //!   their pump stations in a HEC-RAS 7.0.2 pipe geometry (`pipes`). Geometry with any other
-//!   component (inline structures, bridges, culverts, multiple openings, SA/2D connections, pump
+//!   component (bridges, culverts, multiple openings, SA/2D connections, pump
 //!   stations outside a pipe geometry, mixed 1D/2D) is refused by `stage1`, `stage4` and `all`
 //!   before anything is written: exit code 3, a `refused:` line on stderr and a JSON report with
 //!   `"status": "refused"` (see [`scope`]). `inspect` reports the components. `structures`

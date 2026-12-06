@@ -9,7 +9,7 @@
 use anyhow::Result;
 use rayon::prelude::*;
 
-use crate::geometry::{INLINE_UNPLACED, UNKNOWN_STRUCTURE};
+use crate::geometry::{INLINE_SHARED_CELL, INLINE_UNPLACED, UNKNOWN_STRUCTURE};
 use crate::{
     Geometry, JunctionLayout, PROPERTY_TABLES, Section, SliceEvaluator, VALUE_COLUMNS,
     XSEC_PROPERTIES, cell_pair_rows, cross_section_rows, downstream_cell_values, float_properties,
@@ -31,8 +31,9 @@ pub const SLICE_DATASETS: [&str; 6] = [
 
 /// Geometry-level inputs whose effect on the 1D tables is not established.
 // Storage areas and their connections are handled by the connectivity compiler (S2).
-const REFUSED_GEOMETRY: [&str; 7] = [
+const REFUSED_GEOMETRY: [&str; 8] = [
     INLINE_UNPLACED,
+    INLINE_SHARED_CELL,
     UNKNOWN_STRUCTURE,
     "mixed 1D/2D geometry",
     "pipe networks",
@@ -423,4 +424,26 @@ pub fn tables(geometry: &Geometry, junctions: Option<&[JunctionLayout]>) -> Resu
         slice_width: width,
         datasets,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn refuses_multiple_inline_structures_in_one_reach_cell() {
+        let geometry = Geometry {
+            sections: Vec::new(),
+            unsupported: vec![INLINE_SHARED_CELL],
+            reaches: Vec::new(),
+            junctions: Vec::new(),
+            inline: Vec::new(),
+        };
+        let error = tables(&geometry, None).expect_err("a shared inline cell cannot be written");
+        let refusal = error.downcast_ref::<Refused>().unwrap();
+        assert_eq!(
+            refusal.reasons,
+            ["geometry: multiple inline structures in one reach cell"]
+        );
+    }
 }
