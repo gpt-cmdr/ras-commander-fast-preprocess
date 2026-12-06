@@ -11,7 +11,8 @@ whose ``Geometry`` group holds the same datasets. It
 1. checks the target: root ``File Version`` ``HEC-RAS 7.0.2 October 2026``,
    the section identifiers and order of the bundle, and the authored inputs
    (``Geometry/Cross Sections`` inputs, centerline and junction attributes,
-   units) byte for byte against the source geometry the bundle was made from;
+   units) against the input fingerprints recorded when the bundle was computed.
+   The live source geometry must also match unless its check was disabled;
 2. writes the compiled connectivity of the bundle's ``connectivity`` section
    (workstream S2): it replaces ``IBC_CON``, ``NODE2ICS``, ``Node Info``,
    ``Reach Connections``, ``Skyline`` and ``Storage Areas`` under
@@ -67,17 +68,21 @@ PROPERTIES_I4 = ("Manning Flow Table", "Manning Seasonal Table")
 RETAINED_GROUPS = ("IBC_CON", "NODE2ICS", "Node Info", "Reach Connections", "Skyline")
 GEOM_PREPROCESS = "Geometry/GeomPreprocess"
 POLYGON_AREA = "Geometry/Storage Areas/Polygon Area"
-# Datasets the engine reads; they must equal the source geometry's bytes.
+# Keep this inventory in sync with AUTHORED in the Rust bundle_inputs module.
 AUTHORED = (
     f"{XS}/Attributes", f"{XS}/Station Elevation Info", f"{XS}/Station Elevation Values",
     f"{XS}/Manning's n Info", f"{XS}/Manning's n Values", f"{XS}/Ineffective Info",
     f"{XS}/Ineffective Blocks", f"{XS}/Obstruction Info", f"{XS}/Obstruction Blocks",
+    f"{XS}/Deck Low Info", f"{XS}/Deck Low Values", f"{XS}/Deck High Info",
+    f"{XS}/Deck High Values",
     "Geometry/River Centerlines/Attributes", "Geometry/Junctions/Attributes",
     # Inputs of the compiled connectivity and the storage-area polygon areas (workstream S2).
-    STRUCTURE_ATTRIBUTES, "Geometry/Storage Areas/Attributes",
+    STRUCTURE_ATTRIBUTES, "Geometry/Structures/Table Info", "Geometry/Structures/Profile Data",
+    "Geometry/Storage Areas/Attributes",
     "Geometry/Storage Areas/Polygon Info", "Geometry/Storage Areas/Polygon Parts",
     "Geometry/Storage Areas/Polygon Points", "Geometry/2D Flow Areas/Attributes",
-    "Geometry/Pump Stations/Attributes",
+    "Geometry/Pump Stations/Attributes", "Geometry/Pumps/Attributes",
+    "Geometry/SA Connections/Attributes", "Geometry/Pipe Networks/Attributes",
 )
 NODE_FIELDS = (("River", 16), ("Reach", 16), ("Station", 8), ("Name", 16), ("Type", 16))
 HTAB_VARIABLES = (
@@ -350,6 +355,58 @@ def section_ids(f: h5py.File) -> list[str]:
     return [f"{dec(r)}, {dec(c)} ({dec(s)})" for r, c, s in zip(a["River"], a["Reach"], a["RS"])]
 
 
+def input_datatype(tid) -> str | dict:
+    kind = tid.get_class()
+    if kind == h5py.h5t.COMPOUND:
+        return {
+            "size": tid.get_size(),
+            "fields": {
+                tid.get_member_name(i).decode(): [
+                    tid.get_member_offset(i), input_datatype(tid.get_member_type(i))
+                ]
+                for i in range(tid.get_nmembers())
+            },
+        }
+    if kind == h5py.h5t.ARRAY:
+        return {"dimensions": list(tid.get_array_dims()), "base": input_datatype(tid.get_super())}
+    if kind == h5py.h5t.STRING and not tid.is_variable_str():
+        padding = {
+            h5py.h5t.STR_NULLTERM: "null-terminate",
+            h5py.h5t.STR_NULLPAD: "null-pad",
+            h5py.h5t.STR_SPACEPAD: "space-pad",
+        }
+        return {"size": tid.get_size(), "padding": padding[tid.get_strpad()]}
+    if kind in (h5py.h5t.INTEGER, h5py.h5t.FLOAT):
+        return tid.dtype.str
+    raise ValueError(f"unsupported authored HDF datatype class {kind}")
+
+
+def input_fingerprint(d: h5py.Dataset | None) -> dict | None:
+    if d is None:
+        return None
+    return {
+        "shape": list(d.shape),
+        "datatype": input_datatype(d.id.get_type()),
+        "sha256": hashlib.sha256(raw_read(d)).hexdigest(),
+    }
+
+
+def check_source_inputs(f: h5py.File, manifest: dict, role: str) -> None:
+    recorded = manifest.get("source_inputs")
+    _check(isinstance(recorded, dict) and "units_system" in recorded
+           and isinstance(recorded.get("datasets"), dict)
+           and recorded["datasets"].keys() == set(AUTHORED),
+           "bundle is missing authored input fingerprints; regenerate the bundle")
+    units = f.attrs.get("Units System")
+    if isinstance(units, bytes):
+        units = units.decode()
+    _check((str(units).strip() if units is not None else None) == recorded["units_system"],
+           f"{role}: Units System differs from the bundle-time inputs")
+    for name in AUTHORED:
+        _check(input_fingerprint(f.get(name)) == recorded["datasets"][name],
+               f"{role}: {name} differs from the bundle-time inputs")
+
+
 def check_target(
     f: h5py.File, manifest: dict, source: Path | None, *, retain_connectivity: bool = False
 ) -> list[str]:
@@ -387,15 +444,10 @@ def check_target(
         _check(int(ics.attrs["ICS"]) == manifest["section_count"], "XSEC Properties ICS != section count")
     if source is not None:
         with h5py.File(source, "r") as s:
-            inline_inputs = ("Geometry/Structures/Table Info", "Geometry/Structures/Profile Data") if inline_count else ()
-            for name in AUTHORED + inline_inputs:
-                a, b = s.get(name), f.get(name)
-                _check((a is None) == (b is None), f"{name}: present in only one of source and target")
-                if a is not None:
-                    _check(a.dtype == b.dtype and a.shape == b.shape and a[()].tobytes() == b[()].tobytes(),
-                           f"{name}: the target's authored input differs from the bundle source")
-            _check(s.attrs.get("Units System") == f.attrs.get("Units System"), "units differ")
-        checks.append("authored inputs equal the bundle source byte for byte")
+            check_source_inputs(s, manifest, "source")
+        checks.append("live source matches the bundle-time authored inputs")
+    check_source_inputs(f, manifest, "target")
+    checks.append("target matches the bundle-time authored inputs")
     return checks
 
 
@@ -469,6 +521,7 @@ def write_back(target: Path, bundle: Path, output: Path, check_source: bool = Tr
     try:
         shutil.copyfile(target, tmp)
         with h5py.File(tmp, "r+") as f:
+            check_source_inputs(f, manifest, "staged target")
             write(f, manifest, arrays)
             if conn:
                 write_connectivity(f, conn, conn_arrays)
@@ -513,7 +566,7 @@ def main() -> None:
     ap.add_argument("output", type=Path, help="new HDF to create (must not exist)")
     ap.add_argument("--receipt", type=Path)
     ap.add_argument("--no-source-check", action="store_true",
-                    help="skip the byte comparison of authored inputs with the bundle source")
+                    help="skip checking the live source (the target must still match the bundle)")
     args = ap.parse_args()
     rec = write_back(args.target, args.bundle, args.output, check_source=not args.no_source_check)
     text = json.dumps(rec, indent=2)

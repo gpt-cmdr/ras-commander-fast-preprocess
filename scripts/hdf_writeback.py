@@ -461,6 +461,8 @@ def write_back(
         try:
             shutil.copy2(g_hdf, staged)
             with h5py.File(staged, "r+") as f:
+                if one_d:
+                    xs.check_source_inputs(f, xs_manifest, "staged target")
                 for area, t in by_area.items():
                     g = f[f"Geometry/2D Flow Areas/{area}"]
                     for ds, a in t.items():

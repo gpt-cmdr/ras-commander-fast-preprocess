@@ -406,8 +406,12 @@ datasets and the compute-process metadata differed.
 `ras-preprocess all` admits the qualified 7.0.2 layout when a completed native
 geometry contains one reach, one mesh, cross sections, and weir-only laterals to the mesh. It verifies
 the generated 1D and lateral data against that geometry and emits one bundle for
-`scripts/hdf_writeback.py`. Stage-only CLI commands keep their mixed river
-guard. Bald Eagle requires bridge rating families on g06, g08 and g10 and
+`scripts/hdf_writeback.py`. The 1D manifest records SHA-256 digests of the authored
+hydraulic datasets when the bundle is computed. Write-back requires the target
+and the live source to match that record. Regenerate bundles that lack it.
+
+Stage-only CLI commands keep their mixed river guard. Bald Eagle requires
+bridge rating families on g06, g08 and g10 and
 inline structure products on g06 and g08. Mixed 7.0.1 remains in comparison scope.
 
 ### 3.10 Muncie

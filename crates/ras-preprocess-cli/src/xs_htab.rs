@@ -2,6 +2,7 @@ use std::{collections::BTreeMap, path::PathBuf};
 
 use anyhow::{Context, Result, ensure};
 use clap::Parser;
+use ras_commander_fast_preprocess_hdf::bundle_inputs::SourceInputs;
 use ras_commander_fast_preprocess_hdf::features::{self, Component};
 use ras_commander_fast_preprocess_hdf::{AttrValue, GeometryHdf, attrs::decode_compound_records};
 use ras_commander_fast_preprocess_xs::{PROPERTY_TABLES, VALUE_COLUMNS, XSEC_PROPERTIES};
@@ -426,6 +427,7 @@ pub struct OneD {
     pub polygon_area: Option<ras_commander_fast_preprocess_xs::Product>,
     pub read_seconds: f64,
     pub compute_seconds: f64,
+    source_inputs: SourceInputs,
 }
 
 /// The plain-text geometry beside a `.g##.hdf`.
@@ -631,6 +633,7 @@ fn compute_with_scope(
     };
     // The connectivity refusals are cheap and come before the cross-section tables.
     let started = std::time::Instant::now();
+    let source_inputs = SourceInputs::capture(hdf)?;
     let (topology, polygon_area) = if mixed {
         let input = xs::read_topology_input(hdf, text.as_deref())?;
         let layout = text
@@ -685,6 +688,11 @@ fn compute_with_scope(
     } else {
         xs::tables(&geometry, layouts.as_deref())?
     };
+    let compute_seconds = computed.elapsed().as_secs_f64();
+    ensure!(
+        source_inputs == SourceInputs::capture(hdf)?,
+        "authored 1D inputs changed while computing tables"
+    );
     Ok(OneD {
         geometry_hdf: g_hdf.to_path_buf(),
         text_geometry: text_path.filter(|_| text.is_some()),
@@ -694,7 +702,8 @@ fn compute_with_scope(
         topology,
         polygon_area,
         read_seconds,
-        compute_seconds: computed.elapsed().as_secs_f64(),
+        compute_seconds,
+        source_inputs,
     })
 }
 impl OneD {
@@ -766,6 +775,7 @@ impl OneD {
             "connectivity": connectivity,
             "engine_version": env!("CARGO_PKG_VERSION"),
             "geometry_hdf": self.geometry_hdf.display().to_string(),
+            "source_inputs": self.source_inputs,
             "text_geometry": self.text_geometry.as_ref().map(|p| p.display().to_string()),
             "file_version": FILE_VERSION,
             "power_body": self.power_body.name(),
