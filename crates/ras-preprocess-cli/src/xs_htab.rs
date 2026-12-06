@@ -120,6 +120,7 @@ pub fn run(args: &Args) -> Result<()> {
         );
     }
     let hdf = GeometryHdf::open(&args.hdf)?;
+    crate::scope::enforce_1d_plan_geometry(&hdf, "xs-htab")?;
     let attrs = hdf.root_attributes()?;
     ensure!(
         attrs.file_version.as_deref() == Some(FILE_VERSION),

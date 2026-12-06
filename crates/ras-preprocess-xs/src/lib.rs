@@ -21,6 +21,8 @@ mod geometry;
 mod inline;
 mod lid;
 mod pilot;
+mod plan_scope;
+pub use plan_scope::plan_geometry_refusals;
 mod text;
 pub use cells::{CellPair, cell_pair_rows, reach_cell_pairs, reach_cell_rows};
 pub use flow::flow_distribution_stations;

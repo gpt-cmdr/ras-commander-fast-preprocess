@@ -390,6 +390,37 @@ pub fn read_topology_input(
     })
 }
 
+/// Whether a downstream storage area receives both an SA/SA connection and a lateral
+/// structure from the first cross section of a reach with an external head.
+pub(crate) fn has_shared_headwater_storage(input: &TopologyInput) -> bool {
+    input
+        .reaches
+        .iter()
+        .filter(|reach| reach.us == End::External)
+        .any(|reach| {
+            let head = input
+                .sections
+                .iter()
+                .find(|section| section.river == reach.river && section.reach == reach.reach);
+            head.is_some_and(|head| {
+                input.structures.iter().any(|lateral| {
+                    lateral.kind == "Lateral"
+                        && lateral.river == head.river
+                        && lateral.reach == head.reach
+                        && lateral.us_type == "XS"
+                        && lateral.us_station == head.station
+                        && lateral.ds_type == "SA"
+                        && input.structures.iter().any(|connection| {
+                            connection.kind == "Connection"
+                                && connection.us_type == "SA"
+                                && connection.ds_type == "SA"
+                                && connection.ds_area == lateral.ds_area
+                        })
+                })
+            })
+        })
+}
+
 // ------------------------------------------------------------------ compiler
 
 fn station_value(station: &str) -> Result<f64> {

@@ -178,6 +178,7 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
     // input here.
     let version = crate::version::check(&g, common.require_supported_version)?;
     // Check component scope before creating any output.
+    crate::scope::enforce_1d_plan_geometry(&g, "all")?;
     let scope = crate::scope::enforce(
         &g,
         &args.g_hdf,

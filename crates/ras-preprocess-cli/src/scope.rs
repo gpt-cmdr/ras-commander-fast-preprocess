@@ -752,6 +752,30 @@ pub fn pipe_version_refusal(
     ))
 }
 
+/// Refuse plan features that can change the geometry before 1D preprocessing.
+pub fn enforce_1d_plan_geometry(g: &GeometryHdf, command: &str) -> anyhow::Result<()> {
+    let items = ras_commander_fast_preprocess_xs::plan_geometry_refusals(g)?;
+    if items.is_empty() {
+        return Ok(());
+    }
+    let message = format!(
+        "refused: {}: {} (nothing was written)",
+        g.path().display(),
+        items.join("; "),
+    );
+    let report = json!({
+        "status": "refused",
+        "command": command,
+        "geometry": g.path().display().to_string(),
+        "refused": {
+            "reason": "1d-plan-geometry-refused",
+            "message": message,
+            "items": items,
+        },
+    });
+    Err(Refused { report, message }.into())
+}
+
 /// A refused geometry: the report to print and the stderr message.
 #[derive(Debug)]
 pub struct Refused {
