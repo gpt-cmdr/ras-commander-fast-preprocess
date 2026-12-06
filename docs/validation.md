@@ -921,7 +921,7 @@ other 24 2D datasets matched the baseline bitwise.
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Unmodified baseline | 26,654 / 26,654 | 13,093 / 13,093 | 26,654 / 26,654 | 13,093 / 13,093 | 14,378 / 14,378 |
 | Cached `Encroachment Polygon`, loaded from the terrain HDF | 26,654 / 26,654 | 13,093 / 13,093 | 26,654 / 26,654 | 13,093 / 13,093 | 14,378 / 14,378 |
-| `Levee1`, using the retained 7.0.1 development TIN | 26,643 / 26,654 | 13,093 / 13,093 | 26,643 / 26,654 | 13,092 / 13,093 | 14,378 / 14,378 |
+| `Levee1`, using the retained 7.0.1 development TIN as supplementary evidence | 26,643 / 26,654 | 13,093 / 13,093 | 26,643 / 26,654 | 13,092 / 13,093 | 14,378 / 14,378 |
 
 The cached polygon replay uses 106 vertices and 143 triangles and shares
 the existing Stage 1 polygon buffer and Stage 4 TIN evaluation. Without
@@ -932,9 +932,11 @@ surface areas and cell minima match bitwise.
 RAS Commander flagged a perimeter change during 6.6 geometry upgrade for
 the baseline and cached cases. It could not verify the preprocessing
 child's exit status for the levee case. These captures support diagnostics.
-Release qualification still requires confirmed 7.0.2 captures, a
-release-matched `Levee1` development surface, 7.0.1 comparison and a
-verified 7.0.2 unsteady solver handoff. The cached-layer diagnostics use
+Phase 3 requires bitwise Stage 1-4 parity against accepted HEC-RAS 7.0.2
+captures, including terrain-modification face crossings. The `Levee1`
+comparison requires a development surface prepared with HEC-RAS 7.0.2.
+Earlier HEC-RAS releases provide supplementary evidence. The 7.0.2
+unsteady solver handoff remains a separate check. The cached-layer diagnostics use
 stored TIN data with unavailable results references. The tutorial's
 results-driven `p03` encroachment generation is a separate case.
 [HEC 2D floodway tutorial](https://www.hec.usace.army.mil/confluence/rasdocs/hgt/latest/tutorials/2d-unsteady-flow/floodway-encroachment-analysis-2d)
