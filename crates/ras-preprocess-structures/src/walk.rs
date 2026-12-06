@@ -279,11 +279,20 @@ fn walk_perimeter(mesh: &Mesh, line: &[Point], implicit: bool) -> Result<Walk, S
         }
         let forward = us < ds;
         let [first, last] = mesh.face_facepoints[a].map(|p| p as usize);
-        let (from, to) = if forward { (first, last) } else { (last, first) };
+        let (from, to) = if forward {
+            (first, last)
+        } else {
+            (last, first)
+        };
         return Ok(Walk {
             start: from,
             end: to,
-            steps: vec![Step { face: a, forward, from, to }],
+            steps: vec![Step {
+                face: a,
+                forward,
+                from,
+                to,
+            }],
             stopped_early: false,
         });
     }
@@ -509,7 +518,10 @@ mod tests {
             cell_faces: vec![],
         };
         let crest = [[8.0, -1.0], [2.0, -1.0]];
-        assert_eq!(implicit_crest_walk(&mesh, &crest).unwrap().facepoints(), [1, 0]);
+        assert_eq!(
+            implicit_crest_walk(&mesh, &crest).unwrap().facepoints(),
+            [1, 0]
+        );
         assert!(perimeter_walk(&mesh, &crest).is_err());
     }
 

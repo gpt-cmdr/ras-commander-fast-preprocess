@@ -438,7 +438,7 @@ pub fn sibling_text_geometry(g_hdf: &std::path::Path) -> Option<PathBuf> {
 
 /// Structure and storage-area products of other workstreams that a 1D bundle would
 /// otherwise leave stale: refused before anything is computed.
-fn structure_refusals(hdf: &GeometryHdf) -> Result<Vec<String>> {
+fn structure_refusals(hdf: &GeometryHdf, mixed: bool) -> Result<Vec<String>> {
     let mut reasons = Vec::new();
     for feature in &features::scan(hdf)?.features {
         if feature.component == Component::InlineStructures && feature.count > 0 {
@@ -469,6 +469,24 @@ fn structure_refusals(hdf: &GeometryHdf) -> Result<Vec<String>> {
                     .and_then(ras_commander_fast_preprocess_hdf::AttrValue::as_i64)
                     .unwrap_or(0)
             };
+            if mixed
+                && (text("Type") != "Lateral"
+                    || text("Mode") != "Weir/Gate/Culverts"
+                    || text("US Type") != "XS"
+                    || text("DS Type") != "2D"
+                    || ["Culvert Groups", "Gate Groups", "Use RC Family"]
+                        .iter()
+                        .any(|field| {
+                            row.get(*field)
+                                .and_then(ras_commander_fast_preprocess_hdf::AttrValue::as_i64)
+                                != Some(0)
+                        }))
+            {
+                reasons.push(format!(
+                    "mixed lateral {}: qualification covers weir-only links from a cross section to the mesh",
+                    text("RS")
+                ));
+            }
             // Native evaluates a Weir/Gate/Culverts connection with Use RC Family through a
             // rating family (Structures/Property Tables), culverts or not.
             let family = text("Mode") == "Weir/Gate/Culverts" && integer("Use RC Family") != 0;
@@ -478,6 +496,15 @@ fn structure_refusals(hdf: &GeometryHdf) -> Result<Vec<String>> {
                     text("Connection")
                 ));
             }
+        }
+    }
+    if mixed && let Ok(group) = file.group("Geometry/Structures/Property Tables") {
+        let (groups, datasets) = group.member_names()?;
+        if !groups.is_empty() || !datasets.is_empty() {
+            reasons.push(
+                "mixed lateral structures with separate rating tables require native preprocessing"
+                    .into(),
+            );
         }
     }
     if let Ok(group) = file.group(ras_commander_fast_preprocess_xs::STORAGE_AREAS) {
@@ -541,7 +568,7 @@ fn compute_with_scope(
     mixed: bool,
 ) -> Result<OneD> {
     use ras_commander_fast_preprocess_xs as xs;
-    let reasons = structure_refusals(hdf)?;
+    let reasons = structure_refusals(hdf, mixed)?;
     if !reasons.is_empty() {
         return Err(ras_commander_fast_preprocess_xs::Refused { reasons }.into());
     }
@@ -557,7 +584,11 @@ fn compute_with_scope(
     let started = std::time::Instant::now();
     let (topology, polygon_area) = if mixed {
         let input = xs::read_topology_input(hdf, text.as_deref())?;
-        let layout = text.as_deref().map(xs::junction_layouts).transpose()?.unwrap_or_default();
+        let layout = text
+            .as_deref()
+            .map(xs::junction_layouts)
+            .transpose()?
+            .unwrap_or_default();
         let topology = xs::compile_with_mesh_laterals(&input, &layout)?;
         let reasons: Vec<_> = xs::compare_topology(hdf, &topology)?
             .into_iter()
@@ -585,13 +616,20 @@ fn compute_with_scope(
         let tables = xs::tables_with_mesh(&geometry, layouts.as_deref())?;
         for table in &tables.datasets {
             let equal = hdf.read_raw(&table.path)?.is_some_and(|(shape, raw)| {
-                shape.iter().copied().eq(table.shape.iter().map(|n| *n as u64))
+                shape
+                    .iter()
+                    .copied()
+                    .eq(table.shape.iter().map(|n| *n as u64))
                     && raw == table.values.le_bytes()
             });
             if !equal {
                 return Err(xs::Refused {
-                    reasons: vec![format!("{}: generated cross-section table differs from native", table.path)],
-                }.into());
+                    reasons: vec![format!(
+                        "{}: generated cross-section table differs from native",
+                        table.path
+                    )],
+                }
+                .into());
             }
         }
         tables

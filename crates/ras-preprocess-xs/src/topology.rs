@@ -1448,7 +1448,11 @@ pub fn compile_unchecked(input: &TopologyInput, junctions: &[JunctionLayout]) ->
 }
 
 /// Configurations the S2 fixtures do not cover. The compiler refuses them.
-fn refusals(input: &TopologyInput, junctions: &[JunctionLayout], mesh_laterals: bool) -> Vec<String> {
+fn refusals(
+    input: &TopologyInput,
+    junctions: &[JunctionLayout],
+    mesh_laterals: bool,
+) -> Vec<String> {
     let mut out = Vec::new();
     if input.reaches.is_empty() {
         let storage = input

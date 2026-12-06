@@ -174,16 +174,25 @@ fn is_mixed_sa_2d(features: &GeometryFeatures, has_2d_areas: bool) -> bool {
 /// Mixed river write-back is admitted provisionally for the single-reach,
 /// single-mesh 7.0.2 layout. The computed 1D tables and lateral map are then
 /// checked against the completed geometry before any bundle is written.
-fn mixed_river_candidate(features: &GeometryFeatures, file_version: Option<&str>, areas: usize) -> bool {
+fn mixed_river_candidate(
+    features: &GeometryFeatures,
+    file_version: Option<&str>,
+    areas: usize,
+) -> bool {
     file_version == Some(XS_FILE_VERSION)
         && areas == 1
         && features.count(Component::RiverReaches) == 1
         && features.count(Component::CrossSections) > 0
         && features.count(Component::LateralStructures) > 0
-        && features.features.iter().all(|f| f.count == 0 || matches!(
-            f.component,
-            Component::RiverReaches | Component::CrossSections | Component::LateralStructures
-        ))
+        && features.features.iter().all(|f| {
+            f.count == 0
+                || matches!(
+                    f.component,
+                    Component::RiverReaches
+                        | Component::CrossSections
+                        | Component::LateralStructures
+                )
+        })
 }
 
 /// Why the 1D river components of a geometry are outside the qualified scope, if it has any:
@@ -881,7 +890,8 @@ impl Scope {
         // The 1D river components are qualified only in a 1D-only 7.0.2 geometry; pure SA + 2D
         // geometries (no 1D river components) are qualified in both 7.0.1 and 7.0.2 subject to
         // `sa_2d_refusals`.
-        let mixed_river = accept_mixed && allow.is_empty()
+        let mixed_river = accept_mixed
+            && allow.is_empty()
             && mixed_river_candidate(&features, file_version.as_deref(), area_count);
         let one_d_note = if mixed_river {
             None
@@ -1219,12 +1229,24 @@ mod tests {
         ];
         let input = features(&supported);
         assert!(mixed_river_candidate(&input, Some(XS_FILE_VERSION), 1));
-        assert!(!mixed_river_candidate(&input, Some("HEC-RAS 7.0.1 June 2026"), 1));
+        assert!(!mixed_river_candidate(
+            &input,
+            Some("HEC-RAS 7.0.1 June 2026"),
+            1
+        ));
         assert!(!mixed_river_candidate(&input, Some(XS_FILE_VERSION), 2));
-        for component in [Component::Bridges, Component::InlineStructures, Component::StorageAreas] {
+        for component in [
+            Component::Bridges,
+            Component::InlineStructures,
+            Component::StorageAreas,
+        ] {
             let mut counts = supported.to_vec();
             counts.push((component, 1));
-            assert!(!mixed_river_candidate(&features(&counts), Some(XS_FILE_VERSION), 1));
+            assert!(!mixed_river_candidate(
+                &features(&counts),
+                Some(XS_FILE_VERSION),
+                1
+            ));
         }
     }
 

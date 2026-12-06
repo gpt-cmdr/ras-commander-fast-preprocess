@@ -216,7 +216,9 @@ fn assemble(
     let mut reasons: Vec<String> = geometry
         .unsupported
         .iter()
-        .filter(|u| REFUSED_GEOMETRY.contains(u) && !(mesh_laterals && **u == "mixed 1D/2D geometry"))
+        .filter(|u| {
+            REFUSED_GEOMETRY.contains(u) && !(mesh_laterals && **u == "mixed 1D/2D geometry")
+        })
         .map(|u| format!("geometry: {u}"))
         .collect();
     let sections = &geometry.sections;

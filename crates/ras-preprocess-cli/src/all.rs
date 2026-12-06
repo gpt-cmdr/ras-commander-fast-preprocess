@@ -206,15 +206,23 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
     let mixed_weir = if scope.mixed_river {
         let qualify = || -> anyhow::Result<_> {
             let geometry = g.file().group("Geometry")?;
-            let attrs = ras_commander_fast_preprocess_hdf::attrs::decode_attributes(&geometry.attributes()?);
+            let attrs = ras_commander_fast_preprocess_hdf::attrs::decode_attributes(
+                &geometry.attributes()?,
+            );
             anyhow::ensure!(
-                attrs.get("Complete Geometry").and_then(ras_commander_fast_preprocess_hdf::AttrValue::as_str)
-                    .is_some_and(|s| s.trim_matches(|c: char| c == '\0' || c.is_whitespace()).eq_ignore_ascii_case("true")),
+                attrs
+                    .get("Complete Geometry")
+                    .and_then(ras_commander_fast_preprocess_hdf::AttrValue::as_str)
+                    .is_some_and(|s| s
+                        .trim_matches(|c: char| c == '\0' || c.is_whitespace())
+                        .eq_ignore_ascii_case("true")),
                 "mixed river write-back requires a completed native geometry"
             );
             let outcome = ras_commander_fast_preprocess_structures::run(g.file(), g.file())?
                 .context("the geometry has no lateral structures")?;
-            outcome.weir_product.context("the native lateral connectivity was not reproduced")
+            outcome
+                .weir_product
+                .context("the native lateral connectivity was not reproduced")
         };
         Some(qualify().map_err(|error| mixed_refusal(&scope, args, &version, &error))?)
     } else {
@@ -861,7 +869,13 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
         }
         if let Some(weir) = &mixed_weir {
             let name = "structures";
-            crate::structures::write_bundle(&b.dir.join(name), &args.g_hdf, None, Some(weir), false)?;
+            crate::structures::write_bundle(
+                &b.dir.join(name),
+                &args.g_hdf,
+                None,
+                Some(weir),
+                false,
+            )?;
             report["structure_bundle"] = json!(name);
         }
         b.finish(&args.g_hdf, &report, manifest_areas)?;
@@ -1139,7 +1153,10 @@ fn mixed_refusal(
     version: &crate::version::VersionCheck,
     error: &anyhow::Error,
 ) -> anyhow::Error {
-    let message = format!("refused: {}: {error} (nothing was written)", args.g_hdf.display());
+    let message = format!(
+        "refused: {}: {error} (nothing was written)",
+        args.g_hdf.display()
+    );
     let mut report = json!({"status": "refused", "command": "all", "geometry": args.g_hdf});
     version.record(&mut report);
     scope.record(&args.g_hdf, &mut report);
@@ -1154,7 +1171,6 @@ fn mixed_refusal(
     }
     crate::scope::Refused { report, message }.into()
 }
-
 
 /// A write-back bundle: raw little-endian files plus `manifest.json`.
 struct Bundle {

@@ -397,7 +397,7 @@ checked geometry datasets for g02 and all 86 for g04. Results matched across
 datasets and the compute-process metadata differed.
 
 `ras-preprocess all` admits the qualified 7.0.2 layout when a completed native
-geometry contains one reach, one mesh, cross sections, and laterals. It verifies
+geometry contains one reach, one mesh, cross sections, and weir-only laterals to the mesh. It verifies
 the generated 1D and lateral data against that geometry and emits one bundle for
 `scripts/hdf_writeback.py`. Stage-only CLI commands keep their mixed river
 guard. Bald Eagle requires bridge rating families on g06, g08 and g10 and

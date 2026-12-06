@@ -73,7 +73,10 @@ fn spatial_stations(
             "river station {id:?} does not fit the fixed-width weir table"
         );
         let point = point.context("missing cross-section cut line at the overbank")?;
-        ensure!(point.iter().all(|z| z.is_finite()), "non-finite cut-line point");
+        ensure!(
+            point.iter().all(|z| z.is_finite()),
+            "non-finite cut-line point"
+        );
         let along = along_nearest(line, point);
         selected.push((id, length_to_next, point, along));
         if selected.len() > 1 && along == length {
@@ -193,7 +196,9 @@ fn bank_point(points: &[(f32, Point)], station: f32) -> Result<Point> {
     let (a, start) = pair[0];
     let (b, end) = pair[1];
     let fraction = (f64::from(station) - f64::from(a)) / (f64::from(b) - f64::from(a));
-    Ok(std::array::from_fn(|i| start[i] + fraction * (end[i] - start[i])))
+    Ok(std::array::from_fn(|i| {
+        start[i] + fraction * (end[i] - start[i])
+    }))
 }
 
 /// An undrawn crest uses the headwater station chart to locate its endpoints along the bank.
@@ -216,7 +221,9 @@ fn implicit_crest(
             .find(|(_, row)| {
                 text(row, "River") == river && text(row, "Reach") == reach && text(row, "RS") == *id
             })
-            .with_context(|| format!("weir chart cross section {river}, {reach}, {id} is absent"))?;
+            .with_context(|| {
+                format!("weir chart cross section {river}, {reach}, {id} is absent")
+            })?;
         let point = bank_end(&cut_lines[i], left).context("missing bank cut-line endpoint")?;
         ensure!(
             z.is_finite() && point.iter().all(|v| v.is_finite()),
@@ -233,7 +240,10 @@ fn implicit_crest(
 
 fn overrides(file: &Hdf5File) -> Result<BTreeMap<usize, Vec<Station>>> {
     let mut by_id = BTreeMap::new();
-    for row in records(file, &format!("{STRUCTURES}/User Defined Weir Connectivity"))? {
+    for row in records(
+        file,
+        &format!("{STRUCTURES}/User Defined Weir Connectivity"),
+    )? {
         if text(&row, "HW/TW") != "HW" {
             continue;
         }
@@ -259,10 +269,7 @@ fn needs_implicit_crest(s: &Structure) -> bool {
 }
 
 /// Rebuild the default river side and locate any undrawn weir's mesh endpoints from authored inputs.
-pub(crate) fn read(
-    file: &Hdf5File,
-    input: &Input,
-) -> Result<BTreeMap<usize, Result<Headwater>>> {
+pub(crate) fn read(file: &Hdf5File, input: &Input) -> Result<BTreeMap<usize, Result<Headwater>>> {
     let eligible = input
         .structures
         .iter()
@@ -276,9 +283,10 @@ pub(crate) fn read(
         "structure attributes changed during the read"
     );
     let cross_sections = records(file, "Geometry/Cross Sections/Attributes")?;
-    let cut_lines = if eligible.clone().any(|s| {
-        needs_implicit_crest(s) || s.line().is_some_and(|p| !p.is_empty())
-    }) {
+    let cut_lines = if eligible
+        .clone()
+        .any(|s| needs_implicit_crest(s) || s.line().is_some_and(|p| !p.is_empty()))
+    {
         let lines = polylines(file, "Geometry/Cross Sections/Polyline")?;
         ensure!(
             lines.len() == cross_sections.len(),
@@ -301,7 +309,8 @@ pub(crate) fn read(
                     None
                 } else {
                     Some((
-                        s.line().context("the drawn lateral centerline is multipart")?,
+                        s.line()
+                            .context("the drawn lateral centerline is multipart")?,
                         cut_lines.as_slice(),
                     ))
                 };
@@ -310,14 +319,19 @@ pub(crate) fn read(
                 let stations = from_attributes(attrs, &cross_sections, profile, spatial)?;
                 let implicit_tailwater = needs_implicit_crest(s).then(|| {
                     let chart = if s.use_override_hw {
-                        user_stations.get(&s.id).context("missing active headwater override")?
+                        user_stations
+                            .get(&s.id)
+                            .context("missing active headwater override")?
                     } else {
                         &stations
                     };
                     let profile_end = profile.last().context("missing weir profile")?[0];
                     implicit_crest(attrs, &cross_sections, &cut_lines, chart, profile_end)
                 });
-                Ok(Headwater { stations, implicit_tailwater })
+                Ok(Headwater {
+                    stations,
+                    implicit_tailwater,
+                })
             })();
             (s.id, stationing)
         })
@@ -391,4 +405,3 @@ mod tests {
         Ok(())
     }
 }
-

@@ -312,22 +312,28 @@ pub fn run(file: &Hdf5File, native: &Hdf5File) -> Result<Option<Outcome>> {
                 .filter(|t| sides.contains(t.side.as_str()))
                 .cloned()
                 .collect::<Vec<_>>();
-            let ours = m.diagnostic_rows.iter().map(NativeRow::from).collect::<Vec<_>>();
+            let ours = m
+                .diagnostic_rows
+                .iter()
+                .map(NativeRow::from)
+                .collect::<Vec<_>>();
             row["diagnostic_2d_sides"] = side_parity(&ours, &native_2d);
-            row["diagnostic_2d_facepoints_identical"] =
-                json!(facepoints_match(&ours, &native_2d));
+            row["diagnostic_2d_facepoints_identical"] = json!(facepoints_match(&ours, &native_2d));
             if m.stations_refused.is_none() {
-                row["diagnostic_2d_stations_bitwise"] =
-                    json!(stations_match(&ours, &native_2d));
+                row["diagnostic_2d_stations_bitwise"] = json!(stations_match(&ours, &native_2d));
             }
         }
         weir_rows.push(row);
     }
-    let mut weir_product = complete.then(|| {
-        output::weir_product_records(product_rows.iter().map(|(id, row)| {
-            (*id, row.side.as_str(), row.facepoint.as_str(), row.station)
-        }))
-    }).flatten();
+    let mut weir_product = complete
+        .then(|| {
+            output::weir_product_records(
+                product_rows
+                    .iter()
+                    .map(|(id, row)| (*id, row.side.as_str(), row.facepoint.as_str(), row.station)),
+            )
+        })
+        .flatten();
     let weir_dataset = match &weir_product {
         Some(p) => output::compare_dataset(native, &weir_path, p)?,
         None => json!({"status": "not_reproduced", "reason": "some structure's rows are refused"}),

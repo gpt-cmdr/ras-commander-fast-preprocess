@@ -20,8 +20,8 @@
 use serde_json::{Value, json};
 
 use crate::input::{Input, Mesh, Point, Structure};
-use crate::walk::{Walk, faces_along_polyline, implicit_crest_walk, perimeter_walk};
 use crate::river::Headwater;
+use crate::walk::{Walk, faces_along_polyline, implicit_crest_walk, perimeter_walk};
 use crate::x87::{self, Ext};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -192,8 +192,15 @@ fn refuse(map: &mut StructureMap, why: impl Into<String>) {
 }
 
 /// The implicit crest is projected onto the 2D perimeter route at both ends.
-fn implicit_stations(mesh: &Mesh, walk: &Walk, ends: &[Point], crest_length: f32) -> Option<Vec<f32>> {
-    let faces: Vec<_> = walk.steps.iter()
+fn implicit_stations(
+    mesh: &Mesh,
+    walk: &Walk,
+    ends: &[Point],
+    crest_length: f32,
+) -> Option<Vec<f32>> {
+    let faces: Vec<_> = walk
+        .steps
+        .iter()
         .map(|step| oriented_face(mesh, step.face, step.forward))
         .collect();
     let mut distances = Vec::with_capacity(faces.len() + 1);
@@ -208,10 +215,15 @@ fn implicit_stations(mesh: &Mesh, walk: &Walk, ends: &[Point], crest_length: f32
     if span.f64() <= 0.0 || !span.f64().is_finite() {
         return None;
     }
-    Some(distances.into_iter().map(|d| {
-        let fraction = ((Ext::new(d) - start) / span).f32();
-        (Ext::from(fraction) * Ext::from(crest_length)).f32()
-    }).collect())
+    Some(
+        distances
+            .into_iter()
+            .map(|d| {
+                let fraction = ((Ext::new(d) - start) / span).f32();
+                (Ext::from(fraction) * Ext::from(crest_length)).f32()
+            })
+            .collect(),
+    )
 }
 
 fn structure_map(input: &Input, s: &Structure, headwater: Option<&Headwater>) -> StructureMap {
