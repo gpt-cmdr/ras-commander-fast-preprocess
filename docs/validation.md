@@ -1253,6 +1253,45 @@ nine stock piers and the second removed them. HEC-RAS 7.0.2 stored 51
 free-flow rows and 50 submerged curves in each case. The diagnostic
 refuses both sloped openings.
 
+`bridge-htab --generate --submerged` reports `Info` and `Values` separately
+for each generated bridge. The `Info` comparison checks the curve lengths
+and their contiguous offsets. The `Values` comparison checks the packed
+flow and headwater rows in storage order. Supply `--plan <file.p##>` to
+check the authored unsteady bridge friction method against the native
+table and apply the plan encroachment check.
+
+#### Unsteady 7.0.2 bridge corpus
+
+The geometry ledger records 14 Windows refusals and one provisional Slurm
+Wine refusal in the 1D bridge cohort. Each row identifies one geometry and
+its archived unsteady plans. Baxter g02 also serves a steady plan. Mixed
+1D/2D geometries have a separate qualification lane.
+
+| HEC example | Geometry | Unsteady plans | Baseline refused components |
+| --- | --- | --- | --- |
+| Balde Eagle Creek | `BaldEagle.g01` | `p01` | Bridges and inline structures |
+| Baxter RAS Mapper | `Baxter.g02` | `p02` | Bridges |
+| Bridge Hydraulics | `beaver.g01` | `p03` | Bridges |
+| Dam Breaching | `BaldEagleDamBrk.g01` | `p04`, `p05`, `p11` | Bridges and inline structures |
+| Dam Breaching | `BaldEagleDamBrk.g02` | `p02`, `p03`, `p06`, `p07`, `p09`, `p10` | Bridges and inline structures |
+| Dam Breaching | `BaldEagleDamBrk.g03` | `p08` | Bridges and inline structures |
+| Example 17 - Unsteady Flow Application | `Diamond.g01` | `p01` | Bridges and culverts |
+| Example 22 - Groundwater Interflow | `GroundwaterInterac.g02` | `p02` | Bridges and culverts |
+| JunctionHydraulics | `JunctionHydraulics.g01` | `p01` | Bridges and culverts |
+| JunctionHydraulics | `JunctionHydraulics.g02` | `p02` | Bridges and culverts |
+| Lateral Structure connected to a River Reach | `3Reach_with_Lat.g01` | `p01` | Bridges and culverts |
+| Multiple Reaches with Hydraulic Structures | `3ReachUnsteady.g01` | `p01` | Bridges and culverts |
+| Rule Operations | `Canal.g01` | `p01` | Bridges and inline structures |
+| Simplified Physical Breaching | `BaldEDmbrk.g02` | `p01` | Bridges and inline structures |
+| Unsteady Flow Encroachment Analysis | `UnsteadyEncroachment.g01` | `p02`, `p03` | Bridges |
+
+All 23 archived unsteady plans in this cohort select Average Conveyance
+for bridges. The authored decks include sloped soffits, and the delivered
+geometry records include standard step and pressure-weir high-flow modes.
+The WSPRO-only Kentwood variant is a separate diagnostic fixture.
+Complete 7.0.2 `Bridge` table and geometry parity with native solver
+handoff is pending for all 15 geometries.
+
 The remaining differences include elevations and curve row counts. Every
 1D bridge geometry remains refused by `all`. HEC-RAS 6.6 and 6.4.1 bridge
 equivalence remains unverified. WSPRO and other unsupported bridge

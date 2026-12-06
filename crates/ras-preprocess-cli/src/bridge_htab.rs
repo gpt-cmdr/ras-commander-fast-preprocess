@@ -45,6 +45,7 @@ fn generated(
         Err(e) => return json!({"error": format!("{e:#}")}),
     };
     let seconds = started.elapsed().as_secs_f64();
+    let mut property_parity = None;
     let submerged = submerged.map(|r| {
         let started = Instant::now();
         let result = solver.submerged(&curve, r.curves, r.curve_points, r.tw_max);
@@ -69,6 +70,19 @@ fn generated(
                     _ => '0',
                 }
             }).collect();
+            let info_bitwise = packed_info_matches(curve.flow.len(), native.len(), &pattern, native_curves.len() - 1);
+            let generated_rows = curve.flow.len() + stored.iter().map(|c| c.q.len()).sum::<usize>();
+            let native_rows = native_curves.iter().map(|c| c.len()).sum::<usize>();
+            let values_bitwise = curve.flow.len() == curve.headwater.len()
+                && stored.iter().all(|c| c.q.len() == c.h.len())
+                && curve.flow.iter().zip(&curve.headwater)
+                    .chain(stored.iter().flat_map(|c| c.q.iter().zip(&c.h)))
+                    .map(|(q, h)| [q.to_bits(), h.to_bits()])
+                    .eq(native_curves.iter().flat_map(|c| c.iter()).map(|row| row.map(f32::to_bits)));
+            property_parity = Some((info_bitwise && values_bitwise, json!({
+                "Info": { "bitwise": info_bitwise, "generated_rows": stored.len() + 1, "native_rows": native_curves.len() },
+                "Values": { "bitwise": values_bitwise, "generated_rows": generated_rows, "native_rows": native_rows },
+            })));
             json!({
                 "post_seconds": post_seconds,
                 "bitwise_curves": pattern.matches('1').count(),
@@ -112,6 +126,7 @@ fn generated(
             .abs(),
         );
     }
+    let (curve_rows_bitwise, property_tables) = property_parity.unzip();
     json!({
         "points": curve.flow.len(), "native_points": native.len(),
         "qmax": curve.range.maximum, "qt": curve.range.transition, "qlow": curve.range.low,
@@ -122,14 +137,8 @@ fn generated(
         "native_flow": native.iter().map(|p| p[0]).collect::<Vec<_>>(),
         "native_headwater": native.iter().map(|p| p[1]).collect::<Vec<_>>(),
         "calls": curve.calls.iter().map(|c| json!([c.flow, c.method as i32, c.headwater, c.energy, c.energy_stages])).collect::<Vec<_>>(),
-        "curve_rows_bitwise": submerged.as_ref().and_then(|report| {
-            let stored = report.get("stored")?;
-            let matches = stored.get("pattern")?.as_str()?;
-            Some(curve.flow.len() == native.len()
-                && pattern.bytes().all(|b| b == b'1')
-                && matches.len() == native_curves.len() - 1
-                && matches.bytes().all(|b| b == b'1'))
-        }),
+        "curve_rows_bitwise": curve_rows_bitwise,
+        "property_tables": property_tables,
         "submerged": submerged,
     })
 }
@@ -156,8 +165,8 @@ pub struct Args {
     /// the native routine and the stored-curve post-passes.
     #[arg(long)]
     pub submerged: bool,
-    /// The plan file (`.p##`) whose encroachments apply. A bridge node with
-    /// an encroachment of method 1 is refused.
+    /// The plan file (`.p##`) for checking authored bridge friction settings
+    /// and encroachments. A method 1 encroachment at a bridge node is refused.
     #[arg(long)]
     pub plan: Option<PathBuf>,
     /// Correct native defect B-1: the regime-transition end-rule point
@@ -174,6 +183,39 @@ fn friction(name: &str) -> Option<Friction> {
         "Harmonic Friction Slope" => Friction::HarmonicMean,
         _ => return None,
     })
+}
+
+fn authored_friction(plan: &str) -> Result<Option<&'static str>> {
+    let mut settings = plan
+        .lines()
+        .filter_map(|line| line.strip_prefix("Unsteady Bridges Friction Slope Method="));
+    let Some(method) = settings.next() else {
+        return Ok(None);
+    };
+    ensure!(
+        settings.next().is_none(),
+        "duplicate bridge friction-slope setting"
+    );
+    let name = match method.trim() {
+        "1" => "Average Conveyance",
+        "2" => "Average Friction Slope",
+        "3" => "Geometric Mean Friction Slope",
+        "4" => "Harmonic Friction Slope",
+        code => anyhow::bail!("unsupported authored bridge friction-slope method {code:?}"),
+    };
+    Ok(Some(name))
+}
+
+/// A validated packed index is uniquely determined by the ordered curve lengths.
+fn packed_info_matches(
+    generated_free_rows: usize,
+    native_free_rows: usize,
+    submerged_pattern: &str,
+    native_submerged_count: usize,
+) -> bool {
+    generated_free_rows == native_free_rows
+        && submerged_pattern.len() == native_submerged_count
+        && submerged_pattern.bytes().all(|b| matches!(b, b'1' | b'v'))
 }
 
 fn bits(values: &[f32]) -> Vec<u32> {
@@ -253,10 +295,9 @@ fn compare_structure(
     hdf: &GeometryHdf,
     name: &str,
     bridge: Result<BridgeGeometry>,
-    seed: Option<[f32; 4]>,
-    generate: Option<u32>,
-    submerged: Option<&HtabRequest>,
-    correct_codes: bool,
+    args: &Args,
+    request: Option<&HtabRequest>,
+    authored_friction: Option<&str>,
 ) -> Result<Value> {
     let file = hdf.file();
     let group = file.group(&format!("{TABLES}/{name}"))?;
@@ -279,11 +320,12 @@ fn compare_structure(
     let values = values.read_array::<f32>()?.into_raw_vec_and_offset().0;
     let curves = property_curves(&info, &values)?;
     let points = curves[0];
+    let friction_name = text("Friction Slope Method");
     let native = json!({
         "free_flow_points": int("Free Flow points"),
         "curves": int("Number Curves"),
         "total_points": int("Total number points"),
-        "friction_slope_method": text("Friction Slope Method"),
+        "friction_slope_method": friction_name,
     });
     let mut bridge = match bridge {
         Ok(bridge) => bridge,
@@ -298,14 +340,34 @@ fn compare_structure(
             json!({"status": "refused", "reason": "no implemented low-flow method", "native": native}),
         );
     }
-    let Some(mode) = friction(&text("Friction Slope Method")) else {
+    if let Some(authored) = authored_friction
+        && authored != friction_name
+    {
+        return Ok(json!({
+            "status": "refused",
+            "reason": "authored plan and native table disagree on the bridge friction-slope method",
+            "authored_friction_slope_method": authored,
+            "native": native,
+        }));
+    }
+    let Some(mode) = friction(authored_friction.unwrap_or(&friction_name)) else {
         return Ok(
             json!({"status": "refused", "reason": "friction slope method", "native": native}),
         );
     };
     bridge.set_friction(mode);
-    let generated =
-        generate.map(|n| generated(&bridge, points, &curves, n, submerged, correct_codes));
+    let generated = request.filter(|_| args.generate).map(|r| {
+        generated(
+            &bridge,
+            points,
+            &curves,
+            r.free_flow_points,
+            args.submerged.then_some(r),
+            args.correct_transition_method_code,
+        )
+    });
+    let seed =
+        (args.seed.len() == 4).then(|| [args.seed[0], args.seed[1], args.seed[2], args.seed[3]]);
     // The first point has no solve and the last is the HW-max extension.
     let solved = &points[1..points.len().saturating_sub(1)];
     let flows: Vec<f32> = solved.iter().map(|p| p[0]).collect();
@@ -375,7 +437,7 @@ pub fn run(args: &Args) -> Result<()> {
         .context("no structure property tables")?
         .0;
     let mut bridges = read_bridges(&hdf, Friction::AverageConveyance)?;
-    if let Some(plan) = &args.plan {
+    let plan_friction = if let Some(plan) = &args.plan {
         let text = String::from_utf8_lossy(
             &std::fs::read(plan).with_context(|| format!("reading {}", plan.display()))?,
         )
@@ -387,27 +449,32 @@ pub fn run(args: &Args) -> Result<()> {
                 *bridge = Err(anyhow::anyhow!(reason));
             }
         }
-    }
+        authored_friction(&text)?
+    } else {
+        None
+    };
     let requests = ras_commander_fast_preprocess_xs::bridge::htab_requests(&hdf)?;
     let mut structures = serde_json::Map::new();
+    for request in requests.iter().filter(|request| request.kind == "Bridge") {
+        if !names.contains(&request.name) {
+            let reason = "missing native bridge property table";
+            if args.brief {
+                println!("{}: refused {reason}", request.name);
+            } else {
+                structures.insert(
+                    request.name.clone(),
+                    json!({"status": "refused", "reason": reason}),
+                );
+            }
+        }
+    }
     for name in names {
         let Some(i) = bridges.iter().position(|(id, _)| *id == name) else {
             continue;
         };
         let (_, bridge) = bridges.swap_remove(i);
-        let seed = (args.seed.len() == 4)
-            .then(|| [args.seed[0], args.seed[1], args.seed[2], args.seed[3]]);
         let request = requests.iter().find(|r| r.name == name);
-        let requested = request.map(|r| r.free_flow_points);
-        let result = compare_structure(
-            &hdf,
-            &name,
-            bridge,
-            seed,
-            requested.filter(|_| args.generate),
-            request.filter(|_| args.generate && args.submerged),
-            args.correct_transition_method_code,
-        )?;
+        let result = compare_structure(&hdf, &name, bridge, args, request, plan_friction)?;
         if args.brief && args.generate {
             let g = &result["generated"];
             println!(
@@ -473,7 +540,35 @@ pub fn run(args: &Args) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::property_curves;
+    use super::{authored_friction, packed_info_matches, property_curves};
+
+    #[test]
+    fn packed_index_checks_every_curve_length() {
+        assert!(packed_info_matches(51, 51, "1v1", 3));
+        assert!(!packed_info_matches(50, 51, "111", 3));
+        assert!(!packed_info_matches(51, 51, "110", 3));
+        assert!(!packed_info_matches(51, 51, "111", 4));
+        assert!(!packed_info_matches(51, 51, "1111", 3));
+    }
+
+    #[test]
+    fn plan_friction_checks_the_unsteady_bridge_setting() {
+        assert_eq!(
+            authored_friction("Friction Slope Method=2\n").unwrap(),
+            None
+        );
+        assert_eq!(
+            authored_friction("Unsteady Bridges Friction Slope Method= 2 \r\n").unwrap(),
+            Some("Average Friction Slope")
+        );
+        assert!(authored_friction("Unsteady Bridges Friction Slope Method=9\n").is_err());
+        assert!(
+            authored_friction(
+                "Unsteady Bridges Friction Slope Method=2\nUnsteady Bridges Friction Slope Method=2"
+            )
+            .is_err()
+        );
+    }
 
     #[test]
     fn property_curve_indices_must_cover_exactly_the_stored_rows() {
