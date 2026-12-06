@@ -1494,6 +1494,12 @@ fn refusals(input: &TopologyInput, junctions: &[JunctionLayout], mesh_laterals: 
                     ));
                 }
             }
+            "Connection" if s.mode.starts_with("Bridge Opening") => {
+                out.push(format!(
+                    "sa-connections: connection {label:?} uses bridge mode {:?}, whose hydraulic products are not computed",
+                    s.mode
+                ));
+            }
             "Connection" => {
                 let kinds = [&s.us_area, &s.ds_area]
                     .map(|n| input.areas.iter().find(|(a, _)| a == n).map(|(_, k)| *k));
@@ -1696,5 +1702,45 @@ mod tests {
         // The strict writer still requires mixed geometry qualification.
         assert!(compile(&input, &[]).is_err());
         Ok(())
+    }
+
+    #[test]
+    fn storage_connection_bridge_modes_are_refused() {
+        let mut input = TopologyInput {
+            areas: vec![
+                ("Upstream".to_owned(), AreaKind::Storage),
+                ("Downstream".to_owned(), AreaKind::Storage),
+            ],
+            structures: vec![StructureInput {
+                kind: "Connection".to_owned(),
+                river: String::new(),
+                reach: String::new(),
+                station: String::new(),
+                connection: "Crossing".to_owned(),
+                us_type: "SA".to_owned(),
+                us_station: String::new(),
+                us_area: "Upstream".to_owned(),
+                ds_type: "SA".to_owned(),
+                ds_river: String::new(),
+                ds_reach: String::new(),
+                ds_station: String::new(),
+                ds_area: "Downstream".to_owned(),
+                node_name: String::new(),
+                mode: "Weir/Gate/Culverts".to_owned(),
+                use_rc_family: false,
+            }],
+            ..TopologyInput::default()
+        };
+        let weir_reasons = refusal_reasons(&input, &[]);
+        for mode in ["Bridge Opening", "Bridge Opening (2D)"] {
+            input.structures[0].mode = mode.to_owned();
+            let reasons = refusal_reasons(&input, &[]);
+            assert_eq!(reasons.len(), weir_reasons.len() + 1);
+            assert!(
+                reasons
+                    .iter()
+                    .any(|r| r.contains("Crossing") && r.contains(mode))
+            );
+        }
     }
 }
