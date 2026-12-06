@@ -48,6 +48,15 @@ pub struct EllipseTangent {
     pub segment: usize,
 }
 
+/// Which half (or full) ellipse an [`EllipseShape`] covers (`RasMapperLib.Ellipse+EllipseSection`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum EllipseSection {
+    Top = 0,
+    Bottom = 1,
+    #[default]
+    All = 2,
+}
+
 /// An ellipse (`Type = Circle`).
 #[derive(Debug, Clone, Copy)]
 pub struct EllipseShape {
@@ -99,12 +108,23 @@ impl EllipseShape {
         ]
     }
 
-    /// The modification bounding box's extent: the eight corner and mid-side
-    /// points of `[cx±rx] × [cy±ry]`, rotated (unless the angle is exactly 0) by a GDI+
-    /// `Rotate(float(-angle))` about the centre, in `[min_x, min_y, max_x, max_y]`.
-    pub fn modification_box(&self) -> [f64; 4] {
+    /// Unrotated bounding box `[min_x, min_y, max_x, max_y]` for a given `EllipseSection`
+    /// (`RasMapperLib.Ellipse::GetUnrotatedBoundingBox`).
+    pub fn unrotated_bbox_section(&self, section: EllipseSection) -> [f64; 4] {
         let [cx, cy] = self.center;
-        let (x0, x1, y0, y1) = (cx - self.rx, cx + self.rx, cy - self.ry, cy + self.ry);
+        match section {
+            EllipseSection::Top => [cx - self.rx, cy, cx + self.rx, cy + self.ry],
+            EllipseSection::Bottom => [cx - self.rx, cy - self.ry, cx + self.rx, cy],
+            EllipseSection::All => [cx - self.rx, cy - self.ry, cx + self.rx, cy + self.ry],
+        }
+    }
+
+    /// The modification bounding box's extent for `section`: the eight corner and mid-side
+    /// points of [`Self::unrotated_bbox_section`], rotated (unless `angle == 0`) by a GDI+
+    /// `Rotate(float(-angle))` about `center`, in `[min_x, min_y, max_x, max_y]`.
+    pub fn modification_box_section(&self, section: EllipseSection) -> [f64; 4] {
+        let [cx, cy] = self.center;
+        let [x0, y0, x1, y1] = self.unrotated_bbox_section(section);
         let (xm, ym) = ((x0 + x1) * 0.5, (y0 + y1) * 0.5);
         let mut pts = [
             [x0, y0],
@@ -138,6 +158,70 @@ impl EllipseShape {
             ];
         }
         b
+    }
+
+    /// The modification bounding box's extent: the eight corner and mid-side
+    /// points of `[cx±rx] × [cy±ry]`, rotated (unless the angle is exactly 0) by a GDI+
+    /// `Rotate(float(-angle))` about the centre, in `[min_x, min_y, max_x, max_y]`.
+    pub fn modification_box(&self) -> [f64; 4] {
+        self.modification_box_section(EllipseSection::All)
+    }
+
+    /// `RasMapperLib.Ellipse::ContainsRotatedPt(originalPt, rotatedPt)`: checks the section
+    /// half-plane against `rot_y` and then evaluates [`Self::contains`] on `(orig_x, orig_y)`.
+    pub fn contains_rotated_pt(
+        &self,
+        section: EllipseSection,
+        orig_x: f64,
+        orig_y: f64,
+        rot_y: f64,
+    ) -> bool {
+        match section {
+            EllipseSection::Top => {
+                if !(rot_y >= self.center[1]) {
+                    return false;
+                }
+            }
+            EllipseSection::Bottom => {
+                if !(rot_y <= self.center[1]) {
+                    return false;
+                }
+            }
+            EllipseSection::All => {}
+        }
+        self.contains(orig_x, orig_y)
+    }
+
+    /// `RasMapperLib.Ellipse::Contains(PointM)` for a given `EllipseSection`.
+    pub fn contains_section(&self, section: EllipseSection, x: f64, y: f64) -> bool {
+        match section {
+            EllipseSection::All => self.contains(x, y),
+            EllipseSection::Top | EllipseSection::Bottom => {
+                let m = GdiMatrix::rotate_at(
+                    self.angle as f32,
+                    self.center[0] as f32,
+                    self.center[1] as f32,
+                );
+                let (_, ry) = m.apply(x as f32, y as f32);
+                self.contains_rotated_pt(section, x, y, ry as f64)
+            }
+        }
+    }
+
+    /// `RasMapperLib.Ellipse::Contains(Polyline)` for a given `EllipseSection`.
+    pub fn contains_polyline_section(&self, section: EllipseSection, pts: &[[f64; 2]]) -> bool {
+        if pts.len() < 2 || !Self::overlaps(self.modification_box_section(section), pts) {
+            return false;
+        }
+        let m = GdiMatrix::rotate_at(
+            self.angle as f32,
+            self.center[0] as f32,
+            self.center[1] as f32,
+        );
+        pts.iter().all(|p| {
+            let (_, ry) = m.apply(p[0] as f32, p[1] as f32);
+            self.contains_rotated_pt(section, p[0], p[1], ry as f64)
+        })
     }
 
     /// Distance from `p` to the perimeter (start-point nudge). A circle: `|d - r|`. An
@@ -262,30 +346,40 @@ impl EllipseShape {
         Ok(Some((at(s1), at(s2))))
     }
 
-    /// The start point of the state machine and whether it is inside.
-    fn start_inside(&self, pts: &[[f64; 2]], seg_len: &[f64]) -> bool {
+    /// The start point of the state machine and whether it is inside for `section`.
+    fn start_inside_section(
+        &self,
+        section: EllipseSection,
+        pts: &[[f64; 2]],
+        seg_len: &[f64],
+    ) -> bool {
         let mut start = pts[0];
         if self.perimeter_distance(start) < TOL {
             let (dx, dy) = (pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]);
             let f = TOL / seg_len[0];
             start = [pts[0][0] + f * dx, pts[0][1] + f * dy];
         }
-        self.contains(start[0], start[1])
+        self.contains_section(section, start[0], start[1])
     }
 
-    /// Native the native routine (with the candidate filter and the whole-face shortcut):
-    /// the intervals `[item, end]` as emitted, reversed or stale ones included, for the splice.
-    pub fn contained(
+    /// The start point of the state machine and whether it is inside.
+    fn start_inside(&self, pts: &[[f64; 2]], seg_len: &[f64]) -> bool {
+        self.start_inside_section(EllipseSection::All, pts, seg_len)
+    }
+
+    /// Direct `RasMapperLib.Ellipse::GetContainedSubsegments(polyline)` for a given section,
+    /// without the caller's `MBROverlaps` filter or whole-face shortcut. Note that native
+    /// `Ellipse::IntersectsSegment` intersects the full ellipse regardless of `section`, while
+    /// `start_inside` uses `Ellipse::Contains` (which checks `section`).
+    pub fn contained_subsegments_section(
         &self,
+        section: EllipseSection,
         pts: &[[f64; 2]],
         seg_len: &[f64],
         total: f64,
     ) -> Result<Vec<[f64; 2]>, EllipseTangent> {
-        if pts.len() < 2 || !Self::overlaps(self.modification_box(), pts) {
+        if pts.len() < 2 {
             return Ok(Vec::new());
-        }
-        if pts.iter().all(|p| self.contains(p[0], p[1])) {
-            return Ok(vec![[0.0, total as f32 as f64]]);
         }
         let m = (!self.is_circle()).then(|| {
             GdiMatrix::rotate_at(
@@ -295,7 +389,7 @@ impl EllipseShape {
             )
         });
         let inner = |t: f64| t > 0.0 && t < 1.0;
-        let mut open = self.start_inside(pts, seg_len);
+        let mut open = self.start_inside_section(section, pts, seg_len);
         let mut item = 0.0;
         let mut out = Vec::new();
         let mut cum = 0.0;
@@ -331,6 +425,23 @@ impl EllipseShape {
             out.push([item, total]);
         }
         Ok(out)
+    }
+
+    /// Native the native routine (with the candidate filter and the whole-face shortcut):
+    /// the intervals `[item, end]` as emitted, reversed or stale ones included, for the splice.
+    pub fn contained(
+        &self,
+        pts: &[[f64; 2]],
+        seg_len: &[f64],
+        total: f64,
+    ) -> Result<Vec<[f64; 2]>, EllipseTangent> {
+        if pts.len() < 2 || !Self::overlaps(self.modification_box(), pts) {
+            return Ok(Vec::new());
+        }
+        if pts.iter().all(|p| self.contains(p[0], p[1])) {
+            return Ok(vec![[0.0, total as f32 as f64]]);
+        }
+        self.contained_subsegments_section(EllipseSection::All, pts, seg_len, total)
     }
 
     /// The true crossings `t1 < t2` of the line through `a`-`b` with the ellipse, binary64, in

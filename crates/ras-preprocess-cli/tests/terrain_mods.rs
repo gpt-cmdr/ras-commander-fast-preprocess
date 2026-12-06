@@ -628,7 +628,7 @@ fn ci_public_chippewa_terrain_mods_bitwise() {
         let p = &a["parity"];
         assert_eq!(a["faces"].as_u64(), Some(814));
         assert_eq!(a["cells"].as_u64(), Some(433));
-        assert_eq!(a["stage1"]["obstructed_faces"].as_u64(), Some(135));
+        assert_eq!(a["stage1"]["obstructed_faces"].as_u64(), Some(241));
         assert_eq!(a["stage1"]["corrected_faces"].as_u64(), Some(0));
         assert_eq!(
             p["stage1"]["bitwise_faces_all"].as_u64(),
@@ -666,7 +666,7 @@ fn ci_public_chippewa_terrain_mods_bitwise() {
         );
         assert_eq!(
             p["stage4"]["volume_all"]["values_bitwise"].as_u64(),
-            Some(12682)
+            Some(12706)
         );
         assert_eq!(
             p["stage4"]["minimum_elevation_all"]["bitwise"].as_u64(),

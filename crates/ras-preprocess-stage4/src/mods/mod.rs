@@ -3,6 +3,7 @@
 //! evaluation per sub-grid pixel, for polygons (constant, control points, boundary
 //! elevations), ground lines (any centreline, profile-less, control points, systems) and
 //! ellipses (rotated or not).
+pub mod affine;
 pub(crate) mod buffer;
 pub(crate) mod clipper;
 pub mod contain;
@@ -16,8 +17,11 @@ pub mod splice;
 pub mod tin;
 pub mod tincut;
 
-pub use ellipse::{EllipseCrossingRule, EllipseShape, EllipseTangent};
-pub use model::{GroundLineSystemFix, Modifications, RawModifications, TerrainSampler};
+pub use affine::{PierCap, PierShape, RectangleShape, TreeShape, TreeTrunk, TriangleShape};
+pub use ellipse::{EllipseCrossingRule, EllipseSection, EllipseShape, EllipseTangent};
+pub use model::{
+    GroundLineSystemFix, Modifications, RawModifications, Stage1LayerPlan, TerrainSampler,
+};
 
 /// Union clockwise integer-grid polygon rings using the shared Clipper implementation.
 pub fn integer_polygon_union(rings: &[Vec<[i64; 2]>]) -> Result<Vec<Vec<[i64; 2]>>, String> {

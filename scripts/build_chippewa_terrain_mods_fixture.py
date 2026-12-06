@@ -1,10 +1,11 @@
 """Reproduce the public Chippewa_2D terrain-modifications CI fixture.
 
-Authors six face-crossing terrain-modification layers onto a copy of the public HEC-RAS
+Authors twelve face-crossing terrain-modification layers onto a copy of the public HEC-RAS
 ``Chippewa_2D`` example project using RAS Commander's ``RasTerrainModWriter`` (for polygon
 with boundary-from-terrain + interior control points, high-ground levee, fill-surface levee,
-and channel) plus RAS Mapper's chunked/gzip ``/Modifications`` layout (for constant polygons
-and circles/ellipses including a rotated non-circular ellipse exercising native defect W-1).
+and channel) plus RAS Mapper's chunked/gzip ``/Modifications`` layout (for constant polygons,
+shape-file-Z polygons, multi-part polygons, circles/ellipses including a rotated non-circular
+ellipse exercising native defect W-1, rectangles, triangles, piers, and trees).
 
 Usage::
 
@@ -166,6 +167,370 @@ def _add_ellipse_layer(
     )
 
 
+def _add_shapez_polygon_layer(
+    terrain_hdf: pathlib.Path, rasmap: pathlib.Path, name: str, priority: int
+) -> None:
+    from ras_commander.terrain import RasTerrainModWriter
+
+    feats = [
+        {
+            "name": "ShapeZ_Higher_CP",
+            "ring": [
+                [1025080.0, 7851430.0, 686.0],
+                [1025560.0, 7851440.0, 690.0],
+                [1025550.0, 7851760.0, 691.5],
+                [1025090.0, 7851750.0, 687.5],
+            ],
+            "value": 680.0,
+            "et": "SetIfHigher",
+        },
+        {
+            "name": "ShapeZ_Lower",
+            "ring": [
+                [1025700.0, 7851440.0, 667.0],
+                [1026140.0, 7851450.0, 669.5],
+                [1026130.0, 7851760.0, 670.5],
+                [1025710.0, 7851750.0, 668.0],
+            ],
+            "value": 668.0,
+            "et": "SetIfLower",
+        },
+        {
+            "name": "ShapeZ_Add",
+            "ring": [
+                [1026200.0, 7851460.0, 1.5],
+                [1026540.0, 7851470.0, 2.5],
+                [1026530.0, 7851740.0, 3.25],
+                [1026210.0, 7851730.0, 2.0],
+            ],
+            "value": 0.0,
+            "et": "Add",
+        },
+    ]
+    control_pts = [
+        (1025320.0, 7851595.0, 693.0),
+    ]
+    with h5py.File(terrain_hdf, "a") as f:
+        root = f.require_group("Modifications")
+        g = root.create_group(name)
+        g.attrs["Type"] = np.bytes_("Polygon")
+        g.attrs["Priority"] = np.int32(priority)
+        at = np.zeros(
+            len(feats),
+            dtype=[
+                ("Name", "S20"),
+                ("Elevation Value", "<f4"),
+                ("Elevation Type", "S11"),
+                ("Elev Pt Tolerance", "<f4"),
+                ("Generate Boundary Elevations", "u1"),
+                ("Use ShapeFile Z Elevations", "u1"),
+            ],
+        )
+        info, parts, pts, pinfo = [], [], [], []
+        for k, feat in enumerate(feats):
+            ring = [list(map(float, p)) for p in feat["ring"]]
+            if ring[0] != ring[-1]:
+                ring.append(ring[0])
+            at[k] = (feat["name"].encode(), feat["value"], feat["et"].encode(), 20.0, 0, 1)
+            info.append([len(pts), len(ring), len(parts), 1])
+            parts.append([0, len(ring)])
+            pts.extend(ring)
+            pinfo.append([0, 0])
+        _create_chunked(g, "Attributes", at)
+        _col_attrs(
+            _create_chunked(g, "Polygon Info", np.array(info, "<i4")),
+            ["Point Starting Index", "Point Count", "Part Starting Index", "Part Count"],
+            "Feature",
+            "Polygon",
+        )
+        _col_attrs(
+            _create_chunked(g, "Polygon Parts", np.array(parts, "<i4")),
+            ["Point Starting Index", "Point Count"],
+            "Part",
+        )
+        _col_attrs(_create_chunked(g, "Polygon Points", np.array(pts, "<f8")), ["X", "Y", "Z"], "Points")
+        _col_attrs(_create_chunked(g, "Profile Info", np.array(pinfo, "<i4")), ["Starting Index", "Count"], "Feature")
+        _col_attrs(_create_chunked(g, "Profile Values", np.zeros((0, 2), "<f4")), ["X", "Y"], "Values")
+        cp = g.create_group("Control Points")
+        cp_at = np.zeros(len(control_pts), dtype=[("Name", "S16"), ("Elevation", "<f4")])
+        cp_pts = []
+        for i, (cx, cy, cz) in enumerate(control_pts):
+            cp_at[i] = (f"CP {i + 1}".encode(), cz)
+            cp_pts.append([cx, cy])
+        _create_chunked(cp, "Attributes", cp_at)
+        _col_attrs(_create_chunked(cp, "Points", np.array(cp_pts, "<f8")), ["X", "Y"], "Points")
+    RasTerrainModWriter._update_rasmap_xml(
+        rasmap,
+        terrain_hdf,
+        name,
+        mod_type="PolygonElevationModificationLayer",
+        default_mod_type=0,
+        elev_pt_tolerance=20.0,
+        group_name="Modifications",
+    )
+
+
+def _add_multipart_polygon_layer(
+    terrain_hdf: pathlib.Path, rasmap: pathlib.Path, name: str, priority: int
+) -> None:
+    from ras_commander.terrain import RasTerrainModWriter
+
+    feats = [
+        {
+            "name": "MP_Islands",
+            "rings": [
+                [
+                    [1025020.0, 7853200.0],
+                    [1025340.0, 7853200.0],
+                    [1025340.0, 7853540.0],
+                    [1025020.0, 7853540.0],
+                ],
+                [
+                    [1025500.0, 7853220.0],
+                    [1025820.0, 7853220.0],
+                    [1025820.0, 7853560.0],
+                    [1025500.0, 7853560.0],
+                ],
+            ],
+            "value": 685.5,
+            "et": "SetValue",
+        },
+        {
+            "name": "MP_OuterHole",
+            "rings": [
+                [
+                    [1026040.0, 7853190.0],
+                    [1026780.0, 7853190.0],
+                    [1026780.0, 7853600.0],
+                    [1026040.0, 7853600.0],
+                ],
+                [
+                    [1026240.0, 7853300.0],
+                    [1026240.0, 7853490.0],
+                    [1026580.0, 7853490.0],
+                    [1026580.0, 7853300.0],
+                ],
+            ],
+            "value": 688.0,
+            "et": "SetIfHigher",
+        },
+    ]
+    with h5py.File(terrain_hdf, "a") as f:
+        root = f.require_group("Modifications")
+        g = root.create_group(name)
+        g.attrs["Type"] = np.bytes_("Polygon")
+        g.attrs["Priority"] = np.int32(priority)
+        at = np.zeros(
+            len(feats),
+            dtype=[
+                ("Name", "S16"),
+                ("Elevation Value", "<f4"),
+                ("Elevation Type", "S11"),
+                ("Elev Pt Tolerance", "<f4"),
+                ("Generate Boundary Elevations", "u1"),
+                ("Use ShapeFile Z Elevations", "u1"),
+            ],
+        )
+        info, parts, pts, pinfo = [], [], [], []
+        for k, feat in enumerate(feats):
+            pt_start = len(pts)
+            part_start = len(parts)
+            rel_offset = 0
+            for raw_ring in feat["rings"]:
+                ring = [list(map(float, p)) for p in raw_ring]
+                if ring[0] != ring[-1]:
+                    ring.append(ring[0])
+                parts.append([rel_offset, len(ring)])
+                rel_offset += len(ring)
+                pts.extend(ring)
+            at[k] = (feat["name"].encode(), feat["value"], feat["et"].encode(), 20.0, 0, 0)
+            info.append([pt_start, rel_offset, part_start, len(feat["rings"])])
+            pinfo.append([0, 0])
+        _create_chunked(g, "Attributes", at)
+        _col_attrs(
+            _create_chunked(g, "Polygon Info", np.array(info, "<i4")),
+            ["Point Starting Index", "Point Count", "Part Starting Index", "Part Count"],
+            "Feature",
+            "Polygon",
+        )
+        _col_attrs(
+            _create_chunked(g, "Polygon Parts", np.array(parts, "<i4")),
+            ["Point Starting Index", "Point Count"],
+            "Part",
+        )
+        _col_attrs(_create_chunked(g, "Polygon Points", np.array(pts, "<f8")), ["X", "Y"], "Points")
+        _col_attrs(_create_chunked(g, "Profile Info", np.array(pinfo, "<i4")), ["Starting Index", "Count"], "Feature")
+        _col_attrs(_create_chunked(g, "Profile Values", np.zeros((0, 2), "<f4")), ["X", "Y"], "Values")
+    RasTerrainModWriter._update_rasmap_xml(
+        rasmap,
+        terrain_hdf,
+        name,
+        mod_type="PolygonElevationModificationLayer",
+        default_mod_type=0,
+        elev_pt_tolerance=20.0,
+        group_name="Modifications",
+    )
+
+
+def _affine_attrs(rows: list[tuple[str, float, str]]) -> np.ndarray:
+    at = np.zeros(
+        len(rows),
+        dtype=[("Name", "S24"), ("Elevation Value", "<f4"), ("Elevation Type", "S11")],
+    )
+    for k, (nm, ev, et) in enumerate(rows):
+        at[k] = (nm.encode(), ev, et.encode())
+    return at
+
+
+def _add_rectangle_layer(
+    terrain_hdf: pathlib.Path, rasmap: pathlib.Path, name: str, priority: int
+) -> None:
+    from ras_commander.terrain import RasTerrainModWriter
+
+    rows = [
+        [1025320.0, 7854360.0, 220.0, 130.0, 0.0],
+        [1025880.0, 7854380.0, 260.0, 110.0, 27.5],
+        [1026440.0, 7854370.0, 240.0, 120.0, -38.0],
+        [1026920.0, 7854360.0, 190.0, 100.0, 15.0],
+    ]
+    at = _affine_attrs(
+        [
+            ("Rect 1", 686.0, "SetValue"),
+            ("Rect 2", 689.0, "SetIfHigher"),
+            ("Rect 3", 667.5, "SetIfLower"),
+            ("Rect 4", 2.0, "Add"),
+        ]
+    )
+    with h5py.File(terrain_hdf, "a") as f:
+        g = f.require_group("Modifications").create_group(name)
+        g.attrs["Type"] = np.bytes_("Rectangle")
+        g.attrs["Priority"] = np.int32(priority)
+        _create_chunked(g, "Attributes", at)
+        _create_chunked(g, "Rectangles", np.array(rows, "<f8"))
+    RasTerrainModWriter._update_rasmap_xml(
+        rasmap,
+        terrain_hdf,
+        name,
+        mod_type="RectangleElevationModificationLayer",
+        default_mod_type=0,
+        elev_pt_tolerance=20.0,
+        group_name="Modifications",
+    )
+
+
+def _add_triangle_layer(
+    terrain_hdf: pathlib.Path, rasmap: pathlib.Path, name: str, priority: int
+) -> None:
+    from ras_commander.terrain import RasTerrainModWriter
+
+    rows = [
+        [1025600.0, 7855320.0, 1025490.0, 7855230.0, 1025720.0, 7855230.0, 1025600.0, 7855420.0, 0.0],
+        [1026140.0, 7855320.0, 1026020.0, 7855220.0, 1026270.0, 7855240.0, 1026120.0, 7855430.0, 33.0],
+        [1026680.0, 7855320.0, 1026560.0, 7855230.0, 1026800.0, 7855240.0, 1026660.0, 7855420.0, -48.0],
+        [1027120.0, 7855320.0, 1027030.0, 7855240.0, 1027220.0, 7855240.0, 1027120.0, 7855410.0, 17.5],
+    ]
+    at = _affine_attrs(
+        [
+            ("Tri 1", 685.0, "SetValue"),
+            ("Tri 2", 688.5, "SetIfHigher"),
+            ("Tri 3", 668.0, "SetIfLower"),
+            ("Tri 4", 1.75, "Add"),
+        ]
+    )
+    with h5py.File(terrain_hdf, "a") as f:
+        g = f.require_group("Modifications").create_group(name)
+        g.attrs["Type"] = np.bytes_("Triangle")
+        g.attrs["Priority"] = np.int32(priority)
+        _create_chunked(g, "Attributes", at)
+        _create_chunked(g, "Triangles", np.array(rows, "<f8"))
+    RasTerrainModWriter._update_rasmap_xml(
+        rasmap,
+        terrain_hdf,
+        name,
+        mod_type="TriangleElevationModificationLayer",
+        default_mod_type=0,
+        elev_pt_tolerance=20.0,
+        group_name="Modifications",
+    )
+
+
+def _add_pier_layer(
+    terrain_hdf: pathlib.Path, rasmap: pathlib.Path, name: str, priority: int
+) -> None:
+    from ras_commander.terrain import RasTerrainModWriter
+
+    rows = [
+        # Dual ellipse caps rotated 135 deg (exercises native dual-ellipse raster rotation reuse)
+        [1026240.0, 7857300.0, 130.0, 190.0, 0.0, 0.0, 65.0, 80.0, 0.0, 0.0, 0.0, 65.0, 70.0, 0.0, 135.0],
+        # Dual triangle caps rotated -28 deg
+        [1026620.0, 7857300.0, 120.0, 170.0, 0.0, 0.0, 60.0, 85.0, 1.0, 0.0, 0.0, 60.0, 75.0, 1.0, -28.0],
+        # Mixed ellipse top + triangle bottom rotated 42 deg
+        [1026980.0, 7857300.0, 110.0, 160.0, 0.0, 0.0, 55.0, 70.0, 0.0, 0.0, 0.0, 55.0, 70.0, 1.0, 42.0],
+        # Cap-only dual ellipse rotated 20 deg
+        [0.0, 0.0, 0.0, 0.0, 1027140.0, 7857160.0, 50.0, 55.0, 0.0, 1027140.0, 7857160.0, 50.0, 55.0, 0.0, 20.0],
+    ]
+    at = _affine_attrs(
+        [
+            ("Pier EE 135", 687.5, "SetValue"),
+            ("Pier TT", 689.5, "SetIfHigher"),
+            ("Pier ET", 668.5, "SetIfLower"),
+            ("Pier CapsOnly", 2.5, "Add"),
+        ]
+    )
+    with h5py.File(terrain_hdf, "a") as f:
+        g = f.require_group("Modifications").create_group(name)
+        g.attrs["Type"] = np.bytes_("Pier")
+        g.attrs["Priority"] = np.int32(priority)
+        _create_chunked(g, "Attributes", at)
+        _create_chunked(g, "Piers", np.array(rows, "<f8"))
+    RasTerrainModWriter._update_rasmap_xml(
+        rasmap,
+        terrain_hdf,
+        name,
+        mod_type="PierElevationModificationLayer",
+        default_mod_type=0,
+        elev_pt_tolerance=20.0,
+        group_name="Modifications",
+    )
+
+
+def _add_tree_layer(
+    terrain_hdf: pathlib.Path, rasmap: pathlib.Path, name: str, priority: int
+) -> None:
+    from ras_commander.terrain import RasTerrainModWriter
+
+    rows = [
+        # Rectangular trunk rotated 35 deg, SetIfHigher (eff trunk = 652 + 36 = 688)
+        [1026260.0, 7857840.0, 36.0, 190.0, 0.0, 70.0, 140.0, 35.0],
+        # Sharp trunk rotated -42 deg, SetValue (eff trunk = 651.5 + 34 = 685.5)
+        [1026640.0, 7857860.0, 34.0, 200.0, 1.0, 75.0, 150.0, -42.0],
+        # Rectangular trunk rotated 18 deg, Add (exercises native Add zeroing + multi-face RootWad)
+        [1026980.0, 7857860.0, 14.0, 180.0, 0.0, 80.0, 150.0, 18.0],
+    ]
+    at = _affine_attrs(
+        [
+            ("Tree Rect High", 652.0, "SetIfHigher"),
+            ("Tree Sharp Set", 651.5, "SetValue"),
+            ("Tree Rect Add", 2.0, "Add"),
+        ]
+    )
+    with h5py.File(terrain_hdf, "a") as f:
+        g = f.require_group("Modifications").create_group(name)
+        g.attrs["Type"] = np.bytes_("Tree")
+        g.attrs["Priority"] = np.int32(priority)
+        _create_chunked(g, "Attributes", at)
+        _create_chunked(g, "Trees", np.array(rows, "<f8"))
+    RasTerrainModWriter._update_rasmap_xml(
+        rasmap,
+        terrain_hdf,
+        name,
+        mod_type="TreeElevationModificationLayer",
+        default_mod_type=0,
+        elev_pt_tolerance=20.0,
+        group_name="Modifications",
+    )
+
+
 def _safe_extract_target(out_root: pathlib.Path, rel_posix: str) -> pathlib.Path:
     """Resolve a zip member path strictly inside ``out_root`` (reject traversal/absolute/drive paths)."""
     if not rel_posix or rel_posix.startswith(("/", "\\")):
@@ -318,6 +683,12 @@ def build_stage(
 
     _add_const_polygon_layer(terrain_hdf, rasmap, "Polygons_Const", next_prio)
     _add_ellipse_layer(terrain_hdf, rasmap, "Ellipses_FaceCross", next_prio + 1)
+    _add_shapez_polygon_layer(terrain_hdf, rasmap, "Polygons_ShapeZ", next_prio + 2)
+    _add_multipart_polygon_layer(terrain_hdf, rasmap, "Polygons_MultiPart", next_prio + 3)
+    _add_rectangle_layer(terrain_hdf, rasmap, "Rectangles_FaceCross", next_prio + 4)
+    _add_triangle_layer(terrain_hdf, rasmap, "Triangles_FaceCross", next_prio + 5)
+    _add_pier_layer(terrain_hdf, rasmap, "Piers_FaceCross", next_prio + 6)
+    _add_tree_layer(terrain_hdf, rasmap, "Trees_FaceCross", next_prio + 7)
 
 
 def run_native(stage_dir: pathlib.Path, version: str) -> None:

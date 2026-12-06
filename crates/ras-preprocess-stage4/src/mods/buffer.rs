@@ -131,43 +131,26 @@ fn add_path(path: &[IntPoint]) -> Option<(Path, usize)> {
 /// Buffer `rings` (each a list of stored vertices, closed or not) outward by `delta` integer
 /// units. Returns the buffered rings in model coordinates, each closed (first point repeated).
 pub fn buffer_polygon(rings: &[Vec<[f64; 2]>], delta: f64) -> Vec<Vec<[f64; 2]>> {
-    // ClipperOffset.AddPaths over every part, then FixOrientations by the lowest vertex.
-    let mut nodes: Vec<Path> = Vec::new();
-    let mut lowest: Option<(usize, usize)> = None;
-    for ring in rings {
-        let ints: Path = ring
-            .iter()
-            .rev()
-            .map(|p| IntPoint::new((p[0] * SHIFT) as i64, (p[1] * SHIFT) as i64))
-            .collect();
-        let Some((poly, k)) = add_path(&ints) else {
-            continue;
-        };
-        let idx = nodes.len();
-        match lowest {
-            None => lowest = Some((idx, k)),
-            Some((li, lk)) => {
-                let ip = nodes[li][lk];
-                if poly[k].y > ip.y || (poly[k].y == ip.y && poly[k].x < ip.x) {
-                    lowest = Some((idx, k));
-                }
-            }
-        }
-        nodes.push(poly);
-    }
-    let Some((li, _)) = lowest else {
+    // Native `GeoProcessing::BufferPolygon` calls `ConvertSimplePolygonToClipperPoints`, which
+    // iterates `MultiPoint` from `Count - 1` down to `0` across ALL parts flattened into one
+    // single path, and passes that single path to `ClipperOffset.AddPath(..., jtSquare, etClosedPolygon)`.
+    let ints: Path = rings
+        .iter()
+        .flatten()
+        .rev()
+        .map(|p| IntPoint::new((p[0] * SHIFT) as i64, (p[1] * SHIFT) as i64))
+        .collect();
+    let Some((mut poly, _)) = add_path(&ints) else {
         return Vec::new();
     };
-    if area(&nodes[li]) < 0.0 {
-        for n in &mut nodes {
-            n.reverse();
-        }
+    if area(&poly) < 0.0 {
+        poly.reverse();
     }
-    let dest: Paths = nodes
-        .iter()
-        .filter(|n| n.len() >= 3)
-        .map(|n| offset_closed_square(n, delta))
-        .collect();
+    let dest: Paths = if poly.len() >= 3 {
+        vec![offset_closed_square(&poly, delta)]
+    } else {
+        Vec::new()
+    };
     let mut c = Clipper::new();
     for d in &dest {
         let _ = c.add_path(d, PolyType::Subject, true);
@@ -226,5 +209,36 @@ mod tests {
         assert_eq!(mxx, 1_000_001.0 * (1.0 / SHIFT));
         assert_eq!(mxx, 10.000010000000001);
         assert_ne!(mxx, 1_000_001.0 / SHIFT);
+    }
+
+    #[test]
+    fn multipart_flattens_into_single_buffered_path() {
+        // Native `GeoProcessing::BufferPolygon` flattens all parts into a single Clipper path,
+        // producing a zero-width bridge that buffers to a 2e-5 strip connecting the parts.
+        let islands = vec![
+            vec![
+                [0.0, 0.0],
+                [10.0, 0.0],
+                [10.0, 10.0],
+                [0.0, 10.0],
+                [0.0, 0.0],
+            ],
+            vec![
+                [20.0, 0.0],
+                [30.0, 0.0],
+                [30.0, 10.0],
+                [20.0, 10.0],
+                [20.0, 0.0],
+            ],
+        ];
+        let b = buffer_polygon(&islands, 1.0);
+        assert_eq!(b.len(), 1);
+        let (mut mnx, mut mxx) = (f64::MAX, f64::MIN);
+        for p in &b[0] {
+            mnx = mnx.min(p[0]);
+            mxx = mxx.max(p[0]);
+        }
+        assert_eq!(mnx, -1e-5);
+        assert_eq!(mxx, 3_000_001.0 * (1.0 / SHIFT));
     }
 }

@@ -258,6 +258,19 @@ It occurred both with RAS Commander's default 1-worker managed pool and with the
 - **Default (native):** the defect is copied, including GDI+'s round-toward-negative binary32 arithmetic (emulated in software, `mods::gdip`), its floored sine and cosine and near-axis snap, the discarded rotate-back, the stale `item`, the t2-first preference when open, unsorted and reversed intervals. A zero binary32 discriminant (a float tangent) is an error, because native throws there and writes no tables.
 - **Correction (`--correct-rotated-ellipse-crossings`, `EllipseCrossingRule::Corrected`):** for rotated non-circular ellipses only, Stage 1 uses the true crossings of the face polyline with the ellipse, in binary64, with intervals consistent with the point-in-ellipse test at the face start. On Example A it gives the true chord. Circles and unrotated ellipses are unchanged. A tangent touch is no crossing, so the correction never refuses.
 
+## Phase 2 terrain-modification defects (7.0.1 and 7.0.2, copied by default)
+
+Verified live against native HEC-RAS 7.0.1 and 7.0.2 on `Chippewa_2D` (all copied by default for bitwise parity; no opt-in correction flags yet):
+
+- **Multi-part polygon flattening (TIN and Clipper buffer).** `PolygonElevationModificationLayer::ComputeDevTin` flattens all parts through `MakePolylineZFromProfile` (dropping `part[p][0]` for `p >= 1`) and wraps them in the single-part `new Polygon(V_5)` constructor before triangulation, bridging disjoint islands and filling interior holes. In Stage 1, `GeoProcessing::BufferPolygon` likewise flattens all parts into one `ClipperOffset.AddPath` call (`ConvertSimplePolygonToClipperPoints`), producing a `2e-5` ft buffered bridge strip connecting disjoint parts (observed on `Chippewa_2D` face 327 in `Polygons_MultiPart`). Multi-part polygons with `Use ShapeFile Z Elevations = 1` throw `IndexOutOfRangeException` in native and stay refused.
+- **Pier dual-ellipse-cap raster rotation reuse & semi-ellipse face crossings.** In `PierElevationModificationLayer::ObstructRaster`, when both `TopCap` and `BottomCap` are ellipses and `TopCap` overlaps the raster tile, native rotates cell centers once around `TopCap.Center` via `SmartRotatePoints` and reuses those rotated coordinates for `BottomCap.ContainsRotatedPt` (`rot_y <= BottomCap.Center.Y`), shifting the bottom half-plane cut line when `cos(angle) < 0` (exercised by the `135°` pier in `Piers_FaceCross`). In Stage 1, `Ellipse::IntersectsSegment` ignores `_ellipseSection` and `Pier::GetContainedSubsegments` queries both caps without checking cap `MBROverlaps`.
+- **Tree repeated `RootWad` profile obstruction, `Add` zeroing, and bounding-box / point mismatches.**
+  - Inside `TreeElevationModificationLayer::ObstructProfiles`, for every face that hits a `Tree`, native calls `tree.RootWad.ObstructProfiles` across *all* polylines. Under `Add`, a face crossing the root wad receives `RootWad` `K` times (once per hitting face) on top of `Tree`'s own obstruction.
+  - Under `Add`, both `ObstructRaster` and `ObstructProfiles` overwrite `Elevation Value` with `0.0f` *before* checking `Single.IsNaN(val)` and then add `TrunkDiameter` unconditionally (for all merge modes), so `Add` with `NaN` still obstructs terrain and faces.
+  - `TreeFeature::GetUnrotatedBoundingBox` positions the unrotated root-wad proxy at `LowerMidside.Y - rootWad.Width / 2.0` rather than `Height / 2.0` (verified when `RootWadThickness > RootWadDiameter`).
+  - `TreeElevationModificationLayer::ObstructPoints` does not zero `val` for `Add`, does not add `TrunkDiameter`, and offsets `RootWad` by `RootWad.Width / 2.0` instead of `(RootWadDiameter - TrunkDiameter) / 2.0`.
+- **Triangle unrotated `DistanceToPoint`.** `Triangle::Initialize` builds its edge segments from unrotated vertices, so the `1e-5` start-point nudge in `GetContainedSubsegments` measures distance against the unrotated triangle.
+
 ## D-1, D-2, D-3
 
 These are described in —
