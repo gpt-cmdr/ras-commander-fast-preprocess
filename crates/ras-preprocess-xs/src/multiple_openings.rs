@@ -9,8 +9,8 @@ use std::collections::BTreeMap;
 use anyhow::{Context, Result, bail, ensure};
 use ras_commander_fast_preprocess_hdf::GeometryHdf;
 
-use crate::bridge::SectionHydraulics;
 use crate::bridge::geometry::{Face, pairs, profile, rectangular_face, rectangular_window};
+use crate::bridge::{SectionHydraulics, tailwaters};
 use crate::culvert::{inlet_area_sum, read_group, upstream_stage};
 use crate::geometry::{Record, floats, integer, read_geometry, records, text};
 use crate::hydraulic::sum_f32;
@@ -454,6 +454,31 @@ pub fn free_flow_discharges(requested: u32, lower: Option<f32>, maximum: f32) ->
         flows[count - 1] = maximum;
     }
     Ok(flows)
+}
+
+/// Submerged-curve tailwaters when the authored tailwater limit is unset.
+/// The lower endpoint is halfway from the downstream bed plus 0.01 ft to
+/// critical stage at the first nonzero free-flow discharge. The upper
+/// endpoint is 0.5 ft below the final free-flow headwater.
+pub fn default_submerged_tailwaters(
+    downstream: &SectionHydraulics<'_>,
+    first_discharge: f32,
+    last_headwater: f32,
+    count: u32,
+) -> Result<Vec<f32>> {
+    ensure!(
+        first_discharge.is_finite() && first_discharge > 0.0 && count > 0,
+        "invalid submerged grid request"
+    );
+    let critical = downstream.critical(first_discharge, 0.01).stage;
+    let bed = downstream.section().invert() + 0.01;
+    let lower = 0.5 * (critical - bed) + bed;
+    let upper = last_headwater - 0.5;
+    ensure!(
+        lower.is_finite() && upper.is_finite() && upper > lower,
+        "invalid submerged tailwater range"
+    );
+    Ok(tailwaters(lower, upper, count))
 }
 
 #[cfg(test)]

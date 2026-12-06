@@ -997,9 +997,11 @@ structure output has one rating family with 50 free-flow points, 50 submerged cu
 1,137 stored rows. The crossing adds one solver node and no auxiliary cross-section row.
 
 The Rust diagnostics compare the solver connectivity and eight internal bridge-face profiles
-with native output. The free-flow discharge and submerged tailwater grid comparisons use
-range endpoints from the native reference. Reducing the authored headwater limit from
-220.5 ft to 215.0 ft produced a single-segment discharge grid and an 800-row family. That
+with native output. The free-flow grid comparison uses discharge endpoints from the native
+reference. For the stock example, all 50 submerged tailwaters match with the lower endpoint
+computed from the downstream geometry and first nonzero free-flow discharge. The upper
+endpoint uses the last native free-flow headwater. Reducing the authored headwater limit
+from 220.5 ft to 215.0 ft produced a single-segment discharge grid and an 800-row family. That
 variant generated its tables before the unsteady solver exceeded the reduced rating range.
 All cross-section property, flow distribution, and reach-cell datasets match the stock
 reference bitwise. Reach-cell grids start at the lowest ground at either endpoint.

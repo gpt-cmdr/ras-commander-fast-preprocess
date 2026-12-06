@@ -235,12 +235,14 @@ fn multiple_opening_bridge_faces_match_native() -> Result<()> {
 #[test]
 fn multiple_opening_rating_grids_match_native() -> Result<()> {
     use ras_commander_fast_preprocess_xs::{
-        bridge::tailwaters, multiple_openings::free_flow_discharges,
+        bridge::SectionHydraulics,
+        multiple_openings::{default_submerged_tailwaters, free_flow_discharges},
     };
 
     let Some(path) = multiple_opening_fixture("beaver.g02.hdf") else {
         return Ok(());
     };
+    set_power_body(PowerBody::L9);
     let hdf = GeometryHdf::open(&path)?;
     let family = "Geometry/Structures/Property Tables/Beaver Creek, Kentwood (5.4)";
     let values = hdf
@@ -263,9 +265,14 @@ fn multiple_opening_rating_grids_match_native() -> Result<()> {
         assert_eq!(q.to_bits(), values[[i, 0]].to_bits(), "flow row {}", i + 1);
     }
 
-    // The same spacing routine serves the submerged tailwaters. The default
-    // upper limit on this crossing is half a foot below the last free-flow stage.
-    let stages = tailwaters(f32::from_bits(0x434b368e), values[[49, 1]] - 0.5, 50);
+    let geometry = read_geometry(&hdf)?;
+    let downstream = geometry
+        .sections
+        .iter()
+        .find(|s| s.rs.trim() == "5.39")
+        .expect("Kentwood downstream approach section");
+    let downstream = SectionHydraulics::new(downstream)?;
+    let stages = default_submerged_tailwaters(&downstream, flow[1], values[[49, 1]], 50)?;
     for (i, stage) in stages.iter().enumerate() {
         let start = usize::try_from(info[[i + 1, 0]])?;
         assert_eq!(0, values[[start, 0]].to_bits());
