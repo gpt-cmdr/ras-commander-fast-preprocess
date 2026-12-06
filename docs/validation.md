@@ -641,6 +641,21 @@ The engine refuses terrain HDF layers with `Type=Encroachment Polygon` or
 among its twelve layers. Qualification for Phase 3 requires terrain HDF inputs
 that contain the two additional stored types.
 
+Fast-Map already uses native TINs for these types on bounded factor-1 terrain
+exports. Its cached encroachment case uses a populated `SetIfHigher` TIN, and
+its `Levee1` case uses a development TIN prepared by the matching native release.
+The 6.6 and 7.0.1 levee surfaces differed at 568 pixels, with a maximum absolute
+difference of 4.75 ft. These comparisons cover terrain rasters. Phase 3 also
+requires bitwise comparisons of the 2D geometry preprocessing tables. See the
+[Fast-Map terrain qualification](https://github.com/gpt-cmdr/ras-commander-fast-map/blob/e862e7ee39a034bcd8cc9cf6bd59909151b7a086/docs/terrain-qualification.md).
+
+The preprocess triangle rasterizer replayed the retained encroachment TIN
+on the same export grid. It used 106 points and 143 triangles, covered 49,245
+pixels, and raised 18,413. After the native export rounding, all 136,800
+pixels matched both 6.6 exports and both 7.0.1 exports bitwise. The raster
+fixture contains no paired native geometry HDF. `Levee1` still needs a direct
+HDF load case and a release-matched geometry comparison.
+
 The HEC [2D floodway tutorial](https://www.hec.usace.army.mil/confluence/rasdocs/hgt/latest/tutorials/2d-unsteady-flow/floodway-encroachment-analysis-2d)
 describes how the encroached run creates a sloped fill and recomputes the
 hydraulic property tables. Both public floodway tutorial downloads contain base
