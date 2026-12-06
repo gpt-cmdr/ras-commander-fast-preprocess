@@ -53,9 +53,34 @@ ras-preprocess stage4 <g.hdf> --out s4.hdf [--compare] [--stitch-tin-type-id T]
 - Benchmarks: `python scripts/ebfe_rust.py bench <staged g.hdf> <out> --stages 1,2,4,all`, then `python scripts/ebfe_summarize.py ... --rust-bench <out> --markdown speed.md`.
 - Linux: the workspace builds and tests unchanged for `x86_64-unknown-linux-gnu`. Its outputs are byte-identical to the Windows build. `scripts/slurm/` builds, checks parity and benchmarks on an exclusive node of the CLB Slurm cluster, in a pinned Rust Apptainer image. On clb03-slurm (i7-11700K), `all` at eight threads takes 16.9 s on Tickfaw and 59.9 s on Cummins 1 m. Native HEC-RAS 7.0.1 with one worker takes 525.9 s and 5,775 s (contended) on a CLB host, which has the same CPU model (workstream I).
 
+## Write 1D tables to a staged geometry
+
+```sh
+ras-preprocess write-back-1d COPY/Model.g01.hdf --hdf5-library /absolute/path/to/libhdf5.so > write-back.json
+```
+
+Use a local project copy with the matching authored `Model.g01` and a completed
+`HEC-RAS 7.0.2 October 2026` geometry HDF. The command regenerates 1D HTABs,
+flow distribution and cross-section properties, and storage-area polygon areas
+when present. It requires stored solver connectivity that matches the
+compiled connectivity. The same component guards as `all` apply.
+
+Supply a trusted HDF5 1.10 or later shared library for the CLI's architecture.
+On Windows supply the absolute path to `hdf5.dll` with its runtime dependencies
+available to the loader. The library is loaded only for this subcommand.
+
+The writer preserves existing dataset objects, filters and attributes, and
+allows row counts to change only within the existing chunked dataset's maximum
+shape. It keeps a unique sibling `.pre-writeback.*.bak` and publishes a staged
+sibling atomically after exact byte readback and untouched-dataset verification.
+The JSON receipt records the file and dataset SHA-256 digests before and after.
+It identifies native hard links that name the same written table.
+Modification time is preserved by default. `--new-mtime` leaves the updated time.
+
+
 ## Geometry scope
 
-The engine computes the 2D flow-area property tables (including mixed Storage Area + 2D geometries without 1D river reaches); the 1D cross-section tables of 1D-only HEC-RAS 7.0.2 geometries together with their storage areas, lateral structures, SA/SA weir connections and compiled solver connectivity (workstream S2); and HEC-RAS 7.0.2 pipe-network tables. `stage1`, `stage4` and `all` refuse a geometry that holds any other component, before they write anything. `inspect` reports the components and refuses nothing. Pump stations outside pipe geometries, inline structures, bridges, culverts, SA connections with rating families, storage-area association tables, and mixed 1D/2D river geometry require native preprocessing. Maintainer decision of 2026-11-29: the refusal stays until each component is proven equivalent to native HEC-RAS, and is lifted one component at a time.
+The engine computes the 2D flow-area property tables (including mixed Storage Area + 2D geometries without 1D river reaches); the 1D cross-section tables of 1D-only HEC-RAS 7.0.2 geometries together with their storage areas, lateral structures, SA/SA weir connections and compiled solver connectivity (workstream S2); and HEC-RAS 7.0.2 pipe-network tables. `stage1`, `stage4` and `all` refuse a geometry that holds any other component, before they write anything. `inspect` reports the components and refuses nothing. Pump stations outside pipe geometries, 1D bridges, culverts, inline structures requiring a separate rating family, SA connections with rating families, storage-area association tables, and mixed 1D/2D river geometry require native preprocessing. Maintainer decision of 2026-11-29: the refusal stays until each component is proven equivalent to native HEC-RAS, and is lifted one component at a time.
 
 - **What is counted.** Authored records, not groups. Each component's count is the row count of its table in the geometry HDF. When the HDF has no such table, the records of the plain-text `.g##` beside it are counted (`<name>.g##` for `<name>.g##.hdf`, and for a renamed copy such as `<name>.g##.oracle.hdf`). A table with zero rows, or a group without its `Attributes` table, is a placeholder and counts zero. Pipe networks are not written to the plain text, so they are read from the HDF only.
 
@@ -67,7 +92,7 @@ The engine computes the 2D flow-area property tables (including mixed Storage Ar
   | `bridges` | `Geometry/Structures/Attributes`, `Type` `Bridge` | `Type RM Length L Ch R = 3` |
   | `culverts` | same, `Culvert` | `= 2` |
   | `multiple-openings` | same, `Multiple Opening` | `= 4` |
-  | `inline-structures` | same, `Inline` | `= 5` |
+  | `inline-structures` (**qualified** for 1D-only 7.0.2 inline weirs and gated spillways without a separate rating family) | same, `Inline` | `= 5` |
   | `lateral-structures` (**qualified** in a 1D-only 7.0.2 geometry) | same, `Lateral` | `= 6` |
   | `sa-connections` (**qualified** in a 1D-only 7.0.2 geometry or mixed SA + 2D geometry without 1D rivers; culvert, `Use RC Family`, and bridge connections refused except for the verified single storage-to-2D weir layout) | same, `Connection` with a storage area as `US SA/2D` or `DS SA/2D` | `Connection=` with such a `Connection Up SA=` / `Connection Dn SA=` |
   | `2d-connections` (**qualified**) | same, `Connection` with a 2D flow area on both sides | `Connection=` with 2D flow areas on both sides |
@@ -85,7 +110,8 @@ The engine computes the 2D flow-area property tables (including mixed Storage Ar
   ```text
   ras-preprocess: refused: Davis.g02.hdf: the geometry has a pipe network (1 pipe networks [pipe-networks] (Geometry/Pipe Networks/Attributes); ...) but its File Version is "HEC-RAS 6.7 Beta 5 Development". This engine supports pipe networks for HEC-RAS 7.0.2 only ("HEC-RAS 7.0.2 October 2026"). Re-save or convert the project in HEC-RAS 7.0.2 first, for example by running its geometry preprocessor in 7.0.2 through RAS Commander (nothing was written)
   ```
-- **Qualified: 1D rivers in 1D-only HEC-RAS 7.0.2 geometries.** `river-reaches`, `cross-sections` and `junctions` are in scope when the root `File Version` is `HEC-RAS 7.0.2 October 2026` and the geometry has no 2D flow areas. Otherwise they are refused like the other components, and the message says why. `all` computes the 1D tables before writing anything. It refuses the whole geometry (reason `1d-tables-refused`) when any section, cell, junction or slice section is refused, for example a junction whose endpoint order is unknown because the plain-text geometry is missing. Permanent and nonpermanent ineffective-flow blocks, the auxiliary HTAB rows and split reach cells of inline structures, banks on vertical end walls, closed lids and pilot channels are computed; partial lids, lid soffits touching the ground and some obstruction layouts are refused. Inline structures, bridges, culverts and multiple openings stay unqualified, so 1D models with them are still refused (workstream D1).
+- **Qualified: 1D rivers in 1D-only HEC-RAS 7.0.2 geometries.** `river-reaches`, `cross-sections` and `junctions` are in scope when the root `File Version` is `HEC-RAS 7.0.2 October 2026` and the geometry has no 2D flow areas. Otherwise they are refused like the other components, and the message says why. `all` computes the 1D tables before writing anything. It refuses the whole geometry (reason `1d-tables-refused`) when any section, cell, junction or slice section is refused, for example a junction whose endpoint order is unknown because the plain-text geometry is missing. Permanent and nonpermanent ineffective-flow blocks, the auxiliary HTAB rows and split reach cells of inline structures, banks on vertical end walls, closed lids and pilot channels are computed; partial lids, lid soffits touching the ground and some obstruction layouts are refused. Bridges, culverts and multiple openings require native preprocessing.
+- **Qualified: inline weirs and gated spillways in the same 1D-only HEC-RAS 7.0.2 scope.** `all --out` and `xs-htab --out` include the auxiliary HTAB row, split reach cells and the structure node in the 1D bundle. Gate operations use the authored inputs during the native solver run. Inline structures with culverts, HTAB overrides or rating families require native preprocessing. See [native inline examples](validation.md#inline-weirs-and-gated-spillways).
 - **Qualified: storage areas, lateral structures and SA/SA connections in the same 1D-only HEC-RAS 7.0.2 scope** (workstream S2, beside cross sections only). `all` and `xs-htab --out` compute the storage-area `Polygon Area` and the compiled solver connectivity (`Node Info`, `NODE2ICS`, `IBC_CON`, `Reach Connections`, `Skyline`, `NSAC`, `NSACON`) with the 1D bundle; every computed dataset is bitwise on the 26 S2 and D1 fixtures, and HEC-RAS 7.0.2 computes LatMultXS and Levee Breaching from the written files with results identical to native. SA/SA connections with a rating family (culverts), storage-area association tables and pump stations in 1D geometry are refused before anything is written (workstream S2).
 - **Qualified: mixed Storage Area + 2D geometries** (HEC-RAS 7.0.1 and 7.0.2, issue #2: 2D flow areas with `storage-areas` and `sa-connections`, without 1D river reaches, cross sections, junctions, or lateral structures). `all` computes the 2D flow-area tables (Stages 1–4) and `Geometry/Storage Areas/Polygon Area` (emitted in `manifest.json`'s `geometry_datasets` for `scripts/hdf_writeback.py` and compared bitwise under `--compare`), keeping authored `Volume Elevation` curves, `Default Weir Connectivity`, and `GeomPreprocess` as stored. Storage-area association subgroups (`Geometry/Storage Areas/<subgroup>`), unsupported storage-area `Mode` values (outside `Elev Vol RC` and `Area x Depth`), and SA connections with culverts, `Use RC Family` rating families, or unsupported modes are refused before anything is written (`reason: "sa-2d-refused"`). A single 7.0.2 storage-to-2D weir is accepted with the family flag, a bitwise default single-box-culvert barrel, or both when retained native products confirm an unrated connection. See the [validation scope](validation.md#storage-connection-and-internal-2d-bridge-rating-families).
 - **The refusal.** Exit code 3 (1 is any other error, 2 a usage error). One line on stderr names the file and every refused component with its count, id and source, and says to preprocess the geometry with native HEC-RAS:

@@ -1705,7 +1705,13 @@
       "geometry_member": "1D Unsteady Flow Hydraulics/JunctionHydraulics/JunctionHydraulics.g04",
       "archive_geometry_crc32": "86dcdc41",
       "native_execution_receipt_sha256": "d0ca5d049310f3c979b7d0e8e10055a2c9efc8c7fa1494909f303e63ed6ba1fe",
-      "reason": "No fresh compiled geometry artifact was produced"
+      "reason": "No fresh compiled geometry artifact was produced",
+      "windows_recapture": {
+        "method": "RAS Commander GeomPreprocessor.run_geometry_preprocessor",
+        "status": "native capture unavailable",
+        "reason": "GEOMETRY_PREPROCESS_TIMEOUT",
+        "receipt_sha256": "5f459fa9cea833bef534890548a8c441202d1024af35224d3427a3a2339559c2"
+      }
     },
     {
       "project": "Multiple Reaches with Hydraulic Structures",
@@ -1714,7 +1720,13 @@
       "geometry_member": "1D Unsteady Flow Hydraulics/Multiple Reaches with Hydraulic Structures/3ReachUnsteady.g02",
       "archive_geometry_crc32": "e8980c52",
       "native_execution_receipt_sha256": "df74456374bbb6dcffc00d69dba1efa6b8a398761b73efb2b97ef5aa8ccc0bff",
-      "reason": "No fresh compiled geometry artifact was produced"
+      "reason": "No fresh compiled geometry artifact was produced",
+      "windows_recapture": {
+        "method": "RAS Commander GeomPreprocessor.run_geometry_preprocessor",
+        "status": "native capture unavailable",
+        "reason": "GEOMETRY_PREPROCESS_TIMEOUT",
+        "receipt_sha256": "f61bdb191011d71808862d87bbcc7d680704f6d8323dbc1a149562cc93b04aed"
+      }
     },
     {
       "project": "Example 1 - Critical Creek",

@@ -31,6 +31,7 @@ source, and result.
 | 2D/2D connections (weir and bridge-opening modes) | 7.0.1 and 7.0.2 | Native tables kept as stored; `2DBR *` and `Default Weir Connectivity` regenerated bitwise for comparison |
 | Mixed Storage Area + 2D geometries (storage areas and SA/2D or SA/SA weir/gate/linear-routing connections without rating families or storage-area associations) | 7.0.1 and 7.0.2 | 2D tables (Stages 1–4) and `Geometry/Storage Areas/Polygon Area` bitwise on Bald Eagle g01, g12, and g13 in both 7.0.1 and 7.0.2 (plus `g12` `p19` solver handoff bitwise); LWI ELC 2D tables are bitwise under override, while its accept-vs-`sa-2d-refused` outcome under `#5` is not yet re-tested; authored curves, `Default Weir Connectivity`, and `GeomPreprocess` kept as stored |
 | 1D-only geometry: river reaches, cross sections, junctions, storage areas, lateral structures, SA/SA connections without a rating family | 7.0.2 | Every computed dataset bitwise on the 1D fixtures; HEC-RAS 7.0.2 computes plans from the written tables |
+| 1D-only inline weirs and gated spillways without separate rating families | 7.0.2 | Auxiliary cross-section HTAB rows, split reach cells and solver connectivity match the [native inline examples](docs/validation.md#inline-weirs-and-gated-spillways) |
 | Pipe networks, conduits, nodes and their pump stations | 7.0.2 | Bitwise on two independent networks (Davis, BeaverLake) and 20 pump fixtures |
 
 **Per-workstream note on the 83 controlled 2D cases** (full details in
@@ -54,7 +55,7 @@ A geometry that holds any other component is refused **before anything is writte
 `stage1`, `stage4` and `all` exit with code 3, print one line naming each component and its
 count, and record a `refused` object in the JSON report. Preprocess such a geometry with
 native HEC-RAS. Refused classes include 1D bridges, culverts, multiple openings, inline
-structures, mixed 1D/2D geometry, and 1D components or pipe networks in a geometry that is not
+structures with separate rating families, mixed 1D/2D geometry, and 1D components or pipe networks in a geometry that is not
 labelled HEC-RAS 7.0.2. [docs/known-gaps.md](docs/known-gaps.md) lists every refused class and
 the reason.
 
@@ -111,7 +112,9 @@ python scripts/hdf_writeback.py <staged copy>.g01.hdf <bundle_dir>
   file its preprocessing reads. `hdf_writeback.py` writes the bundle into that staged copy in
   place, after a full backup, and restores the backup on any failure.
 
-The write-back scripts are Python (h5py). [docs/usage.md](docs/usage.md) documents every
+For a completed 7.0.2 1D-only geometry, `write-back-1d` replaces existing HTAB datasets
+in a staged copy and prints a JSON receipt. It loads a prebuilt HDF5 shared library at runtime.
+[docs/usage.md](docs/usage.md) documents every
 subcommand, flag, report field and environment variable.
 
 ## Verification against HEC-RAS
