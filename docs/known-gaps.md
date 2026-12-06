@@ -23,7 +23,7 @@ no table for the unqualified component.
 | 1D bridges (`bridges`) | Every geometry | The bridge family of curves (pressure, weir, WSPRO, sloped low chords, submerged curves) is not complete, and no structure table is bitwise against native HEC-RAS 7.0.2. The `bridge-htab` and `bridge-energy` subcommands are comparison diagnostics only and write no tables. |
 | 1D culverts (`culverts`) | Every geometry | Culvert families are bitwise on some single-shape fixtures only; roadway iteration, multi-group culverts and some submerged outlets are open, and no HEC-RAS plan compute has been qualified from written culvert tables. `culvert-htab` is a comparison diagnostic; its `--out` bundle is refused without `--allow-unqualified-component culverts`. |
 | Multiple openings (`multiple-openings`) | Every geometry | Not implemented: their tables depend on the bridge and culvert families above. |
-| Inline structures (`inline-structures`) | Every geometry | The connectivity and the auxiliary cross-section rows are bitwise, but the structure's own rating tables are not computed. |
+| Inline structures (`inline-structures`) | Outside 1D-only HEC-RAS 7.0.2 geometry, or when a structure needs a culvert or separate rating family | The qualified weir and gated spillway forms produce an auxiliary HTAB, two reach cells and solver connectivity. Rating families, HTAB overrides, and mixed 1D/2D layouts require native preprocessing. [Validation](validation.md#inline-weirs-and-gated-spillways) |
 | Other structure types (`other-structures`) | Every geometry | Not implemented or compared. |
 | River reaches, cross sections, junctions (`river-reaches`, `cross-sections`, `junctions`) | Any geometry other than a 1D-only geometry labelled `HEC-RAS 7.0.2 October 2026` | The 1D tables are qualified only for HEC-RAS 7.0.2 and only without 2D flow areas. Mixed 1D/2D geometry and earlier `File Version` labels have no native comparison. |
 | Lateral structures (`lateral-structures`) | Outside a 1D-only HEC-RAS 7.0.2 geometry with cross sections | Same 1D scope; lateral structures beside 2D flow areas are not qualified. |
@@ -40,6 +40,7 @@ A geometry that holds one of these is refused as a whole, before anything is wri
 |---|---|
 | Cross sections with partial lids, or a lid soffit touching the ground | Closed lids are bitwise; these forms are not reproduced. |
 | Some ineffective-flow obstruction layouts (for example Manning's n Calibration g01) | The layouts are not reproduced bitwise. |
+| Inline structures without a supported crest profile or a unique pair of adjacent bounding sections | The engine cannot build the auxiliary HTAB or place the split cells. |
 | A junction whose endpoint order is unknown (no plain-text `.g##` beside the HDF) | The endpoint order comes from the plain-text geometry. |
 | Storage-area association tables | Not computed. |
 | 2D-structure family of curves; the river side of lateral structures | Kept as native HEC-RAS stored them; not regenerated. |

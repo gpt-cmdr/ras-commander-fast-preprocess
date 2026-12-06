@@ -139,6 +139,12 @@ fn read_inline(
     }
     // Node order: along the reaches, in section order.
     out.sort_by_key(|i| i.upstream);
+    if out
+        .windows(2)
+        .any(|pair| pair[0].upstream == pair[1].upstream)
+    {
+        push_once(unsupported, "multiple inline structures in one reach cell");
+    }
     Ok(out)
 }
 
