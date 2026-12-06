@@ -42,7 +42,7 @@ A geometry that holds one of these is refused as a whole, before anything is wri
 | Simplified Physical Breach at a storage-area connection | Refused when an enabled breach is found in a referencing plan. The geometry-only fallback refuses a storage area downstream of both a reach-head lateral structure and an SA/SA connection. The retained 7.0.2 L40 witness differs in `XSEC Value` and four `Skyline` datasets. |
 | Cross sections with partial lids, or a lid soffit touching the ground | Closed lids are bitwise; these forms are not reproduced. |
 | Some ineffective-flow obstruction layouts (for example Manning's n Calibration g01) | The layouts are not reproduced bitwise. |
-| Cross sections with invalid Manning's n stations or values (Mixed Flow Regime g01) | The 1D table preprocessor refuses these inputs. See the [stock 1D comparison](validation.md#131-stock-1d-examples-on-hec-ras-702-under-wine). |
+| Cross sections with invalid Manning's n stations or values (Mixed Flow Regime g01) | The 1D table preprocessor refuses these inputs against Windows HEC-RAS 7.0.2. See the [stock 1D comparison](validation.md#132-stock-1d-examples-on-windows-hec-ras-702). |
 | Inline structures without a supported crest profile or a unique pair of adjacent bounding sections | The engine cannot build the auxiliary HTAB or place the split cells. |
 | A junction whose endpoint order is unknown (no plain-text `.g##` beside the HDF) | The endpoint order comes from the plain-text geometry. |
 | Storage-area association tables | The engine does not compute these tables. LWI East Louisiana Coastal g03 triggers `sa-2d-refused` on the native `Infiltration` and `Percent Impervious` groups under `Geometry/Storage Areas`. Both groups contain association data for two storage areas. See the [RM-03 verification](validation.md#33-lwi-east-louisiana-coastal-lwi-elc-g03). |
@@ -51,6 +51,10 @@ A geometry that holds one of these is refused as a whole, before anything is wri
 | Pre-7.0.2 drop-inlet and flap-gate pipe attribute layout | HEC-RAS 7.0.2 migrates it when it writes the geometry. |
 | Terrain-modification layer types `Encroachment Polygon`, `Levee1`; multi-part polygons with `Use ShapeFile Z Elevations` (native throws `IndexOutOfRangeException`) or terrain-sampled `Generate Boundary Elevations`; single-part shape-file-Z polygons missing finite Z coordinates when `Generate Boundary Elevations = 0`; named ground-line systems whose layer has control points; boundary elevations sampled from the terrain under HEC-RAS 6.6 | Not reproduced. Each refused layer is named in the message. |
 | A non-circular ellipse whose face crossing has a zero binary32 discriminant | Native HEC-RAS throws and writes no tables; the engine reports an error. |
+
+The Windows 7.0.2 example corpus replay records 31 scope refusals, including
+Bald Eagle g06, g08 and g10. Muncie g02 and g04 match all emitted datasets in the
+qualified mixed river layout. [Corpus replay](validation.md#133-windows-example-corpus-replay-on-current-main).
 | Stage 2 layers that cannot be resolved (missing association file and no `External Dependencies` copy) | Native HEC-RAS writes no tables in that case. |
 
 ## Not validated

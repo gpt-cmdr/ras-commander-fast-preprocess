@@ -1222,12 +1222,13 @@ The default barrel also compares bitwise on the combined g12 variant in native 6
 Both versions use an earlier structure layout without `Default Weir Connectivity`.
 The write-back qualification requires the 7.0.2 layout and version label.
 
-### 13.1 Stock 1D examples on HEC-RAS 7.0.2 under Wine
+### 13.1 Provisional stock 1D examples on HEC-RAS 7.0.2 under Wine
 
 The 1D runtime check compared CulvertFlap g01 with independent Windows HEC-RAS
 7.0.2 and matched 105 of 105 geometry datasets. Six datasets differed from
-Windows for 2D Bald Eagle g11, and one differed for mixed Muncie g04. Use
-Windows references for 2D and mixed geometry comparisons.
+Windows for 2D Bald Eagle g11, and one differed for mixed Muncie g04. The Wine
+results in this section are provisional. Windows HEC-RAS 7.0.2 supplies the
+reference for release comparisons.
 
 RAS Commander rebuilt the geometry HDFs from the 7.0 example archive under
 Wine using image SHA-256
@@ -1250,12 +1251,59 @@ covers every dataset emitted by `ras-preprocess all --compare --out`.
 | Example 19 - Hydrologic Routing - ModPuls | g03 | Bitwise, 51/51 |
 | Example 21 - Overflow Gates | g01, g02, g03, g04, g05 | Refused inline structures in each geometry |
 
-The Windows 7.0.2 recaptures for JunctionHydraulics g04/p03 and Multiple Reaches
-with Hydraulic Structures g02/p02 both timed out during geometry preprocessing.
-Neither produced a comparable native geometry HDF. The same stock geometries
-also lacked fresh native geometry HDFs in the Slurm run.
+The initial CLB06 attempts for JunctionHydraulics g04/p03 and Multiple Reaches
+with Hydraulic Structures g02/p02 are recorded as **native golden unavailable
+(stock settings, 7.0.2 preprocess timeout)**. The harness passed `max_wait=190`
+seconds to `GeomPreprocessor.run_geometry_preprocessor`. RAS Commander 0.125.1
+defaults to 600 seconds. The initial attempts are excluded from the comparison
+and refusal counts. The same stock cases lacked fresh native geometry HDFs in
+the Slurm run.
 
 A separate steady-plan pilot (Critical Creek g01, job `82521`) regenerated
 the geometry HDF. It contained none of the 51 emitted dataset paths, and the
 plan HDF contained seven. Steady-only geometries are outside the unsteady
 release scope.
+
+### 13.2 Stock 1D examples on Windows HEC-RAS 7.0.2
+
+RAS Commander rebuilt twelve geometries from the 7.0 example archive on CLB06.
+Each capture used the same authored geometry and plan as its earlier Wine run.
+The Rust CLI at `102ecdd77651bd70f19950342242706ad0a78e89` used the strict
+`all --compare --out` path. Nine geometries matched all 568 emitted datasets.
+The scope guards refused three geometries before writing a bundle.
+[Windows and Wine comparison hashes](evidence/stock-1d-702-windows.json).
+
+| Stock geometry from archive 7.0 | Plan | Rust versus Windows HEC-RAS 7.0.2 |
+|---|---|---|
+| Internal Stage and Flow Boundary Condition, IBStageFlowTest g01 | p01 | Bitwise, 64/64 |
+| Inline Structure with Gated Spillways, Inline_3Gates g01 | p01 | Bitwise, 64/64 |
+| Lateral Strcuture with Gates, TwoGateGrps g01 | p01 | Bitwise, 66/66 |
+| Lateral Structure connected to a River Reach, 3Reach_with_Lat g01 | p01 | Refused bridges and culverts |
+| Mixed Flow Regime, MixedFlow g01 | p02 | Refused invalid cross-section Manning's n stations or values |
+| Storage Area Hydraulic Connection, Beaver_LS_SAConn g01 | p01 | Refused the Clv Bayou-Ramden connection rating family |
+| Example 19, ModPulsRoutingTes g03 | p06 | Bitwise, 51/51 |
+| Example 21, Overflow g01 | p01 | Bitwise, 64/64 |
+| Example 21, Overflow g02 | p02 | Bitwise, 64/64 |
+| Example 21, Overflow g03 | p05 | Bitwise, 67/67 |
+| Example 21, Overflow g04 | p06 | Bitwise, 64/64 |
+| Example 21, Overflow g05 | p07 | Bitwise, 64/64 |
+
+All twelve native HDF file hashes differ between Windows and Wine. All 66
+retained dataset hashes for TwoGateGrps g01 and all 51 for ModPulsRoutingTes g03
+match the Windows captures. The other ten Wine receipts have whole-file hashes
+only, so their dataset parity is unknown.
+
+### 13.3 Windows example corpus replay on current main
+
+On Rust commit `102ecdd77651bd70f19950342242706ad0a78e89`, 38 of the 69
+Windows 7.0.2 geometry comparisons matched every emitted dataset, and 31
+geometries triggered a production scope refusal. The measured cases include
+the twelve CLB06 captures and 57 retained Windows captures whose original HDF
+hashes match their producer receipts. Four earlier cases could not be replayed
+because their original HDFs were unavailable. The report records the verdict,
+scope reason and available dataset hashes for each of the 73 cases.
+[Archive-specific evidence](evidence/stock-702-windows-main.json).
+
+Muncie g02 matched all 78 emitted datasets, including its mixed lateral
+connectivity, and g04 matched all 86. Bald Eagle g06, g08 and g10 remain under
+the production scope guard for mixed river geometries with structures.
