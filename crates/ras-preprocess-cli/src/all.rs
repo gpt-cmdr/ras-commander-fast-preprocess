@@ -530,6 +530,7 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
                 compute_face_tables_par(&s1.profile_info, &s1.profile_values, roughness, &s3_params)
             })
             .map_err(|e| anyhow::anyhow!("{name}: stage 3: {e}"))?;
+        notices.add_long_faces(name, &s1.profile_info);
         lap(&mut sec, "stage3");
 
         // Compare Stages 1-3 before the face minima are replaced.

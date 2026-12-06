@@ -38,7 +38,7 @@ Summary of the 29 real and example 2D geometries:
   - **19 verified bitwise** across all validated 2D tables (`RM-01`, `RM-02`, `RM-05`–`RM-10`, `RM-11` Bald Eagle `g01`, `RM-12`, `RM-13`, `RM-17`, `RM-18` Bald Eagle `g12`, `RM-19` Bald Eagle `g13`, `RM-22`–`RM-26`, where `RM-25` Davis `g02` is scope-accepted after 7.0.2 conversion and `RM-11`/`RM-18`/`RM-19` are scope-accepted in 7.0.1 and 7.0.2 under `#5` mixed SA + 2D scope with `Geometry/Storage Areas/Polygon Area` bitwise and `g12` `p19` solver handoff bitwise).
   - **2 verified mixed-river write-backs and solver handoffs** (7.0.2 Muncie g02 and g04).
   - **1 verified bitwise on one native 7.0.1 run with a 1-face native N-2 tie difference on a second native run** (`RM-27` `DMF2 g01`).
-  - **1 with open residuals** (`RM-04` LWI Vermilion: six L-1 long faces in `Faces Area Elevation`, plus five centroids. The long faces match delivered 6.4.1).
+  - **1 with a native-defect exception** (`RM-04` LWI Vermilion: six L-1 area tables and five centroids against 7.0.1. The 7.0.2 repeats confirm the same race).
   - **2 in-scope FEMA eBFE geometries with incomplete public terrain archives (not part of the full-parity claim):** `RM-28` `LBSG_505 g06` (diagnostic 3-TIFF mosaic: `--stitch-tin-type-id 175` reduces cell-volume diffs from 2,457 to 39 vertical equal-hash seam cells and `--sort legacy` resolves the 6 Stage 1 faces; see `docs/native-defects.md`) and `RM-29` `LBSG_504 g05` (not run).
 - **Refused mixed SA + 2D geometry (1 model):**
   - `RM-03` LWI East Louisiana Coastal (`lwi-elc-g03`) triggers `sa-2d-refused` because both native references include storage-area `Infiltration` and `Percent Impervious` association tables. Its 2D mesh tables were compared using the diagnostic override in [section 3.3](#33-lwi-east-louisiana-coastal-lwi-elc-g03).
@@ -56,7 +56,7 @@ Summary of the 29 real and example 2D geometries:
 | RM-01 | Scott AFB (`usgs-safb`) | scope-accepted | USGS ScienceBase Silver Creek model, 6.4.1 | 7.0.1 Mapper; 7.0.2 Mapper | 27,957 / 65,501 | bitwise, all stages, both versions | none | [3.1](#31-scott-afb-usgs-safb) |
 | RM-02 | Upper Guadalupe 3 (`ebfe-upgu3`) | scope-accepted | eBFE model, 6.3.1 | 7.0.1 Mapper on delivered mesh; 7.0.2 Mapper | 295,111 / 637,473 | bitwise, all 14 datasets | none (native N-2 ties vary between native runs) | [3.2](#32-upper-guadalupe-3-ebfe-upgu3) |
 | RM-03 | LWI East Louisiana Coastal (`lwi-elc-g03`) | refused (`sa-2d-refused`) | LWI Region 6, 6.5 | 7.0.1 Mapper (EnDMC); 7.0.2 Mapper | 53,777 / 121,896 | 20/20 2D bundle datasets bitwise in both versions under diagnostic override | storage-area Infiltration and Percent Impervious associations | [3.3](#33-lwi-east-louisiana-coastal-lwi-elc-g03) |
-| RM-04 | LWI Vermilion (EnDMC g09; `lwi-ve-g01`) | scope-accepted | LWI Region 5, 6.4.1 | 7.0.1 Mapper (EnDMC) | 310,178 / 752,823 | bitwise except 6 faces in `Faces Area Elevation` and 5 centroids | L-1 long faces. D-7 resolves infiltration cell 68803 | [3.4](#34-lwi-vermilion) |
+| RM-04 | LWI Vermilion (EnDMC g09; `lwi-ve-g01`) | scope-accepted | LWI Region 5, 6.4.1 | 7.0.1 and two 7.0.2 Mapper runs | 310,178 / 752,823 | bitwise outside L-1 | L-1 varies the area tables and low-elevation centroids of long faces. D-7 resolves infiltration cell 68803 | [3.4](#34-lwi-vermilion) |
 | RM-05 | Cummins 10 m (`cummins-ebfe-701`, `ebfe-cummins10m`) | scope-accepted | greenfield eBFE build, HUC8 12090301, SI | 7.0.1 Mapper (pythonnet and post-PR #895); 7.0.2 Mapper | 194,186 / 429,628 | bitwise, all stages (US conveyance constant) | none | [3.5](#35-cummins-10-m) |
 | RM-06 | Cummins 1 m | scope-accepted | greenfield eBFE build, 200 ft mesh, 1 m terrain | 7.0.1 Mapper | 1,519,331 / 3,103,758 | bitwise, all stages | none | [3.6](#36-cummins-1-m) |
 | RM-07 | Tickfaw | scope-accepted | eBFE HUC8 08070203, 5.0.3 | 7.0.1 conversion + Mapper | 512,675 / 1,098,094 | bitwise, all stages | none | [3.7](#37-tickfaw) |
@@ -243,12 +243,30 @@ ras-preprocess all <oracle.hdf> --compare --threads 6 --text-geometry <geometry.
 | Item | Record |
 |---|---|
 | Source | LWI Region 5 `VE_VermilionRiver`, authored 6.4.1. The J archive copy (`lwi-ve-g01`) has no `.g01` text and no land cover raster; the EnDMC copy (g09) is complete |
-| Native | EnDMC 7.0.1 Mapper recompute a local work folder (`RAS_PREPROCESS_ENDMC_VE`), terrain under a local work folder. Second native output: the modeller's delivered `lwi-ve-g01` HDF with 6.4.1 tables on the same mesh. Not run on 7.0.2 |
+| Native | EnDMC 7.0.1 Mapper recompute (`RAS_PREPROCESS_ENDMC_VE`), two retained 7.0.2 Mapper recomputes of the same input, and delivered 6.4.1 tables on the same mesh (`lwi-ve-g01`) |
 | Exercises | 9 modification layers (`BaBourb_crossings`, `CIDC_Fill`, `CulvertInverts_1/2/3`, `FWB_mod`, `Pier`, `TerrainSmoothing`, `Transitions`); 8 terrain sources; Multiple Face Mann n; infiltration and percent-impervious calibration regions (`Barren Land`, 81,428 + 13 points; `VE_CoupledInflows`); 3,496 stitch-TIN cells, 6 order-sensitive; 8 faces over 1,000 profile points |
 | History | P: infiltration 205,623 and impervious 81,025 cells differed until the calibration regions were applied (they are the modeller's input, not placeholders). Q: 4 stitch-TIN cells fixed with K(9). R: infiltration 2,188 → 1 cell; cell 143347 fixed. S: Multiple Face Mann n clip, face tables 26 → 6, centroids 12 → 5 |
 | Result | Infiltration parameters are bitwise with D-7. The remaining differences are six `Faces Area Elevation` faces (Manning's n up to 2.09e-5) and five `Faces Low Elevation Centroid` rows (maximum absolute difference 0.2249755859375 ft). [R2b comparison](../evidence/residuals-r2b/fullcmp-ve-r2b.json) |
-| Residual | the 6 faces are L-1 long faces (47150, 233562, 241568, 244975, 246105, 246133): Rust is bitwise with the delivered 6.4.1 tables on all 8 long faces; R2 decided to keep the deterministic serial result. D-7 reproduces native infiltration at cell 68803 |
-| Reproduce | `cargo test --release -p ras-preprocess-stage4 --test stitch_order_q vermilion_order_sensitive_stitch_cells_are_bitwise`; `ras-preprocess all <oracle> --compare` with `fullcmp.py`; `scripts/closure_t/l1_native_compare.py` |
+| Residual | [L-1](native-defects.md#l-1-long-faces-integration-race) accounts for both outputs. The engine reports the eight long faces under `hecras-long-face-integration-race` and uses serial Stage 3 integration. The replay matches the delivered 6.4.1 area tables and centroids for all eight long faces |
+| Reproduce | Run `ras-preprocess all <7.0.1-oracle> --compare --out <bundle>`. Compare the bundle's per-area arrays against the retained oracles by dtype, shape and bytes. Use `Faces Area Elevation Info` to map differing curve values to face IDs |
+
+| Comparison | Bitwise Stage 1 profiles | Bitwise Stage 3 area tables | Bitwise Stage 3 centroids |
+|---|---:|---:|---:|
+| Engine vs. 7.0.1 | 752,823 / 752,823 | 752,817 / 752,823 | 752,818 / 752,823 |
+| Engine vs. 7.0.2 repeat 1 | 752,823 / 752,823 | 752,820 / 752,823 | 752,820 / 752,823 |
+| Engine vs. 7.0.2 repeat 2 | 752,823 / 752,823 | 752,818 / 752,823 | 752,818 / 752,823 |
+| 7.0.2 repeat 1 vs. repeat 2 | 752,823 / 752,823 | 752,817 / 752,823 | 752,817 / 752,823 |
+
+The replay matches 18 of 20 bundle datasets bitwise against each oracle. The two
+differing datasets vary only on the six L-1 faces. The 7.0.1 replay also matches the
+cell-volume curves, minimum elevations and surface areas for all 310,178 cells.
+
+The 7.0.2 repeats differ on the same six faces in both datasets. The largest absolute
+differences are 45.58966064453125 ft² in area and 0.1270751953125 ft in centroid station.
+The other 34 area datasets are bitwise, including `Faces Profile Info`,
+`Faces Profile Values`, and `Faces Area Elevation Info`. The 7.0.1 centroid differences
+are at faces 47150, 233562, 241568, 244975 and 246105. Face 246133 also varies in the
+7.0.2 repeats.
 
 ### 3.5 Cummins 10 m
 
@@ -795,7 +813,7 @@ Full descriptions: [native-defects.md](native-defects.md). The standing rule (ma
 | W-1 | 1 (→ 3, 4) | rotated non-circular ellipse: rotated-frame crossing projected onto the unrotated face | not listed in 7.0.2 Resolved Issues; 7.0.1 and 7.0.2 identical on this path | copied, including GDI+ round-toward-negative binary32 arithmetic | `--correct-rotated-ellipse-crossings` (`hecras-rotated-ellipse-face-crossings`) | 5 cases bitwise against 7.0.2 |
 | D-4 | 2 (runs in Stage 4) | Composite LC cell mask never cleared | not listed | copied: each thread's mask carried across the cells .NET `Parallel.For` hands that thread in 1,000-cell blocks (`CompositeMask::NativeStale { workers, processors }`); `--hecras-workers N` (default 1, any count) and `--hecras-processors P` (default 8); notice `hecras-composite-mask-worker-dependent` | `--correct-composite-mask` (`hecras-composite-mask-stale`) | 25 native 7.0.1 runs (`evidence/d4-partition/partition-rule-701.json`) and 20 native 7.0.2 runs on three geometries at limits 1–16 (R2, `schedule-check-*-702.json`): the schedule rule is bitwise with every run; the correction changes 2,184 of 18,066 cells on `clc` |
 | D-5 | 2 | MFN polyline base table can drop `LCMann` overrides on a network share | Location-dependent in 7.0.1 and 7.0.2 | `MfnBaseOverrides::Applied` follows local-disk HEC-RAS | `--hecras-network-share-mfn-drop` approximates Mapper on the share | Three changed face datasets on archived `both`; `mfn` matches |
-| L-1 | 3 | long-face (> 1,000 points) integration race | — | deterministic serial integration (native output not reproducible) | none | Vermilion: Rust equals the delivered 6.4.1 tables on all 8 long faces; the 7.0.1 oracle differs on 6 |
+| L-1 | 3 | long-face (> 1,000 points) integration race | — | deterministic serial integration | `hecras-long-face-integration-race` | Vermilion: 7.0.2 repeats differ on the same six long faces implicated by 7.0.1 |
 | N-1 | 1 (→ 3, 4) | control-point quadtree race in polygon and ground-line modifications | — | uncorrupted single-threaded result | none | Scott AFB 15 + 4 runs; Muncie `q_1100_after`; l1b 7.0.1 control run c2 (60 faces, 36 cells) |
 | N-2 | 1 | tile-piece order depends on thread scheduling | — | ascending tile index (equals the managed 1-worker pool) | — | Upper Guadalupe 3 runs |
 | N-3 | 4 | stitch-edge order uses a process-assigned CLR type id | — | fitted K(9) = 0x132F8B16 | — | Scott AFB 7808; Vermilion 6 cells |
@@ -826,7 +844,7 @@ The paragraph below records the earlier state.
 | Item | Case | Difference | Status | Question |
 |---|---|---|---|---|
 | Vermilion cell 68803 | RM-04 | D-7 reproduces native's flagged edges in the Stage 2 containment TIN. Infiltration parameters are bitwise. | closed | [R2b comparison](../evidence/residuals-r2b/fullcmp-ve-r2b.json) |
-| Vermilion 6 long faces | RM-04 | `Faces Area Elevation` (n 2.1e-5), 5 centroids | native nondeterminism (L-1). Decided in R2: keep the deterministic serial result, which equals one native output bitwise; excluded from parity | — |
+| Vermilion long faces | RM-04 | Six area tables and five centroids against 7.0.1 | confirmed native race (L-1). Serial integration is the qualification reference | [7.0.2 repeat comparison](#34-lwi-vermilion) |
 | Composite LC on coarse land cover | S-1 lc120 | D-8 reproduces the native GeoTIFF tile omission. All compared datasets are bitwise, including the 60 previously differing Manning's n values. | closed | [R2b comparison](../evidence/residuals-r2b/fullcmp-lc120-r2b.json) |
 | Region `Internal Cells` order | Muncie g04, Bald Eagle g11 | The engine reproduces native 7.0.2 bin order and sorts cell IDs within each bin. Native 7.0.1 preserves the same bin order and membership, with variable row order within each bin. | bitwise in both tested 7.0.2 Muncie runs. 7.0.1 within-bin order differs | [R2-1 test](../crates/ras-preprocess-cli/tests/regions.rs) |
 | N-3 type id | RM-01, RM-04 | t is fitted (9, 10 and 15 indistinguishable), not established | another host flow could change order-sensitive stitch cells by a few pixels | Q-1 |
@@ -849,7 +867,7 @@ What has **not** been validated against native output:
 **Versions.**
 - HEC-RAS versions other than 7.0.1 and 7.0.2. The 6.6 lane was dropped by maintainer decision (2026-11-28); 6.6 geometry HDFs store no face profiles, so Stage 1 cannot be compared there. Geometry with another `File Version` is processed with a warning.
 - 7.0.1 natives of the Muncie W cases (`w_rot`, `w_edge`, `w_multi`); 7.0.1/7.0.2 identity on the rotated-ellipse W-1 path is now directly verified on the public `Chippewa_2D` CI fixture (7 W-1 faces, 28/28 2D datasets identical between 7.0.1 and 7.0.2) in addition to `l1`/`l1t`.
-- 7.0.2 runs of Vermilion, the Stage 2 fixtures other than `both`, and the K cases.
+- 7.0.2 runs of the Stage 2 fixtures other than `both` and the K cases, beyond the later gap sweep.
 
 **Rotated ellipses (W-1).**
 - Angles below about 0.002°, and the angle -234.045182°, where the study models GDI+ sin and cos as one ulp off; 0.01° and 0.033° are bitwise.
