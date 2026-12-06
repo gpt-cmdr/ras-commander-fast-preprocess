@@ -1,0 +1,1182 @@
+{
+  "engine_commit": "48455c551bc5147aa899509a78e4cab1807edc70",
+  "geometry": "lwi-elc-g03",
+  "flow_area": "EC_0101",
+  "native_references": [
+    {
+      "producer": "HEC-RAS 7.0.1 Mapper EnDMC A",
+      "artifact": "EC_ELouisianaCoastal.g03.A.oracle.hdf",
+      "sha256": "0153f9b4b6feada1c2ffe70834afd58b7440d04ba5f9e6b451c195eddd76fd41",
+      "size": 131914198,
+      "file_version_attribute": "HEC-RAS 6.5 February 2024"
+    },
+    {
+      "producer": "HEC-RAS 7.0.2 Mapper r1",
+      "artifact": "EC_ELouisianaCoastal.g03.q702-r1.hdf",
+      "sha256": "c017189fd6ed53285ced9821c65e2ff48bb62b1d217c7287845ca58936b5ac49",
+      "size": 131914198,
+      "file_version_attribute": "HEC-RAS 6.5 February 2024"
+    },
+    {
+      "producer": "HEC-RAS 7.0.2 Mapper r2",
+      "artifact": "EC_ELouisianaCoastal.g03.q702-r2.hdf",
+      "sha256": "17b5144fbf145b8a4779dbbd84d833b0610f54c6107db573494f3054bed10187",
+      "size": 131914198,
+      "file_version_attribute": "HEC-RAS 6.5 February 2024"
+    }
+  ],
+  "connection_counts": [
+    {
+      "class": "2D/2D",
+      "mode": "Bridge Opening",
+      "culverts": 0,
+      "use_rc": 0,
+      "count": 33
+    },
+    {
+      "class": "2D/2D",
+      "mode": "Weir/Gate/Culverts",
+      "culverts": 0,
+      "use_rc": 0,
+      "count": 12
+    },
+    {
+      "class": "SA/2D",
+      "mode": "Weir/Gate/Culverts",
+      "culverts": 0,
+      "use_rc": 0,
+      "count": 39
+    }
+  ],
+  "storage_areas": [
+    {
+      "Name": "Storage Area 1",
+      "Mode": "Elev Vol RC"
+    },
+    {
+      "Name": "Storage Area 2",
+      "Mode": "Elev Vol RC"
+    }
+  ],
+  "checks": {
+    "701": {
+      "inspect_strict": {
+        "exit_code": 0,
+        "refusal_reason": "sa-2d-refused",
+        "refusal_items": [
+          "storage-areas: association tables (Infiltration, Percent Impervious) are not computed"
+        ],
+        "components": [
+          {
+            "id": "storage-areas",
+            "label": "storage areas",
+            "count": 2,
+            "source": "hdf",
+            "location": "Geometry/Storage Areas/Attributes"
+          },
+          {
+            "id": "sa-connections",
+            "label": "SA/SA and SA/2D connections",
+            "count": 39,
+            "source": "hdf",
+            "location": "Geometry/Structures/Attributes Type=Connection, a storage area on either side"
+          },
+          {
+            "id": "2d-connections",
+            "label": "2D/2D connections",
+            "count": 45,
+            "source": "hdf",
+            "location": "Geometry/Structures/Attributes Type=Connection, a 2D flow area on both sides"
+          }
+        ],
+        "allowed": []
+      },
+      "inspect_diagnostic": {
+        "exit_code": 0,
+        "refusal_reason": null,
+        "refusal_items": null,
+        "components": [
+          {
+            "id": "storage-areas",
+            "label": "storage areas",
+            "count": 2,
+            "source": "hdf",
+            "location": "Geometry/Storage Areas/Attributes"
+          },
+          {
+            "id": "sa-connections",
+            "label": "SA/SA and SA/2D connections",
+            "count": 39,
+            "source": "hdf",
+            "location": "Geometry/Structures/Attributes Type=Connection, a storage area on either side"
+          },
+          {
+            "id": "2d-connections",
+            "label": "2D/2D connections",
+            "count": 45,
+            "source": "hdf",
+            "location": "Geometry/Structures/Attributes Type=Connection, a 2D flow area on both sides"
+          }
+        ],
+        "allowed": [
+          "storage-areas"
+        ]
+      },
+      "all_strict": {
+        "exit_code": 3,
+        "refusal_reason": "sa-2d-refused",
+        "refusal_items": [
+          "storage-areas: association tables (Infiltration, Percent Impervious) are not computed"
+        ],
+        "components": [
+          {
+            "id": "storage-areas",
+            "label": "storage areas",
+            "count": 2,
+            "source": "hdf",
+            "location": "Geometry/Storage Areas/Attributes"
+          },
+          {
+            "id": "sa-connections",
+            "label": "SA/SA and SA/2D connections",
+            "count": 39,
+            "source": "hdf",
+            "location": "Geometry/Structures/Attributes Type=Connection, a storage area on either side"
+          },
+          {
+            "id": "2d-connections",
+            "label": "2D/2D connections",
+            "count": 45,
+            "source": "hdf",
+            "location": "Geometry/Structures/Attributes Type=Connection, a 2D flow area on both sides"
+          }
+        ],
+        "allowed": [],
+        "bundle_created": false
+      },
+      "all_diagnostic": {
+        "exit_code": 0,
+        "refusal_reason": null,
+        "refusal_items": null,
+        "components": [
+          {
+            "id": "storage-areas",
+            "label": "storage areas",
+            "count": 2,
+            "source": "hdf",
+            "location": "Geometry/Storage Areas/Attributes"
+          },
+          {
+            "id": "sa-connections",
+            "label": "SA/SA and SA/2D connections",
+            "count": 39,
+            "source": "hdf",
+            "location": "Geometry/Structures/Attributes Type=Connection, a storage area on either side"
+          },
+          {
+            "id": "2d-connections",
+            "label": "2D/2D connections",
+            "count": 45,
+            "source": "hdf",
+            "location": "Geometry/Structures/Attributes Type=Connection, a 2D flow area on both sides"
+          }
+        ],
+        "allowed": [
+          "storage-areas"
+        ],
+        "bundle_created": true
+      }
+    },
+    "702": {
+      "inspect_strict": {
+        "exit_code": 0,
+        "refusal_reason": "sa-2d-refused",
+        "refusal_items": [
+          "storage-areas: association tables (Infiltration, Percent Impervious) are not computed"
+        ],
+        "components": [
+          {
+            "id": "storage-areas",
+            "label": "storage areas",
+            "count": 2,
+            "source": "hdf",
+            "location": "Geometry/Storage Areas/Attributes"
+          },
+          {
+            "id": "sa-connections",
+            "label": "SA/SA and SA/2D connections",
+            "count": 39,
+            "source": "hdf",
+            "location": "Geometry/Structures/Attributes Type=Connection, a storage area on either side"
+          },
+          {
+            "id": "2d-connections",
+            "label": "2D/2D connections",
+            "count": 45,
+            "source": "hdf",
+            "location": "Geometry/Structures/Attributes Type=Connection, a 2D flow area on both sides"
+          }
+        ],
+        "allowed": []
+      },
+      "inspect_diagnostic": {
+        "exit_code": 0,
+        "refusal_reason": null,
+        "refusal_items": null,
+        "components": [
+          {
+            "id": "storage-areas",
+            "label": "storage areas",
+            "count": 2,
+            "source": "hdf",
+            "location": "Geometry/Storage Areas/Attributes"
+          },
+          {
+            "id": "sa-connections",
+            "label": "SA/SA and SA/2D connections",
+            "count": 39,
+            "source": "hdf",
+            "location": "Geometry/Structures/Attributes Type=Connection, a storage area on either side"
+          },
+          {
+            "id": "2d-connections",
+            "label": "2D/2D connections",
+            "count": 45,
+            "source": "hdf",
+            "location": "Geometry/Structures/Attributes Type=Connection, a 2D flow area on both sides"
+          }
+        ],
+        "allowed": [
+          "storage-areas"
+        ]
+      },
+      "all_strict": {
+        "exit_code": 3,
+        "refusal_reason": "sa-2d-refused",
+        "refusal_items": [
+          "storage-areas: association tables (Infiltration, Percent Impervious) are not computed"
+        ],
+        "components": [
+          {
+            "id": "storage-areas",
+            "label": "storage areas",
+            "count": 2,
+            "source": "hdf",
+            "location": "Geometry/Storage Areas/Attributes"
+          },
+          {
+            "id": "sa-connections",
+            "label": "SA/SA and SA/2D connections",
+            "count": 39,
+            "source": "hdf",
+            "location": "Geometry/Structures/Attributes Type=Connection, a storage area on either side"
+          },
+          {
+            "id": "2d-connections",
+            "label": "2D/2D connections",
+            "count": 45,
+            "source": "hdf",
+            "location": "Geometry/Structures/Attributes Type=Connection, a 2D flow area on both sides"
+          }
+        ],
+        "allowed": [],
+        "bundle_created": false
+      },
+      "all_diagnostic": {
+        "exit_code": 0,
+        "refusal_reason": null,
+        "refusal_items": null,
+        "components": [
+          {
+            "id": "storage-areas",
+            "label": "storage areas",
+            "count": 2,
+            "source": "hdf",
+            "location": "Geometry/Storage Areas/Attributes"
+          },
+          {
+            "id": "sa-connections",
+            "label": "SA/SA and SA/2D connections",
+            "count": 39,
+            "source": "hdf",
+            "location": "Geometry/Structures/Attributes Type=Connection, a storage area on either side"
+          },
+          {
+            "id": "2d-connections",
+            "label": "2D/2D connections",
+            "count": 45,
+            "source": "hdf",
+            "location": "Geometry/Structures/Attributes Type=Connection, a 2D flow area on both sides"
+          }
+        ],
+        "allowed": [
+          "storage-areas"
+        ],
+        "bundle_created": true
+      }
+    }
+  },
+  "mesh_infiltration_properties": {
+    "701": {
+      "rows": 1,
+      "equal": true
+    },
+    "702": {
+      "rows": 1,
+      "equal": true
+    }
+  },
+  "native_flow_area_inventory_count": 37,
+  "native_flow_area_datasets": {
+    "Cells Center Coordinate": {
+      "shape": [
+        53777,
+        2
+      ],
+      "dtype": "float64",
+      "sha256": "0d7d1ef3a346b6c7f73ed261fcd9b7da929690a7bf516cd31ac474f2b7903c8c",
+      "references_bitwise": 3
+    },
+    "Cells Center Manning's n": {
+      "shape": [
+        53777
+      ],
+      "dtype": "float32",
+      "sha256": "29bc09827fa0ad5d5f5e4dcecc962237ef121543bce0b4adb62d25ab85c4a101",
+      "references_bitwise": 3
+    },
+    "Cells Face and Orientation Info": {
+      "shape": [
+        53777,
+        2
+      ],
+      "dtype": "int32",
+      "sha256": "b18b564555f61b00a376294613fb8bc288ff1dfebdd5df5ba6f8262cfc36f7bf",
+      "references_bitwise": 3
+    },
+    "Cells Face and Orientation Values": {
+      "shape": [
+        243792,
+        2
+      ],
+      "dtype": "int32",
+      "sha256": "6f305abd50843bab9fbfe2efa34e4242153beeba41adfdf1573e49a37bc45d3b",
+      "references_bitwise": 3
+    },
+    "Cells FacePoint Indexes": {
+      "shape": [
+        53777,
+        8
+      ],
+      "dtype": "int32",
+      "sha256": "cb74aeaacdce673ed657558466e480cd4e35259149815347f697616740b717a2",
+      "references_bitwise": 3
+    },
+    "Cells Minimum Elevation": {
+      "shape": [
+        53777
+      ],
+      "dtype": "float32",
+      "sha256": "a3d417032b73f1df3833247fbd3354071042a59fed805633b12c76693e22635f",
+      "references_bitwise": 3
+    },
+    "Cells Surface Area": {
+      "shape": [
+        53777
+      ],
+      "dtype": "float32",
+      "sha256": "7247295a43fabba5662bcbe5a2e8f962df59fc2da4fca9a533268b3003aaaf12",
+      "references_bitwise": 3
+    },
+    "Cells Volume Elevation Info": {
+      "shape": [
+        53777,
+        2
+      ],
+      "dtype": "int32",
+      "sha256": "3d78102033eb8630b49d8c7fbb0bc7fce8bfe69dbc36b395a3ee7a93d1d37ccc",
+      "references_bitwise": 3
+    },
+    "Cells Volume Elevation Values": {
+      "shape": [
+        502226,
+        2
+      ],
+      "dtype": "float32",
+      "sha256": "cd16df9348c676abd0472de4ba6d04616af27104e1f5b73b464580b322163898",
+      "references_bitwise": 3
+    },
+    "FacePoints Cell Index Values": {
+      "shape": [
+        244669
+      ],
+      "dtype": "int32",
+      "sha256": "aeb30a173c88d95348079943b623d77196652ae36873ee6fdec00f6997c5b32f",
+      "references_bitwise": 3
+    },
+    "FacePoints Cell Info": {
+      "shape": [
+        68997,
+        2
+      ],
+      "dtype": "int32",
+      "sha256": "1c4967525f882a18c3032075591dd0536ae35b341c7e5c65b15fa7c1e1fe199d",
+      "references_bitwise": 3
+    },
+    "FacePoints Coordinate": {
+      "shape": [
+        68997,
+        2
+      ],
+      "dtype": "float64",
+      "sha256": "52db3c0189312a773dfa8b18f2bd3d98252b05c0dd9c61ca5109a4b5cf930322",
+      "references_bitwise": 3
+    },
+    "FacePoints Elevation": {
+      "shape": [
+        68997
+      ],
+      "dtype": "float32",
+      "sha256": "6ab58178eaf4720d54eaba51ee187aaf90d1ea6895bb1fd87824bf536b3c5ff1",
+      "references_bitwise": 3
+    },
+    "FacePoints Face and Orientation Info": {
+      "shape": [
+        68997,
+        2
+      ],
+      "dtype": "int32",
+      "sha256": "df1ef1c7ab2f1c8cf09d55542fc594cc7443111aab9164f5609e9d124ce7953c",
+      "references_bitwise": 3
+    },
+    "FacePoints Face and Orientation Values": {
+      "shape": [
+        243792,
+        2
+      ],
+      "dtype": "int32",
+      "sha256": "aaeb19cbb12903d133670a1998302179d37537bbaa0a872c84c24cc5adc9aa35",
+      "references_bitwise": 3
+    },
+    "FacePoints Is Perimeter": {
+      "shape": [
+        68997
+      ],
+      "dtype": "int32",
+      "sha256": "3685d51e8063bd0f4ecd11693ebf67293bbe71bfce3fda1aec162b8307bd6f54",
+      "references_bitwise": 3
+    },
+    "Faces Area Elevation Info": {
+      "shape": [
+        121896,
+        2
+      ],
+      "dtype": "int32",
+      "sha256": "958cd2e57bd02ef81fb893618461bbcd6a06d5d67e7defd42d2ddad81fe95788",
+      "references_bitwise": 3
+    },
+    "Faces Area Elevation Values": {
+      "shape": [
+        719804,
+        4
+      ],
+      "dtype": "float32",
+      "sha256": "1a0f4c4132943bb063a7456631e5c6f1ce27345bbfd33a41f74fc981c42e42c0",
+      "references_bitwise": 3
+    },
+    "Faces Cell Indexes": {
+      "shape": [
+        121896,
+        2
+      ],
+      "dtype": "int32",
+      "sha256": "af48a3273012eac7747276590e36b93b01e95b0225a9765050b521db6b37a5c0",
+      "references_bitwise": 3
+    },
+    "Faces FacePoint Indexes": {
+      "shape": [
+        121896,
+        2
+      ],
+      "dtype": "int32",
+      "sha256": "5ce7d7a62429b2d5764d60f75e21e29142ce75540cef28110100187f7c58e511",
+      "references_bitwise": 3
+    },
+    "Faces Low Elevation Centroid": {
+      "shape": [
+        121896
+      ],
+      "dtype": "float32",
+      "sha256": "7443e9a58f4d2046e5cc0e0e4b91bd437a1c3a48a3ae5f718c2ed0a2cc4a3872",
+      "references_bitwise": 3
+    },
+    "Faces Minimum Elevation": {
+      "shape": [
+        121896
+      ],
+      "dtype": "float32",
+      "sha256": "e1f2f08246a6c93906e97b49ac264360f71037314d3ec6a54d3cbc63def27f18",
+      "references_bitwise": 3
+    },
+    "Faces NormalUnitVector and Length": {
+      "shape": [
+        121896,
+        3
+      ],
+      "dtype": "float32",
+      "sha256": "676859e43eff5c9764f549f306d3b23f649263fc2ad411e29ec74e3270d6c558",
+      "references_bitwise": 3
+    },
+    "Faces Perimeter Info": {
+      "shape": [
+        121896,
+        2
+      ],
+      "dtype": "int32",
+      "sha256": "a5e44dc2b05e4fbb977a359ef854ee7fbb982400e37ad995c6e8b48b7c87bcb0",
+      "references_bitwise": 3
+    },
+    "Faces Perimeter Values": {
+      "shape": [
+        19203,
+        2
+      ],
+      "dtype": "float64",
+      "sha256": "a0c5f741f1adac72e0e8799d815e200a0043d3d1c57f8b2973b532d84b831737",
+      "references_bitwise": 3
+    },
+    "Faces Profile Info": {
+      "shape": [
+        121896,
+        2
+      ],
+      "dtype": "int32",
+      "sha256": "4a45180c7c4121568ddcb23a0e1156143dffa9987a67ac190f54db0c77bb7181",
+      "references_bitwise": 3
+    },
+    "Faces Profile Values": {
+      "shape": [
+        4412610,
+        2
+      ],
+      "dtype": "float32",
+      "sha256": "2d75e11da8bb6e98f873f404fffe9168225a2f85b707b7f94a6fa598025c09fe",
+      "references_bitwise": 3
+    },
+    "Infiltration/Cell Center Classifications": {
+      "shape": [
+        52900
+      ],
+      "dtype": "int32",
+      "sha256": "57ecb19011d26405a3ae92c3120042bdaa1db7e41978397b8ceb367e51941492",
+      "references_bitwise": 3
+    },
+    "Infiltration/Face Center Classifications": {
+      "shape": [
+        121896
+      ],
+      "dtype": "int32",
+      "sha256": "b1fbde6122b5dfafa0a8ac21ca9a032b4018bfebbc7b0d77557619a836eafee4",
+      "references_bitwise": 3
+    },
+    "Infiltration/Initial Deficit": {
+      "shape": [
+        52900
+      ],
+      "dtype": "float32",
+      "sha256": "e32b5371922abf6e64e68e8e20d033c05c32b82bc96dee9ff8093532a6019373",
+      "references_bitwise": 3
+    },
+    "Infiltration/Maximum Deficit": {
+      "shape": [
+        52900
+      ],
+      "dtype": "float32",
+      "sha256": "9d1d2600b5005c1160dc8af6102b29277838e1fd6cb523d15f94ac423cf1fd3b",
+      "references_bitwise": 3
+    },
+    "Infiltration/Potential Percolation Rate": {
+      "shape": [
+        52900
+      ],
+      "dtype": "float32",
+      "sha256": "0fb9c22145fb3c27bfa99db60dd4a9bea99f92b9376e229e5506656b998f1ac9",
+      "references_bitwise": 3
+    },
+    "Infiltration/Properties": {
+      "shape": [
+        1
+      ],
+      "dtype": "[('Name', 'S27'), ('Value', '<f4')]",
+      "sha256": "1f485cf677fad33b0736a06a834cad8abe3d1e0ef5d39cbfd00e6df8310f44e7",
+      "references_bitwise": 3
+    },
+    "Percent Impervious/Cell Center Classifications": {
+      "shape": [
+        52900
+      ],
+      "dtype": "int32",
+      "sha256": "d97ac2bcdea07e25fc18088e1a8fe3ae5c6220a6bf25c7525791c5f3b81f6044",
+      "references_bitwise": 3
+    },
+    "Percent Impervious/Face Center Classifications": {
+      "shape": [
+        121896
+      ],
+      "dtype": "int32",
+      "sha256": "63891dba5904887c1b481c0d504274bcf1da0a180bb9d79374653b9d320d9907",
+      "references_bitwise": 3
+    },
+    "Percent Impervious/Percent Impervious": {
+      "shape": [
+        52900
+      ],
+      "dtype": "float32",
+      "sha256": "53837926be85c1cb317330202a4b2761c785dc2159f929b84d502c39e5f37b4c",
+      "references_bitwise": 3
+    },
+    "Perimeter": {
+      "shape": [
+        2782,
+        2
+      ],
+      "dtype": "float64",
+      "sha256": "ec425a5aebf73620a261b72f5d0472c6dd757b722d152c9a92a290dab3df09ba",
+      "references_bitwise": 3
+    }
+  },
+  "native_storage_datasets": {
+    "Infiltration/Classification Info": {
+      "shape": [
+        2,
+        2
+      ],
+      "dtype": "int32",
+      "sha256": "d6274345ff404f5a66111ebac35b8d36ffada1f5776c7307d08174b514fe91d4",
+      "references_bitwise": 3
+    },
+    "Infiltration/Classification Value Fractions": {
+      "shape": [
+        14
+      ],
+      "dtype": "float32",
+      "sha256": "d9fe3d797c80a429266465654423003514e3cbc75ad7d559aa485b4531c01ffa",
+      "references_bitwise": 3
+    },
+    "Infiltration/Classification Value IDs": {
+      "shape": [
+        14
+      ],
+      "dtype": "int32",
+      "sha256": "f17b6297163e77ba17584be90227ab72601c91eccfe7411d2df4166c6b986a8f",
+      "references_bitwise": 3
+    },
+    "Infiltration/Initial Deficit": {
+      "shape": [
+        2
+      ],
+      "dtype": "float32",
+      "sha256": "de0125867c13fed026e319fbcfbe00c2c549f81c3e7c2ca07b4bb53a7deb4edf",
+      "references_bitwise": 3
+    },
+    "Infiltration/Maximum Deficit": {
+      "shape": [
+        2
+      ],
+      "dtype": "float32",
+      "sha256": "ed1fa84770a26d45974037c280215c32347dc35f9c277c6c29a95419def968e0",
+      "references_bitwise": 3
+    },
+    "Infiltration/Potential Percolation Rate": {
+      "shape": [
+        2
+      ],
+      "dtype": "float32",
+      "sha256": "815d2a90c13f65f77bfb5622efaac8e32dab1977e9a90dfea014abc19d11ca34",
+      "references_bitwise": 3
+    },
+    "Infiltration/Properties": {
+      "shape": [
+        1
+      ],
+      "dtype": "[('Name', 'S27'), ('Value', '<f4')]",
+      "sha256": "1f485cf677fad33b0736a06a834cad8abe3d1e0ef5d39cbfd00e6df8310f44e7",
+      "references_bitwise": 3
+    },
+    "Percent Impervious/Classification Info": {
+      "shape": [
+        2,
+        2
+      ],
+      "dtype": "int32",
+      "sha256": "01c5b88b5f217c8179a76fbdab9c156e1b741a4cefcb53cffe80f282a58ce9b2",
+      "references_bitwise": 3
+    },
+    "Percent Impervious/Classification Value Fractions": {
+      "shape": [
+        20
+      ],
+      "dtype": "float32",
+      "sha256": "a591e2aca26bf81602826179fec1607a9c59bc78986b0f725f99b597fcea42cd",
+      "references_bitwise": 3
+    },
+    "Percent Impervious/Classification Value IDs": {
+      "shape": [
+        20
+      ],
+      "dtype": "int32",
+      "sha256": "a3bb6eb39fc0b710951a24cc70ef149de92e012c532fa41bfbe985b2812bc036",
+      "references_bitwise": 3
+    },
+    "Percent Impervious/ManningsN": {
+      "shape": [
+        2
+      ],
+      "dtype": "float32",
+      "sha256": "905d6907d1a045e34e980778860dbcc8ba2b7357a17cb01e9b8b98a1b237c61b",
+      "references_bitwise": 3
+    },
+    "Percent Impervious/Percent Impervious": {
+      "shape": [
+        2
+      ],
+      "dtype": "float32",
+      "sha256": "eae5a78456284b3e6232a17a69cecba547a04d0db7d0d11fbb8e846a77a2b662",
+      "references_bitwise": 3
+    }
+  },
+  "storage_area_association_classification_info": {
+    "Infiltration": [
+      [
+        0,
+        7
+      ],
+      [
+        7,
+        7
+      ]
+    ],
+    "Percent Impervious": [
+      [
+        0,
+        19
+      ],
+      [
+        19,
+        1
+      ]
+    ]
+  },
+  "mesh_bundle_datasets": [
+    {
+      "stage": 1,
+      "dataset": "FacePoints Elevation",
+      "shape": [
+        68997
+      ],
+      "dtype": "<f4",
+      "7.0.1": {
+        "candidate_sha256": "6ab58178eaf4720d54eaba51ee187aaf90d1ea6895bb1fd87824bf536b3c5ff1",
+        "native_sha256": "6ab58178eaf4720d54eaba51ee187aaf90d1ea6895bb1fd87824bf536b3c5ff1",
+        "status": "bitwise",
+        "different_elements": 0
+      },
+      "7.0.2": {
+        "candidate_sha256": "6ab58178eaf4720d54eaba51ee187aaf90d1ea6895bb1fd87824bf536b3c5ff1",
+        "native_sha256": "6ab58178eaf4720d54eaba51ee187aaf90d1ea6895bb1fd87824bf536b3c5ff1",
+        "status": "bitwise",
+        "different_elements": 0
+      }
+    },
+    {
+      "stage": 1,
+      "dataset": "Faces Profile Info",
+      "shape": [
+        121896,
+        2
+      ],
+      "dtype": "<i4",
+      "7.0.1": {
+        "candidate_sha256": "4a45180c7c4121568ddcb23a0e1156143dffa9987a67ac190f54db0c77bb7181",
+        "native_sha256": "4a45180c7c4121568ddcb23a0e1156143dffa9987a67ac190f54db0c77bb7181",
+        "status": "bitwise",
+        "different_elements": 0
+      },
+      "7.0.2": {
+        "candidate_sha256": "4a45180c7c4121568ddcb23a0e1156143dffa9987a67ac190f54db0c77bb7181",
+        "native_sha256": "4a45180c7c4121568ddcb23a0e1156143dffa9987a67ac190f54db0c77bb7181",
+        "status": "bitwise",
+        "different_elements": 0
+      }
+    },
+    {
+      "stage": 1,
+      "dataset": "Faces Profile Values",
+      "shape": [
+        4412610,
+        2
+      ],
+      "dtype": "<f4",
+      "7.0.1": {
+        "candidate_sha256": "2d75e11da8bb6e98f873f404fffe9168225a2f85b707b7f94a6fa598025c09fe",
+        "native_sha256": "2d75e11da8bb6e98f873f404fffe9168225a2f85b707b7f94a6fa598025c09fe",
+        "status": "bitwise",
+        "different_elements": 0
+      },
+      "7.0.2": {
+        "candidate_sha256": "2d75e11da8bb6e98f873f404fffe9168225a2f85b707b7f94a6fa598025c09fe",
+        "native_sha256": "2d75e11da8bb6e98f873f404fffe9168225a2f85b707b7f94a6fa598025c09fe",
+        "status": "bitwise",
+        "different_elements": 0
+      }
+    },
+    {
+      "stage": 2,
+      "dataset": "Cells Center Manning's n",
+      "shape": [
+        53777
+      ],
+      "dtype": "<f4",
+      "7.0.1": {
+        "candidate_sha256": "29bc09827fa0ad5d5f5e4dcecc962237ef121543bce0b4adb62d25ab85c4a101",
+        "native_sha256": "29bc09827fa0ad5d5f5e4dcecc962237ef121543bce0b4adb62d25ab85c4a101",
+        "status": "bitwise",
+        "different_elements": 0
+      },
+      "7.0.2": {
+        "candidate_sha256": "29bc09827fa0ad5d5f5e4dcecc962237ef121543bce0b4adb62d25ab85c4a101",
+        "native_sha256": "29bc09827fa0ad5d5f5e4dcecc962237ef121543bce0b4adb62d25ab85c4a101",
+        "status": "bitwise",
+        "different_elements": 0
+      }
+    },
+    {
+      "stage": 2,
+      "dataset": "Infiltration/Cell Center Classifications",
+      "shape": [
+        52900
+      ],
+      "dtype": "<i4",
+      "7.0.1": {
+        "candidate_sha256": "57ecb19011d26405a3ae92c3120042bdaa1db7e41978397b8ceb367e51941492",
+        "native_sha256": "57ecb19011d26405a3ae92c3120042bdaa1db7e41978397b8ceb367e51941492",
+        "status": "bitwise",
+        "different_elements": 0
+      },
+      "7.0.2": {
+        "candidate_sha256": "57ecb19011d26405a3ae92c3120042bdaa1db7e41978397b8ceb367e51941492",
+        "native_sha256": "57ecb19011d26405a3ae92c3120042bdaa1db7e41978397b8ceb367e51941492",
+        "status": "bitwise",
+        "different_elements": 0
+      }
+    },
+    {
+      "stage": 2,
+      "dataset": "Infiltration/Face Center Classifications",
+      "shape": [
+        121896
+      ],
+      "dtype": "<i4",
+      "7.0.1": {
+        "candidate_sha256": "b1fbde6122b5dfafa0a8ac21ca9a032b4018bfebbc7b0d77557619a836eafee4",
+        "native_sha256": "b1fbde6122b5dfafa0a8ac21ca9a032b4018bfebbc7b0d77557619a836eafee4",
+        "status": "bitwise",
+        "different_elements": 0
+      },
+      "7.0.2": {
+        "candidate_sha256": "b1fbde6122b5dfafa0a8ac21ca9a032b4018bfebbc7b0d77557619a836eafee4",
+        "native_sha256": "b1fbde6122b5dfafa0a8ac21ca9a032b4018bfebbc7b0d77557619a836eafee4",
+        "status": "bitwise",
+        "different_elements": 0
+      }
+    },
+    {
+      "stage": 2,
+      "dataset": "Infiltration/Initial Deficit",
+      "shape": [
+        52900
+      ],
+      "dtype": "<f4",
+      "7.0.1": {
+        "candidate_sha256": "e32b5371922abf6e64e68e8e20d033c05c32b82bc96dee9ff8093532a6019373",
+        "native_sha256": "e32b5371922abf6e64e68e8e20d033c05c32b82bc96dee9ff8093532a6019373",
+        "status": "bitwise",
+        "different_elements": 0
+      },
+      "7.0.2": {
+        "candidate_sha256": "e32b5371922abf6e64e68e8e20d033c05c32b82bc96dee9ff8093532a6019373",
+        "native_sha256": "e32b5371922abf6e64e68e8e20d033c05c32b82bc96dee9ff8093532a6019373",
+        "status": "bitwise",
+        "different_elements": 0
+      }
+    },
+    {
+      "stage": 2,
+      "dataset": "Infiltration/Maximum Deficit",
+      "shape": [
+        52900
+      ],
+      "dtype": "<f4",
+      "7.0.1": {
+        "candidate_sha256": "9d1d2600b5005c1160dc8af6102b29277838e1fd6cb523d15f94ac423cf1fd3b",
+        "native_sha256": "9d1d2600b5005c1160dc8af6102b29277838e1fd6cb523d15f94ac423cf1fd3b",
+        "status": "bitwise",
+        "different_elements": 0
+      },
+      "7.0.2": {
+        "candidate_sha256": "9d1d2600b5005c1160dc8af6102b29277838e1fd6cb523d15f94ac423cf1fd3b",
+        "native_sha256": "9d1d2600b5005c1160dc8af6102b29277838e1fd6cb523d15f94ac423cf1fd3b",
+        "status": "bitwise",
+        "different_elements": 0
+      }
+    },
+    {
+      "stage": 2,
+      "dataset": "Infiltration/Potential Percolation Rate",
+      "shape": [
+        52900
+      ],
+      "dtype": "<f4",
+      "7.0.1": {
+        "candidate_sha256": "0fb9c22145fb3c27bfa99db60dd4a9bea99f92b9376e229e5506656b998f1ac9",
+        "native_sha256": "0fb9c22145fb3c27bfa99db60dd4a9bea99f92b9376e229e5506656b998f1ac9",
+        "status": "bitwise",
+        "different_elements": 0
+      },
+      "7.0.2": {
+        "candidate_sha256": "0fb9c22145fb3c27bfa99db60dd4a9bea99f92b9376e229e5506656b998f1ac9",
+        "native_sha256": "0fb9c22145fb3c27bfa99db60dd4a9bea99f92b9376e229e5506656b998f1ac9",
+        "status": "bitwise",
+        "different_elements": 0
+      }
+    },
+    {
+      "stage": 2,
+      "dataset": "Percent Impervious/Cell Center Classifications",
+      "shape": [
+        52900
+      ],
+      "dtype": "<i4",
+      "7.0.1": {
+        "candidate_sha256": "d97ac2bcdea07e25fc18088e1a8fe3ae5c6220a6bf25c7525791c5f3b81f6044",
+        "native_sha256": "d97ac2bcdea07e25fc18088e1a8fe3ae5c6220a6bf25c7525791c5f3b81f6044",
+        "status": "bitwise",
+        "different_elements": 0
+      },
+      "7.0.2": {
+        "candidate_sha256": "d97ac2bcdea07e25fc18088e1a8fe3ae5c6220a6bf25c7525791c5f3b81f6044",
+        "native_sha256": "d97ac2bcdea07e25fc18088e1a8fe3ae5c6220a6bf25c7525791c5f3b81f6044",
+        "status": "bitwise",
+        "different_elements": 0
+      }
+    },
+    {
+      "stage": 2,
+      "dataset": "Percent Impervious/Face Center Classifications",
+      "shape": [
+        121896
+      ],
+      "dtype": "<i4",
+      "7.0.1": {
+        "candidate_sha256": "63891dba5904887c1b481c0d504274bcf1da0a180bb9d79374653b9d320d9907",
+        "native_sha256": "63891dba5904887c1b481c0d504274bcf1da0a180bb9d79374653b9d320d9907",
+        "status": "bitwise",
+        "different_elements": 0
+      },
+      "7.0.2": {
+        "candidate_sha256": "63891dba5904887c1b481c0d504274bcf1da0a180bb9d79374653b9d320d9907",
+        "native_sha256": "63891dba5904887c1b481c0d504274bcf1da0a180bb9d79374653b9d320d9907",
+        "status": "bitwise",
+        "different_elements": 0
+      }
+    },
+    {
+      "stage": 2,
+      "dataset": "Percent Impervious/Percent Impervious",
+      "shape": [
+        52900
+      ],
+      "dtype": "<f4",
+      "7.0.1": {
+        "candidate_sha256": "53837926be85c1cb317330202a4b2761c785dc2159f929b84d502c39e5f37b4c",
+        "native_sha256": "53837926be85c1cb317330202a4b2761c785dc2159f929b84d502c39e5f37b4c",
+        "status": "bitwise",
+        "different_elements": 0
+      },
+      "7.0.2": {
+        "candidate_sha256": "53837926be85c1cb317330202a4b2761c785dc2159f929b84d502c39e5f37b4c",
+        "native_sha256": "53837926be85c1cb317330202a4b2761c785dc2159f929b84d502c39e5f37b4c",
+        "status": "bitwise",
+        "different_elements": 0
+      }
+    },
+    {
+      "stage": 3,
+      "dataset": "Faces Area Elevation Info",
+      "shape": [
+        121896,
+        2
+      ],
+      "dtype": "<i4",
+      "7.0.1": {
+        "candidate_sha256": "958cd2e57bd02ef81fb893618461bbcd6a06d5d67e7defd42d2ddad81fe95788",
+        "native_sha256": "958cd2e57bd02ef81fb893618461bbcd6a06d5d67e7defd42d2ddad81fe95788",
+        "status": "bitwise",
+        "different_elements": 0
+      },
+      "7.0.2": {
+        "candidate_sha256": "958cd2e57bd02ef81fb893618461bbcd6a06d5d67e7defd42d2ddad81fe95788",
+        "native_sha256": "958cd2e57bd02ef81fb893618461bbcd6a06d5d67e7defd42d2ddad81fe95788",
+        "status": "bitwise",
+        "different_elements": 0
+      }
+    },
+    {
+      "stage": 3,
+      "dataset": "Faces Area Elevation Values",
+      "shape": [
+        719804,
+        4
+      ],
+      "dtype": "<f4",
+      "7.0.1": {
+        "candidate_sha256": "1a0f4c4132943bb063a7456631e5c6f1ce27345bbfd33a41f74fc981c42e42c0",
+        "native_sha256": "1a0f4c4132943bb063a7456631e5c6f1ce27345bbfd33a41f74fc981c42e42c0",
+        "status": "bitwise",
+        "different_elements": 0
+      },
+      "7.0.2": {
+        "candidate_sha256": "1a0f4c4132943bb063a7456631e5c6f1ce27345bbfd33a41f74fc981c42e42c0",
+        "native_sha256": "1a0f4c4132943bb063a7456631e5c6f1ce27345bbfd33a41f74fc981c42e42c0",
+        "status": "bitwise",
+        "different_elements": 0
+      }
+    },
+    {
+      "stage": 3,
+      "dataset": "Faces Low Elevation Centroid",
+      "shape": [
+        121896
+      ],
+      "dtype": "<f4",
+      "7.0.1": {
+        "candidate_sha256": "7443e9a58f4d2046e5cc0e0e4b91bd437a1c3a48a3ae5f718c2ed0a2cc4a3872",
+        "native_sha256": "7443e9a58f4d2046e5cc0e0e4b91bd437a1c3a48a3ae5f718c2ed0a2cc4a3872",
+        "status": "bitwise",
+        "different_elements": 0
+      },
+      "7.0.2": {
+        "candidate_sha256": "7443e9a58f4d2046e5cc0e0e4b91bd437a1c3a48a3ae5f718c2ed0a2cc4a3872",
+        "native_sha256": "7443e9a58f4d2046e5cc0e0e4b91bd437a1c3a48a3ae5f718c2ed0a2cc4a3872",
+        "status": "bitwise",
+        "different_elements": 0
+      }
+    },
+    {
+      "stage": 3,
+      "dataset": "Faces Minimum Elevation",
+      "shape": [
+        121896
+      ],
+      "dtype": "<f4",
+      "7.0.1": {
+        "candidate_sha256": "e1f2f08246a6c93906e97b49ac264360f71037314d3ec6a54d3cbc63def27f18",
+        "native_sha256": "e1f2f08246a6c93906e97b49ac264360f71037314d3ec6a54d3cbc63def27f18",
+        "status": "bitwise",
+        "different_elements": 0
+      },
+      "7.0.2": {
+        "candidate_sha256": "e1f2f08246a6c93906e97b49ac264360f71037314d3ec6a54d3cbc63def27f18",
+        "native_sha256": "e1f2f08246a6c93906e97b49ac264360f71037314d3ec6a54d3cbc63def27f18",
+        "status": "bitwise",
+        "different_elements": 0
+      }
+    },
+    {
+      "stage": 4,
+      "dataset": "Cells Minimum Elevation",
+      "shape": [
+        53777
+      ],
+      "dtype": "<f4",
+      "7.0.1": {
+        "candidate_sha256": "a3d417032b73f1df3833247fbd3354071042a59fed805633b12c76693e22635f",
+        "native_sha256": "a3d417032b73f1df3833247fbd3354071042a59fed805633b12c76693e22635f",
+        "status": "bitwise",
+        "different_elements": 0
+      },
+      "7.0.2": {
+        "candidate_sha256": "a3d417032b73f1df3833247fbd3354071042a59fed805633b12c76693e22635f",
+        "native_sha256": "a3d417032b73f1df3833247fbd3354071042a59fed805633b12c76693e22635f",
+        "status": "bitwise",
+        "different_elements": 0
+      }
+    },
+    {
+      "stage": 4,
+      "dataset": "Cells Surface Area",
+      "shape": [
+        53777
+      ],
+      "dtype": "<f4",
+      "7.0.1": {
+        "candidate_sha256": "7247295a43fabba5662bcbe5a2e8f962df59fc2da4fca9a533268b3003aaaf12",
+        "native_sha256": "7247295a43fabba5662bcbe5a2e8f962df59fc2da4fca9a533268b3003aaaf12",
+        "status": "bitwise",
+        "different_elements": 0
+      },
+      "7.0.2": {
+        "candidate_sha256": "7247295a43fabba5662bcbe5a2e8f962df59fc2da4fca9a533268b3003aaaf12",
+        "native_sha256": "7247295a43fabba5662bcbe5a2e8f962df59fc2da4fca9a533268b3003aaaf12",
+        "status": "bitwise",
+        "different_elements": 0
+      }
+    },
+    {
+      "stage": 4,
+      "dataset": "Cells Volume Elevation Info",
+      "shape": [
+        53777,
+        2
+      ],
+      "dtype": "<i4",
+      "7.0.1": {
+        "candidate_sha256": "3d78102033eb8630b49d8c7fbb0bc7fce8bfe69dbc36b395a3ee7a93d1d37ccc",
+        "native_sha256": "3d78102033eb8630b49d8c7fbb0bc7fce8bfe69dbc36b395a3ee7a93d1d37ccc",
+        "status": "bitwise",
+        "different_elements": 0
+      },
+      "7.0.2": {
+        "candidate_sha256": "3d78102033eb8630b49d8c7fbb0bc7fce8bfe69dbc36b395a3ee7a93d1d37ccc",
+        "native_sha256": "3d78102033eb8630b49d8c7fbb0bc7fce8bfe69dbc36b395a3ee7a93d1d37ccc",
+        "status": "bitwise",
+        "different_elements": 0
+      }
+    },
+    {
+      "stage": 4,
+      "dataset": "Cells Volume Elevation Values",
+      "shape": [
+        502226,
+        2
+      ],
+      "dtype": "<f4",
+      "7.0.1": {
+        "candidate_sha256": "cd16df9348c676abd0472de4ba6d04616af27104e1f5b73b464580b322163898",
+        "native_sha256": "cd16df9348c676abd0472de4ba6d04616af27104e1f5b73b464580b322163898",
+        "status": "bitwise",
+        "different_elements": 0
+      },
+      "7.0.2": {
+        "candidate_sha256": "cd16df9348c676abd0472de4ba6d04616af27104e1f5b73b464580b322163898",
+        "native_sha256": "cd16df9348c676abd0472de4ba6d04616af27104e1f5b73b464580b322163898",
+        "status": "bitwise",
+        "different_elements": 0
+      }
+    }
+  ],
+  "bundle_geometry_products": {
+    "701": [],
+    "702": []
+  }
+}
