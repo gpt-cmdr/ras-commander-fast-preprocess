@@ -1,0 +1,233 @@
+{
+  "command": "ras-preprocess xs-htab --compare",
+  "cases": [
+    {
+      "project": "BaldEagleCrkMulti2D",
+      "geometry": "g06",
+      "native_runtime": "7.0.2",
+      "native_hdf_sha256": "1fb9df611fdc6c9bd564276e20ae4541f4ac8e9d4a38c1e01ce8f57b8f764fe8",
+      "producer_receipt_sha256": "c7b55b20e77e9721400b1f76973931ab9f91e9ec7b42a223601e4b67c24ac222",
+      "rust_binary_sha256": "1174809ad049429defdf375c6bbc38cf9bdc66eb1cf6e8f44952871744b3ff93",
+      "connectivity": {
+        "status": "bitwise",
+        "compared": 48,
+        "bitwise": 48,
+        "nodes": 219,
+        "internal_boundaries": 21,
+        "solver_rows": 387,
+        "qualified": false,
+        "refused": [
+          "lateral structure Bald Eagle Cr. Lock Haven 74000: tailwater type \"2D\" is not qualified",
+          "lateral structure Bald Eagle Cr. Lock Haven 35300: tailwater type \"2D\" is not qualified",
+          "lateral structure Bald Eagle Cr. Lock Haven 23100: tailwater type \"2D\" is not qualified",
+          "lateral structure Bald Eagle Cr. Lock Haven 21200: tailwater type \"2D\" is not qualified",
+          "lateral structure Bald Eagle Cr. Lock Haven 14800: tailwater type \"2D\" is not qualified",
+          "lateral structure Bald Eagle Cr. Lock Haven 11950: tailwater type \"2D\" is not qualified",
+          "storage-area connection LockhavenTo190: SA/2D connection topology is not qualified on a HEC-RAS 7.0.2 fixture"
+        ]
+      },
+      "xsec_info": {
+        "status": "bitwise",
+        "native_elements": 579,
+        "compared": 579,
+        "unequal": 0,
+        "max_absolute": 0.0,
+        "columns": [
+          {
+            "compared": 193,
+            "unequal": 0,
+            "max_absolute": 0.0
+          },
+          {
+            "compared": 193,
+            "unequal": 0,
+            "max_absolute": 0.0
+          },
+          {
+            "compared": 193,
+            "unequal": 0,
+            "max_absolute": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "project": "BaldEagleCrkMulti2D",
+      "geometry": "g08",
+      "native_runtime": "7.0.2",
+      "native_hdf_sha256": "43eef92ba0d01558f0417db8d9c012a71e4bb81cc620c100f041d4468a9c76c2",
+      "producer_receipt_sha256": "66a6bc2b91cf27bd7116943e606af912b88308d13746d25d1ca2e3e4c9f817c3",
+      "rust_binary_sha256": "1174809ad049429defdf375c6bbc38cf9bdc66eb1cf6e8f44952871744b3ff93",
+      "connectivity": {
+        "status": "bitwise",
+        "compared": 49,
+        "bitwise": 49,
+        "nodes": 95,
+        "internal_boundaries": 4,
+        "solver_rows": 179,
+        "qualified": false,
+        "refused": [
+          "reach Bald Eagle Cr. Lock Haven: 2D flow-area endpoint topology is not qualified"
+        ]
+      },
+      "xsec_info": {
+        "status": "bitwise",
+        "native_elements": 270,
+        "compared": 270,
+        "unequal": 0,
+        "max_absolute": 0.0,
+        "columns": [
+          {
+            "compared": 90,
+            "unequal": 0,
+            "max_absolute": 0.0
+          },
+          {
+            "compared": 90,
+            "unequal": 0,
+            "max_absolute": 0.0
+          },
+          {
+            "compared": 90,
+            "unequal": 0,
+            "max_absolute": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "project": "BaldEagleCrkMulti2D",
+      "geometry": "g10",
+      "native_runtime": "7.0.2",
+      "native_hdf_sha256": "8c6b70c76444ef2120c7bfe53904d240d2d01482d35f086687538f485e741843",
+      "producer_receipt_sha256": "88297ceef84dbe77dbabb6993375c212e64f811c598dea9d5ed46d96f1dd9cd1",
+      "rust_binary_sha256": "1174809ad049429defdf375c6bbc38cf9bdc66eb1cf6e8f44952871744b3ff93",
+      "connectivity": {
+        "status": "bitwise",
+        "compared": 49,
+        "bitwise": 49,
+        "nodes": 85,
+        "internal_boundaries": 13,
+        "solver_rows": 140,
+        "qualified": false,
+        "refused": [
+          "reach Bald Eagle Cr. Lock Haven: 2D flow-area endpoint topology is not qualified"
+        ]
+      },
+      "xsec_info": {
+        "status": "bitwise",
+        "native_elements": 207,
+        "compared": 207,
+        "unequal": 0,
+        "max_absolute": 0.0,
+        "columns": [
+          {
+            "compared": 69,
+            "unequal": 0,
+            "max_absolute": 0.0
+          },
+          {
+            "compared": 69,
+            "unequal": 0,
+            "max_absolute": 0.0
+          },
+          {
+            "compared": 69,
+            "unequal": 0,
+            "max_absolute": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "project": "Muncie",
+      "geometry": "g02",
+      "native_runtime": "7.0.2",
+      "native_hdf_sha256": "e393ffbe364fc9792efc2914782d589cca74c0ae0b95a3186fb6d40f9d83c9ed",
+      "producer_receipt_sha256": "c93cc4dee3c9b2ecc528eb213f5de8fd1ecda76b3d228a8c003ea27bfd45ed6d",
+      "rust_binary_sha256": "1174809ad049429defdf375c6bbc38cf9bdc66eb1cf6e8f44952871744b3ff93",
+      "connectivity": {
+        "status": "bitwise",
+        "compared": 46,
+        "bitwise": 46,
+        "nodes": 64,
+        "internal_boundaries": 2,
+        "solver_rows": 122,
+        "qualified": false,
+        "refused": [
+          "lateral structure White Muncie 13214: tailwater type \"2D\" is not qualified",
+          "lateral structure White Muncie 7300: tailwater type \"2D\" is not qualified"
+        ]
+      },
+      "xsec_info": {
+        "status": "bitwise",
+        "native_elements": 183,
+        "compared": 183,
+        "unequal": 0,
+        "max_absolute": 0.0,
+        "columns": [
+          {
+            "compared": 61,
+            "unequal": 0,
+            "max_absolute": 0.0
+          },
+          {
+            "compared": 61,
+            "unequal": 0,
+            "max_absolute": 0.0
+          },
+          {
+            "compared": 61,
+            "unequal": 0,
+            "max_absolute": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "project": "Muncie",
+      "geometry": "g04",
+      "native_runtime": "7.0.2",
+      "native_hdf_sha256": "4beab591c1fe7cc56ac08b71465875e0351c1f83646d7f9d9f402b59a1ac1c94",
+      "producer_receipt_sha256": "54873f0d993c8088a563927657d445d218e5c5d9ebe25ec70f87f58104c13fc8",
+      "rust_binary_sha256": "1174809ad049429defdf375c6bbc38cf9bdc66eb1cf6e8f44952871744b3ff93",
+      "connectivity": {
+        "status": "bitwise",
+        "compared": 46,
+        "bitwise": 46,
+        "nodes": 64,
+        "internal_boundaries": 2,
+        "solver_rows": 122,
+        "qualified": false,
+        "refused": [
+          "lateral structure White Muncie 13214: tailwater type \"2D\" is not qualified",
+          "lateral structure White Muncie 7300: tailwater type \"2D\" is not qualified"
+        ]
+      },
+      "xsec_info": {
+        "status": "bitwise",
+        "native_elements": 183,
+        "compared": 183,
+        "unequal": 0,
+        "max_absolute": 0.0,
+        "columns": [
+          {
+            "compared": 61,
+            "unequal": 0,
+            "max_absolute": 0.0
+          },
+          {
+            "compared": 61,
+            "unequal": 0,
+            "max_absolute": 0.0
+          },
+          {
+            "compared": 61,
+            "unequal": 0,
+            "max_absolute": 0.0
+          }
+        ]
+      }
+    }
+  ]
+}

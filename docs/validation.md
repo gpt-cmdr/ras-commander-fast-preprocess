@@ -340,6 +340,26 @@ Rust follows the ordering that native 7.0.2 writes.
 The g02 7.0.2 reference was generated through `RasProcess.compute_geometry` and
 matches all 20 emitted datasets.
 
+#### Mixed topology diagnostics on 7.0.2
+
+The comparison path in `xs-htab --compare` builds direct 1D/2D reach connections and
+laterals to 2D flow areas. A 2D flow area has no water-level row in the 1D Skyline
+matrix. A downstream mesh endpoint uses the reach's local discharge in the terminal
+row, and native's packed `NSACON` has a zero slot for each direct mesh connection.
+
+| Geometry | Selected topology datasets and attributes, plus storage polygon area where present | `XSEC Info` |
+|---|---|---|
+| Bald Eagle g06 | 48/48 bitwise | All three columns bitwise |
+| Bald Eagle g08 | 49/49 bitwise | All three columns bitwise |
+| Bald Eagle g10 | 49/49 bitwise | All three columns bitwise |
+| Muncie g02 | 46/46 bitwise | All three columns bitwise |
+| Muncie g04 | 46/46 bitwise | All three columns bitwise |
+
+The [diagnostic evidence](../evidence/hec-examples-7.0x/mixed-topology-702.json)
+records the native and Rust hashes. Whole mixed geometries remain behind the scope
+guard. Bridge and culvert families, inline structure products, compound openings and
+complete mixed-geometry write-back each need their own validation.
+
 ### 3.10 Muncie
 
 | Case | Exercises | Result |

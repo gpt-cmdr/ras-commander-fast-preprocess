@@ -158,7 +158,6 @@ pub fn run(args: &Args) -> Result<()> {
     let mut section_reports = Vec::new();
     let mut expected_offset = Some(0i32);
     let downstream_cells = ras_commander_fast_preprocess_xs::downstream_cell_values(&geometry);
-    let compare_downstream_cells = !geometry.unsupported.contains(&"mixed 1D/2D geometry");
 
     for ((section, native_index), downstream_cell) in htab_sections
         .iter()
@@ -178,9 +177,7 @@ pub fn run(args: &Args) -> Result<()> {
         let native = native_rows
             .get(begin..end)
             .context("XSEC Info points outside XSEC Value")?;
-        if compare_downstream_cells {
-            info_stats[2].integer(*downstream_cell, native_index[2]);
-        }
+        info_stats[2].integer(*downstream_cell, native_index[2]);
         match ras_commander_fast_preprocess_xs::cross_section_grid(section) {
             Ok(elevations) => {
                 let count = i32::try_from(elevations.len())?;
