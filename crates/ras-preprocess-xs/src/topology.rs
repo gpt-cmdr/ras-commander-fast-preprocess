@@ -247,6 +247,7 @@ pub struct TopologyInput {
     structures: Vec<StructureInput>,
     areas: Vec<(String, AreaKind)>,
     pumps: Vec<PumpInput>,
+    mesh_nsacon_fill: i32,
 }
 
 fn records(dataset: &Dataset) -> Result<Vec<Record>> {
@@ -292,6 +293,14 @@ fn text_area_order(text: &str) -> Vec<String> {
         .filter_map(|line| line.strip_prefix("Storage Area="))
         .map(|rest| rest.split(',').next().unwrap_or_default().trim().to_owned())
         .collect()
+}
+
+/// Fill for unused direct mesh slots in the packed storage-connection table.
+fn mesh_nsacon_fill(file_version: Option<&str>) -> i32 {
+    match file_version {
+        Some("HEC-RAS 7.0.1 June 2026") => i32::from_le_bytes([0xcd; 4]),
+        _ => 0,
+    }
 }
 
 /// Read the authored inputs. `text_geometry` is the plain-text `.g##`, used for the area
@@ -398,6 +407,7 @@ pub fn read_topology_input(
         structures,
         areas,
         pumps,
+        mesh_nsacon_fill: mesh_nsacon_fill(hdf.root_attributes()?.file_version.as_deref()),
     })
 }
 
@@ -1400,8 +1410,9 @@ pub fn compile_unchecked(input: &TopologyInput, junctions: &[JunctionLayout]) ->
         let connection_count = lists.iter().map(Vec::len).sum();
         if connection_count > 0 {
             // Native reserves a slot for every area connection and only fills
-            // the packed 1D storage connections. Direct mesh slots stay zero.
-            nsacon.resize(connection_count, 0);
+            // the packed 1D storage connections. The unused mesh slots carry
+            // a version-dependent fill value.
+            nsacon.resize(connection_count, input.mesh_nsacon_fill);
             products.push(Product::i32(
                 gp("Storage Areas/NSACON"),
                 vec![nsacon.len()],
@@ -1619,5 +1630,53 @@ fn element_size(dtype: &hdf5_reader::Datatype) -> Option<usize> {
         } => usize::try_from(*n).ok(),
         D::Compound { size, .. } => usize::try_from(*size).ok(),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mesh_nsacon_preserves_the_packed_storage_connection_and_uses_version_fill() -> Result<()> {
+        let mut input = TopologyInput {
+            reaches: vec![ReachInput {
+                river: "River".to_owned(),
+                reach: "Reach".to_owned(),
+                us: End::StorageArea("Storage".to_owned()),
+                ds: End::FlowArea2D("Mesh".to_owned()),
+            }],
+            sections: ["20", "10"]
+                .into_iter()
+                .map(|station| SectionInput {
+                    river: "River".to_owned(),
+                    reach: "Reach".to_owned(),
+                    station: station.to_owned(),
+                    name: String::new(),
+                })
+                .collect(),
+            areas: vec![
+                ("Mesh".to_owned(), AreaKind::TwoD),
+                ("Storage".to_owned(), AreaKind::Storage),
+            ],
+            ..Default::default()
+        };
+        for (version, mesh_fill) in [
+            ("HEC-RAS 7.0.1 June 2026", [0xcd; 4]),
+            ("HEC-RAS 7.0.2 October 2026", [0; 4]),
+        ] {
+            input.mesh_nsacon_fill = mesh_nsacon_fill(Some(version));
+            let topology = compile_unchecked(&input, &[])?;
+            let nsacon = topology
+                .products
+                .iter()
+                .find(|p| p.path.ends_with("/NSACON"))
+                .context("storage connection table")?;
+            assert_eq!(nsacon.shape, [2]);
+            assert_eq!(nsacon.bytes, [(-1i32).to_le_bytes(), mesh_fill].concat());
+        }
+        // The strict writer still requires mixed geometry qualification.
+        assert!(compile(&input, &[]).is_err());
+        Ok(())
     }
 }

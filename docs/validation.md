@@ -307,12 +307,15 @@ Rust follows the ordering that native 7.0.2 writes.
 The g02 7.0.2 reference was generated through `RasProcess.compute_geometry` and
 matches all 20 emitted datasets.
 
-#### Mixed topology diagnostics on 7.0.2
+#### Mixed topology diagnostics
 
 The comparison path in `xs-htab --compare` builds direct 1D/2D reach connections and
 laterals to 2D flow areas. A 2D flow area has no water-level row in the 1D Skyline
 matrix. A downstream mesh endpoint uses the reach's local discharge in the terminal
-row, and native's packed `NSACON` has a zero slot for each direct mesh connection.
+row, and native's packed `NSACON` reserves a slot for each direct mesh connection.
+Native 7.0.1 fills the unused mesh slot with `0xCDCDCDCD` on Bald Eagle g08
+and g10. The 7.0.2 references store zero. `xs-htab --compare` selects the fill
+from the input's `File Version` and accepts both versions.
 
 | Geometry | Selected topology datasets and attributes, plus storage polygon area where present | `XSEC Info` |
 |---|---|---|
@@ -322,10 +325,21 @@ row, and native's packed `NSACON` has a zero slot for each direct mesh connectio
 | Muncie g02 | 46/46 bitwise | All three columns bitwise |
 | Muncie g04 | 46/46 bitwise | All three columns bitwise |
 
-The [diagnostic evidence](../evidence/hec-examples-7.0x/mixed-topology-702.json)
-records the native and Rust hashes. Whole mixed geometries remain behind the scope
-guard. Bridge and culvert families, inline structure products, compound openings and
-complete mixed-geometry write-back each need their own validation.
+The [7.0.2 diagnostic evidence](../evidence/hec-examples-7.0x/mixed-topology-702.json)
+records the native and Rust hashes.
+
+Scope overrides allowed comparison of the 2D mesh kernels on all five geometries
+with retained 7.0.1 and 7.0.2 references. The compared Stage 1 face profiles, Stage 2
+cell roughness, Stage 3 face tables and Stage 4 volume-elevation tables matched in
+both versions. On the Muncie g04 7.0.1 reference, the Manning's n region
+`Internal Cells` table has a different within-bin row order. The 1,918 entries
+have the same bin order and membership. All eight region datasets match
+the 7.0.2 reference.
+
+Strict `all` still refuses all five geometries. Full `Default Weir Connectivity`
+needs the river-side lateral station calculations. On Bald Eagle, native also
+produces bridge rating families on g06, g08 and g10 and inline structure products
+on g06 and g08. Combined write-back and solver handoff remain unverified.
 
 ### 3.10 Muncie
 
