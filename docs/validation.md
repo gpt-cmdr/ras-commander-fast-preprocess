@@ -629,7 +629,7 @@ Because the native tables are byte-identical to native, SV-01 and SV-02 prove th
 
 #### Public CI terrain-modifications fixture (`Chippewa_2D`)
 
-To eliminate CI skipping for terrain-modification face-crossing coverage, `tests/fixtures/chippewa_terrain_mods/` commits a compact public fixture derived from the HEC-RAS 7.0 `Chippewa_2D` example (433 cells, 814 faces, pure 2D, no scope overrides) with twelve face-crossing modification layers authored via `RasTerrainModWriter` and RAS Mapper's chunked/gzip `/Modifications` layout: `Channel_FaceCross` (`Levee`/`Channel`, `SetIfLower`), `Fill_GroundLine` (`Levee`/`Levee`, `SetValue`), `Levee_FaceCross` (`Levee`/`Levee`, `SetIfHigher`, bent sloped polyline), `Pond_ControlPts` (`Polygon`, `boundary_from_terrain` + 3 `Control Points`), `Polygons_Const` (`Polygon`, `SetValue`/`SetIfLower`/`Add`), `Ellipses_FaceCross` (`Circle`, circle + axis-aligned ellipse + rotated non-circular ellipse exercising W-1 on 7 faces + overlapping `Add` circle), `Polygons_ShapeZ` (`Polygon`, 3-col `[X, Y, Z]` `Use ShapeFile Z Elevations = 1` + interior `Control Points`), `Polygons_MultiPart` (`Polygon`, 2 disjoint islands + outer-with-hole), `Rectangles_FaceCross` (`Rectangle`, unrotated + rotated, all 4 merge modes), `Triangles_FaceCross` (`Triangle`, unrotated + rotated, all 4 merge modes), `Piers_FaceCross` (`Pier`, 135° dual-ellipse-cap + dual-triangle + mixed + cap-only), and `Trees_FaceCross` (`Tree`, rotated `Rectangular` + `Sharp` trunks with root wads across `SetValue`/`SetIfHigher`/`Add`). Native HEC-RAS 7.0.1 and 7.0.2 preprocessors produced 28/28 bitwise-identical 2D datasets on local disk (241 obstructed faces, 155 faces with changed minimum elevation, 171 cells with changed minimum elevation), and the engine matches both releases bitwise across Stages 1–4 (`814/814` faces, `461/461` face points, `433/433` cells, `12,706/12,706` cell volume-elevation values). The committed native 7.0.2 oracle runs unconditionally in CI (`ci_public_chippewa_terrain_mods_bitwise`, `ci_public_chippewa_w1_correction_opt_in_and_markers`), alongside fail-closed unit tests covering the remaining refused modification types (`Encroachment Polygon`, `Levee1`) and refused polygon sub-forms (`unsupported_native_types_are_refused`, `unsupported_polygon_phase2_subforms_are_refused`). Reproducer: `scripts/build_chippewa_terrain_mods_fixture.py`.
+To eliminate CI skipping for terrain-modification face-crossing coverage, `tests/fixtures/chippewa_terrain_mods/` commits a compact public fixture derived from the HEC-RAS 7.0 `Chippewa_2D` example (433 cells, 814 faces, pure 2D, no scope overrides) with twelve face-crossing modification layers authored via `RasTerrainModWriter` and RAS Mapper's chunked/gzip `/Modifications` layout: `Channel_FaceCross` (`Levee`/`Channel`, `SetIfLower`), `Fill_GroundLine` (`Levee`/`Levee`, `SetValue`), `Levee_FaceCross` (`Levee`/`Levee`, `SetIfHigher`, bent sloped polyline), `Pond_ControlPts` (`Polygon`, `boundary_from_terrain` + 3 `Control Points`), `Polygons_Const` (`Polygon`, `SetValue`/`SetIfLower`/`Add`), `Ellipses_FaceCross` (`Circle`, circle + axis-aligned ellipse + rotated non-circular ellipse exercising W-1 on 7 faces + overlapping `Add` circle), `Polygons_ShapeZ` (`Polygon`, 3-col `[X, Y, Z]` `Use ShapeFile Z Elevations = 1` + interior `Control Points`), `Polygons_MultiPart` (`Polygon`, 2 disjoint islands + outer-with-hole), `Rectangles_FaceCross` (`Rectangle`, unrotated + rotated, all 4 merge modes), `Triangles_FaceCross` (`Triangle`, unrotated + rotated, all 4 merge modes), `Piers_FaceCross` (`Pier`, 135° dual-ellipse-cap + dual-triangle + mixed + cap-only), and `Trees_FaceCross` (`Tree`, rotated `Rectangular` + `Sharp` trunks with root wads across `SetValue`/`SetIfHigher`/`Add`). Native HEC-RAS 7.0.1 and 7.0.2 preprocessors produced 28/28 bitwise-identical 2D datasets on local disk (241 obstructed faces, 155 faces with changed minimum elevation, 171 cells with changed minimum elevation), and the engine matches both releases bitwise across Stages 1–4 (`814/814` faces, `461/461` face points, `433/433` cells, `12,706/12,706` cell volume-elevation values). The committed native 7.0.2 oracle runs unconditionally in CI (`ci_public_chippewa_terrain_mods_bitwise`, `ci_public_chippewa_w1_correction_opt_in_and_markers`), alongside fail-closed unit tests covering the mixed stacks containing Phase 3 terrain modifications and refused polygon sub-forms (`phase3_layers_in_a_mixed_stack_are_refused`, `unsupported_polygon_phase2_subforms_are_refused`). Reproducer: `scripts/build_chippewa_terrain_mods_fixture.py`.
 
 #### Terrain-modifications Phase 2 native oracle matrix (`Chippewa_2D`, 7.0.1 and 7.0.2)
 
@@ -896,51 +896,62 @@ What has **not** been validated against native output:
 
 #### Phase 3 encroachment and legacy levee
 
-Phase 3 requires bitwise Stage 1–4 parity with HEC-RAS 7.0.2, including
-all terrain-modification face crossings and a verified unsteady solver
-handoff for both `Encroachment Polygon` and `Levee1`. Both layer types
-remain refused. Earlier releases provide supplementary evidence.
-
-Fast-Map evaluates these layers for bounded factor-1 terrain exports. The
-cached encroachment layer supplies a stored `SetIfHigher` TIN. The legacy
-`Levee1` layer requires a development TIN from the matching HEC-RAS release.
+The qualified forms are one cached `Encroachment Polygon` feature with
+unavailable results references and one `Levee1` feature with trapezoidal
+control sections and a release-matched development TIN. Both use
+`SetIfHigher`. The cached polygon uses its stored TIN with the existing
+Stage 1 polygon crossings and Stage 4 TIN evaluation. `Levee1` uses the
+maximum stored control-section reach for the Stage 1 ground-line
+footprint and the prepared TIN for profile and raster elevations.
 [Fast-Map terrain qualification](https://github.com/gpt-cmdr/ras-commander-fast-map/blob/e862e7ee39a034bcd8cc9cf6bd59909151b7a086/docs/terrain-qualification.md)
+
+Prepare the legacy levee TIN with HEC-RAS 7.0.2 and a RAS Commander
+source revision that provides `prepare_modification_tin`. The companion
+JSON is written beside the terrain HDF. The engine verifies its release,
+layer name and source terrain SHA-256.
+[RAS Commander preparation API](https://github.com/gpt-cmdr/ras-commander/blob/ee460e055d69d1ecd18c36a8afa05db536b762ee/ras_commander/native/terrain_export_host.py#L1621)
+
+```text
+python scripts/prepare_levee1_terrain.py PROJECT.rasmap TERRAIN.hdf
+ras-preprocess all GEOMETRY.g01.hdf --compare --out bundle
+```
 
 RAS Commander accepted the native 7.0.2 unsteady captures for the
 `Example2DFloodway.g01` / `p02` baseline and both modified copies. The
 captures use the same projected US survey foot mesh and include 34 2D
-datasets each. Each modification changed ten of those datasets. The
-diagnostic Rust replay compares the 12 products emitted by Stages 1–4.
+datasets each. Each modification changed ten hydraulic datasets. The
+engine regenerated 12 Stage 1?4 products, including all ten changed
+datasets. These products and the 22 datasets inherited from the input
+geometry matched the fresh native captures bitwise.
 
-| 7.0.2 replay | Bitwise products | Stage 1 face profiles | Stage 2 cell Manning’s n | Stage 3 face area curves | Stage 4 cell volume curves | Face-point elevations |
+The initial 6.6-to-7.0.2 upgrade changed 25 of 309 cached-case perimeter
+vertices by at most `6.26 ? 10??` US survey ft. RAS Commander
+flagged the changed perimeter. Native 7.0.2 and the engine were then run
+from byte-identical copies of the already upgraded text geometry and HDF.
+The accepted native captures preserved the bound perimeter bitwise.
+
+| 7.0.2 replay | Bitwise products | Stage 1 face profiles | Stage 2 cell Manning?s n | Stage 3 face area curves | Stage 4 cell volume curves | Face-point elevations |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Baseline | 12 / 12 | 26,654 / 26,654 | 13,093 / 13,093 | 26,654 / 26,654 | 13,093 / 13,093 | 14,378 / 14,378 |
 | Cached `Encroachment Polygon` | 12 / 12 | 26,654 / 26,654 | 13,093 / 13,093 | 26,654 / 26,654 | 13,093 / 13,093 | 14,378 / 14,378 |
-| `Levee1` with 7.0.2 development TIN | 4 / 12 | 26,643 / 26,654 | 13,093 / 13,093 | 26,643 / 26,654 | 13,092 / 13,093 | 14,378 / 14,378 |
+| `Levee1` with 7.0.2 development TIN | 12 / 12 | 26,654 / 26,654 | 13,093 / 13,093 | 26,654 / 26,654 | 13,093 / 13,093 | 14,378 / 14,378 |
 
-The cached polygon replay uses the stored 106-vertex, 143-triangle TIN
-with the existing Stage 1 polygon crossings and Stage 4 TIN evaluation.
-Native-geometry and engine-geometry solver runs both completed for the first
-hour of `p02` on HEC-RAS 7.0.2. Each plan HDF retained all 12 input geometry
-products bitwise, and 107 of 107 unsteady result datasets matched bitwise.
-The full-duration native control reached its runtime limit. The qualification
-applies to the cached TIN with unavailable results references. The tutorial’s
-results-driven `p03` encroachment generation is a separate case.
+The stored encroachment TIN has 106 vertices and 143 triangles. The
+release-matched levee TIN has 46 vertices and 66 triangles. Its maximum
+control-section reach is 64 ft.
+
+The paired native-geometry and engine-geometry solver runs each covered
+the first hour of unsteady plan `p02` using HEC-RAS 7.0.2. All 12 engine
+geometry products reached each solver unchanged. For each modification,
+107 of 107 unsteady result datasets matched bitwise. The full-duration
+native encroachment control reached its runtime limit.
+
+The tutorial?s results-driven `p03` encroachment generation remains outside
+this qualification. Earlier HEC-RAS releases provide supplementary evidence.
 [HEC 2D floodway tutorial](https://www.hec.usace.army.mil/confluence/rasdocs/hgt/latest/tutorials/2d-unsteady-flow/floodway-encroachment-analysis-2d)
 
-The release-matched `Levee1` TIN has 46 vertices and 66 triangles. The TIN
-outline and the exported offset-line footprints each leave 11 face profiles
-and 11 face area curves different. Five face minima and 11 low-elevation
-centroids differ. The eight differing products are `Faces Profile Info`,
-`Faces Profile Values`, `Faces Area Elevation Info`, `Faces Area Elevation
-Values`, `Faces Minimum Elevation`, `Faces Low Elevation Centroid`,
-`Cells Minimum Elevation` and `Cells Volume Elevation Values`. Supplying
-native face minima in a diagnostic replay matched all 13,093 cell volume
-curves and cell minima bitwise, isolating the remaining discrepancy to the
-face obstruction path. The `Levee1` solver handoff awaits full geometry parity.
-
 **Terrain modification forms refused or untested.**
-- Refused: `Encroachment Polygon`, `Levee1` layer types; multi-part polygons with `Use ShapeFile Z Elevations` (native throws `IndexOutOfRangeException`) or terrain-sampled `Generate Boundary Elevations`; single-part shape-file-Z polygons missing finite Z coordinates when `Generate Boundary Elevations = 0`; named ground-line systems whose layer has control points; boundary elevations sampled from the terrain under 6.6.
+- Refused forms include results-driven encroachments, unprepared legacy levees, mixed Phase 3 modification stacks, and multi-part polygons with `Use ShapeFile Z Elevations` (native throws `IndexOutOfRangeException`) or terrain-sampled `Generate Boundary Elevations`; single-part shape-file-Z polygons missing finite Z coordinates when `Generate Boundary Elevations = 0`; named ground-line systems whose layer has control points; boundary elevations sampled from the terrain under 6.6.
 - Bosque's clone terrain with `ElevRectangles` (SetValue lake): the clone link is now followed, but no native oracle exists (> 2 h native).
 - The seven K-only cases have not been rerun since workstream K.
 

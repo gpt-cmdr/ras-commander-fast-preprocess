@@ -10,6 +10,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
+pub use crate::digest::file_sha256;
 use anyhow::{Context, Result, ensure};
 use hdf5_reader::{ByteOrder, Dataset, Datatype, StringSize, group::Group};
 use serde::Serialize;
@@ -48,13 +49,6 @@ pub struct Receipt {
     pub exact_readback: bool,
     pub mtime_restored: bool,
     pub datasets: BTreeMap<String, DatasetReceipt>,
-}
-
-pub fn file_sha256(path: &Path) -> Result<String> {
-    let mut f = File::open(path).with_context(|| format!("opening {}", path.display()))?;
-    let mut hash = Sha256::new();
-    io::copy(&mut f, &mut hash)?;
-    Ok(format!("{:x}", hash.finalize()))
 }
 
 pub fn check_geometry(hdf: &GeometryHdf) -> Result<()> {

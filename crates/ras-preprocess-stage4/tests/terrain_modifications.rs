@@ -68,7 +68,7 @@ fn root_modifications_group_is_refused() {
     // Neither layer group carries a Type the reader knows, so both are refused by name and form.
     let m = unsupported_message(&path);
     assert!(
-        m.contains("have forms whose native HEC-RAS 7.0.1 rules are not reproduced"),
+        m.contains("have unsupported or unavailable native HEC-RAS inputs"),
         "{m}"
     );
     assert!(
@@ -156,8 +156,8 @@ fn unknown_layer_type_is_refused_with_its_form() {
 }
 
 #[test]
-fn unsupported_native_types_are_refused() {
-    // Types the native preprocessor applies whose rules are not yet qualified (Phase 3).
+fn phase3_layers_in_a_mixed_stack_are_refused() {
+    // Each qualified Phase 3 form is a singleton modification layer.
     let path = write(
         "untraced-mods.hdf",
         vec![
@@ -172,7 +172,7 @@ fn unsupported_native_types_are_refused() {
             ),
             (
                 "Modifications/L1".into(),
-                vec![Attr::text("Type", "Levee1")],
+                vec![Attr::text("Type", "Levee1"), Attr::text("Subtype", "Levee")],
             ),
         ],
     );
@@ -180,6 +180,7 @@ fn unsupported_native_types_are_refused() {
     for l in ["Enc (", "L1 ("] {
         assert!(m.contains(l), "{l}: {m}");
     }
+    assert_eq!(m.matches("a single modification layer").count(), 2, "{m}");
 }
 
 #[test]
