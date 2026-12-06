@@ -303,12 +303,27 @@ def _packed(info: np.ndarray, rows: int, what: str) -> np.ndarray:
     return counts
 
 
-def validate(manifest: dict, t: dict[str, np.ndarray]) -> list[str]:
+def _check_finite_table(name: str, values: np.ndarray, target: h5py.File) -> None:
+    if name.endswith(("Priessman Elevation", "Top of Pilot Channel")):
+        return
+    nonfinite = ~np.isfinite(values)
+    if not np.any(nonfinite):
+        return
+    if name == f"{PROPERTY_TABLES}/Cell Value":
+        native = target.get(name)
+        if (isinstance(native, h5py.Dataset) and native.shape == values.shape
+                and native.dtype == values.dtype):
+            # Preserve native surface-area overflow only at the same reach-cell row.
+            matching_overflow = np.isposinf(values[:, 2]) & np.isposinf(native[:, 2])
+            nonfinite[:, 2] &= ~matching_overflow
+    _check(not np.any(nonfinite), f"{name}: non-finite values")
+
+
+def validate(manifest: dict, t: dict[str, np.ndarray], target: h5py.File) -> list[str]:
     n = manifest["section_count"]
     for name, a in t.items():
         if a.dtype.kind == "f":
-            _check(bool(np.all(np.isfinite(a))) or name.endswith(("Priessman Elevation", "Top of Pilot Channel")),
-                   f"{name}: non-finite values")
+            _check_finite_table(name, a, target)
     for stem, cols in (("XSEC", 23), ("Cell", 3), ("Junction Cell", 3)):
         info = t.get(f"{PROPERTY_TABLES}/{stem} Info")
         if info is None:
@@ -325,15 +340,18 @@ def validate(manifest: dict, t: dict[str, np.ndarray]) -> list[str]:
     _check(xsec.shape[0] == n + inline_count, "XSEC Info: one row per section and inline structure")
     info = t[f"{FLOW}/Info"]
     _check(info.shape[0] == n, "Flow Distribution Info: one row per section")
-    _check(np.array_equal(info[:, 1], xsec[:n, 1] - 1), "Flow Distribution counts != HTAB rows - 1")
-    counts = _packed(info[:, :2], t[f"{FLOW}/Water Surface"].shape[0] - 1, "Flow Distribution Info")
-    del counts
+    # Native uses its own elevation grid for flow distribution and appends one padding row.
+    waters = t[f"{FLOW}/Water Surface"]
+    _packed(info[:, :2], waters.shape[0] - 1, "Flow Distribution Info")
+    _check(bool(np.all(waters[-1] == 0)), "Flow Distribution Water Surface: invalid padding row")
     width = int(manifest["slice_width"])
     _check(bool(np.all((info[:, 2] >= 1) & (info[:, 2] <= width))), "slice counts outside the width")
     for s in SLICES:
-        _check(t[f"{FLOW}/{s}"].shape == (t[f"{FLOW}/Water Surface"].shape[0], width), f"{s}: shape")
-    return ["inventory, dtypes and shapes", "finite values", "packed tables contiguous",
-            "table elevations strictly increasing", "flow-distribution rows follow HTAB rows"]
+        slices = t[f"{FLOW}/{s}"]
+        _check(slices.shape == (waters.shape[0], width), f"{s}: shape")
+        _check(bool(np.all(slices[-1] == 0)), f"{s}: invalid padding row")
+    return ["inventory, dtypes and shapes", "finite values or matching native reach-cell surface-area overflow",
+            "packed tables contiguous", "table elevations strictly increasing", "flow-distribution padding row"]
 
 
 def dataset_digest(obj: h5py.Dataset) -> str:
@@ -513,7 +531,7 @@ def write_back(target: Path, bundle: Path, output: Path, check_source: bool = Tr
                  "corrections": [c["id"] for c in manifest.get("corrections") or []]}
     with h5py.File(target, "r") as f:
         rec["target_checks"] = check_target(f, manifest, source)
-    rec["validation"] = validate(manifest, arrays)
+        rec["validation"] = validate(manifest, arrays, f)
     before = dataset_hashes(target)
     fd, tmp = tempfile.mkstemp(prefix=output.name + ".", suffix=".tmp", dir=output.parent)
     os.close(fd)
