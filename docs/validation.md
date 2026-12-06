@@ -1195,14 +1195,16 @@ geometry-preprocessing runs of a stock example (a local work folder).
 
 The 7.0.2 1D bundle includes pump nodes and the `PD` internal-boundary record for one pump station with a cross-section outlet. The inlet can be a storage area or another cross section on the same reach. The engine uses the authored pump curves, attributes and rules. Reach-cell grids start at the lowest surveyed endpoint elevation, including ground isolated by a levee. A profile ending at a levee uses a terminating waterline intersection.
 
+The four geometry references were captured with native Windows HEC-RAS 7.0.2.
+
 | Native unsteady geometry | Generated datasets matching bitwise |
 |---|---:|
-| Pumping Station `Pumps.g01` | 67/67 against retained Windows and fresh Slurm 7.0.2 witnesses |
-| Pumping Station with Rules `Pumps.g01` | 67/67 against retained Windows and fresh Slurm 7.0.2 witnesses |
-| Example 23 - Urban Modeling `OrleansEx.g04` | 69/69 against retained Windows 7.0.2 |
-| Mixed Flow Regime `MixedFlow.g01` | 51/51 against fresh Slurm 7.0.2 |
+| Pumping Station `Pumps.g01` | 67/67 |
+| Pumping Station with Rules `Pumps.g01` | 67/67 |
+| Example 23 - Urban Modeling `OrleansEx.g04` | 69/69 |
+| Mixed Flow Regime `MixedFlow.g01` | 51/51 |
 
-The portable Slurm full-plan launcher rewrote the supplied geometry during cache-reuse tests. Both the native and Rust-written pump caches then failed to produce a verified solver result. The bitwise geometry comparisons are complete and Slurm solver handoff remains open.
+Independent Wine captures agreed with all Windows geometry datasets for the two Pumping Station fixtures and Mixed Flow Regime. The HDF files have different checksums.
 
 The legacy horizontal Manning table in Mixed Flow Regime uses zero placeholders before the valid roughness at the first ground station and after the last active interval. The reader drops these unused rows while preserving validation of roughness on active intervals.
 
