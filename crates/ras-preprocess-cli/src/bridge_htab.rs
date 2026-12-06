@@ -17,7 +17,7 @@ use ras_commander_fast_preprocess_xs::bridge::{
 fn generated(
     bridge: &BridgeGeometry,
     native: &[[f32; 2]],
-    native_curves: &[Vec<[f32; 2]>],
+    native_curves: &[&[[f32; 2]]],
     requested: u32,
     submerged: Option<&HtabRequest>,
     correct_codes: bool,
@@ -57,14 +57,22 @@ fn generated(
             let post_seconds = started.elapsed().as_secs_f64();
             let pattern: String = stored.iter().enumerate().map(|(i, c)| {
                 match native_curves.get(i + 1) {
-                    Some(n) if n.len() == c.q.len() && n.iter().zip(c.q.iter().zip(&c.h)).all(|(p, (q, h))| p[0].to_bits() == q.to_bits() && p[1].to_bits() == h.to_bits()) => '1',
-                    Some(n) if n.len() == c.q.len() => 'v',
+                    Some(n) if n.len() == c.q.len() && n.len() == c.h.len() => {
+                        if n.iter().zip(c.q.iter().zip(&c.h)).all(|(p, (q, h))| {
+                            p[0].to_bits() == q.to_bits() && p[1].to_bits() == h.to_bits()
+                        }) {
+                            '1'
+                        } else {
+                            'v'
+                        }
+                    }
                     _ => '0',
                 }
             }).collect();
             json!({
                 "post_seconds": post_seconds,
                 "bitwise_curves": pattern.matches('1').count(),
+                "native_curves": native_curves.len() - 1,
                 "pattern": pattern,
                 "curves": stored.iter().map(|c| json!({"flow": c.q, "headwater": c.h})).collect::<Vec<_>>(),
             })
@@ -114,6 +122,14 @@ fn generated(
         "native_flow": native.iter().map(|p| p[0]).collect::<Vec<_>>(),
         "native_headwater": native.iter().map(|p| p[1]).collect::<Vec<_>>(),
         "calls": curve.calls.iter().map(|c| json!([c.flow, c.method as i32, c.headwater, c.energy, c.energy_stages])).collect::<Vec<_>>(),
+        "curve_rows_bitwise": submerged.as_ref().and_then(|report| {
+            let stored = report.get("stored")?;
+            let matches = stored.get("pattern")?.as_str()?;
+            Some(curve.flow.len() == native.len()
+                && pattern.bytes().all(|b| b == b'1')
+                && matches.len() == native_curves.len() - 1
+                && matches.bytes().all(|b| b == b'1'))
+        }),
         "submerged": submerged,
     })
 }
@@ -201,6 +217,38 @@ fn free_flow_methods(
     Ok((stages, None, detail))
 }
 
+/// Read the packed native flow/headwater curves in storage order.
+fn property_curves<'a>(info: &[i32], values: &'a [f32]) -> Result<Vec<&'a [[f32; 2]]>> {
+    let (index, extra_index) = info.as_chunks::<2>();
+    let (rows, extra_values) = values.as_chunks::<2>();
+    ensure!(
+        !index.is_empty() && extra_index.is_empty() && extra_values.is_empty(),
+        "malformed property table"
+    );
+    let mut next = 0;
+    let mut curves = Vec::with_capacity(index.len());
+    for &[start, count] in index {
+        let start = usize::try_from(start).context("negative property table offset")?;
+        let count = usize::try_from(count).context("negative property table count")?;
+        ensure!(
+            start == next && count > 0,
+            "invalid property table curve index"
+        );
+        let end = start + count;
+        curves.push(
+            rows.get(start..end)
+                .context("property table curve exceeds Values")?,
+        );
+        next = end;
+    }
+    ensure!(
+        next == rows.len(),
+        "property table has unindexed Values rows"
+    );
+    ensure!(curves[0].len() >= 2, "free-flow curve is incomplete");
+    Ok(curves)
+}
+
 fn compare_structure(
     hdf: &GeometryHdf,
     name: &str,
@@ -221,35 +269,16 @@ fn compare_structure(
             .to_owned()
     };
     let int = |key: &str| attrs.get(key).and_then(|v| v.as_i64());
-    let info = file
-        .dataset(&format!("{TABLES}/{name}/Info"))?
-        .read_array::<i32>()?
-        .into_raw_vec_and_offset()
-        .0;
-    let values = file
-        .dataset(&format!("{TABLES}/{name}/Values"))?
-        .read_array::<f32>()?
-        .into_raw_vec_and_offset()
-        .0;
+    let info = file.dataset(&format!("{TABLES}/{name}/Info"))?;
+    let values = file.dataset(&format!("{TABLES}/{name}/Values"))?;
     ensure!(
-        info.len() >= 2 && values.len() % 2 == 0,
-        "malformed property table"
+        matches!(info.shape(), [_, 2]) && matches!(values.shape(), [_, 2]),
+        "expected two-column property tables"
     );
-    let [start, count] = [info[0] as usize, info[1] as usize];
-    let points: Vec<[f32; 2]> = values[2 * start..2 * (start + count)]
-        .chunks_exact(2)
-        .map(|p| [p[0], p[1]])
-        .collect();
-    let curves: Vec<Vec<[f32; 2]>> = info
-        .chunks_exact(2)
-        .map(|r| {
-            let (s, n) = (r[0] as usize, r[1] as usize);
-            values[2 * s..2 * (s + n)]
-                .chunks_exact(2)
-                .map(|p| [p[0], p[1]])
-                .collect()
-        })
-        .collect();
+    let info = info.read_array::<i32>()?.into_raw_vec_and_offset().0;
+    let values = values.read_array::<f32>()?.into_raw_vec_and_offset().0;
+    let curves = property_curves(&info, &values)?;
+    let points = curves[0];
     let native = json!({
         "free_flow_points": int("Free Flow points"),
         "curves": int("Number Curves"),
@@ -276,7 +305,7 @@ fn compare_structure(
     };
     bridge.set_friction(mode);
     let generated =
-        generate.map(|n| generated(&bridge, &points, &curves, n, submerged, correct_codes));
+        generate.map(|n| generated(&bridge, points, &curves, n, submerged, correct_codes));
     // The first point has no solve and the last is the HW-max extension.
     let solved = &points[1..points.len().saturating_sub(1)];
     let flows: Vec<f32> = solved.iter().map(|p| p[0]).collect();
@@ -330,7 +359,6 @@ fn compare_structure(
         }).collect::<Vec<_>>(),
         "rust_seconds": seconds,
         "generated": generated,
-        "submerged_curves": "not generated",
     }))
 }
 
@@ -398,6 +426,18 @@ pub fn run(args: &Args) -> Result<()> {
                     .or(g["error"].as_str())
                     .unwrap_or(result["reason"].as_str().unwrap_or(""))
             );
+            if args.submerged && !g.is_null() {
+                let submerged = &g["submerged"];
+                let stored = &submerged["stored"];
+                if let Some(pattern) = stored["pattern"].as_str() {
+                    println!(
+                        "  stored submerged curves {}/{} bitwise: {pattern}",
+                        stored["bitwise_curves"], stored["native_curves"]
+                    );
+                } else if let Some(error) = submerged["error"].as_str() {
+                    println!("  submerged: {error}");
+                }
+            }
             continue;
         }
         if args.brief {
@@ -429,4 +469,24 @@ pub fn run(args: &Args) -> Result<()> {
         }))?
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::property_curves;
+
+    #[test]
+    fn property_curve_indices_must_cover_exactly_the_stored_rows() {
+        let rows = [0.0, 210.0, 40.0, 212.0, 10.0, 213.0];
+        let curves = property_curves(&[0, 2, 2, 1], &rows).unwrap();
+        assert_eq!(
+            curves,
+            [&[[0.0, 210.0], [40.0, 212.0]][..], &[[10.0, 213.0]][..]]
+        );
+
+        for index in [[0, 2, 1, 2], [0, 3, 3, 1], [0, 2, 2, -1], [0, 2, 3, 1]] {
+            assert!(property_curves(&index, &rows).is_err());
+        }
+        assert!(property_curves(&[0, 2], &rows).is_err());
+    }
 }
