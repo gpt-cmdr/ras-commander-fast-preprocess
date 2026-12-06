@@ -981,6 +981,19 @@ this qualification. Earlier HEC-RAS releases provide supplementary evidence.
 
 **Regression currency.** The last full sweep (41 K/L, 19 J, 22 families, 8 O, four real models) was on the workstream T binary. V, W and X reran only subsets. The one-mask D-4 build was checked on the 13-case X set, both J Composite LC cases and the full test suite. It changes output only where Composite LC is on and a 4,000-cell boundary changes a cell; among the recorded cases that is be-g01-clcmfn alone.
 
+### Multiple-opening authored geometry
+
+The cross-section crate reads `Geometry/Structures/Multiple Opening Attributes` in authored
+order and resolves its `Structure ID` to the parent structure. Each opening has its own upstream
+and downstream stagnation limits. Adjacent ranges can overlap. The 7.0.1 scope fixture for
+`MULTOPEN.g02` contains a five-barrel culvert opening and two bridge openings at Beaver Creek,
+Kentwood, river station 5.4. The native HDF contains the authored opening records and no
+structure property tables. The geometry bytes in the 6.6 and 7.0 example archives are identical.
+
+The `multiple-openings` refusal remains in effect. Qualification requires a fresh native
+structure property-table reference and comparison of the generated tables and connectivity.
+[HEC-RAS Applications Guide, Multiple Openings](https://www.hec.usace.army.mil/confluence/rasdocs/rasappguide/latest/multiple-openings-example-5)
+
 ## 9. ras-commander harness runs
 
 `GeomPreprocessor.validate_rust_equivalence` (ras-commander commit `245d71bc0`, branch at a local work folder; not in the shared a local work folder checkout at the time of workstream U) runs native HEC-RAS and the engine on the same geometry through RAS Commander and compares 28 datasets. Live runs on Muncie g02, reported by the maintainer. Engine binaries: `f0a8b24` and `45a5804`, both clean builds.
@@ -1074,7 +1087,7 @@ Fixture tests covered by the shared policy print `FIXTURE_SKIP` when an input is
 | `stage2_corrections` (9 tests) | cli | native default bitwise with the D-4 notice; D-4 correction and D-5 share approximation; `--hecras-workers`; the D-4 rule against native 7.0.2 at 4–16 workers; the D-2 correction; `--mode` alias; manifest; be-g01-clcmfn bitwise at 1 and 4 workers |
 | `regions` | cli | Muncie g04 `Geometry/Land Cover (Manning's n)` against native 7.0.2 |
 | `terrain_modifications` (6 tests) | stage4 | refusal of unsupported forms with the form named |
-| `scope` (8 tests) | cli | geometry scope check: exit code 3, `refused` record, nothing written, placeholders, plain-text fallback, `--allow-unqualified-component`; each component class on the `fixtures-scope` example geometries (`RAS_PREPROCESS_SCOPE_FIXTURES`); the in-scope oracles not refused |
+| `scope` | cli | retained multiple-opening layout and geometry scope check: exit code 3, `refused` record, nothing written, placeholders, plain-text fallback, `--allow-unqualified-component`; each component class on the `fixtures-scope` example geometries (`RAS_PREPROCESS_SCOPE_FIXTURES`); the in-scope oracles not refused |
 | `features` unit tests | hdf | structure classification, plain-text record counts, text-file lookup |
 | `native` (5 tests), unit tests (3) | structures | weir-map face points on every Bald Eagle connection; exact-or-refused stations; laterals refused; p05 2DBR tables (five bitwise, the US Cells residual pinned); RasGeomPreprocess inventory rules |
 
