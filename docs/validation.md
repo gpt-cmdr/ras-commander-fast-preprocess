@@ -1217,9 +1217,12 @@ preprocessing also requires matching the complete structure table layout and
 attributes and verifying write-back in HEC-RAS.
 
 The Bridge Hydraulics plan 03 variants each have 50 stored submerged curves
-for Beaver Creek, Kentwood 5.4. Two native 7.0.2 runs per variant produced
-identical structure tables. The retained fixture case folders contain the
+for Beaver Creek, Kentwood 5.4. The repeatability fixtures each use two
+Windows 7.0.2 runs with identical structure tables. Their folders contain the
 geometry HDF and its `native.json` receipt.
+
+Bridge qualification and solver handoff use Windows HEC-RAS 7.0.2 references.
+The Wine captures below are retained for historical comparisons.
 
 | Case | Bitwise curves after the submergence fallback | Bitwise curves with the terminal discharge limit |
 |---|---:|---:|
@@ -1262,10 +1265,12 @@ table and apply the plan encroachment check.
 
 #### Unsteady 7.0.2 bridge corpus
 
-The geometry ledger records 14 Windows refusals and one provisional Slurm
-Wine refusal in the 1D bridge cohort. Each row identifies one geometry and
-its archived unsteady plans. Baxter g02 also serves a steady plan. Mixed
-1D/2D geometries have a separate qualification lane.
+The 1D bridge cohort contains 15 geometries. The original replay recorded
+14 refusals against Windows references. A Windows 7.0.2 capture of
+`3Reach_with_Lat.g01` from plan `p01` completes the reference set. Each row
+identifies one geometry and its archived unsteady plans. Baxter g02 also
+serves a steady plan. Mixed 1D/2D geometries have a separate qualification
+lane.
 
 | HEC example | Geometry | Unsteady plans | Baseline refused components |
 | --- | --- | --- | --- |
