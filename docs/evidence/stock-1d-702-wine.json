@@ -1715,6 +1715,16 @@
       "archive_geometry_crc32": "e8980c52",
       "native_execution_receipt_sha256": "df74456374bbb6dcffc00d69dba1efa6b8a398761b73efb2b97ef5aa8ccc0bff",
       "reason": "No fresh compiled geometry artifact was produced"
+    },
+    {
+      "project": "Example 1 - Critical Creek",
+      "geometry": "g01",
+      "plan": "p01",
+      "geometry_member": "Applications Guide/Example 1 - Critical Creek/CRITCREK.g01",
+      "archive_geometry_crc32": "fe05a521",
+      "native_execution_receipt_sha256": "24806bd8228d2c126b239ae978742f3065b66bd297ca270ec0a76527c3dd8e4e",
+      "reason": "Fresh steady geometry HDF contained none of the 51 emitted dataset paths",
+      "native_hdf_sha256": "a3fbd6f7a2efedbd6e91c7763ad6fb2d96726ddb865a51dd79d5d9b1290d5ef2"
     }
   ]
 }

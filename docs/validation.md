@@ -1074,3 +1074,8 @@ covers every dataset emitted by `ras-preprocess all --compare --out`.
 | Storage Area Hydraulic Connection | g01 | Refused storage-area connection using a rating family |
 | Example 19 - Hydrologic Routing - ModPuls | g03 | Bitwise, 51/51 |
 | Example 21 - Overflow Gates | g01, g02, g03, g04, g05 | Refused inline structures in each geometry |
+
+A separate steady-plan pilot (Critical Creek g01, job `82521`) regenerated
+the geometry HDF. It contained none of the 51 emitted dataset paths. The plan
+HDF contained seven of those paths. This case remains without a comparable
+native geometry HDF.
