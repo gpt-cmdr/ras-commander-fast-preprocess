@@ -61,11 +61,12 @@ pub fn run(
     });
     version.record(&mut out);
     scope.record(g_hdf, &mut out);
-    if let Some(feature) = scope
-        .features
-        .features
-        .iter()
-        .find(|feature| feature.component == Component::InlineStructures)
+    if scope.one_d_qualified()
+        && let Some(feature) = scope
+            .features
+            .features
+            .iter()
+            .find(|feature| feature.component == Component::InlineStructures)
     {
         let rows = crate::xs_htab::structure_rows(&g)?;
         let reasons = crate::xs_htab::inline_refusals(&g, feature.count, &rows)?;

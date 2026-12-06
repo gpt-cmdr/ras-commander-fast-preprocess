@@ -369,6 +369,38 @@ fn inspect_reports_the_same_inline_refusal_as_all() {
     assert_eq!(inspected["components"][0]["id"], "inline-structures");
 }
 
+#[test]
+fn inspect_skips_inline_form_refusals_when_mixed_1d_2d_is_allowed() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = synthetic_with_2d_area(
+        dir.path(),
+        &[("Geometry/Cross Sections/Attributes", 2)],
+        &[],
+        "HEC-RAS 7.0.2 October 2026",
+    );
+    std::fs::write(
+        path.with_extension(""),
+        "River Reach=River,Reach\nType RM Length L Ch R = 5 ,30,,,,\n",
+    )
+    .unwrap();
+    let inspect = bin()
+        .args(["--allow-unqualified-component", "all", "inspect"])
+        .arg(&path)
+        .arg("--no-terrain")
+        .output()
+        .unwrap();
+    assert!(inspect.status.success());
+    let report = json(&inspect);
+    assert!(report["refused"].is_null(), "{report}");
+    assert!(
+        report["unqualified_components_allowed"]
+            .as_array()
+            .unwrap()
+            .contains(&Value::from("inline-structures")),
+        "{report}"
+    );
+}
+
 const TEXT_1D: &str = "\
 Geom Title=Synthetic
 River Reach=White           ,Muncie
