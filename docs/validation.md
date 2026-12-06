@@ -898,36 +898,46 @@ What has **not** been validated against native output:
 
 The engine refuses terrain HDF layers with `Type=Encroachment Polygon` or
 `Type=Levee1`. The Chippewa oracle qualifies `Type=Polygon` and `Type=Levee`
-among its twelve layers. Qualification for Phase 3 requires terrain HDF inputs
-that contain the two additional stored types.
+among its twelve layers.
 
-Fast-Map already uses native TINs for these types on bounded factor-1 terrain
-exports. Its cached encroachment case uses a populated `SetIfHigher` TIN, and
-its `Levee1` case uses a development TIN prepared by the matching native release.
-The 6.6 and 7.0.1 levee surfaces differed at 568 pixels, with a maximum absolute
-difference of 4.75 ft. These comparisons cover terrain rasters. Phase 3 also
-requires bitwise comparisons of the 2D geometry preprocessing tables. See the
+Fast-Map applies native TINs for these types on bounded factor-1 terrain
+exports. A cached encroachment polygon supplies a stored `SetIfHigher` TIN.
+For `Levee1`, the matching native release prepares the development TIN.
+The 6.6 and 7.0.1 levee surfaces differed at 568 pixels, with a maximum
+absolute difference of 4.75 ft. The preprocessor's existing triangle
+rasterizer matched all 136,800 pixels across the retained encroachment
+exports after native export rounding. See the
 [Fast-Map terrain qualification](https://github.com/gpt-cmdr/ras-commander-fast-map/blob/e862e7ee39a034bcd8cc9cf6bd59909151b7a086/docs/terrain-qualification.md).
 
-The preprocess triangle rasterizer replayed the retained encroachment TIN
-on the same export grid. It used 106 points and 143 triangles, covered 49,245
-pixels, and raised 18,413. After the native export rounding, all 136,800
-pixels matched both 6.6 exports and both 7.0.1 exports bitwise. The raster
-fixture contains no paired native geometry HDF. `Levee1` still needs a direct
-HDF load case and a release-matched geometry comparison.
+HEC-RAS 7.0.2 wrote 34 2D datasets for the unsteady `Example2DFloodway`
+`g01` / `p02` baseline and for two copies with one transplanted
+modification each. All three used the same projected US survey foot mesh.
+The ten hydraulic datasets affected by each modification cover face
+profiles, face area curves, face-point and face minimum elevations, low
+elevation centroids, and cell minimum elevations and volume curves. The
+other 24 2D datasets matched the baseline bitwise.
 
-The HEC [2D floodway tutorial](https://www.hec.usace.army.mil/confluence/rasdocs/hgt/latest/tutorials/2d-unsteady-flow/floodway-encroachment-analysis-2d)
-describes how the encroached run creates a sloped fill and recomputes the
-hydraulic property tables. Both public floodway tutorial downloads contain base
-terrain HDFs. The geometry and terrain produced by the encroached run are needed
-to compare the generated modification.
+| Diagnostic replay against the 7.0.2 geometry | Face profiles, Stage 1 | Cell Manning's n, Stage 2 | Face area curves, Stage 3 | Cell volume curves, Stage 4 | Face-point elevations |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Unmodified baseline | 26,654 / 26,654 | 13,093 / 13,093 | 26,654 / 26,654 | 13,093 / 13,093 | 14,378 / 14,378 |
+| Cached `Encroachment Polygon`, loaded from the terrain HDF | 26,654 / 26,654 | 13,093 / 13,093 | 26,654 / 26,654 | 13,093 / 13,093 | 14,378 / 14,378 |
+| `Levee1`, using the retained 7.0.1 development TIN | 26,643 / 26,654 | 13,093 / 13,093 | 26,643 / 26,654 | 13,092 / 13,093 | 14,378 / 14,378 |
 
-For each type, compare an active modification on a real mesh with the equivalent
-unmodified native run to establish which tables change. Compare the engine to
-the modified native run bitwise across face profiles, face-point elevations,
-cell volumes, and the other 2D tables. Record the layer type from the terrain HDF,
-input hashes, and native release with the comparison. Start with 7.0.2, then
-check 6.6 and 6.4.1 and include 7.0.1 where usable.
+The cached polygon replay uses 106 vertices and 143 triangles and shares
+the existing Stage 1 polygon buffer and Stage 4 TIN evaluation. Without
+the buffer, 37 face profiles differ. With it, the packed profile, face
+area and cell volume arrays, face minima, low elevation centroids, cell
+surface areas and cell minima match bitwise.
+
+RAS Commander flagged a perimeter change during 6.6 geometry upgrade for
+the baseline and cached cases. It could not verify the preprocessing
+child's exit status for the levee case. These captures support diagnostics.
+Release qualification still requires confirmed 7.0.2 captures, a
+release-matched `Levee1` development surface, 7.0.1 comparison and a
+verified 7.0.2 unsteady solver handoff. The cached-layer diagnostics use
+stored TIN data with unavailable results references. The tutorial's
+results-driven `p03` encroachment generation is a separate case.
+[HEC 2D floodway tutorial](https://www.hec.usace.army.mil/confluence/rasdocs/hgt/latest/tutorials/2d-unsteady-flow/floodway-encroachment-analysis-2d)
 
 **Terrain modification forms refused or untested.**
 - Refused: `Encroachment Polygon`, `Levee1` layer types; multi-part polygons with `Use ShapeFile Z Elevations` (native throws `IndexOutOfRangeException`) or terrain-sampled `Generate Boundary Elevations`; single-part shape-file-Z polygons missing finite Z coordinates when `Generate Boundary Elevations = 0`; named ground-line systems whose layer has control points; boundary elevations sampled from the terrain under 6.6.
