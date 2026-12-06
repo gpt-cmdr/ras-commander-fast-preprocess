@@ -42,7 +42,7 @@ A geometry that holds one of these is refused as a whole, before anything is wri
 | Some ineffective-flow obstruction layouts (for example Manning's n Calibration g01) | The layouts are not reproduced bitwise. |
 | Inline structures without a supported crest profile or a unique pair of adjacent bounding sections | The engine cannot build the auxiliary HTAB or place the split cells. |
 | A junction whose endpoint order is unknown (no plain-text `.g##` beside the HDF) | The endpoint order comes from the plain-text geometry. |
-| Storage-area association tables | Not computed. |
+| Storage-area association tables | The engine does not compute these tables. LWI East Louisiana Coastal g03 triggers `sa-2d-refused` on the native `Infiltration` and `Percent Impervious` groups under `Geometry/Storage Areas`. Both groups contain association data for two storage areas. See the [RM-03 verification](validation.md#33-lwi-east-louisiana-coastal-lwi-elc-g03). |
 | 2D-structure family of curves; the river side of lateral structures | Kept as native HEC-RAS stored them; not regenerated. |
 | Pumps with a 2D-area end but no stored centerline; pipe-node sampling on ground-line or ellipse terrain modifications | Not compared with native output. |
 | Pre-7.0.2 drop-inlet and flap-gate pipe attribute layout | HEC-RAS 7.0.2 migrates it when it writes the geometry. |
