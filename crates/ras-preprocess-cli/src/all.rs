@@ -1161,13 +1161,12 @@ fn mixed_refusal(
     version.record(&mut report);
     scope.record(&args.g_hdf, &mut report);
     report["refused"] = json!({"reason": "mixed-river-refused", "message": message});
-    if let Some(p) = &args.report {
-        if let Err(error) = serde_json::to_string_pretty(&report)
+    if let Some(p) = &args.report
+        && let Err(error) = serde_json::to_string_pretty(&report)
             .map_err(anyhow::Error::from)
             .and_then(|text| std::fs::write(p, text).map_err(anyhow::Error::from))
-        {
-            return error;
-        }
+    {
+        return error;
     }
     crate::scope::Refused { report, message }.into()
 }
