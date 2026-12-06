@@ -42,6 +42,8 @@ const KNOWN_STRUCTURES: [&str; 5] = ["Bridge", "Culvert", "Inline", "Lateral", "
 /// Label of a geometry-level refusal for an inline structure the engine
 /// cannot place.
 pub(crate) const INLINE_UNPLACED: &str = "inline structure without adjacent bounding sections";
+/// Label for inline structures that share one pair of bounding sections.
+pub(crate) const INLINE_SHARED_CELL: &str = "multiple inline structures in one reach cell";
 /// Label of a geometry-level refusal for an unrecognised structure type.
 pub(crate) const UNKNOWN_STRUCTURE: &str = "structure type not established for the 1D tables";
 
@@ -143,7 +145,7 @@ fn read_inline(
         .windows(2)
         .any(|pair| pair[0].upstream == pair[1].upstream)
     {
-        push_once(unsupported, "multiple inline structures in one reach cell");
+        push_once(unsupported, INLINE_SHARED_CELL);
     }
     Ok(out)
 }

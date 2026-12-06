@@ -430,46 +430,38 @@ fn inline_form_refusal(row: &BTreeMap<String, AttrValue>) -> Option<&'static str
     None
 }
 
-/// Structure and storage-area products that a 1D bundle would otherwise leave stale.
-fn structure_refusals(hdf: &GeometryHdf) -> Result<Vec<String>> {
+pub(crate) fn structure_rows(hdf: &GeometryHdf) -> Result<Vec<BTreeMap<String, AttrValue>>> {
+    let Ok(ds) = hdf.file().dataset("Geometry/Structures/Attributes") else {
+        return Ok(Vec::new());
+    };
+    Ok(decode_compound_records(&ds.read_raw_bytes()?, ds.dtype()).unwrap_or_default())
+}
+
+fn structure_text<'a>(row: &'a BTreeMap<String, AttrValue>, name: &str) -> &'a str {
+    row.get(name)
+        .and_then(AttrValue::as_str)
+        .unwrap_or_default()
+        .trim()
+}
+
+/// Inline forms whose native preprocessing products this engine cannot reproduce.
+pub(crate) fn inline_refusals(
+    hdf: &GeometryHdf,
+    inline_count: u64,
+    rows: &[BTreeMap<String, AttrValue>],
+) -> Result<Vec<String>> {
     let mut reasons = Vec::new();
-    let inline_count = features::scan(hdf)?.count(Component::InlineStructures);
-    let file = hdf.file();
     let mut inline_rows = 0;
-    if let Ok(ds) = file.dataset("Geometry/Structures/Attributes")
-        && let Some(rows) = decode_compound_records(&ds.read_raw_bytes()?, ds.dtype())
+    for row in rows
+        .iter()
+        .filter(|row| structure_text(row, "Type") == "Inline")
     {
-        for row in rows {
-            let text = |k: &str| {
-                row.get(k)
-                    .and_then(ras_commander_fast_preprocess_hdf::AttrValue::as_str)
-                    .unwrap_or_default()
-                    .trim()
-                    .to_owned()
-            };
-            let integer = |k: &str| {
-                row.get(k)
-                    .and_then(ras_commander_fast_preprocess_hdf::AttrValue::as_i64)
-                    .unwrap_or(0)
-            };
-            if text("Type") == "Inline" {
-                inline_rows += 1;
-                if let Some(reason) = inline_form_refusal(&row) {
-                    reasons.push(format!(
-                        "inline-structures: {}: {reason}",
-                        text("Groupname")
-                    ));
-                }
-            }
-            // Native evaluates a Weir/Gate/Culverts connection with Use RC Family through a
-            // rating family (Structures/Property Tables), culverts or not.
-            let family = text("Mode") == "Weir/Gate/Culverts" && integer("Use RC Family") != 0;
-            if text("Type") == "Connection" && (family || integer("Culvert Groups") > 0) {
-                reasons.push(format!(
-                    "sa-connections: connection {} is evaluated through a rating family, which the engine does not compute",
-                    text("Connection")
-                ));
-            }
+        inline_rows += 1;
+        if let Some(reason) = inline_form_refusal(row) {
+            reasons.push(format!(
+                "inline-structures: {}: {reason}",
+                structure_text(row, "Groupname")
+            ));
         }
     }
     if inline_rows != inline_count {
@@ -481,13 +473,38 @@ fn structure_refusals(hdf: &GeometryHdf) -> Result<Vec<String>> {
                 "inline-structures: mixed 1D/2D geometries require native preprocessing".into(),
             );
         }
-        if let Ok(group) = file.group(STRUCTURE_TABLES) {
+        if let Ok(group) = hdf.file().group(STRUCTURE_TABLES) {
             let (groups, datasets) = group.member_names()?;
             if !groups.is_empty() || !datasets.is_empty() {
                 reasons.push("inline-structures: existing structure rating tables require native preprocessing".into());
             }
         }
     }
+    Ok(reasons)
+}
+
+/// Structure and storage-area products that a 1D bundle would otherwise leave stale.
+fn structure_refusals(hdf: &GeometryHdf) -> Result<Vec<String>> {
+    let inline_count = features::scan(hdf)?.count(Component::InlineStructures);
+    let rows = structure_rows(hdf)?;
+    let mut reasons = inline_refusals(hdf, inline_count, &rows)?;
+    for row in rows
+        .iter()
+        .filter(|row| structure_text(row, "Type") == "Connection")
+    {
+        let integer = |name: &str| row.get(name).and_then(AttrValue::as_i64).unwrap_or(0);
+        // Native evaluates a Weir/Gate/Culverts connection with Use RC Family through a
+        // rating family (Structures/Property Tables), culverts or not.
+        let family =
+            structure_text(row, "Mode") == "Weir/Gate/Culverts" && integer("Use RC Family") != 0;
+        if family || integer("Culvert Groups") > 0 {
+            reasons.push(format!(
+                "sa-connections: connection {} is evaluated through a rating family, which the engine does not compute",
+                structure_text(row, "Connection")
+            ));
+        }
+    }
+    let file = hdf.file();
     if let Ok(group) = file.group(ras_commander_fast_preprocess_xs::STORAGE_AREAS) {
         let (groups, _) = group.member_names()?;
         if !groups.is_empty() {

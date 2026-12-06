@@ -332,6 +332,43 @@ fn empty_placeholder_tables_are_not_features() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+#[test]
+fn inspect_reports_the_same_inline_refusal_as_all() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = synthetic_labelled(
+        dir.path(),
+        &[("Geometry/Cross Sections/Attributes", 2)],
+        "HEC-RAS 7.0.2 October 2026",
+    );
+    std::fs::write(
+        path.with_extension(""),
+        "River Reach=River,Reach\nType RM Length L Ch R = 5 ,30,,,,\n",
+    )
+    .unwrap();
+    let inspect = bin().arg("inspect").arg(&path).output().unwrap();
+    assert!(inspect.status.success());
+    let output = dir.path().join("bundle");
+    let all = bin()
+        .arg("all")
+        .arg(&path)
+        .arg("--out")
+        .arg(&output)
+        .output()
+        .unwrap();
+    assert_eq!(all.status.code(), Some(EXIT_REFUSED));
+    assert!(!output.exists());
+
+    let inspected = &json(&inspect)["refused"];
+    let computed = &json(&all)["refused"];
+    assert_eq!(inspected["reason"], "1d-tables-refused");
+    assert_eq!(inspected["items"], computed["items"]);
+    assert_eq!(
+        inspected["items"],
+        serde_json::json!(["inline-structures: matching HDF structure attributes are required"])
+    );
+    assert_eq!(inspected["components"][0]["id"], "inline-structures");
+}
+
 const TEXT_1D: &str = "\
 Geom Title=Synthetic
 River Reach=White           ,Muncie
