@@ -305,8 +305,9 @@ the native Vermilion infiltration parameters, including cell 68803.
 Native can omit the final tile row or column when it compares the partial-pixel range to a
 map-unit epsilon. The omitted pixels contribute as NoData. The engine reproduces this behavior
 in the Composite LC pass. Use `--correct-tiff-tile-drop` to read every overlapping GeoTIFF
-tile. The default reproduces the 60 affected cells in the Bald Eagle g09 fixture with 120 ft
-land cover. [R2b comparison](../evidence/residuals-r2b/fullcmp-lc120-r2b.json)
+tile. The default resolves differences in 60 Manning's n values, 65 curve numbers,
+57 initial abstraction ratios, 16 percent-impervious values and eight cell classes in the
+Bald Eagle g09 fixture with 120 ft land cover. [R2b comparison](../evidence/residuals-r2b/fullcmp-lc120-r2b.json)
 
 ## Open items
 
@@ -315,7 +316,7 @@ land cover. [R2b comparison](../evidence/residuals-r2b/fullcmp-lc120-r2b.json)
 3. ~~Decide D-2 and D-3.~~ Decided in R2 (see D-1, D-2, D-3).
 4. ~~Polygon containment near a ring's closure.~~ D-7 resolves the remaining Vermilion infiltration cell, 68803.
 5. ~~**Levee control points at a feature end.**~~ **Closed in R2:** ELC face 49594 came from the equal-station merge action, not from the control points. Earlier note, workstream P (resolved by workstream R except ELC face 49594): Workstream T compared native the native routine for the feature with Rust's ribbon TIN: identical (379 points, 594 triangles, every z). The remaining 0.029 ft is in the splice: native leaves the levee at a base vertex where it is 0.0286 ft above the base.
-6. ~~Composite LC with land cover coarser than the cells.~~ D-8 resolves the 60 tile-edge cells in the Bald Eagle 120 ft test.
+6. ~~Composite LC with land cover coarser than the cells.~~ D-8 resolves the tile-edge differences in the Bald Eagle 120 ft test.
 
 ## P1. Pipe-network defects in 7.0.2
 

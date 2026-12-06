@@ -604,7 +604,7 @@ The paragraph below records the earlier state.
 |---|---|---|---|---|
 | Vermilion cell 68803 | RM-04 | D-7 reproduces native's flagged edges in the Stage 2 containment TIN. Infiltration parameters are bitwise. | closed | [R2b comparison](../evidence/residuals-r2b/fullcmp-ve-r2b.json) |
 | Vermilion 6 long faces | RM-04 | `Faces Area Elevation` (n 2.1e-5), 5 centroids | native nondeterminism (L-1). Decided in R2: keep the deterministic serial result, which equals one native output bitwise; excluded from parity | — |
-| Composite LC on coarse land cover | S-1 lc120 | D-8 reproduces the native GeoTIFF tile omission. The 60 affected cells are bitwise. | closed | [R2b comparison](../evidence/residuals-r2b/fullcmp-lc120-r2b.json) |
+| Composite LC on coarse land cover | S-1 lc120 | D-8 reproduces the native GeoTIFF tile omission. All compared datasets are bitwise, including the 60 previously differing Manning's n values. | closed | [R2b comparison](../evidence/residuals-r2b/fullcmp-lc120-r2b.json) |
 | Region `Internal Cells` order | Muncie g04, Bald Eagle g11 | The engine reproduces native 7.0.2 bin order and sorts cell IDs within each bin. Native 7.0.1 preserves the same bin order and membership, with variable row order within each bin. | bitwise in both tested 7.0.2 Muncie runs. 7.0.1 within-bin order differs | [R2-1 test](../crates/ras-preprocess-cli/tests/regions.rs) |
 | N-3 type id | RM-01, RM-04 | t is fitted (9, 10 and 15 indistinguishable), not established | another host flow could change order-sensitive stitch cells by a few pixels | Q-1 |
 | Override sub-raster | — | sub-raster refuted on three oracles; not implemented | no oracle shows it | S-1 / M.3 follow-up |
