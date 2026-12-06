@@ -385,7 +385,9 @@ g10 (181, 10 and 42 rows, respectively).
 The 7.0.2 combined Muncie write-back matched 25 cross-section datasets,
 40 solver-connectivity datasets, six group attributes, 12 mesh datasets and
 158 weir-map rows in each geometry. Muncie g04 additionally matched all eight
-land-cover region datasets. The writer stages the cross-section, mesh and weir
+land-cover region datasets. The production command ran without scope overrides.
+Each written HDF was byte-identical to its retained native reference. The writer
+stages the cross-section, mesh and weir
 tables in one copy and verifies the retained solver connectivity and land-cover
 region tables byte for byte before replacing it.
 
