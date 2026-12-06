@@ -23,7 +23,7 @@ no table for the unqualified component.
 | 1D bridges (`bridges`) | Every geometry | The bridge family of curves (pressure, weir, WSPRO, sloped low chords, submerged curves) is not complete, and no structure table is bitwise against native HEC-RAS 7.0.2. The `bridge-htab` and `bridge-energy` subcommands are comparison diagnostics only and write no tables. |
 | 1D culverts (`culverts`) | Every geometry | Culvert families are bitwise on some single-shape fixtures only; roadway iteration, multi-group culverts and some submerged outlets are open, and no HEC-RAS plan compute has been qualified from written culvert tables. `culvert-htab` is a comparison diagnostic; its `--out` bundle is refused without `--allow-unqualified-component culverts`. |
 | Multiple openings (`multiple-openings`) | Every geometry | Not implemented: their tables depend on the bridge and culvert families above. |
-| Inline structures (`inline-structures`) | Every geometry | The connectivity and the auxiliary cross-section rows are bitwise, but the structure's own rating tables are not computed. |
+| Inline structures (`inline-structures`) | Outside 1D-only HEC-RAS 7.0.2 geometry, or when a structure needs a culvert or separate rating family | The qualified weir and gated spillway forms produce an auxiliary HTAB, two reach cells and solver connectivity. Rating families, HTAB overrides, and mixed 1D/2D layouts require native preprocessing. [Validation](validation.md#inline-weirs-and-gated-spillways) |
 | Other structure types (`other-structures`) | Every geometry | Not implemented or compared. |
 | River reaches, cross sections, junctions (`river-reaches`, `cross-sections`, `junctions`) | Outside the qualified HEC-RAS 7.0.2 river layouts | `all` supports 1D-only geometry and a completed mixed geometry with one reach, one mesh, cross sections and weir-only laterals to the mesh. Mixed junctions and direct reach-to-mesh endpoints remain in diagnostic scope. |
 | Lateral structures (`lateral-structures`) | Outside the qualified HEC-RAS 7.0.2 river layouts | The mixed writer requires bitwise agreement between the generated and stored default weir maps. |
@@ -40,6 +40,7 @@ A geometry that holds one of these is refused as a whole, before anything is wri
 |---|---|
 | Cross sections with partial lids, or a lid soffit touching the ground | Closed lids are bitwise; these forms are not reproduced. |
 | Some ineffective-flow obstruction layouts (for example Manning's n Calibration g01) | The layouts are not reproduced bitwise. |
+| Inline structures without a supported crest profile or a unique pair of adjacent bounding sections | The engine cannot build the auxiliary HTAB or place the split cells. |
 | A junction whose endpoint order is unknown (no plain-text `.g##` beside the HDF) | The endpoint order comes from the plain-text geometry. |
 | Storage-area association tables | The engine does not compute these tables. LWI East Louisiana Coastal g03 triggers `sa-2d-refused` on the native `Infiltration` and `Percent Impervious` groups under `Geometry/Storage Areas`. Both groups contain association data for two storage areas. See the [RM-03 verification](validation.md#33-lwi-east-louisiana-coastal-lwi-elc-g03). |
 | 2D-structure family of curves | Kept as native HEC-RAS stored them. |
@@ -58,8 +59,9 @@ Processed, but with limited or no native comparison:
   error.
 - Plan computes from written tables: only a few 7.0.1 and 7.0.2 plans have been run (see the
   validation record, section 8).
-- The 1D path writes back through Python (`scripts/xs_tables/write_back.py`, h5py); it is not
-  pure Rust end to end.
+- `write-back-1d` requires a completed 7.0.2 geometry with existing datasets and matching
+  solver connectivity. Reconstructing a stripped geometry or writing a plan HDF from a 1D
+  bundle uses `scripts/xs_tables/write_back.py`.
 
 - Manning's n region `Internal Cells` matches native 7.0.2 in the Muncie g04 fixture and the strict Bald Eagle baseline. Native 7.0.1 differs in within-bin row order on Bald Eagle g01, g02, g03, g09 and g13, and Muncie g04. Bin order and membership agree in each case. See the [Windows baseline](validation.md#windows-baseline-at-93bf5bf).
 - Muncie g02 and g04 pass the mixed-river `all` path and HEC-RAS 7.0.2 solver handoff. Stage-only commands and mixed 7.0.1 remain guarded. Bald Eagle g06, g08 and g10 match the native weir maps and require bridge rating families. Bald Eagle g06 and g08 also require inline structure products. See the [mixed-topology comparison](validation.md#mixed-topology-diagnostics).

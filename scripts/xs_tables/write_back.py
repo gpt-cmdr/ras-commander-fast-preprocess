@@ -57,6 +57,8 @@ XS = "Geometry/Cross Sections"
 PROPERTY_TABLES = f"{XS}/Property Tables"
 FLOW = f"{XS}/Flow Distribution"
 XSEC_PROPERTIES = "Geometry/GeomPreprocess/XSEC Properties"
+STRUCTURE_ATTRIBUTES = "Geometry/Structures/Attributes"
+STRUCTURE_TABLES = "Geometry/Structures/Property Tables"
 SLICES = ("Area", "Conveyance", "Flow Normalized Velocity Factor",
           "Flow Normalized Shear Factor", "Top Width", "Wetted Perimeter")
 PROPERTIES_F4 = ("ELV", "Priessman Elevation", "Priessman Width", "SLGCH", "SLGV",
@@ -72,7 +74,7 @@ AUTHORED = (
     f"{XS}/Ineffective Blocks", f"{XS}/Obstruction Info", f"{XS}/Obstruction Blocks",
     "Geometry/River Centerlines/Attributes", "Geometry/Junctions/Attributes",
     # Inputs of the compiled connectivity and the storage-area polygon areas (workstream S2).
-    "Geometry/Structures/Attributes", "Geometry/Storage Areas/Attributes",
+    STRUCTURE_ATTRIBUTES, "Geometry/Storage Areas/Attributes",
     "Geometry/Storage Areas/Polygon Info", "Geometry/Storage Areas/Polygon Parts",
     "Geometry/Storage Areas/Polygon Points", "Geometry/2D Flow Areas/Attributes",
     "Geometry/Pump Stations/Attributes",
@@ -312,11 +314,13 @@ def validate(manifest: dict, t: dict[str, np.ndarray]) -> list[str]:
         same = owner[1:] == owner[:-1]
         _check(bool(np.all(np.diff(values[:, 0].astype(np.float64))[same] > 0)),
                f"{stem} Value: elevations must strictly increase within a table")
-    _check(t[f"{PROPERTY_TABLES}/XSEC Info"].shape[0] == n, "XSEC Info: one row per section")
+    xsec = t[f"{PROPERTY_TABLES}/XSEC Info"]
+    inline_count = manifest.get("inline_count", 0)
+    _check(type(inline_count) is int and inline_count >= 0, "invalid inline structure count")
+    _check(xsec.shape[0] == n + inline_count, "XSEC Info: one row per section and inline structure")
     info = t[f"{FLOW}/Info"]
     _check(info.shape[0] == n, "Flow Distribution Info: one row per section")
-    xsec = t[f"{PROPERTY_TABLES}/XSEC Info"]
-    _check(np.array_equal(info[:, 1], xsec[:, 1] - 1), "Flow Distribution counts != HTAB rows - 1")
+    _check(np.array_equal(info[:, 1], xsec[:n, 1] - 1), "Flow Distribution counts != HTAB rows - 1")
     counts = _packed(info[:, :2], t[f"{FLOW}/Water Surface"].shape[0] - 1, "Flow Distribution Info")
     del counts
     width = int(manifest["slice_width"])
@@ -355,21 +359,36 @@ def check_target(
     _check(fv == FILE_VERSION, f"root File Version {fv!r} != {FILE_VERSION!r}")
     _check(section_ids(f) == manifest["sections"], "the target's cross sections differ from the bundle's")
     checks.append("file version and section identifiers")
-    gp = f.get("Geometry/GeomPreprocess")
+    inline_count = manifest.get("inline_count", 0)
+    structures = f.get(STRUCTURE_ATTRIBUTES)
+    target_inline_count = (
+        np.count_nonzero(np.char.strip(structures["Type"]) == b"Inline")
+        if structures is not None and "Type" in (structures.dtype.names or ())
+        else 0
+    )
+    _check(target_inline_count == inline_count, "the target's inline structure count differs from the bundle's")
+    if inline_count:
+        families = f.get(STRUCTURE_TABLES)
+        _check(families is None or (isinstance(families, h5py.Group) and not len(families)),
+               "the target has structure rating tables")
+    gp = f.get(GEOM_PREPROCESS)
     if manifest.get("connectivity") is None:
         _check(gp is not None and all(g in gp for g in RETAINED_GROUPS),
                "the target lacks native 1D connectivity tables (Geometry/GeomPreprocess); preprocess it natively once")
         checks.append("native connectivity tables present and retained")
     else:
-        _check(gp is not None and "XSEC Properties" in gp, "the target lacks Geometry/GeomPreprocess/XSEC Properties")
+        if retain_connectivity:
+            _check(gp is not None and "XSEC Properties" in gp,
+                   "the target lacks Geometry/GeomPreprocess/XSEC Properties")
         checks.append("native connectivity verified against the bundle" if retain_connectivity
                       else "connectivity tables replaced from the bundle")
-    ics = gp.get("XSEC Properties")
+    ics = f.get(XSEC_PROPERTIES)
     if ics is not None and "ICS" in ics.attrs:
         _check(int(ics.attrs["ICS"]) == manifest["section_count"], "XSEC Properties ICS != section count")
     if source is not None:
         with h5py.File(source, "r") as s:
-            for name in AUTHORED:
+            inline_inputs = ("Geometry/Structures/Table Info", "Geometry/Structures/Profile Data") if inline_count else ()
+            for name in AUTHORED + inline_inputs:
                 a, b = s.get(name), f.get(name)
                 _check((a is None) == (b is None), f"{name}: present in only one of source and target")
                 if a is not None:
@@ -422,6 +441,9 @@ def write(f: h5py.File, manifest: dict, arrays: dict[str, np.ndarray]) -> None:
     if "ICS" in props.attrs:
         del props.attrs["ICS"]
     props.attrs.create("ICS", np.int32(n))
+    if manifest.get("inline_count", 0):
+        families = f.require_group(STRUCTURE_TABLES)
+        families.attrs["NRCF"] = np.int32(0)
     if manifest.get("corrections"):
         f.attrs[CORRECTIONS_ATTRIBUTE] = np.bytes_(";".join(c["id"] for c in manifest["corrections"]))
 
@@ -451,6 +473,10 @@ def write_back(target: Path, bundle: Path, output: Path, check_source: bool = Tr
             if conn:
                 write_connectivity(f, conn, conn_arrays)
         with h5py.File(tmp, "r") as f:
+            if manifest.get("inline_count", 0):
+                families = f[STRUCTURE_TABLES]
+                if len(families) or families.attrs["NRCF"] != np.int32(0):
+                    raise RuntimeError("empty structure rating-family group failed readback")
             for name, a in arrays.items():
                 d = f[name]
                 if d.shape != a.shape or d[()].tobytes() != a.astype(d.dtype).tobytes():

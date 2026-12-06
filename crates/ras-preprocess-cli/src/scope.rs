@@ -7,7 +7,7 @@
 //! The engine computes the 2D flow-area property tables; the 1D cross-section tables of
 //! 1D-only HEC-RAS 7.0.2 geometries, with their storage areas, lateral structures, SA/SA
 //! connections and compiled solver connectivity; and HEC-RAS 7.0.2 pipe-network and pump
-//! tables (`all --rebuild-pipes`, `pipes --out`). A geometry that holds inline structures,
+//! tables (`all --rebuild-pipes`, `pipes --out`). A geometry that holds unsupported inline-structure forms,
 //! bridges, culverts, multiple openings, SA/2D connections, pump stations outside a 7.0.2 pipe
 //! geometry, or 1D components outside the 1D scope (another `File Version`, or beside 2D flow
 //! areas), needs native preprocessing of those components. Every subcommand counts the
@@ -115,6 +115,7 @@ pub const QUALIFIED: &[Component] = &[
     Component::RiverReaches,
     Component::CrossSections,
     Component::Junctions,
+    Component::InlineStructures,
     Component::StorageAreas,
     Component::LateralStructures,
     Component::StorageAreaConnections,
@@ -126,10 +127,11 @@ pub const QUALIFIED: &[Component] = &[
 
 /// The 1D river components qualified only in a 1D-only HEC-RAS 7.0.2 geometry (never beside
 /// 2D flow areas).
-pub const ONE_D_RIVER_COMPONENTS: [Component; 4] = [
+pub const ONE_D_RIVER_COMPONENTS: [Component; 5] = [
     Component::RiverReaches,
     Component::CrossSections,
     Component::Junctions,
+    Component::InlineStructures,
     Component::LateralStructures,
 ];
 
@@ -141,10 +143,11 @@ pub const SA_COMPONENTS: [Component; 2] =
 
 /// The 1D components qualified in a 1D-only HEC-RAS 7.0.2 geometry: the river
 /// components of workstream D1 and the storage and structure components of workstream S2.
-pub const XS_COMPONENTS: [Component; 6] = [
+pub const XS_COMPONENTS: [Component; 7] = [
     Component::RiverReaches,
     Component::CrossSections,
     Component::Junctions,
+    Component::InlineStructures,
     Component::StorageAreas,
     Component::LateralStructures,
     Component::StorageAreaConnections,
@@ -154,7 +157,7 @@ pub const XS_COMPONENTS: [Component; 6] = [
 pub const XS_FILE_VERSION: &str = "HEC-RAS 7.0.2 October 2026";
 
 /// Whether the geometry is a mixed Storage Area + 2D geometry (2D flow areas with storage areas
-/// and/or SA connections, and no 1D river reaches, cross sections, junctions or lateral
+/// and/or SA connections, and no 1D river reaches, cross sections, junctions, inline or lateral
 /// structures).
 fn is_mixed_sa_2d(features: &GeometryFeatures, has_2d_areas: bool) -> bool {
     if !has_2d_areas {
@@ -1205,7 +1208,6 @@ mod tests {
             Component::Bridges,
             Component::Culverts,
             Component::MultipleOpenings,
-            Component::InlineStructures,
             Component::OtherStructures,
         ] {
             assert!(!is_qualified(c), "{c:?}");
@@ -1298,6 +1300,25 @@ mod tests {
             (Component::CrossSections, 0),
         ]);
         assert!(xs_scope_reason(&two_d, Some("HEC-RAS 7.0.1 June 2026"), true).is_none());
+    }
+
+    #[test]
+    fn inline_structures_require_a_1d_only_702_geometry() {
+        let inline = features(&[
+            (Component::CrossSections, 2),
+            (Component::InlineStructures, 1),
+        ]);
+        assert!(xs_scope_reason(&inline, Some(XS_FILE_VERSION), false).is_none());
+        for version in ["HEC-RAS 6.6 September 2024", "HEC-RAS 6.4.1 June 2023"] {
+            assert!(xs_scope_reason(&inline, Some(version), false).is_some());
+        }
+        let mixed = features(&[
+            (Component::StorageAreas, 1),
+            (Component::InlineStructures, 1),
+        ]);
+        assert!(!is_mixed_sa_2d(&mixed, true));
+        assert!(xs_scope_reason(&mixed, Some(XS_FILE_VERSION), true).is_some());
+        assert!(xs_scope_reason(&mixed, Some(XS_FILE_VERSION), false).is_some());
     }
 
     #[test]

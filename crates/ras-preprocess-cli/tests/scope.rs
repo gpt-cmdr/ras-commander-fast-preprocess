@@ -318,6 +318,7 @@ fn empty_placeholder_tables_are_not_features() {
         "river-reaches",
         "cross-sections",
         "junctions",
+        "inline-structures",
         "storage-areas",
         "lateral-structures",
         "sa-connections",
@@ -329,6 +330,75 @@ fn empty_placeholder_tables_are_not_features() {
     assert_eq!(v["qualified_components"], qualified);
     assert_eq!(m["qualified_components"], qualified);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn inspect_reports_the_same_inline_refusal_as_all() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = synthetic_labelled(
+        dir.path(),
+        &[("Geometry/Cross Sections/Attributes", 2)],
+        "HEC-RAS 7.0.2 October 2026",
+    );
+    std::fs::write(
+        path.with_extension(""),
+        "River Reach=River,Reach\nType RM Length L Ch R = 5 ,30,,,,\n",
+    )
+    .unwrap();
+    let inspect = bin().arg("inspect").arg(&path).output().unwrap();
+    assert!(inspect.status.success());
+    let output = dir.path().join("bundle");
+    let all = bin()
+        .arg("all")
+        .arg(&path)
+        .arg("--out")
+        .arg(&output)
+        .output()
+        .unwrap();
+    assert_eq!(all.status.code(), Some(EXIT_REFUSED));
+    assert!(!output.exists());
+
+    let inspected = &json(&inspect)["refused"];
+    let computed = &json(&all)["refused"];
+    assert_eq!(inspected["reason"], "1d-tables-refused");
+    assert_eq!(inspected["items"], computed["items"]);
+    assert_eq!(
+        inspected["items"],
+        serde_json::json!(["inline-structures: matching HDF structure attributes are required"])
+    );
+    assert_eq!(inspected["components"][0]["id"], "inline-structures");
+}
+
+#[test]
+fn inspect_skips_inline_form_refusals_when_mixed_1d_2d_is_allowed() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = synthetic_with_2d_area(
+        dir.path(),
+        &[("Geometry/Cross Sections/Attributes", 2)],
+        &[],
+        "HEC-RAS 7.0.2 October 2026",
+    );
+    std::fs::write(
+        path.with_extension(""),
+        "River Reach=River,Reach\nType RM Length L Ch R = 5 ,30,,,,\n",
+    )
+    .unwrap();
+    let inspect = bin()
+        .args(["--allow-unqualified-component", "all", "inspect"])
+        .arg(&path)
+        .arg("--no-terrain")
+        .output()
+        .unwrap();
+    assert!(inspect.status.success());
+    let report = json(&inspect);
+    assert!(report["refused"].is_null(), "{report}");
+    assert!(
+        report["unqualified_components_allowed"]
+            .as_array()
+            .unwrap()
+            .contains(&Value::from("inline-structures")),
+        "{report}"
+    );
 }
 
 const TEXT_1D: &str = "\

@@ -2,8 +2,8 @@ use std::{collections::BTreeMap, path::PathBuf};
 
 use anyhow::{Context, Result, ensure};
 use clap::Parser;
-use ras_commander_fast_preprocess_hdf::GeometryHdf;
 use ras_commander_fast_preprocess_hdf::features::{self, Component};
+use ras_commander_fast_preprocess_hdf::{AttrValue, GeometryHdf, attrs::decode_compound_records};
 use ras_commander_fast_preprocess_xs::{PROPERTY_TABLES, VALUE_COLUMNS, XSEC_PROPERTIES};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -436,75 +436,124 @@ pub fn sibling_text_geometry(g_hdf: &std::path::Path) -> Option<PathBuf> {
         .then(|| g_hdf.with_file_name(name))
 }
 
-/// Structure and storage-area products of other workstreams that a 1D bundle would
-/// otherwise leave stale: refused before anything is computed.
-fn structure_refusals(hdf: &GeometryHdf, mixed: bool) -> Result<Vec<String>> {
+const STRUCTURE_TABLES: &str = "Geometry/Structures/Property Tables";
+
+/// The native preprocessor emits an empty rating-family group for these inline forms.
+fn inline_form_refusal(row: &BTreeMap<String, AttrValue>) -> Option<&'static str> {
+    if row.get("Mode").and_then(AttrValue::as_str).map(str::trim) != Some("") {
+        return Some("expected the inline weir or gated spillway mode");
+    }
+    for field in [
+        "Culvert Groups",
+        "Use RC Family",
+        "Use Override HTabIBCurves",
+        "HTAB RC Count",
+    ] {
+        if row.get(field).and_then(AttrValue::as_i64) != Some(0) {
+            return Some(field);
+        }
+    }
+    None
+}
+
+pub(crate) fn structure_rows(hdf: &GeometryHdf) -> Result<Vec<BTreeMap<String, AttrValue>>> {
+    let Ok(ds) = hdf.file().dataset("Geometry/Structures/Attributes") else {
+        return Ok(Vec::new());
+    };
+    Ok(decode_compound_records(&ds.read_raw_bytes()?, ds.dtype()).unwrap_or_default())
+}
+
+fn structure_text<'a>(row: &'a BTreeMap<String, AttrValue>, name: &str) -> &'a str {
+    row.get(name)
+        .and_then(AttrValue::as_str)
+        .unwrap_or_default()
+        .trim()
+}
+
+/// Inline forms whose native preprocessing products this engine cannot reproduce.
+pub(crate) fn inline_refusals(
+    hdf: &GeometryHdf,
+    inline_count: u64,
+    rows: &[BTreeMap<String, AttrValue>],
+) -> Result<Vec<String>> {
     let mut reasons = Vec::new();
-    for feature in &features::scan(hdf)?.features {
-        if feature.component == Component::InlineStructures && feature.count > 0 {
+    let mut inline_rows = 0;
+    for row in rows
+        .iter()
+        .filter(|row| structure_text(row, "Type") == "Inline")
+    {
+        inline_rows += 1;
+        if let Some(reason) = inline_form_refusal(row) {
             reasons.push(format!(
-                "{}: {} inline structure(s) need the auxiliary inline HTAB and the split reach \
-                 cells, which the engine does not compute",
-                feature.id, feature.count
+                "inline-structures: {}: {reason}",
+                structure_text(row, "Groupname")
+            ));
+        }
+    }
+    if inline_rows != inline_count {
+        reasons.push("inline-structures: matching HDF structure attributes are required".into());
+    }
+    if inline_count > 0 {
+        if hdf.area_names().is_ok_and(|areas| !areas.is_empty()) {
+            reasons.push(
+                "inline-structures: mixed 1D/2D geometries require native preprocessing".into(),
+            );
+        }
+        if let Ok(group) = hdf.file().group(STRUCTURE_TABLES) {
+            let (groups, datasets) = group.member_names()?;
+            if !groups.is_empty() || !datasets.is_empty() {
+                reasons.push("inline-structures: existing structure rating tables require native preprocessing".into());
+            }
+        }
+    }
+    Ok(reasons)
+}
+
+/// Structure and storage-area products that a 1D bundle would otherwise leave stale.
+fn structure_refusals(hdf: &GeometryHdf, mixed: bool) -> Result<Vec<String>> {
+    let inline_count = features::scan(hdf)?.count(Component::InlineStructures);
+    let rows = structure_rows(hdf)?;
+    let mut reasons = inline_refusals(hdf, inline_count, &rows)?;
+    for row in rows
+        .iter()
+        .filter(|row| structure_text(row, "Type") == "Connection")
+    {
+        let integer = |name: &str| row.get(name).and_then(AttrValue::as_i64).unwrap_or(0);
+        // Native evaluates a Weir/Gate/Culverts connection with Use RC Family through a
+        // rating family (Structures/Property Tables), culverts or not.
+        let family =
+            structure_text(row, "Mode") == "Weir/Gate/Culverts" && integer("Use RC Family") != 0;
+        if family || integer("Culvert Groups") > 0 {
+            reasons.push(format!(
+                "sa-connections: connection {} is evaluated through a rating family, which the engine does not compute",
+                structure_text(row, "Connection")
             ));
         }
     }
     let file = hdf.file();
-    if let Ok(ds) = file.dataset("Geometry/Structures/Attributes")
-        && let Some(rows) = ras_commander_fast_preprocess_hdf::attrs::decode_compound_records(
-            &ds.read_raw_bytes()?,
-            ds.dtype(),
-        )
-    {
-        for row in rows {
-            let text = |k: &str| {
-                row.get(k)
-                    .and_then(ras_commander_fast_preprocess_hdf::AttrValue::as_str)
-                    .unwrap_or_default()
-                    .trim()
-                    .to_owned()
-            };
-            let integer = |k: &str| {
-                row.get(k)
-                    .and_then(ras_commander_fast_preprocess_hdf::AttrValue::as_i64)
-                    .unwrap_or(0)
-            };
-            if mixed
-                && (text("Type") != "Lateral"
-                    || text("Mode") != "Weir/Gate/Culverts"
-                    || text("US Type") != "XS"
-                    || text("DS Type") != "2D"
-                    || ["Culvert Groups", "Gate Groups", "Use RC Family"]
-                        .iter()
-                        .any(|field| {
-                            row.get(*field)
-                                .and_then(ras_commander_fast_preprocess_hdf::AttrValue::as_i64)
-                                != Some(0)
-                        }))
+    if mixed {
+        for row in &rows {
+            if structure_text(row, "Type") != "Lateral"
+                || structure_text(row, "Mode") != "Weir/Gate/Culverts"
+                || structure_text(row, "US Type") != "XS"
+                || structure_text(row, "DS Type") != "2D"
+                || ["Culvert Groups", "Gate Groups", "Use RC Family"]
+                    .iter()
+                    .any(|field| row.get(*field).and_then(AttrValue::as_i64) != Some(0))
             {
                 reasons.push(format!(
                     "mixed lateral {}: qualification covers weir-only links from a cross section to the mesh",
-                    text("RS")
-                ));
-            }
-            // Native evaluates a Weir/Gate/Culverts connection with Use RC Family through a
-            // rating family (Structures/Property Tables), culverts or not.
-            let family = text("Mode") == "Weir/Gate/Culverts" && integer("Use RC Family") != 0;
-            if text("Type") == "Connection" && (family || integer("Culvert Groups") > 0) {
-                reasons.push(format!(
-                    "sa-connections: connection {} is evaluated through a rating family, which the engine does not compute",
-                    text("Connection")
+                    structure_text(row, "RS")
                 ));
             }
         }
-    }
-    if mixed && let Ok(group) = file.group("Geometry/Structures/Property Tables") {
-        let (groups, datasets) = group.member_names()?;
-        if !groups.is_empty() || !datasets.is_empty() {
-            reasons.push(
-                "mixed lateral structures with separate rating tables require native preprocessing"
-                    .into(),
-            );
+        if let Ok(group) = file.group(STRUCTURE_TABLES) {
+            let (groups, datasets) = group.member_names()?;
+            if !groups.is_empty() || !datasets.is_empty() {
+                reasons.push(
+                    "mixed lateral structures with separate rating tables require native preprocessing".into(),
+                );
+            }
         }
     }
     if let Ok(group) = file.group(ras_commander_fast_preprocess_xs::STORAGE_AREAS) {
@@ -722,6 +771,7 @@ impl OneD {
             "power_body": self.power_body.name(),
             "corrections": [],
             "section_count": self.tables.sections,
+            "inline_count": self.geometry.inline.len(),
             "sections": self.geometry.sections.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(),
             "junctions": self.geometry.junctions,
             "slice_width": self.tables.slice_width,
@@ -750,6 +800,7 @@ impl OneD {
     pub fn summary(&self) -> Value {
         json!({
             "sections": self.tables.sections,
+            "inline_structures": self.geometry.inline.len(),
             "reach_cells": self.tables.get(&format!("{}/Cell Info", ras_commander_fast_preprocess_xs::PROPERTY_TABLES))
                 .map_or(0, |t| t.shape[0]),
             "junctions": self.geometry.junctions.len(),
@@ -1206,5 +1257,39 @@ mod tests {
             assert!(check_file_version(other, false).is_err());
             assert!(check_file_version(other, true).is_err());
         }
+    }
+}
+
+#[cfg(test)]
+mod inline_tests {
+    use super::*;
+
+    #[test]
+    fn inline_weir_or_gates_require_no_rating_family() {
+        let mut row = BTreeMap::from([
+            ("Mode".into(), AttrValue::Text(" ".into())),
+            ("Culvert Groups".into(), AttrValue::I64(0)),
+            ("Use RC Family".into(), AttrValue::U64(0)),
+            ("Use Override HTabIBCurves".into(), AttrValue::U64(0)),
+            ("HTAB RC Count".into(), AttrValue::I64(0)),
+        ]);
+        for gates in [0, 3] {
+            row.insert("Gate Groups".into(), AttrValue::I64(gates));
+            assert_eq!(inline_form_refusal(&row), None);
+        }
+        for field in [
+            "Culvert Groups",
+            "Use RC Family",
+            "Use Override HTabIBCurves",
+            "HTAB RC Count",
+        ] {
+            let original = row.insert(field.into(), AttrValue::I64(1)).unwrap();
+            assert_eq!(inline_form_refusal(&row), Some(field));
+            row.remove(field);
+            assert_eq!(inline_form_refusal(&row), Some(field));
+            row.insert(field.into(), original);
+        }
+        row.insert("Mode".into(), AttrValue::Text("Other".into()));
+        assert!(inline_form_refusal(&row).is_some());
     }
 }

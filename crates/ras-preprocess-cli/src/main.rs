@@ -19,10 +19,10 @@
 //!   `HEC-RAS 7.0.2 October 2026` is processed with a warning (`version_warning` in the JSON
 //!   report); `--require-supported-version` (hidden alias `--require-701`) makes it an error.
 //! - Qualified scope ([`scope::QUALIFIED`]): 2D flow areas and 2D/2D connections; river
-//!   reaches, cross sections, junctions, storage areas, lateral structures and SA/SA connections
+//!   reaches, cross sections, junctions, inline weirs and gated spillways, storage areas, lateral structures and SA/SA connections
 //!   in a 1D-only HEC-RAS 7.0.2 geometry (`xs-htab`, `all`); pipe networks, conduits, nodes and
 //!   their pump stations in a HEC-RAS 7.0.2 pipe geometry (`pipes`). Geometry with any other
-//!   component (inline structures, bridges, culverts, multiple openings, SA/2D connections, pump
+//!   component (bridges, culverts, multiple openings, SA/2D connections, pump
 //!   stations outside a pipe geometry, mixed 1D/2D) is refused by `stage1`, `stage4` and `all`
 //!   before anything is written: exit code 3, a `refused:` line on stderr and a JSON report with
 //!   `"status": "refused"` (see [`scope`]). `inspect` reports the components. `structures`
@@ -41,6 +41,7 @@ mod stage1;
 mod stage4;
 mod structures;
 mod version;
+mod write_back_1d;
 mod xs_htab;
 mod xs_step;
 
@@ -122,6 +123,9 @@ enum Command {
     Structures(structures::Args),
     /// Compare the experimental 1D cross-section HTAB component with native 7.0.2 tables.
     XsHtab(xs_htab::Args),
+    /// Regenerate and atomically replace the HTABs in a staged, completed 7.0.2 1D geometry.
+    #[command(name = "write-back-1d")]
+    WriteBack1d(write_back_1d::Args),
     /// Evaluate experimental open-channel bridge energy points without writing HTABs.
     BridgeEnergy(bridge_energy::Args),
     /// Compare experimental bridge headwater with native 7.0.2 free-flow curves.
@@ -177,6 +181,7 @@ fn main() -> ExitCode {
         Some(Command::Pipes(args)) => pipes::run(&args, &common),
         Some(Command::Structures(args)) => structures::run(&args, &common),
         Some(Command::XsHtab(args)) => xs_htab::run(&args),
+        Some(Command::WriteBack1d(args)) => write_back_1d::run(&args),
         Some(Command::BridgeEnergy(args)) => bridge_energy::run(&args),
         Some(Command::BridgeHtab(args)) => bridge_htab::run(&args),
         Some(Command::CulvertHtab(args)) => culvert_htab::run(&args, &common),
