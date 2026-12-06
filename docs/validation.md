@@ -25,31 +25,36 @@ RAS Commander and this engine are independent open source work. They are not aff
 
 ## 1. Summary
 
-The record documents **125 cases**: **29 real or example-project geometries** (20 accepted by the
-`0.1.0` scope guard and 9 refused by the scope guard whose 2D tables were compared only under
-`--allow-unqualified-component`), **83 controlled 2D cases** (plus 1D D1/S2/B1 fixtures), 3 solver
-runs, and 10 ras-commander harness runs. The 7.0.2 qualification reruns a subset of these cases
-rather than adding new ones.
+The record documents **126 cases**: **29 real or example-project geometries** (23 accepted by the
+scope guard without overrides — 20 pure-2D/pipe plus 3 mixed SA + 2D geometries `BaldEagle
+g01/g12/g13` brought into scope by `#5` — 1 mixed SA + 2D geometry `LWI East Louisiana Coastal`
+whose accept-vs-`sa-2d-refused` outcome under `#5` is not yet re-tested without overrides, and 5
+refused mixed 1D/2D geometries whose 2D tables were compared only under
+`--allow-unqualified-component`), **83 controlled 2D cases** (plus 1D D1/S2/B1 fixtures), 4 solver
+runs (`SV-01`–`SV-04`), and 10 ras-commander harness runs. The 7.0.2 qualification reruns a subset
+of these cases rather than adding new ones.
 
 Summary of the 29 real and example 2D geometries:
 
-- **Scope-accepted (accepted by the `0.1.0` scope guard without overrides, 20 models):**
-  - **16 verified bitwise** across all validated 2D tables (`RM-01`, `RM-02`, `RM-05`–`RM-10`, `RM-12`, `RM-13`, `RM-17`, `RM-22`–`RM-26`, where `RM-25` Davis g02 is scope-accepted after 7.0.2 conversion).
+- **Scope-accepted (accepted by the scope guard without overrides, 23 models):**
+  - **19 verified bitwise** across all validated 2D tables (`RM-01`, `RM-02`, `RM-05`–`RM-10`, `RM-11` Bald Eagle `g01`, `RM-12`, `RM-13`, `RM-17`, `RM-18` Bald Eagle `g12`, `RM-19` Bald Eagle `g13`, `RM-22`–`RM-26`, where `RM-25` Davis `g02` is scope-accepted after 7.0.2 conversion and `RM-11`/`RM-18`/`RM-19` are scope-accepted in 7.0.1 and 7.0.2 under `#5` mixed SA + 2D scope with `Geometry/Storage Areas/Polygon Area` bitwise and `g12` `p19` solver handoff bitwise).
   - **1 verified bitwise on one native 7.0.1 run with a 1-face native N-2 tie difference on a second native run** (`RM-27` `DMF2 g01`).
   - **1 with open residuals** (`RM-04` LWI Vermilion: 6 L-1 long faces in `Faces Area Elevation` where Rust matches delivered 6.4.1, 5 centroids, and 1 cell infiltration parameter).
   - **2 in-scope FEMA eBFE geometries with incomplete public terrain archives (not part of the full-parity claim):** `RM-28` `LBSG_505 g06` (diagnostic 3-TIFF mosaic: `--stitch-tin-type-id 175` reduces cell-volume diffs from 2,457 to 39 vertical equal-hash seam cells and `--sort legacy` resolves the 6 Stage 1 faces; see `docs/native-defects.md`) and `RM-29` `LBSG_504 g05` (not run).
-- **Compared only under `--allow-unqualified-component` (refused by the `0.1.0` scope guard, 9 models):**
-  - `RM-03` LWI East Louisiana Coastal (`lwi-elc-g03`), `RM-11`/`RM-14`/`RM-15`/`RM-16`/`RM-18`/`RM-19` Bald Eagle `g01`/`g06`/`g08`/`g10`/`g12`/`g13`, and `RM-20`/`RM-21` Muncie `g02`/`g04`. Their 2D tables are bitwise (with Muncie g04 region `Internal Cells` tile order open, R2-1), but the geometries themselves are refused in production by the `0.1.0` scope guard.
+- **Scope-unverified under `#5` mixed SA + 2D guard (1 model):**
+  - `RM-03` LWI East Louisiana Coastal (`lwi-elc-g03`, 2 storage areas, 39 SA/2D connections, 45 2D/2D connections, no 1D reaches). Refused by the `0.1.0` scope guard; its 2D tables were verified bitwise under `--allow-unqualified-component` (since R2) in both 7.0.1 and 7.0.2. It has **not yet been re-run without overrides** on the local EnDMC oracle under `#5` to determine whether all 39 SA/2D connections pass the `sa-2d-refused` guard (no culverts, no `Use RC Family`, no storage-area association tables) or trigger `sa-2d-refused`, so it is kept outside the scope-accepted count.
+- **Compared only under `--allow-unqualified-component` (refused by the scope guard, 5 models):**
+  - `RM-14`/`RM-15`/`RM-16` Bald Eagle `g06`/`g08`/`g10` and `RM-20`/`RM-21` Muncie `g02`/`g04`. Their 2D tables are bitwise (with Muncie `g04` region `Internal Cells` tile order open, R2-1), but the geometries themselves are refused in production because they contain unqualified 1D river reaches and structures.
 
 "Bitwise" is defined in [§2.2](#22-what-bitwise-means). "All stages" means Stage 1 face profiles and face-point elevations, Stage 2 Manning's n and classification families, Stage 3 face property tables, and Stage 4 cell elevation-volume tables, minima and surface areas.
 
 ### 1.1 Real and example models
 
-| ID | Case | Scope (`0.1.0`) | Source | Native | Cells / faces | Result at current engine | Residual | § |
+| ID | Case | Scope | Source | Native | Cells / faces | Result at current engine | Residual | § |
 |---|---|---|---|---|---:|---|---|---|
 | RM-01 | Scott AFB (`usgs-safb`) | scope-accepted | USGS ScienceBase Silver Creek model, 6.4.1 | 7.0.1 Mapper; 7.0.2 Mapper | 27,957 / 65,501 | bitwise, all stages, both versions | none | [3.1](#31-scott-afb-usgs-safb) |
 | RM-02 | Upper Guadalupe 3 (`ebfe-upgu3`) | scope-accepted | eBFE model, 6.3.1 | 7.0.1 Mapper on delivered mesh; 7.0.2 Mapper | 295,111 / 637,473 | bitwise, all 14 datasets | none (native N-2 ties vary between native runs) | [3.2](#32-upper-guadalupe-3-ebfe-upgu3) |
-| RM-03 | LWI East Louisiana Coastal (`lwi-elc-g03`) | refused (override) | LWI Region 6, 6.5 | 7.0.1 Mapper (EnDMC); 7.0.2 Mapper | 53,777 / 121,896 | bitwise, every 2D dataset (since R2) | none (2 SA, 39 SA/2D refused by scope guard) | [3.3](#33-lwi-east-louisiana-coastal-lwi-elc-g03) |
+| RM-03 | LWI East Louisiana Coastal (`lwi-elc-g03`) | unverified under `#5` (refused in `0.1.0`) | LWI Region 6, 6.5 | 7.0.1 Mapper (EnDMC); 7.0.2 Mapper | 53,777 / 121,896 | bitwise, every 2D dataset under override (since R2) | 2D bitwise; accept-vs-`sa-2d-refused` verdict on its 39 SA/2D connections not yet re-tested without overrides under `#5` | [3.3](#33-lwi-east-louisiana-coastal-lwi-elc-g03) |
 | RM-04 | LWI Vermilion (EnDMC g09; `lwi-ve-g01`) | scope-accepted | LWI Region 5, 6.4.1 | 7.0.1 Mapper (EnDMC) | 310,178 / 752,823 | bitwise except 6 faces in `Faces Area Elevation`, 5 centroids, 1 cell's infiltration | L-1 long faces (decided; matches delivered 6.4.1); cell 68803 (T-1, question R2-2) | [3.4](#34-lwi-vermilion) |
 | RM-05 | Cummins 10 m (`cummins-ebfe-701`, `ebfe-cummins10m`) | scope-accepted | greenfield eBFE build, HUC8 12090301, SI | 7.0.1 Mapper (pythonnet and post-PR #895); 7.0.2 Mapper | 194,186 / 429,628 | bitwise, all stages (US conveyance constant) | none | [3.5](#35-cummins-10-m) |
 | RM-06 | Cummins 1 m | scope-accepted | greenfield eBFE build, 200 ft mesh, 1 m terrain | 7.0.1 Mapper | 1,519,331 / 3,103,758 | bitwise, all stages | none | [3.6](#36-cummins-1-m) |
@@ -57,8 +62,9 @@ Summary of the 29 real and example 2D geometries:
 | RM-08 | Lake Maurepas (`ebfe-maurepas`) | scope-accepted | eBFE, 5.03 text geometry, meshed by 7.0.1 | 7.0.1 conversion + Mapper | 597,635 / 1,230,433 | bitwise, all stages | none | [3.8](#38-other-ebfe-models) |
 | RM-09 | Amite WA2 (`ebfe-amite-wa2`) | scope-accepted | eBFE HUC8 08070202, 5.0.3 | 7.0.1 plan compute only | 140,893 / 295,178 | bitwise, all stages | none | [3.8](#38-other-ebfe-models) |
 | RM-10 | Bald Eagle g09 (`bald-eagle-701`, `be-g09`) | scope-accepted | HEC-RAS example project BaldEagleCrkMulti2D, 6.2 | 7.0.1 plan compute and Mapper; 7.0.2 Mapper and plan compute | 19,597 / 37,594 | bitwise, all stages, both versions | none | [3.9](#39-bald-eagle-dam-break-geometries) |
+| RM-11, RM-18, RM-19 | Bald Eagle g01, g12, g13 | scope-accepted (mixed SA + 2D, `#5`) | same example project | 7.0.1 and 7.0.2 conversion + Mapper (`g12` `p19` plan compute) | 15,503–89,879 cells | bitwise, all 2D stages + `Polygon Area` in 7.0.1 and 7.0.2; `g12` `p19` solver handoff bitwise | none | [3.9](#39-bald-eagle-dam-break-geometries) |
 | RM-12, RM-13, RM-17 | Bald Eagle g02, g03, g11 | scope-accepted | same example project | 7.0.1 conversion + Mapper | 4,026–28,449 real cells | bitwise, all stages (g03 since workstream S) | none | [3.9](#39-bald-eagle-dam-break-geometries) |
-| RM-11, RM-14–RM-16, RM-18, RM-19 | Bald Eagle g01, g06, g08, g10, g12, g13 | refused (override) | same example project | 7.0.1 conversion + Mapper | 4,026–89,879 cells | bitwise 2D tables under override | none (SA/SA-2D or 1D reach/bridges refused by scope guard) | [3.9](#39-bald-eagle-dam-break-geometries) |
+| RM-14–RM-16 | Bald Eagle g06, g08, g10 | refused (override) | same example project | 7.0.1 conversion + Mapper | 4,026–89,879 cells | bitwise 2D tables under override | none (1D reach, cross sections, bridges, laterals, inline structures refused by scope guard) | [3.9](#39-bald-eagle-dam-break-geometries) |
 | RM-20 | Muncie g02 | refused (override) | HEC-RAS example project Muncie, 6.3b | 7.0.1; 7.0.2 Mapper and plan compute | 5,765 / 11,164 | bitwise 2D tables under override, both versions | none (1D reach/XS/lat refused by scope guard) | [3.10](#310-muncie) |
 | RM-21 | Muncie g04 | refused (override) | same, user Manning's n regions | 7.0.1; 7.0.2 plan-compute preprocess (R2) | 5,765 / 11,164 | bitwise 2D tables under override; region group 7/8 | `Internal Cells` order (R2-1); 1D reach/XS/lat refused | [3.10](#310-muncie) |
 | RM-22 | Weise (`weise-701`, `weise-g08`) | scope-accepted | HEC-RAS example project Weise_2D, SI | 7.0.1 plan compute and Mapper (6.6 archive not comparable) | 3,073 / 5,599 | bitwise, all stages, against either producer with its sort | none | [3.11](#311-weise) |
@@ -84,7 +90,7 @@ Summary of the 29 real and example 2D geometries:
 | CW | W | 3 (`w_rot`, `w_edge`, `w_multi`) | Muncie g02 | 7.0.2 Mapper, 2 runs each | bitwise | [4.8](#48-workstream-w-rotated-ellipses) |
 | D1 | D1 | 5 geometry and plan pairs, 4 constructed geometries (6 runs), 12 S2 geometries | Bridge Hydraulics, Bald Eagle Creek, Junction Hydraulics, Beaver Creek obstruction, West Fork Calcasieu; round-3, round-4, round-5 (two runs) and round-6 (two runs) constructed Junction Hydraulics g03; inline, lidded, pilot and end-walled S2 fixtures | 7.0.2, 2 runs each (constructed: 1 run each) | Since the round-6 rules, every computed element of every fixture is bitwise and nothing is pinned: closed lids (Orleans, 284 sections) and pilot channels (Canal, 66) are computed; Canal writes every table; partial lids, soffits touching the ground and Manning's n Calibration's 6 obstruction layouts stay refused; write-back and HEC-RAS checks as before | [4.11](#411-d1-cross-section-hydraulic-property-tables) |
 | B1 | B1 | 7 Bridge Hydraulics variants, Bald Eagle Creek (10 bridges), 3 Bald Eagle steady runs; D1 Junction and West Fork reused | Bridge Hydraulics, Bald Eagle Creek | 7.0.2, 2 runs each on I: | no structure table bitwise; free-flow headwater bitwise at 0 to 23 points per structure (all 23 Yarnell points); free-flow discharge grid bitwise on 59 native tables; pressure, weir and WSPRO not implemented | [12.1](#121-b1-bridge-family-of-curves) |
-| SV | A, F | 3 solver runs | Ether Hollow p01, Bald Eagle p03 | 7.0.1 plan compute | results bitwise with native tables | [4.10](#410-solver-handoff-workstreams-a-and-f) |
+| SV | A, F, PR #6 | 4 solver runs (`SV-01`–`SV-04`) | Ether Hollow p01, Bald Eagle p03, Scott AFB p07 | 7.0.1 (all 4) & 7.0.2 (`SV-04`) plan compute | results bitwise with native tables | [4.10](#410-solver-handoff-workstreams-a-and-f) |
 | CR | R2 | 3 (`be-g02-clc`, Muncie g04 7.0.2 regions, `be701-ga-starter` input) plus 20 D-4 worker runs on `clc`, g01, g02 | Bald Eagle g02, g09, g01; Muncie g04 | 7.0.2 Mapper and plan-compute preprocess | D-4 rule bitwise with all 20 runs; regions 7/8 bitwise; D-2 correction behaviour | [4.12](#412-workstream-r2-d-4-workers-regions-d-2) |
 | H | ras-commander harness | 5 runs | Muncie g02 | 7.0.1, 7.0.2 | equivalent verdict in all 5 | [9](#9-ras-commander-harness-runs) |
 
@@ -96,7 +102,7 @@ Since 2026-11-29 the engine refuses geometry with unqualified components (exit c
 |---|---|---|
 | in scope | Scott AFB, Upper Guadalupe 3, LWI Vermilion, Cummins 10 m and 1 m, Tickfaw, Lake Maurepas, Amite WA2, Weise, Ether Hollow, Chippewa; Bald Eagle g02, g03, g09, g11; Texas eBFE `DMF3 g01`, `DMF2 g01`, `LBSG_505 g06`, `LBSG_504 g05`; the CB, CT and Bald Eagle K/O cases (g09, g11) | none, or 2D/2D connections only (Scott AFB 37, Vermilion 615, Amite WA2 2, Bald Eagle g02 2, g03 11, g09 1, g11 1, `DMF3 g01` 1, `DMF2 g01` 4) |
 | in scope (mixed SA + 2D) | Bald Eagle g01 (and `be-g01-clcmfn`), g12, g13 | 1 storage area, 1 SA/2D connection (g01, g13: and 3 2D/2D); 2D tables (Stages 1–4) and `Geometry/Storage Areas/Polygon Area` bitwise in both 7.0.1 and 7.0.2; guarded `scripts/hdf_writeback.py` byte-identical on all 6 HDFs; `BaldEagle g12` (`p19`) solver handoff accepted (`Mesh property tables are current`) with 138/138 unsteady output datasets bitwise in both 7.0.1 and 7.0.2 |
-| in scope if no rating-family / association refusals (mixed SA + 2D) | LWI ELC (RM-03) | 2 storage areas, 39 SA/2D connections (and 45 2D/2D); any SA connection with culverts/`Use RC Family` or storage-area association table is refused (`sa-2d-refused`) |
+| unverified under `#5` (mixed SA + 2D) | LWI ELC (RM-03) | 2 storage areas, 39 SA/2D connections (and 45 2D/2D); 2D tables bitwise under override, while accept-vs-`sa-2d-refused` (culverts/`Use RC Family`/storage-area association checks) has not yet been re-tested without overrides on the local EnDMC oracle |
 | refused | Bald Eagle g06, g08, g10 | a 1D reach (192, 89, 69 cross sections), bridges, lateral structures, storage areas; g06 and g08 an inline structure, g06 an SA/2D connection |
 | refused | Muncie g02 and g04, and every controlled case built on Muncie g02 (K, L, O, P, V, W, H) | 1 river reach, 61 cross sections, 2 lateral structures |
 | refused | Davis g02 (RM-25), as delivered (`HEC-RAS 6.7 Beta 5 Development`) | 1 pipe network, 132 conduits, 133 nodes, 1 pump station: refused by the 7.0.2 pipe label rule. Converted to 7.0.2 (P1), in scope, pump station included (2026-12-01) |

@@ -19,27 +19,27 @@ budget, and it is the preprocessing engine behind
 
 ## What is qualified
 
-"Qualified" means the component class is accepted by the `0.1.0` scope guard without overrides and
-its tables are verified bit for bit against native HEC-RAS on the compared models in scope (with
-any known open residuals, native-nondeterminism caveats, or unrun/incomplete-archive models
-separated explicitly). The [validation record](docs/validation.md) lists every model, its scope
-status, source, and result.
+"Qualified" means the component class is accepted by the scope guard without overrides and its
+tables are verified bit for bit against native HEC-RAS on the compared models in scope (with any
+known open residuals, native-nondeterminism caveats, or unrun/incomplete-archive models separated
+explicitly). The [validation record](docs/validation.md) lists every model, its scope status,
+source, and result.
 
 | Component | HEC-RAS version | Evidence |
 |---|---|---|
-| 2D flow areas, all four stages, with qualified terrain modifications | 7.0.1 and 7.0.2 | **Scope-accepted (20 models, no overrides):** 16 models verified bitwise across all validated 2D tables (USGS, FEMA eBFE, LWI, and HEC examples up to 1.52 million cells, including `DMF3 g01` and 7.0.2-converted `Davis g02`); 1 model bitwise on one native 7.0.1 run with a 1-face native N-2 tie difference on a second native run (`DMF2 g01`); 1 model with open residuals (`LWI Vermilion`: 6 L-1 long faces in `Faces Area Elevation` where Rust matches delivered 6.4.1, 5 centroids, and 1 cell infiltration parameter); plus 2 in-scope FEMA eBFE geometries whose public archives omit the original terrain/modifications and are not part of the bitwise parity claim (`LBSG_505 g06`, where a diagnostic 3-TIFF mosaic matches `295,311/295,350` cell-volume curves with `--stitch-tin-type-id 175` — 39 vertical equal-hash seam cells remaining — and `663,778/663,778` Stage 1 faces with `--sort legacy`; `LBSG_504 g05`, not run). **Compared only under `--allow-unqualified-component` (refused by the `0.1.0` scope guard):** 9 mixed models (`BaldEagle g01/g06/g08/g10/g12/g13`, `Muncie g02/g04`, `LWI East Louisiana Coastal`; 2D tables bitwise, with Muncie g04 region `Internal Cells` tile order open). **Controlled cases:** 83 cases across 9 workstreams (see per-workstream breakdown below). |
+| 2D flow areas, all four stages, with qualified terrain modifications | 7.0.1 and 7.0.2 | **Scope-accepted (23 models, no overrides — 20 pure-2D/pipe + 3 mixed SA + 2D via `#5`):** 19 models verified bitwise across all validated 2D tables (USGS, FEMA eBFE, LWI, and HEC examples up to 1.52 million cells, including `DMF3 g01`, 7.0.2-converted `Davis g02`, and mixed SA + 2D `BaldEagle g01/g12/g13`); 1 model bitwise on one native 7.0.1 run with a 1-face native N-2 tie difference on a second native run (`DMF2 g01`); 1 model with open residuals (`LWI Vermilion`: 6 L-1 long faces in `Faces Area Elevation` where Rust matches delivered 6.4.1, 5 centroids, and 1 cell infiltration parameter); plus 2 in-scope FEMA eBFE geometries whose public archives omit the original terrain/modifications and are not part of the bitwise parity claim (`LBSG_505 g06`, where a diagnostic 3-TIFF mosaic matches `295,311/295,350` cell-volume curves with `--stitch-tin-type-id 175` — 39 vertical equal-hash seam cells remaining — and `663,778/663,778` Stage 1 faces with `--sort legacy`; `LBSG_504 g05`, not run). **Scope-unverified under `#5` (1 model):** `LWI East Louisiana Coastal` (`lwi-elc-g03`, 2 SA + 39 SA/2D connections, no 1D reaches) was refused in `0.1.0` and compared bitwise on 2D tables under `--allow-unqualified-component`; it has not yet been re-run without overrides against `#5`'s `sa-2d-refused` guard, so its accept-vs-refused outcome is unverified and it is not counted as scope-accepted. **Refused by the scope guard, compared only under `--allow-unqualified-component` (5 models):** `BaldEagle g06/g08/g10` and `Muncie g02/g04` (contain unqualified 1D river reaches/structures; 2D tables bitwise, with `Muncie g04` region `Internal Cells` tile order open). **Controlled cases:** 83 cases across 9 workstreams (see per-workstream breakdown below). |
 | 2D/2D connections (weir and bridge-opening modes) | 7.0.1 and 7.0.2 | Native tables kept as stored; `2DBR *` and `Default Weir Connectivity` regenerated bitwise for comparison |
-| Mixed Storage Area + 2D geometries (storage areas and SA/2D or SA/SA weir/gate/linear-routing connections without rating families or storage-area associations) | 7.0.1 and 7.0.2 | 2D tables (Stages 1–4) and `Geometry/Storage Areas/Polygon Area` bitwise on Bald Eagle g01, g12, and g13 in both 7.0.1 and 7.0.2 (plus LWI ELC 2D tables); authored curves, `Default Weir Connectivity`, and `GeomPreprocess` kept as stored |
+| Mixed Storage Area + 2D geometries (storage areas and SA/2D or SA/SA weir/gate/linear-routing connections without rating families or storage-area associations) | 7.0.1 and 7.0.2 | 2D tables (Stages 1–4) and `Geometry/Storage Areas/Polygon Area` bitwise on Bald Eagle g01, g12, and g13 in both 7.0.1 and 7.0.2 (plus `g12` `p19` solver handoff bitwise); LWI ELC 2D tables are bitwise under override, while its accept-vs-`sa-2d-refused` outcome under `#5` is not yet re-tested; authored curves, `Default Weir Connectivity`, and `GeomPreprocess` kept as stored |
 | 1D-only geometry: river reaches, cross sections, junctions, storage areas, lateral structures, SA/SA connections without a rating family | 7.0.2 | Every computed dataset bitwise on the 1D fixtures; HEC-RAS 7.0.2 computes plans from the written tables |
 | Pipe networks, conduits, nodes and their pump stations | 7.0.2 | Bitwise on two independent networks (Davis, BeaverLake) and 20 pump fixtures |
 
 **Per-workstream note on the 83 controlled 2D cases** (full details in
-[docs/validation.md §1.2](docs/validation.md#12-controlled-cases); cases built on Muncie g02/g04 or
-Bald Eagle g01 run under `--allow-unqualified-component` because those base geometries contain
-unqualified 1D or storage-area components):
+[docs/validation.md §1.2](docs/validation.md#12-controlled-cases); cases built on Muncie g02/g04
+run under `--allow-unqualified-component` because those base geometries contain unqualified 1D
+river/lateral components; `Bald Eagle g01` is now scope-accepted under mixed SA + 2D):
 
 - **B (7 cases, Bald Eagle g09, qualified):** Stage 2 land-cover, MFN, Composite LC, and infiltration fixtures (bitwise; local-disk D-5 default).
-- **J (2 cases, Bald Eagle g01 [override] & g09 [qualified]):** Composite LC + MFN variants (bitwise).
+- **J (2 cases, Bald Eagle g01 & g09, qualified):** Composite LC + MFN variants (bitwise; `be-g01-clcmfn` accepted without overrides via `#5`).
 - **K (27 cases, Muncie g02 [override] & Bald Eagle g09 [qualified]):** Terrain modifications inside cells (bitwise; 20 in regression suite, 7 at K binary).
 - **L (23 cases, Muncie g02 [override]):** 7 controlled face-crossing modifications + 16 transplanted real layers (bitwise; 7.0.2 for ground-line systems).
 - **O (8 cases, Muncie g02 [override] & Bald Eagle g09 [qualified]):** Spatial-index ordering cases (bitwise).
