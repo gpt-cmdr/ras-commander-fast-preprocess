@@ -287,7 +287,10 @@ pub fn free_flow_discharges(requested: u32, lower: Option<f32>, maximum: f32) ->
         (8..=100).contains(&requested),
         "invalid free-flow point count"
     );
-    ensure!(maximum.is_finite() && maximum > 0.0, "invalid maximum discharge");
+    ensure!(
+        maximum.is_finite() && maximum > 0.0,
+        "invalid maximum discharge"
+    );
     ensure!(
         lower.is_none_or(|flow| flow.is_finite() && flow > 0.0 && flow < maximum),
         "expected two positive increasing discharges",
@@ -384,7 +387,9 @@ mod tests {
         );
         assert_eq!(
             free_flow_discharges(11, None, 80.0).unwrap(),
-            [0.0, 2.0, 5.0, 12.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0],
+            [
+                0.0, 2.0, 5.0, 12.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0
+            ],
         );
         assert!(free_flow_discharges(7, None, 100.0).is_err());
         assert!(free_flow_discharges(10, Some(40.0), 40.0).is_err());

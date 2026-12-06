@@ -321,7 +321,11 @@ fn multiple_opening_connectivity_matches_native() -> Result<()> {
     // combined rating family is still unqualified.
     assert!(compile_topology(&input, &[]).is_err());
     let geometry = read_geometry(&hdf)?;
-    assert!(tables(&geometry, None).err().is_some_and(|e| e.is::<Refused>()));
+    assert!(
+        tables(&geometry, None)
+            .err()
+            .is_some_and(|e| e.is::<Refused>())
+    );
     Ok(())
 }
 
