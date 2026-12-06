@@ -212,13 +212,19 @@ Oracle root: `FAST_PREPROCESS_ORACLE_ROOT`, default a local work folder (moved f
 | Exercises | 9 modification layers (`BaBourb_crossings`, `CIDC_Fill`, `CulvertInverts_1/2/3`, `FWB_mod`, `Pier`, `TerrainSmoothing`, `Transitions`); 8 terrain sources; Multiple Face Mann n; infiltration and percent-impervious calibration regions (`Barren Land`, 81,428 + 13 points; `VE_CoupledInflows`); 3,496 stitch-TIN cells, 6 order-sensitive; 8 faces over 1,000 profile points |
 | History | P: infiltration 205,623 and impervious 81,025 cells differed until the calibration regions were applied (they are the modeller's input, not placeholders). Q: 4 stitch-TIN cells fixed with K(9). R: infiltration 2,188 → 1 cell; cell 143347 fixed. S: Multiple Face Mann n clip, face tables 26 → 6, centroids 12 → 5 |
 | Result | Infiltration parameters are bitwise with D-7. The remaining differences are six `Faces Area Elevation` faces (Manning's n up to 2.09e-5) and five `Faces Low Elevation Centroid` rows (maximum absolute difference 0.2249755859375 ft). [R2b comparison](../evidence/residuals-r2b/fullcmp-ve-r2b.json) |
-| Residual | [L-1](native-defects.md#l-1-long-faces-integration-race) accounts for both outputs. The engine reports the eight long faces under `hecras-long-face-integration-race` and uses serial Stage 3 integration. Workstream T matched the eight serial area tables against the delivered 6.4.1 tables |
+| Residual | [L-1](native-defects.md#l-1-long-faces-integration-race) accounts for both outputs. The engine reports the eight long faces under `hecras-long-face-integration-race` and uses serial Stage 3 integration. The replay matches the delivered 6.4.1 area tables and centroids for all eight long faces |
 | Reproduce | Run `ras-preprocess all <7.0.1-oracle> --compare --out <bundle>`. Compare the bundle's per-area arrays against the retained oracles by dtype, shape and bytes. Use `Faces Area Elevation Info` to map differing curve values to face IDs |
 
 | Comparison | Bitwise Stage 1 profiles | Bitwise Stage 3 area tables | Bitwise Stage 3 centroids |
 |---|---:|---:|---:|
 | Engine vs. 7.0.1 | 752,823 / 752,823 | 752,817 / 752,823 | 752,818 / 752,823 |
+| Engine vs. 7.0.2 repeat 1 | 752,823 / 752,823 | 752,820 / 752,823 | 752,820 / 752,823 |
+| Engine vs. 7.0.2 repeat 2 | 752,823 / 752,823 | 752,818 / 752,823 | 752,818 / 752,823 |
 | 7.0.2 repeat 1 vs. repeat 2 | 752,823 / 752,823 | 752,817 / 752,823 | 752,817 / 752,823 |
+
+The replay matches 18 of 20 bundle datasets bitwise against each oracle. The two
+differing datasets vary only on the six L-1 faces. The 7.0.1 replay also matches the
+cell-volume curves, minimum elevations and surface areas for all 310,178 cells.
 
 The 7.0.2 repeats differ on the same six faces in both datasets. The largest absolute
 differences are 45.58966064453125 ft² in area and 0.1270751953125 ft in centroid station.

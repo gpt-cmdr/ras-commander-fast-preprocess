@@ -167,16 +167,19 @@ Stage 1 profile and the Stage 3 area-table row layout. They differ in both
 `Faces Area Elevation Values` and `Faces Low Elevation Centroid` on the same six zero-based
 faces: 47150, 233562, 241568, 244975, 246105 and 246133. Their profile counts are 1,301,
 1,010, 1,034, 1,012, 1,042 and 1,017, respectively. The other two long faces, 224889
-(1,053 points) and 245563 (1,026 points), agree across the repeats.
+(1,053 points) and 245563 (1,026 points), agree across the repeats. For face 47150,
+the centroid station is 1571.348388671875 ft in run 1 and 1571.2213134765625 ft in
+run 2. The latter is bitwise equal to the delivered 6.4.1 centroid on that face.
 
 The 7.0.1 EnDMC comparison with Rust differs on those six area tables and on five of
-their centroids (all except 246133). Workstream T found that the deterministic area
-tables match the delivered 6.4.1 tables on all eight long faces. See
+their centroids (all except 246133). The deterministic replay matches the delivered
+6.4.1 area tables and centroids on all eight long faces. See
 [Vermilion validation](validation.md#34-lwi-vermilion) and the
 [6.4.1 comparison](../evidence/closure-t/l1-rust-vs-native.json).
 
-**Rust behaviour.** Stage 3 integrates in segment order and the synthetic long-face tests
-check the result against a serial binary64 reference and across thread counts. The
+**Rust behaviour.** Stage 3 integrates in segment order. Synthetic tests check area,
+top width and wetted perimeter against a serial binary64 reference, and compare the
+full face tables and centroids bitwise across thread counts. The
 `hecras-long-face-integration-race` notice in the `all` JSON report and bundle manifest lists
 every face above the threshold in `faces_by_area`, including faces that match a given run.
 `--compare` reports raw parity counts. Profile comparisons include all faces. The area
