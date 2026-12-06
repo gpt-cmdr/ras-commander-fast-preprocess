@@ -38,6 +38,8 @@ A geometry that holds one of these is refused as a whole, before anything is wri
 
 | Item | Reason |
 |---|---|
+| Ungaged Area Lateral Inflow | A referencing plan can add auxiliary cross sections at ungaged-area gage locations and change the solver connectivity. Refused when detected in sibling plan text or in the native 1D boundary table. |
+| Simplified Physical Breach at a storage-area connection | Refused when an enabled breach is found in a referencing plan. The geometry-only fallback refuses a storage area downstream of both a reach-head lateral structure and an SA/SA connection. The retained 7.0.2 L40 witness differs in `XSEC Value` and four `Skyline` datasets. |
 | Cross sections with partial lids, or a lid soffit touching the ground | Closed lids are bitwise; these forms are not reproduced. |
 | Some ineffective-flow obstruction layouts (for example Manning's n Calibration g01) | The layouts are not reproduced bitwise. |
 | Cross sections with invalid Manning's n stations or values (Mixed Flow Regime g01) | The 1D table preprocessor refuses these inputs. See the [stock 1D comparison](validation.md#131-stock-1d-examples-on-hec-ras-702-under-wine). |

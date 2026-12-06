@@ -157,6 +157,7 @@ pub fn run(args: &Args) -> Result<()> {
         );
     }
     let hdf = GeometryHdf::open(&args.hdf)?;
+    crate::scope::enforce_1d_plan_geometry(&hdf, "xs-htab")?;
     let attrs = hdf.root_attributes()?;
     check_file_version(attrs.file_version.as_deref(), args.out.is_some())?;
     ras_commander_fast_preprocess_xs::set_power_body(args.power_body);
