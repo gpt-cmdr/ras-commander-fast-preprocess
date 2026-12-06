@@ -89,7 +89,7 @@ Summary of the 29 real and example 2D geometries:
 | CT | T | 2 (two-area region; 120 ft land cover) | Bald Eagle g11, g09 | 7.0.1 Mapper and plan compute | g11 2D tables bitwise. lc120 bitwise with D-8 | [4.7](#47-workstream-t-region-scope-and-coarse-land-cover) |
 | CW | W | 3 (`w_rot`, `w_edge`, `w_multi`) | Muncie g02 | 7.0.2 Mapper, 2 runs each | bitwise | [4.8](#48-workstream-w-rotated-ellipses) |
 | D1 | D1 | 5 geometry and plan pairs, 4 constructed geometries (6 runs), 12 S2 geometries | Bridge Hydraulics, Bald Eagle Creek, Junction Hydraulics, Beaver Creek obstruction, West Fork Calcasieu; round-3, round-4, round-5 (two runs) and round-6 (two runs) constructed Junction Hydraulics g03; inline, lidded, pilot and end-walled S2 fixtures | 7.0.2, 2 runs each (constructed: 1 run each) | Since the round-6 rules, every computed element of every fixture is bitwise and nothing is pinned: closed lids (Orleans, 284 sections) and pilot channels (Canal, 66) are computed; Canal writes every table; partial lids, soffits touching the ground and Manning's n Calibration's 6 obstruction layouts stay refused; write-back and HEC-RAS checks as before | [4.11](#411-d1-cross-section-hydraulic-property-tables) |
-| B1 | B1 | 7 Bridge Hydraulics variants, Bald Eagle Creek (10 bridges), 3 Bald Eagle steady runs; D1 Junction and West Fork reused | Bridge Hydraulics, Bald Eagle Creek | 7.0.2, 2 runs each on I: | no structure table bitwise; free-flow headwater bitwise at 0 to 23 points per structure (all 23 Yarnell points); free-flow discharge grid bitwise on 59 native tables; pressure, weir and WSPRO not implemented | [12.1](#121-b1-bridge-family-of-curves) |
+| B1 | B1 | 7 Bridge Hydraulics variants, Bald Eagle Creek (10 bridges), 3 Bald Eagle steady runs; D1 Junction and West Fork reused | Bridge Hydraulics, Bald Eagle Creek | 7.0.2, 2 runs each on I: | up to 39 of 50 stored submerged curves bitwise at Kentwood 5.4; complete structure tables remain unqualified | [12.1](#121-b1-bridge-family-of-curves) |
 | SV | A, F, PR #6 | 4 solver runs (`SV-01`–`SV-04`) | Ether Hollow p01, Bald Eagle p03, Scott AFB p07 | 7.0.1 (all 4) & 7.0.2 (`SV-04`) plan compute | results bitwise with native tables | [4.10](#410-solver-handoff-workstreams-a-and-f) |
 | CR | R2 | 3 (`be-g02-clc`, Muncie g04 7.0.2 regions, `be701-ga-starter` input) plus 20 D-4 worker runs on `clc`, g01, g02 | Bald Eagle g02, g09, g01; Muncie g04 | 7.0.2 Mapper and plan-compute preprocess | D-4 rule bitwise with all 20 runs; regions 7/8 bitwise; D-2 correction behaviour | [4.12](#412-workstream-r2-d-4-workers-regions-d-2) |
 | H | ras-commander harness | 5 runs | Muncie g02 | 7.0.1, 7.0.2 | equivalent verdict in all 5 | [9](#9-ras-commander-harness-runs) |
@@ -886,26 +886,38 @@ dataset coverage, residuals, and write-back boundary.
 
 ### 12.1 B1 bridge family of curves
 
-`ras-preprocess bridge-htab` solves bridge headwater on the native 7.0.2
-free-flow discharges with the per-bridge property tables and the
-first-trial carry, and compares it point by point. No structure table is
-bitwise. Pressure, weir, WSPRO, sloped low chords and the submerged curves
-are not implemented, so Rust does not produce full tables. See the
-B1 status for fixtures, refusals and
-open questions.
+For a retained native 7.0.2 geometry with bridge tables, run
+`ras-preprocess bridge-htab <geometry.gNN.hdf> --generate --submerged --brief`.
+The command regenerates free-flow and submerged curves from bridge geometry
+and reports bitwise matches in the stored flow and headwater rows. It opens
+the HDF read-only. This comparison covers curve rows. Qualifying geometry
+preprocessing also requires matching the complete structure table layout and
+attributes and verifying write-back in HEC-RAS.
 
-| Fixture | Structure | Bitwise / compared (native solved) | Maximum headwater difference (ft) |
-|---|---|---:|---:|
-| Bridge Hydraulics, friction mode 1 | Kentwood 5.4 | 5/29 (49); 7/29 with the traced seed | 0.0065 |
-| Bridge Hydraulics, friction mode 2 | Kentwood 5.4 | 12/34 (49) | 0.0051 |
-| Bridge Hydraulics, friction mode 3 | Kentwood 5.4 | 6/29 (49) | 0.0051 |
-| Bridge Hydraulics, friction mode 4 | Kentwood 5.4 | 9/29 (49) | 0.0032 |
-| Bridge Hydraulics, momentum only | Kentwood 5.4 | 10/29 (49) | 0.0036 |
-| Bridge Hydraulics, Yarnell only | Kentwood 5.4 | 23/29 (49) | 0.0027 |
-| Bridge Hydraulics, pressure/weir high flow | Kentwood 5.4 | 5/29 (49) | 0.0065 |
-| Bald Eagle Creek | 36713 | 12/29 (42) | 0.0079 |
-| Bald Eagle Creek | 58780 | 4/33 (48) | 0.0513 |
-| Junction Hydraulics (D1) | Fall River, Lower Reach 9.55 | 0/24 (49) | 0.0127 |
+The Bridge Hydraulics plan 03 variants each have 50 stored submerged curves
+for Beaver Creek, Kentwood 5.4. Two native 7.0.2 runs per variant produced
+identical structure tables. The retained fixture case folders contain the
+geometry HDF and its `native.json` receipt.
+
+| Retained case | Bitwise curves before | Bitwise curves with the pressure-weir step limit |
+|---|---:|---:|
+| `beaver-slope-1` (Average Conveyance) | 30 | 39 |
+| `beaver-slope-2` (Average Friction Slope) | 30 | 36 |
+| `beaver-slope-3` (Geometric Mean Friction Slope) | 30 | 39 |
+| `beaver-slope-4` (Harmonic Friction Slope) | 31 | 34 |
+| `beaver-pressure-weir` | 30 | 39 |
+| `beaver-momentum` | 38 | 38 |
+
+The pressure-weir solver can reuse the preceding split to seed the first
+opening-flow trial when its combined discharge is within 50% of the new
+discharge. The 10% step limit on the second trial requires agreement within
+20% and an energy bound established by the first trial. A fixture-free test
+covers both bounds, the 20% threshold, and an early energy rejection.
+
+The remaining differences include elevations and curve row counts. Every
+1D bridge geometry remains refused by `all`. HEC-RAS 6.6 and 6.4.1 bridge
+equivalence remains unverified. WSPRO and other unsupported bridge
+configurations remain outside the diagnostic solver's scope.
 
 The free-flow discharge grid follows the native generator rules on 59 of
 63 native structure tables (Beaver, Bald Eagle, Junction, West Fork;

@@ -581,9 +581,6 @@ struct State {
     el_streak: u32,
     fu: bool,
     fl: bool,
-    /// The last opening trial evaluated the weir (it passed both early
-    /// energy tests).
-    weired: bool,
 }
 
 /// Bracket changes from the pressure-plus-weir initialiser the native routine
@@ -613,7 +610,6 @@ fn opening_trial(
     weir: &mut dyn FnMut(f32) -> WeirFlow,
 ) -> bool {
     let e_o = opening(qo);
-    s.weired = false;
     if e_o <= face_high || (5.0 * base_tol) + e_o <= s.el {
         s.ql = qo;
         s.su = 0;
@@ -637,7 +633,6 @@ fn opening_trial(
         return false;
     }
     let w = weir(e_o);
-    s.weired = true;
     split.trials.push(SplitTrial::Opening {
         flow: qo,
         energy: e_o,
@@ -728,7 +723,6 @@ pub fn pressure_weir_split(
         el_streak: 0,
         fu: false,
         fl: false,
-        weired: false,
     };
     if let Some(qu) = init.qu {
         s.qu = qu;
@@ -745,12 +739,14 @@ pub fn pressure_weir_split(
 
     // Preparatory trials.
     let saved = warm.filter(|(o, w)| near(o + w, flow, 0.5 * flow));
+    // The saved split can seed the first trial over a wider range than it
+    // can limit the second trial.
+    let limit_step = saved.is_some_and(|(o, w)| near(o + w, flow, 0.2 * flow));
     let mut qo = match saved {
         Some((o, w)) => (o / (o + w)) * flow,
         None => (s.qu + s.ql) * 0.5,
     };
     for trial in 0..2 {
-        let before = (s.ql, s.qu);
         let done = opening_trial(
             &mut s,
             &mut split,
@@ -770,13 +766,11 @@ pub fn pressure_weir_split(
         }
         if trial == 0 {
             let mid = (s.qu + s.ql) / 2.0;
-            // After an early energy failure the second trial is the midpoint.
-            qo = if saved.is_some() && s.weired {
-                if s.qu != before.1 {
-                    mid.max(qo - (qo - s.ql) * 0.1)
-                } else {
-                    mid.min((s.qu - qo) * 0.1 + qo)
-                }
+            // Limit the step only when the first trial established an energy bound.
+            qo = if limit_step && s.fl {
+                keep_min((s.qu - qo) * 0.1 + qo, mid)
+            } else if limit_step && s.fu {
+                keep_max(qo - (qo - s.ql) * 0.1, mid)
             } else {
                 mid
             };
@@ -1176,6 +1170,39 @@ mod tests {
             w.split.map(f32::to_bits),
             [12_117.9531f32, 5_304.96973, 31_687.9121].map(f32::to_bits)
         );
+    }
+
+    #[test]
+    fn scheduler_limits_the_second_trial_only_for_a_close_saved_split() {
+        for (warm, energy, weir_flow, expected) in [
+            ((40.0, 40.0), 50.0, 0.0, 55.0),
+            ((25.0, 25.0), 50.0, 0.0, 75.0),
+            ((40.0, 40.0), 0.0, 0.0, 75.0),
+            ((40.0, 40.0), 50.0, 60.0, 45.0),
+        ] {
+            let split = pressure_weir_split(
+                100.0,
+                100.0,
+                0.0,
+                0.0,
+                SplitControl {
+                    tol: 0.01,
+                    flow_tol: 0.001,
+                    cap: 0,
+                },
+                Some(warm),
+                SplitInit::default(),
+                |_| energy,
+                |_| WeirFlow {
+                    total: weir_flow,
+                    ..WeirFlow::default()
+                },
+            );
+            let SplitTrial::Opening { flow, .. } = split.trials[1] else {
+                panic!("expected two opening trials");
+            };
+            assert_eq!(flow, expected, "saved split {warm:?}, energy {energy}");
+        }
     }
 
     /// The Qmax window of the range search: two preparatory trials and nine
