@@ -45,7 +45,7 @@ A geometry that holds one of these is refused as a whole, before anything is wri
 | 2D-structure family of curves; the river side of lateral structures | Kept as native HEC-RAS stored them; not regenerated. |
 | Pumps with a 2D-area end but no stored centerline; pipe-node sampling on ground-line or ellipse terrain modifications | Not compared with native output. |
 | Pre-7.0.2 drop-inlet and flap-gate pipe attribute layout | HEC-RAS 7.0.2 migrates it when it writes the geometry. |
-| Terrain-modification layer types `Encroachment Polygon`, `Levee1`; multi-part polygons with `Use ShapeFile Z Elevations` (native throws `IndexOutOfRangeException`) or terrain-sampled `Generate Boundary Elevations`; shape-file-Z polygons missing finite Z coordinates; named ground-line systems whose layer has control points; boundary elevations sampled from the terrain under HEC-RAS 6.6 | Not reproduced. Each refused layer is named in the message. |
+| Terrain-modification layer types `Encroachment Polygon`, `Levee1`; multi-part polygons with `Use ShapeFile Z Elevations` (native throws `IndexOutOfRangeException`) or terrain-sampled `Generate Boundary Elevations`; single-part shape-file-Z polygons missing finite Z coordinates when `Generate Boundary Elevations = 0`; named ground-line systems whose layer has control points; boundary elevations sampled from the terrain under HEC-RAS 6.6 | Not reproduced. Each refused layer is named in the message. |
 | A non-circular ellipse whose face crossing has a zero binary32 discriminant | Native HEC-RAS throws and writes no tables; the engine reports an error. |
 | Stage 2 layers that cannot be resolved (missing association file and no `External Dependencies` copy) | Native HEC-RAS writes no tables in that case. |
 

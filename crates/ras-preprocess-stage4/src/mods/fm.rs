@@ -2158,6 +2158,11 @@ pub fn polygon_tin(
                     "polygon layer {name:?}: shape Z needs one vertex_z per ring vertex"
                 )));
             }
+            if f.vertex_z.iter().any(|z| !z.is_finite()) {
+                return Err(MapError::Unsupported(format!(
+                    "polygon layer {name:?}: shape Z requires finite vertex_z coordinates"
+                )));
+            }
             for (p, z) in ring.iter_mut().zip(&f.vertex_z) {
                 p.z = *z;
             }
@@ -2175,7 +2180,7 @@ pub fn polygon_tin(
         }
         parts.push(ring);
     } else {
-        if f.use_shape_z && !f.generate_boundary {
+        if f.use_shape_z {
             return Err(MapError::Unsupported(format!(
                 "polygon layer {name:?}: multi-part polygon with shape-file Z elevations (native throws IndexOutOfRangeException)"
             )));

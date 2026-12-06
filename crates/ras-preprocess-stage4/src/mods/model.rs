@@ -825,13 +825,10 @@ impl RawModifications {
             true
         } else if pcols == 3 {
             let pattrs = decode_attributes(&pds.attributes());
-            let cols_attr = pattrs
+            pattrs
                 .get("Column")
                 .and_then(AttrValue::as_texts)
-                .ok_or_else(|| {
-                    format!("{ppath}: 3-column Polygon Points missing Column attribute")
-                })?;
-            cols_attr.get(2).is_some_and(|c| c == "Z")
+                .is_some_and(|cols| cols.get(2).is_some_and(|c| c == "Z"))
         } else {
             false
         };
@@ -884,17 +881,15 @@ impl RawModifications {
                 }
                 rings.push(ring);
             }
-            if shape_z && !gen_b {
-                if nparts != 1 {
-                    return Err(format!(
-                        "polygon {k}: multi-part polygon with shape-file Z elevations (native throws IndexOutOfRangeException)"
-                    ));
-                }
-                if !has_z || vertex_z.iter().any(|z| !z.is_finite()) {
-                    return Err(format!(
-                        "polygon {k}: shape-file Z elevations requested but finite Z coordinates are absent"
-                    ));
-                }
+            if shape_z && nparts != 1 {
+                return Err(format!(
+                    "polygon {k}: multi-part polygon with shape-file Z elevations (native throws IndexOutOfRangeException)"
+                ));
+            }
+            if shape_z && !gen_b && (!has_z || vertex_z.iter().any(|z| !z.is_finite())) {
+                return Err(format!(
+                    "polygon {k}: shape-file Z elevations requested but finite Z coordinates are absent"
+                ));
             }
             let profile: Vec<[f64; 2]> = match &prof_info {
                 Some(pi) if k < pi.len() => {
@@ -1014,6 +1009,7 @@ impl RawModifications {
                             if f.profile.is_empty() {
                                 // No terrain under the perimeter: native would have no profile; fall back to the constant.
                                 f.generate_boundary = false;
+                                f.use_shape_z = false;
                             }
                         }
                         let tin = match fm::polygon_tin(&f, cps, units, &l.name, false) {

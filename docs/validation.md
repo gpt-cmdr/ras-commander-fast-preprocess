@@ -635,7 +635,7 @@ What has **not** been validated against native output:
 - GDI+ round-toward-negative semantics on Windows builds other than the one measured.
 
 **Terrain modification forms refused or untested.**
-- Refused: `Encroachment Polygon`, `Levee1` layer types; multi-part polygons with `Use ShapeFile Z Elevations` (native throws `IndexOutOfRangeException`) or terrain-sampled `Generate Boundary Elevations`; shape-file-Z polygons missing finite Z coordinates; named ground-line systems whose layer has control points; boundary elevations sampled from the terrain under 6.6.
+- Refused: `Encroachment Polygon`, `Levee1` layer types; multi-part polygons with `Use ShapeFile Z Elevations` (native throws `IndexOutOfRangeException`) or terrain-sampled `Generate Boundary Elevations`; single-part shape-file-Z polygons missing finite Z coordinates when `Generate Boundary Elevations = 0`; named ground-line systems whose layer has control points; boundary elevations sampled from the terrain under 6.6.
 - Bosque's clone terrain with `ElevRectangles` (SetValue lake): the clone link is now followed, but no native oracle exists (> 2 h native).
 - The seven K-only cases have not been rerun since workstream K.
 

@@ -212,24 +212,43 @@ fn unsupported_polygon_phase2_subforms_are_refused() {
         other => panic!("expected Unsupported for missing shape-file Z, got {other:?}"),
     }
 
-    // Multi-part polygon with `use_shape_z = true` must be refused.
-    let mp_z = Polygon {
-        elevation_type: ElevationType::SetValue,
-        elevation: 100.0,
-        rings: vec![
-            vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 0.0]],
-            vec![[20.0, 0.0], [30.0, 0.0], [30.0, 10.0], [20.0, 0.0]],
-        ],
-        generate_boundary: false,
-        use_shape_z: true,
-        profile: Vec::new(),
-        vertex_z: vec![10.0; 8],
-        elev_pt_tolerance: 20.0,
+    // Single-part shape-file-Z polygon with non-finite (NaN) vertex_z must be refused.
+    let nan_z = Polygon {
+        vertex_z: vec![10.0, f64::NAN, 12.0, 11.0, 10.0],
+        ..no_z
     };
-    match polygon_tin(&mp_z, &[], LengthUnits::Feet, "MpShapeZ", false) {
+    match polygon_tin(&nan_z, &[], LengthUnits::Feet, "NanZ", false) {
         Err(MapError::Unsupported(m)) => {
-            assert!(m.contains("MpShapeZ") && m.contains("multi-part"), "{m}");
+            assert!(m.contains("NanZ") && m.contains("finite"), "{m}");
         }
-        other => panic!("expected Unsupported for multi-part shape-file Z, got {other:?}"),
+        other => panic!("expected Unsupported for NaN shape-file Z, got {other:?}"),
+    }
+
+    // Multi-part polygon with `use_shape_z = true` must be refused (both with and without
+    // `generate_boundary`).
+    for gen_b in [false, true] {
+        let mp_z = Polygon {
+            elevation_type: ElevationType::SetValue,
+            elevation: 100.0,
+            rings: vec![
+                vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 0.0]],
+                vec![[20.0, 0.0], [30.0, 0.0], [30.0, 10.0], [20.0, 0.0]],
+            ],
+            generate_boundary: gen_b,
+            use_shape_z: true,
+            profile: Vec::new(),
+            vertex_z: vec![10.0; 8],
+            elev_pt_tolerance: 20.0,
+        };
+        match polygon_tin(&mp_z, &[], LengthUnits::Feet, "MpShapeZ", false) {
+            Err(MapError::Unsupported(m)) => {
+                assert!(m.contains("MpShapeZ") && m.contains("multi-part"), "{m}");
+            }
+            other => {
+                panic!(
+                    "expected Unsupported for multi-part shape-file Z (gen_b={gen_b}), got {other:?}"
+                )
+            }
+        }
     }
 }
