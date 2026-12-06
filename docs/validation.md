@@ -634,6 +634,26 @@ What has **not** been validated against native output:
 - A first face vertex within about 1e-5 ft of the perimeter (first-order start nudge instead of native's three-iteration projection). Not observed.
 - GDI+ round-toward-negative semantics on Windows builds other than the one measured.
 
+#### Phase 3 encroachment and legacy levee
+
+The engine refuses terrain HDF layers with `Type=Encroachment Polygon` or
+`Type=Levee1`. The Chippewa oracle qualifies `Type=Polygon` and `Type=Levee`
+among its twelve layers. Qualification for Phase 3 requires terrain HDF inputs
+that contain the two additional stored types.
+
+The HEC [2D floodway tutorial](https://www.hec.usace.army.mil/confluence/rasdocs/hgt/latest/tutorials/2d-unsteady-flow/floodway-encroachment-analysis-2d)
+describes how the encroached run creates a sloped fill and recomputes the
+hydraulic property tables. Both public floodway tutorial downloads contain base
+terrain HDFs. The geometry and terrain produced by the encroached run are needed
+to compare the generated modification.
+
+For each type, compare an active modification on a real mesh with the equivalent
+unmodified native run to establish which tables change. Compare the engine to
+the modified native run bitwise across face profiles, face-point elevations,
+cell volumes, and the other 2D tables. Record the layer type from the terrain HDF,
+input hashes, and native release with the comparison. Start with 7.0.2, then
+check 6.6 and 6.4.1 and include 7.0.1 where usable.
+
 **Terrain modification forms refused or untested.**
 - Refused: `Encroachment Polygon`, `Levee1` layer types; multi-part polygons with `Use ShapeFile Z Elevations` (native throws `IndexOutOfRangeException`) or terrain-sampled `Generate Boundary Elevations`; single-part shape-file-Z polygons missing finite Z coordinates when `Generate Boundary Elevations = 0`; named ground-line systems whose layer has control points; boundary elevations sampled from the terrain under 6.6.
 - Bosque's clone terrain with `ElevRectangles` (SetValue lake): the clone link is now followed, but no native oracle exists (> 2 h native).
