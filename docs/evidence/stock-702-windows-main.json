@@ -4,7 +4,6 @@
   "reference": "7.0.2",
   "counts": {
     "bitwise": 38,
-    "replay unavailable": 4,
     "refused": 31
   },
   "cases": [
@@ -301,7 +300,7 @@
       "geometry_member": "BaldEagleDamBrk.g02",
       "archive": "7.0",
       "evidence_class": "retained Windows",
-      "result": "replay unavailable",
+      "result": "not re-verifiable",
       "reason": "Original native HDF unavailable after evidence cleanup"
     },
     {
@@ -1813,7 +1812,7 @@
       "geometry_member": "1D Unsteady Flow Hydraulics/Bridge Hydraulics/beaver.g01",
       "archive": "7.0",
       "evidence_class": "retained Windows",
-      "result": "replay unavailable",
+      "result": "not re-verifiable",
       "reason": "Original native HDF unavailable after evidence cleanup"
     },
     {
@@ -1823,7 +1822,7 @@
       "geometry_member": "Chippewa_2D.g01",
       "archive": "7.0",
       "evidence_class": "retained Windows",
-      "result": "replay unavailable",
+      "result": "not re-verifiable",
       "reason": "Original native HDF unavailable after evidence cleanup"
     },
     {
@@ -5193,7 +5192,7 @@
       "geometry_member": "Pipes/Davis/DavisStormSystem.g02",
       "archive": "7.0",
       "evidence_class": "retained Windows",
-      "result": "replay unavailable",
+      "result": "not re-verifiable",
       "reason": "Original native HDF unavailable after evidence cleanup"
     },
     {
@@ -28429,6 +28428,31 @@
           "status": "bitwise"
         }
       ]
+    }
+  ],
+  "excluded_counts": {
+    "not re-verifiable": 4
+  },
+  "excluded_stock_cases": [
+    {
+      "project": "JunctionHydraulics",
+      "geometry": "g04",
+      "plan": "p03",
+      "geometry_member": "1D Unsteady Flow Hydraulics/JunctionHydraulics/JunctionHydraulics.g04",
+      "result": "excluded \u2014 long retry pending",
+      "original_override_seconds": 190,
+      "retry_timeout_seconds": 10800,
+      "native_queue_ticket": "5000-20261206T2329599840702Z-25cc071cd7fd"
+    },
+    {
+      "project": "Multiple Reaches with Hydraulic Structures",
+      "geometry": "g02",
+      "plan": "p02",
+      "geometry_member": "1D Unsteady Flow Hydraulics/Multiple Reaches with Hydraulic Structures/3ReachUnsteady.g02",
+      "result": "excluded \u2014 long retry pending",
+      "original_override_seconds": 190,
+      "retry_timeout_seconds": 10800,
+      "native_queue_ticket": "5000-20261206T2329599840702Z-25cc071cd7fd"
     }
   ]
 }

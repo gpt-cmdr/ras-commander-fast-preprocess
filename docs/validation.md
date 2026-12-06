@@ -1233,31 +1233,9 @@ reference for release comparisons.
 RAS Commander rebuilt the geometry HDFs from the 7.0 example archive under
 Wine using image SHA-256
 `2209d103cbbd3f3d26ca43ead51a668b8c7b21072e049761344227ee88ed3575`.
-Jobs `82490` and `82494` supplied 12 fresh 1D HDFs. The Rust CLI at
-`93bf5bf` ran on Windows with its production guards enabled. Each bitwise count
-covers every dataset emitted by `ras-preprocess all --compare --out`.
-[Input, HDF and per-dataset hashes](evidence/stock-1d-702-wine.json).
-
-| Stock example | Geometry | Strict comparison |
-|---|---|---|
-| Internal Stage and Flow Boundary Condition | g01 | Refused inline structure |
-| Inline Structure with Gated Spillways | g01 | Refused inline structure |
-| JunctionHydraulics | g04 | Fresh native geometry unavailable |
-| Lateral Strcuture with Gates | g01 | Bitwise, 66/66 |
-| Lateral Structure connected to a River Reach | g01 | Refused bridges and culverts |
-| Mixed Flow Regime | g01 | Refused invalid cross-section Manning's n stations or values |
-| Multiple Reaches with Hydraulic Structures | g02 | Fresh native geometry unavailable |
-| Storage Area Hydraulic Connection | g01 | Refused storage-area connection using a rating family |
-| Example 19 - Hydrologic Routing - ModPuls | g03 | Bitwise, 51/51 |
-| Example 21 - Overflow Gates | g01, g02, g03, g04, g05 | Refused inline structures in each geometry |
-
-The initial CLB06 attempts for JunctionHydraulics g04/p03 and Multiple Reaches
-with Hydraulic Structures g02/p02 are recorded as **native golden unavailable
-(stock settings, 7.0.2 preprocess timeout)**. The harness passed `max_wait=190`
-seconds to `GeomPreprocessor.run_geometry_preprocessor`. RAS Commander 0.125.1
-defaults to 600 seconds. The initial attempts are excluded from the comparison
-and refusal counts. The same stock cases lacked fresh native geometry HDFs in
-the Slurm run.
+Jobs `82490` and `82494` supplied 12 fresh 1D HDFs for the provisional check
+at Rust commit `93bf5bf`. The Wine checks are outside the corpus comparison
+and refusal counts. [Historical input, HDF and dataset hashes](evidence/stock-1d-702-wine.json).
 
 A separate steady-plan pilot (Critical Creek g01, job `82521`) regenerated
 the geometry HDF. It contained none of the 51 emitted dataset paths, and the
@@ -1297,13 +1275,23 @@ only, so their dataset parity is unknown.
 
 On Rust commit `102ecdd77651bd70f19950342242706ad0a78e89`, 38 of the 69
 Windows 7.0.2 geometry comparisons matched every emitted dataset, and 31
-geometries triggered a production scope refusal. The measured cases include
+geometries triggered a production scope refusal. No compared datasets differed.
+The measured cases include
 the twelve CLB06 captures and 57 retained Windows captures whose original HDF
-hashes match their producer receipts. Four earlier cases could not be replayed
-because their original HDFs were unavailable. The report records the verdict,
-scope reason and available dataset hashes for each of the 73 cases.
+hashes match their producer receipts. Four earlier witnesses are marked
+**not re-verifiable** because their original HDFs were unavailable. The
+corpus ledger lists the 69 measured cases and the exclusions. The
+archive-specific evidence records scope reasons and dataset hashes.
+[Windows corpus ledger](evidence/stock-702-windows-ledger.md) ·
 [Archive-specific evidence](evidence/stock-702-windows-main.json).
 
 Muncie g02 matched all 78 emitted datasets, including its mixed lateral
 connectivity, and g04 matched all 86. Bald Eagle g06, g08 and g10 remain under
 the production scope guard for mixed river geometries with structures.
+
+The initial attempts for JunctionHydraulics g04/p03 and Multiple Reaches with
+Hydraulic Structures g02/p02 used a task override of `max_wait=190` seconds
+in `GeomPreprocessor.run_geometry_preprocessor`. RAS Commander 0.125.1
+defaults to 600 seconds. Both stock cases are **excluded — long retry pending**
+under CLB06 ticket `5000-20261206T2329599840702Z-25cc071cd7fd`, with
+`max_wait=10800` seconds per model.
