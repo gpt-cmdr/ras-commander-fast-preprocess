@@ -18,8 +18,8 @@
 //! `Internal Cells` order: native
 //! queries the mesh cell spatial index ([`CellBinIndex`]) with the region polygon and keeps, in
 //! query order, the cells whose centre the region contains. It does not sort. 7.0.2 sorts each
-//! bin ascending; 7.0.1 does not (parallel insertion order), so 7.0.1 files agree per bin as
-//! sets only. The engine follows 7.0.2.
+//! bin ascending; 7.0.1 captures can have different orders within the same bin. The engine
+//! follows 7.0.2 and retains the bin IDs for 7.0.1 comparisons.
 
 use std::path::Path;
 
@@ -206,10 +206,8 @@ pub fn compute_land_cover_regions(g: &GeometryHdf) -> Stage2Result<Option<LandCo
         let polygon = RegionPolygon::native_unordered(rings);
         let mut area_name = areas.first().cloned().unwrap_or_default();
         for (ai, (a, real)) in area_data.iter().enumerate() {
-            let inside: Vec<bool> = a.cells_center_coordinate[..*real]
-                .iter()
-                .map(|c| polygon.contains(c[0], c[1]))
-                .collect();
+            // Classification stays in cell ID order, independently of the ordered bin query.
+            let inside = polygon.contains_many_unordered(&a.cells_center_coordinate[..*real]);
             if !inside.iter().any(|&b| b) {
                 continue;
             }
@@ -396,6 +394,9 @@ fn partial_cover(
         f64::INFINITY,
         f64::NEG_INFINITY,
     );
+    // Bin long rings' scanline crossings during the edge sweep. Tiny cell rings use
+    // a direct scan to avoid allocating a row table for each cell.
+    let mut row_crossings = (n >= 128).then(|| vec![Vec::new(); grid.rows as usize]);
     for i in 0..n {
         let p = ring[i];
         let q = ring[(i + 1) % n];
@@ -412,6 +413,12 @@ fn partial_cover(
         let (r0, r1) = clamp_rows(w.min_row, w.max_row);
         let (c0, c1) = clamp_cols(w.min_col, w.max_col);
         for r in r0..=r1 {
+            if let Some(xs) = &mut row_crossings {
+                let y = grid.cell_center_y(r);
+                if (p[1] > y) != (q[1] > y) {
+                    xs[r as usize].push(p[0] + (y - p[1]) / (q[1] - p[1]) * (q[0] - p[0]));
+                }
+            }
             for c in c0..=c1 {
                 if flags[grid.cell_index(r, c) as usize] {
                     continue;
@@ -429,16 +436,21 @@ fn partial_cover(
     let mut xs = Vec::new();
     for r in r0..=r1 {
         let y = grid.cell_center_y(r);
-        xs.clear();
-        for i in 0..n {
-            let p = ring[i];
-            let q = ring[(i + 1) % n];
-            if (p[1] > y) != (q[1] > y) {
-                xs.push(p[0] + (y - p[1]) / (q[1] - p[1]) * (q[0] - p[0]));
+        let crossings = if let Some(rows) = &mut row_crossings {
+            &mut rows[r as usize]
+        } else {
+            xs.clear();
+            for i in 0..n {
+                let p = ring[i];
+                let q = ring[(i + 1) % n];
+                if (p[1] > y) != (q[1] > y) {
+                    xs.push(p[0] + (y - p[1]) / (q[1] - p[1]) * (q[0] - p[0]));
+                }
             }
-        }
-        xs.sort_by(f64::total_cmp);
-        for pair in xs.chunks_exact(2) {
+            &mut xs
+        };
+        crossings.sort_by(f64::total_cmp);
+        for pair in crossings.chunks_exact(2) {
             for c in c0..=c1 {
                 let x = grid.cell_center_x(c);
                 if x > pair[0] && x < pair[1] {
@@ -533,7 +545,12 @@ impl LandCoverRegions {
         let mut fields =
             format!("[('Land Cover Name', 'S{wl}'), (\"Base Manning's n Value\", '<f4')");
         for (n, _) in &self.attributes {
-            fields.push_str(&format!(", ('{n}', '<f4')"));
+            let field = n
+                .replace('\\', "\\\\")
+                .replace('\'', "\\'")
+                .replace('\r', "\\r")
+                .replace('\n', "\\n");
+            fields.push_str(&format!(", ('{field}', '<f4')"));
         }
         fields.push(']');
         let mut b = Vec::new();

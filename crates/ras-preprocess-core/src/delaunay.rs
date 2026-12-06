@@ -1111,6 +1111,34 @@ impl DevTin {
         l.triangle != NONE && !self.deleted[l.triangle as usize]
     }
 
+    /// Reuse a nearby triangle for independent points. Replay from triangle 0 near TIN
+    /// edges and on failed walks, where the starting triangle can affect containment.
+    pub(crate) fn contains_with_seed(&self, start: &mut i32, x: f64, y: f64) -> bool {
+        let e = self.tin_extent;
+        if !(x >= e[0] && x <= e[1] && y >= e[2] && y <= e[3]) {
+            return false;
+        }
+        let found = self.locate(*start, x, y);
+        if found.triangle < 0 || found.two_cycle {
+            return self.contains_from(&mut 0, x, y);
+        }
+        *start = found.triangle;
+        let (qx, qy) = (x + self.off.0, y + self.off.1);
+        let p = self.v[found.triangle as usize].map(|i| (self.x[i as usize], self.y[i as usize]));
+        for i in 0..3 {
+            let ((ax, ay), (bx, by)) = (p[i], p[(i + 1) % 3]);
+            let (dx, dy) = (bx - ax, by - ay);
+            let (a, b) = (dx * (qy - ay), dy * (qx - ax));
+            // Include roundoff in the cross product evaluated from either end of the edge.
+            let edge_scale = dx.abs().max(dy.abs());
+            if (a - b).abs() <= 16.0 * f64::EPSILON * (a.abs() + b.abs() + edge_scale * edge_scale)
+            {
+                return self.contains_from(&mut 0, x, y);
+            }
+        }
+        !self.deleted[found.triangle as usize]
+    }
+
     /// Whether triangle `t` is deleted.
     pub fn is_deleted(&self, t: i32) -> bool {
         t < 0 || self.deleted[t as usize]

@@ -22,7 +22,11 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI32, Ordering};
 
+#[cfg(feature = "rayon")]
+use rayon::prelude::*;
+
 use crate::delaunay::{DevTin, convert_parts};
+use crate::polygon_edges::PolygonEdges;
 
 /// The native "no value" sentinel.
 pub const NO_DATA: f32 = -9999.0;
@@ -237,6 +241,46 @@ impl RegionPolygon {
             return inside;
         }
         self.contains_even_odd(x, y)
+    }
+
+    pub(crate) fn bounds(&self) -> [f64; 4] {
+        [self.min_x, self.max_x, self.min_y, self.max_y]
+    }
+
+    /// Classify independent points in parallel and return results in input order.
+    /// Use the triangle-0 result for boundary ties. If the native TIN failed to build,
+    /// use the same even-odd fallback as contains, with a bounds index for long rings.
+    pub fn contains_many_unordered(&self, points: &[[f64; 2]]) -> Vec<bool> {
+        let indexed_edges = (self.dev.is_none()
+            && self.rings.iter().map(Vec::len).sum::<usize>() >= 128)
+            .then(|| PolygonEdges::new(&self.rings));
+        let large_tin = self.dev.as_ref().filter(|tin| tin.triangle_count() >= 256);
+        let mut results = vec![false; points.len()];
+        let classify = |(results, points): (&mut [bool], &[[f64; 2]])| {
+            let mut start = 0;
+            for (inside, &[x, y]) in results.iter_mut().zip(points) {
+                *inside = if let Some(tin) = large_tin {
+                    tin.contains_with_seed(&mut start, x, y)
+                } else if let Some(edges) = &indexed_edges {
+                    edges.contains(self.bounds(), [x, y])
+                } else if let Some(tin) = &self.dev {
+                    tin.contains_from(&mut 0, x, y)
+                } else {
+                    self.contains_even_odd(x, y)
+                };
+            }
+        };
+        #[cfg(feature = "rayon")]
+        results
+            .par_chunks_mut(256)
+            .zip(points.par_chunks(256))
+            .for_each(classify);
+        #[cfg(not(feature = "rayon"))]
+        results
+            .chunks_mut(256)
+            .zip(points.chunks(256))
+            .for_each(classify);
+        results
     }
 
     /// Use `start` as this polygon's remembered walk start (shared with other polygon objects).

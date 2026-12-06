@@ -75,6 +75,7 @@ Processed, but with limited or no native comparison:
 
 - In the stock 7.0.2 archive replay, two scope-accepted 1D geometries had mismatches. UngagedAreaInflows `Ungaged_area.g02` differs in the size of its cross-section and topology tables. Simplified Physical Breaching `L40_Levee_Outflow_H.g02` differs in `XSEC Value` and four Skyline datasets. See the [retained stock comparison](validation.md#315-retained-stock-windows-702-geometry-comparisons).
 
+- Manning's n region `Internal Cells` uses the 7.0.2 order. For 7.0.1 the [region comparison](validation.md#calibration-region-comparison-and-write-back) checks exact membership and bin order while allowing row permutations within each bin. Native HEC-RAS 7.0.2 unconditionally recomputes and overwrites `Internal Cells`, `Internal Faces`, and `External Faces` during geometry completion in the Muncie g04 and Upper Guadalupe 3 canaries, even when the mesh property tables are current. Region parity applies to the staged `.g##.hdf` tables. The solver uses the regenerated membership.
 - LWI Vermilion has six differing long faces and five differing low-elevation centroids. The native-defect record describes the long-face integration race.
 
 See [validation.md, section 8](validation.md#8-coverage-gaps) for the full list of coverage

@@ -1,0 +1,103 @@
+"""Run with python -m unittest discover -s scripts/regions_r2."""
+
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import h5py
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from hdf_writeback import LAND_COVER_GROUP, ValidationError, sha256, write_back
+
+
+def native_compound(group, name, values):
+    """Make HEC-RAS-style NULLTERM file strings with no reserved terminator."""
+    dtype = h5py.h5t.py_create(values.dtype)
+    native = h5py.h5t.create(h5py.h5t.COMPOUND, values.dtype.itemsize)
+    for i, field in enumerate(values.dtype.names):
+        field_type = dtype.get_member_type(i)
+        if field_type.get_class() == h5py.h5t.STRING:
+            field_type.set_strpad(h5py.h5t.STR_NULLTERM)
+        native.insert(field.encode(), values.dtype.fields[field][1], field_type)
+    dataset = h5py.h5d.create(group.id, name.encode(), native, h5py.h5s.create_simple(values.shape))
+    dataset.write(h5py.h5s.ALL, h5py.h5s.ALL, values, mtype=native)
+
+
+class RegionWritebackTest(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.root = Path(work.name)
+        self.target = self.root / "geometry.g01.hdf"
+        self.bundle = self.root / "bundle"
+        self.bundle.mkdir()
+        self.version = "HEC-RAS 7.0.2 October 2026"
+        name = "O'Neil"
+        self.arrays = {
+            "Attributes": np.array([(name.encode(), b"AREA")], dtype=[("Name", "S6"), ("2D Area Name", "S4")]),
+            "Calibration Table": np.array(
+                [(b"GRASS", 0.03, np.float32(np.nan))],
+                dtype=[("Land Cover Name", "S5"), ("Base Manning's n Value", "<f4"), (name, "<f4")],
+            ),
+            "External Faces": np.array([(0, 1)], dtype=[("Region ID", "<i4"), ("Face Index", "<i4")]),
+            "Internal Cells": np.array([(0, 0), (0, 1)], dtype=[("Region ID", "<i4"), ("Cell Index", "<i4")]),
+            "Internal Faces": np.empty(0, dtype=[("Region ID", "<i4"), ("Face Index", "<i4")]),
+            "Polygon Info": np.array([[0, 4, 0, 1]], dtype="<i4"),
+            "Polygon Parts": np.array([[0, 4]], dtype="<i4"),
+            "Polygon Points": np.array([[0, 0], [0, 1], [1, 0], [0, 0]], dtype="<f8"),
+        }
+        with h5py.File(self.target, "w") as f:
+            f.attrs["File Version"] = np.bytes_(self.version)
+            group = f.create_group(LAND_COVER_GROUP)
+            f["Geometry"].attrs["Complete Geometry"] = np.bytes_("True")
+            mesh = f.create_group("Geometry/2D Flow Areas/AREA")
+            mesh.create_dataset("Cells Face and Orientation Info", shape=(2, 2), dtype="<i4")
+            mesh.create_dataset("Faces FacePoint Indexes", shape=(3, 2), dtype="<i4")
+            for ds, values in self.arrays.items():
+                if ds in {"Attributes", "Calibration Table"}:
+                    native_compound(group, ds, values)
+                elif ds == "Internal Cells":
+                    group.create_dataset(ds, data=values[:1], maxshape=(None,))
+                else:
+                    group.create_dataset(ds, data=values)
+
+    def make_bundle(self):
+        manifest = {"file_version": self.version, "areas": [], "datasets": [], "geometry_datasets": []}
+        for i, (name, arr) in enumerate(self.arrays.items()):
+            filename = f"dataset-{i}.bin"
+            arr.tofile(self.bundle / filename)
+            manifest["geometry_datasets"].append({
+                "dataset": f"{LAND_COVER_GROUP}/{name}", "file": filename, "shape": arr.shape,
+                "dtype": repr(arr.dtype.descr) if arr.dtype.names else arr.dtype.str,
+            })
+        (self.bundle / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+    def test_exact_compound_strings_and_membership_resize(self):
+        self.make_bundle()
+        receipt = write_back(self.target, self.bundle)
+        self.assertEqual(receipt["datasets_written"], 8)
+        self.assertEqual(receipt["datasets_changed"], [f"{LAND_COVER_GROUP}/Internal Cells"])
+        self.assertEqual(receipt["untouched_datasets_changed"], [])
+        self.assertTrue(Path(receipt["backup"]).is_file())
+        with h5py.File(self.target, "r") as f:
+            for name, expected in self.arrays.items():
+                dataset = f[f"{LAND_COVER_GROUP}/{name}"]
+                self.assertEqual(dataset.shape, expected.shape, name)
+                self.assertEqual(dataset[()].tobytes(), expected.tobytes(), name)
+            attrs_type = f[f"{LAND_COVER_GROUP}/Attributes"].id.get_type()
+            self.assertEqual(attrs_type.get_member_type(0).get_strpad(), h5py.h5t.STR_NULLTERM)
+
+    def test_invalid_membership_leaves_target_unchanged(self):
+        self.arrays["Internal Cells"]["Cell Index"][1] = 2
+        self.make_bundle()
+        before = sha256(self.target)
+        with self.assertRaisesRegex(ValidationError, "invalid Cell Index"):
+            write_back(self.target, self.bundle)
+        self.assertEqual(sha256(self.target), before)
+
+
+if __name__ == "__main__":
+    unittest.main()

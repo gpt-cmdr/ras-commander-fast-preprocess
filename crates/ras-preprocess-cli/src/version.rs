@@ -1,9 +1,9 @@
 //! HEC-RAS version check of an input geometry HDF.
 //!
-//! The engine reproduces HEC-RAS 7.0.1 and 7.0.2 geometry preprocessing, which differ only in
-//! the Stage 1 ground-line `System Name` rule. There the engine always follows 7.0.2, which
-//! fixed a 7.0.1 defect; there is no 7.0.1 mode, and a notice tells the user when the fix
-//! changes a geometry's result ([`crate::notices`]). An input whose root `File Version` is not exactly one of
+//! The 2D engine follows HEC-RAS 7.0.2 ordering for the Stage 1 ground-line `System Name` rule
+//! and the calibration region `Internal Cells` table. A notice reports when the ground-line
+//! rule changes the result ([`crate::notices`]). A 7.0.1 region comparison allows a permutation
+//! within each bin. An input whose root `File Version` is not exactly one of
 //! [`SUPPORTED_FILE_VERSIONS`] (including a missing or empty label) is processed with a warning
 //! on stderr and a `version_warning` in the JSON report; `--require-supported-version` (hidden
 //! alias `--require-701`) makes it an error instead, before anything is written.
