@@ -49,8 +49,8 @@ A geometry that holds one of these is refused as a whole, before anything is wri
 | 2D-structure family of curves | Kept as native HEC-RAS stored them. |
 | Pumps with a 2D-area end but no stored centerline; pipe-node sampling on ground-line or ellipse terrain modifications | Not compared with native output. |
 | Pre-7.0.2 drop-inlet and flap-gate pipe attribute layout | HEC-RAS 7.0.2 migrates it when it writes the geometry. |
-| Cached terrain-modification layer `Encroachment Polygon` | Refused pending accepted HEC-RAS 7.0.2 capture and Stage 1-4 parity, including face crossings. [Diagnostic 7.0.2 replay matches the cached polygon bitwise](validation.md#phase-3-encroachment-and-legacy-levee). |
-| Legacy terrain-modification layer `Levee1` | Refused pending a 7.0.2 development TIN and [bitwise HEC-RAS 7.0.2 geometry parity, including face crossings](validation.md#phase-3-encroachment-and-legacy-levee). |
+| Cached terrain-modification layer `Encroachment Polygon` | Refused under the joint Phase 3 release gate. The [HEC-RAS 7.0.2 diagnostic replay](validation.md#phase-3-encroachment-and-legacy-levee) matches 12/12 Stage 1–4 products, including all face crossings, and passes a paired first-hour unsteady solver handoff. |
+| Legacy terrain-modification layer `Levee1` | Refused. The [HEC-RAS 7.0.2 replay with the release-matched development TIN](validation.md#phase-3-encroachment-and-legacy-levee) matches 4/12 Stage 1–4 products. Eleven face profiles and one cell volume curve still differ. The solver handoff awaits geometry parity. |
 | Multi-part polygons with `Use ShapeFile Z Elevations` (native throws `IndexOutOfRangeException`) or terrain-sampled `Generate Boundary Elevations`; single-part shape-file-Z polygons missing finite Z coordinates when `Generate Boundary Elevations = 0`; named ground-line systems whose layer has control points; boundary elevations sampled from the terrain under HEC-RAS 6.6 | Not reproduced. Each refused layer is named in the message. |
 | A non-circular ellipse whose face crossing has a zero binary32 discriminant | Native HEC-RAS throws and writes no tables; the engine reports an error. |
 
