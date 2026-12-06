@@ -40,6 +40,7 @@ A geometry that holds one of these is refused as a whole, before anything is wri
 |---|---|
 | Cross sections with partial lids, or a lid soffit touching the ground | Closed lids are bitwise; these forms are not reproduced. |
 | Some ineffective-flow obstruction layouts (for example Manning's n Calibration g01) | The layouts are not reproduced bitwise. |
+| Cross sections with invalid Manning's n stations or values (Mixed Flow Regime g01) | The 1D table preprocessor refuses these inputs. See the [stock 1D comparison](validation.md#131-stock-1d-examples-on-hec-ras-702-under-wine). |
 | A junction whose endpoint order is unknown (no plain-text `.g##` beside the HDF) | The endpoint order comes from the plain-text geometry. |
 | Storage-area association tables | Not computed. |
 | 2D-structure family of curves; the river side of lateral structures | Kept as native HEC-RAS stored them; not regenerated. |

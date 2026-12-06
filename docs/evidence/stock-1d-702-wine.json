@@ -1,0 +1,1720 @@
+{
+  "source_archive_release": "7.0",
+  "native_hec_ras_version": "7.0.2",
+  "reference_platform": "Slurm Wine",
+  "reference_sif_sha256": "2209d103cbbd3f3d26ca43ead51a668b8c7b21072e049761344227ee88ed3575",
+  "rust_commit": "93bf5bf8f0196e77442c69b5aea1c67d0a373f0e",
+  "rust_platform": "Windows",
+  "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+  "rust_command": "ras-preprocess all GEOMETRY.hdf --compare --out BUNDLE --threads 1",
+  "compared_geometries": [
+    {
+      "project": "Example 19 - Hydrologic Routing - ModPuls",
+      "geometry": "g03",
+      "plan": "p06",
+      "file": "ModPulsRoutingTes.g03.hdf",
+      "geometry_member": "Applications Guide/Example 19 - Hydrologic Routing - ModPuls/ModPulsRoutingTes.g03",
+      "archive_sha256": "fac04f071e624c841b20e943e3b68f351b4531f565a0c24ab7d885cf9e38d523",
+      "archive_geometry_crc32": "1113aeb0",
+      "source_geometry_sha256": "63ddb5fa99ef3b0530b2b1ca263fa2f3150b5259ad0cebb0344e853f3f9609ca",
+      "native_hdf_sha256": "2dd0367211b2cb3cc96f4a1c3dca5aa00ab411166a8c4d49287bed023391eadb",
+      "native_execution_receipt_sha256": "c329f5fb1799f659fcef6d9a0ce4040899d62b6678270750e01e851e3054773c",
+      "slurm_1d_canary_summary_sha256": "0919e1b17ecaacf97fa457500210f82e85fe63339446a5bbb701d138516b855b",
+      "slurm_job_id": "82494",
+      "hdf_version": "HEC-RAS 7.0.2 October 2026",
+      "result": "bundle bitwise",
+      "emitted_dataset_count": 51,
+      "dataset_comparisons": [
+        {
+          "path": "Geometry/Cross Sections/Flow Distribution/Area",
+          "rust_sha256": "27b9ac81f37ce8447c3c41625ff22706a5ba3a20b9d29b0793e09eb6ac53060f",
+          "rust_shape": [
+            17878,
+            23
+          ],
+          "native_sha256": "27b9ac81f37ce8447c3c41625ff22706a5ba3a20b9d29b0793e09eb6ac53060f",
+          "native_shape": [
+            17878,
+            23
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Cross Sections/Flow Distribution/Conveyance",
+          "rust_sha256": "36f95116f01beef36f73e617db67317afb4c625b1adfa7ed6a1febcb7a019cc6",
+          "rust_shape": [
+            17878,
+            23
+          ],
+          "native_sha256": "36f95116f01beef36f73e617db67317afb4c625b1adfa7ed6a1febcb7a019cc6",
+          "native_shape": [
+            17878,
+            23
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Cross Sections/Flow Distribution/Flow Normalized Shear Factor",
+          "rust_sha256": "30e06ea0bf147b41b62348cfbf0ce4f914b6495d59d45fa6efa732d2eb18ee62",
+          "rust_shape": [
+            17878,
+            23
+          ],
+          "native_sha256": "30e06ea0bf147b41b62348cfbf0ce4f914b6495d59d45fa6efa732d2eb18ee62",
+          "native_shape": [
+            17878,
+            23
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Cross Sections/Flow Distribution/Flow Normalized Velocity Factor",
+          "rust_sha256": "3e471c5ed6c448a9a27fc2ebb9cd8976a8d2e38208dc308ec064459d54ad86b0",
+          "rust_shape": [
+            17878,
+            23
+          ],
+          "native_sha256": "3e471c5ed6c448a9a27fc2ebb9cd8976a8d2e38208dc308ec064459d54ad86b0",
+          "native_shape": [
+            17878,
+            23
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Cross Sections/Flow Distribution/Info",
+          "rust_sha256": "cb91db488758814c1bf264a3f9a51e78b9821fc4c7dd414c70dd03eddf30fc41",
+          "rust_shape": [
+            177,
+            3
+          ],
+          "native_sha256": "cb91db488758814c1bf264a3f9a51e78b9821fc4c7dd414c70dd03eddf30fc41",
+          "native_shape": [
+            177,
+            3
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Cross Sections/Flow Distribution/Stations",
+          "rust_sha256": "974a18c119b62945ba558df25c8679c4f1f8bf8894a73f2b6da9e55f7885c03b",
+          "rust_shape": [
+            177,
+            24
+          ],
+          "native_sha256": "974a18c119b62945ba558df25c8679c4f1f8bf8894a73f2b6da9e55f7885c03b",
+          "native_shape": [
+            177,
+            24
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Cross Sections/Flow Distribution/Top Width",
+          "rust_sha256": "a6d35d32bfcdc4c7eeb9397fc04ba9cef27fdc03016a39b0c45817e3f0a8c1c8",
+          "rust_shape": [
+            17878,
+            23
+          ],
+          "native_sha256": "a6d35d32bfcdc4c7eeb9397fc04ba9cef27fdc03016a39b0c45817e3f0a8c1c8",
+          "native_shape": [
+            17878,
+            23
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Cross Sections/Flow Distribution/Water Surface",
+          "rust_sha256": "0b1ae8565b70abc0b039ddcc84457c6be2617ff04432bd34c618a31ef474b4ef",
+          "rust_shape": [
+            17878,
+            3
+          ],
+          "native_sha256": "0b1ae8565b70abc0b039ddcc84457c6be2617ff04432bd34c618a31ef474b4ef",
+          "native_shape": [
+            17878,
+            3
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Cross Sections/Flow Distribution/Wetted Perimeter",
+          "rust_sha256": "27e06cd5031be50edc0215f0a9165f2940e7f31ee92ae96c10e00d53b4a846c2",
+          "rust_shape": [
+            17878,
+            23
+          ],
+          "native_sha256": "27e06cd5031be50edc0215f0a9165f2940e7f31ee92ae96c10e00d53b4a846c2",
+          "native_shape": [
+            17878,
+            23
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Cross Sections/Property Tables/Cell Info",
+          "rust_sha256": "26e9607b999105e9d7b32ad6e97fd5cea7a325ef0975e060270b4886f97011c7",
+          "rust_shape": [
+            176,
+            2
+          ],
+          "native_sha256": "26e9607b999105e9d7b32ad6e97fd5cea7a325ef0975e060270b4886f97011c7",
+          "native_shape": [
+            176,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Cross Sections/Property Tables/Cell Value",
+          "rust_sha256": "ac03b0598720bf3cf217d70470d045339a221e123f7f35f1f3891bd5b25592be",
+          "rust_shape": [
+            17108,
+            3
+          ],
+          "native_sha256": "ac03b0598720bf3cf217d70470d045339a221e123f7f35f1f3891bd5b25592be",
+          "native_shape": [
+            17108,
+            3
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Cross Sections/Property Tables/XSEC Info",
+          "rust_sha256": "c57a37785f78b0d1183e364ccc10e7681991a102f3971f33b31678d245b01479",
+          "rust_shape": [
+            177,
+            3
+          ],
+          "native_sha256": "c57a37785f78b0d1183e364ccc10e7681991a102f3971f33b31678d245b01479",
+          "native_shape": [
+            177,
+            3
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Cross Sections/Property Tables/XSEC Value",
+          "rust_sha256": "6cbd655a84c275f526798228ebe4c19d0437311312e40815ddc82ac2ebbad7d3",
+          "rust_shape": [
+            18054,
+            23
+          ],
+          "native_sha256": "6cbd655a84c275f526798228ebe4c19d0437311312e40815ddc82ac2ebbad7d3",
+          "native_shape": [
+            18054,
+            23
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/XSEC Properties/ELV",
+          "rust_sha256": "0e23c2c4ead9fd8cd020d7acafeb49a682e27ce9e21a87e5f2b84837c03ba29f",
+          "rust_shape": [
+            177
+          ],
+          "native_sha256": "0e23c2c4ead9fd8cd020d7acafeb49a682e27ce9e21a87e5f2b84837c03ba29f",
+          "native_shape": [
+            177
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/XSEC Properties/Manning Flow Table",
+          "rust_sha256": "381f9f243e527541bf377599b978020b325370543c0dc89fdbf23ee764680773",
+          "rust_shape": [
+            177
+          ],
+          "native_sha256": "381f9f243e527541bf377599b978020b325370543c0dc89fdbf23ee764680773",
+          "native_shape": [
+            177
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/XSEC Properties/Manning Seasonal Table",
+          "rust_sha256": "381f9f243e527541bf377599b978020b325370543c0dc89fdbf23ee764680773",
+          "rust_shape": [
+            177
+          ],
+          "native_sha256": "381f9f243e527541bf377599b978020b325370543c0dc89fdbf23ee764680773",
+          "native_shape": [
+            177
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/XSEC Properties/Priessman Elevation",
+          "rust_sha256": "806bf1e781c4296a0048f23a7af29aa08e6728920344dbee69fbc9922ef36e9d",
+          "rust_shape": [
+            177
+          ],
+          "native_sha256": "806bf1e781c4296a0048f23a7af29aa08e6728920344dbee69fbc9922ef36e9d",
+          "native_shape": [
+            177
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/XSEC Properties/Priessman Width",
+          "rust_sha256": "381f9f243e527541bf377599b978020b325370543c0dc89fdbf23ee764680773",
+          "rust_shape": [
+            177
+          ],
+          "native_sha256": "381f9f243e527541bf377599b978020b325370543c0dc89fdbf23ee764680773",
+          "native_shape": [
+            177
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/XSEC Properties/SLGCH",
+          "rust_sha256": "1cc24e7d2abfd88ab1c466a76398e5c39ee7708322c98cd765af2c46417f84b7",
+          "rust_shape": [
+            177
+          ],
+          "native_sha256": "1cc24e7d2abfd88ab1c466a76398e5c39ee7708322c98cd765af2c46417f84b7",
+          "native_shape": [
+            177
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/XSEC Properties/SLGV",
+          "rust_sha256": "8eba255f6fc7064edf6b476fe2e33da7eee536317bf615d276bb453481b6cc0b",
+          "rust_shape": [
+            177
+          ],
+          "native_sha256": "8eba255f6fc7064edf6b476fe2e33da7eee536317bf615d276bb453481b6cc0b",
+          "native_shape": [
+            177
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/XSEC Properties/Top of Pilot Channel",
+          "rust_sha256": "806bf1e781c4296a0048f23a7af29aa08e6728920344dbee69fbc9922ef36e9d",
+          "rust_shape": [
+            177
+          ],
+          "native_sha256": "806bf1e781c4296a0048f23a7af29aa08e6728920344dbee69fbc9922ef36e9d",
+          "native_shape": [
+            177
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/XSEC Properties/ZINC",
+          "rust_sha256": "28efbe11a39d049c53bdf2a2ce5b40cc6c9e8938c1cb1582432e96a07fc92973",
+          "rust_shape": [
+            177
+          ],
+          "native_sha256": "28efbe11a39d049c53bdf2a2ce5b40cc6c9e8938c1cb1582432e96a07fc92973",
+          "native_shape": [
+            177
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/XSEC Properties/ZMN",
+          "rust_sha256": "d24ca0e30daf1cd29edeb71f062f28c092d309ed54c2d0d2730911c1d812f850",
+          "rust_shape": [
+            177
+          ],
+          "native_sha256": "d24ca0e30daf1cd29edeb71f062f28c092d309ed54c2d0d2730911c1d812f850",
+          "native_shape": [
+            177
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/XSEC Properties/ZSTRT",
+          "rust_sha256": "1e505d8eb50255fd43d4ad837322bb6c1aad3c6a56551dc2652810cc1ba9c7c9",
+          "rust_shape": [
+            177
+          ],
+          "native_sha256": "1e505d8eb50255fd43d4ad837322bb6c1aad3c6a56551dc2652810cc1ba9c7c9",
+          "native_shape": [
+            177
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/XSEC Properties/Z_OB_Store",
+          "rust_sha256": "b5f619bbae1d717298465d6f0d389b36a840e2022f3a6132b667894bd028ddd7",
+          "rust_shape": [
+            177
+          ],
+          "native_sha256": "b5f619bbae1d717298465d6f0d389b36a840e2022f3a6132b667894bd028ddd7",
+          "native_shape": [
+            177
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Node Info/Node Attributes",
+          "rust_sha256": "4680712bc2d9496759508de8783193ce71a3b9c4d031c32e74fc9456c793bcfc",
+          "rust_shape": [
+            177
+          ],
+          "native_sha256": "4680712bc2d9496759508de8783193ce71a3b9c4d031c32e74fc9456c793bcfc",
+          "native_shape": [
+            177
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/NODE2ICS/ICS2NODE",
+          "rust_sha256": "f26ed16997d7b50f610451435fd2bbe95813237bd155e4c46b56163a13e3d87c",
+          "rust_shape": [
+            177
+          ],
+          "native_sha256": "f26ed16997d7b50f610451435fd2bbe95813237bd155e4c46b56163a13e3d87c",
+          "native_shape": [
+            177
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/NODE2ICS/NODE2IBC",
+          "rust_sha256": "381f9f243e527541bf377599b978020b325370543c0dc89fdbf23ee764680773",
+          "rust_shape": [
+            177
+          ],
+          "native_sha256": "381f9f243e527541bf377599b978020b325370543c0dc89fdbf23ee764680773",
+          "native_shape": [
+            177
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/NODE2ICS/NODE2ICS",
+          "rust_sha256": "f26ed16997d7b50f610451435fd2bbe95813237bd155e4c46b56163a13e3d87c",
+          "rust_shape": [
+            177
+          ],
+          "native_sha256": "f26ed16997d7b50f610451435fd2bbe95813237bd155e4c46b56163a13e3d87c",
+          "native_shape": [
+            177
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/NODE2ICS/NODE2NRC",
+          "rust_sha256": "381f9f243e527541bf377599b978020b325370543c0dc89fdbf23ee764680773",
+          "rust_shape": [
+            177
+          ],
+          "native_sha256": "381f9f243e527541bf377599b978020b325370543c0dc89fdbf23ee764680773",
+          "native_shape": [
+            177
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Reach Connections/ICSD",
+          "rust_sha256": "1cf26833657471fae2c3554a8e792554803333ec209eb2db4194b9f30a824c6b",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "1cf26833657471fae2c3554a8e792554803333ec209eb2db4194b9f30a824c6b",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Reach Connections/ICSU",
+          "rust_sha256": "67abdd721024f0ff4e0b3f4c2fc13bc5bad42d0b7851d456d88d203d15aaa450",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "67abdd721024f0ff4e0b3f4c2fc13bc5bad42d0b7851d456d88d203d15aaa450",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Reach Connections/IDSTYP",
+          "rust_sha256": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Reach Connections/IRDCON",
+          "rust_sha256": "de47c9b27eb8d300dbb5f2c353e632c393262cf06340c4fa7f1b40c4cbd36f90",
+          "rust_shape": [
+            1,
+            5
+          ],
+          "native_sha256": "de47c9b27eb8d300dbb5f2c353e632c393262cf06340c4fa7f1b40c4cbd36f90",
+          "native_shape": [
+            1,
+            5
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Reach Connections/IRUCON",
+          "rust_sha256": "de47c9b27eb8d300dbb5f2c353e632c393262cf06340c4fa7f1b40c4cbd36f90",
+          "rust_shape": [
+            1,
+            5
+          ],
+          "native_sha256": "de47c9b27eb8d300dbb5f2c353e632c393262cf06340c4fa7f1b40c4cbd36f90",
+          "native_shape": [
+            1,
+            5
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Reach Connections/IUSTYP",
+          "rust_sha256": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Reach Connections/NDCON",
+          "rust_sha256": "de47c9b27eb8d300dbb5f2c353e632c393262cf06340c4fa7f1b40c4cbd36f90",
+          "rust_shape": [
+            1,
+            5
+          ],
+          "native_sha256": "de47c9b27eb8d300dbb5f2c353e632c393262cf06340c4fa7f1b40c4cbd36f90",
+          "native_shape": [
+            1,
+            5
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Reach Connections/NNDCON",
+          "rust_sha256": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Reach Connections/NNUCON",
+          "rust_sha256": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Reach Connections/NUCON",
+          "rust_sha256": "de47c9b27eb8d300dbb5f2c353e632c393262cf06340c4fa7f1b40c4cbd36f90",
+          "rust_shape": [
+            1,
+            5
+          ],
+          "native_sha256": "de47c9b27eb8d300dbb5f2c353e632c393262cf06340c4fa7f1b40c4cbd36f90",
+          "native_shape": [
+            1,
+            5
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Reach Connections/QSIGND",
+          "rust_sha256": "de47c9b27eb8d300dbb5f2c353e632c393262cf06340c4fa7f1b40c4cbd36f90",
+          "rust_shape": [
+            1,
+            5
+          ],
+          "native_sha256": "de47c9b27eb8d300dbb5f2c353e632c393262cf06340c4fa7f1b40c4cbd36f90",
+          "native_shape": [
+            1,
+            5
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Reach Connections/QSIGNU",
+          "rust_sha256": "de47c9b27eb8d300dbb5f2c353e632c393262cf06340c4fa7f1b40c4cbd36f90",
+          "rust_shape": [
+            1,
+            5
+          ],
+          "native_sha256": "de47c9b27eb8d300dbb5f2c353e632c393262cf06340c4fa7f1b40c4cbd36f90",
+          "native_shape": [
+            1,
+            5
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Skyline/ICIDX",
+          "rust_sha256": "105ca179e176b2d664fd5472efd540c87e29f07dbd720ac6fe68b35fa3bb4bf2",
+          "rust_shape": [
+            3
+          ],
+          "native_sha256": "105ca179e176b2d664fd5472efd540c87e29f07dbd720ac6fe68b35fa3bb4bf2",
+          "native_shape": [
+            3
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Skyline/ICSP",
+          "rust_sha256": "76029fb05fff48cf67c9abf6a6463ba1b4f98fa2dc2259255c808cb26d5fd4b7",
+          "rust_shape": [
+            3
+          ],
+          "native_sha256": "76029fb05fff48cf67c9abf6a6463ba1b4f98fa2dc2259255c808cb26d5fd4b7",
+          "native_shape": [
+            3
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Skyline/ICSPRW",
+          "rust_sha256": "5635db0541261a87155acdcb47861cfb940ea551a377e6a3101b466dbf1921ce",
+          "rust_shape": [
+            354
+          ],
+          "native_sha256": "5635db0541261a87155acdcb47861cfb940ea551a377e6a3101b466dbf1921ce",
+          "native_shape": [
+            354
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Skyline/IDIA",
+          "rust_sha256": "d339fb025977f726fb2e2a52258d1f8bbf4d4c5a111c31ce86275a38c352f32c",
+          "rust_shape": [
+            354
+          ],
+          "native_sha256": "d339fb025977f726fb2e2a52258d1f8bbf4d4c5a111c31ce86275a38c352f32c",
+          "native_shape": [
+            354
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Skyline/IHIGH",
+          "rust_sha256": "a00a7df23df90f621c11d82060d87e75eab031c81ff2f3436e5937371e4b2e98",
+          "rust_shape": [
+            354
+          ],
+          "native_sha256": "a00a7df23df90f621c11d82060d87e75eab031c81ff2f3436e5937371e4b2e98",
+          "native_shape": [
+            354
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Skyline/ILEFT",
+          "rust_sha256": "b2c4d7c07c07ad28ae87a3e05397e767c07aa6bdc2eb387e54924368aef96152",
+          "rust_shape": [
+            354
+          ],
+          "native_sha256": "b2c4d7c07c07ad28ae87a3e05397e767c07aa6bdc2eb387e54924368aef96152",
+          "native_shape": [
+            354
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Skyline/IRIGHT",
+          "rust_sha256": "d8f831d0cadb6675f6b6865fde3613e880491de2c080e863889442ba7695f150",
+          "rust_shape": [
+            354
+          ],
+          "native_sha256": "d8f831d0cadb6675f6b6865fde3613e880491de2c080e863889442ba7695f150",
+          "native_shape": [
+            354
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Skyline/IROWZ",
+          "rust_sha256": "c82c1bd537508918e26ced88cd6cd81ca76fd6aa06cdc3db32f21343e7122f4e",
+          "rust_shape": [
+            177
+          ],
+          "native_sha256": "c82c1bd537508918e26ced88cd6cd81ca76fd6aa06cdc3db32f21343e7122f4e",
+          "native_shape": [
+            177
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Skyline/IROWZSA",
+          "rust_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "rust_shape": [
+            0
+          ],
+          "native_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "native_shape": [
+            0
+          ],
+          "status": "bitwise"
+        }
+      ]
+    },
+    {
+      "project": "Example 21 - Overflow Gates",
+      "geometry": "g01",
+      "plan": "p01",
+      "file": "Overflow.g01.hdf",
+      "geometry_member": "Applications Guide/Example 21 - Overflow Gates/Overflow.g01",
+      "archive_sha256": "fac04f071e624c841b20e943e3b68f351b4531f565a0c24ab7d885cf9e38d523",
+      "archive_geometry_crc32": "441bedfb",
+      "source_geometry_sha256": "a9fcd2c82affc994266fbf51a082e5b1075ad22286e1df5cbaf71db9bc4307bf",
+      "native_hdf_sha256": "e5dd1c9820915f58aa5f3f64aff373a1de9b41e95d20d32d736f4b77653dc8a4",
+      "native_execution_receipt_sha256": "27bea1448facbe55442c711915e61247b686ac2423f93e77c34824d78b8e3208",
+      "slurm_1d_canary_summary_sha256": "0919e1b17ecaacf97fa457500210f82e85fe63339446a5bbb701d138516b855b",
+      "slurm_job_id": "82494",
+      "hdf_version": "HEC-RAS 7.0.2 October 2026",
+      "result": "refused",
+      "refusal": "the geometry has components this engine is not qualified to preprocess: 1 inline structures [inline-structures] (Geometry/Structures/Attributes Type=Inline). The engine computes 2D flow-area tables (including mixed Storage Area + 2D geometries), the 1D tables (cross sections, storage areas, lateral structures, SA/SA connections) of 1D-only HEC-RAS 7.0.2 geometry and HEC-RAS 7.0.2 pipe networks with their pump stations; preprocess this geometry with native HEC-RAS (nothing was written)"
+    },
+    {
+      "project": "Example 21 - Overflow Gates",
+      "geometry": "g02",
+      "plan": "p02",
+      "file": "Overflow.g02.hdf",
+      "geometry_member": "Applications Guide/Example 21 - Overflow Gates/Overflow.g02",
+      "archive_sha256": "fac04f071e624c841b20e943e3b68f351b4531f565a0c24ab7d885cf9e38d523",
+      "archive_geometry_crc32": "14b6df13",
+      "source_geometry_sha256": "59d180aea99d899a3a1b67fc0137f10b3bbb715f17dddf8ec00e7391c684d166",
+      "native_hdf_sha256": "a6141860e3cc9674fd8f7456c6bc1f524ab560eb136304a040c0cb0ea59ed778",
+      "native_execution_receipt_sha256": "a4be8f1618d9ed5cf65401420986337d3fc67fa2b40dffca36871ccef201cf7b",
+      "slurm_1d_canary_summary_sha256": "0919e1b17ecaacf97fa457500210f82e85fe63339446a5bbb701d138516b855b",
+      "slurm_job_id": "82494",
+      "hdf_version": "HEC-RAS 7.0.2 October 2026",
+      "result": "refused",
+      "refusal": "the geometry has components this engine is not qualified to preprocess: 1 inline structures [inline-structures] (Geometry/Structures/Attributes Type=Inline). The engine computes 2D flow-area tables (including mixed Storage Area + 2D geometries), the 1D tables (cross sections, storage areas, lateral structures, SA/SA connections) of 1D-only HEC-RAS 7.0.2 geometry and HEC-RAS 7.0.2 pipe networks with their pump stations; preprocess this geometry with native HEC-RAS (nothing was written)"
+    },
+    {
+      "project": "Example 21 - Overflow Gates",
+      "geometry": "g03",
+      "plan": "p05",
+      "file": "Overflow.g03.hdf",
+      "geometry_member": "Applications Guide/Example 21 - Overflow Gates/Overflow.g03",
+      "archive_sha256": "fac04f071e624c841b20e943e3b68f351b4531f565a0c24ab7d885cf9e38d523",
+      "archive_geometry_crc32": "aea97277",
+      "source_geometry_sha256": "e61bd949b215a3940bb15d87a5b84af61864fad23b92e0f0dcaf6c1dfabcec4e",
+      "native_hdf_sha256": "b68efb075f308986a2e50c066fd636f038d05bf1d97ad535a1691ca0bb3f3d07",
+      "native_execution_receipt_sha256": "3e4d288d0ddd6e6d88237fe29fb2d68440e806eaac39f0a9a9a6a751154ee927",
+      "slurm_1d_canary_summary_sha256": "0919e1b17ecaacf97fa457500210f82e85fe63339446a5bbb701d138516b855b",
+      "slurm_job_id": "82494",
+      "hdf_version": "HEC-RAS 7.0.2 October 2026",
+      "result": "refused",
+      "refusal": "the geometry has components this engine is not qualified to preprocess: 1 inline structures [inline-structures] (Geometry/Structures/Attributes Type=Inline). The engine computes 2D flow-area tables (including mixed Storage Area + 2D geometries), the 1D tables (cross sections, storage areas, lateral structures, SA/SA connections) of 1D-only HEC-RAS 7.0.2 geometry and HEC-RAS 7.0.2 pipe networks with their pump stations; preprocess this geometry with native HEC-RAS (nothing was written)"
+    },
+    {
+      "project": "Example 21 - Overflow Gates",
+      "geometry": "g04",
+      "plan": "p06",
+      "file": "Overflow.g04.hdf",
+      "geometry_member": "Applications Guide/Example 21 - Overflow Gates/Overflow.g04",
+      "archive_sha256": "fac04f071e624c841b20e943e3b68f351b4531f565a0c24ab7d885cf9e38d523",
+      "archive_geometry_crc32": "0f065888",
+      "source_geometry_sha256": "39b473d63df4a4b4a11b27dbcff2534fcc57a1cabe9d9b13c4447e904f547d78",
+      "native_hdf_sha256": "963537c5525a1b494bef8d278500363b3dbc1381caa1f34e7880f404764280a1",
+      "native_execution_receipt_sha256": "bd3548f293fdea2b28806edd3b311b953442f3dab04eb2102a0a30f813bbca61",
+      "slurm_1d_canary_summary_sha256": "0919e1b17ecaacf97fa457500210f82e85fe63339446a5bbb701d138516b855b",
+      "slurm_job_id": "82494",
+      "hdf_version": "HEC-RAS 7.0.2 October 2026",
+      "result": "refused",
+      "refusal": "the geometry has components this engine is not qualified to preprocess: 1 inline structures [inline-structures] (Geometry/Structures/Attributes Type=Inline). The engine computes 2D flow-area tables (including mixed Storage Area + 2D geometries), the 1D tables (cross sections, storage areas, lateral structures, SA/SA connections) of 1D-only HEC-RAS 7.0.2 geometry and HEC-RAS 7.0.2 pipe networks with their pump stations; preprocess this geometry with native HEC-RAS (nothing was written)"
+    },
+    {
+      "project": "Example 21 - Overflow Gates",
+      "geometry": "g05",
+      "plan": "p07",
+      "file": "Overflow.g05.hdf",
+      "geometry_member": "Applications Guide/Example 21 - Overflow Gates/Overflow.g05",
+      "archive_sha256": "fac04f071e624c841b20e943e3b68f351b4531f565a0c24ab7d885cf9e38d523",
+      "archive_geometry_crc32": "c50a5d84",
+      "source_geometry_sha256": "81a1fe349301abe6f4d2806ff7a809d8fe48ba7148d80b3ed2e584a23590b974",
+      "native_hdf_sha256": "0c79d50e825aa177c311f63e629450074460908a6bca6fa4a100747124af1a27",
+      "native_execution_receipt_sha256": "f551e8990d65c7b44b795f47437acbbaf4b1f7c1ebedbf5da6c8d4e16b60d7eb",
+      "slurm_1d_canary_summary_sha256": "0919e1b17ecaacf97fa457500210f82e85fe63339446a5bbb701d138516b855b",
+      "slurm_job_id": "82494",
+      "hdf_version": "HEC-RAS 7.0.2 October 2026",
+      "result": "refused",
+      "refusal": "the geometry has components this engine is not qualified to preprocess: 1 inline structures [inline-structures] (Geometry/Structures/Attributes Type=Inline). The engine computes 2D flow-area tables (including mixed Storage Area + 2D geometries), the 1D tables (cross sections, storage areas, lateral structures, SA/SA connections) of 1D-only HEC-RAS 7.0.2 geometry and HEC-RAS 7.0.2 pipe networks with their pump stations; preprocess this geometry with native HEC-RAS (nothing was written)"
+    },
+    {
+      "project": "Inline Structure with Gated Spillways",
+      "geometry": "g01",
+      "plan": "p01",
+      "file": "Inline_3Gates.g01.hdf",
+      "geometry_member": "1D Unsteady Flow Hydraulics/Inline Structure with Gated Spillways/Inline_3Gates.g01",
+      "archive_sha256": "fac04f071e624c841b20e943e3b68f351b4531f565a0c24ab7d885cf9e38d523",
+      "archive_geometry_crc32": "039be415",
+      "source_geometry_sha256": "2f023c7061d8102de168e964b1e69a9b3bbd833e950fba01d817ad180404e556",
+      "native_hdf_sha256": "0ba80b28cd4ae18bcba75bad132028970653729ffa2b7818af6a2619e2be80b1",
+      "native_execution_receipt_sha256": "e71d2a0ae17848d57852fdde73d1c2cd3e2c249620f0bfdaa5b2b8173ba34b54",
+      "slurm_1d_canary_summary_sha256": "0919e1b17ecaacf97fa457500210f82e85fe63339446a5bbb701d138516b855b",
+      "slurm_job_id": "82494",
+      "hdf_version": "HEC-RAS 7.0.2 October 2026",
+      "result": "refused",
+      "refusal": "the geometry has components this engine is not qualified to preprocess: 1 inline structures [inline-structures] (Geometry/Structures/Attributes Type=Inline). The engine computes 2D flow-area tables (including mixed Storage Area + 2D geometries), the 1D tables (cross sections, storage areas, lateral structures, SA/SA connections) of 1D-only HEC-RAS 7.0.2 geometry and HEC-RAS 7.0.2 pipe networks with their pump stations; preprocess this geometry with native HEC-RAS (nothing was written)"
+    },
+    {
+      "project": "Internal Stage and Flow Boundary Condition",
+      "geometry": "g01",
+      "plan": "p01",
+      "file": "IBStageFlowTest.g01.hdf",
+      "geometry_member": "1D Unsteady Flow Hydraulics/Internal Stage and Flow Boundary Condition/IBStageFlowTest.g01",
+      "archive_sha256": "fac04f071e624c841b20e943e3b68f351b4531f565a0c24ab7d885cf9e38d523",
+      "archive_geometry_crc32": "039be415",
+      "source_geometry_sha256": "2f023c7061d8102de168e964b1e69a9b3bbd833e950fba01d817ad180404e556",
+      "native_hdf_sha256": "6c0f83fe8b5e198185bff351697bbd63ede94a23b1ba0580a64f94176ab1e58b",
+      "native_execution_receipt_sha256": "d30127c26d2b577c7d50dae32cad85def3691f9d24f2fec7425694d49169c0d4",
+      "slurm_1d_canary_summary_sha256": "667a05af0c324d3dabf9d56f4676d1860209d841e25d215b2edeaad4bf32f55c",
+      "slurm_job_id": "82490",
+      "hdf_version": "HEC-RAS 7.0.2 October 2026",
+      "result": "refused",
+      "refusal": "the geometry has components this engine is not qualified to preprocess: 1 inline structures [inline-structures] (Geometry/Structures/Attributes Type=Inline). The engine computes 2D flow-area tables (including mixed Storage Area + 2D geometries), the 1D tables (cross sections, storage areas, lateral structures, SA/SA connections) of 1D-only HEC-RAS 7.0.2 geometry and HEC-RAS 7.0.2 pipe networks with their pump stations; preprocess this geometry with native HEC-RAS (nothing was written)"
+    },
+    {
+      "project": "Lateral Strcuture with Gates",
+      "geometry": "g01",
+      "plan": "p01",
+      "file": "TwoGateGrps.g01.hdf",
+      "geometry_member": "1D Unsteady Flow Hydraulics/Lateral Strcuture with Gates/TwoGateGrps.g01",
+      "archive_sha256": "fac04f071e624c841b20e943e3b68f351b4531f565a0c24ab7d885cf9e38d523",
+      "archive_geometry_crc32": "b91dd25e",
+      "source_geometry_sha256": "e41b4607b40aa59cff1a17855cfdd1846d285153d6367b9912537948bef6193d",
+      "native_hdf_sha256": "5edf7ed9c699cd0ee5ba5da3568a10cc8e6ee0829f230dc526a275688cf7aa74",
+      "native_execution_receipt_sha256": "4e4c015fcee1219e59c9e5ed828692e00131adb662ad22f8587e0733ffbfa65d",
+      "slurm_1d_canary_summary_sha256": "0919e1b17ecaacf97fa457500210f82e85fe63339446a5bbb701d138516b855b",
+      "slurm_job_id": "82494",
+      "hdf_version": "HEC-RAS 7.0.2 October 2026",
+      "result": "bundle bitwise",
+      "emitted_dataset_count": 66,
+      "dataset_comparisons": [
+        {
+          "path": "Geometry/Cross Sections/Flow Distribution/Area",
+          "rust_sha256": "05c993caad8413b86525c7b80a9f6391152bff6bd3ea03bec0d79a95f04832cd",
+          "rust_shape": [
+            1176,
+            19
+          ],
+          "native_sha256": "05c993caad8413b86525c7b80a9f6391152bff6bd3ea03bec0d79a95f04832cd",
+          "native_shape": [
+            1176,
+            19
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Cross Sections/Flow Distribution/Conveyance",
+          "rust_sha256": "664c5810ea7669a46b0c9a9a02944fb6397f3c69f2c05fd0c39482a409eac29c",
+          "rust_shape": [
+            1176,
+            19
+          ],
+          "native_sha256": "664c5810ea7669a46b0c9a9a02944fb6397f3c69f2c05fd0c39482a409eac29c",
+          "native_shape": [
+            1176,
+            19
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Cross Sections/Flow Distribution/Flow Normalized Shear Factor",
+          "rust_sha256": "32a42f6e3cbeac347c494d36366543b4678b6c1cec8ba54ad7ed10b68dfaf611",
+          "rust_shape": [
+            1176,
+            19
+          ],
+          "native_sha256": "32a42f6e3cbeac347c494d36366543b4678b6c1cec8ba54ad7ed10b68dfaf611",
+          "native_shape": [
+            1176,
+            19
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Cross Sections/Flow Distribution/Flow Normalized Velocity Factor",
+          "rust_sha256": "5f2fb6b91ce4e3a327e4e3e22ee3ad5d36e196b4ea12eecc033417281880b932",
+          "rust_shape": [
+            1176,
+            19
+          ],
+          "native_sha256": "5f2fb6b91ce4e3a327e4e3e22ee3ad5d36e196b4ea12eecc033417281880b932",
+          "native_shape": [
+            1176,
+            19
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Cross Sections/Flow Distribution/Info",
+          "rust_sha256": "1b269d382b33efc759abdc6aa7f2d761ee29f2e538a69ad786803b945d779cd6",
+          "rust_shape": [
+            57,
+            3
+          ],
+          "native_sha256": "1b269d382b33efc759abdc6aa7f2d761ee29f2e538a69ad786803b945d779cd6",
+          "native_shape": [
+            57,
+            3
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Cross Sections/Flow Distribution/Stations",
+          "rust_sha256": "8331893e88ba4174b20e56abb2003f817ecd29d95a0e86e8993671acdaef2e23",
+          "rust_shape": [
+            57,
+            20
+          ],
+          "native_sha256": "8331893e88ba4174b20e56abb2003f817ecd29d95a0e86e8993671acdaef2e23",
+          "native_shape": [
+            57,
+            20
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Cross Sections/Flow Distribution/Top Width",
+          "rust_sha256": "7b9bf113b2fffaef55a501322e43fb1a772d65aa08d3464c7a11152baf17c491",
+          "rust_shape": [
+            1176,
+            19
+          ],
+          "native_sha256": "7b9bf113b2fffaef55a501322e43fb1a772d65aa08d3464c7a11152baf17c491",
+          "native_shape": [
+            1176,
+            19
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Cross Sections/Flow Distribution/Water Surface",
+          "rust_sha256": "df7df2222ab4f0ce10e66dcd7773658d26caa9b571803cdad20d8bd4cc0ac132",
+          "rust_shape": [
+            1176,
+            3
+          ],
+          "native_sha256": "df7df2222ab4f0ce10e66dcd7773658d26caa9b571803cdad20d8bd4cc0ac132",
+          "native_shape": [
+            1176,
+            3
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Cross Sections/Flow Distribution/Wetted Perimeter",
+          "rust_sha256": "d84e21c1aa541cb9c3620fb5960f1018b082e293f8341cfebe14bd02fa48bfb0",
+          "rust_shape": [
+            1176,
+            19
+          ],
+          "native_sha256": "d84e21c1aa541cb9c3620fb5960f1018b082e293f8341cfebe14bd02fa48bfb0",
+          "native_shape": [
+            1176,
+            19
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Cross Sections/Property Tables/Cell Info",
+          "rust_sha256": "2155b16a56b6772ac32cd92643e2b8a6a4ef51f83510f98db85f234f9b1a590d",
+          "rust_shape": [
+            56,
+            2
+          ],
+          "native_sha256": "2155b16a56b6772ac32cd92643e2b8a6a4ef51f83510f98db85f234f9b1a590d",
+          "native_shape": [
+            56,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Cross Sections/Property Tables/Cell Value",
+          "rust_sha256": "883f63bae50f170ad962642e0042d83f15160ee9e860fc8b1a418da50cd4361c",
+          "rust_shape": [
+            1248,
+            3
+          ],
+          "native_sha256": "883f63bae50f170ad962642e0042d83f15160ee9e860fc8b1a418da50cd4361c",
+          "native_shape": [
+            1248,
+            3
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Cross Sections/Property Tables/XSEC Info",
+          "rust_sha256": "5ec2858d0c9ecc67a60f221bff26ca6a724b0b43c613235d3a09b6d5f07fe211",
+          "rust_shape": [
+            57,
+            3
+          ],
+          "native_sha256": "5ec2858d0c9ecc67a60f221bff26ca6a724b0b43c613235d3a09b6d5f07fe211",
+          "native_shape": [
+            57,
+            3
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Cross Sections/Property Tables/XSEC Value",
+          "rust_sha256": "2443516d4ee8404f42e8a7410381fb019ef200b0f4c5abc4d39e81a9b8fa1947",
+          "rust_shape": [
+            1232,
+            23
+          ],
+          "native_sha256": "2443516d4ee8404f42e8a7410381fb019ef200b0f4c5abc4d39e81a9b8fa1947",
+          "native_shape": [
+            1232,
+            23
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/XSEC Properties/ELV",
+          "rust_sha256": "2ad464c1b024bcbb223095d2269cf2ba7a4fdecb3a96637f1f23831360dafd41",
+          "rust_shape": [
+            57
+          ],
+          "native_sha256": "2ad464c1b024bcbb223095d2269cf2ba7a4fdecb3a96637f1f23831360dafd41",
+          "native_shape": [
+            57
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/XSEC Properties/Manning Flow Table",
+          "rust_sha256": "fb678f67aea5293efa9930a41b828fdfb475dc2b427628588640e080884f0e45",
+          "rust_shape": [
+            57
+          ],
+          "native_sha256": "fb678f67aea5293efa9930a41b828fdfb475dc2b427628588640e080884f0e45",
+          "native_shape": [
+            57
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/XSEC Properties/Manning Seasonal Table",
+          "rust_sha256": "fb678f67aea5293efa9930a41b828fdfb475dc2b427628588640e080884f0e45",
+          "rust_shape": [
+            57
+          ],
+          "native_sha256": "fb678f67aea5293efa9930a41b828fdfb475dc2b427628588640e080884f0e45",
+          "native_shape": [
+            57
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/XSEC Properties/Priessman Elevation",
+          "rust_sha256": "7a9c47b0eb4c222f05cb693e389c9342fb566e290a2ac3aa3214d4d7798bcaf3",
+          "rust_shape": [
+            57
+          ],
+          "native_sha256": "7a9c47b0eb4c222f05cb693e389c9342fb566e290a2ac3aa3214d4d7798bcaf3",
+          "native_shape": [
+            57
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/XSEC Properties/Priessman Width",
+          "rust_sha256": "fb678f67aea5293efa9930a41b828fdfb475dc2b427628588640e080884f0e45",
+          "rust_shape": [
+            57
+          ],
+          "native_sha256": "fb678f67aea5293efa9930a41b828fdfb475dc2b427628588640e080884f0e45",
+          "native_shape": [
+            57
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/XSEC Properties/SLGCH",
+          "rust_sha256": "8722966ef380c19063bcce0241be85a97c1e89549931940934c2a7a5d5503dc1",
+          "rust_shape": [
+            57
+          ],
+          "native_sha256": "8722966ef380c19063bcce0241be85a97c1e89549931940934c2a7a5d5503dc1",
+          "native_shape": [
+            57
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/XSEC Properties/SLGV",
+          "rust_sha256": "a5a10fe0e42fdb1d7dbab666c8de507361d0b8ee71f82a15fa209d066912b083",
+          "rust_shape": [
+            57
+          ],
+          "native_sha256": "a5a10fe0e42fdb1d7dbab666c8de507361d0b8ee71f82a15fa209d066912b083",
+          "native_shape": [
+            57
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/XSEC Properties/Top of Pilot Channel",
+          "rust_sha256": "7a9c47b0eb4c222f05cb693e389c9342fb566e290a2ac3aa3214d4d7798bcaf3",
+          "rust_shape": [
+            57
+          ],
+          "native_sha256": "7a9c47b0eb4c222f05cb693e389c9342fb566e290a2ac3aa3214d4d7798bcaf3",
+          "native_shape": [
+            57
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/XSEC Properties/ZINC",
+          "rust_sha256": "f7b8816e1f0dfc411c10e8a3bb22fb9afbb42a4f4cb3acd0c01ac8fb76e53534",
+          "rust_shape": [
+            57
+          ],
+          "native_sha256": "f7b8816e1f0dfc411c10e8a3bb22fb9afbb42a4f4cb3acd0c01ac8fb76e53534",
+          "native_shape": [
+            57
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/XSEC Properties/ZMN",
+          "rust_sha256": "5c1177b65c199e5e7702c2aed13b98b97a105134ce9f9495e85db1c406984cc6",
+          "rust_shape": [
+            57
+          ],
+          "native_sha256": "5c1177b65c199e5e7702c2aed13b98b97a105134ce9f9495e85db1c406984cc6",
+          "native_shape": [
+            57
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/XSEC Properties/ZSTRT",
+          "rust_sha256": "28314a842e1d492d2626a251a31bb22e364400c6f1fc0ace12b39ae6c68ac1b8",
+          "rust_shape": [
+            57
+          ],
+          "native_sha256": "28314a842e1d492d2626a251a31bb22e364400c6f1fc0ace12b39ae6c68ac1b8",
+          "native_shape": [
+            57
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/XSEC Properties/Z_OB_Store",
+          "rust_sha256": "f16f241eefebe5692368d66f2617ce210261d4fe3ab10475c562f0be14844efd",
+          "rust_shape": [
+            57
+          ],
+          "native_sha256": "f16f241eefebe5692368d66f2617ce210261d4fe3ab10475c562f0be14844efd",
+          "native_shape": [
+            57
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Node Info/Node Attributes",
+          "rust_sha256": "f97f22242b9dc398cd9ca2b5af92177d115b715716f65d1af772a20dbef08398",
+          "rust_shape": [
+            59
+          ],
+          "native_sha256": "f97f22242b9dc398cd9ca2b5af92177d115b715716f65d1af772a20dbef08398",
+          "native_shape": [
+            59
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/NODE2ICS/ICS2NODE",
+          "rust_sha256": "ff74135a243857439058e341b0e7f99ec16c7b0c568a7752a871ac03e41f82ad",
+          "rust_shape": [
+            59
+          ],
+          "native_sha256": "ff74135a243857439058e341b0e7f99ec16c7b0c568a7752a871ac03e41f82ad",
+          "native_shape": [
+            59
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/NODE2ICS/NODE2IBC",
+          "rust_sha256": "f49961aa2e55a42b9050393bcb9b64a11fdcc788059521ffffcdc82bbb74ab54",
+          "rust_shape": [
+            59
+          ],
+          "native_sha256": "f49961aa2e55a42b9050393bcb9b64a11fdcc788059521ffffcdc82bbb74ab54",
+          "native_shape": [
+            59
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/NODE2ICS/NODE2ICS",
+          "rust_sha256": "8cb1b1d3de404de80752e94a30acd8035701df0cce7d938f0d1c979edbb4d733",
+          "rust_shape": [
+            59
+          ],
+          "native_sha256": "8cb1b1d3de404de80752e94a30acd8035701df0cce7d938f0d1c979edbb4d733",
+          "native_shape": [
+            59
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/NODE2ICS/NODE2NRC",
+          "rust_sha256": "207917dc40abfe615add0b459890d82014421c5255629382e2063e11391e5290",
+          "rust_shape": [
+            59
+          ],
+          "native_sha256": "207917dc40abfe615add0b459890d82014421c5255629382e2063e11391e5290",
+          "native_shape": [
+            59
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/IBC_CON/APART",
+          "rust_sha256": "97f0d35a24a922af84a34351a2c09f186c8e811c65122ba9ed834f81c91792d4",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "97f0d35a24a922af84a34351a2c09f186c8e811c65122ba9ed834f81c91792d4",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/IBC_CON/BPART",
+          "rust_sha256": "cc1fd76c966a43038966598902527ba5d8fdc91525f537fa08b07c6e2ce34276",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "cc1fd76c966a43038966598902527ba5d8fdc91525f537fa08b07c6e2ce34276",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/IBC_CON/CIBCTYP",
+          "rust_sha256": "004c75c4a5cf6faaa9c8a200457de7a8bc4845becf71d5ef6883ef5d3f1caf70",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "004c75c4a5cf6faaa9c8a200457de7a8bc4845becf71d5ef6883ef5d3f1caf70",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/IBC_CON/I1IBC",
+          "rust_sha256": "9a090610d0aa9445db0890179a9dea330334e3b9086987e93af97dbc978fe311",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "9a090610d0aa9445db0890179a9dea330334e3b9086987e93af97dbc978fe311",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/IBC_CON/IBCIX",
+          "rust_sha256": "67abdd721024f0ff4e0b3f4c2fc13bc5bad42d0b7851d456d88d203d15aaa450",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "67abdd721024f0ff4e0b3f4c2fc13bc5bad42d0b7851d456d88d203d15aaa450",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/IBC_CON/IBCTYP",
+          "rust_sha256": "9d9f290527a6be626a8f5985b26e19b237b44872b03631811df4416fc1713178",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "9d9f290527a6be626a8f5985b26e19b237b44872b03631811df4416fc1713178",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/IBC_CON/N1IBC",
+          "rust_sha256": "9a090610d0aa9445db0890179a9dea330334e3b9086987e93af97dbc978fe311",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "9a090610d0aa9445db0890179a9dea330334e3b9086987e93af97dbc978fe311",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/IBC_CON/N2IBC",
+          "rust_sha256": "9a090610d0aa9445db0890179a9dea330334e3b9086987e93af97dbc978fe311",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "9a090610d0aa9445db0890179a9dea330334e3b9086987e93af97dbc978fe311",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/IBC_CON/NLSCON",
+          "rust_sha256": "ad95131bc0b799c0b1af477fb14fcf26a6a9f76079e48bf090acb7e8367bfd0e",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "ad95131bc0b799c0b1af477fb14fcf26a6a9f76079e48bf090acb7e8367bfd0e",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/IBC_CON/snet_hc_pt",
+          "rust_sha256": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/IBC_CON/snet_node_pt",
+          "rust_sha256": "d2d27d69fc0a2c6cc0aabec462ce665aa8a92766844f081b672588acdf8a2c71",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "d2d27d69fc0a2c6cc0aabec462ce665aa8a92766844f081b672588acdf8a2c71",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/IBC_CON/snet_node_type",
+          "rust_sha256": "7aa8ca4a02506da9133d8f889678b76f716ce45d02e22fdb7b70a15e56a0eff8",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "7aa8ca4a02506da9133d8f889678b76f716ce45d02e22fdb7b70a15e56a0eff8",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/IBC_CON/snet_type_pt",
+          "rust_sha256": "67abdd721024f0ff4e0b3f4c2fc13bc5bad42d0b7851d456d88d203d15aaa450",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "67abdd721024f0ff4e0b3f4c2fc13bc5bad42d0b7851d456d88d203d15aaa450",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Reach Connections/ICSD",
+          "rust_sha256": "e3f69f6c094ffb4e3b3a0ba41d7996137e03ebdf85952d227d04b9e161a06c5b",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "e3f69f6c094ffb4e3b3a0ba41d7996137e03ebdf85952d227d04b9e161a06c5b",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Reach Connections/ICSU",
+          "rust_sha256": "67abdd721024f0ff4e0b3f4c2fc13bc5bad42d0b7851d456d88d203d15aaa450",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "67abdd721024f0ff4e0b3f4c2fc13bc5bad42d0b7851d456d88d203d15aaa450",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Reach Connections/IDSTYP",
+          "rust_sha256": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Reach Connections/IRDCON",
+          "rust_sha256": "de47c9b27eb8d300dbb5f2c353e632c393262cf06340c4fa7f1b40c4cbd36f90",
+          "rust_shape": [
+            1,
+            5
+          ],
+          "native_sha256": "de47c9b27eb8d300dbb5f2c353e632c393262cf06340c4fa7f1b40c4cbd36f90",
+          "native_shape": [
+            1,
+            5
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Reach Connections/IRUCON",
+          "rust_sha256": "de47c9b27eb8d300dbb5f2c353e632c393262cf06340c4fa7f1b40c4cbd36f90",
+          "rust_shape": [
+            1,
+            5
+          ],
+          "native_sha256": "de47c9b27eb8d300dbb5f2c353e632c393262cf06340c4fa7f1b40c4cbd36f90",
+          "native_shape": [
+            1,
+            5
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Reach Connections/IUSTYP",
+          "rust_sha256": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Reach Connections/NDCON",
+          "rust_sha256": "de47c9b27eb8d300dbb5f2c353e632c393262cf06340c4fa7f1b40c4cbd36f90",
+          "rust_shape": [
+            1,
+            5
+          ],
+          "native_sha256": "de47c9b27eb8d300dbb5f2c353e632c393262cf06340c4fa7f1b40c4cbd36f90",
+          "native_shape": [
+            1,
+            5
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Reach Connections/NNDCON",
+          "rust_sha256": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Reach Connections/NNUCON",
+          "rust_sha256": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Reach Connections/NUCON",
+          "rust_sha256": "de47c9b27eb8d300dbb5f2c353e632c393262cf06340c4fa7f1b40c4cbd36f90",
+          "rust_shape": [
+            1,
+            5
+          ],
+          "native_sha256": "de47c9b27eb8d300dbb5f2c353e632c393262cf06340c4fa7f1b40c4cbd36f90",
+          "native_shape": [
+            1,
+            5
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Reach Connections/QSIGND",
+          "rust_sha256": "de47c9b27eb8d300dbb5f2c353e632c393262cf06340c4fa7f1b40c4cbd36f90",
+          "rust_shape": [
+            1,
+            5
+          ],
+          "native_sha256": "de47c9b27eb8d300dbb5f2c353e632c393262cf06340c4fa7f1b40c4cbd36f90",
+          "native_shape": [
+            1,
+            5
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Reach Connections/QSIGNU",
+          "rust_sha256": "de47c9b27eb8d300dbb5f2c353e632c393262cf06340c4fa7f1b40c4cbd36f90",
+          "rust_shape": [
+            1,
+            5
+          ],
+          "native_sha256": "de47c9b27eb8d300dbb5f2c353e632c393262cf06340c4fa7f1b40c4cbd36f90",
+          "native_shape": [
+            1,
+            5
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Skyline/ICIDX",
+          "rust_sha256": "d01d0b32b0a4d6c284ea857bdbe754455edbdcc5a39317bb0eb069d779121e28",
+          "rust_shape": [
+            5
+          ],
+          "native_sha256": "d01d0b32b0a4d6c284ea857bdbe754455edbdcc5a39317bb0eb069d779121e28",
+          "native_shape": [
+            5
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Skyline/ICSP",
+          "rust_sha256": "c17da9362b1337be95dc700b6dc12ccf766d8ac758ed92c08728734923b64da6",
+          "rust_shape": [
+            4
+          ],
+          "native_sha256": "c17da9362b1337be95dc700b6dc12ccf766d8ac758ed92c08728734923b64da6",
+          "native_shape": [
+            4
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Skyline/ICSPRW",
+          "rust_sha256": "6a2e297203972ac0b9469529e21dad4506d62231f47b96dd84315f6b004bf465",
+          "rust_shape": [
+            115
+          ],
+          "native_sha256": "6a2e297203972ac0b9469529e21dad4506d62231f47b96dd84315f6b004bf465",
+          "native_shape": [
+            115
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Skyline/IDIA",
+          "rust_sha256": "6d73471a25100464a69746efd1e5e114ce8ca71d030f279e89ec8baedd2dcb48",
+          "rust_shape": [
+            115
+          ],
+          "native_sha256": "6d73471a25100464a69746efd1e5e114ce8ca71d030f279e89ec8baedd2dcb48",
+          "native_shape": [
+            115
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Skyline/IHIGH",
+          "rust_sha256": "8bed78448b43cf0b0028b958816639ee8afbf74fad8bc60ea92c71c473cf4612",
+          "rust_shape": [
+            115
+          ],
+          "native_sha256": "8bed78448b43cf0b0028b958816639ee8afbf74fad8bc60ea92c71c473cf4612",
+          "native_shape": [
+            115
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Skyline/ILEFT",
+          "rust_sha256": "135d2d41de0cec247901f24fb36f5bade25f241052e5eb449275f9526d3a70b2",
+          "rust_shape": [
+            115
+          ],
+          "native_sha256": "135d2d41de0cec247901f24fb36f5bade25f241052e5eb449275f9526d3a70b2",
+          "native_shape": [
+            115
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Skyline/IRIGHT",
+          "rust_sha256": "338c169ea0f1518ea728d553b1f248a7668baced2555274f47f6404dfb71d1d9",
+          "rust_shape": [
+            115
+          ],
+          "native_sha256": "338c169ea0f1518ea728d553b1f248a7668baced2555274f47f6404dfb71d1d9",
+          "native_shape": [
+            115
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Skyline/IROWZ",
+          "rust_sha256": "7e86c71e02c18159f9c227c7fdafb114708d59a7f2dadb472c22b97063e53163",
+          "rust_shape": [
+            57
+          ],
+          "native_sha256": "7e86c71e02c18159f9c227c7fdafb114708d59a7f2dadb472c22b97063e53163",
+          "native_shape": [
+            57
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Skyline/IROWZSA",
+          "rust_sha256": "52e9e3add38bf08350e260942004423cf95fce71609ae1a46b260442db2608bb",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "52e9e3add38bf08350e260942004423cf95fce71609ae1a46b260442db2608bb",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/GeomPreprocess/Storage Areas/NSAC",
+          "rust_sha256": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Storage Areas/Polygon Area",
+          "rust_sha256": "6b44d50857fb35787ceb17edb3f10532719679cd48b716e9bd1a529792d08f4d",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "6b44d50857fb35787ceb17edb3f10532719679cd48b716e9bd1a529792d08f4d",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        }
+      ]
+    },
+    {
+      "project": "Lateral Structure connected to a River Reach",
+      "geometry": "g01",
+      "plan": "p01",
+      "file": "3Reach_with_Lat.g01.hdf",
+      "geometry_member": "1D Unsteady Flow Hydraulics/Lateral Structure connected to a River Reach/3Reach_with_Lat.g01",
+      "archive_sha256": "fac04f071e624c841b20e943e3b68f351b4531f565a0c24ab7d885cf9e38d523",
+      "archive_geometry_crc32": "2e2956c2",
+      "source_geometry_sha256": "592123fd2f77dd7d04ee89bd4935c46c330d38ac963ae258eb9eb9e3e367d00d",
+      "native_hdf_sha256": "c8958d766affffe3357d2f58e919c2c3b4cfbbd1d8ff285f632b046f382c6dd1",
+      "native_execution_receipt_sha256": "07aa4cf05be269b3de8b80f8dfdddf71259538187d453bb95470120d85cf23d9",
+      "slurm_1d_canary_summary_sha256": "0919e1b17ecaacf97fa457500210f82e85fe63339446a5bbb701d138516b855b",
+      "slurm_job_id": "82494",
+      "hdf_version": "HEC-RAS 7.0.2 October 2026",
+      "result": "refused",
+      "refusal": "the geometry has components this engine is not qualified to preprocess: 2 1D bridges [bridges] (Geometry/Structures/Attributes Type=Bridge); 1 1D culverts [culverts] (Geometry/Structures/Attributes Type=Culvert). The engine computes 2D flow-area tables (including mixed Storage Area + 2D geometries), the 1D tables (cross sections, storage areas, lateral structures, SA/SA connections) of 1D-only HEC-RAS 7.0.2 geometry and HEC-RAS 7.0.2 pipe networks with their pump stations; preprocess this geometry with native HEC-RAS (nothing was written)"
+    },
+    {
+      "project": "Mixed Flow Regime",
+      "geometry": "g01",
+      "plan": "p02",
+      "file": "MixedFlow.g01.hdf",
+      "geometry_member": "1D Unsteady Flow Hydraulics/Mixed Flow Regime/MixedFlow.g01",
+      "archive_sha256": "fac04f071e624c841b20e943e3b68f351b4531f565a0c24ab7d885cf9e38d523",
+      "archive_geometry_crc32": "51b45cb4",
+      "source_geometry_sha256": "47551b56bc89f7e891bbbf9882a5c189be20175c2859178e6a789d17e418b189",
+      "native_hdf_sha256": "7da416d94dff162ec6e4b852d347265b6b40e07800b1776d8fe6751d5d92fbfa",
+      "native_execution_receipt_sha256": "ae71fd068f6fb3c8c89df606b52a99d0a914b7d13bb4efd49f785416064f90d0",
+      "slurm_1d_canary_summary_sha256": "0919e1b17ecaacf97fa457500210f82e85fe63339446a5bbb701d138516b855b",
+      "slurm_job_id": "82494",
+      "hdf_version": "HEC-RAS 7.0.2 October 2026",
+      "result": "refused",
+      "refusal": "the 1D tables of this geometry require native preprocessing (295 refused items): cross section Mixed Reach, Mixed Reach (.56442*): invalid Manning's n stations or values; cross section Mixed Reach, Mixed Reach (.56064*): invalid Manning's n stations or values; cross section Mixed Reach, Mixed Reach (.55686*): invalid Manning's n stations or values; cross section Mixed Reach, Mixed Reach (.55308*): invalid Manning's n stations or values; cross section Mixed Reach, Mixed Reach (0.5493): invalid Manning's n stations or values; ... (nothing was written)"
+    },
+    {
+      "project": "Storage Area Hydraulic Connection",
+      "geometry": "g01",
+      "plan": "p01",
+      "file": "Beaver_LS_SAConn.g01.hdf",
+      "geometry_member": "1D Unsteady Flow Hydraulics/Storage Area Hydraulic Connection/Beaver_LS_SAConn.g01",
+      "archive_sha256": "fac04f071e624c841b20e943e3b68f351b4531f565a0c24ab7d885cf9e38d523",
+      "archive_geometry_crc32": "f5acfa91",
+      "source_geometry_sha256": "a63892ddf8b681876b0785f0d80b1889eb7056689ea4d253ec383e5578fb6f39",
+      "native_hdf_sha256": "78940bb587a4420551f15467637bc0d643fd293205b64e1e78dfff2fba58a771",
+      "native_execution_receipt_sha256": "6e4ec47a67fc403691102d54198822c38897628bd59c63272d27ed83ae3457f8",
+      "slurm_1d_canary_summary_sha256": "0919e1b17ecaacf97fa457500210f82e85fe63339446a5bbb701d138516b855b",
+      "slurm_job_id": "82494",
+      "hdf_version": "HEC-RAS 7.0.2 October 2026",
+      "result": "refused",
+      "refusal": "the 1D tables of this geometry require native preprocessing (1 refused item): sa-connections: connection Clv Bayou-Ramden is evaluated through a rating family, which the engine does not compute (nothing was written)"
+    }
+  ],
+  "unavailable_native_geometries": [
+    {
+      "project": "JunctionHydraulics",
+      "geometry": "g04",
+      "plan": "p03",
+      "geometry_member": "1D Unsteady Flow Hydraulics/JunctionHydraulics/JunctionHydraulics.g04",
+      "archive_geometry_crc32": "86dcdc41",
+      "native_execution_receipt_sha256": "d0ca5d049310f3c979b7d0e8e10055a2c9efc8c7fa1494909f303e63ed6ba1fe",
+      "reason": "No fresh compiled geometry artifact was produced"
+    },
+    {
+      "project": "Multiple Reaches with Hydraulic Structures",
+      "geometry": "g02",
+      "plan": "p02",
+      "geometry_member": "1D Unsteady Flow Hydraulics/Multiple Reaches with Hydraulic Structures/3ReachUnsteady.g02",
+      "archive_geometry_crc32": "e8980c52",
+      "native_execution_receipt_sha256": "df74456374bbb6dcffc00d69dba1efa6b8a398761b73efb2b97ef5aa8ccc0bff",
+      "reason": "No fresh compiled geometry artifact was produced"
+    }
+  ]
+}

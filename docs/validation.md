@@ -982,3 +982,31 @@ geometry-preprocessing runs of a stock example (a local work folder).
 | Bridges, culverts | Nodes, `IBC_CON` (`BR`, `CV`), `NODE2NRC` | Connectivity bitwise on Diamond, 3Reach_with_Lat, BeaverSALeak, Dam Breaching, West Fork and the D1 fixtures | Unqualified (rating families: bridge and culvert workstreams) |
 | Pump stations | Nodes, `IBC_CON` (`PD`) | Orleans' pump record bitwise (comparison only) | Refused in 1D geometry; pump stations in a 7.0.2 pipe geometry are qualified ([P1](#p1-pipe-networks)) |
 | River reaches and junctions | `Reach Connections`, `Skyline`, `NODE2ICS` | Bitwise on all 26 fixtures (West Fork: 24 reaches, 10 junctions) | Computed with the D1 bundle; the target's native connectivity is no longer required |
+
+### 13.1 Stock 1D examples on HEC-RAS 7.0.2 under Wine
+
+The 1D runtime check compared CulvertFlap g01 with independent Windows HEC-RAS
+7.0.2 and matched 105 of 105 geometry datasets. Six datasets differed from
+Windows for 2D Bald Eagle g11, and one differed for mixed Muncie g04. Use
+Windows references for 2D and mixed geometry comparisons.
+
+RAS Commander rebuilt the geometry HDFs from the 7.0 example archive under
+Wine using image SHA-256
+`2209d103cbbd3f3d26ca43ead51a668b8c7b21072e049761344227ee88ed3575`.
+Jobs `82490` and `82494` supplied 12 fresh 1D HDFs. The Rust CLI at
+`93bf5bf` ran on Windows with its production guards enabled. Each bitwise count
+covers every dataset emitted by `ras-preprocess all --compare --out`.
+[Input, HDF and per-dataset hashes](evidence/stock-1d-702-wine.json).
+
+| Stock example | Geometry | Strict comparison |
+|---|---|---|
+| Internal Stage and Flow Boundary Condition | g01 | Refused inline structure |
+| Inline Structure with Gated Spillways | g01 | Refused inline structure |
+| JunctionHydraulics | g04 | Fresh native geometry unavailable |
+| Lateral Strcuture with Gates | g01 | Bitwise, 66/66 |
+| Lateral Structure connected to a River Reach | g01 | Refused bridges and culverts |
+| Mixed Flow Regime | g01 | Refused invalid cross-section Manning's n stations or values |
+| Multiple Reaches with Hydraulic Structures | g02 | Fresh native geometry unavailable |
+| Storage Area Hydraulic Connection | g01 | Refused storage-area connection using a rating family |
+| Example 19 - Hydrologic Routing - ModPuls | g03 | Bitwise, 51/51 |
+| Example 21 - Overflow Gates | g01, g02, g03, g04, g05 | Refused inline structures in each geometry |
