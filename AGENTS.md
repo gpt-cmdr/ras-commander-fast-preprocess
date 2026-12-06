@@ -1,0 +1,28 @@
+# ras-commander-fast-preprocess Agent Contract
+
+Canonical instructions for coding agents working in `gpt-cmdr/ras-commander-fast-preprocess`.
+
+## Engine CI Budget (<= 5 min, target ~2 min)
+
+- **Hard rule:** Per-PR engine CI must finish in **<= 5 minutes** (target **~2 minutes**).
+- Keep crates efficient, modular, and right-sized. Avoid heavy C/CMake build dependencies or unnecessary proc-macro/codegen bloat that slows cold or incremental builds.
+- **Keep fixture/oracle suites off per-PR CI.** The fixture-backed qualification suite (`RAS_PREPROCESS_REQUIRE_FIXTURES=1 cargo test --workspace --release`) runs locally on CLB workstations before release and is never enabled in per-PR CI.
+- Per-PR CI relies on `Swatinem/rust-cache@v2` for dependency caching, skips Cargo compilation on docs-only PRs (`*.md`, `docs/**`), and defers full `--release` CLI builds to `main` pushes and manual dispatches.
+- Do not add large binary fixtures or slow unoptimized tests to default `cargo test --workspace --locked`.
+
+## Scope Guards and Equivalence
+
+- Every refusal guard lifted must first pass verified equivalence against real native HEC-RAS output (priority: **7.0.2**, then **6.6**, then **6.4.1**, plus **7.0.1** where in the existing matrix).
+- Never weaken or bypass a scope guard without matching parity evidence and updated `docs/validation.md` and `docs/known-gaps.md`.
+
+## Native HEC-RAS Execution and Privacy
+
+- **RAS Commander First:** Drive all native HEC-RAS preprocessing and simulation through `ras-commander` APIs (`RasCmdr`, `RasProcess`, `GeomPreprocessor`, `Hdf*`). Never invoke `Ras.exe` or `RasProcess.exe` directly from ad hoc shell or subprocess glue.
+- **One native job per host:** Serialize native HEC-RAS runs per host with a lock file; reuse retained references before capturing new ones.
+- **Archaeology stays private:** Never commit decompiled IL, vendor assembly names, or private reverse-engineering notes to this public repository.
+- **Timings:** Never report benchmark timings from VMs or non-CLB-04 hosts. Performance timings belong exclusively on CLB-04 under its booking/lock protocol.
+
+## Working Discipline
+
+- Work in isolated clones or worktrees on dedicated branches; never edit `H:\CLB-Repos\*` directly.
+- Run `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked`, and `cargo test --workspace --locked` before opening or updating a PR.
