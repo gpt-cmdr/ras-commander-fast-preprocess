@@ -157,20 +157,28 @@ pub fn run(args: &Args) -> Result<()> {
         );
     }
     let hdf = GeometryHdf::open(&args.hdf)?;
-    crate::scope::enforce_1d_plan_geometry(&hdf, "xs-htab")?;
+    let ungaged_gages = crate::scope::enforce_1d_plan_geometry(&hdf, "xs-htab")?;
     let attrs = hdf.root_attributes()?;
     check_file_version(attrs.file_version.as_deref(), args.out.is_some())?;
     ras_commander_fast_preprocess_xs::set_power_body(args.power_body);
     if let Some(out) = &args.out {
-        compute(&hdf, &args.hdf, args.text_geometry.clone(), args.power_body)?.write(out)?;
+        compute(
+            &hdf,
+            &args.hdf,
+            args.text_geometry.clone(),
+            args.power_body,
+            &ungaged_gages,
+        )?
+        .write(out)?;
         if !args.compare {
             return Ok(());
         }
     }
-    let geometry = ras_commander_fast_preprocess_xs::read_geometry(&hdf)?;
+    let mut geometry = ras_commander_fast_preprocess_xs::read_geometry(&hdf)?;
     let file = hdf.file();
     let mut products = BTreeMap::new();
-    let connectivity_report = compare_connectivity(&hdf, args, &mut products)?;
+    let connectivity_report =
+        compare_connectivity(&hdf, args, &mut products, &mut geometry, &ungaged_gages)?;
     let info_key = format!("{PROPERTY_TABLES}/XSEC Info");
     let value_key = format!("{PROPERTY_TABLES}/XSEC Value");
     let native_info = file.dataset(&info_key)?;
@@ -356,6 +364,8 @@ fn compare_connectivity(
     hdf: &GeometryHdf,
     args: &Args,
     products: &mut BTreeMap<String, Value>,
+    geometry: &mut ras_commander_fast_preprocess_xs::Geometry,
+    ungaged_gages: &[[String; 3]],
 ) -> Result<Value> {
     let text = match text_geometry_path(args) {
         Some(path) if path.is_file() => Some(std::fs::read_to_string(path)?),
@@ -363,10 +373,18 @@ fn compare_connectivity(
     };
     // Compute past the qualification refusals, so unqualified components are compared
     // too; the refusals are reported beside the result.
-    let input = match ras_commander_fast_preprocess_xs::read_topology_input(hdf, text.as_deref()) {
-        Ok(input) => input,
-        Err(error) => return Ok(json!({"status": "error", "error": format!("{error:#}")})),
-    };
+    let mut input =
+        match ras_commander_fast_preprocess_xs::read_topology_input(hdf, text.as_deref()) {
+            Ok(input) => input,
+            Err(error) => return Ok(json!({"status": "error", "error": format!("{error:#}")})),
+        };
+    if !ungaged_gages.is_empty() {
+        ras_commander_fast_preprocess_xs::apply_ungaged_inflows(
+            geometry,
+            &mut input,
+            ungaged_gages,
+        )?;
+    }
     let layouts = match text.as_deref() {
         Some(text) => ras_commander_fast_preprocess_xs::junction_layouts(text)?,
         None => Vec::new(),
@@ -420,7 +438,9 @@ pub struct OneD {
     pub geometry_hdf: PathBuf,
     pub text_geometry: Option<PathBuf>,
     pub power_body: ras_commander_fast_preprocess_xs::PowerBody,
-    pub geometry: ras_commander_fast_preprocess_xs::Geometry,
+    authored_section_ids: Vec<String>,
+    junctions: Vec<String>,
+    inline_count: usize,
     pub tables: ras_commander_fast_preprocess_xs::Tables,
     /// The compiled solver connectivity (workstream S2).
     pub topology: ras_commander_fast_preprocess_xs::Topology,
@@ -600,26 +620,6 @@ fn structure_refusals(
     Ok((reasons, storage_rating))
 }
 
-/// Compile the connectivity tables and the storage-area polygon areas.
-pub fn connectivity(
-    hdf: &GeometryHdf,
-    text: Option<&str>,
-) -> Result<(
-    ras_commander_fast_preprocess_xs::Topology,
-    Option<ras_commander_fast_preprocess_xs::Product>,
-)> {
-    let input = ras_commander_fast_preprocess_xs::read_topology_input(hdf, text)?;
-    let layouts = match text {
-        Some(text) => ras_commander_fast_preprocess_xs::junction_layouts(text)?,
-        None => Vec::new(),
-    };
-    let topology = ras_commander_fast_preprocess_xs::compile_topology(&input, &layouts)?;
-    Ok((
-        topology,
-        ras_commander_fast_preprocess_xs::polygon_areas(hdf)?,
-    ))
-}
-
 /// Compute every 1D dataset of a geometry. Refuses ([`ras_commander_fast_preprocess_xs::Refused`]) when
 /// any section, cell, junction or slice section is refused, or a structure or storage-area
 /// product is outside the engine. Selects `power_body` first.
@@ -628,8 +628,9 @@ pub fn compute(
     g_hdf: &std::path::Path,
     text_geometry: Option<PathBuf>,
     power_body: ras_commander_fast_preprocess_xs::PowerBody,
+    ungaged_gages: &[[String; 3]],
 ) -> Result<OneD> {
-    compute_with_scope(hdf, g_hdf, text_geometry, power_body, false)
+    compute_with_scope(hdf, g_hdf, text_geometry, power_body, false, ungaged_gages)
 }
 
 pub fn compute_mixed(
@@ -638,7 +639,7 @@ pub fn compute_mixed(
     text_geometry: Option<PathBuf>,
     power_body: ras_commander_fast_preprocess_xs::PowerBody,
 ) -> Result<OneD> {
-    compute_with_scope(hdf, g_hdf, text_geometry, power_body, true)
+    compute_with_scope(hdf, g_hdf, text_geometry, power_body, true, &[])
 }
 
 fn compute_with_scope(
@@ -647,6 +648,7 @@ fn compute_with_scope(
     text_geometry: Option<PathBuf>,
     power_body: ras_commander_fast_preprocess_xs::PowerBody,
     mixed: bool,
+    ungaged_gages: &[[String; 3]],
 ) -> Result<OneD> {
     use ras_commander_fast_preprocess_xs as xs;
     let source_inputs = SourceInputs::capture(hdf)?;
@@ -662,16 +664,33 @@ fn compute_with_scope(
         ),
         _ => None,
     };
-    // The connectivity refusals are cheap and come before the cross-section tables.
+    // Validate authored connectivity first so malformed structure and storage
+    // tables retain their diagnostic even if cross-section data is absent.
     let started = std::time::Instant::now();
+    let mut input = xs::read_topology_input(hdf, text.as_deref())?;
+    let layouts = match text.as_deref() {
+        Some(text) => xs::junction_layouts(text)?,
+        None => Vec::new(),
+    };
+    xs::set_power_body(power_body);
+    let read_geometry = || -> Result<_> {
+        let geometry = xs::read_geometry(hdf)?;
+        let ids = geometry
+            .sections
+            .iter()
+            .map(|section| section.id.clone())
+            .collect();
+        Ok((geometry, ids))
+    };
+    let expanded = if !mixed && !ungaged_gages.is_empty() {
+        let (mut geometry, ids) = read_geometry()?;
+        xs::apply_ungaged_inflows(&mut geometry, &mut input, ungaged_gages)?;
+        Some((geometry, ids))
+    } else {
+        None
+    };
     let (topology, polygon_area) = if mixed {
-        let input = xs::read_topology_input(hdf, text.as_deref())?;
-        let layout = text
-            .as_deref()
-            .map(xs::junction_layouts)
-            .transpose()?
-            .unwrap_or_default();
-        let topology = xs::compile_with_mesh_laterals(&input, &layout)?;
+        let topology = xs::compile_with_mesh_laterals(&input, &layouts)?;
         let reasons: Vec<_> = xs::compare_topology(hdf, &topology)?
             .into_iter()
             .filter(|(_, status)| status != "bitwise")
@@ -682,20 +701,21 @@ fn compute_with_scope(
         }
         (topology, None)
     } else {
-        connectivity(hdf, text.as_deref())?
+        (
+            xs::compile_topology(&input, &layouts)?,
+            xs::polygon_areas(hdf)?,
+        )
     };
-    ras_commander_fast_preprocess_xs::set_power_body(power_body);
-    let geometry = ras_commander_fast_preprocess_xs::read_geometry(hdf)?;
+    let (geometry, authored_section_ids) = match expanded {
+        Some(expanded) => expanded,
+        None => read_geometry()?,
+    };
     let read_seconds = started.elapsed().as_secs_f64();
-    let layouts = match &text {
-        Some(text) if !geometry.junctions.is_empty() => {
-            Some(ras_commander_fast_preprocess_xs::junction_layouts(text)?)
-        }
-        _ => None,
-    };
+    let junction_layouts =
+        (text.is_some() && !geometry.junctions.is_empty()).then_some(layouts.as_slice());
     let computed = std::time::Instant::now();
     let mut tables = if mixed {
-        let tables = xs::tables_with_mesh(&geometry, layouts.as_deref())?;
+        let tables = xs::tables_with_mesh(&geometry, junction_layouts)?;
         for table in &tables.datasets {
             let equal = hdf.read_raw(&table.path)?.is_some_and(|(shape, raw)| {
                 shape
@@ -716,7 +736,7 @@ fn compute_with_scope(
         }
         tables
     } else {
-        xs::tables(&geometry, layouts.as_deref())?
+        xs::tables(&geometry, junction_layouts)?
     };
     let storage_rating = if let Some(request) = storage_request {
         let family = request.hydraulics.compute().map_err(|error| xs::Refused {
@@ -750,7 +770,9 @@ fn compute_with_scope(
         geometry_hdf: g_hdf.to_path_buf(),
         text_geometry: text_path.filter(|_| text.is_some()),
         power_body,
-        geometry,
+        authored_section_ids,
+        junctions: geometry.junctions,
+        inline_count: geometry.inline.len(),
         tables,
         topology,
         polygon_area,
@@ -835,10 +857,10 @@ impl OneD {
             "power_body": self.power_body.name(),
             "corrections": [],
             "section_count": self.tables.sections,
-            "inline_count": self.geometry.inline.len(),
+            "inline_count": self.inline_count,
             "storage_rating": self.storage_rating,
-            "sections": self.geometry.sections.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(),
-            "junctions": self.geometry.junctions,
+            "sections": self.authored_section_ids,
+            "junctions": self.junctions,
             "slice_width": self.tables.slice_width,
             "timing_seconds": self.timing(),
             "datasets": entries,
@@ -865,10 +887,10 @@ impl OneD {
     pub fn summary(&self) -> Value {
         json!({
             "sections": self.tables.sections,
-            "inline_structures": self.geometry.inline.len(),
+            "inline_structures": self.inline_count,
             "reach_cells": self.tables.get(&format!("{}/Cell Info", ras_commander_fast_preprocess_xs::PROPERTY_TABLES))
                 .map_or(0, |t| t.shape[0]),
-            "junctions": self.geometry.junctions.len(),
+            "junctions": self.junctions.len(),
             "datasets": self.tables.datasets.len(),
             "connectivity_datasets": self.topology.products.len() + usize::from(self.polygon_area.is_some()),
             "nodes": self.topology.nodes,

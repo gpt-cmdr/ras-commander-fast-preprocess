@@ -1503,3 +1503,19 @@ in `GeomPreprocessor.run_geometry_preprocessor`. RAS Commander 0.125.1
 defaults to 600 seconds. Both stock cases are **excluded — long retry pending**
 under CLB06 ticket `5000-20261206T2329599840702Z-25cc071cd7fd`, with
 `max_wait=10800` seconds per model.
+
+## 1D plan geometry in retained 7.0.2 stock examples
+
+The Windows witnesses recorded in [PR #13](https://github.com/gpt-cmdr/ras-commander-fast-preprocess/pull/13)
+were replayed with the updated compiler. Comparisons use dataset types, shapes and bytes.
+
+| Stock plan and geometry | Bitwise datasets | Geometry produced |
+|---|---:|---|
+| UngagedAreaInflows p02, `Ungaged_area.g02` | 63/63 | The two plan gages add two cross sections and two stage/flow boundary nodes. The bundle replaces the 51 originally compared datasets and writes 12 internal-boundary datasets. |
+| Simplified Physical Breaching p06, `L40_Levee_Outflow_H.g02` | 67/67 | The reach-head flow equation couples to the lateral storage tailwater. A full-width channel with horizontal roughness breaks accumulates effective areas and perimeters by roughness interval and uses the composite roughness numerator. |
+
+The ungaged case keeps its authored `.p02` beside the geometry. Results for both cases also
+match when the generated property and connectivity tables are removed from the compiler inputs.
+The 14 previously bitwise stock witnesses remain bitwise. Writing both bundles back to
+copies of their native HDFs preserved every dataset's bytes. The ungaged bundle retains the
+authored section identities and verifies the target's auxiliary layout before writing.

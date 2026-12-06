@@ -467,7 +467,9 @@ def check_source_inputs(f: h5py.File, manifest: dict, role: str) -> None:
 
 
 def check_target(
-    f: h5py.File, manifest: dict, source: Path | None, *, retain_connectivity: bool = False
+    f: h5py.File, manifest: dict, source: Path | None,
+    connectivity: dict[str, np.ndarray] | None = None,
+    *, retain_connectivity: bool = False,
 ) -> list[str]:
     checks = []
     fv = f.attrs.get("File Version", b"")
@@ -501,6 +503,16 @@ def check_target(
     ics = f.get(XSEC_PROPERTIES)
     if ics is not None and "ICS" in ics.attrs:
         _check(int(ics.attrs["ICS"]) == manifest["section_count"], "XSEC Properties ICS != section count")
+    if manifest["section_count"] != len(manifest["sections"]):
+        # The authored identities alone cannot distinguish two plans that
+        # insert an equal number of auxiliary sections at different gages.
+        node_path = f"{GEOM_PREPROCESS}/Node Info/Node Attributes"
+        expected_nodes = (connectivity or {}).get(node_path)
+        native_nodes = f.get(node_path)
+        _check(expected_nodes is not None and native_nodes is not None
+               and raw_read(native_nodes) == expected_nodes.tobytes(),
+               "the target's native auxiliary cross-section layout differs from the bundle's")
+        checks.append("native auxiliary cross-section layout matches the bundle")
     if source is not None:
         with h5py.File(source, "r") as s:
             check_source_inputs(s, manifest, "source")
@@ -599,7 +611,7 @@ def write_back(target: Path, bundle: Path, output: Path, check_source: bool = Tr
                  "source": str(source) if source else None, "power_body": manifest["power_body"],
                  "corrections": [c["id"] for c in manifest.get("corrections") or []]}
     with h5py.File(target, "r") as f:
-        rec["target_checks"] = check_target(f, manifest, source)
+        rec["target_checks"] = check_target(f, manifest, source, conn_arrays)
         rec["validation"] = validate(manifest, arrays, f)
     before = dataset_hashes(target)
     fd, tmp = tempfile.mkstemp(prefix=output.name + ".", suffix=".tmp", dir=output.parent)

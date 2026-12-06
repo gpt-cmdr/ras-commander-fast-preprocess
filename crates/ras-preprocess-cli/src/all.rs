@@ -264,7 +264,7 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
     // input here.
     let version = crate::version::check(&g, common.require_supported_version)?;
     // Check component scope before creating any output.
-    crate::scope::enforce_1d_plan_geometry(&g, "all")?;
+    let ungaged_gages = crate::scope::enforce_1d_plan_geometry(&g, "all")?;
     let culvert = qualify_culverts(common, || {
         qualified_culverts::qualify(&g, args.plan.as_deref(), "all", args.report.as_deref())
     })?;
@@ -320,12 +320,23 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
         None
     };
     let one_d = if has_cross_sections && scope.one_d_qualified() {
-        let compute = if scope.mixed_river {
-            crate::xs_htab::compute_mixed
+        let computed = if scope.mixed_river {
+            crate::xs_htab::compute_mixed(
+                &g,
+                &args.g_hdf,
+                args.text_geometry.clone(),
+                args.power_body,
+            )
         } else {
-            crate::xs_htab::compute
+            crate::xs_htab::compute(
+                &g,
+                &args.g_hdf,
+                args.text_geometry.clone(),
+                args.power_body,
+                &ungaged_gages,
+            )
         };
-        match compute(&g, &args.g_hdf, args.text_geometry.clone(), args.power_body) {
+        match computed {
             Ok(t) => Some(t),
             Err(e) => match e.downcast_ref::<ras_commander_fast_preprocess_xs::Refused>() {
                 Some(r) => {

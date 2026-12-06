@@ -38,8 +38,8 @@ A geometry that holds one of these is refused as a whole, before anything is wri
 
 | Item | Reason |
 |---|---|
-| Ungaged Area Lateral Inflow | A referencing plan can add auxiliary cross sections at ungaged-area gage locations and change the solver connectivity. Refused when detected in sibling plan text or in the native 1D boundary table. |
-| Simplified Physical Breach at a storage-area connection | Refused when an enabled breach is found in a referencing plan. The geometry-only fallback refuses a storage area downstream of both a reach-head lateral structure and an SA/SA connection. The retained 7.0.2 L40 witness differs in `XSEC Value` and four `Skyline` datasets. |
+| Ungaged Area Lateral Inflow without a supported plan | The 1D compiler needs agreeing plans that name the gage cross sections. The qualified layout is a single US-customary reach with external ends, no structures, and enough room to insert the auxiliary sections. A detached native HDF with ungaged internal boundaries still needs its plan. |
+| Simplified Physical Breach at other storage-area connections | The qualified L40 layout has an SA/SA connection whose downstream storage area also receives a lateral structure from the first cross section of a reach with an external head. Other storage-area breach layouts still need native preprocessing. |
 | Cross sections with partial lids, or a lid soffit touching the ground | Closed lids are bitwise; these forms are not reproduced. |
 | Some ineffective-flow obstruction layouts (for example Manning's n Calibration g01) | The layouts are not reproduced bitwise. |
 | Cross sections with invalid Manning's n stations or values on active intervals | The 1D table preprocessor refuses these inputs. Unused endpoint placeholders in legacy horizontal roughness tables are supported. See [1D pump stations and legacy roughness](validation.md#1d-pump-stations-and-legacy-roughness). |

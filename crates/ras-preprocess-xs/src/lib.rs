@@ -22,7 +22,7 @@ mod inline;
 mod lid;
 mod pilot;
 mod plan_scope;
-pub use plan_scope::plan_geometry_refusals;
+pub use plan_scope::{PlanGeometry, plan_geometry};
 mod text;
 pub use cells::{CellPair, cell_pair_rows, reach_cell_pairs, reach_cell_rows};
 pub use flow::flow_distribution_stations;
@@ -54,7 +54,7 @@ pub use hydraulic::{ElevationGrid, VALUE_COLUMNS};
 pub use storage::{STORAGE_AREAS, polygon_areas, polygon_inputs_sha256};
 pub use topology::{
     Element, GEOM_PREPROCESS, GroupAttribute, Product, TOPOLOGY_GROUPS, Topology, TopologyInput,
-    compare as compare_topology, compile as compile_topology,
+    apply_ungaged_inflows, compare as compare_topology, compile as compile_topology,
     compile_unchecked as compile_topology_unchecked, compile_with_mesh_laterals,
     read_topology_input, refusal_reasons as topology_refusals,
 };

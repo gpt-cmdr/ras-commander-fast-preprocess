@@ -817,10 +817,14 @@ pub fn pipe_version_refusal(
 }
 
 /// Refuse plan features that can change the geometry before 1D preprocessing.
-pub fn enforce_1d_plan_geometry(g: &GeometryHdf, command: &str) -> anyhow::Result<()> {
-    let items = ras_commander_fast_preprocess_xs::plan_geometry_refusals(g)?;
+pub fn enforce_1d_plan_geometry(
+    g: &GeometryHdf,
+    command: &str,
+) -> anyhow::Result<Vec<[String; 3]>> {
+    let plan = ras_commander_fast_preprocess_xs::plan_geometry(g)?;
+    let items = plan.refusals;
     if items.is_empty() {
-        return Ok(());
+        return Ok(plan.ungaged_gages);
     }
     let message = format!(
         "refused: {}: {} (nothing was written)",
