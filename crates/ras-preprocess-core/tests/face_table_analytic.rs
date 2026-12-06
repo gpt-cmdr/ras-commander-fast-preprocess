@@ -1,8 +1,8 @@
 //! Analytic and determinism checks for the Stage 3 face table port.
 
 use ras_commander_fast_preprocess_core::{
-    FaceRoughness, FaceTableParams, Point, Units, compute_face_table, compute_face_table_multi_n,
-    compute_face_tables,
+    FaceRoughness, FaceTable, FaceTableParams, HydraulicProperties, Point, Units,
+    compute_face_table, compute_face_table_multi_n, compute_face_tables,
 };
 
 fn params(laminar: f32, k_tol: f32) -> FaceTableParams {
@@ -51,6 +51,28 @@ fn flat_profile_with_laminar_depth_adds_rectangle_row() {
     assert_eq!(r.elevation, 5.0 + 0.2f32);
     assert_eq!(r.area, 40.0 * 0.2f32);
     assert_eq!(t.low_elevation_centroid().unwrap(), 20.0);
+}
+
+#[test]
+fn low_elevation_centroid_uses_the_integrated_maximum_area() {
+    let row = |area, centroid_x| HydraulicProperties {
+        area,
+        centroid_x,
+        ..Default::default()
+    };
+    let mut table = FaceTable {
+        geom_prop: Vec::new(),
+        hydr_prop: vec![
+            row(0.0, 0.0),
+            row(4.0, 8.0),
+            row(12.0, 24.0),
+            row(160.0, 24.0),
+        ],
+    };
+    assert_eq!(table.low_elevation_centroid().unwrap(), 16.0);
+    // Lost contributions to the deepest row move the 5% lookup between the same lower rows.
+    table.hydr_prop.last_mut().unwrap().area = 120.0;
+    assert_eq!(table.low_elevation_centroid().unwrap(), 12.0);
 }
 
 #[test]

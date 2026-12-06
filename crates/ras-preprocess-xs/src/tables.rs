@@ -198,10 +198,28 @@ fn packed<const N: usize>(parts: &[Vec<[f32; N]>]) -> (Vec<i32>, Vec<f32>) {
 /// geometry; it is required when the geometry has junctions. The power body
 /// in effect ([`crate::set_power_body`]) applies.
 pub fn tables(geometry: &Geometry, junctions: Option<&[JunctionLayout]>) -> Result<Tables> {
+    assemble(geometry, junctions, false)
+}
+
+/// Assemble the cross-section tables of a mixed geometry next to its mesh tables.
+pub fn tables_with_mesh(
+    geometry: &Geometry,
+    junctions: Option<&[JunctionLayout]>,
+) -> Result<Tables> {
+    assemble(geometry, junctions, true)
+}
+
+fn assemble(
+    geometry: &Geometry,
+    junctions: Option<&[JunctionLayout]>,
+    mesh_laterals: bool,
+) -> Result<Tables> {
     let mut reasons: Vec<String> = geometry
         .unsupported
         .iter()
-        .filter(|u| REFUSED_GEOMETRY.contains(u))
+        .filter(|u| {
+            REFUSED_GEOMETRY.contains(u) && !(mesh_laterals && **u == "mixed 1D/2D geometry")
+        })
         .map(|u| format!("geometry: {u}"))
         .collect();
     let sections = &geometry.sections;

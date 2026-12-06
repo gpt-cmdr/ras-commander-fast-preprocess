@@ -2,6 +2,7 @@ use std::{collections::BTreeMap, path::PathBuf};
 
 use anyhow::{Context, Result, ensure};
 use clap::Parser;
+use ras_commander_fast_preprocess_hdf::bundle_inputs::SourceInputs;
 use ras_commander_fast_preprocess_hdf::features::{self, Component};
 use ras_commander_fast_preprocess_hdf::{AttrValue, GeometryHdf, attrs::decode_compound_records};
 use ras_commander_fast_preprocess_xs::{PROPERTY_TABLES, VALUE_COLUMNS, XSEC_PROPERTIES};
@@ -21,9 +22,9 @@ const SLICE_DATASETS: [&str; 6] = [
 
 #[derive(Parser)]
 pub struct Args {
-    /// Native 7.0.2 geometry or plan HDF, opened read-only.
+    /// Native 7.0.1 or 7.0.2 geometry or plan HDF, opened read-only.
     pub hdf: PathBuf,
-    /// Compare individual computed values with the native HTAB datasets.
+    /// Compare individual computed values with the native HTAB datasets (7.0.1 or 7.0.2).
     #[arg(long)]
     pub compare: bool,
     /// Native power-routine class: `host` follows the HEC-RAS 7.0.2 CPU
@@ -35,7 +36,7 @@ pub struct Args {
     /// to the geometry HDF's sibling without the `.hdf` extension.
     #[arg(long)]
     pub text_geometry: Option<PathBuf>,
-    /// Write every 1D cross-section dataset to a new bundle directory
+    /// Write every 1D cross-section dataset (7.0.2) to a new bundle directory
     /// (`manifest.json` plus one raw little-endian file per dataset) for
     /// `scripts/xs_tables/write_back.py`. Refuses, writing nothing, when any
     /// section, cell, junction or slice section is refused.
@@ -93,8 +94,44 @@ fn stats_value(count: usize, stats: Bits) -> Value {
     })
 }
 
+fn xsec_value_stats(
+    native_elements: usize,
+    columns: &[Bits; VALUE_COLUMNS],
+    row_count_mismatches: usize,
+) -> Value {
+    let mut values = stats_value(
+        native_elements,
+        columns.iter().fold(Bits::default(), Bits::merge),
+    );
+    values["columns"] = json!(columns);
+    values["row_count_mismatches"] = json!(row_count_mismatches);
+    if row_count_mismatches > 0 && values["status"] == "bitwise" {
+        values["status"] = json!("different");
+    }
+    if values["status"] != "bitwise" {
+        values["reason"] = json!("cross-section hydraulics require native preprocessing");
+    }
+    values
+}
+
 /// The root `File Version` the 1D kernel reproduces.
 pub const FILE_VERSION: &str = "HEC-RAS 7.0.2 October 2026";
+
+fn check_file_version(file_version: Option<&str>, writes_bundle: bool) -> Result<()> {
+    if writes_bundle {
+        ensure!(
+            file_version == Some(FILE_VERSION),
+            "xs-htab bundle output requires HEC-RAS 7.0.2; found {file_version:?}"
+        );
+    } else {
+        ensure!(
+            file_version
+                .is_some_and(|label| crate::version::SUPPORTED_FILE_VERSIONS.contains(&label)),
+            "xs-htab comparison requires HEC-RAS 7.0.1 or 7.0.2; found {file_version:?}"
+        );
+    }
+    Ok(())
+}
 
 /// The plain-text geometry beside a `.g##.hdf`, unless one is given.
 fn text_geometry_path(args: &Args) -> Option<PathBuf> {
@@ -120,12 +157,9 @@ pub fn run(args: &Args) -> Result<()> {
         );
     }
     let hdf = GeometryHdf::open(&args.hdf)?;
+    crate::scope::enforce_1d_plan_geometry(&hdf, "xs-htab")?;
     let attrs = hdf.root_attributes()?;
-    ensure!(
-        attrs.file_version.as_deref() == Some(FILE_VERSION),
-        "xs-htab reproduces HEC-RAS 7.0.2; found {:?}",
-        attrs.file_version
-    );
+    check_file_version(attrs.file_version.as_deref(), args.out.is_some())?;
     ras_commander_fast_preprocess_xs::set_power_body(args.power_body);
     if let Some(out) = &args.out {
         compute(&hdf, &args.hdf, args.text_geometry.clone(), args.power_body)?.write(out)?;
@@ -157,6 +191,7 @@ pub fn run(args: &Args) -> Result<()> {
     let mut info_stats: [Bits; 3] = Default::default();
     let mut section_reports = Vec::new();
     let mut expected_offset = Some(0i32);
+    let mut row_count_mismatches = 0;
     let downstream_cells = ras_commander_fast_preprocess_xs::downstream_cell_values(&geometry);
 
     for ((section, native_index), downstream_cell) in htab_sections
@@ -209,6 +244,7 @@ pub fn run(args: &Args) -> Result<()> {
         }
         match ras_commander_fast_preprocess_xs::cross_section_rows(section) {
             Ok(rows) => {
+                row_count_mismatches += usize::from(rows.len() != size / VALUE_COLUMNS);
                 let feature_classes = section_features(section);
                 let mut stats = Bits::default();
                 let mut columns_by_section: [Bits; VALUE_COLUMNS - 1] = Default::default();
@@ -239,15 +275,10 @@ pub fn run(args: &Args) -> Result<()> {
     );
     info["columns"] = json!(info_stats);
     products.insert(info_key, info);
-    let mut values = stats_value(
-        native_rows.len(),
-        columns.iter().fold(Bits::default(), Bits::merge),
+    products.insert(
+        value_key,
+        xsec_value_stats(native_rows.len(), &columns, row_count_mismatches),
     );
-    values["columns"] = json!(columns);
-    if values["status"] != "bitwise" {
-        values["reason"] = json!("cross-section hydraulics require native preprocessing");
-    }
-    products.insert(value_key, values);
     for (name, actual) in ras_commander_fast_preprocess_xs::float_properties(&geometry.sections) {
         let key = format!("{XSEC_PROPERTIES}/{name}");
         let ds = file.dataset(&key)?;
@@ -397,6 +428,7 @@ pub struct OneD {
     pub polygon_area: Option<ras_commander_fast_preprocess_xs::Product>,
     pub read_seconds: f64,
     pub compute_seconds: f64,
+    source_inputs: SourceInputs,
 }
 
 /// The plain-text geometry beside a `.g##.hdf`.
@@ -481,7 +513,7 @@ pub(crate) fn inline_refusals(
 }
 
 /// Structure and storage-area products that a 1D bundle would otherwise leave stale.
-fn structure_refusals(hdf: &GeometryHdf) -> Result<Vec<String>> {
+fn structure_refusals(hdf: &GeometryHdf, mixed: bool) -> Result<Vec<String>> {
     let features = features::scan(hdf)?;
     let inline_count = features.count(Component::InlineStructures);
     let rows = structure_rows(hdf)?;
@@ -511,6 +543,31 @@ fn structure_refusals(hdf: &GeometryHdf) -> Result<Vec<String>> {
         }
     }
     let file = hdf.file();
+    if mixed {
+        for row in &rows {
+            if structure_text(row, "Type") != "Lateral"
+                || structure_text(row, "Mode") != "Weir/Gate/Culverts"
+                || structure_text(row, "US Type") != "XS"
+                || structure_text(row, "DS Type") != "2D"
+                || ["Culvert Groups", "Gate Groups", "Use RC Family"]
+                    .iter()
+                    .any(|field| row.get(*field).and_then(AttrValue::as_i64) != Some(0))
+            {
+                reasons.push(format!(
+                    "mixed lateral {}: qualification covers weir-only links from a cross section to the mesh",
+                    structure_text(row, "RS")
+                ));
+            }
+        }
+        if let Ok(group) = file.group(STRUCTURE_TABLES) {
+            let (groups, datasets) = group.member_names()?;
+            if !groups.is_empty() || !datasets.is_empty() {
+                reasons.push(
+                    "mixed lateral structures with separate rating tables require native preprocessing".into(),
+                );
+            }
+        }
+    }
     if let Ok(group) = file.group(ras_commander_fast_preprocess_xs::STORAGE_AREAS) {
         let (groups, _) = group.member_names()?;
         if !groups.is_empty() {
@@ -552,7 +609,27 @@ pub fn compute(
     text_geometry: Option<PathBuf>,
     power_body: ras_commander_fast_preprocess_xs::PowerBody,
 ) -> Result<OneD> {
-    let reasons = structure_refusals(hdf)?;
+    compute_with_scope(hdf, g_hdf, text_geometry, power_body, false)
+}
+
+pub fn compute_mixed(
+    hdf: &GeometryHdf,
+    g_hdf: &std::path::Path,
+    text_geometry: Option<PathBuf>,
+    power_body: ras_commander_fast_preprocess_xs::PowerBody,
+) -> Result<OneD> {
+    compute_with_scope(hdf, g_hdf, text_geometry, power_body, true)
+}
+
+fn compute_with_scope(
+    hdf: &GeometryHdf,
+    g_hdf: &std::path::Path,
+    text_geometry: Option<PathBuf>,
+    power_body: ras_commander_fast_preprocess_xs::PowerBody,
+    mixed: bool,
+) -> Result<OneD> {
+    use ras_commander_fast_preprocess_xs as xs;
+    let reasons = structure_refusals(hdf, mixed)?;
     if !reasons.is_empty() {
         return Err(ras_commander_fast_preprocess_xs::Refused { reasons }.into());
     }
@@ -566,7 +643,27 @@ pub fn compute(
     };
     // The connectivity refusals are cheap and come before the cross-section tables.
     let started = std::time::Instant::now();
-    let (topology, polygon_area) = connectivity(hdf, text.as_deref())?;
+    let source_inputs = SourceInputs::capture(hdf)?;
+    let (topology, polygon_area) = if mixed {
+        let input = xs::read_topology_input(hdf, text.as_deref())?;
+        let layout = text
+            .as_deref()
+            .map(xs::junction_layouts)
+            .transpose()?
+            .unwrap_or_default();
+        let topology = xs::compile_with_mesh_laterals(&input, &layout)?;
+        let reasons: Vec<_> = xs::compare_topology(hdf, &topology)?
+            .into_iter()
+            .filter(|(_, status)| status != "bitwise")
+            .map(|(path, status)| format!("{path}: {status}"))
+            .collect();
+        if !reasons.is_empty() {
+            return Err(xs::Refused { reasons }.into());
+        }
+        (topology, None)
+    } else {
+        connectivity(hdf, text.as_deref())?
+    };
     ras_commander_fast_preprocess_xs::set_power_body(power_body);
     let geometry = ras_commander_fast_preprocess_xs::read_geometry(hdf)?;
     let read_seconds = started.elapsed().as_secs_f64();
@@ -577,7 +674,35 @@ pub fn compute(
         _ => None,
     };
     let computed = std::time::Instant::now();
-    let tables = ras_commander_fast_preprocess_xs::tables(&geometry, layouts.as_deref())?;
+    let tables = if mixed {
+        let tables = xs::tables_with_mesh(&geometry, layouts.as_deref())?;
+        for table in &tables.datasets {
+            let equal = hdf.read_raw(&table.path)?.is_some_and(|(shape, raw)| {
+                shape
+                    .iter()
+                    .copied()
+                    .eq(table.shape.iter().map(|n| *n as u64))
+                    && raw == table.values.le_bytes()
+            });
+            if !equal {
+                return Err(xs::Refused {
+                    reasons: vec![format!(
+                        "{}: generated cross-section table differs from native",
+                        table.path
+                    )],
+                }
+                .into());
+            }
+        }
+        tables
+    } else {
+        xs::tables(&geometry, layouts.as_deref())?
+    };
+    let compute_seconds = computed.elapsed().as_secs_f64();
+    ensure!(
+        source_inputs == SourceInputs::capture(hdf)?,
+        "authored 1D inputs changed while computing tables"
+    );
     Ok(OneD {
         geometry_hdf: g_hdf.to_path_buf(),
         text_geometry: text_path.filter(|_| text.is_some()),
@@ -587,7 +712,8 @@ pub fn compute(
         topology,
         polygon_area,
         read_seconds,
-        compute_seconds: computed.elapsed().as_secs_f64(),
+        compute_seconds,
+        source_inputs,
     })
 }
 impl OneD {
@@ -659,6 +785,7 @@ impl OneD {
             "connectivity": connectivity,
             "engine_version": env!("CARGO_PKG_VERSION"),
             "geometry_hdf": self.geometry_hdf.display().to_string(),
+            "source_inputs": self.source_inputs,
             "text_geometry": self.text_geometry.as_ref().map(|p| p.display().to_string()),
             "file_version": FILE_VERSION,
             "power_body": self.power_body.name(),
@@ -1117,6 +1244,40 @@ fn compare_junction_cells(
     value["columns"] = json!(columns);
     products.insert(value_key, value);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn xsec_value_requires_exact_row_counts_even_when_the_overlap_matches() {
+        let mut columns: [Bits; VALUE_COLUMNS] = Default::default();
+        for col in &mut columns {
+            col.float(1.0, 1.0);
+        }
+        assert_eq!(
+            xsec_value_stats(VALUE_COLUMNS, &columns, 0)["status"],
+            "bitwise"
+        );
+        let extra_row = xsec_value_stats(VALUE_COLUMNS, &columns, 1);
+        assert_eq!(extra_row["status"], "different");
+        assert_eq!(extra_row["row_count_mismatches"], 1);
+    }
+
+    #[test]
+    fn xs_version_gate_keeps_701_comparison_read_only() {
+        let v701 = Some("HEC-RAS 7.0.1 June 2026");
+        let v702 = Some(FILE_VERSION);
+        assert!(check_file_version(v701, false).is_ok());
+        assert!(check_file_version(v701, true).is_err());
+        assert!(check_file_version(v702, false).is_ok());
+        assert!(check_file_version(v702, true).is_ok());
+        for other in [None, Some("HEC-RAS 6.6 September 2024")] {
+            assert!(check_file_version(other, false).is_err());
+            assert!(check_file_version(other, true).is_err());
+        }
+    }
 }
 
 #[cfg(test)]

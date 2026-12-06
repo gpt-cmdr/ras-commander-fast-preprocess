@@ -36,13 +36,16 @@ Stage 2-4 product and qualified geometry-level datasets (such as ``Geometry/Stor
 
 Usage::
 
-    python scripts/hdf_writeback.py <staged g.hdf> <bundle dir> [--receipt r.json] [--keep-mtime]
+    python scripts/hdf_writeback.py <staged g.hdf> <bundle dir> [--structure-bundle DIR] [--receipt r.json] [--keep-mtime]
 
+For a mixed bundle, the 1D and 2D hydraulic tables are applied together. Compiled
+1D connectivity and the lateral weir map must match the completed geometry.
 Never point it at an original project folder.
 """
 from __future__ import annotations
 
 import argparse
+import ast
 import contextlib
 import hashlib
 import json
@@ -66,6 +69,12 @@ STORAGE_POLYGON_INPUTS = (
     ("Geometry/Storage Areas/Polygon Points", "<f8"),
 )
 CORRECTIONS_ATTRIBUTE = "ras-commander Corrections"
+WEIR_CONNECTIVITY = "Geometry/Structures/Default Weir Connectivity"
+REGION_GROUP = "Geometry/Land Cover (Manning's n)"
+REGION_DATASETS = {
+    "Attributes", "Calibration Table", "External Faces", "Internal Cells", "Internal Faces",
+    "Polygon Info", "Polygon Parts", "Polygon Points",
+}
 
 
 def sha256(path: Path) -> str:
@@ -255,10 +264,104 @@ def _attr_equal(a, want) -> bool:
     return np.float32(v) == np.float32(want)
 
 
-def write_back(g_hdf: Path, bundle: Path, restore_mtime: bool = True) -> dict:
+def _check_replacement(d: h5py.Dataset, a: np.ndarray) -> None:
+    if d.dtype.newbyteorder("=") != a.dtype.newbyteorder("="):
+        raise TypeError(f"{d.name}: dtype {a.dtype} != native {d.dtype}")
+    if d.shape == a.shape:
+        return
+    if d.ndim != a.ndim or d.shape[1:] != a.shape[1:] or d.chunks is None:
+        raise ValueError(f"{d.name}: shape {a.shape} incompatible with {d.shape}")
+    if d.maxshape[0] is not None and d.maxshape[0] < a.shape[0]:
+        raise ValueError(f"{d.name}: {a.shape[0]} rows exceed maxshape {d.maxshape}")
+
+
+def _mixed_regions(bundle: Path, manifest: dict) -> dict[str, np.ndarray]:
+    """Read the region products carried by the mixed bundle."""
+    arrays = {}
+    for entry in manifest.get("geometry_datasets") or []:
+        path = entry["dataset"]
+        group, _, name = path.rpartition("/")
+        if group != REGION_GROUP:
+            continue
+        filename = entry["file"]
+        _check(name in REGION_DATASETS and path not in arrays and Path(filename).name == filename,
+               f"{path}: unexpected region bundle entry")
+        dtype = entry["dtype"]
+        if dtype.startswith("["):
+            dtype = ast.literal_eval(dtype)
+        arrays[path] = np.fromfile(bundle / filename, dtype=np.dtype(dtype)).reshape(entry["shape"])
+    return arrays
+
+
+def _verify_connectivity(f: h5py.File, conn: dict, expected: dict, raw_read) -> None:
+    for path in conn["groups"]:
+        _check(path in f and isinstance(f[path], h5py.Group), f"{path}: connectivity group is absent")
+        datasets = set()
+        f[path].visititems(lambda name, obj: datasets.add(f"{path}/{name}")
+                           if isinstance(obj, h5py.Dataset) else None)
+        _check(datasets == {name for name in expected if name.startswith(path + "/")},
+               f"{path}: native and compiled connectivity inventories differ")
+    for path, a in expected.items():
+        _check(path in f and isinstance(f[path], h5py.Dataset), f"{path}: compiled dataset is absent")
+        d = f[path]
+        _check(d.shape == a.shape and d.dtype == a.dtype and raw_read(d) == a.tobytes(),
+               f"{path}: native connectivity differs from the generated table")
+    for group, name, value in conn.get("attributes", []):
+        actual = f[group].attrs.get(name)
+        _check(actual is not None and int(actual) == value,
+               f"{group}@{name}: native connectivity differs from the generated attribute")
+
+
+def write_back(
+    g_hdf: Path, bundle: Path, restore_mtime: bool = True, *, structure_bundle: Path | None = None
+) -> dict:
     manifest, arrays = load_bundle(bundle)
     geom_arrays = load_geometry_datasets(bundle, manifest)
     geom_meta = _geometry_dataset_meta(manifest)
+    one_d = manifest.get("one_d") if manifest["areas"] else None
+    embedded_structures = manifest.get("structure_bundle")
+    if embedded_structures is not None:
+        _check(isinstance(embedded_structures, str) and Path(embedded_structures).name == embedded_structures
+               and embedded_structures not in (".", ".."), "invalid structure bundle directory")
+        embedded_path = (bundle / embedded_structures).resolve(strict=True)
+        _check(embedded_path.parent == bundle.resolve(), "structure bundle must be inside the mixed bundle")
+        _check(structure_bundle is None or structure_bundle.resolve() == embedded_path,
+               "external structure bundle differs from the mixed manifest")
+        structure_bundle = embedded_path
+    _check(structure_bundle is None or one_d, "a structure bundle requires a mixed 1D/2D bundle")
+    xs_arrays = {}
+    verified_tables = {}
+    if one_d:
+        if __package__:
+            from .xs_tables import write_back as xs
+            from .structures_2d import write_back as structures
+        else:
+            from xs_tables import write_back as xs
+            from structures_2d import write_back as structures
+
+        _check(not manifest.get("unqualified_components_allowed"),
+               "mixed write-back requires a bundle produced without component overrides")
+        name = one_d.get("bundle")
+        _check(isinstance(name, str) and Path(name).name == name and name not in (".", ".."),
+               "invalid 1D bundle directory")
+        source = Path(manifest["geometry_hdf"]).resolve(strict=True)
+        xs_bundle = (bundle / name).resolve(strict=True)
+        _check(xs_bundle.parent == bundle.resolve(), "1D bundle must be inside the mixed bundle")
+        xs_manifest, xs_arrays = xs.load_bundle(xs_bundle)
+        _check(Path(xs_manifest["geometry_hdf"]).resolve(strict=True) == source,
+               "the 1D and 2D bundles must identify the same source geometry")
+        conn, verified_tables = xs.load_connectivity(xs_bundle, xs_manifest)
+        region_tables = _mixed_regions(bundle, manifest)
+        _check(bool(verified_tables), "mixed write-back requires compiled 1D connectivity")
+        groups = {f"{xs.GEOM_PREPROCESS}/{g}" for g in xs.RETAINED_GROUPS}
+        _check(groups <= set(conn["groups"]), "the mixed bundle lacks required 1D connectivity groups")
+        if structure_bundle is not None:
+            weir_source, structure_arrays = structures.read_bundle(structure_bundle, False)
+            _check(weir_source.resolve(strict=True) == source,
+                   "the structure bundle must identify the same source geometry")
+            _check(set(structure_arrays) == {"Default Weir Connectivity"},
+                   "mixed write-back requires only the compiled default weir table")
+            verified_tables[WEIR_CONNECTIVITY] = structure_arrays["Default Weir Connectivity"]
     with _writeback_lock(g_hdf):
         st = g_hdf.stat()
         rec: dict = {"geometry_hdf": str(g_hdf), "bundle": str(bundle), "mode": manifest.get("mode"), "areas": {}}
@@ -279,6 +382,29 @@ def write_back(g_hdf: Path, bundle: Path, restore_mtime: bool = True) -> dict:
             cg = f["Geometry"].attrs.get("Complete Geometry", b"")
             if (cg.decode() if isinstance(cg, bytes) else str(cg)).lower() != "true":
                 raise ValueError("Complete Geometry is not True")
+            if one_d:
+                checks = xs.check_target(f, xs_manifest, source, retain_connectivity=True)
+                checks.extend(xs.validate(xs_manifest, xs_arrays))
+                structure_attrs = f.get("Geometry/Structures/Attributes")
+                if structure_attrs is not None and any(
+                    t.strip() == b"Lateral" for t in structure_attrs["Type"]
+                ):
+                    _check(WEIR_CONNECTIVITY in verified_tables,
+                           "mixed lateral structures require the compiled default weir table")
+                region_attributes = f.get(f"{REGION_GROUP}/Attributes")
+                if region_attributes is not None and region_attributes.size:
+                    _check(len(region_tables) == len(REGION_DATASETS),
+                           "mixed write-back requires the full land-cover region bundle")
+                _verify_connectivity(f, conn, verified_tables | region_tables, xs.raw_read)
+                for path, a in xs_arrays.items():
+                    _check(path in f, f"{path}: the writer never creates datasets")
+                    _check_replacement(f[path], a)
+                rec["one_d"] = {
+                    "validation": checks,
+                    "datasets": sorted(xs_arrays),
+                    "connectivity_verified": sorted(verified_tables),
+                    "region_datasets_verified": sorted(region_tables),
+                }
             for am in manifest["areas"]:
                 area = am["area"]
                 g = f[f"Geometry/2D Flow Areas/{area}"]
@@ -289,14 +415,7 @@ def write_back(g_hdf: Path, bundle: Path, restore_mtime: bool = True) -> dict:
                 for ds, a in t.items():
                     if ds not in g:
                         raise ValueError(f"{area}/{ds} does not exist; the writer never creates datasets")
-                    d = g[ds]
-                    if d.dtype.newbyteorder("=") != a.dtype.newbyteorder("="):
-                        raise TypeError(f"{area}/{ds}: dtype {a.dtype} != native {d.dtype}")
-                    if d.shape != a.shape:
-                        if d.ndim != a.ndim or d.shape[1:] != a.shape[1:]:
-                            raise ValueError(f"{area}/{ds}: shape {a.shape} incompatible with {d.shape}")
-                        if d.maxshape[0] is not None and d.maxshape[0] < a.shape[0]:
-                            raise ValueError(f"{area}/{ds}: {a.shape[0]} rows exceed maxshape {d.maxshape}")
+                    _check_replacement(g[ds], a)
                 ar = {"validation": validate_area(area, t, g),
                       "written_equals_existing": {ds: bool(g[ds].shape == a.shape and g[ds][()].tobytes() == a.astype(g[ds].dtype).tobytes())
                                                   for ds, a in t.items()},
@@ -342,6 +461,8 @@ def write_back(g_hdf: Path, bundle: Path, restore_mtime: bool = True) -> dict:
         try:
             shutil.copy2(g_hdf, staged)
             with h5py.File(staged, "r+") as f:
+                if one_d:
+                    xs.check_source_inputs(f, xs_manifest, "staged target")
                 for area, t in by_area.items():
                     g = f[f"Geometry/2D Flow Areas/{area}"]
                     for ds, a in t.items():
@@ -352,6 +473,15 @@ def write_back(g_hdf: Path, bundle: Path, restore_mtime: bool = True) -> dict:
                 for path, a in geom_arrays.items():
                     d = f[path]
                     d[...] = a.astype(d.dtype)
+                for path, a in xs_arrays.items():
+                    d = f[path]
+                    if d.shape != a.shape:
+                        d.resize(a.shape)
+                    d[...] = a.astype(d.dtype)
+                if WEIR_CONNECTIVITY in verified_tables:
+                    d = f[WEIR_CONNECTIVITY]
+                    d.id.write(h5py.h5s.ALL, h5py.h5s.ALL, verified_tables[WEIR_CONNECTIVITY],
+                               mtype=d.id.get_type())
                 if corrections:
                     f.attrs[CORRECTIONS_ATTRIBUTE] = np.bytes_(";".join(corrections))
             with h5py.File(staged, "r") as f:
@@ -364,8 +494,19 @@ def write_back(g_hdf: Path, bundle: Path, restore_mtime: bool = True) -> dict:
                     d = f[path]
                     if d[()].tobytes() != a.astype(d.dtype).tobytes():
                         raise RuntimeError(f"{path} failed exact readback")
+                if one_d:
+                    _verify_connectivity(f, conn, verified_tables | region_tables, xs.raw_read)
+                for path, a in xs_arrays.items():
+                    d = f[path]
+                    if d.shape != a.shape or d[()].tobytes() != a.astype(d.dtype).tobytes():
+                        raise RuntimeError(f"{path} failed exact readback")
             after = dataset_hashes(staged)
-            written = {f"Geometry/2D Flow Areas/{a}/{ds}" for a, t in by_area.items() for ds in t} | set(geom_arrays)
+            written = (
+                {f"Geometry/2D Flow Areas/{a}/{ds}" for a, t in by_area.items() for ds in t}
+                | set(geom_arrays) | set(xs_arrays)
+            )
+            if WEIR_CONNECTIVITY in verified_tables:
+                written.add(WEIR_CONNECTIVITY)
             rec["datasets_tracked"] = len(before)
             rec["datasets_written"] = len(written)
             rec["datasets_changed"] = sorted(k for k in before.keys() | after.keys() if before.get(k) != after.get(k))
@@ -374,7 +515,22 @@ def write_back(g_hdf: Path, bundle: Path, restore_mtime: bool = True) -> dict:
             rec["file_byte_identical"] = rec["sha256_after"] == rec["sha256_before"]
             rec["mtime_restored"] = restore_mtime
             if rec["untouched_datasets_changed"]:
-                raise RuntimeError(f"datasets outside the bundle changed: {rec['untouched_datasets_changed'][:5]}")
+                with h5py.File(staged, "r") as f:
+                    written_ids = {h5py.h5o.get_info(f[name].id).addr for name in written}
+                    aliases = [name for name in rec["untouched_datasets_changed"]
+                               if name in f and isinstance(f[name], h5py.Dataset)
+                               and h5py.h5o.get_info(f[name].id).addr in written_ids]
+                if aliases:
+                    rec["written_aliases"] = aliases
+                    rec["untouched_datasets_changed"] = sorted(
+                        set(rec["untouched_datasets_changed"]) - set(aliases)
+                    )
+                if rec["untouched_datasets_changed"]:
+                    raise RuntimeError(
+                        f"datasets outside the bundle changed: {rec['untouched_datasets_changed'][:5]}"
+                    )
+            if one_d:
+                _check(sha256(g_hdf) == rec["sha256_before"], "target changed during mixed write-back")
             if restore_mtime:
                 os.utime(staged, ns=(st.st_atime_ns, st.st_mtime_ns))
             os.replace(staged, g_hdf)
@@ -390,8 +546,10 @@ def main() -> None:
     ap.add_argument("bundle", type=Path)
     ap.add_argument("--receipt", type=Path)
     ap.add_argument("--keep-mtime", action="store_true", help="keep the new write mtime")
+    ap.add_argument("--structure-bundle", type=Path, help="verified lateral weir connectivity for mixed write-back")
     args = ap.parse_args()
-    rec = write_back(args.geometry_hdf, args.bundle, restore_mtime=not args.keep_mtime)
+    rec = write_back(args.geometry_hdf, args.bundle, restore_mtime=not args.keep_mtime,
+                     structure_bundle=args.structure_bundle)
     text = json.dumps(rec, indent=2)
     if args.receipt:
         args.receipt.write_text(text, encoding="utf-8")

@@ -209,6 +209,14 @@ fn end_face(mesh: &Mesh, faces: &[usize], p: Point) -> Option<EndFace> {
 /// walked from start to end in the direction with fewer faces: the native direction rule
 /// was not established, so a tie is refused.
 pub fn perimeter_walk(mesh: &Mesh, line: &[Point]) -> Result<Walk, String> {
+    walk_perimeter(mesh, line, false)
+}
+
+pub(crate) fn implicit_crest_walk(mesh: &Mesh, line: &[Point]) -> Result<Walk, String> {
+    walk_perimeter(mesh, line, true)
+}
+
+fn walk_perimeter(mesh: &Mesh, line: &[Point], implicit: bool) -> Result<Walk, String> {
     let faces = (0..mesh.face_facepoints.len())
         .filter(|&f| is_perimeter_face(mesh, f))
         .collect::<Vec<_>>();
@@ -255,6 +263,39 @@ pub fn perimeter_walk(mesh: &Mesh, line: &[Point]) -> Result<Walk, String> {
         .collect::<BTreeMap<_, _>>();
     let start = end_face(mesh, &faces, line[0]).ok_or("no perimeter face")?;
     let end = end_face(mesh, &faces, line[line.len() - 1]).ok_or("no perimeter face")?;
+    // Two projections within one perimeter face give the same face count in either
+    // direction. The undrawn crest follows its endpoint order along the face.
+    if implicit
+        && let (EndFace::Whole(a), EndFace::Whole(b)) = (start, end)
+        && a == b
+    {
+        let face = mesh.face_polyline(a);
+        let upstream = project(&face, line[0]);
+        let downstream = project(&face, line[line.len() - 1]);
+        let us = (upstream.segment, upstream.t);
+        let ds = (downstream.segment, downstream.t);
+        if us == ds {
+            return Err("the undrawn crest endpoints project to the same point".into());
+        }
+        let forward = us < ds;
+        let [first, last] = mesh.face_facepoints[a].map(|p| p as usize);
+        let (from, to) = if forward {
+            (first, last)
+        } else {
+            (last, first)
+        };
+        return Ok(Walk {
+            start: from,
+            end: to,
+            steps: vec![Step {
+                face: a,
+                forward,
+                from,
+                to,
+            }],
+            stopped_early: false,
+        });
+    }
     let wrap = |p: i64| p.rem_euclid(m);
     // (first, last) ring positions of a whole face along direction `dir`.
     let span = |face: usize, dir: i64| {
@@ -457,6 +498,32 @@ pub fn crossing_fraction(p1: Point, p2: Point, q1: Point, q2: Point) -> Option<f
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn undrawn_crest_follows_two_projections_on_one_face() {
+        let mesh = Mesh {
+            name: "square".into(),
+            id: 0,
+            real_cells: 1,
+            facepoints: vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]],
+            facepoint_is_perimeter: vec![1; 4],
+            facepoint_faces_info: vec![],
+            facepoint_faces: vec![],
+            face_facepoints: vec![[0, 1], [1, 2], [2, 3], [3, 0]],
+            face_cells: vec![[0, -1]; 4],
+            face_perimeter_info: vec![[0, 0]; 4],
+            face_perimeter: vec![],
+            cell_centers: vec![],
+            cell_faces_info: vec![],
+            cell_faces: vec![],
+        };
+        let crest = [[8.0, -1.0], [2.0, -1.0]];
+        assert_eq!(
+            implicit_crest_walk(&mesh, &crest).unwrap().facepoints(),
+            [1, 0]
+        );
+        assert!(perimeter_walk(&mesh, &crest).is_err());
+    }
 
     #[test]
     fn containment_is_half_open_along_x_and_strict_in_y() {

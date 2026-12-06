@@ -5,9 +5,8 @@
 //! RasGeomPreprocess inventory rules (IBC nodes, node rows, structure `Property Tables`, the
 //! placeholder 1D network). `--out` writes a bundle for `scripts/structures_2d/write_back.py`.
 //!
-//! The 2D-bridge family of curves is refused (see
-//! [`ras_commander_fast_preprocess_structures::HTAB_REFUSAL`]), as is the river side of lateral structures
-//! (so `Default Weir Connectivity` is written only for geometries without laterals).
+//! River-side lateral stationing is included when the generated connectivity matches the
+//! native table. The 2D-bridge family of curves needs native preprocessing.
 
 use std::path::{Path, PathBuf};
 
@@ -74,7 +73,7 @@ pub fn run(args: &Args, common: &crate::Common) -> Result<()> {
     Ok(())
 }
 
-fn write_bundle(
+pub(crate) fn write_bundle(
     dir: &Path,
     geometry: &Path,
     bridges: Option<&output::Products>,

@@ -172,6 +172,30 @@ fn is_mixed_sa_2d(features: &GeometryFeatures, has_2d_areas: bool) -> bool {
     !has_river && has_sa
 }
 
+/// Mixed river write-back is admitted provisionally for the single-reach,
+/// single-mesh 7.0.2 layout. The computed 1D tables and lateral map are then
+/// checked against the completed geometry before any bundle is written.
+fn mixed_river_candidate(
+    features: &GeometryFeatures,
+    file_version: Option<&str>,
+    areas: usize,
+) -> bool {
+    file_version == Some(XS_FILE_VERSION)
+        && areas == 1
+        && features.count(Component::RiverReaches) == 1
+        && features.count(Component::CrossSections) > 0
+        && features.count(Component::LateralStructures) > 0
+        && features.features.iter().all(|f| {
+            f.count == 0
+                || matches!(
+                    f.component,
+                    Component::RiverReaches
+                        | Component::CrossSections
+                        | Component::LateralStructures
+                )
+        })
+}
+
 /// Why the 1D river components of a geometry are outside the qualified scope, if it has any:
 /// a `File Version` other than HEC-RAS 7.0.2, or 2D flow areas in the same geometry (the mixed
 /// 1D/2D layout is not qualified). Pure Storage Area + 2D geometries (no 1D river components)
@@ -781,6 +805,30 @@ pub fn pipe_version_refusal(
     ))
 }
 
+/// Refuse plan features that can change the geometry before 1D preprocessing.
+pub fn enforce_1d_plan_geometry(g: &GeometryHdf, command: &str) -> anyhow::Result<()> {
+    let items = ras_commander_fast_preprocess_xs::plan_geometry_refusals(g)?;
+    if items.is_empty() {
+        return Ok(());
+    }
+    let message = format!(
+        "refused: {}: {} (nothing was written)",
+        g.path().display(),
+        items.join("; "),
+    );
+    let report = json!({
+        "status": "refused",
+        "command": command,
+        "geometry": g.path().display().to_string(),
+        "refused": {
+            "reason": "1d-plan-geometry-refused",
+            "message": message,
+            "items": items,
+        },
+    });
+    Err(Refused { report, message }.into())
+}
+
 /// A refused geometry: the report to print and the stderr message.
 #[derive(Debug)]
 pub struct Refused {
@@ -840,6 +888,8 @@ pub struct Scope {
     /// Why the 1D river components are not qualified in this geometry
     /// ([`Scope::one_d_qualified`]), when it has some.
     pub one_d_note: Option<String>,
+    /// Candidate for mixed river write-back through the all subcommand.
+    pub mixed_river: bool,
     /// Whether this geometry is in the qualified mixed Storage Area + 2D scope
     /// (2D flow areas + storage areas / SA connections, no 1D river components, and no
     /// refused storage-area or SA-connection forms).
@@ -852,14 +902,26 @@ pub struct Scope {
 impl Scope {
     /// Count the components of an open geometry and classify them.
     pub fn of(g: &GeometryHdf, allow: &[Component]) -> anyhow::Result<Self> {
+        Self::classify(g, allow, false)
+    }
+
+    fn classify(g: &GeometryHdf, allow: &[Component], accept_mixed: bool) -> anyhow::Result<Self> {
         let features = features::scan(g)?;
         let file_version = g.root_attributes()?.file_version;
-        let has_2d_areas = g.area_names().is_ok_and(|names| !names.is_empty());
+        let area_count = g.area_names().map_or(0, |names| names.len());
+        let has_2d_areas = area_count != 0;
         let mixed_sa_2d = is_mixed_sa_2d(&features, has_2d_areas);
         // The 1D river components are qualified only in a 1D-only 7.0.2 geometry; pure SA + 2D
         // geometries (no 1D river components) are qualified in both 7.0.1 and 7.0.2 subject to
         // `sa_2d_refusals`.
-        let one_d_note = xs_scope_reason(&features, file_version.as_deref(), has_2d_areas);
+        let mixed_river = accept_mixed
+            && allow.is_empty()
+            && mixed_river_candidate(&features, file_version.as_deref(), area_count);
+        let one_d_note = if mixed_river {
+            None
+        } else {
+            xs_scope_reason(&features, file_version.as_deref(), has_2d_areas)
+        };
         let all_sa_2d_refusals = if mixed_sa_2d {
             sa_2d_refusals(g, &features, file_version.as_deref())?
         } else {
@@ -907,6 +969,7 @@ impl Scope {
             refused,
             allowed,
             one_d_note,
+            mixed_river,
             sa_2d_qualified,
             sa_2d_refusals,
         })
@@ -1067,7 +1130,7 @@ pub fn enforce(
     version: &VersionCheck,
     report_path: Option<&Path>,
 ) -> anyhow::Result<Scope> {
-    let scope = Scope::of(g, &common.allow_unqualified)?;
+    let scope = Scope::classify(g, &common.allow_unqualified, command == "all")?;
     if let Some(message) =
         pipe_version_refusal(g_hdf, &scope.features, version.file_version.as_deref())
     {
@@ -1181,6 +1244,36 @@ mod tests {
         GeometryFeatures {
             features: found.iter().map(|(c, n)| fc(*c, *n)).collect(),
             ..Default::default()
+        }
+    }
+
+    #[test]
+    fn single_reach_and_mesh_can_be_checked_for_mixed_river_writeback() {
+        let supported = [
+            (Component::RiverReaches, 1),
+            (Component::CrossSections, 12),
+            (Component::LateralStructures, 2),
+        ];
+        let input = features(&supported);
+        assert!(mixed_river_candidate(&input, Some(XS_FILE_VERSION), 1));
+        assert!(!mixed_river_candidate(
+            &input,
+            Some("HEC-RAS 7.0.1 June 2026"),
+            1
+        ));
+        assert!(!mixed_river_candidate(&input, Some(XS_FILE_VERSION), 2));
+        for component in [
+            Component::Bridges,
+            Component::InlineStructures,
+            Component::StorageAreas,
+        ] {
+            let mut counts = supported.to_vec();
+            counts.push((component, 1));
+            assert!(!mixed_river_candidate(
+                &features(&counts),
+                Some(XS_FILE_VERSION),
+                1
+            ));
         }
     }
 

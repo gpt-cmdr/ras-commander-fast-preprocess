@@ -89,32 +89,23 @@ fn weir_maps_match_native_on_every_connection() {
     }
 }
 
-/// Laterals: the 2D side (perimeter walk, absolute path) is bitwise on Muncie 13214 and 7300 in
-/// both plans, including 13214's start face point 5339 at -66.23; the river side is refused, so
-/// the dataset is not written.
+/// Both sides of the Muncie laterals match, including the drawn weir's river-side endpoints.
 #[test]
-fn lateral_structures_reproduce_the_2d_side_and_refuse_the_river_side() {
+fn lateral_structures_reproduce_both_sides() {
     for (case, geometry) in [("muncie-p03", "g02"), ("muncie-p04", "g04")] {
         let Some(report) = report(case, geometry) else {
             continue;
         };
         let rows = weir(&report);
         assert_eq!(rows.len(), 2, "{case}");
-        for row in rows {
-            assert!(
-                row["refused"].as_str().unwrap().contains("river side"),
-                "{row}"
-            );
-            assert_eq!(
-                row["diagnostic_2d_facepoints_identical"], true,
-                "{case}: {row}"
-            );
-            assert_eq!(row["diagnostic_2d_stations_bitwise"], true, "{case}: {row}");
+        for (row, headwater_count) in rows.iter().zip([4, 22]) {
+            assert!(row["refused"].is_null(), "{case}: {row}");
+            assert_eq!(row["stations_bitwise"], true, "{case}: {row}");
+            assert_eq!(row["river_headwater"]["status"], "bitwise", "{case}: {row}");
+            assert_eq!(row["river_headwater"]["rows"], headwater_count, "{case}");
         }
-        assert_eq!(
-            report["default_weir_connectivity"]["dataset"]["status"],
-            "not_reproduced"
-        );
+        let dataset = &report["default_weir_connectivity"]["dataset"];
+        assert_eq!(dataset["bitwise"], true, "{case}: {dataset}");
     }
 }
 

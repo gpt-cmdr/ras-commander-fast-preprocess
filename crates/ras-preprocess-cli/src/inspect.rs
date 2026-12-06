@@ -23,7 +23,8 @@ pub fn run(
     let t0 = Instant::now();
     let g = GeometryHdf::open(g_hdf)?;
     let version = crate::version::check(&g, common.require_supported_version)?;
-    // Reported, never enforced: `inspect` writes nothing.
+    crate::scope::enforce_1d_plan_geometry(&g, "inspect")?;
+    // Other component refusals are reported by inspect without failing the command.
     let scope = crate::scope::Scope::of(&g, &common.allow_unqualified)?;
     let root = g.root_attributes()?;
     let records = g.flow_area_records()?;
