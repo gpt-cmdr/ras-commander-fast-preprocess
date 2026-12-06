@@ -112,7 +112,9 @@ python scripts/hdf_writeback.py <staged copy>.g01.hdf <bundle_dir>
   file its preprocessing reads. `hdf_writeback.py` writes the bundle into that staged copy in
   place, after a full backup, and restores the backup on any failure.
 
-The write-back scripts are Python (h5py). [docs/usage.md](docs/usage.md) documents every
+For a completed 7.0.2 1D-only geometry, `write-back-1d` replaces existing HTAB datasets
+in a staged copy and prints a JSON receipt. It loads a prebuilt HDF5 shared library at runtime.
+[docs/usage.md](docs/usage.md) documents every
 subcommand, flag, report field and environment variable.
 
 ## Verification against HEC-RAS

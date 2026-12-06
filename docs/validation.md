@@ -587,6 +587,17 @@ touch the ground inside the section and Manning's n Calibration's six
 obstruction layouts stay refused. Dataset counts are in the
 D1 status record.
 
+The guarded Rust writer was checked on the public **Lateral Structure Overflow Weir**
+example (`LatMultXS.g01.hdf`, unsteady plan `01`) using HEC-RAS 7.0.2 through
+RAS Commander on CLB01. The staged copy had one changed value and one extra
+row in `Cell Value`. The writer restored the native 1,282 rows, verified 26
+written datasets and four native alias paths, and matched the digests of all
+75 untouched dataset paths. The backup matched the staged input byte for byte.
+Both solver runs completed with geometry preprocessing disabled. The plan HDFs
+matched the 70 tracked geometry datasets, and 156 result datasets were bitwise
+identical. The compute messages and process summaries recorded each run's own
+paths, timestamps and durations.
+
 | Fixture | Sections computed | Whole-geometry tables | Write-back vs. native | HEC-RAS 7.0.2 plan from written files |
 |---|---:|---|---|---|
 | Bridge Hydraulics (Beaver Creek) | 57/57 | computed, all 25 datasets bitwise | identical (g01, p03) | unsteady p03 succeeds, results identical |

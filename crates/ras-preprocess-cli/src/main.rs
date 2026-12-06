@@ -41,6 +41,7 @@ mod stage1;
 mod stage4;
 mod structures;
 mod version;
+mod write_back_1d;
 mod xs_htab;
 mod xs_step;
 
@@ -122,6 +123,9 @@ enum Command {
     Structures(structures::Args),
     /// Compare the experimental 1D cross-section HTAB component with native 7.0.2 tables.
     XsHtab(xs_htab::Args),
+    /// Regenerate and atomically replace the HTABs in a staged, completed 7.0.2 1D geometry.
+    #[command(name = "write-back-1d")]
+    WriteBack1d(write_back_1d::Args),
     /// Evaluate experimental open-channel bridge energy points without writing HTABs.
     BridgeEnergy(bridge_energy::Args),
     /// Compare experimental bridge headwater with native 7.0.2 free-flow curves.
@@ -177,6 +181,7 @@ fn main() -> ExitCode {
         Some(Command::Pipes(args)) => pipes::run(&args, &common),
         Some(Command::Structures(args)) => structures::run(&args, &common),
         Some(Command::XsHtab(args)) => xs_htab::run(&args),
+        Some(Command::WriteBack1d(args)) => write_back_1d::run(&args),
         Some(Command::BridgeEnergy(args)) => bridge_energy::run(&args),
         Some(Command::BridgeHtab(args)) => bridge_htab::run(&args),
         Some(Command::CulvertHtab(args)) => culvert_htab::run(&args, &common),

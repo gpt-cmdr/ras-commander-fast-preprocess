@@ -59,8 +59,9 @@ Processed, but with limited or no native comparison:
   error.
 - Plan computes from written tables: only a few 7.0.1 and 7.0.2 plans have been run (see the
   validation record, section 8).
-- The 1D path writes back through Python (`scripts/xs_tables/write_back.py`, h5py); it is not
-  pure Rust end to end.
+- `write-back-1d` requires a completed 7.0.2 geometry with existing datasets and matching
+  solver connectivity. Reconstructing a stripped geometry or writing a plan HDF from a 1D
+  bundle uses `scripts/xs_tables/write_back.py`.
 
 - Manning's n region `Internal Cells` matches native 7.0.2 in the Muncie g04 fixture and the strict Bald Eagle baseline. Native 7.0.1 differs in within-bin row order on Bald Eagle g01, g02, g03, g09 and g13. Bin order and membership agree in each case. See the [Windows baseline](validation.md#windows-baseline-at-93bf5bf).
 - Mixed 1D/2D topology matches the native 7.0.2 diagnostic on Bald Eagle g06/g08/g10 and Muncie g02/g04. Production preprocessing still refuses these cases. See the [mixed-topology comparison](validation.md#mixed-topology-diagnostics-on-702).
