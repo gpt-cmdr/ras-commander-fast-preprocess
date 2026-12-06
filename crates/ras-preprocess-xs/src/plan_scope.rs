@@ -131,23 +131,47 @@ fn associated_plans(path: &Path) -> Result<Vec<PlanFeatures>> {
     Ok(plans)
 }
 
-fn common_ungaged_gages(plans: &[PlanFeatures]) -> Option<&[[String; 3]]> {
-    let first = plans.first()?;
-    (!first.gages.is_empty()
-        && plans
+fn common_ungaged_gages<'a>(
+    plans: &'a [PlanFeatures],
+    sections: &[crate::Section],
+) -> Option<&'a [[String; 3]]> {
+    let resolve = |plan: &PlanFeatures| {
+        if !plan.ungaged || plan.invalid_gage || plan.gages.is_empty() {
+            return None;
+        }
+        let mut indices = plan
+            .gages
             .iter()
-            .all(|plan| plan.ungaged && !plan.invalid_gage && plan.gages == first.gages))
-    .then_some(first.gages.as_slice())
+            .map(|gage| {
+                crate::topology::ungaged_gage_section(sections, gage).map(|(index, _)| index)
+            })
+            .collect::<Result<Vec<_>>>()
+            .ok()?;
+        indices.sort_unstable();
+        Some(indices)
+    };
+    let (first, others) = plans.split_first()?;
+    let indices = resolve(first)?;
+    others
+        .iter()
+        .all(|plan| resolve(plan).as_ref() == Some(&indices))
+        .then_some(first.gages.as_slice())
 }
 
-fn supports_ungaged_geometry(hdf: &GeometryHdf, gages: &[[String; 3]]) -> Result<()> {
+fn supported_ungaged_gages<'a>(
+    hdf: &GeometryHdf,
+    plans: &'a [PlanFeatures],
+) -> Result<&'a [[String; 3]]> {
     anyhow::ensure!(
         hdf.root_attributes()?.is_us_customary() == Some(true),
         "ungaged inflow support uses US customary reach lengths"
     );
     let mut geometry = crate::read_geometry(hdf)?;
+    let gages = common_ungaged_gages(plans, &geometry.sections)
+        .context("plans do not agree on the ungaged area gage cross sections")?;
     let mut topology = crate::read_topology_input(hdf, None)?;
-    crate::apply_ungaged_inflows(&mut geometry, &mut topology, gages)
+    crate::apply_ungaged_inflows(&mut geometry, &mut topology, gages)?;
+    Ok(gages)
 }
 
 /// Plan-dependent geometry inputs and any features that must be preprocessed natively.
@@ -173,11 +197,9 @@ pub fn plan_geometry(hdf: &GeometryHdf) -> Result<PlanGeometry> {
             .is_some_and(|codes| codes.iter().any(|code| code.trim() == "UF"));
     let mut geometry = PlanGeometry::default();
     if ungaged {
-        match common_ungaged_gages(&plans) {
-            Some(gages) if supports_ungaged_geometry(hdf, gages).is_ok() => {
-                geometry.ungaged_gages = gages.to_vec();
-            }
-            _ => geometry.refusals.push(UNGAGED),
+        match supported_ungaged_gages(hdf, &plans) {
+            Ok(gages) => geometry.ungaged_gages = gages.to_vec(),
+            Err(_) => geometry.refusals.push(UNGAGED),
         }
     }
     let mut breach_connections = plans.iter().flat_map(|plan| &plan.sa_breaches);
@@ -208,20 +230,50 @@ mod tests {
     }
 
     #[test]
-    fn requires_agreement_between_plans_using_the_same_geometry() {
-        let complete = "Geom File=g02\nUngaged Area Lateral Inflow=River,Reach,50\nUngaged Area Gage Location=Gage,River,Reach,20.";
-        let plans = [parse_plan(complete), parse_plan(complete)];
+    fn requires_agreement_on_resolved_ungaged_gage_sections() {
+        let section = |rs: &str| crate::Section {
+            id: rs.into(),
+            reach: ["River".into(), "Reach".into()],
+            rs: rs.into(),
+            points: Vec::new(),
+            manning: Vec::new(),
+            banks: [0.0; 2],
+            flow_slices: [0; 3],
+            levees: [None; 2],
+            grid: crate::ElevationGrid {
+                start: 0.0,
+                increment: 1.0,
+                count: 0,
+            },
+            lengths: [100.0; 3],
+            ineffective: Vec::new(),
+            obstructions: Vec::new(),
+            unsupported: Vec::new(),
+            manning_irregular: None,
+            pilot: None,
+            inline_auxiliary: false,
+            lid: None,
+            walls_above_both_ends: false,
+        };
+        let sections = [section("30"), section("20.*"), section("19"), section("2")];
+        let prefix = "Geom File=g02\nUngaged Area Lateral Inflow=River,Reach,50\n";
+        let plan = |first, second| {
+            parse_plan(&format!(
+                "{prefix}Ungaged Area Gage Location=First,River,Reach,{first}\nUngaged Area Gage Location=Second,River,Reach,{second}"
+            ))
+        };
+        let plans = [plan("20.", "2"), plan("2.0", "20.0*")];
         assert_eq!(
-            common_ungaged_gages(&plans).unwrap(),
-            [["River".to_owned(), "Reach".to_owned(), "20.".to_owned()]]
+            common_ungaged_gages(&plans, &sections),
+            Some(plans[0].gages.as_slice())
         );
+        assert!(common_ungaged_gages(&[plan("20.", "2"), plan("19", "2")], &sections).is_none());
+        assert!(common_ungaged_gages(&[plan("20.", "2"), plan("21", "2")], &sections).is_none());
         assert!(
-            common_ungaged_gages(&[parse_plan(complete), parse_plan("Geom File=g02")]).is_none()
-        );
-        assert!(
-            common_ungaged_gages(&[parse_plan("Ungaged Area Lateral Inflow=River,Reach,50")])
+            common_ungaged_gages(&[plan("20.", "2"), parse_plan("Geom File=g02")], &sections)
                 .is_none()
         );
+        assert!(common_ungaged_gages(&[parse_plan(prefix)], &sections).is_none());
     }
 
     #[test]

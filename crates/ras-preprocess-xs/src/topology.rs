@@ -447,6 +447,29 @@ pub fn read_topology_input(
     })
 }
 
+/// Resolve a plan gage to its authored cross section and numeric station.
+pub(crate) fn ungaged_gage_section(
+    sections: &[crate::Section],
+    [river, reach, station]: &[String; 3],
+) -> Result<(usize, f64)> {
+    let rs = station_value(station)?;
+    ensure!(
+        rs.is_finite(),
+        "ungaged area gage {station}: river station is not finite"
+    );
+    let index = sections
+        .iter()
+        .position(|s| {
+            &s.reach[0] == river
+                && &s.reach[1] == reach
+                && station_value(&s.rs).is_ok_and(|value| value == rs)
+        })
+        .with_context(|| {
+            format!("ungaged area gage {river} {reach} {station}: cross section not found")
+        })?;
+    Ok((index, rs))
+}
+
 /// Split a structure-free reach at the authored gage sections of an ungaged inflow plan.
 /// Keep the physical section order shared between the property and connectivity inputs.
 pub fn apply_ungaged_inflows(
@@ -481,22 +504,9 @@ pub fn apply_ungaged_inflows(
     let sections = &mut geometry.sections;
     let topology_sections = &mut input.sections;
     let mut positions = BTreeMap::new();
-    for [river, reach, station] in gages {
-        let rs = station_value(station)?;
-        ensure!(
-            rs.is_finite(),
-            "ungaged area gage {station}: river station is not finite"
-        );
-        let index = sections
-            .iter()
-            .position(|s| {
-                &s.reach[0] == river
-                    && &s.reach[1] == reach
-                    && station_value(&s.rs).is_ok_and(|value| value == rs)
-            })
-            .with_context(|| {
-                format!("ungaged area gage {river} {reach} {station}: cross section not found")
-            })?;
+    for gage in gages {
+        let (index, rs) = ungaged_gage_section(sections, gage)?;
+        let station = &gage[2];
         ensure!(
             index > 0 && index + 1 < sections.len(),
             "ungaged area gage {station}: a routing segment needs two bounding sections"

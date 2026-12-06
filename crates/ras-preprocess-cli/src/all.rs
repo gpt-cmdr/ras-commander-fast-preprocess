@@ -264,7 +264,17 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
     // input here.
     let version = crate::version::check(&g, common.require_supported_version)?;
     // Check component scope before creating any output.
-    let ungaged_gages = crate::scope::enforce_1d_plan_geometry(&g, "all")?;
+    let ungaged_gages = match crate::scope::enforce_1d_plan_geometry(&g, "all") {
+        Ok(gages) => gages,
+        Err(error) => {
+            if let (Some(refusal), Some(path)) =
+                (error.downcast_ref::<crate::scope::Refused>(), &args.report)
+            {
+                std::fs::write(path, serde_json::to_string_pretty(&refusal.report)?)?;
+            }
+            return Err(error);
+        }
+    };
     let culvert = qualify_culverts(common, || {
         qualified_culverts::qualify(&g, args.plan.as_deref(), "all", args.report.as_deref())
     })?;
