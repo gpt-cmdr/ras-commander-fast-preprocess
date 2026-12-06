@@ -368,27 +368,27 @@ fn generated_stored_curves() -> Result<()> {
         (
             "beaver-slope-1",
             Friction::AverageConveyance,
-            "1111111111111111111111111111111vv111111111v0000000",
+            "1111111111111111111111111111111111111111111vvvvv11",
         ),
         (
             "beaver-slope-2",
             Friction::AverageSlope,
-            "1111111111111111111111111111111v111111111v00v00000",
+            "11111111111111111111111111111111111111111vvvvvvvv1",
         ),
         (
             "beaver-slope-3",
             Friction::GeometricMean,
-            "1111111111111111111111111111111v111111v11v0v000000",
+            "11111111111111111111111111111111111111v11v1vvvvvvv",
         ),
         (
             "beaver-slope-4",
             Friction::HarmonicMean,
-            "1111111111111111111111111111111vvvvvvv1111v0000000",
+            "1111111111111111111111111111111111111111111vvvvv11",
         ),
         (
             "beaver-pressure-weir",
             Friction::AverageConveyance,
-            "1111111111111111111111111111111vv111111111v0000000",
+            "1111111111111111111111111111111111111111111vvvvv11",
         ),
         (
             "beaver-momentum",

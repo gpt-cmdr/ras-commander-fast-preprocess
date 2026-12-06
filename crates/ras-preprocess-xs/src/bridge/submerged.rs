@@ -31,9 +31,14 @@ fn upper_knot(knots: &[f32], x: f32) -> usize {
 }
 
 /// The flow limit L of a curve: 1.5 x the free-flow discharge interpolated
-/// at the curve's tailwater on the free-flow tailwater array.
+/// at the curve's tailwater while the tailwater is bracketed. Beyond the
+/// last solved tailwater, the terminal free-flow discharge is the limit,
+/// including the free-flow extension point when present.
 pub fn flow_limit(free_tailwater: &[f32], free_flow: &[f32], tailwater: f32) -> f32 {
     let j = upper_knot(free_tailwater, tailwater);
+    if tailwater > free_tailwater[j] {
+        return free_flow[free_flow.len() - 1];
+    }
     let q = interpolate(
         free_tailwater[j - 1],
         free_tailwater[j],
@@ -150,6 +155,16 @@ pub fn refine(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn submerged_grid_beyond_the_last_solved_tailwater() {
+        let tw = [10.0, 12.0, 14.0];
+        let q = [0.0, 40.0, 100.0, 101.0];
+        assert_eq!(flow_limit(&tw, &q, 13.0), 105.0);
+        assert_eq!(flow_limit(&tw, &q, 14.0), 150.0);
+        assert_eq!(flow_limit(&tw, &q, 14.1), 101.0);
+        assert_eq!(flow_limit(&tw, &q[..3], 14.1), 100.0);
+    }
 
     #[test]
     fn beaver_slope2_curve_grids() {

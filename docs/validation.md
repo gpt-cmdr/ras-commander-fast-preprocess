@@ -89,7 +89,7 @@ Summary of the 29 real and example 2D geometries:
 | CT | T | 2 (two-area region; 120 ft land cover) | Bald Eagle g11, g09 | 7.0.1 Mapper and plan compute | g11 2D tables bitwise. lc120 bitwise with D-8 | [4.7](#47-workstream-t-region-scope-and-coarse-land-cover) |
 | CW | W | 3 (`w_rot`, `w_edge`, `w_multi`) | Muncie g02 | 7.0.2 Mapper, 2 runs each | bitwise | [4.8](#48-workstream-w-rotated-ellipses) |
 | D1 | D1 | 5 geometry and plan pairs, 4 constructed geometries (6 runs), 12 S2 geometries | Bridge Hydraulics, Bald Eagle Creek, Junction Hydraulics, Beaver Creek obstruction, West Fork Calcasieu; round-3, round-4, round-5 (two runs) and round-6 (two runs) constructed Junction Hydraulics g03; inline, lidded, pilot and end-walled S2 fixtures | 7.0.2, 2 runs each (constructed: 1 run each) | Since the round-6 rules, every computed element of every fixture is bitwise and nothing is pinned: closed lids (Orleans, 284 sections) and pilot channels (Canal, 66) are computed; Canal writes every table; partial lids, soffits touching the ground and Manning's n Calibration's 6 obstruction layouts stay refused; write-back and HEC-RAS checks as before | [4.11](#411-d1-cross-section-hydraulic-property-tables) |
-| B1 | B1 | 7 Bridge Hydraulics variants, Bald Eagle Creek (10 bridges), 3 Bald Eagle steady runs; D1 Junction and West Fork reused | Bridge Hydraulics, Bald Eagle Creek | 7.0.2, 2 runs each on I: | up to 40 of 50 stored submerged curves bitwise at Kentwood 5.4; complete structure tables remain unqualified | [12.1](#121-b1-bridge-family-of-curves) |
+| B1 | B1 | Bridge Hydraulics variants, Bald Eagle Creek (10 structures), 3 Bald Eagle steady runs; D1 Junction and West Fork reused | Bridge Hydraulics, Bald Eagle Creek | 7.0.2 Windows and Slurm | up to 46 of 50 stored submerged curves bitwise at Kentwood 5.4; complete structure tables remain unqualified | [12.1](#121-b1-bridge-family-of-curves) |
 | SV | A, F, PR #6 | 4 solver runs (`SV-01`–`SV-04`) | Ether Hollow p01, Bald Eagle p03, Scott AFB p07 | 7.0.1 (all 4) & 7.0.2 (`SV-04`) plan compute | results bitwise with native tables | [4.10](#410-solver-handoff-workstreams-a-and-f) |
 | CR | R2 | 3 (`be-g02-clc`, Muncie g04 7.0.2 regions, `be701-ga-starter` input) plus 20 D-4 worker runs on `clc`, g01, g02 | Bald Eagle g02, g09, g01; Muncie g04 | 7.0.2 Mapper and plan-compute preprocess | D-4 rule bitwise with all 20 runs; regions 7/8 bitwise; D-2 correction behaviour | [4.12](#412-workstream-r2-d-4-workers-regions-d-2) |
 | H | ras-commander harness | 5 runs | Muncie g02 | 7.0.1, 7.0.2 | equivalent verdict in all 5 | [9](#9-ras-commander-harness-runs) |
@@ -1221,14 +1221,15 @@ for Beaver Creek, Kentwood 5.4. Two native 7.0.2 runs per variant produced
 identical structure tables. The retained fixture case folders contain the
 geometry HDF and its `native.json` receipt.
 
-| Retained case | Baseline bitwise curves | With the pressure-weir step limit | With the submergence fallback |
-|---|---:|---:|---:|
-| `beaver-slope-1` (Average Conveyance) | 30 | 39 | 40 |
-| `beaver-slope-2` (Average Friction Slope) | 30 | 36 | 40 |
-| `beaver-slope-3` (Geometric Mean Friction Slope) | 30 | 39 | 39 |
-| `beaver-slope-4` (Harmonic Friction Slope) | 31 | 34 | 35 |
-| `beaver-pressure-weir` | 30 | 39 | 40 |
-| `beaver-momentum` | 38 | 38 | 38 |
+| Case | Bitwise curves after the submergence fallback | Bitwise curves with the terminal discharge limit |
+|---|---:|---:|
+| `beaver-slope-1` (Average Conveyance) | 40 | 45 |
+| `beaver-slope-2` (Average Friction Slope) | 40 | 42 |
+| `beaver-slope-3` (Geometric Mean Friction Slope) | 39 | 41 |
+| `beaver-slope-4` (Harmonic Friction Slope) | 35 | 45 |
+| `beaver-pressure-weir` | 40 | 45 |
+| `beaver-momentum` | 38 | 38 |
+| Kentwood with 90% maximum weir submergence (Slurm job 82508) | 40 | 46 |
 
 The pressure-weir solver can reuse the preceding split to seed the first
 opening-flow trial when its combined discharge is within 50% of the new
@@ -1240,6 +1241,17 @@ When the roadway reaches the authored maximum weir submergence, the
 selector keeps the energy solution. Applying the submergence check
 increased bitwise stored-curve counts on four of the six Kentwood variants.
 [HEC-RAS 7.0 Hydraulic Reference Manual, high-flow computations](https://www.hec.usace.army.mil/confluence/rasdocs/ras1dtechref/7.0/modeling-bridges/hydraulic-computations-through-the-bridge/high-flow-computations).
+
+For tailwaters above the last solved free-flow tailwater, the submerged
+grid uses the terminal free-flow discharge as its limit. This includes the
+free-flow extension point when present. Both the Average Friction Slope and
+90% weir submergence cases retained all 51 bitwise free-flow rows.
+
+Slurm jobs 82532 and 82535 captured Kentwood variants with both soffits
+sloping from 215.50 ft to 215.90 ft over 197 ft. The first retained the
+nine stock piers and the second removed them. HEC-RAS 7.0.2 stored 51
+free-flow rows and 50 submerged curves in each case. The diagnostic
+refuses both sloped openings.
 
 The remaining differences include elevations and curve row counts. Every
 1D bridge geometry remains refused by `all`. HEC-RAS 6.6 and 6.4.1 bridge
