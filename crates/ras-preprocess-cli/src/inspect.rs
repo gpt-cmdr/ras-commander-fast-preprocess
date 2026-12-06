@@ -4,10 +4,12 @@ use std::path::Path;
 use std::time::Instant;
 
 use anyhow::Result;
+use ras_commander_fast_preprocess_hdf::features::{Component, FeatureCount};
 use ras_commander_fast_preprocess_hdf::{
     Area2D, GeometryHdf, PackedTable, read_terrain_sources, resolve_terrain_hdf,
 };
 use ras_commander_fast_preprocess_terrain::TerrainRaster;
+use ras_commander_fast_preprocess_xs::Refused;
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -59,7 +61,51 @@ pub fn run(
     });
     version.record(&mut out);
     scope.record(g_hdf, &mut out);
+    if scope.one_d_qualified()
+        && let Some(feature) = scope
+            .features
+            .features
+            .iter()
+            .find(|feature| feature.component == Component::InlineStructures)
+    {
+        let rows = crate::xs_htab::structure_rows(&g)?;
+        let reasons = crate::xs_htab::inline_refusals(&g, feature.count, &rows)?;
+        record_inline_refusals(g_hdf, &mut out, feature, reasons);
+    }
     Ok(out)
+}
+
+fn record_inline_refusals(
+    g_hdf: &Path,
+    report: &mut Value,
+    feature: &FeatureCount,
+    reasons: Vec<String>,
+) {
+    if reasons.is_empty() {
+        return;
+    }
+    let detail = Refused { reasons };
+    let refusal = &mut report["refused"];
+    if refusal.is_null() {
+        *refusal = json!({
+            "reason": "1d-tables-refused",
+            "message": format!("refused: {}: {detail} (nothing was written)", g_hdf.display()),
+            "items": detail.reasons,
+            "components": [feature],
+        });
+        return;
+    }
+
+    let message = refusal["message"].as_str().unwrap_or_default();
+    refusal["message"] = json!(format!("{message}. {detail}"));
+    let mut items = refusal["items"].as_array().cloned().unwrap_or_default();
+    items.extend(detail.reasons.into_iter().map(Value::String));
+    refusal["items"] = json!(items);
+    if let Some(components) = refusal["components"].as_array_mut()
+        && !components.iter().any(|c| c["id"] == feature.id)
+    {
+        components.push(json!(feature));
+    }
 }
 
 fn head<T: Serialize + Clone>(v: &[T], n: usize) -> Value {
@@ -154,4 +200,37 @@ fn terrain_summary(g_hdf: &Path, a: &Area2D) -> Value {
         }))
     })();
     result.unwrap_or_else(|e| json!({"terrain_filename": filename, "error": format!("{e:#}")}))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ras_commander_fast_preprocess_hdf::features::Source;
+
+    #[test]
+    fn reports_unsupported_inline_row_with_its_compute_reason() {
+        let component = Component::InlineStructures;
+        let feature = FeatureCount {
+            id: component.id(),
+            component,
+            label: component.label(),
+            count: 1,
+            source: Source::Hdf,
+            location: component.hdf_location(),
+            types: Vec::new(),
+        };
+        let reason = "inline-structures: River, Reach (30): Culvert Groups";
+        let path = Path::new("Synthetic.g01.hdf");
+        let mut report = json!({"refused": null});
+        record_inline_refusals(path, &mut report, &feature, vec![reason.into()]);
+        assert_eq!(report["refused"]["reason"], "1d-tables-refused");
+        assert_eq!(report["refused"]["items"], json!([reason]));
+        assert_eq!(report["refused"]["components"][0]["id"], component.id());
+        assert!(
+            report["refused"]["message"]
+                .as_str()
+                .unwrap()
+                .contains(reason)
+        );
+    }
 }

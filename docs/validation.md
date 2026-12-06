@@ -95,7 +95,7 @@ Summary of the 29 real and example 2D geometries:
 
 ### 1.3 Geometry scope
 
-Since 2026-11-29 the engine refuses geometry with unqualified components (exit code 3; [README, Geometry scope](../README.md#geometry-scope)). The scope guard qualifies 2D/2D connections (their own `2DBR *` and `Default Weir Connectivity` tables are kept as stored and checked by `structures`, [S1](#s1-2d-structure-connectivity-tables)); since 2026-11-30 pipe networks, conduits and nodes in HEC-RAS 7.0.2 ([P1](#p1-pipe-networks)); river reaches, cross sections and junctions in 1D-only HEC-RAS 7.0.2 geometry ([D1](#411-d1-cross-section-hydraulic-property-tables)); since 2026-12-01 storage areas, lateral structures and SA/SA connections in the same 1D-only scope ([S2](#13-1d-storage-areas-structures-and-solver-connectivity-workstream-s2)) and pump stations inside a 7.0.2 pipe geometry; and since 2026-12-05 (issue #2) mixed Storage Area + 2D geometries without 1D river reaches in HEC-RAS 7.0.1 and 7.0.2 (`all` computes the 2D tables and `Geometry/Storage Areas/Polygon Area`, keeping authored storage curves, `Default Weir Connectivity`, and `GeomPreprocess` as stored, and refusing storage-area association tables, unsupported storage modes, and SA connections with culverts, `Use RC Family` rating families, or bridge modes with `reason: "sa-2d-refused"`, subject to the [single storage-to-2D weir exception](#storage-connection-and-internal-2d-bridge-rating-families)). A pipe component under any other File Version is refused with reason `pipe-network-file-version`, even under the validation override. Inline structures, bridges, culverts, multiple openings, pump stations outside a pipe geometry, and mixed 1D/2D river geometry are refused by default. The table records the scope of the 2D cases.
+Since 2026-11-29 the engine refuses geometry with unqualified components (exit code 3; [README, Geometry scope](../README.md#geometry-scope)). The scope guard qualifies 2D/2D connections (their own `2DBR *` and `Default Weir Connectivity` tables are kept as stored and checked by `structures`, [S1](#s1-2d-structure-connectivity-tables)); since 2026-11-30 pipe networks, conduits and nodes in HEC-RAS 7.0.2 ([P1](#p1-pipe-networks)); river reaches, cross sections and junctions in 1D-only HEC-RAS 7.0.2 geometry ([D1](#411-d1-cross-section-hydraulic-property-tables)); since 2026-12-01 storage areas, lateral structures and SA/SA connections in the same 1D-only scope ([S2](#13-1d-storage-areas-structures-and-solver-connectivity-workstream-s2)) and pump stations inside a 7.0.2 pipe geometry; and since 2026-12-05 (issue #2) mixed Storage Area + 2D geometries without 1D river reaches in HEC-RAS 7.0.1 and 7.0.2 (`all` computes the 2D tables and `Geometry/Storage Areas/Polygon Area`, keeping authored storage curves, `Default Weir Connectivity`, and `GeomPreprocess` as stored, and refusing storage-area association tables, unsupported storage modes, and SA connections with culverts, `Use RC Family` rating families, or bridge modes with `reason: "sa-2d-refused"`, subject to the [single storage-to-2D weir exception](#storage-connection-and-internal-2d-bridge-rating-families)). A pipe component under any other File Version is refused with reason `pipe-network-file-version`, even under the validation override. Bridges, culverts, multiple openings, pump stations outside a pipe geometry, and mixed 1D/2D river geometry are refused by default. The 1D-only 7.0.2 scope includes inline weirs and gated spillways without a separate rating family. See [native inline examples](#inline-weirs-and-gated-spillways). The table records the scope of the 2D cases.
 
 | Scope | Cases | Components found |
 |---|---|---|
@@ -358,6 +358,26 @@ Rust follows the ordering that native 7.0.2 writes.
 The g02 7.0.2 reference was generated through `RasProcess.compute_geometry` and
 matches all 20 emitted datasets.
 
+#### Mixed topology diagnostics on 7.0.2
+
+The comparison path in `xs-htab --compare` builds direct 1D/2D reach connections and
+laterals to 2D flow areas. A 2D flow area has no water-level row in the 1D Skyline
+matrix. A downstream mesh endpoint uses the reach's local discharge in the terminal
+row, and native's packed `NSACON` has a zero slot for each direct mesh connection.
+
+| Geometry | Selected topology datasets and attributes, plus storage polygon area where present | `XSEC Info` |
+|---|---|---|
+| Bald Eagle g06 | 48/48 bitwise | All three columns bitwise |
+| Bald Eagle g08 | 49/49 bitwise | All three columns bitwise |
+| Bald Eagle g10 | 49/49 bitwise | All three columns bitwise |
+| Muncie g02 | 46/46 bitwise | All three columns bitwise |
+| Muncie g04 | 46/46 bitwise | All three columns bitwise |
+
+The [diagnostic evidence](../evidence/hec-examples-7.0x/mixed-topology-702.json)
+records the native and Rust hashes. Whole mixed geometries remain behind the scope
+guard. Bridge and culvert families, inline structure products, compound openings and
+complete mixed-geometry write-back each need their own validation.
+
 ### 3.10 Muncie
 
 | Case | Exercises | Result |
@@ -390,6 +410,30 @@ HEC-RAS example project, authored 6.4, 433 cells and 814 faces, Composite LC and
 ### 3.14 Davis
 
 DavisStormSystem g02 (p02), authored 6.7b5: 2 areas (2,941 + 36 = 2,977 cells, 5,590 faces), pipe network. Bitwise at every stage (J).
+
+### 3.15 Retained stock Windows 7.0.2 geometry comparisons
+
+The [replay record](../evidence/hec-examples-7.0x/archived-plan-geometry-702.json)
+covers 47 cataloged geometry files for which an earlier RAS Commander
+native plan preprocess wrote a 7.0.2 geometry HDF. Each replay verified the native
+receipt and geometry HDF hashes, the original geometry file's CRC against the
+6.6 or 7.0 example archive, and the change from the delivered geometry HDF when
+one was present. Each row identifies its retained native case. The Rust command
+ran on a local copy and compared every emitted dataset.
+
+| Result | Geometries |
+|---|---:|
+| Every emitted dataset bitwise | 14 |
+| Production scope-guard refusal | 31 |
+| Emitted datasets differ | 2 |
+
+Weise `Weise.g08` and Muncie `Muncie.g01` matched 22/22 and 67/67 emitted
+datasets, respectively. UngagedAreaInflows `Ungaged_area.g02` matched 12/51.
+Its native witness has 93 cross-section property rows for 91 authored cross
+sections, and plan p02 specifies two ungaged-area lateral inflows. Simplified
+Physical Breaching `L40_Levee_Outflow_H.g02` matched 62/67. Its `XSEC Value`
+L2 norm is 0.055857 in the stored mixed-column values. Four Skyline datasets
+differ, including a five-element native `ICSP` and a four-element Rust `ICSP`.
 
 ## 4. Controlled cases by workstream
 
@@ -561,6 +605,17 @@ touch the ground inside the section and Manning's n Calibration's six
 obstruction layouts stay refused. Dataset counts are in the
 D1 status record.
 
+The guarded Rust writer was checked on the public **Lateral Structure Overflow Weir**
+example (`LatMultXS.g01.hdf`, unsteady plan `01`) using HEC-RAS 7.0.2 through
+RAS Commander on CLB01. The staged copy had one changed value and one extra
+row in `Cell Value`. The writer restored the native 1,282 rows, verified 26
+written datasets and four native alias paths, and matched the digests of all
+75 untouched dataset paths. The backup matched the staged input byte for byte.
+Both solver runs completed with geometry preprocessing disabled. The plan HDFs
+matched the 70 tracked geometry datasets, and 156 result datasets were bitwise
+identical. The compute messages and process summaries recorded each run's own
+paths, timestamps and durations.
+
 | Fixture | Sections computed | Whole-geometry tables | Write-back vs. native | HEC-RAS 7.0.2 plan from written files |
 |---|---:|---|---|---|
 | Bridge Hydraulics (Beaver Creek) | 57/57 | computed, all 25 datasets bitwise | identical (g01, p03) | unsteady p03 succeeds, results identical |
@@ -571,9 +626,10 @@ D1 status record.
 | Round-3 constructed (Junction Hydraulics g03) | 14/14 | computed, all 27 datasets bitwise | identical (g03), including the 120 × 14-row slice chunks | not run (geometry-only fixture) |
 | Round-4 constructed (Junction Hydraulics g03) | 14/14 | computed, all 27 datasets bitwise | identical (g03), including the 120 × 14-row slice chunks | not run (geometry-only fixture) |
 | Round-5 constructed, `proj5` and `proj5c` | 14/14 each | computed, all 27 datasets bitwise | not written | not run (geometry-only fixture) |
-| Overflow g01, g02 (S2; 1 inline weir) | 11/11 + 1 auxiliary | computed, all 25 datasets bitwise | not written | not run |
-| Inline_3Gates, RulePoolAndLat, RuleTimeofDay (S2; gated inline weir) | 35/35 + 1 auxiliary | computed, all 25 datasets bitwise | not written | not run |
-| RuleAndTimeSeries, Dam Breaching g03 (S2; inline weir, storage areas) | 35/35 + 1, 107/107 + 1 | computed, every 1D table bitwise (storage areas no longer refused by the kernel since the S2 merge) | not written: `all` refuses the inline weir | — |
+| Overflow g01, g02 (S2; 1 inline weir) | 11/11 + 1 auxiliary | computed, all 25 datasets bitwise | [inline qualification](#inline-weirs-and-gated-spillways) | not run |
+| Inline_3Gates, RulePoolAndLat, RuleTimeofDay (S2; gated inline weir) | 35/35 + 1 auxiliary | computed, all 25 datasets bitwise | [inline qualification](#inline-weirs-and-gated-spillways) | not run |
+| RuleAndTimeSeries g01 (S2; inline weir, storage areas) | 35/35 + 1 auxiliary | computed, every 1D table bitwise | [inline qualification](#inline-weirs-and-gated-spillways) | not run |
+| Dam Breaching g03 (S2; inline weir, storage areas, bridges) | 107/107 + 1 auxiliary | computed, every ordinary 1D table bitwise | `all` refuses the bridge families | — |
 | HagerLatWeir g02 (S2; banks on end walls) | 21/21 | computed, all 25 datasets bitwise | written by `all` (the S2 end-wall refusal was lifted at integration) | not run |
 | Round-6 constructed `zmn6` (Junction Hydraulics g03) | 14/14 | computed, all 27 datasets bitwise | not written | not run (geometry-only fixture) |
 | Round-6 constructed `lid6` (Junction Hydraulics g03) | 11/14 | two closed lids bitwise (with and without the slot); two partial lids and a soffit touching the ground refused | — | — |
@@ -604,9 +660,56 @@ The fixture root defaults to a local work folder and is
 configurable through `RAS_PREPROCESS_XS_FIXTURES`. `native_grid` asserts every
 elevation, packed offset and row count. `native_bitwise` asserts every
 computed value and pins the refusal counts. `native_tables` asserts the
-whole-geometry output, its inventory and shapes. The scope check admits river
-reaches, cross sections and junctions only in 1D-only 7.0.2 geometries.
-Structures still need native preprocessing.
+whole-geometry output, its inventory and shapes. The scope check admits river reaches, cross sections and junctions in 1D-only
+7.0.2 geometries. Bridges, culverts and multiple openings require native preprocessing.
+
+#### Inline weirs and gated spillways
+
+The inline crest and upstream ground form an auxiliary cross section. The
+preprocessor writes its HTAB after the ordinary cross-section HTABs and splits
+the bounding reach cell into two cells with half the upstream reach lengths
+each. Flow-distribution and cross-section properties retain one record per
+ordinary cross section. The 1D connectivity includes an inline structure node.
+The native HDF has an empty `Geometry/Structures/Property Tables` group with
+`NRCF = 0` on the qualified examples. The unsteady solver evaluates gate
+hydraulics from the authored configuration at runtime. [HEC-RAS Geometric Preprocessor](https://www.hec.usace.army.mil/confluence/rasdocs/rasum/latest/performing-a-1d-unsteady-flow-analysis/performing-unsteady-flow-calculations/geometric-preprocessor)
+
+`all --out` and `xs-htab --out` build the 1D bundle for US Customary, 1D-only
+HEC-RAS 7.0.2 inline weirs and gated spillways with no separate structure
+rating family.
+Culvert groups, HTAB overrides, rating families and mixed 1D/2D layouts
+require native preprocessing. The refusal also applies when the engine
+cannot construct an auxiliary section from the crest and the adjacent
+bounding sections. HEC-RAS 6.6 and 6.4.1 require their native preprocessors.
+
+The retained 7.0.2 native fixtures were each preprocessed twice through
+RAS Commander. Both native runs produced identical dataset values per
+fixture. Compare the 1D products with
+`xs-htab GEOMETRY.g##.hdf --compare --power-body l9`.
+The dataset counts include cross-section and reach-cell tables,
+flow-distribution data, solver connectivity, and storage-area polygon areas
+where present. The native examples each include gate groups. The fixture-free
+tests exercise admission with both zero and multiple gate groups.
+
+| HEC example geometry | Cross sections | Inline structures | Bitwise datasets |
+|---|---:|---:|---:|
+| `Inline_3Gates.g01` | 35 | 1 | 64 |
+| `Overflow.g01` | 11 | 1 | 64 |
+| `Overflow.g02` | 11 | 1 | 64 |
+| `RuleTimeOfDay.g01` | 35 | 1 | 64 |
+| `RulePoolAndLat.g01` | 35 | 1 | 64 |
+| `RuleAndTimeSeries.g01` | 35 | 1 | 67 |
+
+For each geometry, the write-back check removed the generated tables from a
+copy of the native HDF, rebuilt the bundle with `all --out`, and applied
+`scripts/xs_tables/write_back.py`. The regenerated datasets match native
+values, HDF5 datatypes, chunk layouts and attributes. The check also compares
+six solver connectivity group attributes per geometry and verifies the
+empty structure rating-family group.
+
+The retained S2 cases are exercised by the `storage_s2` integration tests
+when `RAS_PREPROCESS_S2_FIXTURES` is set. The normal PR checks run without
+these native fixtures.
 
 ### 4.12 Workstream R2: D-4 workers, regions, D-2
 
@@ -705,7 +808,7 @@ What has **not** been validated against native output:
 
 **2D structures (S1).** The 2D-bridge family of curves; weir-map stations of structures with a weir profile; the start-extension rule of lateral 2D sides; skewed, multi-segment and non-georeferenced 2D bridges; `Bridge Opening (2D)`; IBC field rules with more than one SA/2D connection. No HEC-RAS plan compute has run from written structure tables.
 
-**Geometry scope.** Mixed 1D/2D river geometries and pre-7.0.2 1D tables are unqualified, as are inline structures, bridges, culverts and multiple openings, SA connections with culverts, `Use RC Family` rating families, or bridge modes, storage-area association tables, storage-area-only geometries without cross sections or 2D flow areas, pump stations outside a 7.0.2 pipe geometry, pipe networks in 7.0.1 or 6.x layouts, pumps with a 2D-area end but no stored centerline, and pipe-node sampling on ground-line or ellipse terrain modifications. The engine refuses these, subject to the [single storage-to-2D weir exception](#storage-connection-and-internal-2d-bridge-rating-families). The stage-C pump records (`GeomPreprocess`) are verified but not written. Scope detection uses HDF tables or, where supported, plain-text records; its detection is checked against HEC-RAS 6.2 to 7.0.1 example geometry HDFs, the plain-text fallback only against synthetic text. Pipe networks have no plain-text form, so a pipe network is not detected in an HDF without its tables.
+**Geometry scope.** Mixed 1D/2D river geometries and pre-7.0.2 1D tables are unqualified, as are inline structures with culverts, HTAB overrides or rating families, bridges, culverts and multiple openings, SA connections with culverts, `Use RC Family` rating families, or bridge modes, storage-area association tables, storage-area-only geometries without cross sections or 2D flow areas, pump stations outside a 7.0.2 pipe geometry, pipe networks in 7.0.1 or 6.x layouts, pumps with a 2D-area end but no stored centerline, and pipe-node sampling on ground-line or ellipse terrain modifications. The engine refuses these, subject to the [single storage-to-2D weir exception](#storage-connection-and-internal-2d-bridge-rating-families). The stage-C pump records (`GeomPreprocess`) are verified but not written. Scope detection uses HDF tables or, where supported, plain-text records; its detection is checked against HEC-RAS 6.2 to 7.0.1 example geometry HDFs, the plain-text fallback only against synthetic text. Pipe networks have no plain-text form, so a pipe network is not detected in an HDF without its tables.
 
 **Versions.**
 - HEC-RAS versions other than 7.0.1 and 7.0.2. The 6.6 lane was dropped by maintainer decision (2026-11-28); 6.6 geometry HDFs store no face profiles, so Stage 1 cannot be compared there. Geometry with another `File Version` is processed with a warning.
@@ -961,10 +1064,10 @@ dataset coverage, residuals, and write-back boundary.
 | Round-3 constructed | 27/27 datasets bitwise | 14 sections, 2 junctions: faces on a bank and a slice station, end and face levees, abutting blocks | **Qualified** geometry: computed, written back; no plan run |
 | Round-4 constructed | 27/27 datasets bitwise | 14 sections, 2 junctions: left levee on a face, zero-width overbank, wet-right-end first-point levees, blank crest, unsorted blocks, run start on a face | **Qualified** geometry: computed, written back; no plan run |
 | Round-5 constructed (`proj5`, `proj5c`) | 27/27 datasets bitwise each | 14 sections: levees on faces whose channel-side point is the top, a face start below the mid-height, a zero-width right overbank, a blank crest out of the cell range | **Qualified** geometry: computed; no plan run |
-| Inline structures (Overflow g01/g02, Inline_3Gates, three Rule plans, Dam Breaching g03) | 25/25 datasets bitwise (computed elements on the storage-area geometries) | auxiliary `XSEC Info` row per inline weir, split reach cells, effective-minimum `ZMN` | Computed; inline structures stay unqualified (scope) |
+| Inline structures (Overflow g01/g02, Inline_3Gates, three Rule plans, Dam Breaching g03) | 25/25 datasets bitwise (computed elements on the storage-area geometries) | auxiliary `XSEC Info` row per inline weir, split reach cells, effective-minimum `ZMN` | Computed; see [inline qualification](#inline-weirs-and-gated-spillways) |
 | HagerLatWeir g02 | 25/25 datasets bitwise | banks on vertical end walls: `.x##` text start, empty overbanks | **Qualified**: computed and written by `all` with its no-tailwater lateral; no plan run |
 | Round-6 constructed (`zmn6`, `lid6`) | 27/27 datasets bitwise (`zmn6`); computed elements bitwise (`lid6`) | `ZMN` with blocks over the thalweg, an HTAB start below the bed; closed, partial and touching lids | `zmn6` **qualified** geometry; `lid6` refused (partial and touching lids) |
-| Canal g01 | 27/27 datasets bitwise | 66 pilot channels, 2 inline weirs, 32 sections starting left of station 0 | Computed; inline structures unqualified |
+| Canal g01 | 27/27 datasets bitwise | 66 pilot channels, 2 inline weirs, 32 sections starting left of station 0 | Computed; this geometry also contains 1D bridges |
 | Orleans g04 | computed elements bitwise | 284 closed lids; storage areas computed by S2 | Computed; its other components (inline and pump structures) stay unqualified |
 | Manning's n Calibration g01 | computed elements bitwise | 6 obstruction layouts refused | Refused (obstructions) |
 
@@ -1029,7 +1132,7 @@ geometry-preprocessing runs of a stock example (a local work folder).
 | Storage areas | `Polygon Area`; `NSAC`, `NSACON`; area rows of `Skyline` | Bitwise on all 56 areas of 11 S2 fixtures: reaches starting (Dam Breaching g03) and ending (Diamond) at areas, areas reached only by connections, an unreferenced area (Manning's n Calibration); curves copied | **Qualified** in a 1D-only 7.0.2 geometry with cross sections; LatMultXS and Levee Breaching written and computed by HEC-RAS 7.0.2 |
 | Lateral structures | `Node Info`, `NODE2ICS`, `IBC_CON` (`LA`, `LS`), `Skyline` couplings | Bitwise: 64 laterals in 13 S2 fixtures (57 to storage areas, one to a reach, six without tailwater): weir, gated, with culverts, breaching | **Qualified** in the same scope |
 | SA/SA connections | Nodes, `IBC_CON` (`SP`/8, `WR`/9), area-row couplings | Bitwise: 16 `SP` connections in 4 fixtures (Linear Routing, weirs, a gated one) and 21 family connections in 3 (Beaver, Diamond, Manning's n Calibration) | **Qualified** without a rating family; family connections refused |
-| Inline structures | Nodes, `IBC_CON` (`SP`/2) | Connectivity bitwise: 12 inline structures in 10 fixtures; the auxiliary inline HTAB rows and split reach cells are bitwise since D1 round 5 | Refused (scope): inline structures stay unqualified |
+| Inline structures | Nodes, `IBC_CON` (`SP`/2) | Connectivity bitwise: 12 inline structures in 10 fixtures; the auxiliary inline HTAB rows and split reach cells are bitwise since D1 round 5 | Weirs and gated spillways are qualified in the 1D-only 7.0.2 scope. [Inline qualification](#inline-weirs-and-gated-spillways) |
 | Bridges, culverts | Nodes, `IBC_CON` (`BR`, `CV`), `NODE2NRC` | Connectivity bitwise on Diamond, 3Reach_with_Lat, BeaverSALeak, Dam Breaching, West Fork and the D1 fixtures | Unqualified (rating families: bridge and culvert workstreams) |
 | Pump stations | Nodes, `IBC_CON` (`PD`) | Orleans' pump record bitwise (comparison only) | Refused in 1D geometry; pump stations in a 7.0.2 pipe geometry are qualified ([P1](#p1-pipe-networks)) |
 | River reaches and junctions | `Reach Connections`, `Skyline`, `NODE2ICS` | Bitwise on all 26 fixtures (West Fork: 24 reaches, 10 junctions) | Computed with the D1 bundle; the target's native connectivity is no longer required |
@@ -1064,3 +1167,41 @@ area. Other mixed connections with the family flag or culverts still require nat
 The default barrel also compares bitwise on the combined g12 variant in native 6.6 and 6.4.1.
 Both versions use an earlier structure layout without `Default Weir Connectivity`.
 The write-back qualification requires the 7.0.2 layout and version label.
+
+### 13.1 Stock 1D examples on HEC-RAS 7.0.2 under Wine
+
+The 1D runtime check compared CulvertFlap g01 with independent Windows HEC-RAS
+7.0.2 and matched 105 of 105 geometry datasets. Six datasets differed from
+Windows for 2D Bald Eagle g11, and one differed for mixed Muncie g04. Use
+Windows references for 2D and mixed geometry comparisons.
+
+RAS Commander rebuilt the geometry HDFs from the 7.0 example archive under
+Wine using image SHA-256
+`2209d103cbbd3f3d26ca43ead51a668b8c7b21072e049761344227ee88ed3575`.
+Jobs `82490` and `82494` supplied 12 fresh 1D HDFs. The Rust CLI at
+`93bf5bf` ran on Windows with its production guards enabled. Each bitwise count
+covers every dataset emitted by `ras-preprocess all --compare --out`.
+[Input, HDF and per-dataset hashes](evidence/stock-1d-702-wine.json).
+
+| Stock example | Geometry | Strict comparison |
+|---|---|---|
+| Internal Stage and Flow Boundary Condition | g01 | Refused inline structure |
+| Inline Structure with Gated Spillways | g01 | Refused inline structure |
+| JunctionHydraulics | g04 | Fresh native geometry unavailable |
+| Lateral Strcuture with Gates | g01 | Bitwise, 66/66 |
+| Lateral Structure connected to a River Reach | g01 | Refused bridges and culverts |
+| Mixed Flow Regime | g01 | Refused invalid cross-section Manning's n stations or values |
+| Multiple Reaches with Hydraulic Structures | g02 | Fresh native geometry unavailable |
+| Storage Area Hydraulic Connection | g01 | Refused storage-area connection using a rating family |
+| Example 19 - Hydrologic Routing - ModPuls | g03 | Bitwise, 51/51 |
+| Example 21 - Overflow Gates | g01, g02, g03, g04, g05 | Refused inline structures in each geometry |
+
+The Windows 7.0.2 recaptures for JunctionHydraulics g04/p03 and Multiple Reaches
+with Hydraulic Structures g02/p02 both timed out during geometry preprocessing.
+Neither produced a comparable native geometry HDF. The same stock geometries
+also lacked fresh native geometry HDFs in the Slurm run.
+
+A separate steady-plan pilot (Critical Creek g01, job `82521`) regenerated
+the geometry HDF. It contained none of the 51 emitted dataset paths, and the
+plan HDF contained seven. Steady-only geometries are outside the unsteady
+release scope.
