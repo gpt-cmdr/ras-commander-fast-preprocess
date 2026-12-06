@@ -21,9 +21,9 @@ const SLICE_DATASETS: [&str; 6] = [
 
 #[derive(Parser)]
 pub struct Args {
-    /// Native 7.0.2 geometry or plan HDF, opened read-only.
+    /// Native 7.0.1 or 7.0.2 geometry or plan HDF, opened read-only.
     pub hdf: PathBuf,
-    /// Compare individual computed values with the native HTAB datasets.
+    /// Compare individual computed values with the native HTAB datasets (7.0.1 or 7.0.2).
     #[arg(long)]
     pub compare: bool,
     /// Native power-routine class: `host` follows the HEC-RAS 7.0.2 CPU
@@ -35,7 +35,7 @@ pub struct Args {
     /// to the geometry HDF's sibling without the `.hdf` extension.
     #[arg(long)]
     pub text_geometry: Option<PathBuf>,
-    /// Write every 1D cross-section dataset to a new bundle directory
+    /// Write every 1D cross-section dataset (7.0.2) to a new bundle directory
     /// (`manifest.json` plus one raw little-endian file per dataset) for
     /// `scripts/xs_tables/write_back.py`. Refuses, writing nothing, when any
     /// section, cell, junction or slice section is refused.
@@ -93,8 +93,44 @@ fn stats_value(count: usize, stats: Bits) -> Value {
     })
 }
 
+fn xsec_value_stats(
+    native_elements: usize,
+    columns: &[Bits; VALUE_COLUMNS],
+    row_count_mismatches: usize,
+) -> Value {
+    let mut values = stats_value(
+        native_elements,
+        columns.iter().fold(Bits::default(), Bits::merge),
+    );
+    values["columns"] = json!(columns);
+    values["row_count_mismatches"] = json!(row_count_mismatches);
+    if row_count_mismatches > 0 && values["status"] == "bitwise" {
+        values["status"] = json!("different");
+    }
+    if values["status"] != "bitwise" {
+        values["reason"] = json!("cross-section hydraulics require native preprocessing");
+    }
+    values
+}
+
 /// The root `File Version` the 1D kernel reproduces.
 pub const FILE_VERSION: &str = "HEC-RAS 7.0.2 October 2026";
+
+fn check_file_version(file_version: Option<&str>, writes_bundle: bool) -> Result<()> {
+    if writes_bundle {
+        ensure!(
+            file_version == Some(FILE_VERSION),
+            "xs-htab bundle output requires HEC-RAS 7.0.2; found {file_version:?}"
+        );
+    } else {
+        ensure!(
+            file_version
+                .is_some_and(|label| crate::version::SUPPORTED_FILE_VERSIONS.contains(&label)),
+            "xs-htab comparison requires HEC-RAS 7.0.1 or 7.0.2; found {file_version:?}"
+        );
+    }
+    Ok(())
+}
 
 /// The plain-text geometry beside a `.g##.hdf`, unless one is given.
 fn text_geometry_path(args: &Args) -> Option<PathBuf> {
@@ -121,11 +157,7 @@ pub fn run(args: &Args) -> Result<()> {
     }
     let hdf = GeometryHdf::open(&args.hdf)?;
     let attrs = hdf.root_attributes()?;
-    ensure!(
-        attrs.file_version.as_deref() == Some(FILE_VERSION),
-        "xs-htab reproduces HEC-RAS 7.0.2; found {:?}",
-        attrs.file_version
-    );
+    check_file_version(attrs.file_version.as_deref(), args.out.is_some())?;
     ras_commander_fast_preprocess_xs::set_power_body(args.power_body);
     if let Some(out) = &args.out {
         compute(&hdf, &args.hdf, args.text_geometry.clone(), args.power_body)?.write(out)?;
@@ -157,6 +189,7 @@ pub fn run(args: &Args) -> Result<()> {
     let mut info_stats: [Bits; 3] = Default::default();
     let mut section_reports = Vec::new();
     let mut expected_offset = Some(0i32);
+    let mut row_count_mismatches = 0;
     let downstream_cells = ras_commander_fast_preprocess_xs::downstream_cell_values(&geometry);
 
     for ((section, native_index), downstream_cell) in htab_sections
@@ -209,6 +242,7 @@ pub fn run(args: &Args) -> Result<()> {
         }
         match ras_commander_fast_preprocess_xs::cross_section_rows(section) {
             Ok(rows) => {
+                row_count_mismatches += usize::from(rows.len() != size / VALUE_COLUMNS);
                 let feature_classes = section_features(section);
                 let mut stats = Bits::default();
                 let mut columns_by_section: [Bits; VALUE_COLUMNS - 1] = Default::default();
@@ -239,15 +273,10 @@ pub fn run(args: &Args) -> Result<()> {
     );
     info["columns"] = json!(info_stats);
     products.insert(info_key, info);
-    let mut values = stats_value(
-        native_rows.len(),
-        columns.iter().fold(Bits::default(), Bits::merge),
+    products.insert(
+        value_key,
+        xsec_value_stats(native_rows.len(), &columns, row_count_mismatches),
     );
-    values["columns"] = json!(columns);
-    if values["status"] != "bitwise" {
-        values["reason"] = json!("cross-section hydraulics require native preprocessing");
-    }
-    products.insert(value_key, values);
     for (name, actual) in ras_commander_fast_preprocess_xs::float_properties(&geometry.sections) {
         let key = format!("{XSEC_PROPERTIES}/{name}");
         let ds = file.dataset(&key)?;
@@ -1055,4 +1084,38 @@ fn compare_junction_cells(
     value["columns"] = json!(columns);
     products.insert(value_key, value);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn xsec_value_requires_exact_row_counts_even_when_the_overlap_matches() {
+        let mut columns: [Bits; VALUE_COLUMNS] = Default::default();
+        for col in &mut columns {
+            col.float(1.0, 1.0);
+        }
+        assert_eq!(
+            xsec_value_stats(VALUE_COLUMNS, &columns, 0)["status"],
+            "bitwise"
+        );
+        let extra_row = xsec_value_stats(VALUE_COLUMNS, &columns, 1);
+        assert_eq!(extra_row["status"], "different");
+        assert_eq!(extra_row["row_count_mismatches"], 1);
+    }
+
+    #[test]
+    fn xs_version_gate_keeps_701_comparison_read_only() {
+        let v701 = Some("HEC-RAS 7.0.1 June 2026");
+        let v702 = Some(FILE_VERSION);
+        assert!(check_file_version(v701, false).is_ok());
+        assert!(check_file_version(v701, true).is_err());
+        assert!(check_file_version(v702, false).is_ok());
+        assert!(check_file_version(v702, true).is_ok());
+        for other in [None, Some("HEC-RAS 6.6 September 2024")] {
+            assert!(check_file_version(other, false).is_err());
+            assert!(check_file_version(other, true).is_err());
+        }
+    }
 }

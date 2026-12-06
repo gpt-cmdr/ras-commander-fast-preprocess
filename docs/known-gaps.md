@@ -25,7 +25,7 @@ no table for the unqualified component.
 | Multiple openings (`multiple-openings`) | Every geometry | Not implemented: their tables depend on the bridge and culvert families above. |
 | Inline structures (`inline-structures`) | Every geometry | The connectivity and the auxiliary cross-section rows are bitwise, but the structure's own rating tables are not computed. |
 | Other structure types (`other-structures`) | Every geometry | Not implemented or compared. |
-| River reaches, cross sections, junctions (`river-reaches`, `cross-sections`, `junctions`) | Any geometry other than a 1D-only geometry labelled `HEC-RAS 7.0.2 October 2026` | The 1D tables are qualified only for HEC-RAS 7.0.2 and only without 2D flow areas. Mixed 1D/2D geometry and earlier `File Version` labels have no native comparison. |
+| River reaches, cross sections, junctions (`river-reaches`, `cross-sections`, `junctions`) | Any geometry other than a 1D-only geometry labelled `HEC-RAS 7.0.2 October 2026` | The 1D tables are qualified only for HEC-RAS 7.0.2 and only without 2D flow areas. Read-only diagnostics compare selected mixed tables with retained 7.0.1 and 7.0.2 references. |
 | Lateral structures (`lateral-structures`) | Outside a 1D-only HEC-RAS 7.0.2 geometry with cross sections | Same 1D scope; lateral structures beside 2D flow areas are not qualified. |
 | Storage areas, SA connections (`storage-areas`, `sa-connections`) | Outside a 1D-only HEC-RAS 7.0.2 geometry with cross sections, or a mixed Storage Area + 2D geometry without 1D river components | A storage-area-only geometry (no cross sections and no 2D flow areas) and mixed 1D/2D geometries with river reaches remain refused. Mixed SA + 2D geometries (HEC-RAS 7.0.1 and 7.0.2) compute the 2D tables and `Geometry/Storage Areas/Polygon Area`, keeping authored `Volume Elevation` curves, `Default Weir Connectivity`, and `GeomPreprocess` as stored. |
 | SA connections with a rating family, culverts, or bridge mode | Every geometry | Culvert and `Use RC Family` rating families and bridge-mode SA connections are unqualified and refused before anything is written (`sa-2d-refused` in mixed SA + 2D; `1d-tables-refused` in 1D-only). |
@@ -61,8 +61,8 @@ Processed, but with limited or no native comparison:
 - The 1D path writes back through Python (`scripts/xs_tables/write_back.py`, h5py); it is not
   pure Rust end to end.
 
-- Manning's n region `Internal Cells` matches native 7.0.2 in the Muncie g04 fixture and the strict Bald Eagle baseline. Native 7.0.1 differs in within-bin row order on Bald Eagle g01, g02, g03, g09 and g13. Bin order and membership agree in each case. See the [Windows baseline](validation.md#windows-baseline-at-93bf5bf).
-- Mixed 1D/2D topology matches the native 7.0.2 diagnostic on Bald Eagle g06/g08/g10 and Muncie g02/g04. Production preprocessing still refuses these cases. See the [mixed-topology comparison](validation.md#mixed-topology-diagnostics-on-702).
+- Manning's n region `Internal Cells` matches native 7.0.2 in the Muncie g04 fixture and the strict Bald Eagle baseline. Native 7.0.1 differs in within-bin row order on Bald Eagle g01, g02, g03, g09 and g13, and Muncie g04. Bin order and membership agree in each case. See the [Windows baseline](validation.md#windows-baseline-at-93bf5bf).
+- The mixed-topology comparison covers Bald Eagle g06/g08/g10 and Muncie g02/g04. Production preprocessing still refuses all five pending full lateral connectivity and mixed HDF write-back. The Bald Eagle cases also require bridge rating families and, on g06 and g08, inline structure products. See the [mixed-topology comparison](validation.md#mixed-topology-diagnostics).
 
 - LWI Vermilion has six differing long faces and five differing low-elevation centroids. The native-defect record describes the long-face integration race.
 
