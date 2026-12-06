@@ -168,12 +168,12 @@ fn native_profile_at(lines: &[&str], count_line: usize) -> Result<Vec<[f32; 2]>>
     let count = lines[count_line - 1].trim().parse::<usize>()?;
     let words = lines[count_line..count_line + count.div_ceil(5)]
         .iter()
-        .flat_map(|line| line.as_bytes().chunks_exact(8))
+        .flat_map(|line| line.as_bytes().as_chunks::<8>().0)
         .take(2 * count)
         .map(|word| Ok(std::str::from_utf8(word)?.trim().parse::<f32>()?))
         .collect::<Result<Vec<_>>>()?;
     assert_eq!(words.len(), 2 * count);
-    Ok(words.chunks_exact(2).map(|p| [p[0], p[1]]).collect())
+    Ok(words.as_chunks::<2>().0.to_vec())
 }
 
 #[test]
