@@ -27,6 +27,7 @@ writes for the same geometry, on every validated model that has the component. T
 |---|---|---|
 | 2D flow areas, all four stages, with terrain modifications | 7.0.1 and 7.0.2 | Bitwise on 25 real and example models (USGS, FEMA eBFE, LWI and HEC example projects, up to 1.5 million cells) and 83 controlled cases |
 | 2D/2D connections (weir and bridge-opening modes) | 7.0.1 and 7.0.2 | Native tables kept as stored; `2DBR *` and `Default Weir Connectivity` regenerated bitwise for comparison |
+| Mixed Storage Area + 2D geometries (storage areas and SA/2D or SA/SA weir/gate/linear-routing connections without rating families or storage-area associations) | 7.0.1 and 7.0.2 | 2D tables (Stages 1–4) and `Geometry/Storage Areas/Polygon Area` bitwise on Bald Eagle g01, g12, and g13 in both 7.0.1 and 7.0.2 (plus LWI ELC 2D tables); authored curves, `Default Weir Connectivity`, and `GeomPreprocess` kept as stored |
 | 1D-only geometry: river reaches, cross sections, junctions, storage areas, lateral structures, SA/SA connections without a rating family | 7.0.2 | Every computed dataset bitwise on the 1D fixtures; HEC-RAS 7.0.2 computes plans from the written tables |
 | Pipe networks, conduits, nodes and their pump stations | 7.0.2 | Bitwise on two independent networks (Davis, BeaverLake) and 20 pump fixtures |
 

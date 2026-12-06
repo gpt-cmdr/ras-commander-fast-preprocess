@@ -655,8 +655,6 @@ fn real_geometries_refused_per_component() {
                 ("pump-stations", 1),
             ],
         ),
-        // 2D with a storage area and an SA/2D connection.
-        ("be-g12", &[("storage-areas", 1), ("sa-connections", 1)]),
         (
             "be-g06",
             &[
@@ -718,13 +716,18 @@ fn real_geometries_refused_per_component() {
     }
 }
 
-/// 2D/2D connections are qualified: Bald Eagle g09 (a dam inside one area) and g11 (two areas)
-/// are not refused, and Chippewa has no component at all.
+/// 2D/2D connections and mixed Storage Area + 2D geometries are qualified: Bald Eagle g09 (a
+/// dam inside one area), g11 (two areas) and g12 (SA + SA/2D connection + 2D area) are not
+/// refused, and Chippewa has no component at all.
 #[test]
 fn real_2d_geometries_are_not_refused() {
     for (case, want) in [
         ("be-g09", vec![("2d-connections".to_string(), 1u64)]),
         ("be-g11", vec![("2d-connections".into(), 1)]),
+        (
+            "be-g12",
+            vec![("storage-areas".into(), 1), ("sa-connections".into(), 1)],
+        ),
         ("chippewa-g01", vec![]),
     ] {
         let Some(path) = scope_fixture(case) else {
@@ -746,17 +749,21 @@ fn real_2d_geometries_are_not_refused() {
     }
 }
 
-/// The real 2D models of the validation record are in scope: their 2D/2D connections (Scott AFB
-/// 37, Vermilion 615, Bald Eagle g02/g03/g09/g11) are qualified, and the eBFE, Weise, Chippewa
-/// and Ether Hollow models have no component. Their bitwise results are covered by the existing
-/// parity tests, which run unchanged.
+/// The real 2D and mixed SA + 2D models of the validation record are in scope: their 2D/2D
+/// connections (Scott AFB 37, Vermilion 615, Bald Eagle g01/g02/g03/g09/g11/g13) and storage
+/// areas / SA/2D connections (Bald Eagle g01/g12/g13) are qualified, and the eBFE, Weise,
+/// Chippewa and Ether Hollow models have no component. Their bitwise results are covered by
+/// the existing parity tests, which run unchanged.
 #[test]
 fn validated_2d_models_are_not_refused() {
     let cases = [
+        r"be-g01\src\BaldEagleDamBrk.g01.oracle.hdf",
         r"be-g02\src\BaldEagleDamBrk.g02.oracle.hdf",
         r"be-g03\src\BaldEagleDamBrk.g03.oracle.hdf",
         r"be-g09\src\BaldEagleDamBrk.g09.oracle.hdf",
         r"be-g11\src\BaldEagleDamBrk.g11.oracle.hdf",
+        r"be-g12\src\BaldEagleDamBrk.g12.oracle.hdf",
+        r"be-g13\src\BaldEagleDamBrk.g13.oracle.hdf",
         r"usgs-safb\src\SAFB_RAS2D.g01.L.oracle.hdf",
         r"ebfe-upgu3\src\UPGU3.g01.L.oracle.hdf",
         r"ebfe-cummins10m\src\Cummins2D.g01.oracle.hdf",
@@ -784,7 +791,10 @@ fn validated_2d_models_are_not_refused() {
         let v = json(&out);
         assert!(v["refused"].is_null(), "{rel}: {}", v["refused"]);
         assert!(
-            components(&v).iter().all(|c| c.0 == "2d-connections"),
+            components(&v).iter().all(|c| matches!(
+                c.0.as_str(),
+                "2d-connections" | "storage-areas" | "sa-connections"
+            )),
             "{rel}: {:?}",
             components(&v)
         );
@@ -877,4 +887,395 @@ fn xs_bundle_fails_closed_on_an_unreadable_storage_table() {
     assert!(stderr.contains("compound"), "{stderr}");
     assert!(!output.exists());
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Synthetic mixed Storage Area + 2D HDF: carries a `Geometry/2D Flow Areas/MeshA` subgroup
+/// (so `area_names()` is non-empty) plus the requested tables and optional group attributes.
+fn synthetic_with_2d_area(
+    dir: &Path,
+    tables: &[(&str, u64)],
+    extra_groups: &[&str],
+    label: &str,
+) -> PathBuf {
+    use ras_commander_fast_preprocess_stage4::h5write::{
+        Attr, Dataset, File, H5Type, Storage, encode,
+    };
+    let mut datasets: Vec<Dataset> = vec![
+        Dataset {
+            name: "Geometry/2D Flow Areas/MeshA/Cells Center Coordinate".into(),
+            dtype: H5Type::Float { size: 8 },
+            shape: Some(vec![0, 2]),
+            max_shape: None,
+            data: Vec::new(),
+            fill: vec![0u8; 8],
+            storage: Storage::default(),
+            attrs: Vec::new(),
+        },
+        Dataset {
+            name: "Geometry/2D Flow Areas/MeshA/Cells Face and Orientation Info".into(),
+            dtype: H5Type::Int {
+                size: 4,
+                signed: true,
+            },
+            shape: Some(vec![0, 2]),
+            max_shape: None,
+            data: Vec::new(),
+            fill: vec![0u8; 4],
+            storage: Storage::default(),
+            attrs: Vec::new(),
+        },
+        Dataset {
+            name: "Geometry/2D Flow Areas/MeshA/Cells Face and Orientation Values".into(),
+            dtype: H5Type::Int {
+                size: 4,
+                signed: true,
+            },
+            shape: Some(vec![0, 2]),
+            max_shape: None,
+            data: Vec::new(),
+            fill: vec![0u8; 4],
+            storage: Storage::default(),
+            attrs: Vec::new(),
+        },
+        Dataset {
+            name: "Geometry/2D Flow Areas/MeshA/Faces FacePoint Indexes".into(),
+            dtype: H5Type::Int {
+                size: 4,
+                signed: true,
+            },
+            shape: Some(vec![0, 2]),
+            max_shape: None,
+            data: Vec::new(),
+            fill: vec![0u8; 4],
+            storage: Storage::default(),
+            attrs: Vec::new(),
+        },
+        Dataset {
+            name: "Geometry/2D Flow Areas/MeshA/FacePoints Coordinate".into(),
+            dtype: H5Type::Float { size: 8 },
+            shape: Some(vec![0, 2]),
+            max_shape: None,
+            data: Vec::new(),
+            fill: vec![0u8; 8],
+            storage: Storage::default(),
+            attrs: Vec::new(),
+        },
+    ];
+    datasets.extend(tables.iter().map(|(path, rows)| Dataset {
+        name: path.to_string(),
+        dtype: H5Type::Int {
+            size: 4,
+            signed: true,
+        },
+        shape: Some(vec![*rows]),
+        max_shape: None,
+        data: vec![0u8; *rows as usize * 4],
+        fill: vec![0u8; 4],
+        storage: Storage::default(),
+        attrs: Vec::new(),
+    }));
+    let mut group_attrs = vec![(
+        "Geometry/2D Flow Areas/MeshA".into(),
+        vec![Attr::text("Note", "synthetic-area")],
+    )];
+    for g in extra_groups {
+        group_attrs.push(((*g).into(), vec![Attr::text("Note", "synthetic")]));
+    }
+    let f = File {
+        attrs: vec![
+            Attr::text("File Type", "HEC-RAS Geometry"),
+            Attr::text("File Version", label),
+            Attr::text("Units System", "US Customary"),
+        ],
+        datasets,
+        group_attrs,
+    };
+    let path = dir.join("Synthetic.g01.hdf");
+    std::fs::write(&path, encode(&f)).unwrap();
+    path
+}
+
+const TEXT_SA_2D: &str = "\
+Geom Title=Mixed SA and 2D
+Storage Area=MeshA           ,1,2
+Storage Area Is2D=-1
+Storage Area=Reservoir Pool  ,1,2
+Storage Area Is2D=0
+Connection=Dam               ,1,2
+Connection Up SA=Reservoir Pool
+Connection Dn SA=MeshA
+Connection=Internal Levee    ,1,2
+Connection Up SA=MeshA
+Connection Dn SA=MeshA
+Connection Use RC Family=-1
+";
+
+/// Mixed Storage Area + 2D geometries (no 1D river reaches) are qualified in both 7.0.1 and
+/// 7.0.2; a 2D/2D connection with `Use RC Family` beside an SA/2D weir connection is accepted.
+#[test]
+fn mixed_sa_2d_is_qualified_in_701_and_702() {
+    for (tag, label) in [
+        ("sa2d-701", "HEC-RAS 7.0.1 June 2026"),
+        ("sa2d-702", "HEC-RAS 7.0.2 October 2026"),
+    ] {
+        let dir = temp_dir(tag);
+        let path = synthetic_with_2d_area(&dir, &[], &[], label);
+        std::fs::write(dir.join("Synthetic.g01"), TEXT_SA_2D).unwrap();
+        let out = bin()
+            .arg("inspect")
+            .arg(&path)
+            .arg("--no-terrain")
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{tag}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let v = json(&out);
+        assert!(v["refused"].is_null(), "{tag}: {v}");
+        assert_eq!(
+            components(&v),
+            vec![
+                ("storage-areas".into(), 1, "text".into()),
+                ("sa-connections".into(), 1, "text".into()),
+                ("2d-connections".into(), 1, "text".into()),
+            ],
+            "{tag}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+/// Mixed SA + 2D refuses storage-area association tables, SA/2D culvert connections, and SA/2D
+/// `Use RC Family` connections before anything is written (`reason: "sa-2d-refused"`), while
+/// mixed 1D river + SA + 2D stays refused as `unqualified-geometry-components`.
+#[test]
+fn mixed_sa_2d_refuses_associations_rating_families_and_1d_rivers() {
+    // 1. Storage-area association subgroup.
+    let dir = temp_dir("sa2d-assoc");
+    let path = synthetic_with_2d_area(
+        &dir,
+        &[("Geometry/Storage Areas/Attributes", 1)],
+        &["Geometry/Storage Areas/Infiltration"],
+        "HEC-RAS 7.0.1 June 2026",
+    );
+    for cmd in ["stage1", "stage4", "all"] {
+        let out_path = dir.join(format!("{cmd}-out"));
+        let out = bin()
+            .arg(cmd)
+            .arg(&path)
+            .arg("--out")
+            .arg(&out_path)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(EXIT_REFUSED), "{cmd}");
+        assert!(!out_path.exists(), "{cmd}: output written");
+        let v = json(&out);
+        assert_eq!(v["refused"]["reason"], "sa-2d-refused", "{cmd}: {v}");
+        assert!(
+            v["refused"]["message"]
+                .as_str()
+                .unwrap()
+                .contains("association tables (Infiltration)"),
+            "{v}"
+        );
+    }
+    // Overriding with `--allow-unqualified-component storage-areas` lifts refusal in `inspect`.
+    let out = bin()
+        .args(["--allow-unqualified-component", "storage-areas", "inspect"])
+        .arg(&path)
+        .arg("--no-terrain")
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    let v = json(&out);
+    assert!(v["refused"].is_null(), "{v}");
+    assert_eq!(
+        v["unqualified_components_allowed"],
+        serde_json::json!(["storage-areas"])
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+
+    // 2. SA/2D connection and storage-area refusals in plain-text geometry.
+    for (tag, sa_extra, conn_extra, needle) in [
+        ("sa2d-culvert", "", "Culvert=C1,1,2\n", "culverts"),
+        ("sa2d-conn-culv", "", "Conn Culv=C1\n", "culverts"),
+        (
+            "sa2d-rc",
+            "",
+            "Connection Use RC Family=-1\n",
+            "Use RC Family",
+        ),
+        (
+            "sa2d-conn-rc",
+            "",
+            "Conn Use RC Family=True\n",
+            "Use RC Family",
+        ),
+        (
+            "sa2d-bridge-rt",
+            "",
+            "Conn Routing Type= 32 \n",
+            "Conn Routing Type",
+        ),
+        (
+            "sa2d-conn-mode",
+            "",
+            "Connection Mode=Bridge Opening\n",
+            "unsupported mode",
+        ),
+        (
+            "sa2d-sa-type",
+            "Storage Area Type= 2 \n",
+            "",
+            "Storage Area Type",
+        ),
+        (
+            "sa2d-sa-mode",
+            "Storage Area Mode=Terrain\n",
+            "",
+            "unsupported mode",
+        ),
+    ] {
+        let dir = temp_dir(tag);
+        let path = synthetic_with_2d_area(&dir, &[], &[], "HEC-RAS 7.0.2 October 2026");
+        let text = format!(
+            "Storage Area=MeshA,1,2\nStorage Area Is2D=-1\n\
+             Storage Area=Pond,1,2\nStorage Area Is2D=0\n{sa_extra}\
+             Connection=Dam,1,2\nConnection Up SA=Pond\nConnection Dn SA=MeshA\n{conn_extra}"
+        );
+        std::fs::write(dir.join("Synthetic.g01"), text).unwrap();
+        let out_path = dir.join("bundle");
+        let out = bin()
+            .arg("all")
+            .arg(&path)
+            .arg("--out")
+            .arg(&out_path)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(EXIT_REFUSED), "{tag}");
+        assert!(!out_path.exists(), "{tag}: output written");
+        let v = json(&out);
+        assert_eq!(v["refused"]["reason"], "sa-2d-refused", "{tag}: {v}");
+        assert!(
+            v["refused"]["message"].as_str().unwrap().contains(needle),
+            "{tag}: {v}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    // 2b. Undecodable (non-compound) Storage Areas/Attributes table fails closed.
+    let dir = temp_dir("sa2d-bad-attrs");
+    let path = synthetic_with_2d_area(
+        &dir,
+        &[("Geometry/Storage Areas/Attributes", 1)],
+        &[],
+        "HEC-RAS 7.0.2 October 2026",
+    );
+    let out_path = dir.join("bundle");
+    let out = bin()
+        .arg("all")
+        .arg(&path)
+        .arg("--out")
+        .arg(&out_path)
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(EXIT_REFUSED));
+    assert!(!out_path.exists());
+    let v = json(&out);
+    assert_eq!(v["refused"]["reason"], "sa-2d-refused", "{v}");
+    assert!(
+        v["refused"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("could not be decoded as a compound table"),
+        "{v}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+
+    // 2c. Subgroup names with terminal control characters are escaped in refusal output.
+    let dir = temp_dir("sa2d-esc");
+    let path = synthetic_with_2d_area(
+        &dir,
+        &[("Geometry/Storage Areas/Attributes", 1)],
+        &["Geometry/Storage Areas/\x1b[31mEvil"],
+        "HEC-RAS 7.0.2 October 2026",
+    );
+    let out_path = dir.join("bundle");
+    let out = bin()
+        .arg("all")
+        .arg(&path)
+        .arg("--out")
+        .arg(&out_path)
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(EXIT_REFUSED));
+    assert!(!out_path.exists());
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        !stderr.contains('\x1b'),
+        "raw ESC leaked to stderr: {stderr:?}"
+    );
+    assert!(stderr.contains("\\u{1b}[31mEvil"), "{stderr}");
+    let _ = std::fs::remove_dir_all(&dir);
+
+    // 2d. Qualified text-only mixed SA+2D (no HDF Storage Areas/Attributes) fails closed in `all`
+    // rather than silently omitting `Geometry/Storage Areas/Polygon Area`.
+    let dir = temp_dir("sa2d-text-only-all");
+    let path = synthetic_with_2d_area(&dir, &[], &[], "HEC-RAS 7.0.2 October 2026");
+    std::fs::write(dir.join("Synthetic.g01"), TEXT_SA_2D).unwrap();
+    let out_path = dir.join("bundle");
+    let out = bin()
+        .arg("all")
+        .arg(&path)
+        .arg("--out")
+        .arg(&out_path)
+        .output()
+        .unwrap();
+    assert!(
+        !out.status.success(),
+        "expected failure when HDF SA table is absent"
+    );
+    assert!(!out_path.exists());
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("Geometry/Storage Areas/Attributes is absent or empty"),
+        "{stderr}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+
+    // 3. Mixed 1D river + SA + 2D stays refused as unqualified-geometry-components.
+    let dir = temp_dir("sa2d-1d");
+    let path = synthetic_with_2d_area(
+        &dir,
+        &[
+            ("Geometry/River Centerlines/Attributes", 1),
+            ("Geometry/Cross Sections/Attributes", 10),
+            ("Geometry/Storage Areas/Attributes", 1),
+        ],
+        &[],
+        "HEC-RAS 7.0.2 October 2026",
+    );
+    let out_path = dir.join("bundle");
+    let out = bin()
+        .arg("all")
+        .arg(&path)
+        .arg("--out")
+        .arg(&out_path)
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(EXIT_REFUSED));
+    assert!(!out_path.exists());
+    let v = json(&out);
+    assert_eq!(v["refused"]["reason"], "unqualified-geometry-components");
+    assert_eq!(
+        refused_ids(&v),
+        vec![
+            ("river-reaches".into(), 1),
+            ("cross-sections".into(), 10),
+            ("storage-areas".into(), 1),
+        ]
+    );
+    let _ = std::fs::remove_dir_all(&dir);
 }

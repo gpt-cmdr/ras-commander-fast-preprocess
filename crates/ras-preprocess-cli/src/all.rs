@@ -233,6 +233,31 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
     } else {
         None
     };
+    // In mixed Storage Area + 2D geometries (no 1D river reaches), compute
+    // `Geometry/Storage Areas/Polygon Area` before writing anything so an absent or unreadable
+    // storage-area table fails closed rather than silently omitting Polygon Area.
+    let sa_count = scope
+        .features
+        .count(ras_commander_fast_preprocess_hdf::Component::StorageAreas);
+    let storage_polygon_area = if one_d.is_none() && scope.sa_2d_qualified() && sa_count > 0 {
+        let product = ras_commander_fast_preprocess_xs::polygon_areas(&g)?.ok_or_else(|| {
+            anyhow::anyhow!(
+                "qualified mixed Storage Area + 2D geometry has {sa_count} storage area(s) but \
+                 Geometry/Storage Areas/Attributes is absent or empty in {}",
+                args.g_hdf.display()
+            )
+        })?;
+        let inputs_sha256 = ras_commander_fast_preprocess_xs::polygon_inputs_sha256(&g)?
+            .ok_or_else(|| {
+                anyhow::anyhow!(
+                    "Geometry/Storage Areas polygon inputs are missing in {}",
+                    args.g_hdf.display()
+                )
+            })?;
+        Some((product, inputs_sha256))
+    } else {
+        None
+    };
     let names = match &args.area {
         Some(a) => vec![a.clone()],
         None if one_d.is_some() || rebuilt_pipes.is_some() => g.area_names().unwrap_or_default(),
@@ -646,7 +671,7 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
         for (name, dtype, shape, bytes) in r.datasets() {
             let path = LandCoverRegions::path(&name);
             if let Some(b) = bundle.as_mut() {
-                b.put_geometry(&path, &dtype, shape.clone(), &bytes)?;
+                b.put_geometry(&path, &dtype, shape.clone(), &bytes, None)?;
             }
             if args.compare {
                 let entry = match g.read_raw(&path)? {
@@ -712,6 +737,65 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
             "parity": parity,
         });
     }
+    let storage_areas_report = if let Some((product, inputs_sha256)) = &storage_polygon_area {
+        if let Some(b) = bundle.as_mut() {
+            b.put_geometry(
+                &product.path,
+                &product.element.dtype(),
+                product.shape.clone(),
+                &product.bytes,
+                Some(inputs_sha256.as_str()),
+            )?;
+        }
+        let count = product.shape.first().copied().unwrap_or(0);
+        let mut entry = json!({
+            "count": count,
+            "dataset": product.path,
+            "source_inputs_sha256": inputs_sha256,
+        });
+        if args.compare {
+            let rust_vals: Vec<f64> = product
+                .bytes
+                .as_chunks::<8>()
+                .0
+                .iter()
+                .map(|c| f64::from_le_bytes(*c))
+                .collect();
+            let sa_group = g
+                .file()
+                .group(ras_commander_fast_preprocess_xs::STORAGE_AREAS)
+                .with_context(|| {
+                    format!(
+                        "opening {} to compare {}",
+                        ras_commander_fast_preprocess_xs::STORAGE_AREAS,
+                        product.path
+                    )
+                })?;
+            let (_, sa_datasets) = sa_group.member_names().with_context(|| {
+                format!(
+                    "listing {} to compare {}",
+                    ras_commander_fast_preprocess_xs::STORAGE_AREAS,
+                    product.path
+                )
+            })?;
+            let native_vals: Option<Vec<f64>> =
+                if sa_datasets.iter().any(|name| name == "Polygon Area") {
+                    let ds = sa_group
+                        .dataset("Polygon Area")
+                        .with_context(|| format!("opening {}", product.path))?;
+                    let arr = ds
+                        .read_array::<f64>()
+                        .with_context(|| format!("reading {}", product.path))?;
+                    Some(arr.into_raw_vec_and_offset().0)
+                } else {
+                    None
+                };
+            entry["polygon_area"] = compare_f64(&rust_vals, native_vals.as_deref());
+        }
+        Some(entry)
+    } else {
+        None
+    };
     let mut report = json!({
         "geometry": args.g_hdf.display().to_string(),
         "threads": pool.current_num_threads(),
@@ -728,6 +812,9 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
         "land_cover_regions": regions_report,
         "total_seconds": total.elapsed().as_secs_f64(),
     });
+    if let Some(sa) = storage_areas_report {
+        report["storage_areas"] = sa;
+    }
     version.record(&mut report);
     scope.record(&args.g_hdf, &mut report);
     notices.emit(&mut report);
@@ -910,6 +997,40 @@ fn compare_f32(rust: &[f32], native: Option<&[f32]>) -> Value {
     json!({"values": rust.len(), "bitwise": eq, "max_ulp": max_ulp, "max_abs": max_abs, "first_differing": first})
 }
 
+/// Bitwise comparison of a float64 scalar dataset: matching values, max ulp and max abs diff.
+fn compare_f64(rust: &[f64], native: Option<&[f64]>) -> Value {
+    let Some(native) = native else {
+        return json!({"native": "absent"});
+    };
+    if rust.len() != native.len() {
+        return json!({"length_mismatch": [rust.len(), native.len()]});
+    }
+    let (mut eq, mut max_ulp, mut max_abs) = (0usize, 0u64, 0f64);
+    let mut first = Vec::new();
+    for (k, (&a, &b)) in rust.iter().zip(native).enumerate() {
+        if a.to_bits() == b.to_bits() {
+            eq += 1;
+        } else {
+            if a.is_finite() && b.is_finite() {
+                max_abs = max_abs.max((a - b).abs());
+                let ord = |x: f64| -> u64 {
+                    let bits = x.to_bits();
+                    if bits >> 63 != 0 {
+                        !bits
+                    } else {
+                        bits | (1 << 63)
+                    }
+                };
+                max_ulp = max_ulp.max(ord(a).abs_diff(ord(b)));
+            }
+            if first.len() < 10 {
+                first.push(k);
+            }
+        }
+    }
+    json!({"values": rust.len(), "bitwise": eq, "max_ulp": max_ulp, "max_abs": max_abs, "first_differing": first})
+}
+
 /// Stage 3 against the stored native face tables: faces whose row count and every value are
 /// bitwise equal, plus the face minima and low-elevation centroids.
 fn compare_stage3(
@@ -1048,6 +1169,7 @@ impl Bundle {
         dtype: &str,
         shape: Vec<usize>,
         bytes: &[u8],
+        source_inputs_sha256: Option<&str>,
     ) -> anyhow::Result<()> {
         let file = format!(
             "geometry.{}.bin",
@@ -1055,8 +1177,11 @@ impl Bundle {
                 .replace(['/', ' ', '\'', '(', ')'], "_")
         );
         std::fs::write(self.dir.join(&file), bytes).with_context(|| format!("writing {file}"))?;
-        self.geometry_entries
-            .push(json!({"dataset": path, "dtype": dtype, "shape": shape, "file": file}));
+        let mut entry = json!({"dataset": path, "dtype": dtype, "shape": shape, "file": file});
+        if let Some(sha) = source_inputs_sha256 {
+            entry["source_inputs_sha256"] = json!(sha);
+        }
+        self.geometry_entries.push(entry);
         Ok(())
     }
 
