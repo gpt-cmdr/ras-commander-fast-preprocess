@@ -61,7 +61,7 @@ Processed, but with limited or no native comparison:
 - The 1D path writes back through Python (`scripts/xs_tables/write_back.py`, h5py); it is not
   pure Rust end to end.
 
-- Manning's n region `Internal Cells` matches native 7.0.2 in the Muncie g04 fixture. Native 7.0.1 orders cells differently within the same spatial bins.
+- Manning's n region `Internal Cells` matches native 7.0.2 in the Muncie g04 fixture and the strict Bald Eagle baseline. Native 7.0.1 differs in within-bin row order on Bald Eagle g01, g02, g03, g09 and g13. Bin order and membership agree in each case. See the [Windows baseline](validation.md#windows-baseline-at-93bf5bf).
 - LWI Vermilion has six differing long faces and five differing low-elevation centroids. The native-defect record describes the long-face integration race.
 
 See [validation.md, section 8](validation.md#8-coverage-gaps) for the full list of coverage
