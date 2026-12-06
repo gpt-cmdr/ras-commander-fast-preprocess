@@ -58,8 +58,9 @@ Processed, but with limited or no native comparison:
   error.
 - Plan computes from written tables: only a few 7.0.1 and 7.0.2 plans have been run (see the
   validation record, section 8).
-- The 1D path writes back through Python (`scripts/xs_tables/write_back.py`, h5py); it is not
-  pure Rust end to end.
+- `write-back-1d` requires a completed 7.0.2 geometry with existing datasets and matching
+  solver connectivity. Reconstructing a stripped geometry or writing a plan HDF from a 1D
+  bundle uses `scripts/xs_tables/write_back.py`.
 
 - Manning's n region `Internal Cells` matches native 7.0.2 in the Muncie g04 fixture. Native 7.0.1 orders cells differently within the same spatial bins.
 - LWI Vermilion has six differing long faces and five differing low-elevation centroids. The native-defect record describes the long-face integration race.

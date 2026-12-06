@@ -53,6 +53,31 @@ ras-preprocess stage4 <g.hdf> --out s4.hdf [--compare] [--stitch-tin-type-id T]
 - Benchmarks: `python scripts/ebfe_rust.py bench <staged g.hdf> <out> --stages 1,2,4,all`, then `python scripts/ebfe_summarize.py ... --rust-bench <out> --markdown speed.md`.
 - Linux: the workspace builds and tests unchanged for `x86_64-unknown-linux-gnu`. Its outputs are byte-identical to the Windows build. `scripts/slurm/` builds, checks parity and benchmarks on an exclusive node of the CLB Slurm cluster, in a pinned Rust Apptainer image. On clb03-slurm (i7-11700K), `all` at eight threads takes 16.9 s on Tickfaw and 59.9 s on Cummins 1 m. Native HEC-RAS 7.0.1 with one worker takes 525.9 s and 5,775 s (contended) on a CLB host, which has the same CPU model (workstream I).
 
+## Write 1D tables to a staged geometry
+
+```sh
+ras-preprocess write-back-1d COPY/Model.g01.hdf --hdf5-library /absolute/path/to/libhdf5.so > write-back.json
+```
+
+Use a local project copy with the matching authored `Model.g01` and a completed
+`HEC-RAS 7.0.2 October 2026` geometry HDF. The command regenerates 1D HTABs,
+flow distribution and cross-section properties, and storage-area polygon areas
+when present. It requires stored solver connectivity that matches the
+compiled connectivity. The same component guards as `all` apply.
+
+Supply a trusted HDF5 1.10 or later shared library for the CLI's architecture.
+On Windows supply the absolute path to `hdf5.dll` with its runtime dependencies
+available to the loader. The library is loaded only for this subcommand.
+
+The writer preserves existing dataset objects, filters and attributes, and
+allows row counts to change only within the existing chunked dataset's maximum
+shape. It keeps a unique sibling `.pre-writeback.*.bak` and publishes a staged
+sibling atomically after exact byte readback and untouched-dataset verification.
+The JSON receipt records the file and dataset SHA-256 digests before and after.
+It identifies native hard links that name the same written table.
+Modification time is preserved by default. `--new-mtime` leaves the updated time.
+
+
 ## Geometry scope
 
 The engine computes the 2D flow-area property tables (including mixed Storage Area + 2D geometries without 1D river reaches); the 1D cross-section tables of 1D-only HEC-RAS 7.0.2 geometries together with their storage areas, lateral structures, SA/SA weir connections and compiled solver connectivity (workstream S2); and HEC-RAS 7.0.2 pipe-network tables. `stage1`, `stage4` and `all` refuse a geometry that holds any other component, before they write anything. `inspect` reports the components and refuses nothing. Pump stations outside pipe geometries, inline structures, bridges, culverts, SA connections with rating families, storage-area association tables, and mixed 1D/2D river geometry require native preprocessing. Maintainer decision of 2026-11-29: the refusal stays until each component is proven equivalent to native HEC-RAS, and is lifted one component at a time.
