@@ -28,7 +28,7 @@ no table for the unqualified component.
 | River reaches, cross sections, junctions (`river-reaches`, `cross-sections`, `junctions`) | Any geometry other than a 1D-only geometry labelled `HEC-RAS 7.0.2 October 2026` | The 1D tables are qualified only for HEC-RAS 7.0.2 and only without 2D flow areas. Mixed 1D/2D geometry and earlier `File Version` labels have no native comparison. |
 | Lateral structures (`lateral-structures`) | Outside a 1D-only HEC-RAS 7.0.2 geometry with cross sections | Same 1D scope; lateral structures beside 2D flow areas are not qualified. |
 | Storage areas, SA connections (`storage-areas`, `sa-connections`) | Outside a 1D-only HEC-RAS 7.0.2 geometry with cross sections, or a mixed Storage Area + 2D geometry without 1D river components | A storage-area-only geometry (no cross sections and no 2D flow areas) and mixed 1D/2D geometries with river reaches remain refused. Mixed SA + 2D geometries (HEC-RAS 7.0.1 and 7.0.2) compute the 2D tables and `Geometry/Storage Areas/Polygon Area`, keeping authored `Volume Elevation` curves, `Default Weir Connectivity`, and `GeomPreprocess` as stored. |
-| SA connections with a rating family, culverts, or bridge mode | Every geometry | Culvert and `Use RC Family` rating families and bridge-mode SA connections are unqualified and refused before anything is written (`sa-2d-refused` in mixed SA + 2D; `1d-tables-refused` in 1D-only). |
+| SA connections with a rating family, culverts, or bridge mode | Any connection with a storage-area endpoint in those configurations | The `structures` report checks native rating-family group names and the `NRCF` count. Actual rating-family curve generation still requires native preprocessing. A single 7.0.2 storage-to-2D weir can carry the family flag, a bitwise default single-box-culvert barrel, or both when it has retained unrated solver connectivity. Other culvert layouts and bridge openings with a storage-area endpoint are refused before write-back (`sa-2d-refused` in mixed SA + 2D and `1d-tables-refused` in 1D-only). Internal 2D bridges have separate connectivity-table coverage. |
 | Pump stations (`pump-stations`) | Outside a HEC-RAS 7.0.2 geometry with pipe conduits | Pumps are qualified only inside 7.0.2 pipe networks. |
 | Pipe networks, conduits, nodes (`pipe-networks`, `pipe-conduits`, `pipe-nodes`) | Any geometry not labelled `HEC-RAS 7.0.2 October 2026` | The stored pipe layout changes between HEC-RAS releases; only 7.0.2 is compared. `--allow-unqualified-component` does not lift this refusal. Re-save the project in HEC-RAS 7.0.2 first. |
 
@@ -41,7 +41,7 @@ A geometry that holds one of these is refused as a whole, before anything is wri
 | Cross sections with partial lids, or a lid soffit touching the ground | Closed lids are bitwise; these forms are not reproduced. |
 | Some ineffective-flow obstruction layouts (for example Manning's n Calibration g01) | The layouts are not reproduced bitwise. |
 | A junction whose endpoint order is unknown (no plain-text `.g##` beside the HDF) | The endpoint order comes from the plain-text geometry. |
-| Storage-area association tables | Not computed. |
+| Storage-area association tables | The engine does not compute these tables. LWI East Louisiana Coastal g03 triggers `sa-2d-refused` on the native `Infiltration` and `Percent Impervious` groups under `Geometry/Storage Areas`. Both groups contain association data for two storage areas. See the [RM-03 verification](validation.md#33-lwi-east-louisiana-coastal-lwi-elc-g03). |
 | 2D-structure family of curves; the river side of lateral structures | Kept as native HEC-RAS stored them; not regenerated. |
 | Pumps with a 2D-area end but no stored centerline; pipe-node sampling on ground-line or ellipse terrain modifications | Not compared with native output. |
 | Pre-7.0.2 drop-inlet and flap-gate pipe attribute layout | HEC-RAS 7.0.2 migrates it when it writes the geometry. |
@@ -61,7 +61,7 @@ Processed, but with limited or no native comparison:
 - The 1D path writes back through Python (`scripts/xs_tables/write_back.py`, h5py); it is not
   pure Rust end to end.
 
-- Manning's n region `Internal Cells` matches native 7.0.2 in the Muncie g04 fixture. Native 7.0.1 orders cells differently within the same spatial bins.
+- Manning's n region `Internal Cells` matches native 7.0.2 in the Muncie g04 fixture and the strict Bald Eagle baseline. Native 7.0.1 differs in within-bin row order on Bald Eagle g01, g02, g03, g09 and g13. Bin order and membership agree in each case. See the [Windows baseline](validation.md#windows-baseline-at-93bf5bf).
 - LWI Vermilion has six differing long faces and five differing low-elevation centroids. The native-defect record describes the long-face integration race.
 
 See [validation.md, section 8](validation.md#8-coverage-gaps) for the full list of coverage

@@ -1,0 +1,4670 @@
+{
+  "engine_commit": "93bf5bf8f0196e77442c69b5aea1c67d0a373f0e",
+  "platform": "Windows",
+  "scope": "strict all --compare --out, with separate structure diagnostics where available",
+  "cases": [
+    {
+      "project": "BaldEagleCrkMulti2D",
+      "geometry": "g01",
+      "native_runtime": "7.0.1",
+      "native": {
+        "native_hdf_sha256": "07505c7d4cc13d6981b524637a26b40a7f82014683bec221cee240a8e78f6bbc",
+        "hdf_version": "HEC-RAS 7.0.1 June 2026",
+        "retained_native_case": "be-g01",
+        "producer_receipt_sha256": "954076a010ae736b48adb36325343b59ed1726aeec39e16ea7c583f1edf873e8"
+      },
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "result": "L2 \u2014 20/21 emitted datasets bitwise; Internal Cells: 4295 rows, within-bin order only, L2 = 0 after bin-local sorting",
+      "scope_guard_components": null,
+      "emitted_datasets": 21,
+      "datasets": [
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Profile Info",
+          "rust_sha256": "21093346bcb1b3a132ee272c30d269a0da238d78d06132e5a85e45f2fedab885",
+          "rust_shape": [
+            177301,
+            2
+          ],
+          "native_sha256": "21093346bcb1b3a132ee272c30d269a0da238d78d06132e5a85e45f2fedab885",
+          "native_shape": [
+            177301,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Profile Values",
+          "rust_sha256": "feb7914bf2da51350bb485584de466e4605829c308944dfaea4ec4f653d34d27",
+          "rust_shape": [
+            1481205,
+            2
+          ],
+          "native_sha256": "feb7914bf2da51350bb485584de466e4605829c308944dfaea4ec4f653d34d27",
+          "native_shape": [
+            1481205,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Center Manning's n",
+          "rust_sha256": "d425a8d1ac5ba3d8e7b2845a0b7aaab6f76ef7054ba339c806c33255765ca62f",
+          "rust_shape": [
+            89879
+          ],
+          "native_sha256": "d425a8d1ac5ba3d8e7b2845a0b7aaab6f76ef7054ba339c806c33255765ca62f",
+          "native_shape": [
+            89879
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Area Elevation Info",
+          "rust_sha256": "f288faf302343e76817a9163dc47e4f38df2947da80834dc1ae5a06af14d826e",
+          "rust_shape": [
+            177301,
+            2
+          ],
+          "native_sha256": "f288faf302343e76817a9163dc47e4f38df2947da80834dc1ae5a06af14d826e",
+          "native_shape": [
+            177301,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Area Elevation Values",
+          "rust_sha256": "7aa2021a434ab9db5f8f0feabb6bd02939033a8411d94b68c4da418029224913",
+          "rust_shape": [
+            1651741,
+            4
+          ],
+          "native_sha256": "7aa2021a434ab9db5f8f0feabb6bd02939033a8411d94b68c4da418029224913",
+          "native_shape": [
+            1651741,
+            4
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Minimum Elevation",
+          "rust_sha256": "f51a2adee33effba35e069d7613e9561c3d7561fda755ef64c0317fd7ee5d858",
+          "rust_shape": [
+            177301
+          ],
+          "native_sha256": "f51a2adee33effba35e069d7613e9561c3d7561fda755ef64c0317fd7ee5d858",
+          "native_shape": [
+            177301
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Low Elevation Centroid",
+          "rust_sha256": "a1fb3bb02df1beef7d519095bbf64284bb6640428840a96c2814058e8f3de837",
+          "rust_shape": [
+            177301
+          ],
+          "native_sha256": "a1fb3bb02df1beef7d519095bbf64284bb6640428840a96c2814058e8f3de837",
+          "native_shape": [
+            177301
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Volume Elevation Info",
+          "rust_sha256": "f2fcc7b62ee05d4286453f6b613795ca6aa3b305ff81ae2a632e71d994394c40",
+          "rust_shape": [
+            89879,
+            2
+          ],
+          "native_sha256": "f2fcc7b62ee05d4286453f6b613795ca6aa3b305ff81ae2a632e71d994394c40",
+          "native_shape": [
+            89879,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Volume Elevation Values",
+          "rust_sha256": "9df54556669aa0ff4735252f9ebc6edb4acaffb382cb2d040bca91b1879c27a6",
+          "rust_shape": [
+            2116219,
+            2
+          ],
+          "native_sha256": "9df54556669aa0ff4735252f9ebc6edb4acaffb382cb2d040bca91b1879c27a6",
+          "native_shape": [
+            2116219,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Surface Area",
+          "rust_sha256": "61ba4166b5636ec8edca58bb4b36bc3b17fb6aceee668ce2eab3d632c59ba0a7",
+          "rust_shape": [
+            89879
+          ],
+          "native_sha256": "61ba4166b5636ec8edca58bb4b36bc3b17fb6aceee668ce2eab3d632c59ba0a7",
+          "native_shape": [
+            89879
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Minimum Elevation",
+          "rust_sha256": "2f0626e8a73ed3b269d8d2cdd1f9f4e4efcbfef600f5be111df377f6fb6871f3",
+          "rust_shape": [
+            89879
+          ],
+          "native_sha256": "2f0626e8a73ed3b269d8d2cdd1f9f4e4efcbfef600f5be111df377f6fb6871f3",
+          "native_shape": [
+            89879
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/FacePoints Elevation",
+          "rust_sha256": "93a693ceeedbcc46d71dce9fde296290b5f0b0eebc97c4040443f15da69f348e",
+          "rust_shape": [
+            90263
+          ],
+          "native_sha256": "93a693ceeedbcc46d71dce9fde296290b5f0b0eebc97c4040443f15da69f348e",
+          "native_shape": [
+            90263
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Attributes",
+          "rust_sha256": "882b9db2ac30c02fc770d57be7008fdad06a8dc3eb58fcb75b89ba8cd7517d65",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "882b9db2ac30c02fc770d57be7008fdad06a8dc3eb58fcb75b89ba8cd7517d65",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Calibration Table",
+          "rust_sha256": "39de073d2b2536648d86355205b9da0b0b65babeb903bbcb58e717e3bf7606fe",
+          "rust_shape": [
+            17
+          ],
+          "native_sha256": "39de073d2b2536648d86355205b9da0b0b65babeb903bbcb58e717e3bf7606fe",
+          "native_shape": [
+            17
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/External Faces",
+          "rust_sha256": "64e9ac8ddf20fcccc8ae5854316a58918b492d09d1f32872c76b46a11250bd38",
+          "rust_shape": [
+            2885
+          ],
+          "native_sha256": "64e9ac8ddf20fcccc8ae5854316a58918b492d09d1f32872c76b46a11250bd38",
+          "native_shape": [
+            2885
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Internal Cells",
+          "rust_sha256": "0c6ede34356f79df015c9ffb67e497f65032f837272c46f92b02e065c59e766c",
+          "rust_shape": [
+            4295
+          ],
+          "native_sha256": "e86a60a9cb802115511d6869a81e9e580bd6a7094586fcf20d2796a9475a99e7",
+          "native_shape": [
+            4295
+          ],
+          "status": "differs"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Internal Faces",
+          "rust_sha256": "58d602c4e4b22cb95c759a5abffddd7e70e8ea60508820e6d0a9af92067d485e",
+          "rust_shape": [
+            7284
+          ],
+          "native_sha256": "58d602c4e4b22cb95c759a5abffddd7e70e8ea60508820e6d0a9af92067d485e",
+          "native_shape": [
+            7284
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Polygon Info",
+          "rust_sha256": "203f11d971bcca333f2cf25c7a44d7871015b5960eb989a590b47e540d6c33cf",
+          "rust_shape": [
+            1,
+            4
+          ],
+          "native_sha256": "203f11d971bcca333f2cf25c7a44d7871015b5960eb989a590b47e540d6c33cf",
+          "native_shape": [
+            1,
+            4
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Polygon Parts",
+          "rust_sha256": "f07ca940ed4df9ff50e8dffacbd4d51e61d3201b539901719818946277f525ad",
+          "rust_shape": [
+            1,
+            2
+          ],
+          "native_sha256": "f07ca940ed4df9ff50e8dffacbd4d51e61d3201b539901719818946277f525ad",
+          "native_shape": [
+            1,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Polygon Points",
+          "rust_sha256": "0ea214077275ca579e89d01e88e6b3e5b46ca9b527a44107b5f67eaaf03439cf",
+          "rust_shape": [
+            556,
+            2
+          ],
+          "native_sha256": "0ea214077275ca579e89d01e88e6b3e5b46ca9b527a44107b5f67eaaf03439cf",
+          "native_shape": [
+            556,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Storage Areas/Polygon Area",
+          "rust_sha256": "6f5007d9a4ba04c7601d3e9bfc11fabd7189601016e8cd700031a22c0ffbbe56",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "6f5007d9a4ba04c7601d3e9bfc11fabd7189601016e8cd700031a22c0ffbbe56",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        }
+      ],
+      "internal_cells_parity": {
+        "bitwise": false,
+        "rows": 4295,
+        "native_rows": 4295,
+        "same_set": true,
+        "same_bins_in_order": true
+      }
+    },
+    {
+      "project": "BaldEagleCrkMulti2D",
+      "geometry": "g01",
+      "native_runtime": "7.0.2",
+      "native": {
+        "native_hdf_sha256": "6e44ff6f886996377f7c43d9d6a291e3b562c81eae8e283500acc0a1b5ed04a3",
+        "hdf_version": "HEC-RAS 7.0.2 October 2026",
+        "retained_native_case": "bald-p01",
+        "producer_receipt_sha256": "b644e31a56eff81df5603993be98ad340f8879e31f90ebe82081cb29f186711f"
+      },
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "result": "bitwise \u2014 21/21 emitted datasets",
+      "scope_guard_components": null,
+      "emitted_datasets": 21,
+      "datasets": [
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Profile Info",
+          "rust_sha256": "21093346bcb1b3a132ee272c30d269a0da238d78d06132e5a85e45f2fedab885",
+          "rust_shape": [
+            177301,
+            2
+          ],
+          "native_sha256": "21093346bcb1b3a132ee272c30d269a0da238d78d06132e5a85e45f2fedab885",
+          "native_shape": [
+            177301,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Profile Values",
+          "rust_sha256": "feb7914bf2da51350bb485584de466e4605829c308944dfaea4ec4f653d34d27",
+          "rust_shape": [
+            1481205,
+            2
+          ],
+          "native_sha256": "feb7914bf2da51350bb485584de466e4605829c308944dfaea4ec4f653d34d27",
+          "native_shape": [
+            1481205,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Center Manning's n",
+          "rust_sha256": "d425a8d1ac5ba3d8e7b2845a0b7aaab6f76ef7054ba339c806c33255765ca62f",
+          "rust_shape": [
+            89879
+          ],
+          "native_sha256": "d425a8d1ac5ba3d8e7b2845a0b7aaab6f76ef7054ba339c806c33255765ca62f",
+          "native_shape": [
+            89879
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Area Elevation Info",
+          "rust_sha256": "f288faf302343e76817a9163dc47e4f38df2947da80834dc1ae5a06af14d826e",
+          "rust_shape": [
+            177301,
+            2
+          ],
+          "native_sha256": "f288faf302343e76817a9163dc47e4f38df2947da80834dc1ae5a06af14d826e",
+          "native_shape": [
+            177301,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Area Elevation Values",
+          "rust_sha256": "7aa2021a434ab9db5f8f0feabb6bd02939033a8411d94b68c4da418029224913",
+          "rust_shape": [
+            1651741,
+            4
+          ],
+          "native_sha256": "7aa2021a434ab9db5f8f0feabb6bd02939033a8411d94b68c4da418029224913",
+          "native_shape": [
+            1651741,
+            4
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Minimum Elevation",
+          "rust_sha256": "f51a2adee33effba35e069d7613e9561c3d7561fda755ef64c0317fd7ee5d858",
+          "rust_shape": [
+            177301
+          ],
+          "native_sha256": "f51a2adee33effba35e069d7613e9561c3d7561fda755ef64c0317fd7ee5d858",
+          "native_shape": [
+            177301
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Low Elevation Centroid",
+          "rust_sha256": "a1fb3bb02df1beef7d519095bbf64284bb6640428840a96c2814058e8f3de837",
+          "rust_shape": [
+            177301
+          ],
+          "native_sha256": "a1fb3bb02df1beef7d519095bbf64284bb6640428840a96c2814058e8f3de837",
+          "native_shape": [
+            177301
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Volume Elevation Info",
+          "rust_sha256": "f2fcc7b62ee05d4286453f6b613795ca6aa3b305ff81ae2a632e71d994394c40",
+          "rust_shape": [
+            89879,
+            2
+          ],
+          "native_sha256": "f2fcc7b62ee05d4286453f6b613795ca6aa3b305ff81ae2a632e71d994394c40",
+          "native_shape": [
+            89879,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Volume Elevation Values",
+          "rust_sha256": "9df54556669aa0ff4735252f9ebc6edb4acaffb382cb2d040bca91b1879c27a6",
+          "rust_shape": [
+            2116219,
+            2
+          ],
+          "native_sha256": "9df54556669aa0ff4735252f9ebc6edb4acaffb382cb2d040bca91b1879c27a6",
+          "native_shape": [
+            2116219,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Surface Area",
+          "rust_sha256": "61ba4166b5636ec8edca58bb4b36bc3b17fb6aceee668ce2eab3d632c59ba0a7",
+          "rust_shape": [
+            89879
+          ],
+          "native_sha256": "61ba4166b5636ec8edca58bb4b36bc3b17fb6aceee668ce2eab3d632c59ba0a7",
+          "native_shape": [
+            89879
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Minimum Elevation",
+          "rust_sha256": "2f0626e8a73ed3b269d8d2cdd1f9f4e4efcbfef600f5be111df377f6fb6871f3",
+          "rust_shape": [
+            89879
+          ],
+          "native_sha256": "2f0626e8a73ed3b269d8d2cdd1f9f4e4efcbfef600f5be111df377f6fb6871f3",
+          "native_shape": [
+            89879
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/FacePoints Elevation",
+          "rust_sha256": "93a693ceeedbcc46d71dce9fde296290b5f0b0eebc97c4040443f15da69f348e",
+          "rust_shape": [
+            90263
+          ],
+          "native_sha256": "93a693ceeedbcc46d71dce9fde296290b5f0b0eebc97c4040443f15da69f348e",
+          "native_shape": [
+            90263
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Attributes",
+          "rust_sha256": "882b9db2ac30c02fc770d57be7008fdad06a8dc3eb58fcb75b89ba8cd7517d65",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "882b9db2ac30c02fc770d57be7008fdad06a8dc3eb58fcb75b89ba8cd7517d65",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Calibration Table",
+          "rust_sha256": "39de073d2b2536648d86355205b9da0b0b65babeb903bbcb58e717e3bf7606fe",
+          "rust_shape": [
+            17
+          ],
+          "native_sha256": "39de073d2b2536648d86355205b9da0b0b65babeb903bbcb58e717e3bf7606fe",
+          "native_shape": [
+            17
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/External Faces",
+          "rust_sha256": "64e9ac8ddf20fcccc8ae5854316a58918b492d09d1f32872c76b46a11250bd38",
+          "rust_shape": [
+            2885
+          ],
+          "native_sha256": "64e9ac8ddf20fcccc8ae5854316a58918b492d09d1f32872c76b46a11250bd38",
+          "native_shape": [
+            2885
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Internal Cells",
+          "rust_sha256": "0c6ede34356f79df015c9ffb67e497f65032f837272c46f92b02e065c59e766c",
+          "rust_shape": [
+            4295
+          ],
+          "native_sha256": "0c6ede34356f79df015c9ffb67e497f65032f837272c46f92b02e065c59e766c",
+          "native_shape": [
+            4295
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Internal Faces",
+          "rust_sha256": "58d602c4e4b22cb95c759a5abffddd7e70e8ea60508820e6d0a9af92067d485e",
+          "rust_shape": [
+            7284
+          ],
+          "native_sha256": "58d602c4e4b22cb95c759a5abffddd7e70e8ea60508820e6d0a9af92067d485e",
+          "native_shape": [
+            7284
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Polygon Info",
+          "rust_sha256": "203f11d971bcca333f2cf25c7a44d7871015b5960eb989a590b47e540d6c33cf",
+          "rust_shape": [
+            1,
+            4
+          ],
+          "native_sha256": "203f11d971bcca333f2cf25c7a44d7871015b5960eb989a590b47e540d6c33cf",
+          "native_shape": [
+            1,
+            4
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Polygon Parts",
+          "rust_sha256": "f07ca940ed4df9ff50e8dffacbd4d51e61d3201b539901719818946277f525ad",
+          "rust_shape": [
+            1,
+            2
+          ],
+          "native_sha256": "f07ca940ed4df9ff50e8dffacbd4d51e61d3201b539901719818946277f525ad",
+          "native_shape": [
+            1,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Polygon Points",
+          "rust_sha256": "0ea214077275ca579e89d01e88e6b3e5b46ca9b527a44107b5f67eaaf03439cf",
+          "rust_shape": [
+            556,
+            2
+          ],
+          "native_sha256": "0ea214077275ca579e89d01e88e6b3e5b46ca9b527a44107b5f67eaaf03439cf",
+          "native_shape": [
+            556,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Storage Areas/Polygon Area",
+          "rust_sha256": "6f5007d9a4ba04c7601d3e9bfc11fabd7189601016e8cd700031a22c0ffbbe56",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "6f5007d9a4ba04c7601d3e9bfc11fabd7189601016e8cd700031a22c0ffbbe56",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        }
+      ],
+      "internal_cells_parity": {
+        "bitwise": true,
+        "rows": 4295,
+        "native_rows": 4295,
+        "same_set": true,
+        "same_bins_in_order": true
+      }
+    },
+    {
+      "project": "BaldEagleCrkMulti2D",
+      "geometry": "g02",
+      "native_runtime": "7.0.1",
+      "native": {
+        "native_hdf_sha256": "e7e2ac9e720eef21978816630ac1565b8d64061b2cd4c35786eb08b5cdc4a3ae",
+        "hdf_version": "HEC-RAS 7.0.1 June 2026",
+        "retained_native_case": "be-g02",
+        "producer_receipt_sha256": "4158dc9429f86178a886d923d06bc2c81e081923ebb2381ad2460ab883cf7fed"
+      },
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "result": "L2 \u2014 19/20 emitted datasets bitwise; Internal Cells: 1226 rows, within-bin order only, L2 = 0 after bin-local sorting",
+      "scope_guard_components": null,
+      "emitted_datasets": 20,
+      "datasets": [
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Profile Info",
+          "rust_sha256": "172773ea402e3f0e09d25c66c7b3b0399627a5ffe395ba9184e700ec06d6faac",
+          "rust_shape": [
+            59253,
+            2
+          ],
+          "native_sha256": "172773ea402e3f0e09d25c66c7b3b0399627a5ffe395ba9184e700ec06d6faac",
+          "native_shape": [
+            59253,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Profile Values",
+          "rust_sha256": "37e32b60ef73395c4f393aee30ba55af791365607477118bf3be527f1b88c69f",
+          "rust_shape": [
+            943083,
+            2
+          ],
+          "native_sha256": "37e32b60ef73395c4f393aee30ba55af791365607477118bf3be527f1b88c69f",
+          "native_shape": [
+            943083,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Center Manning's n",
+          "rust_sha256": "63df5bbff8a1ff2ba722ff28ef4a5a543fe55fdbc2e43fe59e301fea23e38a18",
+          "rust_shape": [
+            30347
+          ],
+          "native_sha256": "63df5bbff8a1ff2ba722ff28ef4a5a543fe55fdbc2e43fe59e301fea23e38a18",
+          "native_shape": [
+            30347
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Area Elevation Info",
+          "rust_sha256": "e34d91dafd2a5c5e6f206d25afcb2171452cdd62b31f5cc950ad6b07aef4b99d",
+          "rust_shape": [
+            59253,
+            2
+          ],
+          "native_sha256": "e34d91dafd2a5c5e6f206d25afcb2171452cdd62b31f5cc950ad6b07aef4b99d",
+          "native_shape": [
+            59253,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Area Elevation Values",
+          "rust_sha256": "31a2c3650f06e581f90cfa3ad0a19d5b1a6eecace2864c5856cda0edcffb8ab7",
+          "rust_shape": [
+            653005,
+            4
+          ],
+          "native_sha256": "31a2c3650f06e581f90cfa3ad0a19d5b1a6eecace2864c5856cda0edcffb8ab7",
+          "native_shape": [
+            653005,
+            4
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Minimum Elevation",
+          "rust_sha256": "52abda38204fe47d3bf33cf955093473962e560672fd15f98cc47117f7171fe9",
+          "rust_shape": [
+            59253
+          ],
+          "native_sha256": "52abda38204fe47d3bf33cf955093473962e560672fd15f98cc47117f7171fe9",
+          "native_shape": [
+            59253
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Low Elevation Centroid",
+          "rust_sha256": "845515a84dbd549c0cf47d83b8ff78669342b2d1429a9e62fac93ec989f62633",
+          "rust_shape": [
+            59253
+          ],
+          "native_sha256": "845515a84dbd549c0cf47d83b8ff78669342b2d1429a9e62fac93ec989f62633",
+          "native_shape": [
+            59253
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Volume Elevation Info",
+          "rust_sha256": "47aea260eee34435606e1740cefa0eb48e3250f32f1f3206f44b149312708ccb",
+          "rust_shape": [
+            30347,
+            2
+          ],
+          "native_sha256": "47aea260eee34435606e1740cefa0eb48e3250f32f1f3206f44b149312708ccb",
+          "native_shape": [
+            30347,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Volume Elevation Values",
+          "rust_sha256": "8dca3ab5ffe8974eb60be3c4afe2a8331e35aadaad3a7a4806fae680dfa53b13",
+          "rust_shape": [
+            920449,
+            2
+          ],
+          "native_sha256": "8dca3ab5ffe8974eb60be3c4afe2a8331e35aadaad3a7a4806fae680dfa53b13",
+          "native_shape": [
+            920449,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Surface Area",
+          "rust_sha256": "fc91938c19898667aebb1dc98cad38a69b7ffcf1a4854cc6c0644d152af0e712",
+          "rust_shape": [
+            30347
+          ],
+          "native_sha256": "fc91938c19898667aebb1dc98cad38a69b7ffcf1a4854cc6c0644d152af0e712",
+          "native_shape": [
+            30347
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Minimum Elevation",
+          "rust_sha256": "5f0fd1cf7da0b5f90eadf42121ecb99c17c6d8ad9ba53f43ffe074906523b2d7",
+          "rust_shape": [
+            30347
+          ],
+          "native_sha256": "5f0fd1cf7da0b5f90eadf42121ecb99c17c6d8ad9ba53f43ffe074906523b2d7",
+          "native_shape": [
+            30347
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/FacePoints Elevation",
+          "rust_sha256": "d580168c02c1e857e3aacabf589f83d5497242105bbbf85d4dd258240d0d72da",
+          "rust_shape": [
+            30805
+          ],
+          "native_sha256": "d580168c02c1e857e3aacabf589f83d5497242105bbbf85d4dd258240d0d72da",
+          "native_shape": [
+            30805
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Attributes",
+          "rust_sha256": "ba48e57f69087a8a52b60a1b7fb8fca586778d546913306fecbcfc8af5ba8501",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "ba48e57f69087a8a52b60a1b7fb8fca586778d546913306fecbcfc8af5ba8501",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Calibration Table",
+          "rust_sha256": "84d67872b50db8344f1f49c800f5fa925a1baece52653d03a7f2f109242dd031",
+          "rust_shape": [
+            17
+          ],
+          "native_sha256": "84d67872b50db8344f1f49c800f5fa925a1baece52653d03a7f2f109242dd031",
+          "native_shape": [
+            17
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/External Faces",
+          "rust_sha256": "83b78884a8eb8b2c43855d9b99ece9d32a47130bc6040d24c0a563fffb51f2bf",
+          "rust_shape": [
+            1467
+          ],
+          "native_sha256": "83b78884a8eb8b2c43855d9b99ece9d32a47130bc6040d24c0a563fffb51f2bf",
+          "native_shape": [
+            1467
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Internal Cells",
+          "rust_sha256": "a67689e61025473cd06aed4f30f29ab85409cf56d42b02a80511655ace5f8ffe",
+          "rust_shape": [
+            1226
+          ],
+          "native_sha256": "97cd37d0bab71b554791cbcabb0e201352eeb9340d4329ee03d0acd2544af0e2",
+          "native_shape": [
+            1226
+          ],
+          "status": "differs"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Internal Faces",
+          "rust_sha256": "a4f0221f5cf342baa86d9a5922d0a337e1a266fb899ae1891cae9eef7ea34d66",
+          "rust_shape": [
+            1789
+          ],
+          "native_sha256": "a4f0221f5cf342baa86d9a5922d0a337e1a266fb899ae1891cae9eef7ea34d66",
+          "native_shape": [
+            1789
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Polygon Info",
+          "rust_sha256": "c8a141924298dc770e43aeb0fd5352e40b41fe999d9c00ccd4c16a1908fd9e17",
+          "rust_shape": [
+            1,
+            4
+          ],
+          "native_sha256": "c8a141924298dc770e43aeb0fd5352e40b41fe999d9c00ccd4c16a1908fd9e17",
+          "native_shape": [
+            1,
+            4
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Polygon Parts",
+          "rust_sha256": "1f73c15e8b7aa6145fb1446ce04b59d9ba6fb9c5435adefbf41871bb18549bb0",
+          "rust_shape": [
+            1,
+            2
+          ],
+          "native_sha256": "1f73c15e8b7aa6145fb1446ce04b59d9ba6fb9c5435adefbf41871bb18549bb0",
+          "native_shape": [
+            1,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Polygon Points",
+          "rust_sha256": "8a714438a498a2561bcfe2ce89c541febc6322de894d86d6b1e888b9e676ba35",
+          "rust_shape": [
+            718,
+            2
+          ],
+          "native_sha256": "8a714438a498a2561bcfe2ce89c541febc6322de894d86d6b1e888b9e676ba35",
+          "native_shape": [
+            718,
+            2
+          ],
+          "status": "bitwise"
+        }
+      ],
+      "internal_cells_parity": {
+        "bitwise": false,
+        "rows": 1226,
+        "native_rows": 1226,
+        "same_set": true,
+        "same_bins_in_order": true
+      }
+    },
+    {
+      "project": "BaldEagleCrkMulti2D",
+      "geometry": "g02",
+      "native_runtime": "7.0.2",
+      "native": {
+        "native_hdf_sha256": "6da7bee6ed98288d49765a991ebf5bc223c992e4a6114021e9dc8bc402c60e7d",
+        "original_hdf_sha256": "312fdce1d5b901b7e7ff710502789c62207c8280a3585d799b95fc4fe02037ee",
+        "hdf_version": "HEC-RAS 7.0.2 October 2026",
+        "runtime_sha256": "3074b00cb30c19652a1ec4af6b199ad12baa475e62e7b7b4068eafccab8ab82f",
+        "producer": "RasProcess.compute_geometry",
+        "ras_commander": "0.119.0"
+      },
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "result": "bitwise \u2014 20/20 emitted datasets",
+      "scope_guard_components": null,
+      "emitted_datasets": 20,
+      "datasets": [
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Profile Info",
+          "rust_sha256": "172773ea402e3f0e09d25c66c7b3b0399627a5ffe395ba9184e700ec06d6faac",
+          "rust_shape": [
+            59253,
+            2
+          ],
+          "native_sha256": "172773ea402e3f0e09d25c66c7b3b0399627a5ffe395ba9184e700ec06d6faac",
+          "native_shape": [
+            59253,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Profile Values",
+          "rust_sha256": "37e32b60ef73395c4f393aee30ba55af791365607477118bf3be527f1b88c69f",
+          "rust_shape": [
+            943083,
+            2
+          ],
+          "native_sha256": "37e32b60ef73395c4f393aee30ba55af791365607477118bf3be527f1b88c69f",
+          "native_shape": [
+            943083,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Center Manning's n",
+          "rust_sha256": "63df5bbff8a1ff2ba722ff28ef4a5a543fe55fdbc2e43fe59e301fea23e38a18",
+          "rust_shape": [
+            30347
+          ],
+          "native_sha256": "63df5bbff8a1ff2ba722ff28ef4a5a543fe55fdbc2e43fe59e301fea23e38a18",
+          "native_shape": [
+            30347
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Area Elevation Info",
+          "rust_sha256": "e34d91dafd2a5c5e6f206d25afcb2171452cdd62b31f5cc950ad6b07aef4b99d",
+          "rust_shape": [
+            59253,
+            2
+          ],
+          "native_sha256": "e34d91dafd2a5c5e6f206d25afcb2171452cdd62b31f5cc950ad6b07aef4b99d",
+          "native_shape": [
+            59253,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Area Elevation Values",
+          "rust_sha256": "31a2c3650f06e581f90cfa3ad0a19d5b1a6eecace2864c5856cda0edcffb8ab7",
+          "rust_shape": [
+            653005,
+            4
+          ],
+          "native_sha256": "31a2c3650f06e581f90cfa3ad0a19d5b1a6eecace2864c5856cda0edcffb8ab7",
+          "native_shape": [
+            653005,
+            4
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Minimum Elevation",
+          "rust_sha256": "52abda38204fe47d3bf33cf955093473962e560672fd15f98cc47117f7171fe9",
+          "rust_shape": [
+            59253
+          ],
+          "native_sha256": "52abda38204fe47d3bf33cf955093473962e560672fd15f98cc47117f7171fe9",
+          "native_shape": [
+            59253
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Low Elevation Centroid",
+          "rust_sha256": "845515a84dbd549c0cf47d83b8ff78669342b2d1429a9e62fac93ec989f62633",
+          "rust_shape": [
+            59253
+          ],
+          "native_sha256": "845515a84dbd549c0cf47d83b8ff78669342b2d1429a9e62fac93ec989f62633",
+          "native_shape": [
+            59253
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Volume Elevation Info",
+          "rust_sha256": "47aea260eee34435606e1740cefa0eb48e3250f32f1f3206f44b149312708ccb",
+          "rust_shape": [
+            30347,
+            2
+          ],
+          "native_sha256": "47aea260eee34435606e1740cefa0eb48e3250f32f1f3206f44b149312708ccb",
+          "native_shape": [
+            30347,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Volume Elevation Values",
+          "rust_sha256": "8dca3ab5ffe8974eb60be3c4afe2a8331e35aadaad3a7a4806fae680dfa53b13",
+          "rust_shape": [
+            920449,
+            2
+          ],
+          "native_sha256": "8dca3ab5ffe8974eb60be3c4afe2a8331e35aadaad3a7a4806fae680dfa53b13",
+          "native_shape": [
+            920449,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Surface Area",
+          "rust_sha256": "fc91938c19898667aebb1dc98cad38a69b7ffcf1a4854cc6c0644d152af0e712",
+          "rust_shape": [
+            30347
+          ],
+          "native_sha256": "fc91938c19898667aebb1dc98cad38a69b7ffcf1a4854cc6c0644d152af0e712",
+          "native_shape": [
+            30347
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Minimum Elevation",
+          "rust_sha256": "5f0fd1cf7da0b5f90eadf42121ecb99c17c6d8ad9ba53f43ffe074906523b2d7",
+          "rust_shape": [
+            30347
+          ],
+          "native_sha256": "5f0fd1cf7da0b5f90eadf42121ecb99c17c6d8ad9ba53f43ffe074906523b2d7",
+          "native_shape": [
+            30347
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/FacePoints Elevation",
+          "rust_sha256": "d580168c02c1e857e3aacabf589f83d5497242105bbbf85d4dd258240d0d72da",
+          "rust_shape": [
+            30805
+          ],
+          "native_sha256": "d580168c02c1e857e3aacabf589f83d5497242105bbbf85d4dd258240d0d72da",
+          "native_shape": [
+            30805
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Attributes",
+          "rust_sha256": "ba48e57f69087a8a52b60a1b7fb8fca586778d546913306fecbcfc8af5ba8501",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "ba48e57f69087a8a52b60a1b7fb8fca586778d546913306fecbcfc8af5ba8501",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Calibration Table",
+          "rust_sha256": "84d67872b50db8344f1f49c800f5fa925a1baece52653d03a7f2f109242dd031",
+          "rust_shape": [
+            17
+          ],
+          "native_sha256": "84d67872b50db8344f1f49c800f5fa925a1baece52653d03a7f2f109242dd031",
+          "native_shape": [
+            17
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/External Faces",
+          "rust_sha256": "83b78884a8eb8b2c43855d9b99ece9d32a47130bc6040d24c0a563fffb51f2bf",
+          "rust_shape": [
+            1467
+          ],
+          "native_sha256": "83b78884a8eb8b2c43855d9b99ece9d32a47130bc6040d24c0a563fffb51f2bf",
+          "native_shape": [
+            1467
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Internal Cells",
+          "rust_sha256": "a67689e61025473cd06aed4f30f29ab85409cf56d42b02a80511655ace5f8ffe",
+          "rust_shape": [
+            1226
+          ],
+          "native_sha256": "a67689e61025473cd06aed4f30f29ab85409cf56d42b02a80511655ace5f8ffe",
+          "native_shape": [
+            1226
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Internal Faces",
+          "rust_sha256": "a4f0221f5cf342baa86d9a5922d0a337e1a266fb899ae1891cae9eef7ea34d66",
+          "rust_shape": [
+            1789
+          ],
+          "native_sha256": "a4f0221f5cf342baa86d9a5922d0a337e1a266fb899ae1891cae9eef7ea34d66",
+          "native_shape": [
+            1789
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Polygon Info",
+          "rust_sha256": "c8a141924298dc770e43aeb0fd5352e40b41fe999d9c00ccd4c16a1908fd9e17",
+          "rust_shape": [
+            1,
+            4
+          ],
+          "native_sha256": "c8a141924298dc770e43aeb0fd5352e40b41fe999d9c00ccd4c16a1908fd9e17",
+          "native_shape": [
+            1,
+            4
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Polygon Parts",
+          "rust_sha256": "1f73c15e8b7aa6145fb1446ce04b59d9ba6fb9c5435adefbf41871bb18549bb0",
+          "rust_shape": [
+            1,
+            2
+          ],
+          "native_sha256": "1f73c15e8b7aa6145fb1446ce04b59d9ba6fb9c5435adefbf41871bb18549bb0",
+          "native_shape": [
+            1,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Polygon Points",
+          "rust_sha256": "8a714438a498a2561bcfe2ce89c541febc6322de894d86d6b1e888b9e676ba35",
+          "rust_shape": [
+            718,
+            2
+          ],
+          "native_sha256": "8a714438a498a2561bcfe2ce89c541febc6322de894d86d6b1e888b9e676ba35",
+          "native_shape": [
+            718,
+            2
+          ],
+          "status": "bitwise"
+        }
+      ],
+      "internal_cells_parity": {
+        "bitwise": true,
+        "rows": 1226,
+        "native_rows": 1226,
+        "same_set": true,
+        "same_bins_in_order": true
+      }
+    },
+    {
+      "project": "BaldEagleCrkMulti2D",
+      "geometry": "g03",
+      "native_runtime": "7.0.1",
+      "native": {
+        "native_hdf_sha256": "86488543b16b4e04b862533ec5d72543e86d50a92190a6c83a9fba85554fa5c3",
+        "hdf_version": "HEC-RAS 7.0.1 June 2026",
+        "retained_native_case": "be-g03",
+        "producer_receipt_sha256": "6387c905ff01d8abace2bde0efa371bee0b0d9933f8579992a4a947dfc94eea3"
+      },
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "result": "L2 \u2014 19/20 emitted datasets bitwise; Internal Cells: 4480 rows, within-bin order only, L2 = 0 after bin-local sorting",
+      "scope_guard_components": null,
+      "emitted_datasets": 20,
+      "datasets": [
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Profile Info",
+          "rust_sha256": "7750141bd70d44f1037fb9ddd68335cc7d5af0db17c7e599ee33e3d7a70b0648",
+          "rust_shape": [
+            54636,
+            2
+          ],
+          "native_sha256": "7750141bd70d44f1037fb9ddd68335cc7d5af0db17c7e599ee33e3d7a70b0648",
+          "native_shape": [
+            54636,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Profile Values",
+          "rust_sha256": "2b6ba7bfac183e0896bb44d549520bb591e98d28dae567419c049d42757d103d",
+          "rust_shape": [
+            784731,
+            2
+          ],
+          "native_sha256": "2b6ba7bfac183e0896bb44d549520bb591e98d28dae567419c049d42757d103d",
+          "native_shape": [
+            784731,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Center Manning's n",
+          "rust_sha256": "05ddf5c5b6f910bbc70af93daafb4941842b1e34260cf4a98c6b4338f47e560f",
+          "rust_shape": [
+            26265
+          ],
+          "native_sha256": "05ddf5c5b6f910bbc70af93daafb4941842b1e34260cf4a98c6b4338f47e560f",
+          "native_shape": [
+            26265
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Area Elevation Info",
+          "rust_sha256": "99192b46cc86aaf3bcce0f20bda4455bfb463165dd4dc4e6a58f3516101f8edd",
+          "rust_shape": [
+            54636,
+            2
+          ],
+          "native_sha256": "99192b46cc86aaf3bcce0f20bda4455bfb463165dd4dc4e6a58f3516101f8edd",
+          "native_shape": [
+            54636,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Area Elevation Values",
+          "rust_sha256": "2087ebcd2977e2db63aa12d5b30ae0b27e2c85288947f6c14b8d6e33943f0644",
+          "rust_shape": [
+            556655,
+            4
+          ],
+          "native_sha256": "2087ebcd2977e2db63aa12d5b30ae0b27e2c85288947f6c14b8d6e33943f0644",
+          "native_shape": [
+            556655,
+            4
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Minimum Elevation",
+          "rust_sha256": "e6ae271b9ef8e3417d5c95a01d84c8bc84ee057f431c5f069401b277150ddabf",
+          "rust_shape": [
+            54636
+          ],
+          "native_sha256": "e6ae271b9ef8e3417d5c95a01d84c8bc84ee057f431c5f069401b277150ddabf",
+          "native_shape": [
+            54636
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Low Elevation Centroid",
+          "rust_sha256": "1477d17bed68225e18e3fc2a4869208aea6bcbc0d92f63beaf201817826e0126",
+          "rust_shape": [
+            54636
+          ],
+          "native_sha256": "1477d17bed68225e18e3fc2a4869208aea6bcbc0d92f63beaf201817826e0126",
+          "native_shape": [
+            54636
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Volume Elevation Info",
+          "rust_sha256": "c74020e775000e29d1420b82891f24f43e8ecf70161809746b679ae1764b2119",
+          "rust_shape": [
+            26265,
+            2
+          ],
+          "native_sha256": "c74020e775000e29d1420b82891f24f43e8ecf70161809746b679ae1764b2119",
+          "native_shape": [
+            26265,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Volume Elevation Values",
+          "rust_sha256": "9e983e38da9fba0b4fc80892dd7974b00a80dfd7ffd2d4ecb0edcab7e2cba255",
+          "rust_shape": [
+            758966,
+            2
+          ],
+          "native_sha256": "9e983e38da9fba0b4fc80892dd7974b00a80dfd7ffd2d4ecb0edcab7e2cba255",
+          "native_shape": [
+            758966,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Surface Area",
+          "rust_sha256": "38d9fa0b75d74b130bc07b26236e2385e057fb5a9fcd346c0de2d0f86990776f",
+          "rust_shape": [
+            26265
+          ],
+          "native_sha256": "38d9fa0b75d74b130bc07b26236e2385e057fb5a9fcd346c0de2d0f86990776f",
+          "native_shape": [
+            26265
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Minimum Elevation",
+          "rust_sha256": "fd2549f2cf5f73dcf45856ead43d57678b8425c46227d83c4ff7ae7c3d05e3bb",
+          "rust_shape": [
+            26265
+          ],
+          "native_sha256": "fd2549f2cf5f73dcf45856ead43d57678b8425c46227d83c4ff7ae7c3d05e3bb",
+          "native_shape": [
+            26265
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/FacePoints Elevation",
+          "rust_sha256": "1d7ba4013c9409f37650048769302e551e4ce6212c90be1bfdadf912c9248cd0",
+          "rust_shape": [
+            29919
+          ],
+          "native_sha256": "1d7ba4013c9409f37650048769302e551e4ce6212c90be1bfdadf912c9248cd0",
+          "native_shape": [
+            29919
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Attributes",
+          "rust_sha256": "b67488489cc05a8c0f2e75e7199c91ece0f9760f14a00c45b94a4f7d3f5ecfcb",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "b67488489cc05a8c0f2e75e7199c91ece0f9760f14a00c45b94a4f7d3f5ecfcb",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Calibration Table",
+          "rust_sha256": "5f19f15c669455bfdf66addb0bb567842aea1a52b3a33307bf89515ae4ac386e",
+          "rust_shape": [
+            17
+          ],
+          "native_sha256": "5f19f15c669455bfdf66addb0bb567842aea1a52b3a33307bf89515ae4ac386e",
+          "native_shape": [
+            17
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/External Faces",
+          "rust_sha256": "a7a6229b9357f36cd46e5c3dc7f38e42acfe8d2d6e2bf2bfc2de2505490e0bc6",
+          "rust_shape": [
+            2363
+          ],
+          "native_sha256": "a7a6229b9357f36cd46e5c3dc7f38e42acfe8d2d6e2bf2bfc2de2505490e0bc6",
+          "native_shape": [
+            2363
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Internal Cells",
+          "rust_sha256": "58d3372694f0a3f53dd0efd457baeceebe4eb0c3976c32e49f01da47b88594c0",
+          "rust_shape": [
+            4480
+          ],
+          "native_sha256": "dcdfe827306a1bda025250f7ed815289c8f4ae72d497e42e8ddec610af8a8f24",
+          "native_shape": [
+            4480
+          ],
+          "status": "differs"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Internal Faces",
+          "rust_sha256": "5197478a6009abdedde569679f19701658ac22bdcbdb756437199c3424ddff1d",
+          "rust_shape": [
+            9375
+          ],
+          "native_sha256": "5197478a6009abdedde569679f19701658ac22bdcbdb756437199c3424ddff1d",
+          "native_shape": [
+            9375
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Polygon Info",
+          "rust_sha256": "a86113518b8de589490649b06a4aa98fa54b25b17badeec82ccc63087ecbf337",
+          "rust_shape": [
+            1,
+            4
+          ],
+          "native_sha256": "a86113518b8de589490649b06a4aa98fa54b25b17badeec82ccc63087ecbf337",
+          "native_shape": [
+            1,
+            4
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Polygon Parts",
+          "rust_sha256": "e4298dccd285baa9124f6206b15157b3845b46fd881c63d34f698d5d685b88b9",
+          "rust_shape": [
+            1,
+            2
+          ],
+          "native_sha256": "e4298dccd285baa9124f6206b15157b3845b46fd881c63d34f698d5d685b88b9",
+          "native_shape": [
+            1,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Polygon Points",
+          "rust_sha256": "f5f07e7902ab5fd326a6291eede58fd7f2d72df34381fc14f95245bc4a1aeaea",
+          "rust_shape": [
+            801,
+            2
+          ],
+          "native_sha256": "f5f07e7902ab5fd326a6291eede58fd7f2d72df34381fc14f95245bc4a1aeaea",
+          "native_shape": [
+            801,
+            2
+          ],
+          "status": "bitwise"
+        }
+      ],
+      "internal_cells_parity": {
+        "bitwise": false,
+        "rows": 4480,
+        "native_rows": 4480,
+        "same_set": true,
+        "same_bins_in_order": true
+      }
+    },
+    {
+      "project": "BaldEagleCrkMulti2D",
+      "geometry": "g03",
+      "native_runtime": "7.0.2",
+      "native": {
+        "native_hdf_sha256": "4edc05de677c9d961a6c999797bec73fce8277d0574a6cb154dd6dc3ed4f4b1a",
+        "hdf_version": "HEC-RAS 7.0.2 October 2026",
+        "retained_native_case": "bald-p05-stock-180s",
+        "producer_receipt_sha256": "9d29cc9e0881e68d88c6389453bcf349e6906728d6d2239c7716a348a0078039"
+      },
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "result": "bitwise \u2014 20/20 emitted datasets",
+      "scope_guard_components": null,
+      "emitted_datasets": 20,
+      "datasets": [
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Profile Info",
+          "rust_sha256": "7750141bd70d44f1037fb9ddd68335cc7d5af0db17c7e599ee33e3d7a70b0648",
+          "rust_shape": [
+            54636,
+            2
+          ],
+          "native_sha256": "7750141bd70d44f1037fb9ddd68335cc7d5af0db17c7e599ee33e3d7a70b0648",
+          "native_shape": [
+            54636,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Profile Values",
+          "rust_sha256": "2b6ba7bfac183e0896bb44d549520bb591e98d28dae567419c049d42757d103d",
+          "rust_shape": [
+            784731,
+            2
+          ],
+          "native_sha256": "2b6ba7bfac183e0896bb44d549520bb591e98d28dae567419c049d42757d103d",
+          "native_shape": [
+            784731,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Center Manning's n",
+          "rust_sha256": "05ddf5c5b6f910bbc70af93daafb4941842b1e34260cf4a98c6b4338f47e560f",
+          "rust_shape": [
+            26265
+          ],
+          "native_sha256": "05ddf5c5b6f910bbc70af93daafb4941842b1e34260cf4a98c6b4338f47e560f",
+          "native_shape": [
+            26265
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Area Elevation Info",
+          "rust_sha256": "99192b46cc86aaf3bcce0f20bda4455bfb463165dd4dc4e6a58f3516101f8edd",
+          "rust_shape": [
+            54636,
+            2
+          ],
+          "native_sha256": "99192b46cc86aaf3bcce0f20bda4455bfb463165dd4dc4e6a58f3516101f8edd",
+          "native_shape": [
+            54636,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Area Elevation Values",
+          "rust_sha256": "2087ebcd2977e2db63aa12d5b30ae0b27e2c85288947f6c14b8d6e33943f0644",
+          "rust_shape": [
+            556655,
+            4
+          ],
+          "native_sha256": "2087ebcd2977e2db63aa12d5b30ae0b27e2c85288947f6c14b8d6e33943f0644",
+          "native_shape": [
+            556655,
+            4
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Minimum Elevation",
+          "rust_sha256": "e6ae271b9ef8e3417d5c95a01d84c8bc84ee057f431c5f069401b277150ddabf",
+          "rust_shape": [
+            54636
+          ],
+          "native_sha256": "e6ae271b9ef8e3417d5c95a01d84c8bc84ee057f431c5f069401b277150ddabf",
+          "native_shape": [
+            54636
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Low Elevation Centroid",
+          "rust_sha256": "1477d17bed68225e18e3fc2a4869208aea6bcbc0d92f63beaf201817826e0126",
+          "rust_shape": [
+            54636
+          ],
+          "native_sha256": "1477d17bed68225e18e3fc2a4869208aea6bcbc0d92f63beaf201817826e0126",
+          "native_shape": [
+            54636
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Volume Elevation Info",
+          "rust_sha256": "c74020e775000e29d1420b82891f24f43e8ecf70161809746b679ae1764b2119",
+          "rust_shape": [
+            26265,
+            2
+          ],
+          "native_sha256": "c74020e775000e29d1420b82891f24f43e8ecf70161809746b679ae1764b2119",
+          "native_shape": [
+            26265,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Volume Elevation Values",
+          "rust_sha256": "9e983e38da9fba0b4fc80892dd7974b00a80dfd7ffd2d4ecb0edcab7e2cba255",
+          "rust_shape": [
+            758966,
+            2
+          ],
+          "native_sha256": "9e983e38da9fba0b4fc80892dd7974b00a80dfd7ffd2d4ecb0edcab7e2cba255",
+          "native_shape": [
+            758966,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Surface Area",
+          "rust_sha256": "38d9fa0b75d74b130bc07b26236e2385e057fb5a9fcd346c0de2d0f86990776f",
+          "rust_shape": [
+            26265
+          ],
+          "native_sha256": "38d9fa0b75d74b130bc07b26236e2385e057fb5a9fcd346c0de2d0f86990776f",
+          "native_shape": [
+            26265
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Minimum Elevation",
+          "rust_sha256": "fd2549f2cf5f73dcf45856ead43d57678b8425c46227d83c4ff7ae7c3d05e3bb",
+          "rust_shape": [
+            26265
+          ],
+          "native_sha256": "fd2549f2cf5f73dcf45856ead43d57678b8425c46227d83c4ff7ae7c3d05e3bb",
+          "native_shape": [
+            26265
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/FacePoints Elevation",
+          "rust_sha256": "1d7ba4013c9409f37650048769302e551e4ce6212c90be1bfdadf912c9248cd0",
+          "rust_shape": [
+            29919
+          ],
+          "native_sha256": "1d7ba4013c9409f37650048769302e551e4ce6212c90be1bfdadf912c9248cd0",
+          "native_shape": [
+            29919
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Attributes",
+          "rust_sha256": "b67488489cc05a8c0f2e75e7199c91ece0f9760f14a00c45b94a4f7d3f5ecfcb",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "b67488489cc05a8c0f2e75e7199c91ece0f9760f14a00c45b94a4f7d3f5ecfcb",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Calibration Table",
+          "rust_sha256": "5f19f15c669455bfdf66addb0bb567842aea1a52b3a33307bf89515ae4ac386e",
+          "rust_shape": [
+            17
+          ],
+          "native_sha256": "5f19f15c669455bfdf66addb0bb567842aea1a52b3a33307bf89515ae4ac386e",
+          "native_shape": [
+            17
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/External Faces",
+          "rust_sha256": "a7a6229b9357f36cd46e5c3dc7f38e42acfe8d2d6e2bf2bfc2de2505490e0bc6",
+          "rust_shape": [
+            2363
+          ],
+          "native_sha256": "a7a6229b9357f36cd46e5c3dc7f38e42acfe8d2d6e2bf2bfc2de2505490e0bc6",
+          "native_shape": [
+            2363
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Internal Cells",
+          "rust_sha256": "58d3372694f0a3f53dd0efd457baeceebe4eb0c3976c32e49f01da47b88594c0",
+          "rust_shape": [
+            4480
+          ],
+          "native_sha256": "58d3372694f0a3f53dd0efd457baeceebe4eb0c3976c32e49f01da47b88594c0",
+          "native_shape": [
+            4480
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Internal Faces",
+          "rust_sha256": "5197478a6009abdedde569679f19701658ac22bdcbdb756437199c3424ddff1d",
+          "rust_shape": [
+            9375
+          ],
+          "native_sha256": "5197478a6009abdedde569679f19701658ac22bdcbdb756437199c3424ddff1d",
+          "native_shape": [
+            9375
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Polygon Info",
+          "rust_sha256": "a86113518b8de589490649b06a4aa98fa54b25b17badeec82ccc63087ecbf337",
+          "rust_shape": [
+            1,
+            4
+          ],
+          "native_sha256": "a86113518b8de589490649b06a4aa98fa54b25b17badeec82ccc63087ecbf337",
+          "native_shape": [
+            1,
+            4
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Polygon Parts",
+          "rust_sha256": "e4298dccd285baa9124f6206b15157b3845b46fd881c63d34f698d5d685b88b9",
+          "rust_shape": [
+            1,
+            2
+          ],
+          "native_sha256": "e4298dccd285baa9124f6206b15157b3845b46fd881c63d34f698d5d685b88b9",
+          "native_shape": [
+            1,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Polygon Points",
+          "rust_sha256": "f5f07e7902ab5fd326a6291eede58fd7f2d72df34381fc14f95245bc4a1aeaea",
+          "rust_shape": [
+            801,
+            2
+          ],
+          "native_sha256": "f5f07e7902ab5fd326a6291eede58fd7f2d72df34381fc14f95245bc4a1aeaea",
+          "native_shape": [
+            801,
+            2
+          ],
+          "status": "bitwise"
+        }
+      ],
+      "internal_cells_parity": {
+        "bitwise": true,
+        "rows": 4480,
+        "native_rows": 4480,
+        "same_set": true,
+        "same_bins_in_order": true
+      },
+      "structure_diagnostics": {
+        "bridge_connectivity_datasets": {
+          "2DBR BD Faces": {
+            "bitwise": true,
+            "dtype_matches": true,
+            "native_rows": 78,
+            "rust_rows": 78,
+            "differing_rows": 0,
+            "first_differing_row": null
+          },
+          "2DBR BU Faces": {
+            "bitwise": true,
+            "dtype_matches": true,
+            "native_rows": 67,
+            "rust_rows": 67,
+            "differing_rows": 0,
+            "first_differing_row": null
+          },
+          "2DBR Cells": {
+            "bitwise": true,
+            "dtype_matches": true,
+            "native_rows": 128,
+            "rust_rows": 128,
+            "differing_rows": 0,
+            "first_differing_row": null
+          },
+          "2DBR DS Cells": {
+            "bitwise": true,
+            "dtype_matches": true,
+            "native_rows": 81,
+            "rust_rows": 81,
+            "differing_rows": 0,
+            "first_differing_row": null
+          },
+          "2DBR Faces": {
+            "bitwise": true,
+            "dtype_matches": true,
+            "native_rows": 186,
+            "rust_rows": 186,
+            "differing_rows": 0,
+            "first_differing_row": null
+          },
+          "2DBR US Cells": {
+            "bitwise": true,
+            "dtype_matches": true,
+            "native_rows": 79,
+            "rust_rows": 79,
+            "differing_rows": 0,
+            "first_differing_row": null
+          }
+        },
+        "bridge_family": {
+          "status": "refused",
+          "reason": "2D-bridge family of curves (Property Tables/<area>, <bridge>) is not regenerated: it is the 1D four-section bridge problem, and the 1D bridge engine (feat/1d-bridges-r8, 8841aa0) reproduces no whole native bridge table yet; native RasGeomPreprocess must compute it"
+        },
+        "default_weir_connectivity": {
+          "bitwise": true,
+          "dtype_matches": true,
+          "native_rows": 734,
+          "rust_rows": 734,
+          "differing_rows": 0,
+          "first_differing_row": null
+        }
+      }
+    },
+    {
+      "project": "BaldEagleCrkMulti2D",
+      "geometry": "g06",
+      "native_runtime": "7.0.1",
+      "native": {
+        "native_hdf_sha256": "efcceb279b46f1a622afbd6928cc43755a78a071611aabb5f552bc9aece10486",
+        "hdf_version": "HEC-RAS 7.0.1 June 2026",
+        "retained_native_case": "be-g06",
+        "producer_receipt_sha256": "63d8123735965e5c4fd6ebb057898588f00e4ffcd513ec4fab0f739c95f33053"
+      },
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "river-reaches",
+        "cross-sections",
+        "bridges",
+        "inline-structures",
+        "lateral-structures",
+        "storage-areas",
+        "sa-connections"
+      ],
+      "emitted_datasets": 0,
+      "datasets": []
+    },
+    {
+      "project": "BaldEagleCrkMulti2D",
+      "geometry": "g06",
+      "native_runtime": "7.0.2",
+      "native": {
+        "native_hdf_sha256": "1fb9df611fdc6c9bd564276e20ae4541f4ac8e9d4a38c1e01ce8f57b8f764fe8",
+        "hdf_version": "HEC-RAS 7.0.2 October 2026",
+        "retained_native_case": "bald-p13-stock-dss-180s",
+        "producer_receipt_sha256": "c7b55b20e77e9721400b1f76973931ab9f91e9ec7b42a223601e4b67c24ac222"
+      },
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "river-reaches",
+        "cross-sections",
+        "bridges",
+        "inline-structures",
+        "lateral-structures",
+        "storage-areas",
+        "sa-connections"
+      ],
+      "emitted_datasets": 0,
+      "datasets": [],
+      "structure_diagnostics": {
+        "bridge_connectivity_datasets": null,
+        "bridge_family": {
+          "status": "refused",
+          "reason": "2D-bridge family of curves (Property Tables/<area>, <bridge>) is not regenerated: it is the 1D four-section bridge problem, and the 1D bridge engine (feat/1d-bridges-r8, 8841aa0) reproduces no whole native bridge table yet; native RasGeomPreprocess must compute it"
+        },
+        "default_weir_connectivity": {
+          "status": "not_reproduced",
+          "reason": "some structure's rows are refused"
+        }
+      }
+    },
+    {
+      "project": "BaldEagleCrkMulti2D",
+      "geometry": "g08",
+      "native_runtime": "7.0.1",
+      "native": {
+        "native_hdf_sha256": "ad87717bf5d1e3097ec2be7a95bf48655bd0da5eea4ccabae7bb4f4a774948c7",
+        "hdf_version": "HEC-RAS 7.0.1 June 2026",
+        "retained_native_case": "be-g08",
+        "producer_receipt_sha256": "9d9c820bcb0b01e3d2f2d9af431f4ba90e3141bf77a2c7c2e94b78f75b85facf"
+      },
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "river-reaches",
+        "cross-sections",
+        "bridges",
+        "inline-structures",
+        "lateral-structures",
+        "storage-areas"
+      ],
+      "emitted_datasets": 0,
+      "datasets": []
+    },
+    {
+      "project": "BaldEagleCrkMulti2D",
+      "geometry": "g08",
+      "native_runtime": "7.0.2",
+      "native": {
+        "native_hdf_sha256": "43eef92ba0d01558f0417db8d9c012a71e4bb81cc620c100f041d4468a9c76c2",
+        "hdf_version": "HEC-RAS 7.0.2 October 2026",
+        "retained_native_case": "bald-p15-stock",
+        "producer_receipt_sha256": "66a6bc2b91cf27bd7116943e606af912b88308d13746d25d1ca2e3e4c9f817c3"
+      },
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "river-reaches",
+        "cross-sections",
+        "bridges",
+        "inline-structures",
+        "lateral-structures",
+        "storage-areas"
+      ],
+      "emitted_datasets": 0,
+      "datasets": [],
+      "structure_diagnostics": {
+        "bridge_connectivity_datasets": null,
+        "bridge_family": {
+          "status": "refused",
+          "reason": "2D-bridge family of curves (Property Tables/<area>, <bridge>) is not regenerated: it is the 1D four-section bridge problem, and the 1D bridge engine (feat/1d-bridges-r8, 8841aa0) reproduces no whole native bridge table yet; native RasGeomPreprocess must compute it"
+        },
+        "default_weir_connectivity": {
+          "status": "not_reproduced",
+          "reason": "some structure's rows are refused"
+        }
+      }
+    },
+    {
+      "project": "BaldEagleCrkMulti2D",
+      "geometry": "g09",
+      "native_runtime": "7.0.1",
+      "native": {
+        "native_hdf_sha256": "07fed68d1fdf9d25f708f2fa424c3a83d20181c64cabf2658bd566f745577c82",
+        "hdf_version": "HEC-RAS 7.0.1 June 2026",
+        "retained_native_case": "be-g09",
+        "producer_receipt_sha256": "68d6085527a6dab8a43691c126793e58a8abfd66421377774bbde7ada760b9ef"
+      },
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "result": "L2 \u2014 27/28 emitted datasets bitwise; Internal Cells: 694 rows, within-bin order only, L2 = 0 after bin-local sorting",
+      "scope_guard_components": null,
+      "emitted_datasets": 28,
+      "datasets": [
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Profile Info",
+          "rust_sha256": "dee8869e3fbe3f3bf2c4fbe80321d02818d19c9a32f2f2bee1a1d5288fbe2b36",
+          "rust_shape": [
+            37594,
+            2
+          ],
+          "native_sha256": "dee8869e3fbe3f3bf2c4fbe80321d02818d19c9a32f2f2bee1a1d5288fbe2b36",
+          "native_shape": [
+            37594,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Profile Values",
+          "rust_sha256": "63d4344eda52b30aa81f53770d69f0a89d27e94f627a49e929145f8d2cf0790e",
+          "rust_shape": [
+            666881,
+            2
+          ],
+          "native_sha256": "63d4344eda52b30aa81f53770d69f0a89d27e94f627a49e929145f8d2cf0790e",
+          "native_shape": [
+            666881,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Center Manning's n",
+          "rust_sha256": "17862496fbfb3e1ca6fb095c022c3ecf8d79149b4495b1dd7f82938eef3da9f9",
+          "rust_shape": [
+            19597
+          ],
+          "native_sha256": "17862496fbfb3e1ca6fb095c022c3ecf8d79149b4495b1dd7f82938eef3da9f9",
+          "native_shape": [
+            19597
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Curve Number",
+          "rust_sha256": "325445f0b1b52a2ebcbdb612dbd1003d5bd0e9a4f33b50eaba8754ae4c92d5a2",
+          "rust_shape": [
+            18066
+          ],
+          "native_sha256": "325445f0b1b52a2ebcbdb612dbd1003d5bd0e9a4f33b50eaba8754ae4c92d5a2",
+          "native_shape": [
+            18066
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Abstraction Ratio",
+          "rust_sha256": "5db770e4c0bebe8763a96190d2f74287c08171970c182b28e8ffe4ec3bd35f06",
+          "rust_shape": [
+            18066
+          ],
+          "native_sha256": "5db770e4c0bebe8763a96190d2f74287c08171970c182b28e8ffe4ec3bd35f06",
+          "native_shape": [
+            18066
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Minimum Infiltration Rate",
+          "rust_sha256": "b1cfdb62a3cb5072854afb9388249d3fad5bed248633bfcb26968e21949b7139",
+          "rust_shape": [
+            18066
+          ],
+          "native_sha256": "b1cfdb62a3cb5072854afb9388249d3fad5bed248633bfcb26968e21949b7139",
+          "native_shape": [
+            18066
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Cell Center Classifications",
+          "rust_sha256": "50da7d6e8f5f516573fec2d651abb691a468b6e608b346d61661af71c338718f",
+          "rust_shape": [
+            18066
+          ],
+          "native_sha256": "50da7d6e8f5f516573fec2d651abb691a468b6e608b346d61661af71c338718f",
+          "native_shape": [
+            18066
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Face Center Classifications",
+          "rust_sha256": "3ad1736505b1c571b8ccbaa3d416aa779b58c63846fecd376b45aa275193abd5",
+          "rust_shape": [
+            37594
+          ],
+          "native_sha256": "3ad1736505b1c571b8ccbaa3d416aa779b58c63846fecd376b45aa275193abd5",
+          "native_shape": [
+            37594
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Percent Impervious/Percent Impervious",
+          "rust_sha256": "2f8f09a08c64efae73b37182847c19c1a981bb2c9a14dce25d2c292ff771bdb8",
+          "rust_shape": [
+            18066
+          ],
+          "native_sha256": "2f8f09a08c64efae73b37182847c19c1a981bb2c9a14dce25d2c292ff771bdb8",
+          "native_shape": [
+            18066
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Percent Impervious/Cell Center Classifications",
+          "rust_sha256": "1c5246c998dbb3441569c4a767b13e93259b5f66cb5355becf5dc009c25f1fb6",
+          "rust_shape": [
+            18066
+          ],
+          "native_sha256": "1c5246c998dbb3441569c4a767b13e93259b5f66cb5355becf5dc009c25f1fb6",
+          "native_shape": [
+            18066
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Percent Impervious/Face Center Classifications",
+          "rust_sha256": "f736878ee15d9b02f1db63fe425ad329b20cf95060cf81ced65edde79f7b3ef7",
+          "rust_shape": [
+            37594
+          ],
+          "native_sha256": "f736878ee15d9b02f1db63fe425ad329b20cf95060cf81ced65edde79f7b3ef7",
+          "native_shape": [
+            37594
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Area Elevation Info",
+          "rust_sha256": "07a543438caf11c00277d8b03c92cc8b9be549612f7c10bd42880af76de2d6aa",
+          "rust_shape": [
+            37594,
+            2
+          ],
+          "native_sha256": "07a543438caf11c00277d8b03c92cc8b9be549612f7c10bd42880af76de2d6aa",
+          "native_shape": [
+            37594,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Area Elevation Values",
+          "rust_sha256": "4ec828513fac215c9ebcdfbc088d7d60501b9c57126876ba16cee55f4f363982",
+          "rust_shape": [
+            434012,
+            4
+          ],
+          "native_sha256": "4ec828513fac215c9ebcdfbc088d7d60501b9c57126876ba16cee55f4f363982",
+          "native_shape": [
+            434012,
+            4
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Minimum Elevation",
+          "rust_sha256": "1fc2a6ad5867f6ae65adf131470f301d9a5ed4bacc27a1b7e289b844e0f53e9f",
+          "rust_shape": [
+            37594
+          ],
+          "native_sha256": "1fc2a6ad5867f6ae65adf131470f301d9a5ed4bacc27a1b7e289b844e0f53e9f",
+          "native_shape": [
+            37594
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Low Elevation Centroid",
+          "rust_sha256": "dbfb49f3789249924366da55f5780256ea38dfce4f11c640a1e058c121adee08",
+          "rust_shape": [
+            37594
+          ],
+          "native_sha256": "dbfb49f3789249924366da55f5780256ea38dfce4f11c640a1e058c121adee08",
+          "native_shape": [
+            37594
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Volume Elevation Info",
+          "rust_sha256": "8132be38ea72ba9ee61bf5cb658b2d23300b01cf0fadd6ec1787afd889b0027e",
+          "rust_shape": [
+            19597,
+            2
+          ],
+          "native_sha256": "8132be38ea72ba9ee61bf5cb658b2d23300b01cf0fadd6ec1787afd889b0027e",
+          "native_shape": [
+            19597,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Volume Elevation Values",
+          "rust_sha256": "08a41537172bb3d9831acfcc21f9921b0895a6766911095a11f21a809b7c8bf8",
+          "rust_shape": [
+            636950,
+            2
+          ],
+          "native_sha256": "08a41537172bb3d9831acfcc21f9921b0895a6766911095a11f21a809b7c8bf8",
+          "native_shape": [
+            636950,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Surface Area",
+          "rust_sha256": "b9e8a3f267da39fc8cb99d2eaf66e367141173d4ab76c596a9aa8b9950d71596",
+          "rust_shape": [
+            19597
+          ],
+          "native_sha256": "b9e8a3f267da39fc8cb99d2eaf66e367141173d4ab76c596a9aa8b9950d71596",
+          "native_shape": [
+            19597
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Minimum Elevation",
+          "rust_sha256": "d702802044a1afab2047b57fff24f9811fa699c802272a294b5d06c8d8a3cc38",
+          "rust_shape": [
+            19597
+          ],
+          "native_sha256": "d702802044a1afab2047b57fff24f9811fa699c802272a294b5d06c8d8a3cc38",
+          "native_shape": [
+            19597
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/FacePoints Elevation",
+          "rust_sha256": "efbcb77a584a46d08af583cc31995f46a2e2f6228c60ca584a0766142cd2e0bf",
+          "rust_shape": [
+            19529
+          ],
+          "native_sha256": "efbcb77a584a46d08af583cc31995f46a2e2f6228c60ca584a0766142cd2e0bf",
+          "native_shape": [
+            19529
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Attributes",
+          "rust_sha256": "ba3a422878ffbb04059c7094b6df3ff188031b466f32dc99f6fa1d1fb09b5682",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "ba3a422878ffbb04059c7094b6df3ff188031b466f32dc99f6fa1d1fb09b5682",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Calibration Table",
+          "rust_sha256": "39de073d2b2536648d86355205b9da0b0b65babeb903bbcb58e717e3bf7606fe",
+          "rust_shape": [
+            17
+          ],
+          "native_sha256": "39de073d2b2536648d86355205b9da0b0b65babeb903bbcb58e717e3bf7606fe",
+          "native_shape": [
+            17
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/External Faces",
+          "rust_sha256": "e12666009fdb08950dc5f056b212e644dce202a8b7252f48a04ef1184d7667ae",
+          "rust_shape": [
+            1116
+          ],
+          "native_sha256": "e12666009fdb08950dc5f056b212e644dce202a8b7252f48a04ef1184d7667ae",
+          "native_shape": [
+            1116
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Internal Cells",
+          "rust_sha256": "4c344e775f2579a9ab28099c337cd6b61c23d433377967d45cce0e545d75f8d0",
+          "rust_shape": [
+            694
+          ],
+          "native_sha256": "57da76a4d2f15cf9f8e8965ffcd83914ca9747a13818c0ae853ed4a2bb69c692",
+          "native_shape": [
+            694
+          ],
+          "status": "differs"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Internal Faces",
+          "rust_sha256": "65fc093face5b9c28b23f4300b38a9120550c3883391daf44c436d1abe1ab628",
+          "rust_shape": [
+            862
+          ],
+          "native_sha256": "65fc093face5b9c28b23f4300b38a9120550c3883391daf44c436d1abe1ab628",
+          "native_shape": [
+            862
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Polygon Info",
+          "rust_sha256": "203f11d971bcca333f2cf25c7a44d7871015b5960eb989a590b47e540d6c33cf",
+          "rust_shape": [
+            1,
+            4
+          ],
+          "native_sha256": "203f11d971bcca333f2cf25c7a44d7871015b5960eb989a590b47e540d6c33cf",
+          "native_shape": [
+            1,
+            4
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Polygon Parts",
+          "rust_sha256": "f07ca940ed4df9ff50e8dffacbd4d51e61d3201b539901719818946277f525ad",
+          "rust_shape": [
+            1,
+            2
+          ],
+          "native_sha256": "f07ca940ed4df9ff50e8dffacbd4d51e61d3201b539901719818946277f525ad",
+          "native_shape": [
+            1,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Polygon Points",
+          "rust_sha256": "9ab81a499367ac31b199857526e4bdf637cf499e53f870fde9e20119bb9eddf9",
+          "rust_shape": [
+            556,
+            2
+          ],
+          "native_sha256": "9ab81a499367ac31b199857526e4bdf637cf499e53f870fde9e20119bb9eddf9",
+          "native_shape": [
+            556,
+            2
+          ],
+          "status": "bitwise"
+        }
+      ],
+      "internal_cells_parity": {
+        "bitwise": false,
+        "rows": 694,
+        "native_rows": 694,
+        "same_set": true,
+        "same_bins_in_order": true
+      }
+    },
+    {
+      "project": "BaldEagleCrkMulti2D",
+      "geometry": "g09",
+      "native_runtime": "7.0.2",
+      "native": {
+        "native_hdf_sha256": "81b05041688362b86e41a0b862236018d26d883e18f9cfec820e24c497715771",
+        "hdf_version": "HEC-RAS 7.0.2 October 2026",
+        "retained_native_case": "bald-p03-stock",
+        "producer_receipt_sha256": "fba2d4e35e68a38a635cc05fd6630497777200a6d6d011f5d0c855b293894f50"
+      },
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "result": "bitwise \u2014 28/28 emitted datasets",
+      "scope_guard_components": null,
+      "emitted_datasets": 28,
+      "datasets": [
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Profile Info",
+          "rust_sha256": "dee8869e3fbe3f3bf2c4fbe80321d02818d19c9a32f2f2bee1a1d5288fbe2b36",
+          "rust_shape": [
+            37594,
+            2
+          ],
+          "native_sha256": "dee8869e3fbe3f3bf2c4fbe80321d02818d19c9a32f2f2bee1a1d5288fbe2b36",
+          "native_shape": [
+            37594,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Profile Values",
+          "rust_sha256": "63d4344eda52b30aa81f53770d69f0a89d27e94f627a49e929145f8d2cf0790e",
+          "rust_shape": [
+            666881,
+            2
+          ],
+          "native_sha256": "63d4344eda52b30aa81f53770d69f0a89d27e94f627a49e929145f8d2cf0790e",
+          "native_shape": [
+            666881,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Center Manning's n",
+          "rust_sha256": "17862496fbfb3e1ca6fb095c022c3ecf8d79149b4495b1dd7f82938eef3da9f9",
+          "rust_shape": [
+            19597
+          ],
+          "native_sha256": "17862496fbfb3e1ca6fb095c022c3ecf8d79149b4495b1dd7f82938eef3da9f9",
+          "native_shape": [
+            19597
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Curve Number",
+          "rust_sha256": "325445f0b1b52a2ebcbdb612dbd1003d5bd0e9a4f33b50eaba8754ae4c92d5a2",
+          "rust_shape": [
+            18066
+          ],
+          "native_sha256": "325445f0b1b52a2ebcbdb612dbd1003d5bd0e9a4f33b50eaba8754ae4c92d5a2",
+          "native_shape": [
+            18066
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Abstraction Ratio",
+          "rust_sha256": "5db770e4c0bebe8763a96190d2f74287c08171970c182b28e8ffe4ec3bd35f06",
+          "rust_shape": [
+            18066
+          ],
+          "native_sha256": "5db770e4c0bebe8763a96190d2f74287c08171970c182b28e8ffe4ec3bd35f06",
+          "native_shape": [
+            18066
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Minimum Infiltration Rate",
+          "rust_sha256": "b1cfdb62a3cb5072854afb9388249d3fad5bed248633bfcb26968e21949b7139",
+          "rust_shape": [
+            18066
+          ],
+          "native_sha256": "b1cfdb62a3cb5072854afb9388249d3fad5bed248633bfcb26968e21949b7139",
+          "native_shape": [
+            18066
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Cell Center Classifications",
+          "rust_sha256": "50da7d6e8f5f516573fec2d651abb691a468b6e608b346d61661af71c338718f",
+          "rust_shape": [
+            18066
+          ],
+          "native_sha256": "50da7d6e8f5f516573fec2d651abb691a468b6e608b346d61661af71c338718f",
+          "native_shape": [
+            18066
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Infiltration/Face Center Classifications",
+          "rust_sha256": "3ad1736505b1c571b8ccbaa3d416aa779b58c63846fecd376b45aa275193abd5",
+          "rust_shape": [
+            37594
+          ],
+          "native_sha256": "3ad1736505b1c571b8ccbaa3d416aa779b58c63846fecd376b45aa275193abd5",
+          "native_shape": [
+            37594
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Percent Impervious/Percent Impervious",
+          "rust_sha256": "2f8f09a08c64efae73b37182847c19c1a981bb2c9a14dce25d2c292ff771bdb8",
+          "rust_shape": [
+            18066
+          ],
+          "native_sha256": "2f8f09a08c64efae73b37182847c19c1a981bb2c9a14dce25d2c292ff771bdb8",
+          "native_shape": [
+            18066
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Percent Impervious/Cell Center Classifications",
+          "rust_sha256": "1c5246c998dbb3441569c4a767b13e93259b5f66cb5355becf5dc009c25f1fb6",
+          "rust_shape": [
+            18066
+          ],
+          "native_sha256": "1c5246c998dbb3441569c4a767b13e93259b5f66cb5355becf5dc009c25f1fb6",
+          "native_shape": [
+            18066
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Percent Impervious/Face Center Classifications",
+          "rust_sha256": "f736878ee15d9b02f1db63fe425ad329b20cf95060cf81ced65edde79f7b3ef7",
+          "rust_shape": [
+            37594
+          ],
+          "native_sha256": "f736878ee15d9b02f1db63fe425ad329b20cf95060cf81ced65edde79f7b3ef7",
+          "native_shape": [
+            37594
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Area Elevation Info",
+          "rust_sha256": "07a543438caf11c00277d8b03c92cc8b9be549612f7c10bd42880af76de2d6aa",
+          "rust_shape": [
+            37594,
+            2
+          ],
+          "native_sha256": "07a543438caf11c00277d8b03c92cc8b9be549612f7c10bd42880af76de2d6aa",
+          "native_shape": [
+            37594,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Area Elevation Values",
+          "rust_sha256": "4ec828513fac215c9ebcdfbc088d7d60501b9c57126876ba16cee55f4f363982",
+          "rust_shape": [
+            434012,
+            4
+          ],
+          "native_sha256": "4ec828513fac215c9ebcdfbc088d7d60501b9c57126876ba16cee55f4f363982",
+          "native_shape": [
+            434012,
+            4
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Minimum Elevation",
+          "rust_sha256": "1fc2a6ad5867f6ae65adf131470f301d9a5ed4bacc27a1b7e289b844e0f53e9f",
+          "rust_shape": [
+            37594
+          ],
+          "native_sha256": "1fc2a6ad5867f6ae65adf131470f301d9a5ed4bacc27a1b7e289b844e0f53e9f",
+          "native_shape": [
+            37594
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Low Elevation Centroid",
+          "rust_sha256": "dbfb49f3789249924366da55f5780256ea38dfce4f11c640a1e058c121adee08",
+          "rust_shape": [
+            37594
+          ],
+          "native_sha256": "dbfb49f3789249924366da55f5780256ea38dfce4f11c640a1e058c121adee08",
+          "native_shape": [
+            37594
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Volume Elevation Info",
+          "rust_sha256": "8132be38ea72ba9ee61bf5cb658b2d23300b01cf0fadd6ec1787afd889b0027e",
+          "rust_shape": [
+            19597,
+            2
+          ],
+          "native_sha256": "8132be38ea72ba9ee61bf5cb658b2d23300b01cf0fadd6ec1787afd889b0027e",
+          "native_shape": [
+            19597,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Volume Elevation Values",
+          "rust_sha256": "08a41537172bb3d9831acfcc21f9921b0895a6766911095a11f21a809b7c8bf8",
+          "rust_shape": [
+            636950,
+            2
+          ],
+          "native_sha256": "08a41537172bb3d9831acfcc21f9921b0895a6766911095a11f21a809b7c8bf8",
+          "native_shape": [
+            636950,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Surface Area",
+          "rust_sha256": "b9e8a3f267da39fc8cb99d2eaf66e367141173d4ab76c596a9aa8b9950d71596",
+          "rust_shape": [
+            19597
+          ],
+          "native_sha256": "b9e8a3f267da39fc8cb99d2eaf66e367141173d4ab76c596a9aa8b9950d71596",
+          "native_shape": [
+            19597
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Minimum Elevation",
+          "rust_sha256": "d702802044a1afab2047b57fff24f9811fa699c802272a294b5d06c8d8a3cc38",
+          "rust_shape": [
+            19597
+          ],
+          "native_sha256": "d702802044a1afab2047b57fff24f9811fa699c802272a294b5d06c8d8a3cc38",
+          "native_shape": [
+            19597
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/FacePoints Elevation",
+          "rust_sha256": "efbcb77a584a46d08af583cc31995f46a2e2f6228c60ca584a0766142cd2e0bf",
+          "rust_shape": [
+            19529
+          ],
+          "native_sha256": "efbcb77a584a46d08af583cc31995f46a2e2f6228c60ca584a0766142cd2e0bf",
+          "native_shape": [
+            19529
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Attributes",
+          "rust_sha256": "ba3a422878ffbb04059c7094b6df3ff188031b466f32dc99f6fa1d1fb09b5682",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "ba3a422878ffbb04059c7094b6df3ff188031b466f32dc99f6fa1d1fb09b5682",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Calibration Table",
+          "rust_sha256": "39de073d2b2536648d86355205b9da0b0b65babeb903bbcb58e717e3bf7606fe",
+          "rust_shape": [
+            17
+          ],
+          "native_sha256": "39de073d2b2536648d86355205b9da0b0b65babeb903bbcb58e717e3bf7606fe",
+          "native_shape": [
+            17
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/External Faces",
+          "rust_sha256": "e12666009fdb08950dc5f056b212e644dce202a8b7252f48a04ef1184d7667ae",
+          "rust_shape": [
+            1116
+          ],
+          "native_sha256": "e12666009fdb08950dc5f056b212e644dce202a8b7252f48a04ef1184d7667ae",
+          "native_shape": [
+            1116
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Internal Cells",
+          "rust_sha256": "4c344e775f2579a9ab28099c337cd6b61c23d433377967d45cce0e545d75f8d0",
+          "rust_shape": [
+            694
+          ],
+          "native_sha256": "4c344e775f2579a9ab28099c337cd6b61c23d433377967d45cce0e545d75f8d0",
+          "native_shape": [
+            694
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Internal Faces",
+          "rust_sha256": "65fc093face5b9c28b23f4300b38a9120550c3883391daf44c436d1abe1ab628",
+          "rust_shape": [
+            862
+          ],
+          "native_sha256": "65fc093face5b9c28b23f4300b38a9120550c3883391daf44c436d1abe1ab628",
+          "native_shape": [
+            862
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Polygon Info",
+          "rust_sha256": "203f11d971bcca333f2cf25c7a44d7871015b5960eb989a590b47e540d6c33cf",
+          "rust_shape": [
+            1,
+            4
+          ],
+          "native_sha256": "203f11d971bcca333f2cf25c7a44d7871015b5960eb989a590b47e540d6c33cf",
+          "native_shape": [
+            1,
+            4
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Polygon Parts",
+          "rust_sha256": "f07ca940ed4df9ff50e8dffacbd4d51e61d3201b539901719818946277f525ad",
+          "rust_shape": [
+            1,
+            2
+          ],
+          "native_sha256": "f07ca940ed4df9ff50e8dffacbd4d51e61d3201b539901719818946277f525ad",
+          "native_shape": [
+            1,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Polygon Points",
+          "rust_sha256": "9ab81a499367ac31b199857526e4bdf637cf499e53f870fde9e20119bb9eddf9",
+          "rust_shape": [
+            556,
+            2
+          ],
+          "native_sha256": "9ab81a499367ac31b199857526e4bdf637cf499e53f870fde9e20119bb9eddf9",
+          "native_shape": [
+            556,
+            2
+          ],
+          "status": "bitwise"
+        }
+      ],
+      "internal_cells_parity": {
+        "bitwise": true,
+        "rows": 694,
+        "native_rows": 694,
+        "same_set": true,
+        "same_bins_in_order": true
+      },
+      "structure_diagnostics": {
+        "bridge_connectivity_datasets": null,
+        "bridge_family": {
+          "status": "refused",
+          "reason": "2D-bridge family of curves (Property Tables/<area>, <bridge>) is not regenerated: it is the 1D four-section bridge problem, and the 1D bridge engine (feat/1d-bridges-r8, 8841aa0) reproduces no whole native bridge table yet; native RasGeomPreprocess must compute it"
+        },
+        "default_weir_connectivity": {
+          "bitwise": true,
+          "dtype_matches": true,
+          "native_rows": 56,
+          "rust_rows": 56,
+          "differing_rows": 0,
+          "first_differing_row": null
+        }
+      }
+    },
+    {
+      "project": "BaldEagleCrkMulti2D",
+      "geometry": "g10",
+      "native_runtime": "7.0.1",
+      "native": {
+        "native_hdf_sha256": "dd5eb4bf694ba3f51597b8431b624f1e86da4adedd3cadf961e1a3c5ed3306ce",
+        "hdf_version": "HEC-RAS 7.0.1 June 2026",
+        "retained_native_case": "be-g10",
+        "producer_receipt_sha256": "2fd45e2759b90f0540740f108480211a11d97f58eb0f38ed50af983826720e5a"
+      },
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "river-reaches",
+        "cross-sections",
+        "bridges",
+        "lateral-structures",
+        "storage-areas"
+      ],
+      "emitted_datasets": 0,
+      "datasets": []
+    },
+    {
+      "project": "BaldEagleCrkMulti2D",
+      "geometry": "g10",
+      "native_runtime": "7.0.2",
+      "native": {
+        "native_hdf_sha256": "8c6b70c76444ef2120c7bfe53904d240d2d01482d35f086687538f485e741843",
+        "hdf_version": "HEC-RAS 7.0.2 October 2026",
+        "retained_native_case": "bald-p17-stock-dss-180s",
+        "producer_receipt_sha256": "88297ceef84dbe77dbabb6993375c212e64f811c598dea9d5ed46d96f1dd9cd1"
+      },
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "river-reaches",
+        "cross-sections",
+        "bridges",
+        "lateral-structures",
+        "storage-areas"
+      ],
+      "emitted_datasets": 0,
+      "datasets": [],
+      "structure_diagnostics": {
+        "bridge_connectivity_datasets": null,
+        "bridge_family": {
+          "status": "refused",
+          "reason": "2D-bridge family of curves (Property Tables/<area>, <bridge>) is not regenerated: it is the 1D four-section bridge problem, and the 1D bridge engine (feat/1d-bridges-r8, 8841aa0) reproduces no whole native bridge table yet; native RasGeomPreprocess must compute it"
+        },
+        "default_weir_connectivity": {
+          "status": "not_reproduced",
+          "reason": "some structure's rows are refused"
+        }
+      }
+    },
+    {
+      "project": "BaldEagleCrkMulti2D",
+      "geometry": "g11",
+      "native_runtime": "7.0.1",
+      "native": {
+        "native_hdf_sha256": "2a21aa3fe4e65e3e87570042efd33fb05fdd6e45dceb0890b7dc3b9159e066a2",
+        "hdf_version": "HEC-RAS 7.0.1 June 2026",
+        "retained_native_case": "be-g11",
+        "producer_receipt_sha256": "43c8b5e1dadef92884cde554cde98f9b7dd6dcb02bc4ba0fed8d7a17701bf1c0"
+      },
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "result": "bitwise \u2014 24/24 emitted datasets",
+      "scope_guard_components": null,
+      "emitted_datasets": 24,
+      "datasets": [
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Profile Info",
+          "rust_sha256": "8360a7bdba95fc8705b79e48ecd07499a1120ea632bad02214525a24a284476d",
+          "rust_shape": [
+            7295,
+            2
+          ],
+          "native_sha256": "8360a7bdba95fc8705b79e48ecd07499a1120ea632bad02214525a24a284476d",
+          "native_shape": [
+            7295,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Profile Values",
+          "rust_sha256": "ce81bf2c22219d1217d57bc44c6c30712ab8a768c79470d9d51949fd1d4040d7",
+          "rust_shape": [
+            288279,
+            2
+          ],
+          "native_sha256": "ce81bf2c22219d1217d57bc44c6c30712ab8a768c79470d9d51949fd1d4040d7",
+          "native_shape": [
+            288279,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Center Manning's n",
+          "rust_sha256": "b3ba42962398abc8b9ac8bc1a7ba8a74306305e68b406f4356b8769e99443abd",
+          "rust_shape": [
+            3947
+          ],
+          "native_sha256": "b3ba42962398abc8b9ac8bc1a7ba8a74306305e68b406f4356b8769e99443abd",
+          "native_shape": [
+            3947
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Area Elevation Info",
+          "rust_sha256": "f1541de94dbd95691b32e940efcad9cbe50590faf3543ad18d671dfe5559cf30",
+          "rust_shape": [
+            7295,
+            2
+          ],
+          "native_sha256": "f1541de94dbd95691b32e940efcad9cbe50590faf3543ad18d671dfe5559cf30",
+          "native_shape": [
+            7295,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Area Elevation Values",
+          "rust_sha256": "f52d921d8515555794ebb5e84c925f19fb35649190472a15be3fefa3f13214f8",
+          "rust_shape": [
+            94234,
+            4
+          ],
+          "native_sha256": "f52d921d8515555794ebb5e84c925f19fb35649190472a15be3fefa3f13214f8",
+          "native_shape": [
+            94234,
+            4
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Minimum Elevation",
+          "rust_sha256": "0e9a43aa7e80002223bcafc5942325a61c23c46a5228c4b3ff0034df9e41f8a2",
+          "rust_shape": [
+            7295
+          ],
+          "native_sha256": "0e9a43aa7e80002223bcafc5942325a61c23c46a5228c4b3ff0034df9e41f8a2",
+          "native_shape": [
+            7295
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Low Elevation Centroid",
+          "rust_sha256": "9d7d971b0dfa3bb1e2a5116b08cfb7e9cbc4e49b1ca883cd1815895b90aa5a36",
+          "rust_shape": [
+            7295
+          ],
+          "native_sha256": "9d7d971b0dfa3bb1e2a5116b08cfb7e9cbc4e49b1ca883cd1815895b90aa5a36",
+          "native_shape": [
+            7295
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Volume Elevation Info",
+          "rust_sha256": "b7afbd4e3710423a262501c1f5dc18fc4dc81e765326ea7c4c047ea2862e1a8e",
+          "rust_shape": [
+            3947,
+            2
+          ],
+          "native_sha256": "b7afbd4e3710423a262501c1f5dc18fc4dc81e765326ea7c4c047ea2862e1a8e",
+          "native_shape": [
+            3947,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Volume Elevation Values",
+          "rust_sha256": "6449384cf080915ec222b77e3654ac5ee100dd8d1edd980a69c29138004b2c96",
+          "rust_shape": [
+            149564,
+            2
+          ],
+          "native_sha256": "6449384cf080915ec222b77e3654ac5ee100dd8d1edd980a69c29138004b2c96",
+          "native_shape": [
+            149564,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Surface Area",
+          "rust_sha256": "5ff5ebb34c648392b3a11786e4379c829538ea6446d7ec9ccc25b187d82638d0",
+          "rust_shape": [
+            3947
+          ],
+          "native_sha256": "5ff5ebb34c648392b3a11786e4379c829538ea6446d7ec9ccc25b187d82638d0",
+          "native_shape": [
+            3947
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Minimum Elevation",
+          "rust_sha256": "c91f09d81ca28c9156509ed0c050a802d7b875923dfd50190e7ca4013fef7d04",
+          "rust_shape": [
+            3947
+          ],
+          "native_sha256": "c91f09d81ca28c9156509ed0c050a802d7b875923dfd50190e7ca4013fef7d04",
+          "native_shape": [
+            3947
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/FacePoints Elevation",
+          "rust_sha256": "9aa71a36d173da633777a8fbb2c9a7699190cb2626bfb838bd2185ba4a1f3ceb",
+          "rust_shape": [
+            3937
+          ],
+          "native_sha256": "9aa71a36d173da633777a8fbb2c9a7699190cb2626bfb838bd2185ba4a1f3ceb",
+          "native_shape": [
+            3937
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/Upper 2D Area/Faces Profile Info",
+          "rust_sha256": "d3026eb6ff3a9800f57625055d8e60e31d1ebf2e14541082ee3e1368f03acc6e",
+          "rust_shape": [
+            2286,
+            2
+          ],
+          "native_sha256": "d3026eb6ff3a9800f57625055d8e60e31d1ebf2e14541082ee3e1368f03acc6e",
+          "native_shape": [
+            2286,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/Upper 2D Area/Faces Profile Values",
+          "rust_sha256": "e2573b99ceae8cd49b05a5fae6cdcd2c47c3dcdfe8652624f60c8219c7e0df10",
+          "rust_shape": [
+            96972,
+            2
+          ],
+          "native_sha256": "e2573b99ceae8cd49b05a5fae6cdcd2c47c3dcdfe8652624f60c8219c7e0df10",
+          "native_shape": [
+            96972,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/Upper 2D Area/Cells Center Manning's n",
+          "rust_sha256": "a2c57337dbd590f84910d69598d9ebd4e35360e0c9d6294f70d8fb1c452cfd2c",
+          "rust_shape": [
+            1251
+          ],
+          "native_sha256": "a2c57337dbd590f84910d69598d9ebd4e35360e0c9d6294f70d8fb1c452cfd2c",
+          "native_shape": [
+            1251
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/Upper 2D Area/Faces Area Elevation Info",
+          "rust_sha256": "2d3711f0721ca05debe349a747f4606ed879cbea0a208e931c71ba0444187ce8",
+          "rust_shape": [
+            2286,
+            2
+          ],
+          "native_sha256": "2d3711f0721ca05debe349a747f4606ed879cbea0a208e931c71ba0444187ce8",
+          "native_shape": [
+            2286,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/Upper 2D Area/Faces Area Elevation Values",
+          "rust_sha256": "f1e32a7d9d95aee3fbb8a671b2e386e03d9d377d2a6479b65289306cadadf7b8",
+          "rust_shape": [
+            31735,
+            4
+          ],
+          "native_sha256": "f1e32a7d9d95aee3fbb8a671b2e386e03d9d377d2a6479b65289306cadadf7b8",
+          "native_shape": [
+            31735,
+            4
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/Upper 2D Area/Faces Minimum Elevation",
+          "rust_sha256": "8fc150a8aa9f1f67bf63c573b3ebab4ff64e52775516a0f466a1ef5ebadfee98",
+          "rust_shape": [
+            2286
+          ],
+          "native_sha256": "8fc150a8aa9f1f67bf63c573b3ebab4ff64e52775516a0f466a1ef5ebadfee98",
+          "native_shape": [
+            2286
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/Upper 2D Area/Faces Low Elevation Centroid",
+          "rust_sha256": "2fd568668aec02a047ddea31e87e7aadfb6201bc2f56c6275cccc1a80193cffe",
+          "rust_shape": [
+            2286
+          ],
+          "native_sha256": "2fd568668aec02a047ddea31e87e7aadfb6201bc2f56c6275cccc1a80193cffe",
+          "native_shape": [
+            2286
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/Upper 2D Area/Cells Volume Elevation Info",
+          "rust_sha256": "b6ed425b247ea9b438ad8f402a9978cca8876d1966c82648914e367de4f4d99a",
+          "rust_shape": [
+            1251,
+            2
+          ],
+          "native_sha256": "b6ed425b247ea9b438ad8f402a9978cca8876d1966c82648914e367de4f4d99a",
+          "native_shape": [
+            1251,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/Upper 2D Area/Cells Volume Elevation Values",
+          "rust_sha256": "b4f3e5f425343078debd3362c3e476b34aee07f9fc578168fe4f557f5bda5a46",
+          "rust_shape": [
+            51065,
+            2
+          ],
+          "native_sha256": "b4f3e5f425343078debd3362c3e476b34aee07f9fc578168fe4f557f5bda5a46",
+          "native_shape": [
+            51065,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/Upper 2D Area/Cells Surface Area",
+          "rust_sha256": "c52198582db600892185d3e50fc72f92c9c3616441bbe29bb92b4930fa60d499",
+          "rust_shape": [
+            1251
+          ],
+          "native_sha256": "c52198582db600892185d3e50fc72f92c9c3616441bbe29bb92b4930fa60d499",
+          "native_shape": [
+            1251
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/Upper 2D Area/Cells Minimum Elevation",
+          "rust_sha256": "ee453a20b3f1fa75751844e6869308d34d1d7033808f77ac5a4dc3c306000928",
+          "rust_shape": [
+            1251
+          ],
+          "native_sha256": "ee453a20b3f1fa75751844e6869308d34d1d7033808f77ac5a4dc3c306000928",
+          "native_shape": [
+            1251
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/Upper 2D Area/FacePoints Elevation",
+          "rust_sha256": "1a9ab9bccad1b1c92adaf76632d621c746bb68b6003f0673062992c9720ff63a",
+          "rust_shape": [
+            1221
+          ],
+          "native_sha256": "1a9ab9bccad1b1c92adaf76632d621c746bb68b6003f0673062992c9720ff63a",
+          "native_shape": [
+            1221
+          ],
+          "status": "bitwise"
+        }
+      ]
+    },
+    {
+      "project": "BaldEagleCrkMulti2D",
+      "geometry": "g11",
+      "native_runtime": "7.0.2",
+      "native": {
+        "native_hdf_sha256": "b808e3a08be0d1b79b31ea6bd8bd8db1aa702194cf38b195da5e453f8c107bf9",
+        "hdf_version": "HEC-RAS 7.0.2 October 2026",
+        "retained_native_case": "bald-p18-stock",
+        "producer_receipt_sha256": "b98b50f4b674cecd79a6389f91a1df0f05e35aba119a7463cdd978552e8bde48"
+      },
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "result": "bitwise \u2014 24/24 emitted datasets",
+      "scope_guard_components": null,
+      "emitted_datasets": 24,
+      "datasets": [
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Profile Info",
+          "rust_sha256": "8360a7bdba95fc8705b79e48ecd07499a1120ea632bad02214525a24a284476d",
+          "rust_shape": [
+            7295,
+            2
+          ],
+          "native_sha256": "8360a7bdba95fc8705b79e48ecd07499a1120ea632bad02214525a24a284476d",
+          "native_shape": [
+            7295,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Profile Values",
+          "rust_sha256": "ce81bf2c22219d1217d57bc44c6c30712ab8a768c79470d9d51949fd1d4040d7",
+          "rust_shape": [
+            288279,
+            2
+          ],
+          "native_sha256": "ce81bf2c22219d1217d57bc44c6c30712ab8a768c79470d9d51949fd1d4040d7",
+          "native_shape": [
+            288279,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Center Manning's n",
+          "rust_sha256": "b3ba42962398abc8b9ac8bc1a7ba8a74306305e68b406f4356b8769e99443abd",
+          "rust_shape": [
+            3947
+          ],
+          "native_sha256": "b3ba42962398abc8b9ac8bc1a7ba8a74306305e68b406f4356b8769e99443abd",
+          "native_shape": [
+            3947
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Area Elevation Info",
+          "rust_sha256": "f1541de94dbd95691b32e940efcad9cbe50590faf3543ad18d671dfe5559cf30",
+          "rust_shape": [
+            7295,
+            2
+          ],
+          "native_sha256": "f1541de94dbd95691b32e940efcad9cbe50590faf3543ad18d671dfe5559cf30",
+          "native_shape": [
+            7295,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Area Elevation Values",
+          "rust_sha256": "f52d921d8515555794ebb5e84c925f19fb35649190472a15be3fefa3f13214f8",
+          "rust_shape": [
+            94234,
+            4
+          ],
+          "native_sha256": "f52d921d8515555794ebb5e84c925f19fb35649190472a15be3fefa3f13214f8",
+          "native_shape": [
+            94234,
+            4
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Minimum Elevation",
+          "rust_sha256": "0e9a43aa7e80002223bcafc5942325a61c23c46a5228c4b3ff0034df9e41f8a2",
+          "rust_shape": [
+            7295
+          ],
+          "native_sha256": "0e9a43aa7e80002223bcafc5942325a61c23c46a5228c4b3ff0034df9e41f8a2",
+          "native_shape": [
+            7295
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Low Elevation Centroid",
+          "rust_sha256": "9d7d971b0dfa3bb1e2a5116b08cfb7e9cbc4e49b1ca883cd1815895b90aa5a36",
+          "rust_shape": [
+            7295
+          ],
+          "native_sha256": "9d7d971b0dfa3bb1e2a5116b08cfb7e9cbc4e49b1ca883cd1815895b90aa5a36",
+          "native_shape": [
+            7295
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Volume Elevation Info",
+          "rust_sha256": "b7afbd4e3710423a262501c1f5dc18fc4dc81e765326ea7c4c047ea2862e1a8e",
+          "rust_shape": [
+            3947,
+            2
+          ],
+          "native_sha256": "b7afbd4e3710423a262501c1f5dc18fc4dc81e765326ea7c4c047ea2862e1a8e",
+          "native_shape": [
+            3947,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Volume Elevation Values",
+          "rust_sha256": "6449384cf080915ec222b77e3654ac5ee100dd8d1edd980a69c29138004b2c96",
+          "rust_shape": [
+            149564,
+            2
+          ],
+          "native_sha256": "6449384cf080915ec222b77e3654ac5ee100dd8d1edd980a69c29138004b2c96",
+          "native_shape": [
+            149564,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Surface Area",
+          "rust_sha256": "5ff5ebb34c648392b3a11786e4379c829538ea6446d7ec9ccc25b187d82638d0",
+          "rust_shape": [
+            3947
+          ],
+          "native_sha256": "5ff5ebb34c648392b3a11786e4379c829538ea6446d7ec9ccc25b187d82638d0",
+          "native_shape": [
+            3947
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Minimum Elevation",
+          "rust_sha256": "c91f09d81ca28c9156509ed0c050a802d7b875923dfd50190e7ca4013fef7d04",
+          "rust_shape": [
+            3947
+          ],
+          "native_sha256": "c91f09d81ca28c9156509ed0c050a802d7b875923dfd50190e7ca4013fef7d04",
+          "native_shape": [
+            3947
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/FacePoints Elevation",
+          "rust_sha256": "9aa71a36d173da633777a8fbb2c9a7699190cb2626bfb838bd2185ba4a1f3ceb",
+          "rust_shape": [
+            3937
+          ],
+          "native_sha256": "9aa71a36d173da633777a8fbb2c9a7699190cb2626bfb838bd2185ba4a1f3ceb",
+          "native_shape": [
+            3937
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/Upper 2D Area/Faces Profile Info",
+          "rust_sha256": "d3026eb6ff3a9800f57625055d8e60e31d1ebf2e14541082ee3e1368f03acc6e",
+          "rust_shape": [
+            2286,
+            2
+          ],
+          "native_sha256": "d3026eb6ff3a9800f57625055d8e60e31d1ebf2e14541082ee3e1368f03acc6e",
+          "native_shape": [
+            2286,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/Upper 2D Area/Faces Profile Values",
+          "rust_sha256": "e2573b99ceae8cd49b05a5fae6cdcd2c47c3dcdfe8652624f60c8219c7e0df10",
+          "rust_shape": [
+            96972,
+            2
+          ],
+          "native_sha256": "e2573b99ceae8cd49b05a5fae6cdcd2c47c3dcdfe8652624f60c8219c7e0df10",
+          "native_shape": [
+            96972,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/Upper 2D Area/Cells Center Manning's n",
+          "rust_sha256": "a2c57337dbd590f84910d69598d9ebd4e35360e0c9d6294f70d8fb1c452cfd2c",
+          "rust_shape": [
+            1251
+          ],
+          "native_sha256": "a2c57337dbd590f84910d69598d9ebd4e35360e0c9d6294f70d8fb1c452cfd2c",
+          "native_shape": [
+            1251
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/Upper 2D Area/Faces Area Elevation Info",
+          "rust_sha256": "2d3711f0721ca05debe349a747f4606ed879cbea0a208e931c71ba0444187ce8",
+          "rust_shape": [
+            2286,
+            2
+          ],
+          "native_sha256": "2d3711f0721ca05debe349a747f4606ed879cbea0a208e931c71ba0444187ce8",
+          "native_shape": [
+            2286,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/Upper 2D Area/Faces Area Elevation Values",
+          "rust_sha256": "f1e32a7d9d95aee3fbb8a671b2e386e03d9d377d2a6479b65289306cadadf7b8",
+          "rust_shape": [
+            31735,
+            4
+          ],
+          "native_sha256": "f1e32a7d9d95aee3fbb8a671b2e386e03d9d377d2a6479b65289306cadadf7b8",
+          "native_shape": [
+            31735,
+            4
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/Upper 2D Area/Faces Minimum Elevation",
+          "rust_sha256": "8fc150a8aa9f1f67bf63c573b3ebab4ff64e52775516a0f466a1ef5ebadfee98",
+          "rust_shape": [
+            2286
+          ],
+          "native_sha256": "8fc150a8aa9f1f67bf63c573b3ebab4ff64e52775516a0f466a1ef5ebadfee98",
+          "native_shape": [
+            2286
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/Upper 2D Area/Faces Low Elevation Centroid",
+          "rust_sha256": "2fd568668aec02a047ddea31e87e7aadfb6201bc2f56c6275cccc1a80193cffe",
+          "rust_shape": [
+            2286
+          ],
+          "native_sha256": "2fd568668aec02a047ddea31e87e7aadfb6201bc2f56c6275cccc1a80193cffe",
+          "native_shape": [
+            2286
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/Upper 2D Area/Cells Volume Elevation Info",
+          "rust_sha256": "b6ed425b247ea9b438ad8f402a9978cca8876d1966c82648914e367de4f4d99a",
+          "rust_shape": [
+            1251,
+            2
+          ],
+          "native_sha256": "b6ed425b247ea9b438ad8f402a9978cca8876d1966c82648914e367de4f4d99a",
+          "native_shape": [
+            1251,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/Upper 2D Area/Cells Volume Elevation Values",
+          "rust_sha256": "b4f3e5f425343078debd3362c3e476b34aee07f9fc578168fe4f557f5bda5a46",
+          "rust_shape": [
+            51065,
+            2
+          ],
+          "native_sha256": "b4f3e5f425343078debd3362c3e476b34aee07f9fc578168fe4f557f5bda5a46",
+          "native_shape": [
+            51065,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/Upper 2D Area/Cells Surface Area",
+          "rust_sha256": "c52198582db600892185d3e50fc72f92c9c3616441bbe29bb92b4930fa60d499",
+          "rust_shape": [
+            1251
+          ],
+          "native_sha256": "c52198582db600892185d3e50fc72f92c9c3616441bbe29bb92b4930fa60d499",
+          "native_shape": [
+            1251
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/Upper 2D Area/Cells Minimum Elevation",
+          "rust_sha256": "ee453a20b3f1fa75751844e6869308d34d1d7033808f77ac5a4dc3c306000928",
+          "rust_shape": [
+            1251
+          ],
+          "native_sha256": "ee453a20b3f1fa75751844e6869308d34d1d7033808f77ac5a4dc3c306000928",
+          "native_shape": [
+            1251
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/Upper 2D Area/FacePoints Elevation",
+          "rust_sha256": "1a9ab9bccad1b1c92adaf76632d621c746bb68b6003f0673062992c9720ff63a",
+          "rust_shape": [
+            1221
+          ],
+          "native_sha256": "1a9ab9bccad1b1c92adaf76632d621c746bb68b6003f0673062992c9720ff63a",
+          "native_shape": [
+            1221
+          ],
+          "status": "bitwise"
+        }
+      ],
+      "structure_diagnostics": {
+        "bridge_connectivity_datasets": null,
+        "bridge_family": {
+          "status": "refused",
+          "reason": "2D-bridge family of curves (Property Tables/<area>, <bridge>) is not regenerated: it is the 1D four-section bridge problem, and the 1D bridge engine (feat/1d-bridges-r8, 8841aa0) reproduces no whole native bridge table yet; native RasGeomPreprocess must compute it"
+        },
+        "default_weir_connectivity": {
+          "bitwise": true,
+          "dtype_matches": true,
+          "native_rows": 25,
+          "rust_rows": 25,
+          "differing_rows": 0,
+          "first_differing_row": null
+        }
+      }
+    },
+    {
+      "project": "BaldEagleCrkMulti2D",
+      "geometry": "g12",
+      "native_runtime": "7.0.1",
+      "native": {
+        "native_hdf_sha256": "d08fe6500fc1de699d0b23e5d3bd56b3a7b5274e878b91738482807a8cdc370f",
+        "hdf_version": "HEC-RAS 7.0.1 June 2026",
+        "retained_native_case": "be-g12",
+        "producer_receipt_sha256": "df7e3a44626d4454e1c77500f36623cb31ae015f78b20b83f95ab89dbf808b03"
+      },
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "result": "bitwise \u2014 13/13 emitted datasets",
+      "scope_guard_components": null,
+      "emitted_datasets": 13,
+      "datasets": [
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Profile Info",
+          "rust_sha256": "199879b1145ce93439435ae18e4aad648212e68d090cb8af79dca90d8e4ad770",
+          "rust_shape": [
+            7461,
+            2
+          ],
+          "native_sha256": "199879b1145ce93439435ae18e4aad648212e68d090cb8af79dca90d8e4ad770",
+          "native_shape": [
+            7461,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Profile Values",
+          "rust_sha256": "7fd8c0e00de4690d7bbc78ed76c55515f548fc0460ed3d15a9aa30e510c2eae6",
+          "rust_shape": [
+            289604,
+            2
+          ],
+          "native_sha256": "7fd8c0e00de4690d7bbc78ed76c55515f548fc0460ed3d15a9aa30e510c2eae6",
+          "native_shape": [
+            289604,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Center Manning's n",
+          "rust_sha256": "94f7681a824c8e98ef54af24b10c1575de49aa07045df752b04d1d6ee780a3e1",
+          "rust_shape": [
+            4026
+          ],
+          "native_sha256": "94f7681a824c8e98ef54af24b10c1575de49aa07045df752b04d1d6ee780a3e1",
+          "native_shape": [
+            4026
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Area Elevation Info",
+          "rust_sha256": "ea5cc2d2a1c9fab4b7bbc3ca580bc21256706404ffe0f91a0f7096ca2c8c759e",
+          "rust_shape": [
+            7461,
+            2
+          ],
+          "native_sha256": "ea5cc2d2a1c9fab4b7bbc3ca580bc21256706404ffe0f91a0f7096ca2c8c759e",
+          "native_shape": [
+            7461,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Area Elevation Values",
+          "rust_sha256": "5bbaad3174f26f3fb70b04d584ea1080113ddcd68f68825cac751a9b60038b23",
+          "rust_shape": [
+            96419,
+            4
+          ],
+          "native_sha256": "5bbaad3174f26f3fb70b04d584ea1080113ddcd68f68825cac751a9b60038b23",
+          "native_shape": [
+            96419,
+            4
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Minimum Elevation",
+          "rust_sha256": "be0030d79a70567919b0604b063dc16a564a4894a167d7df216b638732b0600f",
+          "rust_shape": [
+            7461
+          ],
+          "native_sha256": "be0030d79a70567919b0604b063dc16a564a4894a167d7df216b638732b0600f",
+          "native_shape": [
+            7461
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Low Elevation Centroid",
+          "rust_sha256": "01443dee1e37d2766f1eef531c38b53d18dd5082f8ead43d7f01368c948f211e",
+          "rust_shape": [
+            7461
+          ],
+          "native_sha256": "01443dee1e37d2766f1eef531c38b53d18dd5082f8ead43d7f01368c948f211e",
+          "native_shape": [
+            7461
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Volume Elevation Info",
+          "rust_sha256": "90c76be4c2b75e4a000728989bec3c444d03c49d76af39a7c61ff3ec140229c5",
+          "rust_shape": [
+            4026,
+            2
+          ],
+          "native_sha256": "90c76be4c2b75e4a000728989bec3c444d03c49d76af39a7c61ff3ec140229c5",
+          "native_shape": [
+            4026,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Volume Elevation Values",
+          "rust_sha256": "6e0d8cbd9127448bb64b03e0280e3b768deebff576c668304829d351b513240a",
+          "rust_shape": [
+            152333,
+            2
+          ],
+          "native_sha256": "6e0d8cbd9127448bb64b03e0280e3b768deebff576c668304829d351b513240a",
+          "native_shape": [
+            152333,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Surface Area",
+          "rust_sha256": "5e839967ebea5c69e8efa0bf498b3081cb97186dd81b5e86fae0e05bb5de528c",
+          "rust_shape": [
+            4026
+          ],
+          "native_sha256": "5e839967ebea5c69e8efa0bf498b3081cb97186dd81b5e86fae0e05bb5de528c",
+          "native_shape": [
+            4026
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Minimum Elevation",
+          "rust_sha256": "19d8dde1f36946f69095207bf9f11000726956475724ddd503200968732ec07f",
+          "rust_shape": [
+            4026
+          ],
+          "native_sha256": "19d8dde1f36946f69095207bf9f11000726956475724ddd503200968732ec07f",
+          "native_shape": [
+            4026
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/FacePoints Elevation",
+          "rust_sha256": "2bbf4c3d4857485b9504210a37ad841db17a0cb7cc9f533b47631b7e2a87b591",
+          "rust_shape": [
+            4023
+          ],
+          "native_sha256": "2bbf4c3d4857485b9504210a37ad841db17a0cb7cc9f533b47631b7e2a87b591",
+          "native_shape": [
+            4023
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Storage Areas/Polygon Area",
+          "rust_sha256": "6f5007d9a4ba04c7601d3e9bfc11fabd7189601016e8cd700031a22c0ffbbe56",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "6f5007d9a4ba04c7601d3e9bfc11fabd7189601016e8cd700031a22c0ffbbe56",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        }
+      ]
+    },
+    {
+      "project": "BaldEagleCrkMulti2D",
+      "geometry": "g12",
+      "native_runtime": "7.0.2",
+      "native": {
+        "native_hdf_sha256": "fd7c5c5401d264e61e12398d6389e7d656e2a16848789174c8a7f196d31a1762",
+        "hdf_version": "HEC-RAS 7.0.2 October 2026",
+        "retained_native_case": "bald-p19-stock",
+        "producer_receipt_sha256": "9947283ff48610b5ac97a1a45e76b6b1fa21fbaa1c90ed97a13139b99e1f1fe3"
+      },
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "result": "bitwise \u2014 13/13 emitted datasets",
+      "scope_guard_components": null,
+      "emitted_datasets": 13,
+      "datasets": [
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Profile Info",
+          "rust_sha256": "199879b1145ce93439435ae18e4aad648212e68d090cb8af79dca90d8e4ad770",
+          "rust_shape": [
+            7461,
+            2
+          ],
+          "native_sha256": "199879b1145ce93439435ae18e4aad648212e68d090cb8af79dca90d8e4ad770",
+          "native_shape": [
+            7461,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Profile Values",
+          "rust_sha256": "7fd8c0e00de4690d7bbc78ed76c55515f548fc0460ed3d15a9aa30e510c2eae6",
+          "rust_shape": [
+            289604,
+            2
+          ],
+          "native_sha256": "7fd8c0e00de4690d7bbc78ed76c55515f548fc0460ed3d15a9aa30e510c2eae6",
+          "native_shape": [
+            289604,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Center Manning's n",
+          "rust_sha256": "94f7681a824c8e98ef54af24b10c1575de49aa07045df752b04d1d6ee780a3e1",
+          "rust_shape": [
+            4026
+          ],
+          "native_sha256": "94f7681a824c8e98ef54af24b10c1575de49aa07045df752b04d1d6ee780a3e1",
+          "native_shape": [
+            4026
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Area Elevation Info",
+          "rust_sha256": "ea5cc2d2a1c9fab4b7bbc3ca580bc21256706404ffe0f91a0f7096ca2c8c759e",
+          "rust_shape": [
+            7461,
+            2
+          ],
+          "native_sha256": "ea5cc2d2a1c9fab4b7bbc3ca580bc21256706404ffe0f91a0f7096ca2c8c759e",
+          "native_shape": [
+            7461,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Area Elevation Values",
+          "rust_sha256": "5bbaad3174f26f3fb70b04d584ea1080113ddcd68f68825cac751a9b60038b23",
+          "rust_shape": [
+            96419,
+            4
+          ],
+          "native_sha256": "5bbaad3174f26f3fb70b04d584ea1080113ddcd68f68825cac751a9b60038b23",
+          "native_shape": [
+            96419,
+            4
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Minimum Elevation",
+          "rust_sha256": "be0030d79a70567919b0604b063dc16a564a4894a167d7df216b638732b0600f",
+          "rust_shape": [
+            7461
+          ],
+          "native_sha256": "be0030d79a70567919b0604b063dc16a564a4894a167d7df216b638732b0600f",
+          "native_shape": [
+            7461
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Low Elevation Centroid",
+          "rust_sha256": "01443dee1e37d2766f1eef531c38b53d18dd5082f8ead43d7f01368c948f211e",
+          "rust_shape": [
+            7461
+          ],
+          "native_sha256": "01443dee1e37d2766f1eef531c38b53d18dd5082f8ead43d7f01368c948f211e",
+          "native_shape": [
+            7461
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Volume Elevation Info",
+          "rust_sha256": "90c76be4c2b75e4a000728989bec3c444d03c49d76af39a7c61ff3ec140229c5",
+          "rust_shape": [
+            4026,
+            2
+          ],
+          "native_sha256": "90c76be4c2b75e4a000728989bec3c444d03c49d76af39a7c61ff3ec140229c5",
+          "native_shape": [
+            4026,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Volume Elevation Values",
+          "rust_sha256": "6e0d8cbd9127448bb64b03e0280e3b768deebff576c668304829d351b513240a",
+          "rust_shape": [
+            152333,
+            2
+          ],
+          "native_sha256": "6e0d8cbd9127448bb64b03e0280e3b768deebff576c668304829d351b513240a",
+          "native_shape": [
+            152333,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Surface Area",
+          "rust_sha256": "5e839967ebea5c69e8efa0bf498b3081cb97186dd81b5e86fae0e05bb5de528c",
+          "rust_shape": [
+            4026
+          ],
+          "native_sha256": "5e839967ebea5c69e8efa0bf498b3081cb97186dd81b5e86fae0e05bb5de528c",
+          "native_shape": [
+            4026
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Minimum Elevation",
+          "rust_sha256": "19d8dde1f36946f69095207bf9f11000726956475724ddd503200968732ec07f",
+          "rust_shape": [
+            4026
+          ],
+          "native_sha256": "19d8dde1f36946f69095207bf9f11000726956475724ddd503200968732ec07f",
+          "native_shape": [
+            4026
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/FacePoints Elevation",
+          "rust_sha256": "2bbf4c3d4857485b9504210a37ad841db17a0cb7cc9f533b47631b7e2a87b591",
+          "rust_shape": [
+            4023
+          ],
+          "native_sha256": "2bbf4c3d4857485b9504210a37ad841db17a0cb7cc9f533b47631b7e2a87b591",
+          "native_shape": [
+            4023
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Storage Areas/Polygon Area",
+          "rust_sha256": "6f5007d9a4ba04c7601d3e9bfc11fabd7189601016e8cd700031a22c0ffbbe56",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "6f5007d9a4ba04c7601d3e9bfc11fabd7189601016e8cd700031a22c0ffbbe56",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        }
+      ],
+      "structure_diagnostics": {
+        "bridge_connectivity_datasets": null,
+        "bridge_family": {
+          "status": "refused",
+          "reason": "2D-bridge family of curves (Property Tables/<area>, <bridge>) is not regenerated: it is the 1D four-section bridge problem, and the 1D bridge engine (feat/1d-bridges-r8, 8841aa0) reproduces no whole native bridge table yet; native RasGeomPreprocess must compute it"
+        },
+        "default_weir_connectivity": {
+          "bitwise": true,
+          "dtype_matches": true,
+          "native_rows": 13,
+          "rust_rows": 13,
+          "differing_rows": 0,
+          "first_differing_row": null
+        }
+      }
+    },
+    {
+      "project": "BaldEagleCrkMulti2D",
+      "geometry": "g13",
+      "native_runtime": "7.0.1",
+      "native": {
+        "native_hdf_sha256": "60001a70f0a3a84bf1f34bf3d4cc42b64e75bf599a14ad559c87e70261a2b52f",
+        "hdf_version": "HEC-RAS 7.0.1 June 2026",
+        "retained_native_case": "be-g13",
+        "producer_receipt_sha256": "fcbf89ed631c8794507713d0e8e875e3ec4f92c8b5518fa76190085b0919944f"
+      },
+      "rust_binary_sha256": "12395b08471293d54c67a40b0bb62f82ae963a78f91759ce73cfa8c166245182",
+      "result": "L2 \u2014 20/21 emitted datasets bitwise; Internal Cells: 765 rows, within-bin order only, L2 = 0 after bin-local sorting",
+      "scope_guard_components": null,
+      "emitted_datasets": 21,
+      "datasets": [
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Profile Info",
+          "rust_sha256": "7dcec758c82d03fc21e7f75f13e320049843b573788e4279eaba2aa6646834d1",
+          "rust_shape": [
+            30307,
+            2
+          ],
+          "native_sha256": "7dcec758c82d03fc21e7f75f13e320049843b573788e4279eaba2aa6646834d1",
+          "native_shape": [
+            30307,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Profile Values",
+          "rust_sha256": "fa33eb9e30d321a870e7533ad434a30eb8a21e0d329524f0dcc304fb7c6b34a1",
+          "rust_shape": [
+            508728,
+            2
+          ],
+          "native_sha256": "fa33eb9e30d321a870e7533ad434a30eb8a21e0d329524f0dcc304fb7c6b34a1",
+          "native_shape": [
+            508728,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Center Manning's n",
+          "rust_sha256": "1d3f89786442cae4ef02d668df6f4bbb355413adb34e90c4f0f4059867be0e04",
+          "rust_shape": [
+            15503
+          ],
+          "native_sha256": "1d3f89786442cae4ef02d668df6f4bbb355413adb34e90c4f0f4059867be0e04",
+          "native_shape": [
+            15503
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Area Elevation Info",
+          "rust_sha256": "83509b6ae48a7993c92db6e97f9ec69ff872ca0c0f3dd56140ba728a56e572d2",
+          "rust_shape": [
+            30307,
+            2
+          ],
+          "native_sha256": "83509b6ae48a7993c92db6e97f9ec69ff872ca0c0f3dd56140ba728a56e572d2",
+          "native_shape": [
+            30307,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Area Elevation Values",
+          "rust_sha256": "aac8aaeabf4511ff17a6fb42a1b5eace1cc08e1c7e456ab6c02d0a2eef41aab2",
+          "rust_shape": [
+            341654,
+            4
+          ],
+          "native_sha256": "aac8aaeabf4511ff17a6fb42a1b5eace1cc08e1c7e456ab6c02d0a2eef41aab2",
+          "native_shape": [
+            341654,
+            4
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Minimum Elevation",
+          "rust_sha256": "60a003bbf9b259745b0a1d5c202eb414d7d2700d98b17b3b5e84402392a324e2",
+          "rust_shape": [
+            30307
+          ],
+          "native_sha256": "60a003bbf9b259745b0a1d5c202eb414d7d2700d98b17b3b5e84402392a324e2",
+          "native_shape": [
+            30307
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Low Elevation Centroid",
+          "rust_sha256": "084bc394f3c66a6ff6e8494a9117771faf549cb30cae60b9b699618a790e9a53",
+          "rust_shape": [
+            30307
+          ],
+          "native_sha256": "084bc394f3c66a6ff6e8494a9117771faf549cb30cae60b9b699618a790e9a53",
+          "native_shape": [
+            30307
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Volume Elevation Info",
+          "rust_sha256": "d4c856109914943eb1af1bbd831e5ebd0a1bf229891a48e3cdf96799212a780a",
+          "rust_shape": [
+            15503,
+            2
+          ],
+          "native_sha256": "d4c856109914943eb1af1bbd831e5ebd0a1bf229891a48e3cdf96799212a780a",
+          "native_shape": [
+            15503,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Volume Elevation Values",
+          "rust_sha256": "6165bc9ff74a36701f46cc8ec2c5a449fb1c7865cb8693f4d0be27cb07857863",
+          "rust_shape": [
+            498408,
+            2
+          ],
+          "native_sha256": "6165bc9ff74a36701f46cc8ec2c5a449fb1c7865cb8693f4d0be27cb07857863",
+          "native_shape": [
+            498408,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Surface Area",
+          "rust_sha256": "9ef84afc18a6defdad9d98e942234520a3a5d5425a2449ce3303d56835e7aa38",
+          "rust_shape": [
+            15503
+          ],
+          "native_sha256": "9ef84afc18a6defdad9d98e942234520a3a5d5425a2449ce3303d56835e7aa38",
+          "native_shape": [
+            15503
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Minimum Elevation",
+          "rust_sha256": "25179c6dff7ee71b277608432b2f465db406206cd6c5383db19baa6b3df2b4ef",
+          "rust_shape": [
+            15503
+          ],
+          "native_sha256": "25179c6dff7ee71b277608432b2f465db406206cd6c5383db19baa6b3df2b4ef",
+          "native_shape": [
+            15503
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/FacePoints Elevation",
+          "rust_sha256": "294dcd7cefb4cbe99680fbd39c7b6f5b3a1421aa1f89dd44dccce25a9943c6b3",
+          "rust_shape": [
+            15944
+          ],
+          "native_sha256": "294dcd7cefb4cbe99680fbd39c7b6f5b3a1421aa1f89dd44dccce25a9943c6b3",
+          "native_shape": [
+            15944
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Attributes",
+          "rust_sha256": "882b9db2ac30c02fc770d57be7008fdad06a8dc3eb58fcb75b89ba8cd7517d65",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "882b9db2ac30c02fc770d57be7008fdad06a8dc3eb58fcb75b89ba8cd7517d65",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Calibration Table",
+          "rust_sha256": "39de073d2b2536648d86355205b9da0b0b65babeb903bbcb58e717e3bf7606fe",
+          "rust_shape": [
+            17
+          ],
+          "native_sha256": "39de073d2b2536648d86355205b9da0b0b65babeb903bbcb58e717e3bf7606fe",
+          "native_shape": [
+            17
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/External Faces",
+          "rust_sha256": "be48ae4ec19351cc024e81166c313ef668752a0601d7774dad35413688ff56da",
+          "rust_shape": [
+            1174
+          ],
+          "native_sha256": "be48ae4ec19351cc024e81166c313ef668752a0601d7774dad35413688ff56da",
+          "native_shape": [
+            1174
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Internal Cells",
+          "rust_sha256": "6eac6376dedeb567fdd7c2c7fdc0a522240b01a4d6ba766f3450ad4b9e09bdd5",
+          "rust_shape": [
+            765
+          ],
+          "native_sha256": "aae132043a8499ca2ef13fe32f59a2beab22fc7953a7b1d83564988ff8408097",
+          "native_shape": [
+            765
+          ],
+          "status": "differs"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Internal Faces",
+          "rust_sha256": "88bac9ebed3fb4c4fcb4e61f3b26bcdf2f7bc68d8970aa69fc72161fb69304f2",
+          "rust_shape": [
+            1025
+          ],
+          "native_sha256": "88bac9ebed3fb4c4fcb4e61f3b26bcdf2f7bc68d8970aa69fc72161fb69304f2",
+          "native_shape": [
+            1025
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Polygon Info",
+          "rust_sha256": "203f11d971bcca333f2cf25c7a44d7871015b5960eb989a590b47e540d6c33cf",
+          "rust_shape": [
+            1,
+            4
+          ],
+          "native_sha256": "203f11d971bcca333f2cf25c7a44d7871015b5960eb989a590b47e540d6c33cf",
+          "native_shape": [
+            1,
+            4
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Polygon Parts",
+          "rust_sha256": "f07ca940ed4df9ff50e8dffacbd4d51e61d3201b539901719818946277f525ad",
+          "rust_shape": [
+            1,
+            2
+          ],
+          "native_sha256": "f07ca940ed4df9ff50e8dffacbd4d51e61d3201b539901719818946277f525ad",
+          "native_shape": [
+            1,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Polygon Points",
+          "rust_sha256": "0ea214077275ca579e89d01e88e6b3e5b46ca9b527a44107b5f67eaaf03439cf",
+          "rust_shape": [
+            556,
+            2
+          ],
+          "native_sha256": "0ea214077275ca579e89d01e88e6b3e5b46ca9b527a44107b5f67eaaf03439cf",
+          "native_shape": [
+            556,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Storage Areas/Polygon Area",
+          "rust_sha256": "6f5007d9a4ba04c7601d3e9bfc11fabd7189601016e8cd700031a22c0ffbbe56",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "6f5007d9a4ba04c7601d3e9bfc11fabd7189601016e8cd700031a22c0ffbbe56",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        }
+      ],
+      "internal_cells_parity": {
+        "bitwise": false,
+        "rows": 765,
+        "native_rows": 765,
+        "same_set": true,
+        "same_bins_in_order": true
+      }
+    },
+    {
+      "project": "BaldEagleCrkMulti2D",
+      "geometry": "g13",
+      "native_runtime": "7.0.2",
+      "native": {
+        "native_hdf_sha256": "49e4901fda12d987f4489b2ca6b34248e502cdcc50ce20df4967fdb2173a8f96",
+        "hdf_version": "HEC-RAS 7.0.2 October 2026",
+        "retained_native_case": "bald-p04-stock",
+        "producer_receipt_sha256": "8854693254bc28c9f9bb64ecfc0156a9725124cc7c5e82dbd55848f572cdae80"
+      },
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "result": "bitwise \u2014 21/21 emitted datasets",
+      "scope_guard_components": null,
+      "emitted_datasets": 21,
+      "datasets": [
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Profile Info",
+          "rust_sha256": "7dcec758c82d03fc21e7f75f13e320049843b573788e4279eaba2aa6646834d1",
+          "rust_shape": [
+            30307,
+            2
+          ],
+          "native_sha256": "7dcec758c82d03fc21e7f75f13e320049843b573788e4279eaba2aa6646834d1",
+          "native_shape": [
+            30307,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Profile Values",
+          "rust_sha256": "fa33eb9e30d321a870e7533ad434a30eb8a21e0d329524f0dcc304fb7c6b34a1",
+          "rust_shape": [
+            508728,
+            2
+          ],
+          "native_sha256": "fa33eb9e30d321a870e7533ad434a30eb8a21e0d329524f0dcc304fb7c6b34a1",
+          "native_shape": [
+            508728,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Center Manning's n",
+          "rust_sha256": "1d3f89786442cae4ef02d668df6f4bbb355413adb34e90c4f0f4059867be0e04",
+          "rust_shape": [
+            15503
+          ],
+          "native_sha256": "1d3f89786442cae4ef02d668df6f4bbb355413adb34e90c4f0f4059867be0e04",
+          "native_shape": [
+            15503
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Area Elevation Info",
+          "rust_sha256": "83509b6ae48a7993c92db6e97f9ec69ff872ca0c0f3dd56140ba728a56e572d2",
+          "rust_shape": [
+            30307,
+            2
+          ],
+          "native_sha256": "83509b6ae48a7993c92db6e97f9ec69ff872ca0c0f3dd56140ba728a56e572d2",
+          "native_shape": [
+            30307,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Area Elevation Values",
+          "rust_sha256": "aac8aaeabf4511ff17a6fb42a1b5eace1cc08e1c7e456ab6c02d0a2eef41aab2",
+          "rust_shape": [
+            341654,
+            4
+          ],
+          "native_sha256": "aac8aaeabf4511ff17a6fb42a1b5eace1cc08e1c7e456ab6c02d0a2eef41aab2",
+          "native_shape": [
+            341654,
+            4
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Minimum Elevation",
+          "rust_sha256": "60a003bbf9b259745b0a1d5c202eb414d7d2700d98b17b3b5e84402392a324e2",
+          "rust_shape": [
+            30307
+          ],
+          "native_sha256": "60a003bbf9b259745b0a1d5c202eb414d7d2700d98b17b3b5e84402392a324e2",
+          "native_shape": [
+            30307
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Faces Low Elevation Centroid",
+          "rust_sha256": "084bc394f3c66a6ff6e8494a9117771faf549cb30cae60b9b699618a790e9a53",
+          "rust_shape": [
+            30307
+          ],
+          "native_sha256": "084bc394f3c66a6ff6e8494a9117771faf549cb30cae60b9b699618a790e9a53",
+          "native_shape": [
+            30307
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Volume Elevation Info",
+          "rust_sha256": "d4c856109914943eb1af1bbd831e5ebd0a1bf229891a48e3cdf96799212a780a",
+          "rust_shape": [
+            15503,
+            2
+          ],
+          "native_sha256": "d4c856109914943eb1af1bbd831e5ebd0a1bf229891a48e3cdf96799212a780a",
+          "native_shape": [
+            15503,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Volume Elevation Values",
+          "rust_sha256": "6165bc9ff74a36701f46cc8ec2c5a449fb1c7865cb8693f4d0be27cb07857863",
+          "rust_shape": [
+            498408,
+            2
+          ],
+          "native_sha256": "6165bc9ff74a36701f46cc8ec2c5a449fb1c7865cb8693f4d0be27cb07857863",
+          "native_shape": [
+            498408,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Surface Area",
+          "rust_sha256": "9ef84afc18a6defdad9d98e942234520a3a5d5425a2449ce3303d56835e7aa38",
+          "rust_shape": [
+            15503
+          ],
+          "native_sha256": "9ef84afc18a6defdad9d98e942234520a3a5d5425a2449ce3303d56835e7aa38",
+          "native_shape": [
+            15503
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/Cells Minimum Elevation",
+          "rust_sha256": "25179c6dff7ee71b277608432b2f465db406206cd6c5383db19baa6b3df2b4ef",
+          "rust_shape": [
+            15503
+          ],
+          "native_sha256": "25179c6dff7ee71b277608432b2f465db406206cd6c5383db19baa6b3df2b4ef",
+          "native_shape": [
+            15503
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/BaldEagleCr/FacePoints Elevation",
+          "rust_sha256": "294dcd7cefb4cbe99680fbd39c7b6f5b3a1421aa1f89dd44dccce25a9943c6b3",
+          "rust_shape": [
+            15944
+          ],
+          "native_sha256": "294dcd7cefb4cbe99680fbd39c7b6f5b3a1421aa1f89dd44dccce25a9943c6b3",
+          "native_shape": [
+            15944
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Attributes",
+          "rust_sha256": "882b9db2ac30c02fc770d57be7008fdad06a8dc3eb58fcb75b89ba8cd7517d65",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "882b9db2ac30c02fc770d57be7008fdad06a8dc3eb58fcb75b89ba8cd7517d65",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Calibration Table",
+          "rust_sha256": "39de073d2b2536648d86355205b9da0b0b65babeb903bbcb58e717e3bf7606fe",
+          "rust_shape": [
+            17
+          ],
+          "native_sha256": "39de073d2b2536648d86355205b9da0b0b65babeb903bbcb58e717e3bf7606fe",
+          "native_shape": [
+            17
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/External Faces",
+          "rust_sha256": "be48ae4ec19351cc024e81166c313ef668752a0601d7774dad35413688ff56da",
+          "rust_shape": [
+            1174
+          ],
+          "native_sha256": "be48ae4ec19351cc024e81166c313ef668752a0601d7774dad35413688ff56da",
+          "native_shape": [
+            1174
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Internal Cells",
+          "rust_sha256": "6eac6376dedeb567fdd7c2c7fdc0a522240b01a4d6ba766f3450ad4b9e09bdd5",
+          "rust_shape": [
+            765
+          ],
+          "native_sha256": "6eac6376dedeb567fdd7c2c7fdc0a522240b01a4d6ba766f3450ad4b9e09bdd5",
+          "native_shape": [
+            765
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Internal Faces",
+          "rust_sha256": "88bac9ebed3fb4c4fcb4e61f3b26bcdf2f7bc68d8970aa69fc72161fb69304f2",
+          "rust_shape": [
+            1025
+          ],
+          "native_sha256": "88bac9ebed3fb4c4fcb4e61f3b26bcdf2f7bc68d8970aa69fc72161fb69304f2",
+          "native_shape": [
+            1025
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Polygon Info",
+          "rust_sha256": "203f11d971bcca333f2cf25c7a44d7871015b5960eb989a590b47e540d6c33cf",
+          "rust_shape": [
+            1,
+            4
+          ],
+          "native_sha256": "203f11d971bcca333f2cf25c7a44d7871015b5960eb989a590b47e540d6c33cf",
+          "native_shape": [
+            1,
+            4
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Polygon Parts",
+          "rust_sha256": "f07ca940ed4df9ff50e8dffacbd4d51e61d3201b539901719818946277f525ad",
+          "rust_shape": [
+            1,
+            2
+          ],
+          "native_sha256": "f07ca940ed4df9ff50e8dffacbd4d51e61d3201b539901719818946277f525ad",
+          "native_shape": [
+            1,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Land Cover (Manning's n)/Polygon Points",
+          "rust_sha256": "0ea214077275ca579e89d01e88e6b3e5b46ca9b527a44107b5f67eaaf03439cf",
+          "rust_shape": [
+            556,
+            2
+          ],
+          "native_sha256": "0ea214077275ca579e89d01e88e6b3e5b46ca9b527a44107b5f67eaaf03439cf",
+          "native_shape": [
+            556,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/Storage Areas/Polygon Area",
+          "rust_sha256": "6f5007d9a4ba04c7601d3e9bfc11fabd7189601016e8cd700031a22c0ffbbe56",
+          "rust_shape": [
+            1
+          ],
+          "native_sha256": "6f5007d9a4ba04c7601d3e9bfc11fabd7189601016e8cd700031a22c0ffbbe56",
+          "native_shape": [
+            1
+          ],
+          "status": "bitwise"
+        }
+      ],
+      "internal_cells_parity": {
+        "bitwise": true,
+        "rows": 765,
+        "native_rows": 765,
+        "same_set": true,
+        "same_bins_in_order": true
+      },
+      "structure_diagnostics": {
+        "bridge_connectivity_datasets": null,
+        "bridge_family": {
+          "status": "refused",
+          "reason": "2D-bridge family of curves (Property Tables/<area>, <bridge>) is not regenerated: it is the 1D four-section bridge problem, and the 1D bridge engine (feat/1d-bridges-r8, 8841aa0) reproduces no whole native bridge table yet; native RasGeomPreprocess must compute it"
+        },
+        "default_weir_connectivity": {
+          "bitwise": true,
+          "dtype_matches": true,
+          "native_rows": 732,
+          "rust_rows": 732,
+          "differing_rows": 0,
+          "first_differing_row": null
+        }
+      }
+    },
+    {
+      "project": "Chippewa_2D",
+      "geometry": "g01",
+      "native_runtime": "7.0.2",
+      "native": {
+        "native_hdf_sha256": "f2e07c87d8bb70ae9ca992a215fb2168999ce7e5e88607528f19c4ea9ea867e4",
+        "hdf_version": "HEC-RAS 7.0.2 October 2026",
+        "runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
+        "producer": "GeomPreprocessor.run_geometry_preprocessor",
+        "plan": "02"
+      },
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "result": "bitwise \u2014 14/14 emitted datasets",
+      "scope_guard_components": null,
+      "emitted_datasets": 14,
+      "datasets": [
+        {
+          "path": "Geometry/2D Flow Areas/Perimeter 1/Faces Profile Info",
+          "rust_sha256": "edaa54b3229f7bf5984f0a3e94a41a872e3d86a1f2ab137100a566b531f529f5",
+          "rust_shape": [
+            814,
+            2
+          ],
+          "native_sha256": "edaa54b3229f7bf5984f0a3e94a41a872e3d86a1f2ab137100a566b531f529f5",
+          "native_shape": [
+            814,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/Perimeter 1/Faces Profile Values",
+          "rust_sha256": "55dcec4a5359c3372aa52fc44678afe139dc1b426c8d7900b7aa0d647caa27e5",
+          "rust_shape": [
+            9153,
+            2
+          ],
+          "native_sha256": "55dcec4a5359c3372aa52fc44678afe139dc1b426c8d7900b7aa0d647caa27e5",
+          "native_shape": [
+            9153,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/Perimeter 1/Cells Center Manning's n",
+          "rust_sha256": "be2c241ed5ea5665bb51ee0277fec982d337ae69e75c7e4100c6d89b8659d0de",
+          "rust_shape": [
+            433
+          ],
+          "native_sha256": "be2c241ed5ea5665bb51ee0277fec982d337ae69e75c7e4100c6d89b8659d0de",
+          "native_shape": [
+            433
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/Perimeter 1/Sediment Bed Material/Cell Center Classifications",
+          "rust_sha256": "c0b9cfd0bbd1553ef4a2d9f1ef79ce6d8ce0ccd2a722fa5e1a8f05957d743b85",
+          "rust_shape": [
+            354
+          ],
+          "native_sha256": "c0b9cfd0bbd1553ef4a2d9f1ef79ce6d8ce0ccd2a722fa5e1a8f05957d743b85",
+          "native_shape": [
+            354
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/Perimeter 1/Sediment Bed Material/Face Center Classifications",
+          "rust_sha256": "dba53c95b216b8c950098bf09a91756fc7e8d0cd2d9835463fc5407d5eaab8e7",
+          "rust_shape": [
+            814
+          ],
+          "native_sha256": "dba53c95b216b8c950098bf09a91756fc7e8d0cd2d9835463fc5407d5eaab8e7",
+          "native_shape": [
+            814
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/Perimeter 1/Faces Area Elevation Info",
+          "rust_sha256": "eef978b3406fd9069090746ac67d93c72e70ab11adb7a10e15c38ffc05eff9f9",
+          "rust_shape": [
+            814,
+            2
+          ],
+          "native_sha256": "eef978b3406fd9069090746ac67d93c72e70ab11adb7a10e15c38ffc05eff9f9",
+          "native_shape": [
+            814,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/Perimeter 1/Faces Area Elevation Values",
+          "rust_sha256": "467db5932579eb6b11051a4cb822f1588e749ef7ffbb65ea612aad6f11a1bbc4",
+          "rust_shape": [
+            5188,
+            4
+          ],
+          "native_sha256": "467db5932579eb6b11051a4cb822f1588e749ef7ffbb65ea612aad6f11a1bbc4",
+          "native_shape": [
+            5188,
+            4
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/Perimeter 1/Faces Minimum Elevation",
+          "rust_sha256": "c161dc3047a89b37307296a2b4ad4edc683cf3f9b8aab3d3fc52741681c67e37",
+          "rust_shape": [
+            814
+          ],
+          "native_sha256": "c161dc3047a89b37307296a2b4ad4edc683cf3f9b8aab3d3fc52741681c67e37",
+          "native_shape": [
+            814
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/Perimeter 1/Faces Low Elevation Centroid",
+          "rust_sha256": "973ad48b23417370b7ea9c0e55a483a1258054faeb96450e06f73fb1bfab6d03",
+          "rust_shape": [
+            814
+          ],
+          "native_sha256": "973ad48b23417370b7ea9c0e55a483a1258054faeb96450e06f73fb1bfab6d03",
+          "native_shape": [
+            814
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/Perimeter 1/Cells Volume Elevation Info",
+          "rust_sha256": "922d94d3bb1c25c875f015a0f94c13e82ba8a35b70c05d5b2b3c0c8edb29a99c",
+          "rust_shape": [
+            433,
+            2
+          ],
+          "native_sha256": "922d94d3bb1c25c875f015a0f94c13e82ba8a35b70c05d5b2b3c0c8edb29a99c",
+          "native_shape": [
+            433,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/Perimeter 1/Cells Volume Elevation Values",
+          "rust_sha256": "c426f5877882953c7297ab41ddec5a29045a694e995b34759c22aa051366bf14",
+          "rust_shape": [
+            6074,
+            2
+          ],
+          "native_sha256": "c426f5877882953c7297ab41ddec5a29045a694e995b34759c22aa051366bf14",
+          "native_shape": [
+            6074,
+            2
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/Perimeter 1/Cells Surface Area",
+          "rust_sha256": "c5979258fc5173382b07774ff41f1dafdbf6eb90e89c9168fb9ce396c7e2fa56",
+          "rust_shape": [
+            433
+          ],
+          "native_sha256": "c5979258fc5173382b07774ff41f1dafdbf6eb90e89c9168fb9ce396c7e2fa56",
+          "native_shape": [
+            433
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/Perimeter 1/Cells Minimum Elevation",
+          "rust_sha256": "41b464e2dbaf21efa6bc6bfc6456b02f5a93308fb3249ee07eee0b2573be3579",
+          "rust_shape": [
+            433
+          ],
+          "native_sha256": "41b464e2dbaf21efa6bc6bfc6456b02f5a93308fb3249ee07eee0b2573be3579",
+          "native_shape": [
+            433
+          ],
+          "status": "bitwise"
+        },
+        {
+          "path": "Geometry/2D Flow Areas/Perimeter 1/FacePoints Elevation",
+          "rust_sha256": "d1380760231468914d2eeae23bdfe1ca086b06d925420bff4c8b1704b549e987",
+          "rust_shape": [
+            461
+          ],
+          "native_sha256": "d1380760231468914d2eeae23bdfe1ca086b06d925420bff4c8b1704b549e987",
+          "native_shape": [
+            461
+          ],
+          "status": "bitwise"
+        }
+      ]
+    },
+    {
+      "project": "Muncie",
+      "geometry": "g02",
+      "native_runtime": "7.0.1",
+      "native": {
+        "native_hdf_sha256": "67cb8c5857677f778c47b6e2e647c559e02d6c6300ef2d732f2ef02fef2d0cda",
+        "hdf_version": "HEC-RAS 7.0.1 June 2026",
+        "retained_native_case": "muncie-g02",
+        "producer_receipt_sha256": "e6e285abcb02e6cee2f25c463230eb09c5a6f5be013b2295490a8d29e30aae2b"
+      },
+      "rust_binary_sha256": "12395b08471293d54c67a40b0bb62f82ae963a78f91759ce73cfa8c166245182",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "river-reaches",
+        "cross-sections",
+        "lateral-structures"
+      ],
+      "emitted_datasets": 0,
+      "datasets": []
+    },
+    {
+      "project": "Muncie",
+      "geometry": "g02",
+      "native_runtime": "7.0.2",
+      "native": {
+        "native_hdf_sha256": "e393ffbe364fc9792efc2914782d589cca74c0ae0b95a3186fb6d40f9d83c9ed",
+        "hdf_version": "HEC-RAS 7.0.2 October 2026",
+        "retained_native_case": "muncie-p03",
+        "producer_receipt_sha256": "c93cc4dee3c9b2ecc528eb213f5de8fd1ecda76b3d228a8c003ea27bfd45ed6d"
+      },
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "river-reaches",
+        "cross-sections",
+        "lateral-structures"
+      ],
+      "emitted_datasets": 0,
+      "datasets": []
+    },
+    {
+      "project": "Muncie",
+      "geometry": "g04",
+      "native_runtime": "7.0.1",
+      "native": {
+        "native_hdf_sha256": "4ad0e3e1b45d76dbe36634105fae3ffaab89b65fc75fef32cfba04232079218f",
+        "hdf_version": "HEC-RAS 7.0.1 June 2026",
+        "retained_native_case": "muncie-g04",
+        "producer_receipt_sha256": "3950c4978fa6cd63118ab576f2ea59252876240bb01bbf15397a9befeb734949"
+      },
+      "rust_binary_sha256": "12395b08471293d54c67a40b0bb62f82ae963a78f91759ce73cfa8c166245182",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "river-reaches",
+        "cross-sections",
+        "lateral-structures"
+      ],
+      "emitted_datasets": 0,
+      "datasets": []
+    },
+    {
+      "project": "Muncie",
+      "geometry": "g04",
+      "native_runtime": "7.0.2",
+      "native": {
+        "native_hdf_sha256": "4beab591c1fe7cc56ac08b71465875e0351c1f83646d7f9d9f402b59a1ac1c94",
+        "hdf_version": "HEC-RAS 7.0.2 October 2026",
+        "retained_native_case": "muncie-p04",
+        "producer_receipt_sha256": "54873f0d993c8088a563927657d445d218e5c5d9ebe25ec70f87f58104c13fc8"
+      },
+      "rust_binary_sha256": "5bd7a396fcaa3c825d6d2632a653246cfbc7187488872a026f95f890552b763e",
+      "result": "refused \u2014 production scope guard",
+      "scope_guard_components": [
+        "river-reaches",
+        "cross-sections",
+        "lateral-structures"
+      ],
+      "emitted_datasets": 0,
+      "datasets": []
+    }
+  ]
+}
