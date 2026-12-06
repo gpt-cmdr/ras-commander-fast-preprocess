@@ -64,6 +64,8 @@ Processed, but with limited or no native comparison:
 - Manning's n region `Internal Cells` matches native 7.0.2 in the Muncie g04 fixture and the strict Bald Eagle baseline. Native 7.0.1 differs in within-bin row order on Bald Eagle g01, g02, g03, g09 and g13, and Muncie g04. Bin order and membership agree in each case. See the [Windows baseline](validation.md#windows-baseline-at-93bf5bf).
 - Muncie g02 and g04 pass the mixed-river `all` path and HEC-RAS 7.0.2 solver handoff. Stage-only commands and mixed 7.0.1 remain guarded. Bald Eagle g06, g08 and g10 match the native weir maps and require bridge rating families. Bald Eagle g06 and g08 also require inline structure products. See the [mixed-topology comparison](validation.md#mixed-topology-diagnostics).
 
+- In the stock 7.0.2 archive replay, two scope-accepted 1D geometries had mismatches. UngagedAreaInflows `Ungaged_area.g02` differs in the size of its cross-section and topology tables. Simplified Physical Breaching `L40_Levee_Outflow_H.g02` differs in `XSEC Value` and four Skyline datasets. See the [retained stock comparison](validation.md#315-retained-stock-windows-702-geometry-comparisons).
+
 - LWI Vermilion has six differing long faces and five differing low-elevation centroids. The native-defect record describes the long-face integration race.
 
 See [validation.md, section 8](validation.md#8-coverage-gaps) for the full list of coverage
