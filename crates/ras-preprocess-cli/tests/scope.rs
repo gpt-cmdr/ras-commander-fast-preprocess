@@ -1279,3 +1279,84 @@ fn mixed_sa_2d_refuses_associations_rating_families_and_1d_rivers() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn family_flag_requires_the_retained_unrated_connection_products() {
+    use ras_commander_fast_preprocess_hdf::GeometryHdf;
+    use ras_commander_fast_preprocess_stage4::h5write::{
+        Attr, Dataset, File, H5Type, Storage, Values, encode,
+    };
+    use ras_commander_fast_preprocess_structures::inventory::has_unrated_storage_to_2d_products;
+
+    let dir = temp_dir("sa2d-native-products");
+    let ibc = "Geometry/GeomPreprocess/IBC_CON";
+    let int = H5Type::Int {
+        size: 4,
+        signed: true,
+    };
+    let dataset = |name: String, dtype: H5Type, data: Vec<u8>| Dataset {
+        name,
+        dtype,
+        shape: Some(vec![1]),
+        max_shape: None,
+        fill: vec![0; data.len()],
+        data,
+        storage: Storage::default(),
+        attrs: Vec::new(),
+    };
+    for (class, nrcf, has_weir, expected) in [
+        ("LA", 0i32, true, true),
+        ("WR", 0, true, false),
+        ("LA", 1, true, false),
+        ("LA", 0, false, false),
+    ] {
+        let mut datasets = [
+            ("APART", "SA Connection"),
+            ("BPART", "Outlet"),
+            ("CIBCTYP", class),
+        ]
+        .map(|(name, value)| {
+            dataset(
+                format!("{ibc}/{name}"),
+                H5Type::Str {
+                    len: value.len() as u32,
+                },
+                value.as_bytes().to_vec(),
+            )
+        })
+        .to_vec();
+        datasets.push(dataset(
+            format!("{ibc}/IBCTYP"),
+            int.clone(),
+            3i32.to_le_bytes().to_vec(),
+        ));
+        if has_weir {
+            datasets.push(dataset(
+                "Geometry/Structures/Default Weir Connectivity".into(),
+                int.clone(),
+                vec![0; 4],
+            ));
+        }
+        let file = File {
+            attrs: vec![Attr::text("File Type", "HEC-RAS Geometry")],
+            datasets,
+            group_attrs: vec![(
+                "Geometry/Structures/Property Tables".into(),
+                vec![Attr {
+                    name: "NRCF".into(),
+                    dtype: int.clone(),
+                    shape: None,
+                    values: Values::Bytes(nrcf.to_le_bytes().to_vec()),
+                }],
+            )],
+        };
+        let path = dir.join(format!("{class}-{nrcf}-{has_weir}.g01.hdf"));
+        std::fs::write(&path, encode(&file)).unwrap();
+        let hdf = GeometryHdf::open(&path).unwrap();
+        assert_eq!(
+            has_unrated_storage_to_2d_products(hdf.file(), "Outlet").unwrap(),
+            expected
+        );
+        assert!(!has_unrated_storage_to_2d_products(hdf.file(), "Other").unwrap());
+    }
+}

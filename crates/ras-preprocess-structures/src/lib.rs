@@ -15,6 +15,7 @@
 //! bridge problem, and the 1D bridge engine does not reproduce a whole native table yet.
 
 pub mod bridge;
+pub mod culvert;
 pub mod input;
 pub mod inventory;
 pub mod output;
@@ -283,7 +284,8 @@ pub fn run(file: &Hdf5File, native: &Hdf5File) -> Result<Option<Outcome>> {
             "structures": weir_rows,
             "dataset": weir_dataset,
         },
-        "inventory": inventory::check(native, &input)?,
+        "inventory": inventory::check_against(file, native, &input)?,
+        "default_culvert_barrel_bitwise": culvert::compare_default_barrel(file, native)?,
     });
     Ok(Some(Outcome {
         report,

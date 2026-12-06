@@ -96,7 +96,7 @@ Summary of the 29 real and example 2D geometries:
 
 ### 1.3 Geometry scope
 
-Since 2026-11-29 the engine refuses geometry with unqualified components (exit code 3; [README, Geometry scope](../README.md#geometry-scope)). The scope guard qualifies 2D/2D connections (their own `2DBR *` and `Default Weir Connectivity` tables are kept as stored and checked by `structures`, [S1](#s1-2d-structure-connectivity-tables)); since 2026-11-30 pipe networks, conduits and nodes in HEC-RAS 7.0.2 ([P1](#p1-pipe-networks)); river reaches, cross sections and junctions in 1D-only HEC-RAS 7.0.2 geometry ([D1](#411-d1-cross-section-hydraulic-property-tables)); since 2026-12-01 storage areas, lateral structures and SA/SA connections in the same 1D-only scope ([S2](#13-1d-storage-areas-structures-and-solver-connectivity-workstream-s2)) and pump stations inside a 7.0.2 pipe geometry; and since 2026-12-05 (issue #2) mixed Storage Area + 2D geometries without 1D river reaches in HEC-RAS 7.0.1 and 7.0.2 (`all` computes the 2D tables and `Geometry/Storage Areas/Polygon Area`, keeping authored storage curves, `Default Weir Connectivity`, and `GeomPreprocess` as stored, and refusing storage-area association tables, unsupported storage modes, and SA connections with culverts, `Use RC Family` rating families, or bridge modes with `reason: "sa-2d-refused"`). A pipe component under any other File Version is refused with reason `pipe-network-file-version`, even under the validation override. Inline structures, bridges, culverts, multiple openings, pump stations outside a pipe geometry, and mixed 1D/2D river geometry are refused by default. The table records the scope of the 2D cases.
+Since 2026-11-29 the engine refuses geometry with unqualified components (exit code 3; [README, Geometry scope](../README.md#geometry-scope)). The scope guard qualifies 2D/2D connections (their own `2DBR *` and `Default Weir Connectivity` tables are kept as stored and checked by `structures`, [S1](#s1-2d-structure-connectivity-tables)); since 2026-11-30 pipe networks, conduits and nodes in HEC-RAS 7.0.2 ([P1](#p1-pipe-networks)); river reaches, cross sections and junctions in 1D-only HEC-RAS 7.0.2 geometry ([D1](#411-d1-cross-section-hydraulic-property-tables)); since 2026-12-01 storage areas, lateral structures and SA/SA connections in the same 1D-only scope ([S2](#13-1d-storage-areas-structures-and-solver-connectivity-workstream-s2)) and pump stations inside a 7.0.2 pipe geometry; and since 2026-12-05 (issue #2) mixed Storage Area + 2D geometries without 1D river reaches in HEC-RAS 7.0.1 and 7.0.2 (`all` computes the 2D tables and `Geometry/Storage Areas/Polygon Area`, keeping authored storage curves, `Default Weir Connectivity`, and `GeomPreprocess` as stored, and refusing storage-area association tables, unsupported storage modes, and SA connections with culverts, `Use RC Family` rating families, or bridge modes with `reason: "sa-2d-refused"`, subject to the [single storage-to-2D weir exception](#storage-connection-and-internal-2d-bridge-rating-families)). A pipe component under any other File Version is refused with reason `pipe-network-file-version`, even under the validation override. Inline structures, bridges, culverts, multiple openings, pump stations outside a pipe geometry, and mixed 1D/2D river geometry are refused by default. The table records the scope of the 2D cases.
 
 | Scope | Cases | Components found |
 |---|---|---|
@@ -621,7 +621,7 @@ What has **not** been validated against native output:
 
 **2D structures (S1).** The 2D-bridge family of curves; weir-map stations of structures with a weir profile; the start-extension rule of lateral 2D sides; skewed, multi-segment and non-georeferenced 2D bridges; `Bridge Opening (2D)`; IBC field rules with more than one SA/2D connection. No HEC-RAS plan compute has run from written structure tables.
 
-**Geometry scope.** Mixed 1D/2D river geometries and pre-7.0.2 1D tables are unqualified, as are inline structures, bridges, culverts and multiple openings, SA connections with culverts, `Use RC Family` rating families, or bridge modes, storage-area association tables, storage-area-only geometries without cross sections or 2D flow areas, pump stations outside a 7.0.2 pipe geometry, pipe networks in 7.0.1 or 6.x layouts, pumps with a 2D-area end but no stored centerline, and pipe-node sampling on ground-line or ellipse terrain modifications. The engine refuses each of them. The stage-C pump records (`GeomPreprocess`) are verified but not written. Scope detection uses HDF tables or, where supported, plain-text records; its detection is checked against HEC-RAS 6.2 to 7.0.1 example geometry HDFs, the plain-text fallback only against synthetic text. Pipe networks have no plain-text form, so a pipe network is not detected in an HDF without its tables.
+**Geometry scope.** Mixed 1D/2D river geometries and pre-7.0.2 1D tables are unqualified, as are inline structures, bridges, culverts and multiple openings, SA connections with culverts, `Use RC Family` rating families, or bridge modes, storage-area association tables, storage-area-only geometries without cross sections or 2D flow areas, pump stations outside a 7.0.2 pipe geometry, pipe networks in 7.0.1 or 6.x layouts, pumps with a 2D-area end but no stored centerline, and pipe-node sampling on ground-line or ellipse terrain modifications. The engine refuses these, subject to the [single storage-to-2D weir exception](#storage-connection-and-internal-2d-bridge-rating-families). The stage-C pump records (`GeomPreprocess`) are verified but not written. Scope detection uses HDF tables or, where supported, plain-text records; its detection is checked against HEC-RAS 6.2 to 7.0.1 example geometry HDFs, the plain-text fallback only against synthetic text. Pipe networks have no plain-text form, so a pipe network is not detected in an HDF without its tables.
 
 **Versions.**
 - HEC-RAS versions other than 7.0.1 and 7.0.2. The 6.6 lane was dropped by maintainer decision (2026-11-28); 6.6 geometry HDFs store no face profiles, so Stage 1 cannot be compared there. Geometry with another `File Version` is processed with a warning.
@@ -949,3 +949,34 @@ geometry-preprocessing runs of a stock example (a local work folder).
 | Bridges, culverts | Nodes, `IBC_CON` (`BR`, `CV`), `NODE2NRC` | Connectivity bitwise on Diamond, 3Reach_with_Lat, BeaverSALeak, Dam Breaching, West Fork and the D1 fixtures | Unqualified (rating families: bridge and culvert workstreams) |
 | Pump stations | Nodes, `IBC_CON` (`PD`) | Orleans' pump record bitwise (comparison only) | Refused in 1D geometry; pump stations in a 7.0.2 pipe geometry are qualified ([P1](#p1-pipe-networks)) |
 | River reaches and junctions | `Reach Connections`, `Skyline`, `NODE2ICS` | Bitwise on all 26 fixtures (West Fork: 24 reaches, 10 junctions) | Computed with the D1 bundle; the target's native connectivity is no longer required |
+
+### Storage-connection and internal 2D bridge rating families
+
+The `structures` report checks the native `Geometry/Structures/Property Tables` subgroup names
+and the `NRCF` count against the input geometry's structure attributes. Native HEC-RAS 7.0.2
+assigns a family named for the connection to `Weir/Gate/Culverts` SA/SA connections with
+`Use RC Family` set. The retained S2 cases contain 18 culvert-free families in Manning's n
+Calibration and three families with culverts in Diamond and Beaver. The `WR`/9 solver
+connectivity is covered by S2. The native `Info` and `Values` arrays still require native
+preprocessing.
+
+Bald Eagle g03 contains seven internal 2D bridges. Their six `2DBR *` connectivity tables are
+bitwise ([S1](#s1-2d-structure-connectivity-tables)). Each bridge also has a native
+`<area>, <bridge>` family. Curve generation for those bridges and bridge openings with a
+storage-area endpoint remains unqualified.
+
+Native HEC-RAS 7.0.2 Bald Eagle g12 (p19) uses the same `LA`/3 solver node and writes no
+rating-family group when the single storage-to-2D weir has the family flag, a single box culvert,
+or both. The three variants have no 1D river reaches or lateral structures. All 13 weir rows
+are bitwise, and the culvert variants change the structure attributes and add five culvert-group
+datasets. The test culvert is a single 20 ft by 6 ft box with a 100 ft barrel and both ends at
+station 3100 ft. The engine checks the retained solver node, empty rating-family inventory, and default weir connectivity
+table. For a culvert it also regenerates and compares the two barrel endpoints bitwise, together
+with the centerline indexing. This case requires matched headwater and tailwater barrel stations,
+a native default centerline, and a single barrel in a single box culvert group. Write-back
+preserves the native connection products and updates the computed 2D tables and storage polygon
+area. Other mixed connections with the family flag or culverts still require native preprocessing.
+
+The default barrel also compares bitwise on the combined g12 variant in native 6.6 and 6.4.1.
+Both versions use an earlier structure layout without `Default Weir Connectivity`.
+The write-back qualification requires the 7.0.2 layout and version label.
