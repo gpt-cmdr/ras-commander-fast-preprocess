@@ -7,7 +7,7 @@
 //! The engine computes the 2D flow-area property tables; the 1D cross-section tables of
 //! 1D-only HEC-RAS 7.0.2 geometries, with their storage areas, lateral structures, SA/SA
 //! connections and compiled solver connectivity; and HEC-RAS 7.0.2 pipe-network and pump
-//! tables (`all --rebuild-pipes`, `pipes --out`). A geometry that holds inline structures,
+//! tables (`all --rebuild-pipes`, `pipes --out`). A geometry that holds unsupported inline-structure forms,
 //! bridges, culverts, multiple openings, SA/2D connections, pump stations outside a 7.0.2 pipe
 //! geometry, or 1D components outside the 1D scope (another `File Version`, or beside 2D flow
 //! areas), needs native preprocessing of those components. Every subcommand counts the
@@ -34,6 +34,9 @@ use ras_commander_fast_preprocess_hdf::features::{
     self, Component, FeatureCount, GeometryFeatures,
 };
 use ras_commander_fast_preprocess_stage4::terrain::TerrainError;
+use ras_commander_fast_preprocess_structures::{
+    culvert::compare_default_barrel, inventory::has_unrated_storage_to_2d_products,
+};
 use serde_json::{Value, json};
 
 use crate::version::VersionCheck;
@@ -93,7 +96,9 @@ pub const SA_2D_REASON: &str = "sa-2d-refused";
 ///   Version` labels; `scripts/hdf_writeback.py` strictly enforces `7.0.1` / `7.0.2`).
 ///   Storage-area association tables, unsupported storage-area modes, undecodable attribute
 ///   tables, and SA connections with culverts, rating families (`Use RC Family`), or bridge modes
-///   are refused before anything is written ([`SA_2D_REASON`]).
+///   are refused before anything is written ([`SA_2D_REASON`]). The sole exception is a single
+///   7.0.2 storage-to-2D weir with retained LA/3 products and either no culvert or a
+///   single supported default box-culvert barrel.
 ///
 /// - `pipe-networks`, `pipe-conduits`, `pipe-nodes`: HEC-RAS 7.0.2 pipe networks, in a geometry
 ///   labelled `HEC-RAS 7.0.2 October 2026` only ([`pipe_version_refusal`]). On every 7.0.2
@@ -110,6 +115,7 @@ pub const QUALIFIED: &[Component] = &[
     Component::RiverReaches,
     Component::CrossSections,
     Component::Junctions,
+    Component::InlineStructures,
     Component::StorageAreas,
     Component::LateralStructures,
     Component::StorageAreaConnections,
@@ -121,10 +127,11 @@ pub const QUALIFIED: &[Component] = &[
 
 /// The 1D river components qualified only in a 1D-only HEC-RAS 7.0.2 geometry (never beside
 /// 2D flow areas).
-pub const ONE_D_RIVER_COMPONENTS: [Component; 4] = [
+pub const ONE_D_RIVER_COMPONENTS: [Component; 5] = [
     Component::RiverReaches,
     Component::CrossSections,
     Component::Junctions,
+    Component::InlineStructures,
     Component::LateralStructures,
 ];
 
@@ -136,10 +143,11 @@ pub const SA_COMPONENTS: [Component; 2] =
 
 /// The 1D components qualified in a 1D-only HEC-RAS 7.0.2 geometry: the river
 /// components of workstream D1 and the storage and structure components of workstream S2.
-pub const XS_COMPONENTS: [Component; 6] = [
+pub const XS_COMPONENTS: [Component; 7] = [
     Component::RiverReaches,
     Component::CrossSections,
     Component::Junctions,
+    Component::InlineStructures,
     Component::StorageAreas,
     Component::LateralStructures,
     Component::StorageAreaConnections,
@@ -149,7 +157,7 @@ pub const XS_COMPONENTS: [Component; 6] = [
 pub const XS_FILE_VERSION: &str = "HEC-RAS 7.0.2 October 2026";
 
 /// Whether the geometry is a mixed Storage Area + 2D geometry (2D flow areas with storage areas
-/// and/or SA connections, and no 1D river reaches, cross sections, junctions or lateral
+/// and/or SA connections, and no 1D river reaches, cross sections, junctions, inline or lateral
 /// structures).
 fn is_mixed_sa_2d(features: &GeometryFeatures, has_2d_areas: bool) -> bool {
     if !has_2d_areas {
@@ -403,6 +411,8 @@ fn sa_2d_refusals(
         }
     }
 
+    let mut storage_names = BTreeSet::new();
+
     // 2. Storage-area Mode must be authored (`Elev Vol RC`, `Area x Depth`, or blank).
     if let Ok(ds) = file.dataset("Geometry/Storage Areas/Attributes") {
         let row_count = ds.shape().first().copied().unwrap_or(0);
@@ -415,6 +425,7 @@ fn sa_2d_refusals(
                             .and_then(AttrValue::as_str)
                             .unwrap_or_default()
                             .trim();
+                        storage_names.insert(name.to_owned());
                         let Some(mode) = row.get("Mode").and_then(AttrValue::as_str).map(str::trim)
                         else {
                             items.push(Sa2dRefusalItem {
@@ -607,13 +618,33 @@ fn sa_2d_refusals(
                             }
                             None => text_use_rc.get(conn).copied().unwrap_or(false),
                         };
+                        // Native 7.0.2 can compile a single storage-to-2D weir as LA/3
+                        // without a rating family even when the flag or a culvert is present.
+                        // The bundle keeps those native products after validating their layout.
+                        if (use_rc || culverts > 0)
+                            && mode == "Weir/Gate/Culverts"
+                            && file_version == Some(XS_FILE_VERSION)
+                            && rows.len() == 1
+                            && !conn.is_empty()
+                            && storage_names.contains(us)
+                            && !areas_2d.contains(us)
+                            && areas_2d.contains(ds_side)
+                            && row.get("US Type").and_then(AttrValue::as_str) == Some("SA")
+                            && row.get("DS Type").and_then(AttrValue::as_str) == Some("2D")
+                            && has_unrated_storage_to_2d_products(file, conn)?
+                            && (culverts == 0
+                                || (culverts == 1
+                                    && compare_default_barrel(file, file)
+                                        .is_ok_and(|parity| parity == Some(true))))
+                        {
+                            continue;
+                        }
                         if culverts > 0 {
                             items.push(Sa2dRefusalItem {
                                 component: Component::StorageAreaConnections,
                                 reason: format!(
                                     "sa-connections: connection {conn:?} has {culverts} culvert \
-                                     group(s) evaluated through a rating family, which the engine \
-                                     does not compute"
+                                     group(s) outside the qualified default-barrel layout"
                                 ),
                             });
                         } else if mode == "Weir/Gate/Culverts" && use_rc {
@@ -1162,7 +1193,6 @@ mod tests {
             Component::Bridges,
             Component::Culverts,
             Component::MultipleOpenings,
-            Component::InlineStructures,
             Component::OtherStructures,
         ] {
             assert!(!is_qualified(c), "{c:?}");
@@ -1225,6 +1255,25 @@ mod tests {
             (Component::CrossSections, 0),
         ]);
         assert!(xs_scope_reason(&two_d, Some("HEC-RAS 7.0.1 June 2026"), true).is_none());
+    }
+
+    #[test]
+    fn inline_structures_require_a_1d_only_702_geometry() {
+        let inline = features(&[
+            (Component::CrossSections, 2),
+            (Component::InlineStructures, 1),
+        ]);
+        assert!(xs_scope_reason(&inline, Some(XS_FILE_VERSION), false).is_none());
+        for version in ["HEC-RAS 6.6 September 2024", "HEC-RAS 6.4.1 June 2023"] {
+            assert!(xs_scope_reason(&inline, Some(version), false).is_some());
+        }
+        let mixed = features(&[
+            (Component::StorageAreas, 1),
+            (Component::InlineStructures, 1),
+        ]);
+        assert!(!is_mixed_sa_2d(&mixed, true));
+        assert!(xs_scope_reason(&mixed, Some(XS_FILE_VERSION), true).is_some());
+        assert!(xs_scope_reason(&mixed, Some(XS_FILE_VERSION), false).is_some());
     }
 
     #[test]

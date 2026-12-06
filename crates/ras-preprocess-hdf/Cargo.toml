@@ -15,6 +15,10 @@ categories.workspace = true
 [dependencies]
 # `rayon`: chunk-parallel decompression of large geometry datasets (workstream H).
 hdf5-reader = { workspace = true, features = ["rayon"] }
+anyhow.workspace = true
+libloading = "0.8.9"
+sha2 = "0.10.9"
+tempfile = "3"
 rayon.workspace = true
 serde.workspace = true
 thiserror.workspace = true

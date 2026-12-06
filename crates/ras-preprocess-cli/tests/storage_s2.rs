@@ -118,8 +118,8 @@ fn connectivity_and_polygon_area_are_bitwise_on_every_fixture() {
     }
 }
 
-/// Qualified geometries are written whole; geometries with an inline structure, a culvert
-/// connection or a bridge are refused before anything is written.
+/// Qualified geometries are written whole. Unsupported connections and bridges
+/// are refused before anything is written.
 #[test]
 fn all_writes_qualified_storage_geometries_and_refuses_the_rest() {
     for (case, name, written) in [
@@ -132,9 +132,13 @@ fn all_writes_qualified_storage_geometries_and_refuses_the_rest() {
         ("mannings", "Manning'snCalibra.g01.hdf", false),
         // The end-wall refusal was lifted with D1 round 5: Hager g02 is bitwise and written.
         ("hager-g02", "HagerLatWeir.g02.hdf", true),
-        ("ruleandtimeseries", "RuleAndTimeSeries.g01.hdf", false),
+        ("ruleandtimeseries", "RuleAndTimeSeries.g01.hdf", true),
+        ("rulepoolandlat", "RulePoolAndLat.g01.hdf", true),
+        ("ruletimeofday", "RuleTimeofDay.g01.hdf", true),
+        ("overflow-g01", "Overflow.g01.hdf", true),
+        ("overflow-g02", "Overflow.g02.hdf", true),
         ("canal", "Canal.g01.hdf", false),
-        ("inline", "Inline_3Gates.g01.hdf", false),
+        ("inline", "Inline_3Gates.g01.hdf", true),
         ("saconn", "Beaver_LS_SAConn.g01.hdf", false),
         ("dam-g03", "BaldEagleDamBrk.g03.hdf", false),
         ("diamond", "Diamond.g01.hdf", false),
@@ -162,15 +166,32 @@ fn all_writes_qualified_storage_geometries_and_refuses_the_rest() {
             )
             .unwrap();
             let conn = &one_d["connectivity"];
-            // HagerLatWeir g02's lateral has no tailwater and the geometry has no storage area.
+            let has_storage = matches!(
+                case,
+                "latweir" | "latgates" | "latculv" | "leveebreach" | "ruleandtimeseries"
+            );
+            let inline_count = u64::from(
+                case == "inline" || case.starts_with("overflow-") || case.starts_with("rule"),
+            );
+            assert_eq!(one_d["inline_count"], inline_count, "{case}");
+            let xsec_info = one_d["datasets"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|d| d["dataset"] == "Geometry/Cross Sections/Property Tables/XSEC Info")
+                .unwrap();
+            assert_eq!(
+                xsec_info["shape"][0],
+                one_d["section_count"].as_u64().unwrap() + inline_count,
+                "{case}"
+            );
             let polygon_area = conn["datasets"]
                 .as_array()
                 .unwrap()
                 .iter()
                 .any(|d| d["dataset"] == "Geometry/Storage Areas/Polygon Area");
-            assert_eq!(polygon_area, case != "hager-g02", "{case}");
-            // Without a storage area there is no storage-area group (5 groups, not 6).
-            let groups = if polygon_area { 6 } else { 5 };
+            assert_eq!(polygon_area, has_storage, "{case}");
+            let groups = if has_storage { 6 } else { 5 };
             assert_eq!(conn["groups"].as_array().unwrap().len(), groups, "{case}");
         } else {
             assert_eq!(

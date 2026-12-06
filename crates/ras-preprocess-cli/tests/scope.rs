@@ -318,6 +318,7 @@ fn empty_placeholder_tables_are_not_features() {
         "river-reaches",
         "cross-sections",
         "junctions",
+        "inline-structures",
         "storage-areas",
         "lateral-structures",
         "sa-connections",
@@ -329,6 +330,75 @@ fn empty_placeholder_tables_are_not_features() {
     assert_eq!(v["qualified_components"], qualified);
     assert_eq!(m["qualified_components"], qualified);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn inspect_reports_the_same_inline_refusal_as_all() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = synthetic_labelled(
+        dir.path(),
+        &[("Geometry/Cross Sections/Attributes", 2)],
+        "HEC-RAS 7.0.2 October 2026",
+    );
+    std::fs::write(
+        path.with_extension(""),
+        "River Reach=River,Reach\nType RM Length L Ch R = 5 ,30,,,,\n",
+    )
+    .unwrap();
+    let inspect = bin().arg("inspect").arg(&path).output().unwrap();
+    assert!(inspect.status.success());
+    let output = dir.path().join("bundle");
+    let all = bin()
+        .arg("all")
+        .arg(&path)
+        .arg("--out")
+        .arg(&output)
+        .output()
+        .unwrap();
+    assert_eq!(all.status.code(), Some(EXIT_REFUSED));
+    assert!(!output.exists());
+
+    let inspected = &json(&inspect)["refused"];
+    let computed = &json(&all)["refused"];
+    assert_eq!(inspected["reason"], "1d-tables-refused");
+    assert_eq!(inspected["items"], computed["items"]);
+    assert_eq!(
+        inspected["items"],
+        serde_json::json!(["inline-structures: matching HDF structure attributes are required"])
+    );
+    assert_eq!(inspected["components"][0]["id"], "inline-structures");
+}
+
+#[test]
+fn inspect_skips_inline_form_refusals_when_mixed_1d_2d_is_allowed() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = synthetic_with_2d_area(
+        dir.path(),
+        &[("Geometry/Cross Sections/Attributes", 2)],
+        &[],
+        "HEC-RAS 7.0.2 October 2026",
+    );
+    std::fs::write(
+        path.with_extension(""),
+        "River Reach=River,Reach\nType RM Length L Ch R = 5 ,30,,,,\n",
+    )
+    .unwrap();
+    let inspect = bin()
+        .args(["--allow-unqualified-component", "all", "inspect"])
+        .arg(&path)
+        .arg("--no-terrain")
+        .output()
+        .unwrap();
+    assert!(inspect.status.success());
+    let report = json(&inspect);
+    assert!(report["refused"].is_null(), "{report}");
+    assert!(
+        report["unqualified_components_allowed"]
+            .as_array()
+            .unwrap()
+            .contains(&Value::from("inline-structures")),
+        "{report}"
+    );
 }
 
 const TEXT_1D: &str = "\
@@ -1278,4 +1348,85 @@ fn mixed_sa_2d_refuses_associations_rating_families_and_1d_rivers() {
         ]
     );
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn family_flag_requires_the_retained_unrated_connection_products() {
+    use ras_commander_fast_preprocess_hdf::GeometryHdf;
+    use ras_commander_fast_preprocess_stage4::h5write::{
+        Attr, Dataset, File, H5Type, Storage, Values, encode,
+    };
+    use ras_commander_fast_preprocess_structures::inventory::has_unrated_storage_to_2d_products;
+
+    let dir = temp_dir("sa2d-native-products");
+    let ibc = "Geometry/GeomPreprocess/IBC_CON";
+    let int = H5Type::Int {
+        size: 4,
+        signed: true,
+    };
+    let dataset = |name: String, dtype: H5Type, data: Vec<u8>| Dataset {
+        name,
+        dtype,
+        shape: Some(vec![1]),
+        max_shape: None,
+        fill: vec![0; data.len()],
+        data,
+        storage: Storage::default(),
+        attrs: Vec::new(),
+    };
+    for (class, nrcf, has_weir, expected) in [
+        ("LA", 0i32, true, true),
+        ("WR", 0, true, false),
+        ("LA", 1, true, false),
+        ("LA", 0, false, false),
+    ] {
+        let mut datasets = [
+            ("APART", "SA Connection"),
+            ("BPART", "Outlet"),
+            ("CIBCTYP", class),
+        ]
+        .map(|(name, value)| {
+            dataset(
+                format!("{ibc}/{name}"),
+                H5Type::Str {
+                    len: value.len() as u32,
+                },
+                value.as_bytes().to_vec(),
+            )
+        })
+        .to_vec();
+        datasets.push(dataset(
+            format!("{ibc}/IBCTYP"),
+            int.clone(),
+            3i32.to_le_bytes().to_vec(),
+        ));
+        if has_weir {
+            datasets.push(dataset(
+                "Geometry/Structures/Default Weir Connectivity".into(),
+                int.clone(),
+                vec![0; 4],
+            ));
+        }
+        let file = File {
+            attrs: vec![Attr::text("File Type", "HEC-RAS Geometry")],
+            datasets,
+            group_attrs: vec![(
+                "Geometry/Structures/Property Tables".into(),
+                vec![Attr {
+                    name: "NRCF".into(),
+                    dtype: int.clone(),
+                    shape: None,
+                    values: Values::Bytes(nrcf.to_le_bytes().to_vec()),
+                }],
+            )],
+        };
+        let path = dir.join(format!("{class}-{nrcf}-{has_weir}.g01.hdf"));
+        std::fs::write(&path, encode(&file)).unwrap();
+        let hdf = GeometryHdf::open(&path).unwrap();
+        assert_eq!(
+            has_unrated_storage_to_2d_products(hdf.file(), "Outlet").unwrap(),
+            expected
+        );
+        assert!(!has_unrated_storage_to_2d_products(hdf.file(), "Other").unwrap());
+    }
 }

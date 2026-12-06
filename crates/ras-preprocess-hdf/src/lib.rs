@@ -17,6 +17,7 @@ pub mod attrs;
 pub mod error;
 pub mod features;
 pub mod landcover;
+pub mod one_d_writeback;
 pub mod packed;
 pub mod reader;
 pub mod regions;

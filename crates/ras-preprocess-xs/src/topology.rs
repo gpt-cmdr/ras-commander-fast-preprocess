@@ -169,6 +169,16 @@ enum End {
     External,
     Junction(String),
     StorageArea(String),
+    FlowArea2D(String),
+}
+
+impl End {
+    fn area_name(&self) -> Option<&str> {
+        match self {
+            Self::StorageArea(name) | Self::FlowArea2D(name) => Some(name),
+            Self::External | Self::Junction(_) => None,
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -271,6 +281,7 @@ fn end(kind: &str, name: String) -> Result<End> {
         "External" => End::External,
         "Junction" => End::Junction(name),
         "Storage Area" => End::StorageArea(name),
+        "2D Flow Area" => End::FlowArea2D(name),
         other => bail!("reach end type {other:?} is not qualified"),
     })
 }
@@ -806,8 +817,10 @@ pub fn compile_unchecked(input: &TopologyInput, junctions: &[JunctionLayout]) ->
                             structure.station
                         );
                         match structure.ds_type.as_str() {
-                            "SA" => {
+                            "SA" | "2D" => {
                                 let area = area_index(&structure.ds_area)?;
+                                // Native lateral IBC records address both kinds by the shared
+                                // area index. The mixed 2D case remains comparison-only.
                                 let nl = -i32::try_from(area + 1)?;
                                 Some((
                                     Class::La,
@@ -1137,14 +1150,14 @@ pub fn compile_unchecked(input: &TopologyInput, junctions: &[JunctionLayout]) ->
         }
     }
     for (i, reach) in input.reaches.iter().enumerate() {
-        if let End::StorageArea(name) = &reach.us {
+        if let Some(name) = reach.us.area_name() {
             let a = i32::try_from(area_index(name)? + 1)?;
             iustyp[i] = 5;
             nnucon[i] = 1;
             nucon[i][0] = a;
             irucon[i][0] = -a;
         }
-        if let End::StorageArea(name) = &reach.ds {
+        if let Some(name) = reach.ds.area_name() {
             let a = i32::try_from(area_index(name)? + 1)?;
             idstyp[i] = 7;
             nndcon[i] = 1;
@@ -1163,7 +1176,7 @@ pub fn compile_unchecked(input: &TopologyInput, junctions: &[JunctionLayout]) ->
     };
     for (i, reach) in input.reaches.iter().enumerate() {
         for e in [&reach.us, &reach.ds] {
-            if let End::StorageArea(name) = e {
+            if let Some(name) = e.area_name() {
                 refer(area_index(name)?, i);
             }
         }
@@ -1267,10 +1280,13 @@ pub fn compile_unchecked(input: &TopologyInput, junctions: &[JunctionLayout]) ->
                 }
             }
             7 => {
-                let End::StorageArea(name) = &input.reaches[i].ds else {
-                    unreachable!()
-                };
-                add(z(t), area_row[area_index(name)?]);
+                match &input.reaches[i].ds {
+                    End::StorageArea(name) => add(z(t), area_row[area_index(name)?]),
+                    // A direct mesh boundary uses the local discharge in the 1D
+                    // row. The mesh has no water-level unknown in the 1D matrix.
+                    End::FlowArea2D(_) => add(z(t), q(t)),
+                    _ => unreachable!("reach type 7 has an area tailwater"),
+                }
             }
             _ => {}
         }
@@ -1342,7 +1358,7 @@ pub fn compile_unchecked(input: &TopologyInput, junctions: &[JunctionLayout]) ->
             iright[col_q[x] - 1] = 1;
             iright[col_z[x] - 1] = 2;
         }
-        if idstyp[i] == 0 {
+        if idstyp[i] == 0 || matches!(input.reaches[i].ds, End::FlowArea2D(_)) {
             iright[col_z[*ids.last().unwrap()] - 1] = 0;
         }
     }
@@ -1389,12 +1405,12 @@ pub fn compile_unchecked(input: &TopologyInput, junctions: &[JunctionLayout]) ->
         let mut nsac = vec![0i32; input.areas.len()];
         let mut lists: Vec<Vec<i32>> = vec![Vec::new(); input.areas.len()];
         for (i, reach) in input.reaches.iter().enumerate() {
-            if let End::StorageArea(name) = &reach.us {
+            if let Some(name) = reach.us.area_name() {
                 let a = area_index(name)?;
                 nsac[a] += 1;
                 lists[a].push(-icsu[i]);
             }
-            if let End::StorageArea(name) = &reach.ds {
+            if let Some(name) = reach.ds.area_name() {
                 let a = area_index(name)?;
                 nsac[a] += 1;
                 lists[a].push(icsd[i]);
@@ -1405,14 +1421,18 @@ pub fn compile_unchecked(input: &TopologyInput, junctions: &[JunctionLayout]) ->
             vec![nsac.len()],
             &nsac,
         ));
-        let nsacon: Vec<i32> = input
+        let mut nsacon: Vec<i32> = input
             .areas
             .iter()
             .zip(&lists)
             .filter(|((_, kind), _)| *kind == AreaKind::Storage)
             .flat_map(|(_, list)| list.iter().copied())
             .collect();
-        if nsac.iter().sum::<i32>() > 0 {
+        let connection_count = lists.iter().map(Vec::len).sum();
+        if connection_count > 0 {
+            // Native reserves a slot for every area connection and only fills
+            // the packed 1D storage connections. Direct mesh slots stay zero.
+            nsacon.resize(connection_count, 0);
             products.push(Product::i32(
                 gp("Storage Areas/NSACON"),
                 vec![nsacon.len()],
@@ -1476,6 +1496,12 @@ fn refusals(input: &TopologyInput, junctions: &[JunctionLayout]) -> Vec<String> 
                     ));
                 }
             }
+            "Connection" if s.mode.starts_with("Bridge Opening") => {
+                out.push(format!(
+                    "sa-connections: connection {label:?} uses bridge mode {:?}, whose hydraulic products are not computed",
+                    s.mode
+                ));
+            }
             "Connection" => {
                 let kinds = [&s.us_area, &s.ds_area]
                     .map(|n| input.areas.iter().find(|(a, _)| a == n).map(|(_, k)| *k));
@@ -1493,6 +1519,14 @@ fn refusals(input: &TopologyInput, junctions: &[JunctionLayout]) -> Vec<String> 
             other => out.push(format!(
                 "structure {label}: type {other:?} is not qualified"
             )),
+        }
+    }
+    for reach in &input.reaches {
+        if matches!(reach.us, End::FlowArea2D(_)) || matches!(reach.ds, End::FlowArea2D(_)) {
+            out.push(format!(
+                "reach {} {}: 2D flow-area endpoint topology is not qualified",
+                reach.river, reach.reach
+            ));
         }
     }
     let mut junction_names: Vec<&str> = Vec::new();
@@ -1622,5 +1656,50 @@ fn element_size(dtype: &hdf5_reader::Datatype) -> Option<usize> {
         } => usize::try_from(*n).ok(),
         D::Compound { size, .. } => usize::try_from(*size).ok(),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn storage_connection_bridge_modes_are_refused() {
+        let mut input = TopologyInput {
+            areas: vec![
+                ("Upstream".to_owned(), AreaKind::Storage),
+                ("Downstream".to_owned(), AreaKind::Storage),
+            ],
+            structures: vec![StructureInput {
+                kind: "Connection".to_owned(),
+                river: String::new(),
+                reach: String::new(),
+                station: String::new(),
+                connection: "Crossing".to_owned(),
+                us_type: "SA".to_owned(),
+                us_station: String::new(),
+                us_area: "Upstream".to_owned(),
+                ds_type: "SA".to_owned(),
+                ds_river: String::new(),
+                ds_reach: String::new(),
+                ds_station: String::new(),
+                ds_area: "Downstream".to_owned(),
+                node_name: String::new(),
+                mode: "Weir/Gate/Culverts".to_owned(),
+                use_rc_family: false,
+            }],
+            ..TopologyInput::default()
+        };
+        let weir_reasons = refusal_reasons(&input, &[]);
+        for mode in ["Bridge Opening", "Bridge Opening (2D)"] {
+            input.structures[0].mode = mode.to_owned();
+            let reasons = refusal_reasons(&input, &[]);
+            assert_eq!(reasons.len(), weir_reasons.len() + 1);
+            assert!(
+                reasons
+                    .iter()
+                    .any(|r| r.contains("Crossing") && r.contains(mode))
+            );
+        }
     }
 }
