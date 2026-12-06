@@ -44,6 +44,7 @@ mod topology;
 pub use properties::{float_properties, overbank_storage_elevation, storage_properties};
 pub use tables::{
     FLOW_DISTRIBUTION, Refused, SLICE_DATASETS, Table, Tables, Values, slice_width, tables,
+    tables_with_mesh,
 };
 
 pub use geometry::{Geometry, Reach, htab_sections, read_geometry};
@@ -52,8 +53,8 @@ pub use storage::{STORAGE_AREAS, polygon_areas, polygon_inputs_sha256};
 pub use topology::{
     Element, GEOM_PREPROCESS, GroupAttribute, Product, TOPOLOGY_GROUPS, Topology, TopologyInput,
     compare as compare_topology, compile as compile_topology,
-    compile_unchecked as compile_topology_unchecked, read_topology_input,
-    refusal_reasons as topology_refusals,
+    compile_unchecked as compile_topology_unchecked, compile_with_mesh_laterals,
+    read_topology_input, refusal_reasons as topology_refusals,
 };
 
 use anyhow::{Context, Result};

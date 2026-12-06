@@ -15,10 +15,10 @@
 //! (`manifest.json` plus one raw little-endian file per dataset) in the layout of the
 //! `emit_products` example, for `scripts/hdf_writeback.py`. The input geometry is never written.
 //!
-//! A 1D-only HEC-RAS 7.0.2 geometry (the only kind with cross sections the scope check admits)
-//! also gets its 1D cross-section tables, computed before anything is written and refused as a
-//! whole when any item is refused. `--out` writes them to the `1d` subdirectory, a bundle for
-//! `scripts/xs_tables/write_back.py`, recorded under `one_d` in the report and manifest.
+//! HEC-RAS 7.0.2 river geometries also get their cross-section tables in the qualified scope.
+//! The `1d` subdirectory holds those tables. The qualified mixed layout also includes the
+//! lateral weir map in `structures`, applied with the mesh and cross sections by
+//! `scripts/hdf_writeback.py`. The 1D and structure checks run before the bundle is created.
 
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -197,16 +197,44 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
             crate::pipes::qualify_all(&g, args.compare, args.out.is_some(), args.pipe_corrections)?
         }
     };
-    // The 1D cross-section tables of a 1D-only 7.0.2 geometry (the scope check refuses any
-    // other geometry with cross sections), computed before anything is written. A geometry
-    // with any refused section, cell, junction or slice section is refused as a whole.
+    // Compute the 1D tables before writing a bundle. Refuse a geometry containing
+    // an unsupported section, cell, junction, slice, or lateral connectivity layout.
     let has_cross_sections = scope.features.features.iter().any(|f| {
         f.component == ras_commander_fast_preprocess_hdf::Component::CrossSections && f.count > 0
     });
     // Under `--allow-unqualified-component`, unqualified 1D components get no tables.
+    let mixed_weir = if scope.mixed_river {
+        let qualify = || -> anyhow::Result<_> {
+            let geometry = g.file().group("Geometry")?;
+            let attrs = ras_commander_fast_preprocess_hdf::attrs::decode_attributes(
+                &geometry.attributes()?,
+            );
+            anyhow::ensure!(
+                attrs
+                    .get("Complete Geometry")
+                    .and_then(ras_commander_fast_preprocess_hdf::AttrValue::as_str)
+                    .is_some_and(|s| s
+                        .trim_matches(|c: char| c == '\0' || c.is_whitespace())
+                        .eq_ignore_ascii_case("true")),
+                "mixed river write-back requires a completed native geometry"
+            );
+            let outcome = ras_commander_fast_preprocess_structures::run(g.file(), g.file())?
+                .context("the geometry has no lateral structures")?;
+            outcome
+                .weir_product
+                .context("the native lateral connectivity was not reproduced")
+        };
+        Some(qualify().map_err(|error| mixed_refusal(&scope, args, &version, &error))?)
+    } else {
+        None
+    };
     let one_d = if has_cross_sections && scope.one_d_qualified() {
-        match crate::xs_htab::compute(&g, &args.g_hdf, args.text_geometry.clone(), args.power_body)
-        {
+        let compute = if scope.mixed_river {
+            crate::xs_htab::compute_mixed
+        } else {
+            crate::xs_htab::compute
+        };
+        match compute(&g, &args.g_hdf, args.text_geometry.clone(), args.power_body) {
             Ok(t) => Some(t),
             Err(e) => match e.downcast_ref::<ras_commander_fast_preprocess_xs::Refused>() {
                 Some(r) => {
@@ -839,6 +867,17 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
             pipes.write(&b.dir.join(subdir), &args.g_hdf)?;
             report["pipe_bundle"] = json!(subdir);
         }
+        if let Some(weir) = &mixed_weir {
+            let name = "structures";
+            crate::structures::write_bundle(
+                &b.dir.join(name),
+                &args.g_hdf,
+                None,
+                Some(weir),
+                false,
+            )?;
+            report["structure_bundle"] = json!(name);
+        }
         b.finish(&args.g_hdf, &report, manifest_areas)?;
     }
     let text = serde_json::to_string_pretty(&report)?;
@@ -1108,6 +1147,30 @@ fn same_stage2(a: &Stage2Products, b: &Stage2Products) -> bool {
 /// Subdirectory of an `all --out` bundle holding the 1D cross-section table bundle.
 pub const ONE_D_BUNDLE: &str = "1d";
 
+fn mixed_refusal(
+    scope: &crate::scope::Scope,
+    args: &Args,
+    version: &crate::version::VersionCheck,
+    error: &anyhow::Error,
+) -> anyhow::Error {
+    let message = format!(
+        "refused: {}: {error} (nothing was written)",
+        args.g_hdf.display()
+    );
+    let mut report = json!({"status": "refused", "command": "all", "geometry": args.g_hdf});
+    version.record(&mut report);
+    scope.record(&args.g_hdf, &mut report);
+    report["refused"] = json!({"reason": "mixed-river-refused", "message": message});
+    if let Some(p) = &args.report
+        && let Err(error) = serde_json::to_string_pretty(&report)
+            .map_err(anyhow::Error::from)
+            .and_then(|text| std::fs::write(p, text).map_err(anyhow::Error::from))
+    {
+        return error;
+    }
+    crate::scope::Refused { report, message }.into()
+}
+
 /// A write-back bundle: raw little-endian files plus `manifest.json`.
 struct Bundle {
     dir: PathBuf,
@@ -1240,6 +1303,7 @@ impl Bundle {
             "corrections": report["corrections"],
             "pipe_networks": report["pipe_networks"],
             "pipe_bundle": report.get("pipe_bundle").cloned().unwrap_or(Value::Null),
+            "structure_bundle": report.get("structure_bundle").cloned().unwrap_or(Value::Null),
             "components": report["components"],
             "qualified_components": report["qualified_components"],
             "unqualified_components_allowed": report["unqualified_components_allowed"],

@@ -14,6 +14,7 @@
 //! ```
 
 pub mod attrs;
+pub mod bundle_inputs;
 pub mod error;
 pub mod features;
 pub mod landcover;
