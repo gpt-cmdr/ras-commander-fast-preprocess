@@ -318,6 +318,7 @@ fn empty_placeholder_tables_are_not_features() {
         "river-reaches",
         "cross-sections",
         "junctions",
+        "inline-structures",
         "storage-areas",
         "lateral-structures",
         "sa-connections",
