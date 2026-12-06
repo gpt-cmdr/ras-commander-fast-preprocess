@@ -34,6 +34,9 @@ use ras_commander_fast_preprocess_hdf::features::{
     self, Component, FeatureCount, GeometryFeatures,
 };
 use ras_commander_fast_preprocess_stage4::terrain::TerrainError;
+use ras_commander_fast_preprocess_structures::{
+    culvert::compare_default_barrel, inventory::has_unrated_storage_to_2d_products,
+};
 use serde_json::{Value, json};
 
 use crate::version::VersionCheck;
@@ -93,7 +96,9 @@ pub const SA_2D_REASON: &str = "sa-2d-refused";
 ///   Version` labels; `scripts/hdf_writeback.py` strictly enforces `7.0.1` / `7.0.2`).
 ///   Storage-area association tables, unsupported storage-area modes, undecodable attribute
 ///   tables, and SA connections with culverts, rating families (`Use RC Family`), or bridge modes
-///   are refused before anything is written ([`SA_2D_REASON`]).
+///   are refused before anything is written ([`SA_2D_REASON`]). The sole exception is a single
+///   7.0.2 storage-to-2D weir with retained LA/3 products and either no culvert or a
+///   single supported default box-culvert barrel.
 ///
 /// - `pipe-networks`, `pipe-conduits`, `pipe-nodes`: HEC-RAS 7.0.2 pipe networks, in a geometry
 ///   labelled `HEC-RAS 7.0.2 October 2026` only ([`pipe_version_refusal`]). On every 7.0.2
@@ -403,6 +408,8 @@ fn sa_2d_refusals(
         }
     }
 
+    let mut storage_names = BTreeSet::new();
+
     // 2. Storage-area Mode must be authored (`Elev Vol RC`, `Area x Depth`, or blank).
     if let Ok(ds) = file.dataset("Geometry/Storage Areas/Attributes") {
         let row_count = ds.shape().first().copied().unwrap_or(0);
@@ -415,6 +422,7 @@ fn sa_2d_refusals(
                             .and_then(AttrValue::as_str)
                             .unwrap_or_default()
                             .trim();
+                        storage_names.insert(name.to_owned());
                         let Some(mode) = row.get("Mode").and_then(AttrValue::as_str).map(str::trim)
                         else {
                             items.push(Sa2dRefusalItem {
@@ -607,13 +615,33 @@ fn sa_2d_refusals(
                             }
                             None => text_use_rc.get(conn).copied().unwrap_or(false),
                         };
+                        // Native 7.0.2 can compile a single storage-to-2D weir as LA/3
+                        // without a rating family even when the flag or a culvert is present.
+                        // The bundle keeps those native products after validating their layout.
+                        if (use_rc || culverts > 0)
+                            && mode == "Weir/Gate/Culverts"
+                            && file_version == Some(XS_FILE_VERSION)
+                            && rows.len() == 1
+                            && !conn.is_empty()
+                            && storage_names.contains(us)
+                            && !areas_2d.contains(us)
+                            && areas_2d.contains(ds_side)
+                            && row.get("US Type").and_then(AttrValue::as_str) == Some("SA")
+                            && row.get("DS Type").and_then(AttrValue::as_str) == Some("2D")
+                            && has_unrated_storage_to_2d_products(file, conn)?
+                            && (culverts == 0
+                                || (culverts == 1
+                                    && compare_default_barrel(file, file)
+                                        .is_ok_and(|parity| parity == Some(true))))
+                        {
+                            continue;
+                        }
                         if culverts > 0 {
                             items.push(Sa2dRefusalItem {
                                 component: Component::StorageAreaConnections,
                                 reason: format!(
                                     "sa-connections: connection {conn:?} has {culverts} culvert \
-                                     group(s) evaluated through a rating family, which the engine \
-                                     does not compute"
+                                     group(s) outside the qualified default-barrel layout"
                                 ),
                             });
                         } else if mode == "Weir/Gate/Culverts" && use_rc {

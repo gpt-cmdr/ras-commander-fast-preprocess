@@ -10,7 +10,7 @@ use hdf5_reader::Hdf5File;
 use ras_commander_fast_preprocess_hdf::attrs::{AttrValue, decode_attributes};
 use serde_json::{Value, json};
 
-use crate::input::{Input, records, text};
+use crate::input::{Input, Record, STRUCTURES, records, text};
 
 /// FNV-1a, 64-bit: a pin for the placeholder tables (not a security hash).
 pub fn fnv1a(bytes: &[u8]) -> u64 {
@@ -83,7 +83,54 @@ fn ints(file: &Hdf5File, path: &str) -> Option<Vec<i64>> {
     Some(v.iter().map(|&x| i64::from(x)).collect())
 }
 
+/// Check the retained native products for a single storage-to-2D weir connection.
+/// A rating-family flag on this layout can coexist with an LA/3 node and no curve group.
+pub fn has_unrated_storage_to_2d_products(file: &Hdf5File, name: &str) -> Result<bool> {
+    let Ok(tables) = file.group(&format!("{STRUCTURES}/Property Tables")) else {
+        return Ok(false);
+    };
+    let attrs = decode_attributes(&tables.attributes()?);
+    let (groups, datasets) = tables.member_names()?;
+    if attrs.get("NRCF").and_then(AttrValue::as_i64) != Some(0)
+        || !groups.is_empty()
+        || !datasets.is_empty()
+    {
+        return Ok(false);
+    }
+
+    let ibc = "Geometry/GeomPreprocess/IBC_CON";
+    let weir = format!("{STRUCTURES}/Default Weir Connectivity");
+    Ok(
+        strings(file, &format!("{ibc}/APART")).is_some_and(|parts| parts == ["SA Connection"])
+            && strings(file, &format!("{ibc}/BPART")).is_some_and(|parts| parts == [name])
+            && strings(file, &format!("{ibc}/CIBCTYP")).is_some_and(|kinds| kinds == ["LA"])
+            && ints(file, &format!("{ibc}/IBCTYP")).is_some_and(|kinds| kinds == [3])
+            && file
+                .dataset(&weir)
+                .is_ok_and(|ds| ds.shape().first().is_some_and(|&n| n > 0)),
+    )
+}
+
+fn river_or_storage_family(row: &Record) -> Option<String> {
+    match text(row, "Type").as_str() {
+        "Bridge" | "Culvert" => Some(text(row, "Groupname")),
+        "Connection"
+            if text(row, "US Type") == "SA"
+                && text(row, "DS Type") == "SA"
+                && text(row, "Mode") == "Weir/Gate/Culverts"
+                && row.get("Use RC Family").and_then(AttrValue::as_bool) == Some(true) =>
+        {
+            Some(text(row, "Connection"))
+        }
+        _ => None,
+    }
+}
+
 pub fn check(file: &Hdf5File, input: &Input) -> Result<Value> {
+    check_against(file, file, input)
+}
+
+pub(crate) fn check_against(authored: &Hdf5File, file: &Hdf5File, input: &Input) -> Result<Value> {
     let mut checks = serde_json::Map::new();
     let has_laterals = input.structures.iter().any(|s| s.kind != "Connection");
 
@@ -127,7 +174,7 @@ pub fn check(file: &Hdf5File, input: &Input) -> Result<Value> {
         },
     );
 
-    // Structure Property Tables: one family-of-curves group per 2D bridge, NRCF = their count.
+    // NRCF counts rating-family groups. Compare their names against the authored inputs.
     let bridges = input
         .structures
         .iter()
@@ -148,17 +195,21 @@ pub fn check(file: &Hdf5File, input: &Input) -> Result<Value> {
         .iter()
         .map(|s| format!("{}, {}", s.us.area, s.name))
         .collect::<Vec<_>>();
+    expected_groups.extend(
+        records(authored, &format!("{STRUCTURES}/Attributes"))?
+            .iter()
+            .filter_map(river_or_storage_family),
+    );
     expected_groups.sort();
     checks.insert(
         "property_tables".into(),
         json!({
-            "matches": nrcf == Some(bridges.len() as i64) && groups == expected_groups,
+            "matches": nrcf == Some(expected_groups.len() as i64) && groups == expected_groups,
             "nrcf": nrcf,
-            "expected_nrcf": bridges.len(),
+            "expected_nrcf": expected_groups.len(),
             "groups": groups,
             "expected_groups": expected_groups,
-            "note": "SA/2D connections get no family of curves (NRCF counts 2D bridges only); \
-                     the 2D-bridge curves themselves are not regenerated",
+            "note": "Checks rating-family inventory. Hydraulic curve values are not regenerated.",
         }),
     );
 
@@ -223,4 +274,33 @@ pub fn check(file: &Hdf5File, input: &Input) -> Result<Value> {
         );
     }
     Ok(Value::Object(checks))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn storage_rating_family_requires_two_storage_endpoints_and_the_weir_mode() {
+        let mut row = Record::from([
+            ("Type".into(), AttrValue::Text("Connection".into())),
+            ("US Type".into(), AttrValue::Text("SA".into())),
+            ("DS Type".into(), AttrValue::Text("SA".into())),
+            ("Mode".into(), AttrValue::Text("Weir/Gate/Culverts".into())),
+            ("Connection".into(), AttrValue::Text("Outlet".into())),
+            ("Use RC Family".into(), AttrValue::I64(0)),
+        ]);
+        assert_eq!(river_or_storage_family(&row), None);
+
+        row.insert("Use RC Family".into(), AttrValue::I64(1));
+        assert_eq!(river_or_storage_family(&row).as_deref(), Some("Outlet"));
+        row.insert("Culvert Groups".into(), AttrValue::I64(1));
+        assert_eq!(river_or_storage_family(&row).as_deref(), Some("Outlet"));
+
+        row.insert("Mode".into(), AttrValue::Text("Linear Routing".into()));
+        assert_eq!(river_or_storage_family(&row), None);
+        row.insert("Mode".into(), AttrValue::Text("Weir/Gate/Culverts".into()));
+        row.insert("DS Type".into(), AttrValue::Text("2D".into()));
+        assert_eq!(river_or_storage_family(&row), None);
+    }
 }
