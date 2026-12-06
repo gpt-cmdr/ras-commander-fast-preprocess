@@ -265,9 +265,10 @@ pub fn solve_curve(
     let mut grid = seed;
     let mut values: Vec<Option<f32>> = vec![None; grid.len()];
     values[0] = Some(tailwater);
-    // The curve's own seeded count, not the requested one: a two-point
-    // seed (L <= 1.1 q_lo) is never refined.
-    let span = grid.len() - 1;
+    // A two-point seed needs no refinement. A seed starting at q_lo has
+    // one fewer interval to refine above q_lo.
+    let from_q_lo = grid.len() > 2 && grid[1] == q_lo;
+    let span = grid.len() - 1 - usize::from(from_q_lo);
     for pass in 0..=REFINEMENTS {
         let mut stop = grid.len() - 1;
         for k in 1..grid.len() {
@@ -294,7 +295,7 @@ pub fn solve_curve(
         let solved: Vec<Row> = (1..=stop)
             .filter_map(|i| values[i].map(|h| [grid[i], h]))
             .collect();
-        let f = span / solved.len().max(1);
+        let f = span / solved.len().saturating_sub(usize::from(from_q_lo)).max(1);
         if f < 2 || pass == REFINEMENTS {
             let mut curve = vec![[0.0, tailwater]];
             curve.extend(solved);
@@ -337,6 +338,8 @@ fn thin(mut c: Vec<Row>, flag: bool, hw_max: f32, free: &[Row]) -> Vec<Row> {
         last = c[1];
     } else {
         running_max(&mut c);
+        // The thinning walk always visits the second row, even after trimming.
+        let second = c[1];
         if !flag {
             let [qn, hn] = c[n - 1];
             if hw_max > hn + DELTA {
@@ -360,6 +363,13 @@ fn thin(mut c: Vec<Row>, flag: bool, hw_max: f32, free: &[Row]) -> Vec<Row> {
         last = c[n - 1];
         let h = |i: usize| c[i][1];
         let mut out = vec![c[0]];
+        if n == 1 {
+            out.push(if second[1] >= h(0) + DELTA {
+                second
+            } else {
+                [second[0], h(0) + DELTA]
+            });
+        }
         let mut j = 1;
         while j < n {
             if h(j) >= h(j - 1) + DELTA {
@@ -678,6 +688,16 @@ pub fn pack(solved: Vec<Vec<Row>>, free: &[Row], hw_max: f32, capacity: usize) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn thinning_keeps_the_second_point_after_trimming_to_one() {
+        let curve = vec![[0.0, 100.0], [1.0, 100.005], [2.0, 101.0]];
+        let free = [[0.0, 100.0], [10.0, 101.0]];
+        assert_eq!(
+            thin(curve, false, 100.0, &free),
+            [[0.0, 100.0], [1.0, 100.0 + DELTA]],
+        );
+    }
 
     #[test]
     fn intersection_uses_the_exact_determinant() {

@@ -94,28 +94,28 @@ fn culvert_fixture(case: &str, file: &str) -> Option<PathBuf> {
     }
 }
 
-/// Whole family from geometry alone on the authored-QMax fixtures (HW Max
-/// 215.5, Max Flow below it). The free-flow curve of each is bitwise; the
-/// tuples are the current bitwise (curves, rows) of the whole family, or
-/// `None` where a solve still reaches the roadway (C1 status note).
+/// Authored HW Max and Max Flow keep every solve below the roadway.
+/// The generator must reproduce both native arrays for each geometry.
 #[test]
 fn qmax_whole_families() -> Result<()> {
     use ras_commander_fast_preprocess_xs::{
         PowerBody, bridge::SectionHydraulics, culvert::*, read_geometry, set_power_body,
     };
     set_power_body(PowerBody::L9);
-    let cases: [(&str, Option<(usize, usize)>, usize, usize); 6] = [
-        ("qmax-beaver", Some((51, 777)), 51, 777),
-        ("qmax-box", Some((51, 609)), 51, 609),
-        ("qmax-circular", Some((51, 563)), 51, 563),
-        ("qmax-ellipse", Some((51, 625)), 51, 625),
-        ("qmax-semicircle", Some((51, 622)), 51, 622),
-        ("qmax-arch", Some((45, 663)), 51, 671),
+    let cases = [
+        ("qmax-beaver", 777),
+        ("qmax-box", 609),
+        ("qmax-circular", 563),
+        ("qmax-ellipse", 625),
+        ("qmax-semicircle", 622),
+        ("qmax-arch", 671),
     ];
-    for (case, expected, info_len, values_len) in cases {
+    for (case, rows) in cases {
         let Some(fixture) = culvert_fixture(case, "Beav_Culvert.g01.hdf") else {
             continue;
         };
+        approach::reset_last_depth();
+        reset_group_state();
         let hdf = GeometryHdf::open(&fixture)?;
         let geometry = read_geometry(&hdf)?;
         let (name, culvert) = culverts(&hdf, &geometry)?.pop().expect("one culvert");
@@ -126,56 +126,29 @@ fn qmax_whole_families() -> Result<()> {
         let native = NativeFamily::read(&hdf, &name)?;
         assert_eq!(
             (native.info.len(), native.values.len()),
-            (info_len, values_len),
+            (51, rows),
             "{case}"
         );
-        let family = match generate_family(&culvert, &ds, &us) {
-            Ok(f) => f,
-            Err(e) => {
-                assert!(expected.is_none(), "{case}: {e:#}");
-                continue;
-            }
-        };
-        let same = |a: &[f32; 2], b: &[f32; 2]| {
-            a[0].to_bits() == b[0].to_bits() && a[1].to_bits() == b[1].to_bits()
-        };
-        let free = native.free_flow();
-        assert_eq!(family.info[0], native.info[0], "{case}");
-        assert!(
-            family.values[..free.len()]
-                .iter()
-                .zip(free)
-                .all(|(a, b)| same(a, b)),
-            "{case}"
+        let family = generate_family(&culvert, &ds, &us)?;
+        assert_eq!(family.info, native.info, "{case}: Info");
+        assert_eq!(
+            family.values.len(),
+            native.values.len(),
+            "{case}: row count"
         );
-        let curves = family
-            .info
-            .iter()
-            .zip(&native.info)
-            .filter(|(a, b)| {
-                a[1] == b[1]
-                    && family.values[a[0] as usize..(a[0] + a[1]) as usize]
-                        .iter()
-                        .zip(&native.values[b[0] as usize..(b[0] + b[1]) as usize])
-                        .all(|(x, y)| same(x, y))
-            })
-            .count();
-        let rows = family
-            .values
-            .iter()
-            .zip(&native.values)
-            .filter(|(a, b)| same(a, b))
-            .count();
-        assert_eq!(Some((curves, rows)), expected, "{case}");
+        for (i, (actual, expected)) in family.values.iter().zip(&native.values).enumerate() {
+            assert_eq!(
+                actual.map(f32::to_bits),
+                expected.map(f32::to_bits),
+                "{case}: Values row {i}"
+            );
+        }
     }
     Ok(())
 }
 
-/// Whole families of the real-project fixtures, generated from geometry:
-/// Culvert Hydraulics p01 (one group, roadway overtopping), JunctionHydraulics
-/// p01 and Multiple Culverts. The tuples are the
-/// current bitwise (curves, rows); none is complete yet (C1 status note,
-/// round 5).
+/// Whole-family comparison for Culvert Hydraulics, Junction Hydraulics, and
+/// Multiple Culverts. The tuples count bitwise curves and stored rows.
 #[test]
 fn real_fixture_families() -> Result<()> {
     use ras_commander_fast_preprocess_xs::{
@@ -194,13 +167,9 @@ fn real_fixture_families() -> Result<()> {
                 fixture_policy::missing(format_args!("D1 fixture {}", junction.display()));
                 None
             }),
-            // The plan's UNET WFX = 1 and the
-            // supercritical check.
-            // Round 10: the outlet-depth guess keeps y_t as a depth and the
-            // iteration (row 12 bitwise; first miss free row 35).
-            (14, 332),
+            (34, 801),
         ),
-        (culvert_fixture("multiple", "MULTCULV.g01.hdf"), (1, 60)),
+        (culvert_fixture("multiple", "MULTCULV.g01.hdf"), (48, 398)),
     ];
     let mut got = Vec::new();
     for (fixture, expected) in cases {

@@ -119,12 +119,8 @@ pub fn generate(
         trials.push(top);
         point(&top)
     } else {
-        // Upper search: makes at most 7 trials,
-        // three seeds from the inlet area sum and the free roadway weir and
-        // then bracket means; if it has not accepted, the fixed-ratio probes
-        // and then the blended interpolation run. Each
-        // trial updates the range record; the accepted maximum is
-        // the record's best trial.
+        // Search for the discharge at the maximum headwater using the inlet area
+        // and roadway discharge to seed the bracket.
         let road = culvert
             .roadway
             .as_ref()
@@ -138,31 +134,38 @@ pub fn generate(
                 trials.push(t);
                 Ok(record.add(t))
             };
-        // The seeds are not tested for acceptance: Culvert Hydraulics seed 3
-        // is within 0.5 ft of HW Max, yet native makes the bracket-mean
-        // trial 106,624.938 (traced solve 4).
-        let mut accepted = false;
-        let mut count = 0;
-        // Seed 2 depends on trial 1: the small seed when its
-        // headwater is above HW Max, else twice the first discharge
-        // (33764: 759,213,120 = 2 x 379,606,560).
+        // Establish the upper bracket. Once accepted, it stays fixed through later probes.
         trial(first_seed, &mut record, &mut trials)?;
-        let second_seed = if record.last_above {
-            area + 0.5 * (0.7 * w(hw_max))
-        } else {
-            2.0 * first_seed
-        };
-        for q in [second_seed, w(hw_max + 1.0) + 8.0 * area] {
-            trial(q, &mut record, &mut trials)?;
+        // Step toward the target from the initial side of the bracket.
+        let above_first = record.last_above;
+        let mut q = first_seed;
+        for k in 1..=10 {
+            q = if above_first {
+                if k == 1 {
+                    area + 0.5 * (0.7 * w(hw_max))
+                } else {
+                    q * if k <= 5 { 0.5 } else { 0.5 * 0.25 }
+                }
+            } else {
+                q * if k <= 5 { 2.0 } else { 10.0 }
+            };
+            if trial(q, &mut record, &mut trials)? || record.last_above != above_first {
+                break;
+            }
         }
-        count += 3;
-        while !accepted && count < 7 && record.bracketed() {
-            accepted = trial(record.mean(), &mut record, &mut trials)?;
-            count += 1;
+        trial(w(hw_max + 1.0) + 8.0 * area, &mut record, &mut trials)?;
+        let mut accepted = false;
+        // The bisection loop: at most six trials; without acceptance it ends
+        // when the lower flow reaches 80% of the upper flow after the third probe.
+        for k in 1..=6 {
+            accepted = trial(record.next_bisection(), &mut record, &mut trials)?;
+            if accepted || (k > 3 && 0.8 * record.above.1 <= record.below.1) {
+                break;
+            }
         }
         if !accepted && record.bracketed() {
-            // the fixed-ratio probes.
-            let q_m = record.mean();
+            // Probe fixed ratios of the bracket midpoint.
+            let q_m = record.next_bisection();
             let above = !trial(q_m, &mut record, &mut trials)? && record.last_above;
             accepted = record.accepted();
             if !accepted && above {
@@ -284,12 +287,9 @@ pub fn generate(
         None
     };
 
-    // Free flow. Point 1 holds the table bases. Inferred from
-    // the 24 West Fork culverts and Culvert Hydraulics:
-    // at each end the base is the section bed + 0.01 raised to the lower of
-    // the lowest group invert and the roadway minimum. The logarithmic grid
-    // applies when every group's higher invert lies above
-    // both bases.
+    // The first free-flow point holds the table bases. At each end, raise
+    // the section bed plus 0.01 ft to the lower of the lowest group invert
+    // and the roadway minimum.
     let lowest =
         |f: fn(&super::Group) -> f32| culvert.groups.iter().map(f).fold(f32::INFINITY, f32::min);
     let road = culvert.roadway_minimum.unwrap_or(f32::INFINITY);
@@ -304,7 +304,9 @@ pub fn generate(
         headwater: us_base,
         tailwater: ds_base,
     };
-    let perched = lowest(|g| g.run.inlet_invert.max(g.run.outlet_invert)) > us_base.max(ds_base);
+    // Compare the lowest higher invert to the controlling roadway crest.
+    let selector = culvert.weir_minimum().unwrap_or(us_base.max(ds_base));
+    let perched = lowest(|g| g.run.inlet_invert.max(g.run.outlet_invert)) > selector;
     let points = generate_free_flow(
         request.free_flow_points,
         first,
@@ -325,8 +327,14 @@ pub fn generate(
         })
         .collect();
 
-    // Submerged curves.
-    let lower = ((free[0].tailwater + free[1].tailwater) / 2.0).max(free[0].headwater);
+    // Start at the midpoint from the raised downstream base to the second tailwater.
+    let downstream_reference = lowest(|g| g.run.inlet_invert.max(g.run.outlet_invert))
+        .min(culvert.weir_minimum().unwrap_or(f32::INFINITY));
+    let anchor = ds_base.max(downstream_reference);
+    let midpoint = (free[1].tailwater - anchor) * 0.5 + anchor;
+    // Floor the midpoint at the raw upstream base before section adjustments.
+    let upstream_floor = lowest(|g| g.run.inlet_invert).min(road);
+    let lower = midpoint.max(upstream_floor);
     let tw_max = if request.tw_max.is_finite() && request.tw_max > 0.0 {
         request.tw_max
     } else {
@@ -425,43 +433,51 @@ impl LowerRecord {
 /// The upper half of the range record.
 struct UpperRecord {
     target: f32,
-    /// (headwater, discharge) of the lowest-discharge trial above the target.
+    /// (Headwater, discharge) of the closest trial above the target.
     above: (f32, f32),
-    /// (headwater, discharge) of the highest-discharge trial at or below it.
+    /// (Headwater, discharge) of the closest trial at or below the target.
     below: (f32, f32),
     best_error: f32,
     best: Option<PointSolve>,
     last_above: bool,
+    accepted: bool,
 }
 
 impl UpperRecord {
     fn new(target: f32) -> Self {
         Self {
             target,
-            above: (f32::NAN, 3.4e38),
-            below: (f32::NAN, 0.0),
+            above: (3.4e38, 3.4e38),
+            below: (-3.4e38, 0.0),
             best_error: 3.4e38,
             best: None,
             last_above: false,
+            accepted: false,
         }
     }
 
-    /// Record a trial; returns whether the search is accepted.
+    /// Record the trial and freeze the bracket once the trial meets the tolerance.
     fn add(&mut self, t: PointSolve) -> bool {
-        self.last_above = t.headwater > self.target;
-        if self.last_above {
-            if t.flow < self.above.1 {
-                self.above = (t.headwater, t.flow);
-            }
-        } else if t.flow > self.below.1 {
-            self.below = (t.headwater, t.flow);
+        if self.accepted {
+            return true;
         }
-        let error = (t.headwater - self.target).abs();
+        let h = t.headwater;
+        let error = (h - self.target).abs();
         if error < self.best_error {
             self.best_error = error;
             self.best = Some(t);
         }
-        self.accepted()
+        self.last_above = h > self.target;
+        if self.last_above {
+            if h < self.above.0 {
+                self.above = (h, t.flow);
+            }
+        } else if h > self.below.0 {
+            self.below = (h, t.flow);
+        }
+        self.accepted =
+            self.bracketed() && (error <= 0.5 || (1.0 - self.above.1 / self.below.1).abs() <= 0.01);
+        self.accepted
     }
 
     fn bracketed(&self) -> bool {
@@ -469,8 +485,16 @@ impl UpperRecord {
     }
 
     fn accepted(&self) -> bool {
-        self.bracketed()
-            && (self.best_error <= 0.5 || (1.0 - self.above.1 / self.below.1).abs() <= 0.01)
+        self.accepted
+    }
+
+    /// Bisect a closed bracket or expand the current lower flow fivefold.
+    fn next_bisection(&self) -> f32 {
+        if self.above.1 >= 1.0e38 {
+            5.0 * self.below.1
+        } else {
+            (self.above.1 + self.below.1) * 0.5
+        }
     }
 
     fn mean(&self) -> f32 {
@@ -495,5 +519,42 @@ impl UpperRecord {
             _ => (0.5, 0.5),
         };
         (m * w) + (i * rest)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::culvert::{Boundary, DownstreamForce};
+
+    fn trial(flow: f32, headwater: f32) -> PointSolve {
+        PointSolve {
+            flow,
+            boundary: Boundary {
+                stage: 0.0,
+                energy: 0.0,
+                velocity_head: 0.0,
+                force: DownstreamForce {
+                    value: 0.0,
+                    exact: true,
+                },
+            },
+            energy: headwater,
+            headwater,
+        }
+    }
+
+    #[test]
+    fn upper_search_accepts_current_trial_and_freezes_the_bracket() {
+        let mut record = UpperRecord::new(100.0);
+        assert!(!record.add(trial(70.0, 99.75)));
+        assert_eq!(record.next_bisection(), 350.0);
+        assert!(!record.add(trial(110.0, 103.0)));
+        assert_eq!(record.next_bisection(), 90.0);
+        assert!(record.add(trial(85.0, 100.125)));
+        assert!(record.add(trial(80.0, 100.0)));
+        assert_eq!(record.above, (100.125, 85.0));
+        assert_eq!(record.below, (99.75, 70.0));
+        assert_eq!(record.best.unwrap().flow, 85.0);
     }
 }
