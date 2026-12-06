@@ -6,12 +6,12 @@ name: CI
 # forks do not run: untrusted code never reaches a CLB runner, and a maintainer re-runs
 # such a change from a branch in this repository.
 #
-# The tests here are the fixture-free ones: a test whose native HEC-RAS fixture is absent
-# skips itself. The fixture-backed qualification suite
-# (RAS_PREPROCESS_REQUIRE_FIXTURES=1 cargo test --workspace --release) is not run in CI:
-# its fixtures live on CLB's engineering share (a local work folder), which the
-# ephemeral CI runners do not mount. It is run on a CLB workstation before each release,
-# and its counts are recorded in the release pull request.
+# Engine CI budget: <= 5 min (target ~2 min) per PR.
+# - Docs-only PRs skip Cargo builds while still reporting every required check name green.
+# - Swatinem/rust-cache caches compiled dependencies per OS/job.
+# - Fixture-backed qualification suites (RAS_PREPROCESS_REQUIRE_FIXTURES=1) never run in
+#   per-PR CI; they run on CLB workstations before release and are recorded in release PRs.
+# - Full --release CLI builds run on main pushes and workflow_dispatch (not every PR).
 
 on:
   pull_request:
@@ -35,20 +35,49 @@ jobs:
     name: fmt and clippy
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, Linux, X64, clb-ci-linux]
-    timeout-minutes: 45
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
-      - uses: dtolnay/rust-toolchain@1.99.1
+        with:
+          fetch-depth: 0
+      - name: Detect docs-only PR
+        id: filter
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "run_rust=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed="$(git diff --no-renames --name-only "${{ github.event.pull_request.base.sha }}...${{ github.sha }}")"
+          if [ -z "$changed" ]; then
+            echo "run_rust=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if echo "$changed" | grep -Evq '^(docs/|[^/]+\.md$|LICENSE|THIRD_PARTY_NOTICES)'; then
+            echo "run_rust=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Docs-only PR detected; skipping Rust lint."
+            echo "run_rust=false" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.filter.outputs.run_rust == 'true'
+        uses: dtolnay/rust-toolchain@1.99.1
         with:
           components: rustfmt,clippy
-      - run: cargo fmt --all --check
-      - run: cargo clippy --workspace --all-targets --locked
+      - if: steps.filter.outputs.run_rust == 'true'
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: lint
+          cache-on-failure: true
+      - if: steps.filter.outputs.run_rust == 'true'
+        run: cargo fmt --all --check
+      - if: steps.filter.outputs.run_rust == 'true'
+        run: cargo clippy --workspace --all-targets --locked
 
   test:
     name: test (${{ matrix.os }})
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 90
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
@@ -59,25 +88,54 @@ jobs:
             runner: [self-hosted, Windows, X64, clb-ci-windows]
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Detect docs-only PR
+        id: filter
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "run_rust=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed="$(git diff --no-renames --name-only "${{ github.event.pull_request.base.sha }}...${{ github.sha }}")"
+          if [ -z "$changed" ]; then
+            echo "run_rust=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if echo "$changed" | grep -Evq '^(docs/|[^/]+\.md$|LICENSE|THIRD_PARTY_NOTICES)'; then
+            echo "run_rust=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Docs-only PR detected; skipping Rust test build."
+            echo "run_rust=false" >> "$GITHUB_OUTPUT"
+          fi
       # Concurrent Windows jobs can collide in the shared Rustup download directory.
       - name: Isolate Windows Rustup state
-        if: runner.os == 'Windows'
+        if: steps.filter.outputs.run_rust == 'true' && runner.os == 'Windows'
         shell: bash
         run: printf 'RUSTUP_HOME=%s\n' "$(cygpath -w "$RUNNER_TEMP/rustup")" >> "$GITHUB_ENV"
-      - uses: dtolnay/rust-toolchain@1.99.1
+      - if: steps.filter.outputs.run_rust == 'true'
+        uses: dtolnay/rust-toolchain@1.99.1
       # The self-hosted Windows image keeps CARGO_HOME at C:\rust\cargo without rustup
       # proxies; put the selected toolchain's cargo first on PATH.
       - name: Put the toolchain's cargo on PATH
-        if: runner.os == 'Windows'
+        if: steps.filter.outputs.run_rust == 'true' && runner.os == 'Windows'
         shell: bash
         run: |
           cargo_exe="$(rustup which cargo)"
           cargo_exe="${cargo_exe//\\//}"
           echo "${cargo_exe%/*}" >> "$GITHUB_PATH"
+      - if: steps.filter.outputs.run_rust == 'true'
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: test-${{ matrix.os }}
+          cache-on-failure: true
       - name: Fixture-free tests
+        if: steps.filter.outputs.run_rust == 'true'
         shell: bash
         run: cargo test --workspace --locked
-      - name: Release build of the command-line tool
+      - name: Release build of the command-line tool (main / manual only)
+        if: steps.filter.outputs.run_rust == 'true' && github.event_name != 'pull_request'
         shell: bash
         run: |
           cargo build --release --locked -p ras-commander-fast-preprocess-cli
