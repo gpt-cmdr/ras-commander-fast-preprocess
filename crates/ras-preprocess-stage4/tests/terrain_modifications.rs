@@ -165,6 +165,9 @@ fn unsupported_native_types_are_refused() {
             ds("Modifications/Enc/Dummy", 1),
             ds("Modifications/L1/Dummy", 1),
             ds("Modifications/Piers/Dummy", 1),
+            ds("Modifications/Rects/Dummy", 1),
+            ds("Modifications/Tris/Dummy", 1),
+            ds("Modifications/Trees/Dummy", 1),
         ],
         vec![
             (
@@ -179,10 +182,22 @@ fn unsupported_native_types_are_refused() {
                 "Modifications/Piers".into(),
                 vec![Attr::text("Type", "Pier")],
             ),
+            (
+                "Modifications/Rects".into(),
+                vec![Attr::text("Type", "Rectangle")],
+            ),
+            (
+                "Modifications/Tris".into(),
+                vec![Attr::text("Type", "Triangle")],
+            ),
+            (
+                "Modifications/Trees".into(),
+                vec![Attr::text("Type", "Tree")],
+            ),
         ],
     );
     let m = unsupported_message(&path);
-    for l in ["Enc (", "L1 (", "Piers ("] {
+    for l in ["Enc (", "L1 (", "Piers (", "Rects (", "Tris (", "Trees ("] {
         assert!(m.contains(l), "{l}: {m}");
     }
 }

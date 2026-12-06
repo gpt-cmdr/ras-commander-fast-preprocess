@@ -4,4 +4,7 @@ __pycache__/
 /target/
 *.hdf
 *.tif
+!tests/fixtures/chippewa_terrain_mods/*.hdf
+!tests/fixtures/chippewa_terrain_mods/**/*.hdf
+!tests/fixtures/chippewa_terrain_mods/**/*.tif
 **/*.rs.bk
