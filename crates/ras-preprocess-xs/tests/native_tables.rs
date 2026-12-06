@@ -77,11 +77,18 @@ fn assert_native_in(dir: PathBuf, geometry: &str, text: Option<&str>) -> Result<
     let Some(result) = run_in(dir.clone(), geometry, text)? else {
         return Ok(());
     };
-    let t = result?;
-    let hdf = GeometryHdf::open(&dir.join(geometry))?;
+    let hdf = GeometryHdf::open(dir.join(geometry))?;
+    assert_native_tables(&case, &hdf, &result?)
+}
+
+fn assert_native_tables(
+    case: &str,
+    hdf: &GeometryHdf,
+    t: &ras_commander_fast_preprocess_xs::Tables,
+) -> Result<()> {
     let mut ours: Vec<String> = t.datasets.iter().map(|d| d.path.clone()).collect();
     ours.sort();
-    assert_eq!(ours, native_paths(&hdf)?, "{case}: dataset inventory");
+    assert_eq!(ours, native_paths(hdf)?, "{case}: dataset inventory");
     for table in &t.datasets {
         let ds = hdf.file().dataset(&table.path)?;
         let shape: Vec<usize> = ds.shape().iter().map(|&n| n as usize).collect();
@@ -327,6 +334,88 @@ fn multiple_opening_connectivity_matches_native() -> Result<()> {
             .is_some_and(|e| e.is::<Refused>())
     );
     Ok(())
+}
+
+#[test]
+fn multiple_opening_wetted_areas_supply_initial_flows() -> Result<()> {
+    use ras_commander_fast_preprocess_xs::multiple_openings::initial_flow_distribution;
+
+    let Some(path) = multiple_opening_fixture("beaver.g02.hdf") else {
+        return Ok(());
+    };
+    set_power_body(PowerBody::L9);
+    let hdf = GeometryHdf::open(path)?;
+    let low = initial_flow_distribution(&hdf, 207.0, 1000.0)?;
+    assert_eq!(
+        low,
+        [(
+            "Beaver Creek, Kentwood (5.4)".into(),
+            vec![0.0, 1000.0, 0.0]
+        )]
+    );
+
+    let wet = initial_flow_distribution(&hdf, 214.0, 5000.0)?;
+    let flows = &wet[0].1;
+    assert_eq!(flows.len(), 3);
+    assert!(flows.iter().all(|&flow| flow > 0.0), "{flows:?}");
+    assert!((flows.iter().sum::<f32>() - 5000.0).abs() < 0.001);
+    assert!(flows[1] > flows[0] && flows[1] > flows[2], "{flows:?}");
+    Ok(())
+}
+
+#[test]
+fn multiple_opening_weighted_headwater_inverts_the_unsteady_approach_energy() -> Result<()> {
+    use ras_commander_fast_preprocess_xs::bridge::SectionHydraulics;
+    use ras_commander_fast_preprocess_xs::multiple_openings::flow_weighted_headwater;
+
+    let Some(path) = multiple_opening_fixture("beaver.g02.hdf") else {
+        return Ok(());
+    };
+    set_power_body(PowerBody::L9);
+    let hdf = GeometryHdf::open(path)?;
+    let values = hdf
+        .file()
+        .dataset("Geometry/Structures/Property Tables/Beaver Creek, Kentwood (5.4)/Values")?
+        .read_array::<f32>()?;
+    let (flow, stage) = (values[[7, 0]], values[[7, 1]]);
+    let geometry = read_geometry(&hdf)?;
+    let upstream = geometry
+        .sections
+        .iter()
+        .find(|s| s.rs.trim() == "5.41")
+        .expect("Kentwood upstream approach section");
+    let upstream = SectionHydraulics::new(upstream)?;
+    let energy = upstream.energy(stage, flow)?;
+    // Equal flows at two synthetic energies give the energy of the
+    // selected unsteady point. The dry opening must add no energy.
+    let half = flow * 0.5;
+    let opening = [
+        (half, energy - 0.05),
+        (half, energy + 0.05),
+        (0.0, energy + 2.0),
+    ];
+    let computed = flow_weighted_headwater(&upstream, &opening)?;
+    assert!(
+        (computed - stage).abs() < 0.01,
+        "headwater {computed}, reference {stage}"
+    );
+    Ok(())
+}
+
+#[test]
+fn multiple_opening_cross_section_tables_match_native() -> Result<()> {
+    let Some(path) = multiple_opening_fixture("beaver.g02.hdf") else {
+        return Ok(());
+    };
+    set_power_body(PowerBody::L9);
+    let hdf = GeometryHdf::open(path)?;
+    let mut geometry = read_geometry(&hdf)?;
+    // Compare only the cross-section datasets while the structure family
+    // and the production entry points remain subject to qualification.
+    geometry
+        .unsupported
+        .retain(|reason| *reason != "structure type not established for the 1D tables");
+    assert_native_tables("MULTOPEN.g02", &hdf, &tables(&geometry, None)?)
 }
 
 #[test]

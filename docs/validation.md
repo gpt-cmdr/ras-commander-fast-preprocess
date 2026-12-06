@@ -1001,9 +1001,18 @@ with native output. The free-flow discharge and submerged tailwater grid compari
 range endpoints from the native reference. Reducing the authored headwater limit from
 220.5 ft to 215.0 ft produced a single-segment discharge grid and an 800-row family. That
 variant generated its tables before the unsteady solver exceeded the reduced rating range.
-A cross-section diagnostic found different reach-cell counts at the two ends of the reach.
-The native cell grids start at the lowest ground elevation there, below the cross-section
-invert inside the levees.
+All cross-section property, flow distribution, and reach-cell datasets match the stock
+reference bitwise. Reach-cell grids start at the lowest ground at either endpoint.
+A levee can raise the section table's invert above that ground without raising the
+reach-cell floor. A levee that truncates the evaluated profile also ends the wet run
+below its crest, even when the next authored point beyond the levee is lower.
+
+The initial opening-flow calculation uses wetted areas at the projected stage.
+Kentwood's main bridge receives all the initial flow at 207 ft, and all three
+openings receive flow at 214 ft. The headwater calculation uses the full upstream
+approach and the flow-weighted opening energies. Its inversion test uses an
+unsteady reference stage and synthetic opening energies with the same mean.
+[HEC-RAS computational procedure](https://www.hec.usace.army.mil/confluence/rasdocs/ras1dtechref/6.1/modeling-multiple-bridge-and-culvert-openings/multiple-opening-approach/computational-procedure-for-multiple-openings)
 
 The `multiple-openings` refusal remains in effect. Full qualification requires generating the
 combined rating family from authored geometry, including its hydraulic range, flow allocation

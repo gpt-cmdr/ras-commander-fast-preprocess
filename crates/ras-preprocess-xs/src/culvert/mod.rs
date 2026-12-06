@@ -23,6 +23,7 @@ pub mod weir_only;
 pub use family::{
     FreeFlowRow, interpolate, intersect, pack, seed_grid, seed_grid_capped, solve_curve,
 };
+pub(crate) use geometry::read_group;
 pub use geometry::{
     Culvert, read_culverts, read_culverts_from_plan, read_culverts_run, read_culverts_with,
     validate_authored_scope,

@@ -668,7 +668,7 @@ pub(crate) struct Face {
     pub(super) tall: Section,
     pub(super) openings: Vec<(f32, f32)>,
     pub(crate) open: Section,
-    pub(super) soffit: f32,
+    pub(crate) soffit: f32,
     pub(super) lid_min: f32,
     /// Ground under each pier, from its left to its right edge.
     pub(super) pier_ground: Vec<Vec<[f32; 2]>>,

@@ -353,7 +353,7 @@ fn section_id(structure: &Record, end: &str) -> Result<String> {
     ))
 }
 
-pub(super) fn read_group(
+pub(crate) fn read_group(
     row: &Record,
     requested: &[Correction],
 ) -> Result<(Group, Option<Correction>)> {

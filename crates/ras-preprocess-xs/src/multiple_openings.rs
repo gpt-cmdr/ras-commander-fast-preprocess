@@ -4,11 +4,16 @@
 //! The four stations bound the search for stagnation points on the two
 //! approach sections. Adjacent openings may have overlapping search limits.
 
+use std::collections::BTreeMap;
+
 use anyhow::{Context, Result, bail, ensure};
 use ras_commander_fast_preprocess_hdf::GeometryHdf;
 
-use crate::bridge::geometry::{pairs, profile, rectangular_face, rectangular_window};
+use crate::bridge::SectionHydraulics;
+use crate::bridge::geometry::{Face, pairs, profile, rectangular_face, rectangular_window};
+use crate::culvert::{inlet_area_sum, read_group, upstream_stage};
 use crate::geometry::{Record, floats, integer, read_geometry, records, text};
+use crate::hydraulic::sum_f32;
 
 const STRUCTURES: &str = "Geometry/Structures";
 const ATTRIBUTES: &str = "Geometry/Structures/Attributes";
@@ -149,15 +154,36 @@ pub struct BridgeFaceProfiles {
 /// authored stagnation limits bound the flow split at the approach sections.
 pub fn bridge_face_profiles(hdf: &GeometryHdf) -> Result<Vec<(String, Vec<BridgeFaceProfiles>)>> {
     let crossings = read_multiple_openings(hdf)?;
+    let faces = rectangular_bridge_faces(hdf, &crossings)?;
+    Ok(crossings
+        .into_iter()
+        .zip(faces)
+        .map(|(crossing, faces)| {
+            let profiles = faces
+                .into_iter()
+                .map(|(opening_index, [us, ds])| BridgeFaceProfiles {
+                    opening_index,
+                    open: [us.open.points, ds.open.points],
+                    with_piers: [us.section.points, ds.section.points],
+                })
+                .collect();
+            (crossing.name, profiles)
+        })
+        .collect())
+}
+
+type IndexedFaces = (usize, [Face; 2]);
+
+fn rectangular_bridge_faces(
+    hdf: &GeometryHdf,
+    crossings: &[MultipleOpening],
+) -> Result<Vec<Vec<IndexedFaces>>> {
     if !crossings
         .iter()
         .flat_map(|crossing| &crossing.openings)
         .any(|opening| opening.kind == OpeningKind::Bridge)
     {
-        return Ok(crossings
-            .into_iter()
-            .map(|crossing| (crossing.name, Vec::new()))
-            .collect());
+        return Ok(crossings.iter().map(|_| Vec::new()).collect());
     }
 
     let file = hdf.file();
@@ -170,7 +196,7 @@ pub fn bridge_face_profiles(hdf: &GeometryHdf) -> Result<Vec<(String, Vec<Bridge
     };
     let geometry = read_geometry(hdf)?;
     crossings
-        .into_iter()
+        .iter()
         .map(|crossing| {
             let bridges: Vec<_> = crossing
                 .openings
@@ -179,7 +205,7 @@ pub fn bridge_face_profiles(hdf: &GeometryHdf) -> Result<Vec<(String, Vec<Bridge
                 .filter(|(_, opening)| opening.kind == OpeningKind::Bridge)
                 .collect();
             if bridges.is_empty() {
-                return Ok((crossing.name, Vec::new()));
+                return Ok(Vec::new());
             }
             let row = &attributes[crossing.structure_index];
             let info = table
@@ -262,19 +288,130 @@ pub fn bridge_face_profiles(hdf: &GeometryHdf) -> Result<Vec<(String, Vec<Bridge
             };
             let upstream = build("US", true)?;
             let downstream = build("DS", false)?;
-            let faces = upstream
+            Ok(upstream
                 .into_iter()
                 .zip(downstream)
                 .zip(bridges)
-                .map(|((us, ds), (opening_index, _))| BridgeFaceProfiles {
-                    opening_index,
-                    open: [us.open.points, ds.open.points],
-                    with_piers: [us.section.points, ds.section.points],
-                })
-                .collect();
-            Ok((crossing.name, faces))
+                .map(|((us, ds), (index, _))| (index, [us, ds]))
+                .collect())
         })
         .collect()
+}
+
+/// Estimate the initial opening flows from the wetted areas on the upstream
+/// face of each opening. The stage is the common projected water surface;
+/// bridge openings are capped at the soffit and culvert groups at their crowns.
+/// Flows are returned in the authored opening order.
+pub fn initial_flow_distribution(
+    hdf: &GeometryHdf,
+    stage: f32,
+    discharge: f32,
+) -> Result<Vec<(String, Vec<f32>)>> {
+    ensure!(stage.is_finite(), "projected stage must be finite");
+    ensure!(
+        discharge.is_finite() && discharge >= 0.0,
+        "discharge must be finite and nonnegative"
+    );
+    let crossings = read_multiple_openings(hdf)?;
+    if crossings.is_empty() {
+        return Ok(Vec::new());
+    }
+    ensure!(
+        hdf.root_attributes()?.is_us_customary() == Some(true),
+        "multiple-opening flow initialization requires US customary units"
+    );
+    let mut groups: BTreeMap<usize, Vec<Record>> = BTreeMap::new();
+    if crossings
+        .iter()
+        .flat_map(|crossing| &crossing.openings)
+        .any(|opening| opening.kind == OpeningKind::Culvert)
+    {
+        let dataset = hdf
+            .file()
+            .dataset(&format!("{STRUCTURES}/Culvert Groups/Attributes"))?;
+        for row in records(&dataset)? {
+            let index = usize::try_from(integer(&row, "Structure ID")?)?;
+            groups.entry(index).or_default().push(row);
+        }
+    }
+
+    let faces = rectangular_bridge_faces(hdf, &crossings)?;
+    crossings
+        .into_iter()
+        .zip(faces)
+        .map(|(crossing, faces)| {
+            let mut areas = vec![0.0; crossing.openings.len()];
+            for (index, [mut us, _]) in faces {
+                // Opening area is geometric. Use the entire face as one
+                // subsection even when both approach banks lie outside it.
+                let points = &us.section.points;
+                us.section.banks = [points[0][0], points[points.len() - 1][0]];
+                let row = crate::bridge::section_row(&us.section, stage.min(us.soffit))?;
+                areas[index] = sum_f32(row[4..7].iter().copied());
+            }
+            let mut culverts = groups
+                .remove(&crossing.structure_index)
+                .unwrap_or_default()
+                .into_iter();
+            for (area, opening) in areas.iter_mut().zip(&crossing.openings) {
+                match opening.kind {
+                    OpeningKind::Bridge => {}
+                    OpeningKind::Culvert => {
+                        let row = culverts.next().context("missing authored culvert group")?;
+                        let (group, _) = read_group(&row, &[])?;
+                        *area = inlet_area_sum(&[group], stage);
+                    }
+                    OpeningKind::Conveyance => {
+                        bail!(
+                            "{}: conveyance opening area is not implemented",
+                            crossing.name
+                        );
+                    }
+                }
+            }
+            ensure!(
+                culverts.next().is_none(),
+                "{}: extra culvert groups",
+                crossing.name
+            );
+            let flows = split_by_area(&areas, discharge).with_context(|| crossing.name.clone())?;
+            Ok((crossing.name, flows))
+        })
+        .collect()
+}
+
+fn split_by_area(areas: &[f32], discharge: f32) -> Result<Vec<f32>> {
+    if discharge == 0.0 {
+        return Ok(vec![0.0; areas.len()]);
+    }
+    let total = sum_f32(areas.iter().copied());
+    ensure!(total.is_finite() && total > 0.0, "no wetted opening area");
+    Ok(areas
+        .iter()
+        .map(|area| (area / total) * discharge)
+        .collect())
+}
+
+/// Upstream headwater of the entire approach section for a settled opening split.
+/// Inputs are pairs of opening discharge and upstream energy.
+pub fn flow_weighted_headwater(
+    upstream: &SectionHydraulics<'_>,
+    openings: &[(f32, f32)],
+) -> Result<f32> {
+    ensure!(
+        openings
+            .iter()
+            .all(|&(flow, energy)| flow.is_finite() && flow >= 0.0 && energy.is_finite()),
+        "invalid opening discharge or upstream energy"
+    );
+    let flow = sum_f32(openings.iter().map(|&(flow, _)| flow));
+    ensure!(
+        flow.is_finite() && flow > 0.0,
+        "no flow through the crossing"
+    );
+    let energy = sum_f32(openings.iter().map(|&(q, e)| q * e)) / flow;
+    ensure!(energy.is_finite(), "invalid flow-weighted energy");
+    Ok(upstream_stage(upstream, energy, flow)?.0)
 }
 
 /// Discharge coordinates of the 7.0.2 multiple-opening free-flow grid.
@@ -323,6 +460,16 @@ pub fn free_flow_discharges(requested: u32, lower: Option<f32>, maximum: f32) ->
 mod tests {
     use super::*;
     use ras_commander_fast_preprocess_hdf::AttrValue::{F32, I64, Text};
+
+    #[test]
+    fn initial_split_assigns_zero_to_dry_openings() {
+        assert_eq!(
+            split_by_area(&[0.0, 3.0, 1.0], 120.0).unwrap(),
+            vec![0.0, 90.0, 30.0],
+        );
+        assert!(split_by_area(&[0.0, 0.0], 120.0).is_err());
+        assert_eq!(split_by_area(&[0.0, 0.0], 0.0).unwrap(), vec![0.0, 0.0]);
+    }
 
     fn structure(kind: &str) -> Record {
         [
