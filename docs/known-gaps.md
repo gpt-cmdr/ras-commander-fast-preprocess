@@ -57,7 +57,7 @@ A geometry that holds one of these is refused as a whole, before anything is wri
 
 ### Deferred terrain-modification qualification
 
-- **Phase 3 stacks.** Encroachment and legacy levee layers remain limited to their qualified singleton layouts. The 37 multi-layer geometries in the wider inventory use Phase 1 and 2 forms. Mixed Phase 3 stacks still trigger strict refusal.
+- **Phase 3 stacks.** Encroachment and legacy levee layers remain limited to their qualified singleton layouts. The 37 multi-layer geometries in the 32-HDF audit use Phase 1 and 2 forms. Reversing two layer priorities in a retained Windows 7.0.2 control changed hydraulic property tables while preserving the mesh topology. Mixed Phase 3 stacks still trigger strict refusal.
 - **Polygon elevation flags.** The feature audit found terrain-sampled boundary elevations and ShapeFile Z on single-part polygons. The existing qualified single-part forms retain their scope. Multipart terrain sampling, multipart ShapeFile Z, and single-part inputs with missing required elevations remain refused.
 - **Ground-line control points.** The two control-point layers in the audit have blank system names. Existing qualified blank-system layouts retain their scope. Named systems with control points still trigger strict refusal.
 - **Clone terrain and legacy levees.** Use native preprocessing for the Bosque `ElevRectangles` clone case until a paired Windows 7.0.2 replay verifies the full layout. The `Levee1` path requires its qualified 7.0.2 prepared companion. Native-free TIN construction remains deferred.
