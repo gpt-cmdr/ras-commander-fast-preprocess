@@ -351,6 +351,7 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
                 args.text_geometry.clone(),
                 args.power_body,
                 &ungaged_gages,
+                args.storage_association_replay && !scope.storage_associations.datasets.is_empty(),
             )
         };
         match computed {

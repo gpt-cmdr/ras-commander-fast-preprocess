@@ -13,7 +13,7 @@ use ras_commander_fast_preprocess_core::{
 };
 use ras_commander_fast_preprocess_hdf::{
     GeometryHdf,
-    attrs::{AttrValue, decode_attributes},
+    attrs::{AttrValue, decode_attributes, dtype_name},
     digest::file_sha256,
     landcover::{ClassificationLayerFile, FamilyCalibration, read_polygons},
 };
@@ -25,6 +25,7 @@ use serde::Serialize;
 
 const INFILTRATION: &str = "Infiltration";
 const IMPERVIOUS: &str = "Percent Impervious";
+const SPIRAL_FACTOR: &str = "Spiral Intensity Source Factor";
 const FAMILIES: [&str; 2] = [INFILTRATION, IMPERVIOUS];
 
 const DEFICIT_CONSTANT: &[&str] = &[
@@ -74,9 +75,7 @@ fn profile_columns_match(expected: &[&str], authored: &[String], replay: bool) -
         .all(|name| authored.iter().any(|column| column == name))
         && authored.iter().all(|name| {
             expected.contains(&name.as_str())
-                || (replay
-                    && expected == PERCENT_IMPERVIOUS_COLUMNS
-                    && name == "Spiral Intensity Source Factor")
+                || (replay && expected == PERCENT_IMPERVIOUS_COLUMNS && name == SPIRAL_FACTOR)
         })
         && authored
             .iter()
@@ -376,14 +375,26 @@ pub(crate) fn compute(
                 sample_polygon(&ids, &mask, class, &params, &overrides)
             })
             .collect::<Result<Vec<_>>>()?;
-        let products = products(&group_path, &params.names, &samples, &layer_file.properties)?;
+        let mut products = products(&group_path, &params.names, &samples, &layer_file.properties)?;
         let (child_groups, names) = group.member_names()?;
+        products.extend(implicit_spiral_factor(
+            name,
+            qualification_replay && qualified_one_d,
+            &params.names,
+            &names,
+            samples.len(),
+        ));
         ensure!(
             child_groups.is_empty() && names.len() == products.len(),
             "{name}: unsupported storage-area output schema"
         );
         for item in &products {
             let target = file.dataset(&item.path)?;
+            ensure!(
+                !item.path.ends_with(SPIRAL_FACTOR) || dtype_name(target.dtype()) == item.dtype,
+                "{}: expected a little-endian float32 output",
+                item.path
+            );
             ensure!(
                 target
                     .shape()
@@ -409,6 +420,31 @@ pub(crate) fn compute(
         result.datasets.extend(products);
     }
     Ok(result)
+}
+
+// Some 1D carriers store the land-cover default even when there is no source column.
+// Replay compares against the stored table schema and computes the default without
+// reading the table's values.
+fn implicit_spiral_factor(
+    family: &str,
+    replay_one_d: bool,
+    source_names: &[String],
+    output_names: &[String],
+    count: usize,
+) -> Option<Dataset> {
+    if family != IMPERVIOUS
+        || !replay_one_d
+        || source_names.iter().any(|name| name == SPIRAL_FACTOR)
+        || !output_names.iter().any(|name| name == SPIRAL_FACTOR)
+    {
+        return None;
+    }
+    Some(Dataset {
+        path: format!("{STORAGE_AREAS}/{family}/{SPIRAL_FACTOR}"),
+        dtype: "<f4".into(),
+        shape: vec![count],
+        bytes: 0.0_f32.to_le_bytes().repeat(count),
+    })
 }
 
 fn projected_sampling_units(units: Option<&str>, projection: Option<&str>, replay: bool) -> bool {
@@ -830,6 +866,24 @@ mod tests {
             .collect::<Vec<_>>();
         assert!(profile_columns_match(GREEN_AMPT, &full[..4], true));
         assert!(!profile_columns_match(GREEN_AMPT, &full[..3], true));
+    }
+
+    #[test]
+    fn implicit_spiral_factor_requires_a_one_d_replay_output_without_a_source_column() {
+        let source = [IMPERVIOUS.into()];
+        let output = [IMPERVIOUS.into(), SPIRAL_FACTOR.into()];
+        let generated = implicit_spiral_factor(IMPERVIOUS, true, &source, &output, 2).unwrap();
+        assert_eq!(
+            generated.path,
+            format!("{STORAGE_AREAS}/{IMPERVIOUS}/{SPIRAL_FACTOR}")
+        );
+        assert_eq!(generated.dtype, "<f4");
+        assert_eq!(generated.shape, [2]);
+        assert_eq!(generated.bytes, [0; 8]);
+        assert!(implicit_spiral_factor(IMPERVIOUS, false, &source, &output, 2).is_none());
+        assert!(implicit_spiral_factor(IMPERVIOUS, true, &source, &source, 2).is_none());
+        assert!(implicit_spiral_factor(IMPERVIOUS, true, &output, &output, 2).is_none());
+        assert!(implicit_spiral_factor(INFILTRATION, true, &source, &output, 2).is_none());
     }
 
     #[test]

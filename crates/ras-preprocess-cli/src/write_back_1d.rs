@@ -72,6 +72,7 @@ pub fn run(args: &Args) -> Result<()> {
         Some(text.clone()),
         xs::PowerBody::host(),
         &ungaged_gages,
+        false,
     )?;
     ensure!(
         writer::file_sha256(&text)? == text_sha256,

@@ -168,6 +168,7 @@ pub fn run(args: &Args) -> Result<()> {
             args.text_geometry.clone(),
             args.power_body,
             &ungaged_gages,
+            false,
         )?
         .write(out)?;
         if !args.compare {
@@ -586,6 +587,7 @@ pub(crate) fn inline_refusals(
 fn structure_refusals(
     hdf: &GeometryHdf,
     mixed: bool,
+    storage_associations_computed: bool,
 ) -> Result<(
     Vec<String>,
     Vec<ras_commander_fast_preprocess_xs::culvert::StorageRatingRequest>,
@@ -630,7 +632,9 @@ fn structure_refusals(
             }
         }
     }
-    if let Ok(group) = file.group(ras_commander_fast_preprocess_xs::STORAGE_AREAS) {
+    if !storage_associations_computed
+        && let Ok(group) = file.group(ras_commander_fast_preprocess_xs::STORAGE_AREAS)
+    {
         let (groups, _) = group.member_names()?;
         if !groups.is_empty() {
             reasons.push(format!(
@@ -651,8 +655,17 @@ pub fn compute(
     text_geometry: Option<PathBuf>,
     power_body: ras_commander_fast_preprocess_xs::PowerBody,
     ungaged_gages: &[[String; 3]],
+    storage_associations_computed: bool,
 ) -> Result<OneD> {
-    compute_with_scope(hdf, g_hdf, text_geometry, power_body, false, ungaged_gages)
+    compute_with_scope(
+        hdf,
+        g_hdf,
+        text_geometry,
+        power_body,
+        false,
+        ungaged_gages,
+        storage_associations_computed,
+    )
 }
 
 pub fn compute_mixed(
@@ -661,7 +674,7 @@ pub fn compute_mixed(
     text_geometry: Option<PathBuf>,
     power_body: ras_commander_fast_preprocess_xs::PowerBody,
 ) -> Result<OneD> {
-    compute_with_scope(hdf, g_hdf, text_geometry, power_body, true, &[])
+    compute_with_scope(hdf, g_hdf, text_geometry, power_body, true, &[], false)
 }
 
 fn compute_with_scope(
@@ -671,10 +684,11 @@ fn compute_with_scope(
     power_body: ras_commander_fast_preprocess_xs::PowerBody,
     mixed: bool,
     ungaged_gages: &[[String; 3]],
+    storage_associations_computed: bool,
 ) -> Result<OneD> {
     use ras_commander_fast_preprocess_xs as xs;
     let source_inputs = SourceInputs::capture(hdf)?;
-    let (reasons, storage_request) = structure_refusals(hdf, mixed)?;
+    let (reasons, storage_request) = structure_refusals(hdf, mixed, storage_associations_computed)?;
     if !reasons.is_empty() {
         return Err(ras_commander_fast_preprocess_xs::Refused { reasons }.into());
     }
