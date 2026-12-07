@@ -1231,6 +1231,19 @@ reproduces the native discharge grid, and both culvert arrays match
 Windows HEC-RAS 7.0.2 bitwise. The culvert guard remains active for this
 geometry pending solver handoff validation.
 
+Beaver and BeaverSALeak each have six box barrels. Beaver's barrels are
+6 ft high and 40 ft long with Manning's n of 0.013. BeaverSALeak's are
+10 ft high and 90 ft long with Manning's n of 0.030. Both specify a 220 ft
+HTAB maximum headwater. The roadway crests are 216.93 ft and 215 ft.
+The BeaverSALeak free-flow discharge grid matches Windows bitwise. Two
+roadway-coupled point solves at 43,311.40 and 48,851.83 cubic feet per
+second account for four different free-flow rows after monotonic cleanup.
+On submerged curve 49, the preceding stage cutoff supplies a discharge
+above the free-flow limit. Curve 50 returns to the free-flow limit
+because curve 49 ends below the maximum headwater. The two grids match
+that Windows behavior. BeaverSALeak still matches 32 of 51 complete
+curves because the roadway balance and curve endpoints differ.
+
 Windows HEC-RAS 7.0.2 supplies the reference for culvert rating tables
 and solver handoff. The retained Slurm Wine captures from jobs 82503,
 82522, 82562, and 82586 support cross-runtime comparisons. The Windows

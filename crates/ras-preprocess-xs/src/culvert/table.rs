@@ -347,6 +347,7 @@ pub fn generate(
     let tailwaters = submerged_tailwaters(lower, tw_max, request.curves, false)?;
     let mut solved = Vec::with_capacity(tailwaters.len());
     let mut cap = f32::INFINITY;
+    let last_free_tailwater = free[free.len() - 1].tailwater;
     for &tw in &tailwaters {
         let seed = seed_grid_capped(tw, &free, request.curve_points, cap)?;
         let curve = solve_curve(tw, seed, &free, hw_max, request.curve_points, |q| {
@@ -355,6 +356,10 @@ pub fn generate(
         let [q_end, h_end] = curve[curve.len() - 1];
         if h_end >= hw_max {
             cap = q_end;
+        } else if tw > last_free_tailwater {
+            // Without a new cutoff beyond the free-flow tailwater range,
+            // the next curve starts from the free-flow discharge limit.
+            cap = f32::INFINITY;
         }
         solved.push(curve);
     }

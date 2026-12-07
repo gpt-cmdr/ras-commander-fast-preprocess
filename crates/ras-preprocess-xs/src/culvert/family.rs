@@ -193,8 +193,12 @@ pub fn seed_grid_capped(
             .clamp(1, last);
         let (a, b) = (free[i - 1], free[i]);
         interpolate(a.tailwater, a.flow, b.tailwater, b.flow, tailwater) * 1.5
+    } else if cap.is_finite() {
+        // The prior stage cutoff supplies the next grid even when the
+        // cutoff discharge exceeds the end of the free-flow table.
+        cap
     } else {
-        free[last].flow.min(cap)
+        free[last].flow
     };
     if std::env::var_os("C1_DEBUG_SEED").is_some() {
         let i = free
@@ -695,6 +699,30 @@ pub fn pack(solved: Vec<Vec<Row>>, free: &[Row], hw_max: f32, capacity: usize) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn seed_above_free_flow_tailwater_keeps_the_prior_cutoff_discharge() {
+        let free = [
+            FreeFlowRow {
+                flow: 0.0,
+                headwater: 0.0,
+                tailwater: 0.0,
+            },
+            FreeFlowRow {
+                flow: 100.0,
+                headwater: 8.0,
+                tailwater: 5.0,
+            },
+        ];
+        assert_eq!(
+            seed_grid_capped(6.0, &free, 4, 120.0).unwrap(),
+            [0.0, 40.0, 80.0, 120.0]
+        );
+        assert_eq!(
+            seed_grid_capped(6.0, &free, 4, f32::INFINITY).unwrap(),
+            [0.0, (1.0 / 3.0) * 100.0, (2.0 / 3.0) * 100.0, 100.0]
+        );
+    }
 
     #[test]
     fn thinning_keeps_the_second_point_after_trimming_to_one() {
