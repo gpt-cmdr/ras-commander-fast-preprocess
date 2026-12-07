@@ -141,10 +141,20 @@ pub fn merged_inline_profile(
         if g.len() > 1 && w.len() > 1 {
             return Err("inline structure: ground and weir faces at one station");
         }
-        // A face of either profile straddling the other is not established.
-        if (g.len() > 1 && !w.is_empty() && g_min < w_min && w_min <= g_max)
-            || (w.len() > 1 && w_min <= g_min && g_min < w_max)
+        let ground_straddles = g.len() > 1 && !w.is_empty() && g_min < w_min && w_min <= g_max;
+        if ground_straddles
+            && x_first < x_last
+            && let [a, b] = g.as_slice()
+            && ((x == x_first && x == w_first && *a > w_min)
+                || (x == x_last && x == w_last && *b > w_min))
         {
+            // At a shared profile end, replace the inner end of the ground
+            // face with the crest. Keep the outside point and face order.
+            emit(&mut out, [x, a.max(w_min)]);
+            emit(&mut out, [x, b.max(w_min)]);
+            continue;
+        }
+        if ground_straddles || (w.len() > 1 && w_min <= g_min && g_min < w_max) {
             return Err("inline structure: a vertical face straddles the other profile");
         }
         let end = x == x_first || x == x_last;
@@ -275,6 +285,28 @@ mod tests {
         let weir = [[-10.0, 20.0], [110.0, 20.0]];
         let merged = merged_inline_profile(&ground, &weir).unwrap();
         assert_eq!(bits(&merged), bits(&[[0.0, 20.0], [100.0, 20.0]]));
+    }
+
+    #[test]
+    fn crest_clips_vertical_ground_faces_at_shared_ends() {
+        let ground = [[0.0, 30.0], [0.0, 10.0], [50.0, 10.0], [50.0, 32.0]];
+        let weir = [[0.0, 25.0], [50.0, 27.0]];
+        let merged = merged_inline_profile(&ground, &weir).unwrap();
+        assert_eq!(
+            bits(&merged),
+            bits(&[[0.0, 30.0], [0.0, 25.0], [50.0, 27.0], [50.0, 32.0]])
+        );
+
+        assert_eq!(
+            merged_inline_profile(&[[0.0, 30.0], [0.0, 10.0]], &weir),
+            Err("inline structure: a vertical face straddles the other profile")
+        );
+
+        let interior = [[0.0, 30.0], [10.0, 30.0], [10.0, 10.0], [50.0, 10.0]];
+        assert_eq!(
+            merged_inline_profile(&interior, &weir),
+            Err("inline structure: a vertical face straddles the other profile")
+        );
     }
 
     #[test]

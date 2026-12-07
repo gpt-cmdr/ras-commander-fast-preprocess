@@ -260,7 +260,7 @@ fn assert_refusal(geometry: Synthetic, item: &str) {
 }
 
 #[test]
-fn vertical_ground_faces_crossing_an_inline_crest_refuse_without_a_bundle() {
+fn interior_vertical_ground_faces_crossing_an_inline_crest_refuse_without_a_bundle() {
     let mut g = Synthetic::default();
     g.compound(
         "Geometry/River Centerlines/Attributes",
@@ -298,8 +298,8 @@ fn vertical_ground_faces_crossing_an_inline_crest_refuse_without_a_bundle() {
             ("Len Right", Float(&[100.; 2])),
         ],
     );
-    g.integer_pairs(&format!("{XS}/Station Elevation Info"), &[[0, 4], [4, 4]]);
-    let ground = [[0., 30.], [0., 10.], [50., 10.], [50., 32.]];
+    g.integer_pairs(&format!("{XS}/Station Elevation Info"), &[[0, 5], [5, 5]]);
+    let ground = [[0., 30.], [10., 30.], [10., 10.], [50., 10.], [50., 32.]];
     g.float_pairs(
         &format!("{XS}/Station Elevation Values"),
         &[ground, ground].concat(),

@@ -1201,6 +1201,7 @@ The four geometry references were captured with native Windows HEC-RAS 7.0.2.
 |---|---:|
 | Pumping Station `Pumps.g01` | 67/67 |
 | Pumping Station with Rules `Pumps.g01` | 67/67 |
+| Pumping Station with Rules `PumpRule.g01` | 65/65 |
 | Example 23 - Urban Modeling `OrleansEx.g04` | 69/69 |
 | Mixed Flow Regime `MixedFlow.g01` | 51/51 |
 
@@ -1212,12 +1213,15 @@ The unsteady results and generated geometry carried into those results matched b
 | Fixture | Unsteady result datasets | Generated geometry datasets |
 |---|---:|---:|
 | Pumping Station | 91/91 | 67/67 |
+| Pumping Station with Rules `PumpRule.p03` | 61/61 | 65/65 |
 | Example 23 - Urban Modeling | 505/505 | 69/69 |
 | Mixed Flow Regime | 48/48 | 51/51 |
 
 The legacy horizontal Manning table in Mixed Flow Regime uses zero placeholders before the valid roughness at the first ground station and after the last active interval. The reader drops these unused rows while preserving validation of roughness on active intervals.
 
-PumpRule `g01` has bitwise pump connectivity. Its inline profile has a vertical face that straddles the other profile and still requires native preprocessing. The Storage Area Hydraulic Connection example also requires native preprocessing. Its `Clv Bayou-Ramden` connection produces a separate rating family with 51 curves and 714 value rows.
+PumpRule `g01` qualifies the case where the crest and ground share an end station and the crest crosses a two-point end face. The auxiliary profile keeps the outer ground vertex and clips the inner vertex to the crest. Interior faces crossing the crest still require native preprocessing.
+
+The Storage Area Hydraulic Connection example still requires native preprocessing. Its `Clv Bayou-Ramden` connection produces a separate rating family with 51 curves and 714 value rows.
 
 ### Storage-connection and internal 2D bridge rating families
 
