@@ -196,7 +196,7 @@ fn balance_trials(
     let mut bounds = vec![[0.0, total]; limits.len()];
     let mut discharges = current.to_vec();
     let mut best: Option<(f32, Vec<f32>)> = None;
-    let mut fallback_energy = None;
+    let mut history_pass = false;
     let mut evaluate_trial = |flows: &[f32]| {
         let energies = evaluate(flows)?;
         ensure!(
@@ -220,7 +220,6 @@ fn balance_trials(
     for iteration in 0..=ceiling {
         let energies = evaluate_trial(&discharges)?;
         let stats = statistics(&discharges, &energies).context("no flowing opening")?;
-        let history_pass = fallback_energy.is_some();
         let dry_is_eligible = has_eligible_dry_opening(&energies, &floors, stats.max);
         if !dry_is_eligible && meets_energy_spread(stats.max - stats.min, history_pass) {
             return Ok(OpeningBalance {
@@ -261,15 +260,17 @@ fn balance_trials(
         // The fresh-point controller counts the settled wetting trial as
         // iteration one before proposing the first history allocation.
         let history_iteration = iteration + usize::from(fast_updates == 0);
-        let (target, trial) = history_flow_balance(
+        // Start from the evaluated energies of the current split. The
+        // interpolated target only applies to the trial it produced.
+        let (_, trial) = history_flow_balance(
             &mut histories,
             &floors,
             &discharges,
             total,
-            fallback_energy.unwrap_or(mean),
+            mean,
             history_iteration,
         );
-        fallback_energy = Some(target);
+        history_pass = true;
         ensure!(
             trial.iter().all(|flow| (0.0..=total).contains(flow)),
             "history produced an invalid multiple-opening allocation"
@@ -523,6 +524,54 @@ mod tests {
             history_flow_balance(&mut histories, &[0.0, 0.0], &[8.0, 4.0], 12.0, target, 1);
         assert_eq!(tried[1], expected);
         assert_ne!(tried[1][1], (4.0 * target) / 16.0);
+        Ok(())
+    }
+
+    #[test]
+    fn history_updates_recenter_on_the_evaluated_opening_energies() -> Result<()> {
+        let total = 30.0;
+        let floors = [0.0, 4.0];
+        let limits = floors.map(|dry_energy| OpeningBalanceLimits {
+            dry_energy,
+            proportional_above: None,
+        });
+        let wet = [27.0, 3.0];
+        let dry = [total, 0.0];
+        let wet_energies = [Some(3.727), Some(4.6)];
+        let dry_energies = [Some(4.03), None];
+        let mut histories = floors.map(FlowEnergyHistory::new);
+        remember_trials(&mut histories, &wet, &wet_energies);
+        remember_trials(&mut histories, &dry, &dry_energies);
+        let (prior_target, first) =
+            history_flow_balance(&mut histories, &floors, &dry, total, 4.03, 1);
+        let first_energies = [Some(1.0 + first[0] * 0.101), Some(4.0 + first[1] * 0.2)];
+        remember_trials(&mut histories, &first, &first_energies);
+        let first_stats = statistics(&first, &first_energies).unwrap();
+        let mean = first_stats.weighted_energy / first_stats.participating_discharge;
+        let (_, carried) = history_flow_balance(
+            &mut histories.clone(),
+            &floors,
+            &first,
+            total,
+            prior_target,
+            2,
+        );
+        let (_, expected) = history_flow_balance(&mut histories, &floors, &first, total, mean, 2);
+        assert_ne!(expected, carried);
+
+        let mut tried = Vec::new();
+        let result = balance_opening_flows_from_trials(&limits, total, &[&wet, &dry], 4, |q| {
+            tried.push(q.to_vec());
+            Ok(match tried.len() {
+                1 => wet_energies.to_vec(),
+                2 => dry_energies.to_vec(),
+                3 => first_energies.to_vec(),
+                _ => vec![Some(4.1), Some(4.1)],
+            })
+        })?;
+        assert!(result.converged);
+        assert_eq!(tried[2], first);
+        assert_eq!(tried[3], expected);
         Ok(())
     }
 
