@@ -14,6 +14,39 @@ use serde_json::{Value, json};
 pub struct Qualified {
     pub name: String,
     pub family: Family,
+    inputs: AuthoredFiles,
+}
+
+struct AuthoredFiles {
+    plan: PathBuf,
+    plan_sha256: String,
+    geometry: PathBuf,
+    geometry_sha256: String,
+}
+
+impl AuthoredFiles {
+    fn capture(plan: PathBuf, geometry: PathBuf) -> Result<Self> {
+        Ok(Self {
+            plan_sha256: one_d_writeback::file_sha256(&plan)?,
+            geometry_sha256: one_d_writeback::file_sha256(&geometry)?,
+            plan,
+            geometry,
+        })
+    }
+
+    fn verify(&self) -> Result<()> {
+        ensure!(
+            one_d_writeback::file_sha256(&self.plan)? == self.plan_sha256,
+            "authored culvert plan changed: {}",
+            self.plan.display()
+        );
+        ensure!(
+            one_d_writeback::file_sha256(&self.geometry)? == self.geometry_sha256,
+            "authored culvert text geometry changed: {}",
+            self.geometry.display()
+        );
+        Ok(())
+    }
 }
 
 fn is_unsteady_plan(path: &Path, stem: &str, extension: &str, text: &str) -> bool {
@@ -127,10 +160,14 @@ pub fn qualify(
         culvert::validate_authored_scope(hdf)?;
         let text_geometry = crate::xs_htab::sibling_text_geometry(hdf.path())
             .context("missing sibling authored geometry")?;
-        let authored_geometry = std::fs::read(&text_geometry)?;
         let (plan, plan_text) = read_plan(&text_geometry, plan)?;
+        let inputs = AuthoredFiles::capture(plan, text_geometry)?;
+        ensure!(
+            std::fs::read_to_string(&inputs.plan)? == plan_text,
+            "authored culvert plan changed during qualification"
+        );
         let geometry = xs::read_geometry(hdf)?;
-        let mut authored = culvert::read_culverts_from_plan(hdf, &[], &geometry, &plan)?;
+        let mut authored = culvert::read_culverts_from_plan(hdf, &[], &geometry, &inputs.plan)?;
         ensure!(
             authored.len() == 1,
             "exactly one decoded culvert is required"
@@ -151,12 +188,12 @@ pub fn qualify(
         let downstream = section(&culvert.downstream_section)?;
         let upstream = section(&culvert.upstream_section)?;
         let family = culvert::generate_family(&culvert, &downstream, &upstream)?;
-        ensure!(
-            std::fs::read(&text_geometry)? == authored_geometry
-                && std::fs::read_to_string(&plan)? == plan_text,
-            "authored culvert inputs changed during computation"
-        );
-        Ok(Qualified { name, family })
+        inputs.verify()?;
+        Ok(Qualified {
+            name,
+            family,
+            inputs,
+        })
     };
     compute()
         .map(Some)
@@ -192,6 +229,10 @@ pub fn refused(
 }
 
 impl Qualified {
+    pub fn verify_inputs(&self) -> Result<()> {
+        self.inputs.verify()
+    }
+
     pub fn tables(&self) -> [one_d_writeback::Table; 2] {
         let prefix = format!("Geometry/Structures/Property Tables/{}", self.name);
         [
@@ -225,5 +266,22 @@ impl Qualified {
     pub fn write_bundle(&self, path: &Path, geometry: &Path) -> Result<Value> {
         crate::culvert_htab::write_bundle(path, geometry, [(&self.name, &self.family)], &[])?;
         Ok(json!({"bundle": "culverts", "structure": self.name, "curves": self.family.info.len()}))
+    }
+}
+
+#[cfg(test)]
+pub(crate) fn test_qualified(plan: PathBuf, geometry: PathBuf) -> Qualified {
+    let inputs = AuthoredFiles::capture(plan, geometry).unwrap();
+    Qualified {
+        name: "River, Reach (20)".to_owned(),
+        family: Family {
+            info: vec![[0, 2]],
+            values: vec![[0.0, 5.0], [10.0, 6.0]],
+            free: Vec::new(),
+            point_solves: 0,
+            solved: Vec::new(),
+            tailwaters: Vec::new(),
+        },
+        inputs,
     }
 }

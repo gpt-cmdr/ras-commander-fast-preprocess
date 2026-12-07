@@ -68,7 +68,7 @@ fn overlay_profile(deck: &[[f32; 2]], ground: &[[f32; 2]]) -> Vec<[f32; 2]> {
             out.push(p);
         }
     };
-    let mut previous: Option<(f32, f32, f32)> = None; // (station, deck, ground)
+    let mut previous: Option<(f32, f32, f32)> = None; // (station, deck, outgoing ground)
     for &x in &stations {
         let start = ground.partition_point(|p| p[0] < x);
         let end = ground.partition_point(|p| p[0] <= x);
@@ -80,34 +80,47 @@ fn overlay_profile(deck: &[[f32; 2]], ground: &[[f32; 2]]) -> Vec<[f32; 2]> {
             previous = None;
             continue;
         }
-        let g = interpolate_at(ground, x);
+        let (incoming, outgoing) = match ground_points.first().zip(ground_points.last()) {
+            Some((first, last)) => (first[1], last[1]),
+            None => {
+                let g = interpolate_at(ground, x);
+                (g, g)
+            }
+        };
         let d = interpolate_at(deck, x);
         if let Some((x0, dp, gp)) = previous {
-            if (dp > gp && d < g) || (dp < gp && d > g) {
+            if (dp > gp && d < incoming) || (dp < gp && d > incoming) {
                 push(crossing(ground, deck, x0), &mut out);
             }
         }
-        if d > g {
+        if d > incoming {
             if x == d0 && x > g0 {
-                push([x, text8(g)], &mut out);
+                push([x, text8(incoming)], &mut out);
             }
             if on(deck, x) {
                 push([x, d], &mut out);
             } else if x == g0 || x == g1 {
                 push([x, text8(d)], &mut out);
             }
-            if x == d1 && x < g1 {
-                push([x, text8(g)], &mut out);
-            }
-        } else if d == g && ground_points.is_empty() && on(deck, x) {
+        } else if d == incoming && ground_points.is_empty() && on(deck, x) {
             push([x, d], &mut out);
         }
+        // A vertical ground segment can meet the deck on either side of
+        // a wall at this station. Keep both intersections at the same x.
+        let mut last_ground = incoming;
         for &point in ground_points {
+            if (last_ground < d && point[1] > d) || (last_ground > d && point[1] < d) {
+                push([x, if on(deck, x) { d } else { text8(d) }], &mut out);
+            }
             if point[1] >= d {
                 push(point, &mut out);
             }
+            last_ground = point[1];
         }
-        previous = Some((x, d, g));
+        if x == d1 && x < g1 && d > outgoing {
+            push([x, text8(outgoing)], &mut out);
+        }
+        previous = Some((x, d, outgoing));
     }
     out
 }
@@ -228,6 +241,19 @@ mod tests {
         let ground = [[0.0, 10.0], [4.0, 9.0], [4.0, 7.0], [10.0, 8.0]];
         let deck = [[0.0, 5.0], [10.0, 5.0]];
         assert_eq!(overlay_profile(&deck, &ground), ground);
+    }
+
+    #[test]
+    fn internal_profile_clips_both_sides_of_a_vertical_ground_spike() {
+        let ground = [[0.0, 0.0], [4.0, 0.0], [4.0, 10.0], [4.0, 0.0], [10.0, 0.0]];
+        let deck = [[0.0, 5.0], [10.0, 5.0]];
+        let profile = overlay_profile(&deck, &ground);
+        assert_eq!(
+            profile,
+            [[0.0, 5.0], [4.0, 5.0], [4.0, 10.0], [4.0, 5.0], [10.0, 5.0]],
+        );
+        assert_eq!(super::ground(&profile, 2.0), 5.0);
+        assert_eq!(super::ground(&profile, 7.0), 5.0);
     }
 
     #[test]

@@ -96,10 +96,15 @@ pub fn run(args: &Args) -> Result<()> {
             bytes: polygon.bytes,
         });
     }
-    if let Some(culvert) = culvert {
+    if let Some(culvert) = &culvert {
         tables.extend(culvert.tables());
     }
     drop(hdf);
+    if let Some(culvert) = &culvert {
+        culvert.verify_inputs().map_err(|error| {
+            crate::qualified_culverts::refused(target, "write-back-1d", None, &error)
+        })?;
+    }
     // SAFETY: --hdf5-library is explicitly a caller-trusted native HDF5 runtime.
     let receipt = unsafe {
         writer::write_back(
