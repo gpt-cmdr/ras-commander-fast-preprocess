@@ -21,7 +21,7 @@ def sha256(path):
     return digest.hexdigest()
 
 
-def prepare(rasmap, terrain):
+def prepare(rasmap, terrain, timeout=None):
     from ras_commander import RasMap
     try:
         from ras_commander.native.terrain_export_host import prepare_modification_tin
@@ -52,7 +52,7 @@ def prepare(rasmap, terrain):
     with TemporaryDirectory(prefix="prepare-levee1-", dir=output.parent) as temp:
         work = Path(temp)
         result = prepare_modification_tin(
-            rasmap, terrain, name, RELEASE, "prepare_levee", work, 180.0
+            rasmap, terrain, name, RELEASE, "prepare_levee", work, timeout=timeout
         )
         if sha256(terrain) != source_hash or sha256(rasmap) != rasmap_hash:
             raise ValueError("Source terrain HDF or RAS Mapper project changed during preparation")
@@ -82,8 +82,20 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("rasmap", type=Path)
     parser.add_argument("terrain_hdf", type=Path)
+    parser.add_argument(
+        "--timeout",
+        type=float,
+        default=None,
+        help="Optional timeout in seconds (default: unlimited).",
+    )
     args = parser.parse_args()
-    print(prepare(args.rasmap.resolve(strict=True), args.terrain_hdf.resolve(strict=True)))
+    print(
+        prepare(
+            args.rasmap.resolve(strict=True),
+            args.terrain_hdf.resolve(strict=True),
+            timeout=args.timeout,
+        )
+    )
 
 
 if __name__ == "__main__":

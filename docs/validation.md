@@ -896,6 +896,8 @@ What has **not** been validated against native output:
 
 #### Phase 3 encroachment and legacy levee
 
+Phase 3 admission is singleton-only (one modification layer and one
+feature) and is qualified on one model per form (`Example2DFloodway`).
 The qualified forms are one cached `Encroachment Polygon` feature with
 unavailable results references and one `Levee1` feature with trapezoidal
 control sections and a release-matched development TIN. Both use
@@ -906,10 +908,13 @@ footprint and the prepared TIN for profile and raster elevations.
 [Fast-Map terrain qualification](https://github.com/gpt-cmdr/ras-commander-fast-map/blob/e862e7ee39a034bcd8cc9cf6bd59909151b7a086/docs/terrain-qualification.md)
 
 Prepare the legacy levee TIN with HEC-RAS 7.0.2 and a RAS Commander
-source revision that provides `prepare_modification_tin`. The companion
-JSON is written beside the terrain HDF. The engine verifies its release,
-layer name and source terrain SHA-256.
-[RAS Commander preparation API](https://github.com/gpt-cmdr/ras-commander/blob/ee460e055d69d1ecd18c36a8afa05db536b762ee/ras_commander/native/terrain_export_host.py#L1621)
+source revision that provides `prepare_modification_tin` (with no
+default timeout; pass `--timeout` only to opt into a wall-clock limit).
+Because `Levee1` requires this HEC-RAS 7.0.2 prepared companion JSON
+before preprocessing, the `Levee1` path is not native-free. The
+companion JSON is written beside the terrain HDF. The engine verifies
+its release, layer name and source terrain SHA-256.
+[RAS Commander preparation API](https://github.com/gpt-cmdr/ras-commander/blob/7d1f29e0321f4146b96d3153cc41a97357052355/ras_commander/native/terrain_export_host.py#L1629)
 
 ```text
 python scripts/prepare_levee1_terrain.py PROJECT.rasmap TERRAIN.hdf
