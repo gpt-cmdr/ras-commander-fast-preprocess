@@ -15,8 +15,8 @@ use crate::bridge::geometry::{
 };
 use crate::bridge::{BridgeGeometry, Friction, SectionHydraulics, tailwaters};
 use crate::culvert::{
-    PointSolve, Range, RatingRangeInputs, assign_reference_discharge, find_rating_range,
-    inlet_area_sum, read_group, reference_discharge_bounds, upstream_stage,
+    Barrel, PointSolve, Range, RatingRangeInputs, assign_reference_discharge, find_rating_range,
+    read_group, reference_discharge_bounds, upstream_stage,
 };
 use crate::geometry::{Geometry, Record, floats, integer, read_geometry, records, text};
 use crate::hydraulic::sum_f32;
@@ -657,7 +657,8 @@ pub fn initial_flow_distribution(
                     OpeningKind::Culvert => {
                         let row = culverts.next().context("missing authored culvert group")?;
                         let (group, _) = read_group(&row, &[])?;
-                        *area = inlet_area_sum(&[group], stage);
+                        let depth = stage - group.run.inlet_invert;
+                        *area = culvert_wetting_area(&group.run.barrel, depth, group.barrels);
                     }
                     OpeningKind::Conveyance => {
                         bail!(
@@ -699,6 +700,15 @@ fn split_by_area(areas: &[f32], discharge: f32) -> Result<Vec<f32>> {
         .collect())
 }
 
+fn culvert_wetting_area(barrel: &Barrel, depth: f32, count: u32) -> f32 {
+    if depth <= 0.0 {
+        return 0.0;
+    }
+    let area = barrel.at(depth.min(barrel.rise())).area;
+    // Each barrel contributes in order, with one rounding after each addition.
+    sum_f32(std::iter::repeat_n(area, count as usize))
+}
+
 /// The culvert-only trial uses a common velocity through the inlet areas.
 /// If the wet area or a positive trial flow is too small, seed all groups
 /// equally so the balance can evaluate a valid split.
@@ -711,7 +721,7 @@ fn split_culvert_wetting_flows(areas: &[f32], discharge: f32) -> Result<Vec<f32>
     if total_area > 0.01 {
         let velocity = discharge / total_area;
         let flows: Vec<_> = areas.iter().map(|area| area * velocity).collect();
-        if flows.iter().all(|&flow| flow == 0.0 || flow > 0.015) {
+        if flows.iter().all(|&flow| flow == 0.0 || flow >= 0.015) {
             return Ok(flows);
         }
     }
@@ -860,6 +870,7 @@ pub fn free_flow_discharges(requested: u32, lower: Option<f32>, maximum: f32) ->
 /// Generate the stored prefix of an experimental multiple-opening free-flow
 /// curve. The requested point count defines the discharge grid. A sample at
 /// or above the headwater limit ends the curve before that sample is stored.
+/// After sampling, flatten headwater dips in the retained prefix.
 pub fn sample_free_flow(
     requested: u32,
     lower: Option<f32>,
@@ -873,17 +884,22 @@ pub fn sample_free_flow(
         "invalid multiple-opening headwater limits"
     );
     let flows = free_flow_discharges(requested, lower, maximum_flow)?;
-    let mut curve = Vec::with_capacity(flows.len());
-    curve.push([0.0, zero_flow_headwater]);
-    for flow in flows.into_iter().skip(1) {
+    let mut stages = Vec::with_capacity(flows.len());
+    stages.push(zero_flow_headwater);
+    for &flow in flows.iter().skip(1) {
         let stage = headwater(flow)?;
         ensure!(stage.is_finite(), "invalid multiple-opening headwater");
         if stage >= maximum_headwater {
             break;
         }
-        curve.push([flow, stage]);
+        stages.push(stage);
     }
-    Ok(curve)
+    crate::bridge::cleanup_headwater(&mut stages);
+    Ok(flows
+        .into_iter()
+        .zip(stages)
+        .map(|(flow, stage)| [flow, stage])
+        .collect())
 }
 
 /// Submerged-curve tailwaters when the authored tailwater limit is unset.
@@ -917,6 +933,34 @@ mod tests {
     use ras_commander_fast_preprocess_hdf::AttrValue::{F32, I64, Text};
 
     #[test]
+    fn free_flow_flattens_dips_after_applying_the_headwater_cutoff() -> Result<()> {
+        let mut samples = [10.0, 9.5, 9.75, 11.0, 10.75, 12.0].into_iter();
+        let curve = sample_free_flow(8, None, 90.0, 9.0, 12.0, |_| {
+            samples.next().context("sampled above the cutoff")
+        })?;
+        let flows = free_flow_discharges(8, None, 90.0)?;
+        let expected = [9.0, 10.0, 10.0, 10.0, 11.0, 11.0];
+        assert_eq!(
+            curve,
+            flows
+                .into_iter()
+                .zip(expected)
+                .map(|(q, z)| [q, z])
+                .collect::<Vec<_>>(),
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn culvert_wetting_area_accumulates_barrels_in_binary32() -> Result<()> {
+        let barrel = Barrel::new(crate::culvert::Shape::Box, 1.0, 1.0)?;
+        assert_eq!(culvert_wetting_area(&barrel, 0.1, 7), 0.70000005);
+        assert_eq!(culvert_wetting_area(&barrel, 1.5, 7), 7.0);
+        assert_eq!(culvert_wetting_area(&barrel, 0.0, 7), 0.0);
+        Ok(())
+    }
+
+    #[test]
     fn culvert_wetting_seed_multiplies_by_common_velocity() -> Result<()> {
         let flows = split_culvert_wetting_flows(&[1.0, 2.0], 100.0)?;
         assert_eq!(flows, [100.0f32 / 3.0, 2.0 * (100.0f32 / 3.0)]);
@@ -927,6 +971,10 @@ mod tests {
             [5.0, 5.0]
         );
         assert_eq!(split_culvert_wetting_flows(&[0.001, 1.0], 1.0)?, [0.5, 0.5]);
+        assert_eq!(
+            split_culvert_wetting_flows(&[0.015, 0.985], 1.0)?,
+            [0.015, 0.985]
+        );
         Ok(())
     }
 

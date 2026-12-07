@@ -1035,7 +1035,8 @@ discharge endpoints still come from the reference in the grid comparison.
 
 The requested free-flow point count defines the discharge grid. When a trial
 headwater reaches the maximum headwater, the stored curve ends before that
-trial. The retained points keep their original discharge coordinates.
+trial. The retained points keep their original discharge coordinates. Headwater dips
+are flattened to the preceding level after this cutoff.
 
 The experimental pier reader retains the upstream and downstream width profiles,
 including shoulders defined by two widths at the same elevation. The hydraulic
@@ -1044,8 +1045,9 @@ face builder still requires piers with constant width through the soffit.
 The balance starts with a trial elevation that wets all eligible openings.
 If a second, lower elevation is needed, the higher trial seeds the flow–energy
 history before the lower split is evaluated. At culvert-only crossings,
-the seed divides the total discharge by the combined inlet area, then
-multiplies that velocity by each group's inlet area.
+the seed sums the wetted area one barrel at a time in binary32. It divides
+the total discharge by the combined inlet area, then multiplies that velocity
+by each group's inlet area.
 
 The experimental discharge balance checks whether a dry opening can carry
 flow. The fast update accepts an energy spread at or below 0.05 ft and uses
