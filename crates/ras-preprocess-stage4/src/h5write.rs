@@ -40,6 +40,12 @@ pub enum H5Type {
     Float { size: u8 },
     /// A fixed-length, NUL-terminated ASCII string.
     Str { len: u32 },
+    /// A fixed-length ASCII string with explicit HDF5 padding.
+    FixedAscii { len: u32, padding: AsciiPadding },
+    /// A compound record with explicitly positioned fields.
+    Compound { size: u32, fields: Vec<Field> },
+    /// An eight-bit HDF5 bitfield.
+    Bitfield8,
     /// An object reference.
     Ref,
     /// A variable-length sequence of object references.
@@ -48,11 +54,27 @@ pub enum H5Type {
     RefList,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AsciiPadding {
+    NullTerminate = 0,
+    NullPad = 1,
+    SpacePad = 2,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Field {
+    pub name: String,
+    pub offset: u32,
+    pub dtype: H5Type,
+}
+
 impl H5Type {
     fn size(&self) -> u32 {
         match self {
             Self::Int { size, .. } | Self::Float { size } => *size as u32,
-            Self::Str { len } => (*len).max(1),
+            Self::Str { len } | Self::FixedAscii { len, .. } => (*len).max(1),
+            Self::Compound { size, .. } => *size,
+            Self::Bitfield8 => 1,
             Self::Ref => 8,
             Self::RefVlen => 16,
             Self::RefList => 12,
@@ -85,6 +107,22 @@ impl H5Type {
                 out.extend_from_slice(&bias.to_le_bytes());
             }
             Self::Str { .. } => header(out, 3, 1, 0, self.size()),
+            Self::FixedAscii { padding, .. } => header(out, 3, 1, *padding as u32, self.size()),
+            Self::Compound { size, fields } => {
+                header(out, 6, 3, fields.len() as u32, *size);
+                let offset_bytes = (32 - size.leading_zeros()).div_ceil(8).max(1) as usize;
+                for field in fields {
+                    out.extend_from_slice(field.name.as_bytes());
+                    out.push(0);
+                    out.extend_from_slice(&field.offset.to_le_bytes()[..offset_bytes]);
+                    field.dtype.encode(out);
+                }
+            }
+            Self::Bitfield8 => {
+                header(out, 4, 1, 0, 1);
+                out.extend_from_slice(&0u16.to_le_bytes());
+                out.extend_from_slice(&8u16.to_le_bytes());
+            }
             Self::Ref => header(out, 7, 1, 0, 8),
             Self::RefVlen => {
                 header(out, 9, 1, 0, 16);

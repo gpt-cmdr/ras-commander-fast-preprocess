@@ -563,6 +563,14 @@ impl GeometryHdf {
         Ok(Self { path, file })
     }
 
+    /// Read a fresh in-memory geometry, resolving authored references against its destination.
+    pub fn from_bytes(path: impl AsRef<Path>, bytes: &[u8]) -> Result<Self> {
+        let path = path.as_ref().to_path_buf();
+        let file = Hdf5File::from_bytes(bytes)
+            .map_err(|error| Error::hdf5(path.display().to_string(), error))?;
+        Ok(Self { path, file })
+    }
+
     pub fn path(&self) -> &Path {
         &self.path
     }

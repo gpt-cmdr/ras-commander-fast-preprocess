@@ -1213,6 +1213,7 @@ dependencies = [
  "rayon",
  "serde",
  "serde_json",
+ "sha2",
  "tempfile",
 ]
 
@@ -1230,6 +1231,7 @@ dependencies = [
  "anyhow",
  "hdf5-reader",
  "libloading",
+ "quick-xml",
  "rayon",
  "serde",
  "serde_json",

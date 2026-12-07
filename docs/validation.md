@@ -1627,3 +1627,35 @@ Factor`. Comparison replay supplies the float32 zero default for the witnessed
 SI geometry, multipart storage-area polygons, and base or regional calibration
 overrides on either association family are refused before a bundle is written.
 [Known gaps](known-gaps.md#refusals-inside-qualified-classes).
+
+## Carrier-free geometry HDF
+
+The 7.0.2 Windows carrier-free comparison used the mesh-only datasets and
+attributes from each pinned reference, the authored project files, and the
+associated raster layers. The extractor and comparison helper are in
+`test-support/cold_chain_hdf.py`. The extractor checks the allowlist
+after reopening the stripped mesh. The comparison checks dataset paths,
+datatypes, shapes and payload bytes, including structured record layout. It
+checks attribute names, datatypes, shapes and bytes. The comparison permits
+different valid observation timestamps and reports each timestamp difference.
+
+| HEC example | Comparison scope | Dataset paths | Attribute pairs |
+|---|---|---:|---:|
+| BaldEagleCrkMulti2D g09 | Entire HDF | 129 | 234 |
+| BaldEagleCrkMulti2D g11 | Entire HDF | 155 | 316 |
+| Weise_2D g08 | Entire HDF | 105 | 199 |
+| Muncie g02 | 2D flow-area subtree of a derived 2D-only fixture | 34 | 120 |
+| Muncie g04 | 2D flow-area subtree of a derived 2D-only fixture | 34 | 120 |
+
+All five comparisons matched within their stated scope. The three full HDFs
+passed `inspect` and `all --compare`. Both original mixed Muncie inputs
+returned exit code 3 and created no geometry HDF.
+
+The full comparisons include the generated `Fake River` / `Fake Reach`
+solver scaffold. Its two synthetic cross sections supply the property and
+flow-distribution tables. The packed 76-byte node attributes use space-padded
+ASCII fields of widths 16, 16, 8, 16 and 16, followed by an i32 solver node
+type. The node mappings, reach connectivity and skyline arrays vary with the
+2D connection and whether the first boundary belongs to the generated reach.
+The root unit system follows the project. The 7.0.2 geometry header writes
+`SI Units = "False"` for the SI example as well.

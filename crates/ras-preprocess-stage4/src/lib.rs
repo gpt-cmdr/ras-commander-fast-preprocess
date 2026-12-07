@@ -8,8 +8,11 @@
 //! - [`pipeline`]: the Rayon-parallel, deterministic cell loop.
 //! - [`output`]: the separate HDF5 result file (never the input geometry).
 
+mod boundary;
 /// Direct single-row reads of row-chunked `Terrain.hdf` datasets (workstream H).
 pub mod chunk_rows;
+pub mod connection_hdf;
+pub mod geometry_hdf;
 pub mod h5write;
 /// Per-phase wall time and process read counters (workstream H).
 pub mod ioprof;
@@ -19,6 +22,7 @@ pub mod output;
 pub mod parity;
 pub mod pipeline;
 pub mod resample;
+pub mod scaffold;
 /// Native Stage 1 face profiles (workstream D).
 pub mod stage1;
 pub mod stage1_eval;

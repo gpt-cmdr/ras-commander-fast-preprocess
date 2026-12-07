@@ -1,0 +1,256 @@
+#!/usr/bin/env python3
+"""Extract mesh-only test inputs and compare cold-chain products with read-only oracles."""
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import tempfile
+from pathlib import Path
+
+import h5py
+import numpy as np
+
+AREAS = "Geometry/2D Flow Areas"
+AREA_DATASETS = frozenset({
+    "Perimeter",
+    "Cells Center Coordinate",
+    "Cells Face and Orientation Info",
+    "Cells Face and Orientation Values",
+    "Cells FacePoint Indexes",
+    "FacePoints Coordinate",
+    "Faces Cell Indexes",
+    "Faces FacePoint Indexes",
+    "Faces NormalUnitVector and Length",
+    "Faces Perimeter Info",
+    "Faces Perimeter Values",
+    "FacePoints Cell Info",
+    "FacePoints Cell Index Values",
+    "FacePoints Face and Orientation Info",
+    "FacePoints Face and Orientation Values",
+    "FacePoints Is Perimeter",
+})
+COLLECTION_DATASETS = frozenset({
+    "Cell Info", "Cell Points", "Polygon Info", "Polygon Parts", "Polygon Points",
+})
+AREA_ATTRIBUTES = frozenset({
+    "Cell Average Size", "Cell Maximum Index", "Cell Maximum Size",
+    "Cell Minimum Size", "Extents", "Min Face Length Ratio", "Data Date", "Version",
+})
+DATASET_ATTRIBUTES = frozenset({"Can Plot", "Column", "Feature Type", "Row"})
+
+
+def check_mesh(mesh, areas):
+    """Audit every object and attribute, including empty groups and root attributes."""
+    expected_groups = {"/", "Geometry", AREAS, *(f"{AREAS}/{area}" for area in areas)}
+    expected_datasets = {
+        *(f"{AREAS}/{name}" for name in COLLECTION_DATASETS),
+        *(f"{AREAS}/{area}/{name}" for area in areas for name in AREA_DATASETS),
+    }
+    groups = {"/"}
+    datasets = set()
+
+    def visit(name, obj):
+        if isinstance(obj, h5py.Dataset):
+            datasets.add(name)
+            if set(obj.attrs) - DATASET_ATTRIBUTES:
+                raise ValueError(f"unexpected mesh dataset attributes at {name}")
+        elif isinstance(obj, h5py.Group):
+            groups.add(name)
+            expected = AREA_ATTRIBUTES if name.startswith(f"{AREAS}/") else set()
+            if set(obj.attrs) != expected:
+                raise ValueError(f"wrong mesh group attributes at {name}")
+        else:
+            raise ValueError(f"unexpected HDF object at {name}")
+
+    for name, obj in hdf_objects(mesh).items():
+        if name != "/":
+            visit(name, obj)
+    if len(mesh.attrs) or groups != expected_groups or datasets != expected_datasets:
+        raise ValueError("mesh contains missing or foreign HDF objects")
+
+
+def extract(reference, output):
+    if output.exists():
+        raise FileExistsError(output)
+    fd, temp_name = tempfile.mkstemp(prefix=".mesh-", suffix=".hdf", dir=output.parent)
+    os.close(fd)
+    temp = Path(temp_name)
+    try:
+        with h5py.File(reference, "r") as source, h5py.File(temp, "w") as mesh:
+            source_areas = source[AREAS]
+            areas = [
+                row["Name"].decode("ascii").rstrip(" \0") for row in source_areas["Attributes"]
+            ]
+            if not areas or len(set(areas)) != len(areas):
+                raise ValueError("expected one unique name per 2D flow area")
+            collection = mesh.create_group(AREAS, track_order=True)
+
+            def copy_dataset(src, dst, name):
+                dataset = src[name]
+                if not isinstance(dataset, h5py.Dataset):
+                    raise ValueError(f"expected a dataset at {dataset.name}")
+                src.copy(dataset, dst, name=name)
+                for key in set(dst[name].attrs) - DATASET_ATTRIBUTES:
+                    del dst[name].attrs[key]
+
+            for name in sorted(COLLECTION_DATASETS):
+                copy_dataset(source_areas, collection, name)
+            for name in areas:
+                source_area = source_areas[name]
+                area = collection.create_group(name)
+                for key in sorted(AREA_ATTRIBUTES):
+                    attr = source_area.attrs.get_id(key)
+                    dtype = attr.get_type()
+                    out = h5py.h5a.create(
+                        area.id, key.encode("ascii"), dtype, attr.get_space(),
+                    )
+                    data = np.empty(attr.shape, dtype=attr.dtype)
+                    attr.read(data, mtype=dtype)
+                    out.write(data, mtype=dtype)
+                for key in sorted(AREA_DATASETS):
+                    copy_dataset(source_area, area, key)
+        with h5py.File(temp, "r") as mesh:
+            check_mesh(mesh, areas)
+        os.replace(temp, output)
+    finally:
+        temp.unlink(missing_ok=True)
+    return {"areas": areas, "mesh_datasets": len(COLLECTION_DATASETS) + len(areas) * len(AREA_DATASETS)}
+
+
+def hdf_objects(file):
+    objects = {"/": file}
+
+    def walk(group, prefix, ancestors):
+        address = h5py.h5o.get_info(group.id).addr
+        if address in ancestors:
+            raise ValueError(f"cyclic HDF group at {prefix or '/'}")
+        ancestors = ancestors | {address}
+        for key in group:
+            name = f"{prefix}/{key}" if prefix else key
+            if not isinstance(group.get(key, getlink=True), h5py.HardLink):
+                raise ValueError(f"unexpected indirect HDF link at {name}")
+            obj = group[key]
+            objects[name] = obj
+            if isinstance(obj, h5py.Group):
+                walk(obj, name, ancestors)
+
+    walk(file, "", set())
+    return objects
+
+
+def compare(reference, product, allow_observational=False, scope=None):
+    differences = []
+    observational = []
+    stamp = re.compile(rb"\d{2}[A-Za-z]{3}\d{4} \d{2}:\d{2}:\d{2}")
+    datasets = 0
+    attributes = 0
+    with h5py.File(reference, "r") as oracle, h5py.File(product, "r") as generated:
+        expected, actual = hdf_objects(oracle), hdf_objects(generated)
+        scope = scope.strip("/") if scope is not None else None
+        if scope is not None and (scope not in expected or scope not in actual):
+            raise ValueError(f"comparison scope does not exist in both files: {scope}")
+        for name in sorted(expected.keys() | actual.keys()):
+            if scope is not None and name != scope and not name.startswith(scope + "/"):
+                continue
+            if name not in expected or name not in actual:
+                differences.append({"object": name, "reason": "unexpected" if name in actual else "missing"})
+                continue
+            a, b = expected[name], actual[name]
+            if isinstance(a, h5py.Dataset) != isinstance(b, h5py.Dataset):
+                differences.append({"object": name, "reason": "object type"})
+                continue
+            if isinstance(a, h5py.Dataset):
+                datasets += 1
+                dtype = a.id.get_type()
+                if a.shape != b.shape or dtype != b.id.get_type():
+                    differences.append({"object": name, "reason": "dataset type or shape"})
+                else:
+                    # Use the file type in memory, so padding and floating-point bits survive.
+                    av = np.zeros(a.shape, dtype=a.dtype)
+                    bv = np.zeros(b.shape, dtype=b.dtype)
+                    if av.size:
+                        a.id.read(h5py.h5s.ALL, h5py.h5s.ALL, av, mtype=dtype)
+                        b.id.read(h5py.h5s.ALL, h5py.h5s.ALL, bv, mtype=dtype)
+                    if av.tobytes() != bv.tobytes():
+                        differences.append({"object": name, "reason": "dataset bytes"})
+            for key in sorted(set(a.attrs) | set(b.attrs)):
+                attributes += 1
+                attr = f"{name}@{key}"
+                if key not in a.attrs or key not in b.attrs:
+                    differences.append({"attribute": attr, "reason": "unexpected" if key in b.attrs else "missing"})
+                    continue
+                aa, ba = a.attrs.get_id(key), b.attrs.get_id(key)
+                dtype = aa.get_type()
+                if aa.shape != ba.shape or dtype != ba.get_type():
+                    differences.append({"attribute": attr, "reason": "attribute type or shape"})
+                else:
+                    av = np.zeros(aa.shape, dtype=aa.dtype)
+                    bv = np.zeros(ba.shape, dtype=ba.dtype)
+                    aa.read(av, mtype=dtype)
+                    ba.read(bv, mtype=dtype)
+                    left, right = av.tobytes(), bv.tobytes()
+                    if left != right:
+                        is_timestamp = (
+                            name == "Geometry"
+                            or name.startswith("Geometry/2D Flow Areas/")
+                        ) and (
+                            key in {"Geometry Time", "Property Tables Last Computed"}
+                            or key.endswith((" File Date", " Date Last Modified"))
+                        )
+                        if (
+                            allow_observational
+                            and is_timestamp
+                            and stamp.fullmatch(left.rstrip(b"\0"))
+                            and stamp.fullmatch(right.rstrip(b"\0"))
+                        ):
+                            observational.append(attr)
+                        else:
+                            differences.append({"attribute": attr, "reason": "attribute bytes"})
+    return {
+        "reference_sha256": sha256(reference),
+        "product_sha256": sha256(product),
+        "dataset_pairs": datasets,
+        "attribute_pairs": attributes,
+        "differences": differences,
+        "observational_timestamp_differences": observational,
+        "scope": scope,
+        "identical": not differences,
+    }
+
+
+def sha256(path):
+    with path.open("rb") as file:
+        return hashlib.file_digest(file, "sha256").hexdigest()
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    commands = cli.add_subparsers(dest="command", required=True)
+    strip = commands.add_parser("extract", help="copy only mesh-owned inputs")
+    strip.add_argument("reference", type=Path)
+    strip.add_argument("output", type=Path)
+    check = commands.add_parser("compare", help="check every dataset and attribute byte")
+    check.add_argument("reference", type=Path)
+    check.add_argument("product", type=Path)
+    check.add_argument("--receipt", type=Path)
+    check.add_argument("--allow-observational", action="store_true",
+                       help="allow different valid timestamps with identical types")
+    check.add_argument("--scope", help="compare only the subtree at this absolute HDF path")
+    args = cli.parse_args()
+    if args.command == "extract":
+        report = extract(args.reference, args.output)
+        report["mesh_sha256"] = sha256(args.output)
+    else:
+        report = compare(args.reference, args.product, args.allow_observational, args.scope)
+    payload = json.dumps(report, indent=2, sort_keys=True) + "\n"
+    if args.command == "compare" and args.receipt is not None:
+        with args.receipt.open("x", encoding="utf-8", newline="\n") as receipt:
+            receipt.write(payload)
+    print(payload, end="")
+    return 0 if report.get("identical", True) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

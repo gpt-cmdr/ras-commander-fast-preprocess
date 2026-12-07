@@ -14,11 +14,14 @@
 //! ```
 
 pub mod attrs;
+pub mod authored_geometry;
 pub mod bundle_inputs;
 pub mod digest;
 pub mod error;
 pub mod features;
 pub mod landcover;
+pub mod mapper;
+pub mod mesh_handoff;
 pub mod one_d_writeback;
 pub mod packed;
 pub mod reader;

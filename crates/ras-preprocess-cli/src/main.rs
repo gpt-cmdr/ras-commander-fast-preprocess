@@ -31,6 +31,7 @@
 mod all;
 mod bridge_energy;
 mod bridge_htab;
+mod build_hdf;
 mod corrections;
 mod culvert_htab;
 mod inspect;
@@ -120,6 +121,8 @@ enum Command {
     /// Run Stages 1-4 in one process with one geometry read, one terrain open and one shared
     /// tile cache; write a write-back bundle and/or compare every stage with native.
     All(all::Args),
+    /// Build a standalone HEC-RAS 7.0.2 geometry from a mesh-only handoff.
+    BuildHdf(build_hdf::Args),
     /// Compare candidate pipe-network products with HEC-RAS 7.0.2 geometry.
     Pipes(pipes::Args),
     /// Regenerate HEC-RAS 7.0.2 2D-structure connectivity tables (2D bridges, weir maps) and
@@ -183,6 +186,7 @@ fn main() -> ExitCode {
         Some(Command::Stage4(args)) => stage4::run(&args, &common),
         Some(Command::Stage1(args)) => stage1::run(&args, &common),
         Some(Command::All(args)) => all::run(&args, &common),
+        Some(Command::BuildHdf(args)) => build_hdf::run(&args, &common),
         Some(Command::Pipes(args)) => pipes::run(&args, &common),
         Some(Command::Structures(args)) => structures::run(&args, &common),
         Some(Command::XsHtab(args)) => xs_htab::run(&args),

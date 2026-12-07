@@ -16,6 +16,7 @@ categories.workspace = true
 # `rayon`: chunk-parallel decompression of large geometry datasets (workstream H).
 hdf5-reader = { workspace = true, features = ["rayon"] }
 anyhow.workspace = true
+quick-xml = "0.42.0"
 libloading = "0.8.9"
 sha2 = "0.10.9"
 tempfile = "3"

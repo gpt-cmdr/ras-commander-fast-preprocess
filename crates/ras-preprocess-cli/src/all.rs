@@ -244,6 +244,24 @@ mod region_comparison_tests {
 }
 
 pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
+    run_impl(args, common, None, true)
+}
+
+pub(crate) fn run_with_geometry(
+    args: &Args,
+    common: &crate::Common,
+    geometry: GeometryHdf,
+    print_report: bool,
+) -> anyhow::Result<()> {
+    run_impl(args, common, Some(geometry), print_report)
+}
+
+fn run_impl(
+    args: &Args,
+    common: &crate::Common,
+    geometry: Option<GeometryHdf>,
+    print_report: bool,
+) -> anyhow::Result<()> {
     let common = &crate::Common {
         storage_association_replay: args.storage_association_replay,
         ..common.clone()
@@ -265,8 +283,11 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
         .build()
         .context("building the thread pool")?;
     let total = Instant::now();
-    let g = GeometryHdf::open(&args.g_hdf)
-        .with_context(|| format!("opening {}", args.g_hdf.display()))?;
+    let g = match geometry {
+        Some(g) => g,
+        None => GeometryHdf::open(&args.g_hdf)
+            .with_context(|| format!("opening {}", args.g_hdf.display()))?,
+    };
     // Before anything is written: `--require-supported-version` refuses an unsupported
     // input here.
     let version = crate::version::check(&g, common.require_supported_version)?;
@@ -1036,7 +1057,9 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
     if let Some(p) = &args.report {
         std::fs::write(p, &text).with_context(|| format!("writing {}", p.display()))?;
     }
-    println!("{text}");
+    if print_report {
+        println!("{text}");
+    }
     Ok(())
 }
 

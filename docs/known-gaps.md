@@ -94,3 +94,21 @@ Processed, but with limited or no native comparison:
 See [validation.md, section 8](validation.md#8-coverage-gaps) for the full list of coverage
 gaps and [native-defects.md](native-defects.md) for the native HEC-RAS defects the engine
 reproduces by default and the opt-in corrections.
+
+
+## Carrier-free geometry HDF scope
+
+`build-hdf` is qualified against the Windows 7.0.2 pure 2D example
+layouts. Authored 1D and mixed geometry, storage areas, pipe networks,
+mesh refinement regions, multipart mesh perimeters and connection types
+outside the qualified gated 2D weir layout are refused. `build-hdf`
+applies its scope checks even when an existing-HDF command supports the
+component.
+
+For the qualified two-area configuration, one gated weir joins two areas
+sharing the land-cover association with scalar Manning's n and no calibration
+regions. With saved base values present, the first area hashes them. The
+second hashes the same class names and an all-NaN base array. This completion
+metadata behavior is present in both retained 7.0.2 exports of the example.
+Other multi-area arrangements with distinct possible base hash inputs are
+outside the qualified scope.
