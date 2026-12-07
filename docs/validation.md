@@ -116,6 +116,8 @@ The recorded 2D-table results of the refused cases stand, and the tests reproduc
 
 ### 2.1 Native oracle procedure
 
+**Frozen geometry ledger.** Record the SHA-256 of the verified native `*.g##.hdf` in the reference ledger. Use that same frozen geometry for native and engine comparisons, and verify the ordered topology arrays in each prepared input before comparing property tables. [Reproduce a 2D mesh across runs](https://rascommander.info/ras/mesh-reproducibility/)
+
 Every native table used here was produced through RAS Commander. `Ras.exe` and `RasProcess.exe` were never called directly ([AGENTS.md](https://github.com/gpt-cmdr/ras-commander/blob/main/AGENTS.md) "RAS Commander First").
 
 | Producer | RAS Commander call | Used for |
