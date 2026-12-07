@@ -5,7 +5,7 @@ Of 69 replays, 52 matched all 3,123 emitted datasets and 17 returned exit code 3
 All 17 refusals cite bridges, including three mixed 1D/2D cases. Six also cite culverts.
 The replay used 44 original HDFs, 12 alternate retained Windows captures and 13 same-plan Windows recaptures. It launched no native runs.
 The evidence gives the SHA-256 of the HDF actually used for each comparison.
-[Dataset and receipt evidence](stock-702-windows-main.json).
+[Dataset and receipt evidence](stock-702-windows-main.json) · [Machine-readable ledger JSON with NAS geometry references](stock-702-windows-ledger.json).
 
 | Model | Source | Geometry | Plan | Case | HEC-RAS version | Engine | Geometry preprocess | Plan pre-compute | Unsteady solve | Missing features | Evidence |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
