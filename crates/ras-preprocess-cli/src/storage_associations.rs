@@ -1,4 +1,4 @@
-//! Polygon-sampled classification tables for the mixed storage area and 2D workflow.
+//! Polygon-sampled classification tables for storage areas.
 
 use std::{collections::BTreeMap, path::Path};
 
@@ -45,12 +45,16 @@ struct Sample {
 
 /// Compute from the stored polygons and the associated source layers. The current writer
 /// requires the output datasets and association metadata to exist in the target geometry.
-pub(crate) fn compute(geometry: &GeometryHdf) -> Result<Products> {
+pub(crate) fn compute(geometry: &GeometryHdf, qualified_layout: bool) -> Result<Products> {
     let file = geometry.file();
-    let Ok(storage) = file.group(STORAGE_AREAS) else {
+    let Ok(geom) = file.group("Geometry") else {
         return Ok(Products::default());
     };
-    let (groups, _) = storage.member_names()?;
+    let storage = file.group(STORAGE_AREAS);
+    let groups = match &storage {
+        Ok(group) => group.member_names()?.0,
+        Err(_) => Vec::new(),
+    };
     ensure!(
         groups.iter().all(|name| FAMILIES.contains(&name.as_str())),
         "unsupported storage-area association groups: {}",
@@ -61,7 +65,7 @@ pub(crate) fn compute(geometry: &GeometryHdf) -> Result<Products> {
             .join(", ")
     );
 
-    let attrs = decode_attributes(&file.group("Geometry")?.attributes()?);
+    let attrs = decode_attributes(&geom.attributes()?);
     let association = |name: &str| {
         attrs
             .get(&format!("{name} Filename"))
@@ -76,6 +80,10 @@ pub(crate) fn compute(geometry: &GeometryHdf) -> Result<Products> {
     if configured.is_empty() && groups.is_empty() {
         return Ok(Products::default());
     }
+    ensure!(
+        qualified_layout,
+        "storage-area associations require 2D flow areas and no 1D river components"
+    );
     ensure!(
         groups.len() == configured.len()
             && configured
@@ -92,6 +100,7 @@ pub(crate) fn compute(geometry: &GeometryHdf) -> Result<Products> {
         "storage-area associations require a projected US survey foot geometry"
     );
 
+    let storage = storage.context("missing storage-area association output groups")?;
     let polygons = read_polygons(file, STORAGE_AREAS)?;
     let count = storage
         .dataset("Attributes")?

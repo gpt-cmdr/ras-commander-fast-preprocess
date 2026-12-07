@@ -46,6 +46,18 @@ fn synthetic(dir: &Path, tables: &[(&str, u64)]) -> PathBuf {
 
 /// [`synthetic`] with a chosen root `File Version`.
 fn synthetic_labelled(dir: &Path, tables: &[(&str, u64)], label: &str) -> PathBuf {
+    synthetic_labelled_with_attrs(dir, tables, label, Vec::new())
+}
+
+fn synthetic_labelled_with_attrs(
+    dir: &Path,
+    tables: &[(&str, u64)],
+    label: &str,
+    mut group_attrs: Vec<(
+        String,
+        Vec<ras_commander_fast_preprocess_stage4::h5write::Attr>,
+    )>,
+) -> PathBuf {
     use ras_commander_fast_preprocess_stage4::h5write::{
         Attr, Dataset, File, H5Type, Storage, encode,
     };
@@ -65,6 +77,10 @@ fn synthetic_labelled(dir: &Path, tables: &[(&str, u64)], label: &str) -> PathBu
             attrs: Vec::new(),
         })
         .collect();
+    group_attrs.push((
+        "Geometry/2D Flow Areas".into(),
+        vec![Attr::text("Note", "synthetic")],
+    ));
     let f = File {
         attrs: vec![
             Attr::text("File Type", "HEC-RAS Geometry"),
@@ -72,10 +88,7 @@ fn synthetic_labelled(dir: &Path, tables: &[(&str, u64)], label: &str) -> PathBu
             Attr::text("Units System", "US Customary"),
         ],
         datasets,
-        group_attrs: vec![(
-            "Geometry/2D Flow Areas".into(),
-            vec![Attr::text("Note", "synthetic")],
-        )],
+        group_attrs,
     };
     let path = dir.join("Synthetic.g01.hdf");
     std::fs::write(&path, encode(&f)).unwrap();
@@ -1183,7 +1196,56 @@ fn mixed_sa_2d_is_qualified_in_701_and_702() {
     }
 }
 
-/// Mixed SA + 2D refuses storage-area association tables, SA/2D culvert connections, and SA/2D
+#[test]
+fn one_d_storage_area_association_tables_are_refused() {
+    use ras_commander_fast_preprocess_stage4::h5write::Attr;
+
+    for (tag, group, attr) in [
+        (
+            "sa-1d-association-reference",
+            "Geometry",
+            Attr::text("Infiltration Filename", "infiltration.hdf"),
+        ),
+        (
+            "sa-1d-association-group",
+            "Geometry/Storage Areas/Percent Impervious",
+            Attr::text("Note", "synthetic"),
+        ),
+    ] {
+        let dir = temp_dir(tag);
+        let path = synthetic_labelled_with_attrs(
+            &dir,
+            &[
+                ("Geometry/Cross Sections/Attributes", 1),
+                ("Geometry/Storage Areas/Attributes", 1),
+            ],
+            "HEC-RAS 7.0.2 October 2026",
+            vec![(group.into(), vec![attr])],
+        );
+        let out_path = dir.join("bundle");
+        let out = bin()
+            .arg("all")
+            .arg(&path)
+            .arg("--out")
+            .arg(&out_path)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(EXIT_REFUSED), "{tag}: {out:?}");
+        assert!(!out_path.exists(), "{tag}: output written");
+        let v = json(&out);
+        assert_eq!(v["refused"]["reason"], "sa-2d-refused", "{tag}: {v}");
+        assert_eq!(refused_ids(&v), vec![("storage-areas".into(), 1)]);
+        assert!(
+            v["refused"]["message"].as_str().unwrap().contains(
+                "storage-area associations require 2D flow areas and no 1D river components"
+            ),
+            "{tag}: {v}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+/// Mixed SA + 2D refuses unsupported storage-area association tables, SA/2D culvert connections, and SA/2D
 /// `Use RC Family` connections before anything is written (`reason: "sa-2d-refused"`), while
 /// mixed 1D river + SA + 2D stays refused as `unqualified-geometry-components`.
 #[test]

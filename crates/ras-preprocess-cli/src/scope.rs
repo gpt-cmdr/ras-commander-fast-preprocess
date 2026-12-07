@@ -880,8 +880,7 @@ pub struct Scope {
     /// (2D flow areas + storage areas / SA connections, no 1D river components, and no
     /// refused storage-area or SA-connection forms).
     pub sa_2d_qualified: bool,
-    /// Storage-area / SA-connection form refusals inside a mixed SA + 2D geometry that were
-    /// not overridden with `--allow-unqualified-component`.
+    /// Storage-area association and mixed SA / 2D form refusals after component overrides.
     pub sa_2d_refusals: Vec<Sa2dRefusalItem>,
     pub(crate) storage_associations: crate::storage_associations::Products,
 }
@@ -920,8 +919,8 @@ impl Scope {
             Vec::new()
         };
         let mut storage_associations = crate::storage_associations::Products::default();
-        if mixed_sa_2d && features.count(Component::StorageAreas) > 0 {
-            match crate::storage_associations::compute(g) {
+        if features.count(Component::StorageAreas) > 0 {
+            match crate::storage_associations::compute(g, mixed_sa_2d) {
                 Ok(products) => storage_associations = products,
                 Err(error) => all_sa_2d_refusals.push(Sa2dRefusalItem {
                     component: Component::StorageAreas,
