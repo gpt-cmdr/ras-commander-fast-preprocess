@@ -1064,6 +1064,9 @@ exterior side. With only one authored opening, both ends are exterior.
 The approach profiles retain their surveyed stations and banks. Ground
 outside the partition is ineffective, and existing ineffective blocks are
 clipped to the retained interval.
+When adjacent opening limits meet on both approaches, the experimental
+fixed partition can prepare every opening using those shared interior
+stations before evaluating trial discharges.
 
 The `multiple-openings` refusal remains in effect. Full qualification requires generating the
 combined rating family from authored geometry, including its hydraulic range, flow allocation

@@ -132,6 +132,26 @@ impl MultipleOpening {
             section
         }))
     }
+
+    /// Prepare the two approaches for every opening in authored order
+    /// when adjacent station limits meet on both faces. In this layout
+    /// the interior stagnation stations remain fixed as discharge changes.
+    pub fn fixed_partition_approaches(
+        &self,
+        approaches: [&Section; 2],
+    ) -> Result<Vec<[Section; 2]>> {
+        ensure!(
+            !self.openings.is_empty()
+                && self.openings.windows(2).all(|pair| {
+                    pair[0].upstream.right == pair[1].upstream.left
+                        && pair[0].downstream.right == pair[1].downstream.left
+                }),
+            "fixed partition requires adjacent opening limits to meet on both approaches"
+        );
+        (0..self.openings.len())
+            .map(|opening| self.single_active_approaches(opening, approaches))
+            .collect()
+    }
 }
 
 fn opening_ineffective_limits(
@@ -1031,6 +1051,59 @@ mod tests {
         assert!(crossing.single_active_limits(3, extents).is_err());
         crossing.openings.truncate(1);
         assert_eq!(crossing.single_active_limits(0, extents)?, extents);
+        Ok(())
+    }
+
+    #[test]
+    fn fixed_partition_uses_independent_shared_stations_on_each_face() -> Result<()> {
+        let mut crossing = decode(
+            &[structure("Multiple Opening")],
+            &[
+                opening(0, 2, [10.0, 45.0, 12.0, 55.0]),
+                opening(0, 2, [45.0, 80.0, 55.0, 85.0]),
+            ],
+        )?
+        .remove(0);
+        let section = Section {
+            id: "approach".into(),
+            reach: ["River".into(), "Reach".into()],
+            rs: "1".into(),
+            points: vec![[0.0, 0.0], [100.0, 0.0]],
+            manning: vec![[0.0, 0.03]],
+            banks: [0.0, 100.0],
+            flow_slices: [1; 3],
+            levees: [None; 2],
+            grid: crate::ElevationGrid {
+                start: 0.0,
+                increment: 1.0,
+                count: 10,
+            },
+            lengths: [100.0; 3],
+            ineffective: Vec::new(),
+            obstructions: Vec::new(),
+            unsupported: Vec::new(),
+            manning_irregular: None,
+            pilot: None,
+            inline_auxiliary: false,
+            lid: None,
+            walls_above_both_ends: false,
+        };
+        let approaches = [&section, &section];
+        let partitions = crossing.fixed_partition_approaches(approaches)?;
+        assert_eq!(partitions.len(), 2);
+        for (face, interior) in [45.0, 55.0].into_iter().enumerate() {
+            let [left, right] = [&partitions[0][face], &partitions[1][face]];
+            assert_eq!(left.points, section.points);
+            assert_eq!(right.points, section.points);
+            assert_eq!(left.ineffective.len(), 1);
+            assert_eq!(right.ineffective.len(), 1);
+            assert_eq!(left.ineffective[0].left, interior);
+            assert_eq!(right.ineffective[0].right, interior);
+        }
+        crossing.openings[1].downstream.left = 54.0;
+        assert!(crossing.fixed_partition_approaches(approaches).is_err());
+        crossing.openings[1].downstream.left = 56.0;
+        assert!(crossing.fixed_partition_approaches(approaches).is_err());
         Ok(())
     }
 
