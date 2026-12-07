@@ -579,7 +579,10 @@ impl BarrelRun {
         let inlet = head.depths[15];
         let vh = self.barrel.velocity_head(inlet, flow);
         let static_elevation = (head.energy - head.entrance_loss) - vh;
-        let partial = ((zi + inlet) + vh) + head.entrance_loss;
+        // Use the same addition order as the open-channel profile. A
+        // reordered sum can make its stored energy appear too low and
+        // trigger a second pressure-length calculation.
+        let partial = ((zi + head.entrance_loss) + inlet) + vh;
         if !(static_elevation < zi + rise && head.energy < partial) {
             return head;
         }
@@ -1018,6 +1021,30 @@ mod tests {
             ((solution.exit_loss + solution.friction_loss) + solution.entrance_loss)
                 + boundary.energy
         );
+    }
+
+    #[test]
+    fn mixed_profile_keeps_its_pressure_length_when_inlet_energy_is_equal() {
+        crate::set_power_body(crate::PowerBody::L9);
+        let run = BarrelRun {
+            inlet_invert: 3.75,
+            outlet_invert: 1.5,
+            roughness: 0.017,
+            entrance_loss: 0.3,
+            ..run(Shape::Box, 4.0, 7.0, 2.25, 71.0)
+        };
+        let boundary = Boundary {
+            stage: 5.8,
+            energy: 5.8_f32 + 0.8,
+            velocity_head: 0.8,
+            force: DownstreamForce::UNKNOWN,
+        };
+        let head = run.outlet_head(110.0, boundary).unwrap();
+        assert_eq!(head.state, FlowState::Mixed);
+        assert_eq!(head.depths[0], run.barrel.rise());
+        assert!(head.depths[15] < run.barrel.rise());
+        assert!((head.full_length - 28.458_973).abs() < 1.0e-4, "{head:?}");
+        assert!((head.energy - 6.980_939).abs() < 1.0e-5, "{head:?}");
     }
 
     fn run(shape: Shape, rise: f32, span: f32, drop: f32, length: f32) -> BarrelRun {
