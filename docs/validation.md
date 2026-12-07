@@ -1058,6 +1058,10 @@ in opening order. It uses binary32 arithmetic and excludes dry openings and
 discharges at or below 0.01 cfs. The projection takes the accepted discharges
 as inputs and uses the combined energy as its starting value.
 
+The experimental single-active-opening partition uses the authored bounds
+on each interior side of the opening and the surveyed section end on each
+exterior side. With only one authored opening, both ends are exterior.
+
 The `multiple-openings` refusal remains in effect. Full qualification requires generating the
 combined rating family from authored geometry, including its hydraulic range, flow allocation
 among openings, and headwater at each free-flow and submerged point. It also requires a solver

@@ -63,6 +63,42 @@ pub struct MultipleOpening {
     pub openings: Vec<Opening>,
 }
 
+impl MultipleOpening {
+    /// Resolve the upstream and downstream section limits for the
+    /// single-active-opening partition. An outside opening extends to
+    /// the corresponding surveyed section end.
+    pub fn single_active_limits(
+        &self,
+        active: usize,
+        section_extents: [StagnationLimits; 2],
+    ) -> Result<[StagnationLimits; 2]> {
+        let opening = self
+            .openings
+            .get(active)
+            .context("active opening index is outside the crossing")?;
+        let mut limits = [opening.upstream, opening.downstream];
+        for (limits, extent) in limits.iter_mut().zip(section_extents) {
+            ensure!(
+                extent.left.is_finite() && extent.right.is_finite() && extent.left < extent.right,
+                "invalid approach section extent"
+            );
+            if active == 0 {
+                limits.left = extent.left;
+            }
+            if active + 1 == self.openings.len() {
+                limits.right = extent.right;
+            }
+            ensure!(
+                extent.left <= limits.left
+                    && limits.left <= limits.right
+                    && limits.right <= extent.right,
+                "single-active opening limits are outside the approach section"
+            );
+        }
+        Ok(limits)
+    }
+}
+
 /// Read authored opening geometry. This only reads geometry inputs and can
 /// be used with HDFs that have no computed hydraulic property tables.
 pub fn read_multiple_openings(hdf: &GeometryHdf) -> Result<Vec<MultipleOpening>> {
@@ -898,6 +934,37 @@ mod tests {
         ]
         .into_iter()
         .collect()
+    }
+
+    #[test]
+    fn single_active_partition_uses_survey_ends_only_on_the_outside() -> Result<()> {
+        let limits = |left, right| StagnationLimits { left, right };
+        let mut crossings = decode(
+            &[structure("Multiple Opening")],
+            &[
+                opening(0, 2, [10.0, 30.0, 12.0, 32.0]),
+                opening(0, 3, [30.0, 60.0, 36.0, 66.0]),
+                opening(0, 2, [60.0, 80.0, 64.0, 84.0]),
+            ],
+        )?;
+        let crossing = &mut crossings[0];
+        let extents = [limits(0.0, 100.0), limits(2.0, 120.0)];
+        assert_eq!(
+            crossing.single_active_limits(0, extents)?,
+            [limits(0.0, 30.0), limits(2.0, 32.0)]
+        );
+        assert_eq!(
+            crossing.single_active_limits(1, extents)?,
+            [limits(30.0, 60.0), limits(36.0, 66.0)]
+        );
+        assert_eq!(
+            crossing.single_active_limits(2, extents)?,
+            [limits(60.0, 100.0), limits(64.0, 120.0)]
+        );
+        assert!(crossing.single_active_limits(3, extents).is_err());
+        crossing.openings.truncate(1);
+        assert_eq!(crossing.single_active_limits(0, extents)?, extents);
+        Ok(())
     }
 
     #[test]
