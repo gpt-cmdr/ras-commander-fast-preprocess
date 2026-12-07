@@ -5,7 +5,7 @@ use ras_commander_fast_preprocess_stage4::h5write::{
     AsciiPadding, Attr, Dataset, Field, File, H5Type, Storage, Values,
 };
 use ras_commander_fast_preprocess_xs::{
-    self as xs, FLOW_DISTRIBUTION, GEOM_PREPROCESS, PROPERTY_TABLES, XSEC_PROPERTIES,
+    self as xs, FLOW_DISTRIBUTION, GEOM_PREPROCESS, XSEC_PROPERTIES,
 };
 
 const I32: H5Type = H5Type::Int {
@@ -25,7 +25,7 @@ pub(super) fn append(
     } else {
         ("ft", "ft^2", "cfs", "1/ft^2", "lbf*s^2/ft^8")
     };
-    let mut tables = xs::pure_2d_tables(metric)?
+    let tables = xs::pure_2d_tables(metric)?
         .datasets
         .into_iter()
         .map(|table| {
@@ -133,15 +133,8 @@ pub(super) fn append(
             );
             dataset.attrs = attrs;
             dataset
-        })
-        .collect::<Vec<_>>();
-    file.datasets.extend(tables.iter().filter_map(|t| {
-        let suffix = t.name.strip_prefix(PROPERTY_TABLES)?;
-        let mut alias = t.clone();
-        alias.name = format!("{GEOM_PREPROCESS}/Property Tables{suffix}");
-        Some(alias)
-    }));
-    file.datasets.append(&mut tables);
+        });
+    file.datasets.extend(tables);
     let n = names.len() + connections.len() + 2;
     let internal = connections.first().filter(|c| c.upstream != c.downstream);
     let weir_count = i32::from(internal.is_some());

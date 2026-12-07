@@ -283,6 +283,7 @@ const MSG_GROUP_INFO: u8 = 0x0A;
 const MSG_FILTERS: u8 = 0x0B;
 const MSG_ATTRIBUTE: u8 = 0x0C;
 const MSG_ATTRIBUTE_INFO: u8 = 0x15;
+const MSG_OBJECT_REFERENCE_COUNT: u8 = 0x16;
 
 impl Header {
     /// Encodes the header with attribute (and link) creation order tracked.
@@ -571,8 +572,47 @@ fn btree(chunks: &[(Vec<u64>, u32, u64)], chunk: &[u64], at: u64) -> (Vec<(u64, 
     }
 }
 
+struct GroupLink<'a> {
+    parent: &'a str,
+    name: &'a str,
+    target: usize,
+}
+
 /// Encodes a file.
 pub fn encode(f: &File) -> Vec<u8> {
+    encode_file(f, &group_paths(f), None)
+}
+
+/// Encodes a file with a second hard link to an existing, non-root group.
+///
+/// The paths are relative to the root. Returns `None` if the target or alias
+/// parent does not exist, the alias path is already occupied, or the link
+/// would create a cycle.
+pub fn encode_with_group_link(f: &File, alias: &str, target: &str) -> Option<Vec<u8>> {
+    let groups = group_paths(f);
+    let (parent, name) = split_path(alias);
+    if name.is_empty()
+        || name.len() > u8::MAX as usize
+        || (!parent.is_empty() && !groups.iter().any(|path| path == parent))
+        || groups.iter().any(|path| path == alias)
+        || f.datasets.iter().any(|dataset| dataset.name == alias)
+        || parent == target
+        || parent
+            .strip_prefix(target)
+            .is_some_and(|suffix| suffix.starts_with('/'))
+    {
+        return None;
+    }
+    let target = groups.iter().position(|path| path == target)?;
+    let link = GroupLink {
+        parent,
+        name,
+        target,
+    };
+    Some(encode_file(f, &groups, Some(link)))
+}
+
+fn encode_file(f: &File, groups: &[String], link: Option<GroupLink<'_>>) -> Vec<u8> {
     // Global heap objects: one per DIMENSION_LIST element, holding a reference.
     let mut heap_objects: Vec<(usize, usize, usize)> = Vec::new(); // (dataset, attribute, element)
     for (di, d) in f.datasets.iter().enumerate() {
@@ -608,7 +648,6 @@ pub fn encode(f: &File) -> Vec<u8> {
 
     // Headers depend on addresses only through fixed-size fields: lay them out with placeholder
     // addresses, then encode them again with the real ones.
-    let groups = group_paths(f);
     // A group's header: hard links (with their creation order) to its datasets and subgroups,
     // in the order they appear, then its attributes.
     let group_header = |path: &str, attrs: &[Attr], addr: &Addresses| -> Vec<u8> {
@@ -628,6 +667,17 @@ pub fn encode(f: &File) -> Vec<u8> {
         let mut h = Header {
             messages: Vec::new(),
         };
+        if let Some(link) = &link {
+            if link.parent == path {
+                links.push((link.name, addr.groups[link.target]));
+            }
+            if groups[link.target] == path {
+                // Version-2 object headers default to one hard link.
+                let mut count = vec![0];
+                count.extend_from_slice(&2u32.to_le_bytes());
+                h.messages.push((MSG_OBJECT_REFERENCE_COUNT, count));
+            }
+        }
         let mut li = vec![0, 0x01];
         li.extend_from_slice(&(links.len() as u64).to_le_bytes());
         li.extend_from_slice(&UNDEF.to_le_bytes());
@@ -881,6 +931,29 @@ mod tests {
                 },
             ],
         }
+    }
+
+    #[test]
+    fn group_hard_link_shares_group_and_dataset_addresses() {
+        let mut file = sample(Storage::default());
+        file.datasets[1].name = "Tables/v".into();
+        file.group_attrs.push(("Geometry".into(), Vec::new()));
+        let bytes = encode_with_group_link(&file, "Geometry/Alias", "Tables").unwrap();
+        let reader = hdf5_reader::Hdf5File::from_vec(bytes).unwrap();
+        let tables = reader.group("/Tables").unwrap();
+        let alias = reader.group("/Geometry/Alias").unwrap();
+        assert_eq!(tables.address(), alias.address());
+        let v = reader.dataset("/Tables/v").unwrap();
+        let alias_v = reader.dataset("/Geometry/Alias/v").unwrap();
+        assert_eq!(v.address(), alias_v.address());
+        assert_eq!(
+            alias_v.fill_value().unwrap().value.as_deref(),
+            Some((-1i16).to_le_bytes().as_slice())
+        );
+        assert!(encode_with_group_link(&file, "Missing/Alias", "Tables").is_none());
+        assert!(encode_with_group_link(&file, "Geometry/Alias", "Missing").is_none());
+        assert!(encode_with_group_link(&file, "Tables/v", "Geometry").is_none());
+        assert!(encode_with_group_link(&file, "Tables/Cycle", "Tables").is_none());
     }
 
     #[test]

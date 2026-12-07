@@ -142,6 +142,19 @@ def hdf_objects(file):
     return objects
 
 
+def hard_link_aliases(objects, paths):
+    # HDF5 addresses identify objects only within a file. Compare each shared
+    # object by its first path in sorted order.
+    first_path = {}
+    aliases = {}
+    for path in paths:
+        address = h5py.h5o.get_info(objects[path].id).addr
+        first = first_path.setdefault(address, path)
+        if path != first:
+            aliases[path] = first
+    return aliases
+
+
 def fill_value(dataset):
     props = dataset.id.get_create_plist()
     try:
@@ -172,9 +185,26 @@ def compare(reference, product, allow_observational=False, scope=None):
         scope = scope.strip("/") if scope is not None else None
         if scope is not None and (scope not in expected or scope not in actual):
             raise ValueError(f"comparison scope does not exist in both files: {scope}")
-        for name in sorted(expected.keys() | actual.keys()):
-            if scope is not None and name != scope and not name.startswith(scope + "/"):
-                continue
+        paths = sorted(
+            name for name in expected.keys() | actual.keys()
+            if scope is None or name == scope or name.startswith(scope + "/")
+        )
+        common = [name for name in paths if name in expected and name in actual]
+        reference_links = hard_link_aliases(expected, common)
+        product_links = hard_link_aliases(actual, common)
+        alias_paths = sorted(reference_links.keys() | product_links.keys())
+        alias_differences = 0
+        for path in alias_paths:
+            left, right = reference_links.get(path), product_links.get(path)
+            if left != right:
+                alias_differences += 1
+                differences.append({
+                    "object": path,
+                    "reason": "hard-link identity",
+                    "reference_target": left,
+                    "product_target": right,
+                })
+        for name in paths:
             if name not in expected or name not in actual:
                 differences.append({"object": name, "reason": "unexpected" if name in actual else "missing"})
                 continue
@@ -245,6 +275,8 @@ def compare(reference, product, allow_observational=False, scope=None):
         "dataset_pairs": datasets,
         "fill_value_pairs": fill_pairs,
         "fill_value_differences": fill_differences,
+        "hard_link_alias_pairs": len(alias_paths),
+        "hard_link_alias_differences": alias_differences,
         "attribute_pairs": attributes,
         "differences": differences,
         "observational_timestamp_differences": observational,
@@ -264,7 +296,7 @@ def main():
     strip = commands.add_parser("extract", help="copy only mesh-owned inputs")
     strip.add_argument("reference", type=Path)
     strip.add_argument("output", type=Path)
-    check = commands.add_parser("compare", help="check dataset bytes, fill values and attributes")
+    check = commands.add_parser("compare", help="check dataset bytes, fill values, hard links and attributes")
     check.add_argument("reference", type=Path)
     check.add_argument("product", type=Path)
     check.add_argument("--receipt", type=Path)

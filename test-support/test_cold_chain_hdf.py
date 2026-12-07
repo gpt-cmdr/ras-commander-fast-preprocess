@@ -43,6 +43,53 @@ class ExtractTests(unittest.TestCase):
 
 
 class CompareTests(unittest.TestCase):
+    def test_only_shared_property_table_objects_match_native_links_and_fills(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            reference, product = (Path(tmp) / name for name in ("reference.hdf", "product.hdf"))
+            target = "Geometry/Cross Sections/Property Tables"
+            alias = "Geometry/GeomPreprocess/Property Tables"
+            tables = ("Cell Info", "Cell Value", "XSEC Info", "XSEC Value")
+            for path in (reference, product):
+                with h5py.File(path, "w") as file:
+                    group = file.create_group(target)
+                    for name in tables:
+                        dtype = "<i4" if name.endswith("Info") else "<f4"
+                        fill = (
+                            np.iinfo(np.int32).min if dtype == "<i4"
+                            else np.array(0xffc00000, dtype="<u4").view("<f4")[()]
+                        )
+                        group.create_dataset(name, data=np.zeros(1, dtype), fillvalue=fill)
+                    parent, name = alias.rsplit("/", 1)
+                    dest = file.create_group(parent)
+                    if path == reference:
+                        dest[name] = group
+                    else:
+                        file.copy(group, dest, name=name)
+
+            copied = mesh.compare(reference, product)
+            self.assertFalse(copied["identical"])
+            self.assertEqual(copied["fill_value_differences"], 0)
+            self.assertEqual(copied["hard_link_alias_differences"], 5)
+            self.assertEqual(
+                {row["object"] for row in copied["differences"]},
+                {alias, *(f"{alias}/{name}" for name in tables)},
+            )
+            with h5py.File(product, "r+") as file:
+                del file[alias]
+                file[alias] = file[target]
+                for name in tables:
+                    self.assertEqual(
+                        h5py.h5o.get_info(file[f"{target}/{name}"].id).addr,
+                        h5py.h5o.get_info(file[f"{alias}/{name}"].id).addr,
+                    )
+
+            linked = mesh.compare(reference, product)
+            self.assertTrue(linked["identical"])
+            self.assertEqual(linked["fill_value_pairs"], 8)
+            self.assertEqual(linked["fill_value_differences"], 0)
+            self.assertEqual(linked["hard_link_alias_pairs"], 5)
+            self.assertEqual(linked["hard_link_alias_differences"], 0)
+
     def test_fill_values_compare_by_definition_and_bits(self):
         with tempfile.TemporaryDirectory() as tmp:
             reference, product = (Path(tmp) / name for name in ("reference.hdf", "product.hdf"))

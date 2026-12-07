@@ -5,6 +5,7 @@ use std::{io::Write, path::Path};
 use anyhow::{Context, Result, ensure};
 use ras_commander_fast_preprocess_hdf::{FLOW_AREAS_GROUP, authored_geometry::Units};
 use ras_commander_fast_preprocess_stage4::h5write::{self, Attr, File, H5Type, Values};
+use ras_commander_fast_preprocess_xs::PROPERTY_TABLES;
 
 use super::{Args, directory, placeholder, prepare, products, refusal, stages};
 use crate::Common;
@@ -80,8 +81,12 @@ fn build(args: &Args, common: &Common) -> Result<File> {
     Ok(input.hdf)
 }
 
+const PROPERTY_TABLES_ALIAS: &str = "Geometry/GeomPreprocess/Property Tables";
+
 fn write_new(path: &Path, file: &File) -> Result<()> {
-    let data = h5write::encode(file);
+    // Native exposes the same group and its tables through both paths.
+    let data = h5write::encode_with_group_link(file, PROPERTY_TABLES_ALIAS, PROPERTY_TABLES)
+        .context("linking geometry property tables")?;
     // Check the candidate is readable before a temporary output is created.
     ras_commander_fast_preprocess_hdf::GeometryHdf::from_bytes(path, &data)
         .context("reading reconstructed geometry")?;
@@ -347,9 +352,19 @@ mod tests {
         std::fs::write(&destination, b"existing geometry")?;
         let candidate = File {
             attrs: vec![Attr::text("File Type", "HEC-RAS Results")],
+            group_attrs: vec![
+                (PROPERTY_TABLES.to_owned(), Vec::new()),
+                ("Geometry/GeomPreprocess".to_owned(), Vec::new()),
+            ],
             ..File::default()
         };
-        assert!(write_new(&destination, &candidate).is_err());
+        let error = write_new(&destination, &candidate).unwrap_err();
+        assert_eq!(
+            error
+                .downcast_ref::<std::io::Error>()
+                .map(std::io::Error::kind),
+            Some(std::io::ErrorKind::AlreadyExists)
+        );
         assert_eq!(std::fs::read(&destination)?, b"existing geometry");
         assert_eq!(std::fs::read_dir(directory.path())?.count(), 1);
         Ok(())
