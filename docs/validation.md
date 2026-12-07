@@ -1053,6 +1053,11 @@ met the energy-spread criterion with diagnostic opening sections. Both
 headwaters still differ from the reference. The roadway and receiving-state
 inputs remain under qualification.
 
+The final sectional projection uses a separate discharge-weighted reduction
+in opening order. It uses binary32 arithmetic and excludes dry openings and
+discharges at or below 0.01 cfs. The projection takes the accepted discharges
+as inputs and uses the combined energy as its starting value.
+
 The `multiple-openings` refusal remains in effect. Full qualification requires generating the
 combined rating family from authored geometry, including its hydraulic range, flow allocation
 among openings, and headwater at each free-flow and submerged point. It also requires a solver

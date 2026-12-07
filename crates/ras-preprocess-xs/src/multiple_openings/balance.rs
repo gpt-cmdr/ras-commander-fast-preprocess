@@ -9,6 +9,8 @@ use crate::culvert::{
 const ENERGY_SPREAD: f32 = 0.05;
 const FAST_UPDATES: usize = 4;
 const INACTIVE: f32 = 3.4e38;
+const MIN_ACTIVE_FLOW: f32 = 0.01;
+const MAX_ACTIVE_FLOW: f32 = 3.0e38;
 
 /// Inputs from the hydraulic evaluation of an opening for one rating point.
 #[derive(Clone, Copy, Debug)]
@@ -26,6 +28,32 @@ pub struct OpeningBalance {
     pub discharges: Vec<f32>,
     pub energies: Vec<Option<f32>>,
     pub converged: bool,
+}
+
+impl OpeningBalance {
+    /// Combined upstream energy used to seed the final sectional projection.
+    /// Only flowing openings with discharge above the cutoff contribute to
+    /// the energy. The accepted discharges themselves are preserved.
+    pub fn projection_energy(&self) -> Result<f32> {
+        ensure!(
+            self.discharges.len() == self.energies.len(),
+            "opening flows and energies differ in length"
+        );
+        let (mut flow, mut weighted) = (0.0f32, 0.0f32);
+        for (&discharge, &energy) in self.discharges.iter().zip(&self.energies) {
+            if let Some(energy) = energy
+                && discharge > MIN_ACTIVE_FLOW
+                && discharge < MAX_ACTIVE_FLOW
+            {
+                weighted += discharge * energy;
+                flow += discharge;
+            }
+        }
+        ensure!(flow > 0.0, "no flowing opening for sectional projection");
+        let energy = weighted / flow;
+        ensure!(energy.is_finite(), "invalid combined opening energy");
+        Ok(energy)
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -261,7 +289,7 @@ fn fast_update(
         .iter()
         .zip(energies)
         .zip(flows)
-        .filter(|((_, e), q)| e.is_none() && **q < 0.01)
+        .filter(|((_, e), q)| e.is_none() && **q < MIN_ACTIVE_FLOW)
         .map(|((limit, _), _)| limit.dry_energy)
         .fold(INACTIVE, f32::min);
     let highest = stats.highest;
@@ -317,6 +345,33 @@ fn fast_update(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn projection_energy_reduces_only_eligible_openings_in_authored_order() -> Result<()> {
+        let balance = OpeningBalance {
+            discharges: vec![400.0, 0.01, 0.01f32.next_up(), 60.0, MAX_ACTIVE_FLOW, 5.0],
+            energies: vec![
+                Some(155.125),
+                Some(5000.0),
+                Some(160.0),
+                None,
+                Some(20.0),
+                Some(154.0),
+            ],
+            converged: true,
+        };
+        let near = balance.discharges[2];
+        let expected =
+            ((400.0f32 * 155.125 + near * 160.0) + 5.0 * 154.0) / ((400.0f32 + near) + 5.0);
+        assert_eq!(balance.projection_energy()?.to_bits(), expected.to_bits());
+        let no_eligible = OpeningBalance {
+            discharges: vec![0.01, MAX_ACTIVE_FLOW, 1.0],
+            energies: vec![Some(160.0), Some(155.0), None],
+            converged: true,
+        };
+        assert!(no_eligible.projection_energy().is_err());
+        Ok(())
+    }
 
     #[test]
     fn opening_wetting_stages_seed_all_openings_then_the_lower_trial() -> Result<()> {
