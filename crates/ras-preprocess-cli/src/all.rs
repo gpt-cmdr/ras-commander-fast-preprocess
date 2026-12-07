@@ -992,7 +992,8 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
     if let Some(t) = &one_d {
         report["one_d"] = match &bundle {
             Some(b) => {
-                let mut summary = t.write(&b.dir.join(ONE_D_BUNDLE))?;
+                let mut summary =
+                    t.write(&b.dir.join(ONE_D_BUNDLE), args.storage_association_replay)?;
                 summary["bundle"] = json!(ONE_D_BUNDLE);
                 summary
             }

@@ -1,7 +1,9 @@
 """Fixture-free checks for cross-section write-back validation."""
+import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import h5py
 import numpy as np
@@ -77,6 +79,72 @@ class CheckTargetTest(unittest.TestCase):
                     "datasets": {name: xs.input_fingerprint(f.get(name)) for name in xs.AUTHORED},
                 },
             }
+
+    def write_bundle(self):
+        bundle = self.target.parent / "bundle" / "1d"
+        bundle.mkdir(parents=True)
+        manifest = {
+            **self.manifest,
+            "kind": "ras-preprocess 1D cross-section tables",
+            "file_version": xs.FILE_VERSION,
+            "geometry_hdf": str(self.source),
+            "power_body": "l9",
+            "slice_width": 1,
+            "junctions": [],
+            "datasets": [],
+        }
+        for i, (name, (dtype, cols)) in enumerate(xs.expected_inventory(manifest).items()):
+            if name.endswith("XSEC Info"):
+                array = np.array([[0, 1, 0]], dtype=dtype)
+            elif name.endswith("Cell Info"):
+                array = np.array([[0, 1]], dtype=dtype)
+            elif name == f"{xs.FLOW}/Info":
+                array = np.array([[0, 1, 1]], dtype=dtype)
+            elif name.startswith(xs.FLOW + "/") and not name.endswith("/Stations"):
+                array = np.zeros((2, cols), dtype=dtype)
+            else:
+                array = np.zeros((1, cols) if cols else (1,), dtype=dtype)
+            filename = f"table-{i}.bin"
+            (bundle / filename).write_bytes(array.tobytes())
+            manifest["datasets"].append(
+                {"dataset": name, "dtype": dtype, "shape": list(array.shape), "file": filename}
+            )
+        group = f"{xs.GEOM_PREPROCESS}/NODE2ICS"
+        name = f"{group}/NODE2ICS"
+        (bundle / "nodes.bin").write_bytes(np.array([1], dtype="<i4").tobytes())
+        manifest["connectivity"] = {
+            "groups": [group],
+            "datasets": [{"dataset": name, "dtype": "<i4", "shape": [1], "file": "nodes.bin"}],
+            "group_attributes": [],
+        }
+        (bundle / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        return bundle, manifest
+
+    def test_replay_sub_bundle_refuses_before_opening_target(self):
+        bundle, manifest = self.write_bundle()
+        manifest["qualification_replay"] = True
+        (bundle / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        original = self.target.read_bytes()
+        output = self.target.parent / "output.hdf"
+        with patch.object(xs.h5py, "File") as open_hdf:
+            with self.assertRaisesRegex(ValueError, "qualification replay is comparison-only"):
+                xs.write_back(self.target, bundle, output)
+            open_hdf.assert_not_called()
+        self.assertFalse(output.exists())
+        self.assertEqual(self.target.read_bytes(), original)
+
+    def test_ordinary_sub_bundle_writes_tables_and_connectivity(self):
+        bundle, manifest = self.write_bundle()
+        output = self.target.parent / "output.hdf"
+        original = self.target.read_bytes()
+        receipt = xs.write_back(self.target, bundle, output)
+        node = manifest["connectivity"]["datasets"][0]["dataset"]
+        self.assertIn(node, receipt["datasets_written"])
+        self.assertIn(f"{xs.PROPERTY_TABLES}/XSEC Info", receipt["datasets_written"])
+        with h5py.File(output, "r") as f:
+            np.testing.assert_array_equal(f[node][()], [1])
+            np.testing.assert_array_equal(f[f"{xs.PROPERTY_TABLES}/XSEC Info"][()], [[0, 1, 0]])
+        self.assertEqual(self.target.read_bytes(), original)
 
     def set_roughness(self, path):
         with h5py.File(path, "r+") as f:
