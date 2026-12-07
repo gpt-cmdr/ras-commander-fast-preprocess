@@ -301,13 +301,30 @@ impl<'a> BridgeSolver<'a> {
             downstream_energy
         };
         let roads = &high.roadways;
+        let roadway = |face: usize, energy: f32| {
+            let road = &roads[face];
+            // Once the upstream blocks release, integrate the authored crest panels.
+            if face == 0
+                && let Some(authored) = &g.authored_upstream_roadway
+                && road.section.as_ref().is_none_or(|section| {
+                    section
+                        .blocks
+                        .iter()
+                        .all(|block| !block.permanent && energy > block.elevation)
+                })
+            {
+                authored
+            } else {
+                road
+            }
+        };
         let top = g.top_ground[1].max(g.top_ground[2]);
         let face = select_face(d4, top, |f, e| {
-            roads[f].flow(e, downstream_energy, tailwater).total
+            roadway(f, e).flow(e, downstream_energy, tailwater).total
         });
 
         let weir = |e: f32| -> WeirFlow {
-            let us = || roads[0].flow(e, receiving_energy, tailwater);
+            let us = || roadway(0, e).flow(e, receiving_energy, tailwater);
             let ds = || roads[1].flow(e, receiving_energy, tailwater);
             match face {
                 2 => us(),

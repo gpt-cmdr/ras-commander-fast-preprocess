@@ -52,8 +52,8 @@ pub struct BridgeGeometry {
     pub tables: TableOptions,
     /// Pressure and roadway-weir inputs.
     pub high_flow: HighFlow,
-    /// The authored roadway crest for automatic range seeds when roughness adds subdivisions.
-    pub(super) range_roadway: Option<super::pressure::Roadway>,
+    /// The upstream roadway crest with authored panel boundaries for automatic ranges.
+    pub(super) authored_upstream_roadway: Option<super::pressure::Roadway>,
     /// Downstream and upstream face profiles above the low chord.
     pub faces_above: [FaceAbove; 2],
     /// Lowest lid-profile elevation of each face.
@@ -589,7 +589,7 @@ pub fn read_bridges(
                     max_flow,
                     eg_criteria: if integer(row, "Use EG for Pressure Criteria")? != 0 { 1.0 } else { 0.0 },
                 };
-                let range_roadway = if max_flow.is_finite() && max_flow > 0.0 {
+                let authored_upstream_roadway = if max_flow.is_finite() && max_flow > 0.0 {
                     None
                 } else {
                     let lid = profile(&profiles, info, "US BR Lid Profile")?;
@@ -631,7 +631,7 @@ pub fn read_bridges(
                     lid_min,
                     faces_above,
                     high_flow,
-                    range_roadway,
+                    authored_upstream_roadway,
                     hw_max: floats(row, "HTAB HW Max")?,
                     chords: [(ds_soffit, high("DS")?), (us_soffit, high("US")?)],
                     bank_ground,
