@@ -81,6 +81,10 @@ pub fn qualify(
             "invalid structure group name"
         );
         let bridge = bridge?;
+        ensure!(
+            !bridge.has_pier_caps(),
+            "widening pier caps are outside the qualified scope"
+        );
         xs::set_power_body(power_body);
         let mut solver = BridgeSolver::new(&bridge, false)?;
         let free = solver.free_flow(request.free_flow_points)?;

@@ -1334,6 +1334,10 @@ pier geometry inside that interval. Multiple ground openings and
 piers ending below the soffit still require separate treatment.
 Windows HEC-RAS 7.0.2 comparisons give 40 of 51 bitwise free-flow rows
 and 10 of 50 bitwise submerged curves for Baxter Lower Reach 44367.
+Diamond South 1.895 uses the standard-step energy grade for the low
+chord bracket. The predicted low-flow limit is 3,357.6240234375 cfs
+against 3,357.6279296875 cfs in Windows, and six submerged curves
+match bitwise.
 The roadway crest keeps ground vertices at deck crossings, including
 the 220 ft contact at Butte Creek 0.22. The automatic discharge search
 reproduces the initial trial's discharge and headwater and the maximum
@@ -1341,12 +1345,19 @@ discharge of 7,824.9619140625 cfs. When the downstream bridge face
 controls at critical depth, the momentum profile marches from that face
 to the upstream approach. On Butte Creek this moves the predicted
 pressure transition to 622.6436767578125 cfs, compared with the Windows
-7.0.2 result of 622.961669921875 cfs. The low-flow limit still differs.
-The diagnostic generates 50 free-flow rows with one bitwise
-match, and all 50 stored submerged curves differ. Both Canal bridges
-have horizontal soffits and pier caps that widen from 1.5 ft to 3 ft
-below the soffit and extend to the soffit elevation. The diagnostic
-requires constant-width piers.
+7.0.2 result of 622.961669921875 cfs. Using the provisional Yarnell
+stage for the upper low-flow bracket gives a low-flow limit of
+302.7802429199219 cfs against 302.799072265625 cfs in Windows.
+The diagnostic generates 50 free-flow rows with one bitwise match.
+All 50 stored submerged curves differ.
+
+Both Canal bridges have horizontal soffits and pier caps that widen
+from 1.5 ft to 3 ft. The diagnostic constructs the stem as part of
+the ground profile and the widening cap as part of the soffit. The
+four faces reproduce 418 ground vertices and 288 soffit vertices
+bitwise against the retained Windows run file. Each bridge produces
+51 free-flow rows and 50 submerged curves, with one free-flow row
+bitwise per bridge. The stored curves require further qualification.
 
 Baxter Lower Reach 44367 has computed ground elevations at three
 authored soffit-end stations. Applying the same eight-character

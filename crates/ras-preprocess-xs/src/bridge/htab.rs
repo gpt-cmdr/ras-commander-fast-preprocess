@@ -7,6 +7,7 @@ use anyhow::{Result, ensure};
 use super::generator::{
     cleanup_headwater, extension_flow, free_flow_grid, lower_tailwater, tailwaters,
 };
+use super::geometry::BridgeGeometry;
 use super::range::{RangeRecord, RangeTrial};
 use super::solver::{BridgeSolver, Call, MethodCode};
 use super::submerged;
@@ -37,7 +38,41 @@ pub struct FreeFlow {
     pub calls: Vec<Call>,
 }
 
-fn trial(call: &Call) -> RangeTrial {
+fn trial(call: &Call, geometry: &BridgeGeometry) -> RangeTrial {
+    let mut envelope = [
+        Some(call.low.energy_stage),
+        call.low.yarnell_stage.filter(|_| call.low.yarnell_valid),
+        call.low.momentum_stage.filter(|_| call.low.momentum_valid),
+    ]
+    .into_iter()
+    .flatten()
+    .filter(|stage| stage.is_finite())
+    .reduce(f32::min);
+    // A water-surface transition with automatic method selection can use a
+    // provisional Yarnell stage below the roadway as the upper bracket once
+    // the low-flow solutions have crossed the low chord. This stage bounds
+    // the search independently of which method supplies the final headwater.
+    if geometry.high_flow.eg_criteria == 0.0
+        && geometry.methods.selected == 0
+        && let Some(upper) = envelope.filter(|stage| *stage > geometry.chords[1].0)
+        && let Some(stage) = call
+            .low
+            .yarnell_stage
+            .filter(|stage| *stage < geometry.deck_low[1])
+    {
+        envelope = Some(upper.max(stage));
+    }
+    // When standard step is the sole low-flow method, the energy-grade
+    // criterion brackets the low chord with that method's energy grade.
+    if geometry.high_flow.eg_criteria > 0.5
+        && geometry.methods.energy
+        && geometry.methods.yarnell_k.is_none()
+        && geometry.methods.momentum_cd.is_none()
+        && !geometry.methods.wspro
+        && call.energy_energy.is_finite()
+    {
+        envelope = Some(call.energy_energy);
+    }
     RangeTrial {
         flow: call.flow,
         stage: call.headwater,
@@ -45,17 +80,7 @@ fn trial(call: &Call) -> RangeTrial {
         // Block 2 compares the pressure-method energy when high
         // flow was computed.
         pressure_energy: call.pressure.as_ref().map(|p| p.pressure_energy),
-        // Block 3: the lower envelope of the low-flow method stages
-        // (energy, Yarnell and momentum; beaver-yarnell Qlow 13,919.55).
-        envelope: [
-            Some(call.low.energy_stage),
-            call.low.yarnell_stage.filter(|_| call.low.yarnell_valid),
-            call.low.momentum_stage.filter(|_| call.low.momentum_valid),
-        ]
-        .into_iter()
-        .flatten()
-        .filter(|s| s.is_finite())
-        .reduce(f32::min),
+        envelope,
     }
 }
 
@@ -182,7 +207,7 @@ impl BridgeSolver<'_> {
 
     fn evaluate_range_trial(&mut self, calls: &mut Vec<Call>, q: f32) -> Result<RangeTrial> {
         let call = self.call(q, None)?;
-        let result = trial(&call);
+        let result = trial(&call, self.geometry());
         calls.push(call);
         Ok(result)
     }

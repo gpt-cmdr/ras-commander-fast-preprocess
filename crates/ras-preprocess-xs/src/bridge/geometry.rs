@@ -113,6 +113,14 @@ impl BridgeGeometry {
     }
 
     pub fn energy_solver(&self, cache: bool) -> Result<EnergyBridge<'_>> {
+        ensure!(
+            !self.has_pier_caps()
+                || (self.tables.enabled
+                    && self.methods.momentum_cd.is_none()
+                    && self.methods.yarnell_k.is_none()
+                    && !self.methods.wspro),
+            "widening pier caps require the tabulated standard-step method"
+        );
         let mut bridge =
             EnergyBridge::new(self.sections.each_ref(), self.ceilings, self.losses, cache)?;
         bridge.pier_ground = [
@@ -150,6 +158,11 @@ impl BridgeGeometry {
             bridge.carry = true;
         }
         Ok(bridge)
+    }
+
+    /// Whether either face has a pier cap that lowers the soffit.
+    pub fn has_pier_caps(&self) -> bool {
+        self.faces_above.iter().any(FaceAbove::has_pier_caps)
     }
 
     pub fn sections(&self) -> &[Section; 4] {
@@ -572,14 +585,16 @@ pub fn read_bridges(
                         ds_soffit,
                         ds_high,
                         high_flow.roadways[1].spans.clone(),
-                    ).with_sloped_soffit(&ds_face.section, ds_face.sloped_soffit),
+                    ).with_sloped_soffit(&ds_face.section, ds_face.sloped_soffit)
+                    .with_pier_caps(&ds_face.section, ds_face.cap_roof),
                     FaceAbove::new(
                         us_face.tall.clone(),
                         us_face.openings.clone(),
                         us_soffit,
                         us_high,
                         high_flow.roadways[0].spans.clone(),
-                    ).with_sloped_soffit(&us_face.section, us_face.sloped_soffit),
+                    ).with_sloped_soffit(&us_face.section, us_face.sloped_soffit)
+                    .with_pier_caps(&us_face.section, us_face.cap_roof),
                 ];
                 let authored_check = floats(c, "Low Cord Weir Check")?;
                 ensure!(
@@ -712,25 +727,24 @@ fn interior<'a>(
         );
     }
     let mut openings = Vec::new();
-    let mut pile_limits = Vec::new();
+    let mut piles = Vec::new();
     for pier in piers {
         ensure!(integer(pier, "Use Debris")? == 0, "pier debris");
         let points = profile(pier_data, pier, &format!("{face} Profile"))?;
-        ensure!(
-            points.len() == 2
-                && points[0][0] == points[1][0]
-                && points[0][0] > 0.0
-                && (sloped || points[1][1] >= soffit),
-            "pier does not extend to the soffit at a constant width"
-        );
         let center = floats(pier, &format!("{face} Station"))?;
-        let half = points[0][0] / 2.0;
-        pile_limits.push((center - half, center + half, points[0][1], points[1][1]));
+        let pile = PierFace::from_profile(center, points, soffit, sloped)?;
+        if let Some(cap) = &pile.cap
+            && (cap.right <= left || cap.left >= right)
+        {
+            continue;
+        }
+        piles.push(pile);
     }
-    pile_limits.sort_by(|a, b| a.0.total_cmp(&b.0));
+    piles.sort_by(|a, b| a.left.total_cmp(&b.left));
     let mut start = left;
     let mut pier_ground = Vec::new();
-    for &(a, b, _, _) in &pile_limits {
+    for pier in &piles {
+        let (a, b) = (pier.left, pier.right);
         let mut line = vec![[a, ground_at(&approach.points, a)?]];
         line.extend(
             approach
@@ -742,7 +756,17 @@ fn interior<'a>(
         line.push([b, ground_at(&approach.points, b)?]);
         pier_ground.push(line);
     }
-    for &(a, b, base, top) in &pile_limits {
+    let mut cap_roof = vec![[left, soffit]];
+    let mut cap_end = left;
+    for pier in &piles {
+        let PierFace {
+            left: a,
+            right: b,
+            base,
+            top,
+            cap,
+        } = pier;
+        let (a, b, base, top) = (*a, *b, *base, *top);
         ensure!(
             a > start && b < right,
             "overlapping or out-of-opening piers"
@@ -761,10 +785,37 @@ fn interior<'a>(
             .map(|p| p[1])
             .fold(bed, f32::min);
         ensure!(base <= lowest, "pier is suspended above ground");
+        if let Some(cap) = cap {
+            ensure!(
+                cap.left > cap_end && cap.right < right,
+                "pier cap overlaps another pier or the opening ends"
+            );
+            let highest = approach
+                .points
+                .iter()
+                .filter(|p| cap.left < p[0] && p[0] < cap.right)
+                .map(|p| p[1])
+                .fold(
+                    ground_at(&approach.points, cap.left)?
+                        .max(ground_at(&approach.points, cap.right)?),
+                    f32::max,
+                );
+            ensure!(top > highest, "pier cap intersects the ground");
+            cap_roof.extend(cap.vertices.iter().copied());
+            cap_end = cap.right;
+        } else {
+            ensure!(a > cap_end, "pier cap overlaps another pier");
+            cap_end = b;
+        }
         openings.push((start, a));
         start = b;
     }
     openings.push((start, right));
+    if cap_roof.len() == 1 {
+        cap_roof.clear();
+    } else {
+        cap_roof.push([right, soffit]);
+    }
 
     let build = |openings: &[(f32, f32)], label: &str, wall_top: f32| -> Result<Section> {
         let mut result = approach.clone();
@@ -780,7 +831,9 @@ fn interior<'a>(
         result.walls_above_both_ends = true;
         let pier_wall = |x: f32, i: usize| {
             if wall_top == soffit && sloped {
-                text8(roof_at(x).min(pile_limits[i].3))
+                text8(roof_at(x).min(piles[i].top))
+            } else if wall_top == soffit && piles[i].cap.is_some() {
+                piles[i].top
             } else {
                 wall_top
             }
@@ -820,6 +873,7 @@ fn interior<'a>(
         openings,
         soffit,
         sloped_soffit: sloped.then_some(roof),
+        cap_roof,
         pier_ground,
         // field G: the lid's walls stand on the ground at the opening ends,
         // so the lid acts from the higher end (213.5 on both Beaver faces,
@@ -829,6 +883,87 @@ fn interior<'a>(
             .max(right_edge[1].max(ground_at(&approach.points, right)?))
             .min(soffit),
     })
+}
+
+struct PierFace {
+    left: f32,
+    right: f32,
+    base: f32,
+    top: f32,
+    cap: Option<PierCap>,
+}
+
+struct PierCap {
+    left: f32,
+    right: f32,
+    vertices: Vec<[f32; 2]>,
+}
+
+impl PierFace {
+    fn from_profile(center: f32, points: &[[f32; 2]], soffit: f32, sloped: bool) -> Result<Self> {
+        let [first, .., last] = points else {
+            anyhow::bail!("pier profile requires two elevations");
+        };
+        let width = first[0];
+        ensure!(
+            center.is_finite() && width.is_finite() && width > 0.0,
+            "invalid pier station or width"
+        );
+        let mut pier = Self {
+            left: center - width / 2.0,
+            right: center + width / 2.0,
+            base: first[1],
+            top: last[1],
+            cap: None,
+        };
+        if points.len() == 2 && first[0] == last[0] && (sloped || last[1] >= soffit) {
+            return Ok(pier);
+        }
+
+        let mut profile = points.to_vec();
+        profile.dedup();
+        ensure!(
+            !sloped
+                && last[1] >= soffit
+                && profile.iter().flatten().all(|value| value.is_finite())
+                && profile
+                    .windows(2)
+                    .all(|p| p[0][1] < p[1][1] && p[0][0] <= p[1][0]),
+            "pier requires a prismatic stem and a widening cap under a horizontal soffit"
+        );
+        let flare = profile
+            .iter()
+            .position(|p| p[0] > width)
+            .context("pier profile does not widen")?;
+        pier.top = profile[flare - 1][1];
+        ensure!(pier.top < soffit, "pier widens above the soffit");
+        let limit = profile.partition_point(|p| p[1] < soffit);
+        let before = profile[limit - 1];
+        let after = profile[limit];
+        let soffit_width = if after[1] == soffit {
+            after[0]
+        } else {
+            super::table::ip(before[1], before[0], after[1], after[0], soffit)
+        };
+        let mut cap = profile[flare - 1..limit].to_vec();
+        cap.push([soffit_width, soffit]);
+        ensure!(
+            cap.windows(2).all(|p| p[0][0] < p[1][0]),
+            "pier cap requires a strictly widening outline up to the soffit"
+        );
+        let vertices = cap
+            .iter()
+            .rev()
+            .map(|&[w, z]| [center - w / 2.0, z])
+            .chain(cap.iter().map(|&[w, z]| [center + w / 2.0, z]))
+            .collect();
+        pier.cap = Some(PierCap {
+            left: center - soffit_width / 2.0,
+            right: center + soffit_width / 2.0,
+            vertices,
+        });
+        Ok(pier)
+    }
 }
 
 /// Find the contiguous part of a horizontal bridge lid over the channel.
@@ -891,6 +1026,7 @@ pub(super) struct Face {
     pub(super) open: Section,
     pub(super) soffit: f32,
     sloped_soffit: Option<[[f32; 2]; 2]>,
+    cap_roof: Vec<[f32; 2]>,
     pub(super) lid_min: f32,
     /// Ground under each pier, from its left to its right edge.
     pub(super) pier_ground: Vec<Vec<[f32; 2]>>,

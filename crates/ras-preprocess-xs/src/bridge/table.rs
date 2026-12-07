@@ -40,21 +40,27 @@ pub struct FaceAbove {
     pub crest: Vec<super::pressure::Span>,
     /// The weir crest as a section record of the face (built once).
     pub crest_profile: Section,
-    sloped: Option<SlopedFace>,
+    roofed: Option<RoofProfile>,
 }
 
 #[derive(Clone, Debug)]
-struct SlopedFace {
+struct RoofProfile {
     ground: Vec<[f32; 2]>,
-    roof: [[f32; 2]; 2],
+    roof: Vec<[f32; 2]>,
+    pier_caps: bool,
 }
 
-impl SlopedFace {
+impl RoofProfile {
     fn measure(&self, water: f32, manning: &[[f32; 2]], result: &mut [[f32; 3]]) {
-        let [[a, za], [b, zb]] = self.roof;
-        let roof = |x| ip(a, za, b, zb, x);
+        let roof = |x| {
+            let k = self
+                .roof
+                .partition_point(|p| p[0] <= x)
+                .clamp(1, self.roof.len() - 1);
+            let ([a, za], [b, zb]) = (self.roof[k - 1], self.roof[k]);
+            ip(a, za, b, zb, x)
+        };
         let slice = |x| manning.partition_point(|n| n[0] <= x).saturating_sub(1);
-        let waterline = ip(za, a, zb, b, water);
         let mut cuts = Vec::new();
         for pair in self.ground.windows(2) {
             let [[x0, z0], [x1, z1]] = [pair[0], pair[1]];
@@ -66,8 +72,19 @@ impl SlopedFace {
             cuts.clear();
             cuts.extend([x0, x1]);
             cuts.extend(manning.iter().map(|p| p[0]).filter(|&x| x0 < x && x < x1));
-            if x0 < waterline && waterline < x1 {
-                cuts.push(waterline);
+            let first = self.roof.partition_point(|p| p[0] <= x0);
+            let last = self.roof.partition_point(|p| p[0] < x1);
+            cuts.extend(self.roof[first..last].iter().map(|p| p[0]));
+            for edge in
+                self.roof[first.saturating_sub(1)..(last + 1).min(self.roof.len())].windows(2)
+            {
+                let [[x_a, z_a], [x_b, z_b]] = [edge[0], edge[1]];
+                if z_a.min(z_b) < water && water < z_a.max(z_b) {
+                    let at = ip(z_a, x_a, z_b, x_b, water);
+                    if x0 < at && at < x1 {
+                        cuts.push(at);
+                    }
+                }
             }
             cuts.sort_unstable_by(f32::total_cmp);
             cuts.dedup();
@@ -160,7 +177,7 @@ impl FaceAbove {
             high,
             crest,
             crest_profile,
-            sloped: None,
+            roofed: None,
         }
     }
 
@@ -169,17 +186,33 @@ impl FaceAbove {
         ground: &Section,
         roof: Option<[[f32; 2]; 2]>,
     ) -> Self {
-        self.sloped = roof.map(|roof| SlopedFace {
+        self.roofed = roof.map(|roof| RoofProfile {
             ground: ground.points.clone(),
-            roof,
+            roof: roof.to_vec(),
+            pier_caps: false,
         });
         self
     }
 
+    pub(super) fn with_pier_caps(mut self, ground: &Section, roof: Vec<[f32; 2]>) -> Self {
+        if !roof.is_empty() {
+            self.roofed = Some(RoofProfile {
+                ground: ground.points.clone(),
+                roof,
+                pier_caps: true,
+            });
+        }
+        self
+    }
+
+    pub(super) fn has_pier_caps(&self) -> bool {
+        self.roofed.as_ref().is_some_and(|roof| roof.pier_caps)
+    }
+
     fn lid_start(&self) -> f32 {
-        self.sloped
-            .as_ref()
-            .map_or(self.low, |s| s.roof[0][1].min(s.roof[1][1]))
+        self.roofed.as_ref().map_or(self.low, |s| {
+            s.roof.iter().map(|p| p[1]).fold(self.low, f32::min)
+        })
     }
 
     /// The weir-crest profile as a section record of the face.
@@ -226,8 +259,8 @@ impl FaceAbove {
         let mut g = vec![[0.0f32; 3]; slices];
         let mut l = vec![[0.0f32; 3]; slices];
         let mut c = vec![[0.0f32; 3]; slices];
-        if let Some(sloped) = &self.sloped {
-            sloped.measure(water, manning, &mut g);
+        if let Some(roof) = &self.roofed {
+            roof.measure(water, manning, &mut g);
         } else {
             for (s, p) in ground_perimeter.iter().enumerate() {
                 g[s][1] = *p;
@@ -375,7 +408,7 @@ impl<'a> FaceExact<'a> {
         if let Some(row) = self.memo.borrow().get(&key) {
             return *row;
         }
-        let row = if self.face.sloped.is_none()
+        let row = if self.face.roofed.is_none()
             && stage == self.face.low
             && let Some(last) = self.last_slice
         {
@@ -450,7 +483,7 @@ pub fn row_elevations(section: &Section, r0: f32, spec: &TableSpec) -> Vec<f32> 
         insert(&mut rows, plus(b, 0.01));
     }
     if let Some(face) = &spec.face
-        && face.sloped.is_some()
+        && face.roofed.is_some()
     {
         let start = face.lid_start();
         insert(&mut rows, start);
@@ -503,7 +536,7 @@ impl PropertyTable {
             ) && stage >= face.lid_start()
             {
                 let mut gp = gp.clone();
-                if face.sloped.is_none()
+                if face.roofed.is_none()
                     && stage == face.low
                     && let Some(last) = last_slice
                 {
@@ -644,10 +677,42 @@ mod sloped_tests {
     use super::*;
 
     #[test]
+    fn pier_cap_reduces_area_and_free_surface_only_above_the_stem() {
+        let face = RoofProfile {
+            ground: vec![
+                [0.0, 0.0],
+                [3.0, 0.0],
+                [3.0, 2.0],
+                [5.0, 2.0],
+                [5.0, 0.0],
+                [8.0, 0.0],
+            ],
+            roof: vec![
+                [0.0, 4.0],
+                [2.0, 4.0],
+                [3.0, 2.0],
+                [5.0, 2.0],
+                [6.0, 4.0],
+                [8.0, 4.0],
+            ],
+            pier_caps: true,
+        };
+        let mut below = [[0.0; 3]];
+        face.measure(1.0, &[[0.0, 0.04]], &mut below);
+        assert_eq!(below[0][0], 6.0);
+        assert_eq!(below[0][2], 6.0);
+        let mut through_cap = [[0.0; 3]];
+        face.measure(3.0, &[[0.0, 0.04]], &mut through_cap);
+        assert_eq!(through_cap[0][0], 17.5);
+        assert_eq!(through_cap[0][2], 5.0);
+    }
+
+    #[test]
     fn sloped_soffit_clips_wet_area_and_free_surface() {
-        let face = SlopedFace {
+        let face = RoofProfile {
             ground: vec![[0.0, 0.0], [4.0, 0.0]],
-            roof: [[0.0, 2.0], [4.0, 4.0]],
+            roof: vec![[0.0, 2.0], [4.0, 4.0]],
+            pier_caps: false,
         };
         let mut row = [[0.0; 3]];
         face.measure(3.0, &[[0.0, 0.04]], &mut row);

@@ -531,6 +531,7 @@ fn butte_creek_automatic_maximum_discharge() -> Result<()> {
     );
     assert!((control.headwater - 74.773_8).abs() <= 0.002);
     assert!((range.transition.expect("pressure transition") - 622.961_7).abs() <= 0.32);
+    assert!((range.low - 302.799_07).abs() <= 0.02);
     let (info, values) = table(&path, name)?;
     let last_free_flow_row = usize::try_from(info[0] + info[1] - 1)?;
     assert_eq!(
