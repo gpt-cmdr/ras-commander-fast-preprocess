@@ -14,6 +14,8 @@ import numpy as np
 from ras_commander import RasPlan, RasPrj, init_ras_project
 from ras_commander.geom import GeomBridge, GeomPreprocessor
 
+from bridge_native_runtime import MIN_NATIVE_WAIT_SECONDS, native_wait, require_clb06_lease
+
 TABLES = "Geometry/Structures/Property Tables"
 VERSION = "HEC-RAS 7.0.2 October 2026"
 
@@ -173,6 +175,7 @@ def native(args, target):
     ]
     if sorted(authored) != ["RunHTab=-1", "UNETUseExistingIBTables=0"]:
         raise ValueError(f"{plan_path}: unexpected preprocessing switches {authored}")
+    require_clb06_lease(args.native_queue_ticket)
     start = time.perf_counter()
     run = GeomPreprocessor.run_geometry_preprocessor(
         args.plan, ras_object=project, max_wait=args.max_wait, force=False,
@@ -191,11 +194,13 @@ def main():
     parser.add_argument("output", type=Path, help="new case directory on I:")
     parser.add_argument("--slope", type=int, choices=range(1, 5))
     parser.add_argument("--method", choices=["energy", "momentum", "yarnell", "wspro", "pressure-weir"])
-    parser.add_argument("--max-wait", type=int, default=1800)
+    parser.add_argument("--max-wait", type=native_wait, default=MIN_NATIVE_WAIT_SECONDS)
+    parser.add_argument("--native-queue-ticket", help="lease ticket from the CLB06 launcher with a live heartbeat")
     args = parser.parse_args()
     args.output = args.output.resolve()
     if os.name != "nt" or args.output.drive.upper() != "I:":
         parser.error("native replays require a local output directory on I:")
+    require_clb06_lease(args.native_queue_ticket)
     args.output.mkdir(parents=True)
     with tempfile.TemporaryDirectory(prefix="run-", dir=args.output) as folder:
         case = Path(folder)
