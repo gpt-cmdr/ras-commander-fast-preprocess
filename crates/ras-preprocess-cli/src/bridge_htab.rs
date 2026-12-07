@@ -185,7 +185,7 @@ fn friction(name: &str) -> Option<Friction> {
     })
 }
 
-fn authored_friction(plan: &str) -> Result<Option<&'static str>> {
+pub(crate) fn authored_friction(plan: &str) -> Result<Option<&'static str>> {
     let mut settings = plan
         .lines()
         .filter_map(|line| line.strip_prefix("Unsteady Bridges Friction Slope Method="));

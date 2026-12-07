@@ -42,6 +42,13 @@ const AUTHORED: &[&str] = &[
     "Geometry/Pipe Networks/Attributes",
 ];
 
+// Separate inventory so existing non-bridge bundles keep their input contract.
+const BRIDGE_AUTHORED: &[&str] = &[
+    "Geometry/Structures/Bridge Coefficient Attributes",
+    "Geometry/Structures/Pier Attributes",
+    "Geometry/Structures/Pier Data",
+];
+
 #[derive(PartialEq, Eq, Serialize)]
 pub struct SourceInputs {
     units_system: Option<String>,
@@ -118,12 +125,20 @@ impl InputDatatype {
 impl SourceInputs {
     /// Capture the authored inputs from the same HDF view used by the engine.
     pub fn capture(hdf: &GeometryHdf) -> Result<Self> {
+        Self::capture_datasets(hdf, &[])
+    }
+
+    pub fn capture_with_bridge(hdf: &GeometryHdf) -> Result<Self> {
+        Self::capture_datasets(hdf, BRIDGE_AUTHORED)
+    }
+
+    fn capture_datasets(hdf: &GeometryHdf, extra: &[&'static str]) -> Result<Self> {
         let units_system = hdf
             .root_attributes()?
             .units_system
             .map(|units| units.trim().to_owned());
         let mut datasets = BTreeMap::new();
-        for &path in AUTHORED {
+        for &path in AUTHORED.iter().chain(extra) {
             let input = if let Ok(dataset) = hdf.file().dataset(path) {
                 let datatype = InputDatatype::from_hdf(dataset.dtype())
                     .with_context(|| format!("fingerprinting {path}"))?;

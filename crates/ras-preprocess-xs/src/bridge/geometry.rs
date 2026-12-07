@@ -246,6 +246,135 @@ pub fn htab_requests(hdf: &GeometryHdf) -> Result<Vec<HtabRequest>> {
         .collect()
 }
 
+/// Check the authored bridge inputs of the qualified single-opening class.
+pub fn validate_flat_bridge(hdf: &GeometryHdf) -> Result<()> {
+    let file = hdf.file();
+    let attrs = records(&file.dataset(&format!("{STRUCTURES}/Attributes"))?)?;
+    let info = records(&file.dataset(&format!("{STRUCTURES}/Table Info"))?)?;
+    let coefs = records(&file.dataset(&format!("{STRUCTURES}/Bridge Coefficient Attributes"))?)?;
+    let ([row], [info], [coef]) = (attrs.as_slice(), info.as_slice(), coefs.as_slice()) else {
+        anyhow::bail!("expected one bridge and one set of bridge coefficients");
+    };
+    ensure!(text(row, "Type")? == "Bridge", "expected a 1D bridge");
+    for (record, flags) in [
+        (
+            row,
+            &[
+                "Culvert Groups",
+                "Gate Groups",
+                "Ice Option",
+                "Use EG for Pressure Criteria",
+                "Use WS for Weir Reference",
+                "Use Override HW Connectivity",
+                "Use Override TW Connectivity",
+                "Use Override HTabIBCurves",
+                "Use RC Family",
+            ][..],
+        ),
+        (
+            coef,
+            &[
+                "Use High Standard Step",
+                "Use Momentum",
+                "Use Yarnell",
+                "Use WSPro",
+            ][..],
+        ),
+    ] {
+        for flag in flags {
+            ensure!(
+                integer(record, flag)? == 0,
+                "unsupported bridge setting {flag}"
+            );
+        }
+    }
+    ensure!(
+        integer(row, "Use Critical US")? == 1
+            && integer(coef, "Method")? == 1
+            && integer(coef, "Low Standard Step")? == 1,
+        "expected standard step with critical-depth checking and pressure-weir flow"
+    );
+    for flag in [
+        "Weir Skew",
+        "Pier Skew",
+        "BR Struct Mann",
+        "BR Contraction",
+        "BR Expansion",
+    ] {
+        ensure!(
+            floats(row, flag)? == 0.0,
+            "unsupported bridge setting {flag}"
+        );
+    }
+    let submergence = floats(row, "Weir Max Submergence")?;
+    ensure!(
+        (0.9..=0.95).contains(&submergence)
+            && floats(row, "Weir Min Elevation")?.is_nan()
+            && floats(row, "Weir Coef")? > 0.0
+            && text(row, "Weir Shape")? == "Broad Crested",
+        "expected a broad-crested roadway with a 90–95% submergence limit"
+    );
+    for field in ["Submerged Inlet Cd", "Submerged Inlet-Outlet Cd"] {
+        let coefficient = floats(coef, field)?;
+        ensure!(
+            coefficient.is_finite() && coefficient > 0.0,
+            "invalid {field}"
+        );
+    }
+    let hw = floats(row, "HTAB HW Max")?;
+    let tw = floats(row, "HTAB TW Max")?;
+    let q = floats(row, "HTAB Max Flow")?;
+    ensure!(
+        hw.is_finite()
+            && tw.is_finite()
+            && hw >= tw
+            && q.is_finite()
+            && q > 0.0
+            && integer(row, "HTAB FF Points")? == 50
+            && integer(row, "HTAB RC Count")? == 50
+            && integer(row, "HTAB RC Points")? == 20,
+        "expected finite HTAB limits and the standard 50/50/20 table sizes"
+    );
+    let profiles = pairs(file, "Profile Data")?;
+    let ds = profile(&profiles, info, "DS BR Lid Profile")?;
+    let us = profile(&profiles, info, "US BR Lid Profile")?;
+    let ds_road = profile(&profiles, info, "DS BR Weir Profile")?;
+    let us_road = profile(&profiles, info, "US BR Weir Profile")?;
+    ensure!(
+        symmetric_flat_deck(ds, us, ds_road, us_road) && ds_road[0][1] < tw,
+        "expected matching rectangular openings and a level roadway on both faces"
+    );
+    Ok(())
+}
+
+fn symmetric_flat_deck(
+    ds: &[[f32; 2]],
+    us: &[[f32; 2]],
+    ds_road: &[[f32; 2]],
+    us_road: &[[f32; 2]],
+) -> bool {
+    let ([start, left, roof_left, roof_right, right, end], [r0, r1]) = (ds, ds_road) else {
+        return false;
+    };
+    ds == us
+        && ds_road == us_road
+        && ds.iter().chain(ds_road).flatten().all(|v| v.is_finite())
+        && start[0] < left[0]
+        && left[0] == roof_left[0]
+        && roof_left[0] < roof_right[0]
+        && roof_right[0] == right[0]
+        && right[0] < end[0]
+        && start[1] == left[1]
+        && left[1] == right[1]
+        && right[1] == end[1]
+        && left[1] < roof_left[1]
+        && roof_left[1] == roof_right[1]
+        && r0[0] == start[0]
+        && r1[0] == end[0]
+        && roof_left[1] < r0[1]
+        && r0[1] == r1[1]
+}
+
 pub fn read_bridges(
     hdf: &GeometryHdf,
     friction: Friction,
@@ -817,7 +946,31 @@ fn ground_at(profile: &[[f32; 2]], station: f32) -> Result<f32> {
 
 #[cfg(test)]
 mod tests {
-    use super::ground_clipped_opening;
+    use super::{ground_clipped_opening, symmetric_flat_deck};
+
+    #[test]
+    fn production_deck_requires_matching_flat_faces() {
+        let lid = [
+            [0.0, 0.0],
+            [2.0, 0.0],
+            [2.0, 3.0],
+            [5.0, 3.0],
+            [5.0, 0.0],
+            [6.0, 0.0],
+        ];
+        let road = [[0.0, 4.0], [6.0, 4.0]];
+        assert!(symmetric_flat_deck(&lid, &lid, &road, &road));
+        let mut slope = lid;
+        slope[3][1] += 0.1;
+        assert!(!symmetric_flat_deck(&slope, &slope, &road, &road));
+        assert!(!symmetric_flat_deck(&lid, &slope, &road, &road));
+        assert!(!symmetric_flat_deck(
+            &lid,
+            &lid,
+            &road,
+            &[[0.0, 4.0], [6.0, 4.2]]
+        ));
+    }
 
     #[test]
     fn horizontal_soffit_clips_to_ground_intersections() {

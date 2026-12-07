@@ -822,6 +822,15 @@ impl OneD {
     /// Write the bundle (`manifest.json` plus one raw little-endian file per dataset) for
     /// `scripts/xs_tables/write_back.py`, and return a summary for reports.
     pub fn write(&self, out: &std::path::Path, qualification_replay: bool) -> Result<Value> {
+        self.write_with_bridge(out, qualification_replay, None)
+    }
+
+    pub fn write_with_bridge(
+        &self,
+        out: &std::path::Path,
+        qualification_replay: bool,
+        bridge: Option<&crate::qualified_bridges::QualifiedBridge>,
+    ) -> Result<Value> {
         std::fs::create_dir_all(out).with_context(|| format!("creating {}", out.display()))?;
         let mut entries = Vec::new();
         for table in &self.tables.datasets {
@@ -887,7 +896,7 @@ impl OneD {
             "connectivity": connectivity,
             "engine_version": env!("CARGO_PKG_VERSION"),
             "geometry_hdf": self.geometry_hdf.display().to_string(),
-            "source_inputs": self.source_inputs,
+            "source_inputs": bridge.map_or(&self.source_inputs, |bridge| bridge.inputs()),
             "text_geometry": self.text_geometry.as_ref().map(|p| p.display().to_string()),
             "file_version": FILE_VERSION,
             "power_body": self.power_body.name(),
@@ -908,6 +917,9 @@ impl OneD {
         });
         if qualification_replay {
             manifest["qualification_replay"] = json!(true);
+        }
+        if let Some(bridge) = bridge {
+            manifest["bridge"] = bridge.write_bundle(out, &self.topology)?;
         }
         std::fs::write(
             out.join("manifest.json"),

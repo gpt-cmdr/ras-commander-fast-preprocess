@@ -167,6 +167,26 @@ class CheckTargetTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "target: .*Manning's n Values.*bundle-time inputs"):
                 xs.check_target(f, self.manifest, None, retain_connectivity=True)
 
+    def test_bridge_family_can_be_created_without_a_native_table(self):
+        with h5py.File(self.target, "r+") as f:
+            row = np.array(
+                [(b"Bridge", b"R, A (100)", b"17Dec2002 15:45:09")],
+                dtype=[("Type", "S16"), ("Groupname", "S45"), ("Last Edited", "S18")],
+            )
+            f.create_dataset(xs.STRUCTURE_ATTRIBUTES, data=row)
+            self.assertNotIn(xs.STRUCTURE_TABLES, f)
+            spec = {"structure": "R, A (100)", "internal_boundary": 1, "solver_station": 2}
+            info = np.array([[0, 2], [2, 2]], dtype="<i4")
+            values = np.array([[0, 10], [5, 11], [0, 11], [5, 12]], dtype="<f4")
+            xs.write_bridge(f, (spec, info, values))
+            ratings = f[xs.STRUCTURE_TABLES]
+            family = ratings["R, A (100)"]
+            np.testing.assert_array_equal(family["Values"][:], values)
+            np.testing.assert_array_equal(family["Info"][:], info)
+            self.assertEqual(ratings.attrs["NRCF"], 1)
+            self.assertEqual(family.attrs["SSN ID"], 2)
+            self.assertEqual(family.attrs["Edited Date/Time"], b"17Dec2002 15:45:09")
+
     def test_bundle_without_fingerprints_must_be_regenerated(self):
         self.manifest.pop("source_inputs")
         with h5py.File(self.target, "r") as f:

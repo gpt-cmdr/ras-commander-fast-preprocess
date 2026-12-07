@@ -89,14 +89,14 @@ Summary of the 29 real and example 2D geometries:
 | CT | T | 2 (two-area region; 120 ft land cover) | Bald Eagle g11, g09 | 7.0.1 Mapper and plan compute | g11 2D tables bitwise. lc120 bitwise with D-8 | [4.7](#47-workstream-t-region-scope-and-coarse-land-cover) |
 | CW | W | 3 (`w_rot`, `w_edge`, `w_multi`) | Muncie g02 | 7.0.2 Mapper, 2 runs each | bitwise | [4.8](#48-workstream-w-rotated-ellipses) |
 | D1 | D1 | 5 geometry and plan pairs, 4 constructed geometries (6 runs), 12 S2 geometries | Bridge Hydraulics, Bald Eagle Creek, Junction Hydraulics, Beaver Creek obstruction, West Fork Calcasieu; round-3, round-4, round-5 (two runs) and round-6 (two runs) constructed Junction Hydraulics g03; inline, lidded, pilot and end-walled S2 fixtures | 7.0.2, 2 runs each (constructed: 1 run each) | Since the round-6 rules, every computed element of every fixture is bitwise and nothing is pinned: closed lids (Orleans, 284 sections) and pilot channels (Canal, 66) are computed; Canal writes every table; partial lids, soffits touching the ground and Manning's n Calibration's 6 obstruction layouts stay refused; write-back and HEC-RAS checks as before | [4.11](#411-d1-cross-section-hydraulic-property-tables) |
-| B1 | B1 | Bridge Hydraulics variants, Bald Eagle Creek (10 structures), 3 Bald Eagle steady runs; D1 Junction and West Fork reused | Bridge Hydraulics, Bald Eagle Creek | 7.0.2 Windows and Slurm | up to 46 of 50 stored submerged curves bitwise at Kentwood 5.4; complete structure tables remain unqualified | [12.1](#121-b1-bridge-family-of-curves) |
+| B1 | B1 | 15 unsteady stock geometries and Kentwood controls | Bridge Hydraulics, Junction Hydraulics, and the unsteady corpus | 7.0.2 Windows | Kentwood stock and the 90% control match complete geometry and solver outputs; supported through the one-reach flat-soffit scope | [12.1](#121-b1-bridge-family-of-curves) |
 | SV | A, F, PR #6 | 4 solver runs (`SV-01`–`SV-04`) | Ether Hollow p01, Bald Eagle p03, Scott AFB p07 | 7.0.1 (all 4) & 7.0.2 (`SV-04`) plan compute | results bitwise with native tables | [4.10](#410-solver-handoff-workstreams-a-and-f) |
 | CR | R2 | 3 (`be-g02-clc`, Muncie g04 7.0.2 regions, `be701-ga-starter` input) plus 20 D-4 worker runs on `clc`, g01, g02 | Bald Eagle g02, g09, g01; Muncie g04 | 7.0.2 Mapper and plan-compute preprocess | D-4 rule bitwise with all 20 runs; regions 7/8 bitwise; D-2 correction behaviour | [4.12](#412-workstream-r2-d-4-workers-regions-d-2) |
 | H | ras-commander harness | 5 runs | Muncie g02 | 7.0.1, 7.0.2 | equivalent verdict in all 5 | [9](#9-ras-commander-harness-runs) |
 
 ### 1.3 Geometry scope
 
-Since 2026-11-29 the engine refuses geometry with unqualified components (exit code 3; [README, Geometry scope](../README.md#geometry-scope)). The scope guard qualifies 2D/2D connections (their own `2DBR *` and `Default Weir Connectivity` tables are kept as stored and checked by `structures`, [S1](#s1-2d-structure-connectivity-tables)); since 2026-11-30 pipe networks, conduits and nodes in HEC-RAS 7.0.2 ([P1](#p1-pipe-networks)); river reaches, cross sections and junctions in 1D-only HEC-RAS 7.0.2 geometry ([D1](#411-d1-cross-section-hydraulic-property-tables)); since 2026-12-01 storage areas, lateral structures and SA/SA connections in the same 1D-only scope ([S2](#13-1d-storage-areas-structures-and-solver-connectivity-workstream-s2)) and pump stations inside a 7.0.2 pipe geometry; and since 2026-12-05 (issue #2) mixed Storage Area + 2D geometries without 1D river reaches in HEC-RAS 7.0.1 and 7.0.2 (`all` computes the 2D tables and `Geometry/Storage Areas/Polygon Area`, keeping authored storage curves, `Default Weir Connectivity`, and `GeomPreprocess` as stored, and refusing storage-area association tables outside the [qualified layout](#33-lwi-east-louisiana-coastal-lwi-elc-g03), unsupported storage modes, and SA connections with culverts, `Use RC Family` rating families, or bridge modes with `reason: "sa-2d-refused"`, subject to the [single storage-to-2D weir exception](#storage-connection-and-internal-2d-bridge-rating-families)). A pipe component under any other File Version is refused with reason `pipe-network-file-version`, even under the validation override. Bridges, unqualified culvert layouts, multiple openings, and pump stations outside qualified 7.0.2 pipe and 1D-only layouts are refused by default. The 1D-only 7.0.2 scope includes inline weirs and gated spillways without a separate rating family. The [1D culvert qualification](#122-c1-culvert-family-of-curves) covers the supported 7.0.2 unsteady layouts. See [native inline examples](#inline-weirs-and-gated-spillways). See [Mixed topology diagnostics](#mixed-topology-diagnostics) for the qualified mixed-river layout.
+Since 2026-11-29 the engine refuses geometry with unqualified components (exit code 3; [README, Geometry scope](../README.md#geometry-scope)). The scope guard qualifies 2D/2D connections (their own `2DBR *` and `Default Weir Connectivity` tables are kept as stored and checked by `structures`, [S1](#s1-2d-structure-connectivity-tables)); since 2026-11-30 pipe networks, conduits and nodes in HEC-RAS 7.0.2 ([P1](#p1-pipe-networks)); river reaches, cross sections and junctions in 1D-only HEC-RAS 7.0.2 geometry ([D1](#411-d1-cross-section-hydraulic-property-tables)); since 2026-12-01 storage areas, lateral structures and SA/SA connections in the same 1D-only scope ([S2](#13-1d-storage-areas-structures-and-solver-connectivity-workstream-s2)) and pump stations inside a 7.0.2 pipe geometry; and since 2026-12-05 (issue #2) mixed Storage Area + 2D geometries without 1D river reaches in HEC-RAS 7.0.1 and 7.0.2 (`all` computes the 2D tables and `Geometry/Storage Areas/Polygon Area`, keeping authored storage curves, `Default Weir Connectivity`, and `GeomPreprocess` as stored, and refusing storage-area association tables outside the [qualified layout](#33-lwi-east-louisiana-coastal-lwi-elc-g03), unsupported storage modes, and SA connections with culverts, `Use RC Family` rating families, or bridge modes with `reason: "sa-2d-refused"`, subject to the [single storage-to-2D weir exception](#storage-connection-and-internal-2d-bridge-rating-families)). A pipe component under any other File Version is refused with reason `pipe-network-file-version`, even under the validation override. Bridges outside the [qualified flat-soffit layout](#flat-soffit-bridge-preprocessing), unqualified culvert layouts, multiple openings, and pump stations outside qualified 7.0.2 pipe and 1D-only layouts are refused by default. The 1D-only 7.0.2 scope includes inline weirs and gated spillways without a separate rating family. The [1D culvert qualification](#122-c1-culvert-family-of-curves) covers the supported 7.0.2 unsteady layouts. See [native inline examples](#inline-weirs-and-gated-spillways). See [Mixed topology diagnostics](#mixed-topology-diagnostics) for the qualified mixed-river layout.
 
 | Scope | Cases | Components found |
 |---|---|---|
@@ -882,7 +882,7 @@ What has **not** been validated against native output:
 
 **2D structures (S1).** Coverage gaps include 2D-bridge families of curves, skewed, multi-segment and non-georeferenced 2D bridges, and IBC field rules with more than one SA/2D connection. The Muncie laterals have a 7.0.2 solver handoff in [Mixed topology diagnostics](#mixed-topology-diagnostics).
 
-**Geometry scope.** Mixed river geometries outside the qualified 7.0.2 single-reach and single-mesh layout and pre-7.0.2 1D tables are unqualified, as are inline structures with culverts, HTAB overrides or rating families, bridges, culverts and multiple openings, SA connections with culverts, `Use RC Family` rating families, or bridge modes, storage-area association tables outside the [qualified layout](#33-lwi-east-louisiana-coastal-lwi-elc-g03), storage-area-only geometries without cross sections or 2D flow areas, pump stations outside qualified 7.0.2 pipe and 1D-only layouts, pipe networks in 7.0.1 or 6.x layouts, pumps with a 2D-area end but no stored centerline, and pipe-node sampling on ground-line or ellipse terrain modifications. The engine refuses these outside the qualified [storage-to-storage box culvert](#storage-to-storage-box-culvert-rating-family) and [single storage-to-2D weir](#storage-connection-and-internal-2d-bridge-rating-families) forms. The stage-C pump records (`GeomPreprocess`) are verified but not written. Scope detection uses HDF tables or, where supported, plain-text records; its detection is checked against HEC-RAS 6.2 to 7.0.1 example geometry HDFs, the plain-text fallback only against synthetic text. Pipe networks have no plain-text form, so a pipe network is not detected in an HDF without its tables.
+**Geometry scope.** Mixed river geometries outside the qualified 7.0.2 single-reach and single-mesh layout and pre-7.0.2 1D tables are unqualified, as are inline structures with culverts, HTAB overrides or rating families, bridges outside the [flat-soffit scope](#flat-soffit-bridge-preprocessing), unqualified culverts and multiple openings, SA connections with culverts, `Use RC Family` rating families, or bridge modes, storage-area association tables outside the [qualified layout](#33-lwi-east-louisiana-coastal-lwi-elc-g03), storage-area-only geometries without cross sections or 2D flow areas, pump stations outside qualified 7.0.2 pipe and 1D-only layouts, pipe networks in 7.0.1 or 6.x layouts, pumps with a 2D-area end but no stored centerline, and pipe-node sampling on ground-line or ellipse terrain modifications. The engine refuses these outside the qualified [storage-to-storage box culvert](#storage-to-storage-box-culvert-rating-family) and [single storage-to-2D weir](#storage-connection-and-internal-2d-bridge-rating-families) forms. The stage-C pump records (`GeomPreprocess`) are verified but not written. Scope detection uses HDF tables or, where supported, plain-text records; its detection is checked against HEC-RAS 6.2 to 7.0.1 example geometry HDFs, the plain-text fallback only against synthetic text. Pipe networks have no plain-text form, so a pipe network is not detected in an HDF without its tables.
 
 **Versions.**
 - HEC-RAS versions other than 7.0.1 and 7.0.2. The 6.6 lane was dropped by maintainer decision (2026-11-28); 6.6 geometry HDFs store no face profiles, so Stage 1 cannot be compared there. Geometry with another `File Version` is processed with a warning.
@@ -1372,22 +1372,37 @@ reproduces 49 of 50, with a residual in curve 42. Read-only
 cross-section and connectivity comparisons are bitwise on all 64
 evaluated datasets across these three Kentwood geometries.
 
-For the stock and 90% cases, a qualification-only write-back replaced
-66 datasets, including the two packed bridge datasets, and 10 integer
-attributes in disposable copies. Both copies match the Windows 7.0.2
-reference across all 104 unique geometry datasets and 101 attribute
-paths. Four additional paths are hard links to regenerated cross-section
-tables. Windows 7.0.2 solved plan 03 through `RasCmdr.compute_plan` for
-each reference and regenerated copy. With the plan set to reuse the
-geometry and internal-boundary tables, both pairs retain all 66
-generated datasets in the plan HDF and match all 111 non-diagnostic
-result datasets bitwise. The three changing result datasets record the
-compute messages and processes.
+#### Flat-soffit bridge preprocessing
 
-The remaining differences include elevations and curve row counts. Every
-1D bridge geometry remains refused by `all`. HEC-RAS 6.6 and 6.4.1 bridge
-equivalence remains unverified. WSPRO and other unsupported bridge
-configurations remain outside the diagnostic solver's scope.
+`all` supports one bridge on one unsteady 1D reach in US customary units
+with Windows 7.0.2 reference coverage. The qualified layout uses matching
+rectangular openings, a level broad-crested roadway, standard-step low
+flow, pressure-weir high flow, specified pressure coefficients, and
+Average Conveyance bridge friction. It uses the standard 50 free-flow
+points, 50 submerged curves, and 20 points per submerged curve as its
+authored requests. The bridge guard checks the geometry and plan inputs.
+
+```text
+ras-preprocess all model.g01.hdf --plan model.p03 --out bundle
+python scripts/xs_tables/write_back.py model.g01.hdf bundle/1d output.g01.hdf
+```
+
+The plan defaults to the unique sibling unsteady plan that references
+the geometry. The 1D bundle includes the cross-section and connectivity
+products alongside the bridge `Info` and `Values` arrays. The Python
+writer creates the complete rating family in a new HDF. Use the
+`bridge-htab` diagnostic to compare supported curve families to native
+data.
+
+The production bundle and writer regenerated both Kentwood controls
+from renamed copies after removing their bridge rating-table groups.
+Both regenerated files match Windows 7.0.2 across 104 unique geometry
+datasets and 101 attribute paths. Four additional paths are hard links
+to regenerated cross-section tables. Paired plan 03 solver runs with
+retained geometry tables match all 111 non-diagnostic result datasets.
+
+Other bridge layouts still require native preprocessing. HEC-RAS 6.6
+and 6.4.1 bridge equivalence remains unverified.
 
 The free-flow discharge grid follows the native generator rules on 59 of
 63 native structure tables (Beaver, Bald Eagle, Junction, West Fork;

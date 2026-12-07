@@ -47,6 +47,7 @@ pub mod submerged;
 mod yarnell;
 pub use geometry::{
     BridgeGeometry, HighFlow, HtabRequest, Methods, htab_requests, read_bridges, text8,
+    validate_flat_bridge,
 };
 pub use replay::{
     CriticalReplay, SectionHydraulics, StepReplay, computed_at, critical_stage_at,
