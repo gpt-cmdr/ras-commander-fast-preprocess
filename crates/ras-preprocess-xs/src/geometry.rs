@@ -324,25 +324,55 @@ fn manning_values(mut rows: &[[f32; 2]]) -> Vec<[f32; 2]> {
     }
 }
 
-/// Drop blank (NaN) Manning's n values whose roughness interval is empty: a
-/// row followed by another at its station, or at or beyond the last ground
-/// station. Orleans 36020 and 26010 leave the n of their zero-width
-/// overbanks blank (banks on the end stations); no water ever uses them.
-fn drop_unused_blank_n(rows: Vec<[f32; 2]>, points: &[[f32; 2]]) -> Vec<[f32; 2]> {
-    let Some(last) = points.last().map(|p| p[0]) else {
+/// Omit blank roughness values that have no usable interval. The legacy
+/// horizontal table can also store a zero placeholder immediately before the
+/// actual roughness at the first ground station, or at the last ground
+/// station where there is no following interval.
+fn drop_unused_manning_rows(rows: Vec<[f32; 2]>, points: &[[f32; 2]]) -> Vec<[f32; 2]> {
+    let (Some(first), Some(last)) = (points.first(), points.last()) else {
         return rows;
     };
     let keep: Vec<bool> = (0..rows.len())
         .map(|k| {
             let [station, n] = rows[k];
-            !(n.is_nan()
-                && (rows.get(k + 1).is_some_and(|next| next[0] == station) || station >= last))
+            let next = rows.get(k + 1);
+            let repeated_station = next.is_some_and(|next| next[0] == station);
+            let blank = n.is_nan() && (repeated_station || station >= last[0]);
+            let first_placeholder = station == first[0]
+                && next
+                    .is_some_and(|next| next[0] == station && next[1].is_finite() && next[1] > 0.0);
+            let last_placeholder = station == last[0] && next.is_none() && k > 0;
+            !(blank || n == 0.0 && (first_placeholder || last_placeholder))
         })
         .collect();
     rows.into_iter()
         .zip(keep)
         .filter_map(|(row, keep)| keep.then_some(row))
         .collect()
+}
+
+#[cfg(test)]
+mod manning_tests {
+    use super::drop_unused_manning_rows;
+
+    #[test]
+    fn zero_at_unused_endpoint_is_a_placeholder() {
+        let points = [[0.0, 10.0], [0.0, 0.0], [20.0, 0.0], [20.0, 10.0]];
+        let rows = vec![[0.0, 0.0], [0.0, 0.015], [20.0, 0.0]];
+        assert_eq!(drop_unused_manning_rows(rows, &points), [[0.0, 0.015]]);
+
+        let zero_width_unknown = vec![[0.0, 0.0], [0.0, -0.015]];
+        assert_eq!(
+            drop_unused_manning_rows(zero_width_unknown.clone(), &points),
+            zero_width_unknown
+        );
+
+        let active_zero = vec![[0.0, 0.0], [10.0, 0.015]];
+        assert_eq!(
+            drop_unused_manning_rows(active_zero.clone(), &points),
+            active_zero
+        );
+    }
 }
 
 pub fn read_geometry(hdf: &GeometryHdf) -> Result<Geometry> {
@@ -558,7 +588,7 @@ pub fn read_geometry(hdf: &GeometryHdf) -> Result<Geometry> {
             id,
             reach,
             points,
-            manning: drop_unused_blank_n(
+            manning: drop_unused_manning_rows(
                 manning_values(slice(&manning, manning_ranges[index])?),
                 slice(&station_elevation, station_ranges[index])?,
             ),

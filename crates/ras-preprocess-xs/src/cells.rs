@@ -8,11 +8,17 @@ const MISSING: f32 = 1.0e38;
 /// The width native reports for a section that is dry at the water surface.
 const DRY_WIDTH: f32 = 3.4e38;
 
-/// The lowest elevation of a reach-cell endpoint: row 0, or the pilot invert
-/// of a pilot section (Canal 605300: 18.5).
+/// A reach-cell grid starts at the lowest authored bed at either endpoint,
+/// including overbanks isolated by levees. An inline auxiliary endpoint
+/// uses its prescribed invert, and a pilot channel can lower the starting
+/// elevation further.
 fn endpoint_bottom(section: &Section) -> f32 {
-    let invert = section.invert();
-    section.pilot.map_or(invert, |p| p.invert.min(invert))
+    let bed = if section.inline_auxiliary {
+        section.invert()
+    } else {
+        section.profile_minimum()
+    };
+    section.pilot.map_or(bed, |pilot| pilot.invert.min(bed))
 }
 
 /// The HTAB row a reach cell reads at `water`. When the ordinary evaluation

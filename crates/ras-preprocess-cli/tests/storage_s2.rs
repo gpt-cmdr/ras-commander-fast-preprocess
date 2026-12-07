@@ -57,8 +57,8 @@ const CASES: &[(&str, &str, u64, u64, u64, bool)] = &[
     ("overflow-g02", "Overflow.g02.hdf", 12, 1, 22, true),
     ("leveebreach", "LeveeBreach.g01.hdf", 59, 1, 115, true),
     ("saleak", "BeaverSALeak.g01.hdf", 62, 3, 116, true),
-    // 8 areas (clockwise polygons), 11 SA/SA weir connections, a pump (unqualified).
-    ("orleans", "OrleansEx.g04.hdf", 371, 28, 678, false),
+    // 8 areas (clockwise polygons), 11 SA/SA weir connections and one pump.
+    ("orleans", "OrleansEx.g04.hdf", 371, 28, 678, true),
     // 27 areas (one unreferenced, no row), 20 connections, 28 laterals.
     ("mannings", "Manning'snCalibra.g01.hdf", 471, 50, 814, false),
     // A lateral with no tailwater; rectangular end-walled sections.
@@ -128,7 +128,7 @@ fn all_writes_qualified_storage_geometries_and_refuses_the_rest() {
         ("latculv", "Beav_Lateral.g01.hdf", true),
         ("leveebreach", "LeveeBreach.g01.hdf", true),
         ("saleak", "BeaverSALeak.g01.hdf", false),
-        ("orleans", "OrleansEx.g04.hdf", false),
+        ("orleans", "OrleansEx.g04.hdf", true),
         ("mannings", "Manning'snCalibra.g01.hdf", false),
         // The end-wall refusal was lifted with D1 round 5: Hager g02 is bitwise and written.
         ("hager-g02", "HagerLatWeir.g02.hdf", true),
@@ -168,10 +168,17 @@ fn all_writes_qualified_storage_geometries_and_refuses_the_rest() {
             let conn = &one_d["connectivity"];
             let has_storage = matches!(
                 case,
-                "latweir" | "latgates" | "latculv" | "leveebreach" | "ruleandtimeseries"
+                "latweir"
+                    | "latgates"
+                    | "latculv"
+                    | "leveebreach"
+                    | "orleans"
+                    | "ruleandtimeseries"
             );
             let inline_count = u64::from(
-                case == "inline" || case.starts_with("overflow-") || case.starts_with("rule"),
+                matches!(case, "inline" | "orleans")
+                    || case.starts_with("overflow-")
+                    || case.starts_with("rule"),
             );
             assert_eq!(one_d["inline_count"], inline_count, "{case}");
             let xsec_info = one_d["datasets"]

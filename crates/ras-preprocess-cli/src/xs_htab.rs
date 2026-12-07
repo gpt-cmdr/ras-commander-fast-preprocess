@@ -514,9 +514,18 @@ pub(crate) fn inline_refusals(
 
 /// Structure and storage-area products that a 1D bundle would otherwise leave stale.
 fn structure_refusals(hdf: &GeometryHdf, mixed: bool) -> Result<Vec<String>> {
-    let inline_count = features::scan(hdf)?.count(Component::InlineStructures);
+    let features = features::scan(hdf)?;
+    let inline_count = features.count(Component::InlineStructures);
     let rows = structure_rows(hdf)?;
     let mut reasons = inline_refusals(hdf, inline_count, &rows)?;
+    if features.count(Component::PumpStations) > 0
+        && !hdf
+            .file()
+            .dataset("Geometry/Pump Stations/Attributes")
+            .is_ok_and(|table| table.shape().first().copied().unwrap_or(0) > 0)
+    {
+        reasons.push("pump-stations: the pump attributes are missing from the HDF".to_owned());
+    }
     for row in rows
         .iter()
         .filter(|row| structure_text(row, "Type") == "Connection")

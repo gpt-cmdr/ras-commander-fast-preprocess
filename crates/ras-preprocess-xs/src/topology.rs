@@ -230,6 +230,35 @@ struct PumpEnd {
     reach: String,
     station: String,
     area: String,
+    pipe_node: Option<String>,
+    distance: Option<f64>,
+}
+
+impl PumpEnd {
+    fn is_cross_section(&self, input: &TopologyInput) -> bool {
+        self.area.is_empty()
+            && self.pipe_node.as_deref() == Some("")
+            && self
+                .distance
+                .is_some_and(|distance| distance == 0.0 || distance.is_nan())
+            && input.sections.iter().any(|section| {
+                section.river == self.river
+                    && section.reach == self.reach
+                    && section.station == self.station
+            })
+    }
+
+    fn is_storage_area(&self, input: &TopologyInput) -> bool {
+        self.river.is_empty()
+            && self.reach.is_empty()
+            && self.station.is_empty()
+            && self.pipe_node.as_deref() == Some("")
+            && self.distance.is_some_and(|distance| distance.is_nan())
+            && input
+                .areas
+                .iter()
+                .any(|(name, kind)| name == &self.area && *kind == AreaKind::Storage)
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -392,6 +421,10 @@ pub fn read_topology_input(
                     reach: text(row, &format!("{prefix} Reach"))?,
                     station: text(row, &format!("{prefix} RS"))?,
                     area: text(row, &format!("{prefix} SA/2D"))?,
+                    pipe_node: text(row, &format!("{prefix} Pipe Node")).ok(),
+                    distance: row
+                        .get(&format!("{prefix} RS Distance"))
+                        .and_then(AttrValue::as_f64),
                 })
             };
             Ok(PumpInput {
@@ -569,9 +602,8 @@ pub fn refusal_reasons(input: &TopologyInput, junctions: &[JunctionLayout]) -> V
     refusals(input, junctions, false)
 }
 
-/// Compile without the qualification refusals, for comparisons with native output only:
-/// pump stations, for example, are encoded from the observed native rules but stay
-/// unqualified. Errors still stop configurations the compiler cannot represent.
+/// Compile without the qualification refusals for comparisons with native output.
+/// Errors still stop configurations the compiler cannot represent.
 pub fn compile_unchecked(input: &TopologyInput, junctions: &[JunctionLayout]) -> Result<Topology> {
     let area_index = |name: &str| -> Result<usize> {
         input
@@ -1500,10 +1532,27 @@ fn refusals(
         });
     }
     if !input.pumps.is_empty() {
-        out.push(format!(
-            "pump-stations: {} pump station(s) are not qualified",
-            input.pumps.len()
-        ));
+        let qualified = match input.pumps.as_slice() {
+            [pump] => {
+                input
+                    .areas
+                    .iter()
+                    .all(|(_, kind)| *kind == AreaKind::Storage)
+                    && pump.outlet.is_cross_section(input)
+                    && (pump.inlet.is_storage_area(input)
+                        || (pump.inlet.is_cross_section(input)
+                            && pump.inlet.river == pump.outlet.river
+                            && pump.inlet.reach == pump.outlet.reach))
+            }
+            _ => false,
+        };
+        if !qualified {
+            out.push(
+                "pump-stations: 1D connectivity requires one station with a storage-area \
+                 inlet or a cross-section inlet on the outlet's reach, and a cross-section outlet"
+                    .to_owned(),
+            );
+        }
     }
     for s in &input.structures {
         let label = if s.kind == "Connection" {

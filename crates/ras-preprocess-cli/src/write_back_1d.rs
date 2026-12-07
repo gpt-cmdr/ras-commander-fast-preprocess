@@ -49,7 +49,10 @@ pub fn run(args: &Args) -> Result<()> {
     ensure!(
         scope.one_d_qualified()
             && active().any(|f| f.component == Component::CrossSections)
-            && active().all(|f| crate::scope::XS_COMPONENTS.contains(&f.component)),
+            && active().all(|f| {
+                crate::scope::XS_COMPONENTS.contains(&f.component)
+                    || f.component == Component::PumpStations
+            }),
         "write-back requires qualified 1D-only geometry"
     );
     let text = crate::xs_htab::sibling_text_geometry(target).expect("validated geometry extension");
