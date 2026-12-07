@@ -279,6 +279,15 @@ impl<'s> SectionHydraulics<'s> {
         self.critical_grid(flow, tol, false)
     }
 
+    /// Search a prepared section on the fixed 40-point grid used for bridge
+    /// approach stages. The search can retry on a lower interval, while the
+    /// upper search limit stays fixed.
+    pub fn critical_fixed_grid(&self, flow: f32, tol: f32) -> CriticalReplay {
+        let mut inputs = self.inputs.clone();
+        inputs.fixed = true;
+        self.critical_with_inputs(flow, tol, &inputs, false)
+    }
+
     /// Native routine grid path; `forty` scans 40-point sub-grids (see
     /// `CriticalInputs::forty`).
     pub fn critical_grid(&self, flow: f32, tol: f32, forty: bool) -> CriticalReplay {
@@ -298,13 +307,23 @@ impl<'s> SectionHydraulics<'s> {
     ) -> CriticalReplay {
         let mut inputs = self.inputs.clone();
         inputs.forty = forty;
+        self.critical_with_inputs(flow, tol, &inputs, culvert)
+    }
+
+    fn critical_with_inputs(
+        &self,
+        flow: f32,
+        tol: f32,
+        inputs: &super::CriticalInputs,
+        culvert: bool,
+    ) -> CriticalReplay {
         let mut energy = super::critical::SectionEnergy {
             section: self.section,
             prepared: &self.prepared,
             flow,
         };
         let c = super::critical::critical_water_surface_with_retries(
-            &inputs,
+            inputs,
             &mut energy,
             flow,
             tol,
@@ -314,5 +333,47 @@ impl<'s> SectionHydraulics<'s> {
             stage: c.stage,
             energy: c.energy,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::hydraulic::ElevationGrid;
+
+    #[test]
+    fn fixed_critical_grid_keeps_the_upper_search_limit() -> Result<()> {
+        let section = Section {
+            id: String::new(),
+            reach: [String::new(), String::new()],
+            rs: String::new(),
+            points: vec![[0.0, 3.0], [0.0, 0.0], [10.0, 0.0], [10.0, 3.0]],
+            manning: vec![[0.0, 0.03]],
+            banks: [0.0, 10.0],
+            flow_slices: [0; 3],
+            levees: [None; 2],
+            grid: ElevationGrid {
+                start: 0.5,
+                increment: 0.5,
+                count: 20,
+            },
+            lengths: [1.0; 3],
+            ineffective: Vec::new(),
+            obstructions: Vec::new(),
+            unsupported: Vec::new(),
+            manning_irregular: None,
+            pilot: None,
+            inline_auxiliary: false,
+            lid: None,
+            walls_above_both_ends: false,
+        };
+        let approach = SectionHydraulics::new(&section)?;
+        let flow = 1_000.0;
+        let fixed = approach.critical_fixed_grid(flow, 0.01);
+        let expandable = approach.critical_grid(flow, 0.01, true);
+        assert!(fixed.stage <= section.invert() + 0.01 + 3.0);
+        assert!(expandable.stage > fixed.stage);
+        assert!(fixed.energy.is_finite());
+        Ok(())
     }
 }
