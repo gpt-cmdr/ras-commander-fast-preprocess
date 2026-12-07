@@ -24,6 +24,10 @@ use crate::{PreparedSection, Section};
 
 const GRAVITY: f32 = 32.174;
 
+fn prismatic_weight_force(known_area: f32, trial_area: f32, bed_rise: f32) -> f32 {
+    ((known_area + trial_area) / 2.0) * bed_rise
+}
+
 /// First moment of the wet area about the water surface (A x ybar), with
 /// the native edge rule: for each wet edge with
 /// dx > 0, m = min(dL, dR) and h = |dL - dR| give ((0.5 m) m) dx, plus
@@ -120,6 +124,27 @@ impl MomentumTable {
             })
             .collect();
         Ok(Self { table, moment })
+    }
+
+    fn moment_at(&self, stage: f32) -> Option<f32> {
+        use super::table::ip;
+        let t = &self.table;
+        if stage <= t.z[0] {
+            return None;
+        }
+        let i = t.z.partition_point(|&r| r < stage);
+        if i < t.z.len() && t.z[i] == stage {
+            Some(self.moment[i])
+        } else {
+            let i = i.min(t.z.len() - 1);
+            Some(ip(
+                t.z[i - 1],
+                self.moment[i - 1],
+                t.z[i],
+                self.moment[i],
+                stage,
+            ))
+        }
     }
 
     /// The table-mode base term at `stage`, or `None` at or below row 0.
@@ -441,6 +466,33 @@ pub(super) fn momentum_profile_with_control(
             .collect::<Result<_>>()
             .ok()
     };
+    let open_tables: Option<Vec<MomentumTable>> = if env_flag!("B1_MOM_EXACT") {
+        None
+    } else {
+        let specs = bridge.table_specs();
+        bridge
+            .open_faces()
+            .iter()
+            .zip(&specs[1..3])
+            .map(|(s, spec)| {
+                let mut sp = spec.clone();
+                sp.face = None;
+                MomentumTable::build(s, &sp)
+            })
+            .collect::<Result<_>>()
+            .ok()
+    };
+    let pier_moment = |face: usize, stage: f32| {
+        let moment = |table: Option<&MomentumTable>, section: &Section| {
+            table
+                .and_then(|t| t.moment_at(stage))
+                .unwrap_or_else(|| hydrostatic_moment(section, stage))
+        };
+        moment(
+            open_tables.as_ref().map(|t| &t[face]),
+            &bridge.open_faces()[face],
+        ) - moment(tables.as_ref().map(|t| &t[face + 1]), &sections[face + 1])
+    };
     let point = |k: usize, stage: f32| -> Point {
         if let Some(base) = tables.as_ref().and_then(|t| t[k].base(stage, flow)) {
             return Point {
@@ -454,7 +506,23 @@ pub(super) fn momentum_profile_with_control(
         }
         Point::at(&prepared[k], &sections[k], stage, flow)
     };
+    let upstream_pier_area = if bridge.tables.enabled {
+        Some(super::table::PierTable::build(
+            &sections[2],
+            &bridge.open_faces()[1],
+            sections[2].invert() + 0.01,
+            bridge.chords[1].0,
+        )?)
+    } else {
+        None
+    };
     let losses = bridge.losses();
+    let bed_rises = if bridge.methods.momentum_weight {
+        let bed = sections.each_ref().map(Section::invert);
+        std::array::from_fn(|i| bed[i + 1] - bed[i])
+    } else {
+        [0.0; 3]
+    };
     let mut stages = [downstream, 0.0, 0.0, 0.0];
     let mut known = point(0, downstream);
     let mut downstream_face_controls = false;
@@ -493,8 +561,9 @@ pub(super) fn momentum_profile_with_control(
             }
             // p12, the trial's base term field A.
             let p12 = p.specific_force(flow);
-            // p6 weight: not authored on the fixtures.
-            let p6 = 0.0f32;
+            // The reach length cancels between the water volume and the
+            // mean bed slope. An upward bed step adds force on this march.
+            let p6 = prismatic_weight_force(known_point.area, p.area, bed_rises[trial - 1]);
             let (mut p7, p8, mut p9, mut p10) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
             // p11: field C of the downstream section
             // (table) minus that of the bridge-internal section (exact) at
@@ -506,8 +575,7 @@ pub(super) fn momentum_profile_with_control(
                 // term p9 at the trial stage.
                 1 => {
                     let s = stage;
-                    p9 = hydrostatic_moment(&bridge.open_faces()[0], s)
-                        - hydrostatic_moment(&sections[1], s);
+                    p9 = pier_moment(0, s);
                 }
                 // Upstream approach (native current index 1): drag p7 and
                 // the upstream pier hydrostatic term p10, both flipped.
@@ -515,13 +583,17 @@ pub(super) fn momentum_profile_with_control(
                     let s = known_stage;
                     let face = open[1].at_unpacked(s);
                     let net = prepared[2].at_unpacked(s);
-                    let piers = (face[1] + face[2] + face[3]) - (net[1] + net[2] + net[3]);
+                    // The trial surface sets the projected area for drag.
+                    let piers = upstream_pier_area.as_ref().map_or_else(
+                        || (face[1] + face[2] + face[3]) - (net[1] + net[2] + net[3]),
+                        |table| table.area_at(stage),
+                    );
                     let drag =
                         (((flow * flow) * piers) * (0.5 * cd)) / ((p.area * p.area) * GRAVITY);
-                    let pier_moment = hydrostatic_moment(&bridge.open_faces()[1], s)
-                        - hydrostatic_moment(&sections[2], s);
                     p7 = -drag;
-                    p10 = -pier_moment;
+                    // Only the water column common to both sections acts on
+                    // the upstream obstruction.
+                    p10 = -pier_moment(1, stage.min(known_stage));
                 }
                 _ => {}
             }
@@ -627,4 +699,16 @@ pub(super) fn momentum_profile_with_control(
         stages,
         downstream_face_controls,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::prismatic_weight_force;
+
+    #[test]
+    fn prismatic_weight_follows_the_signed_bed_rise() {
+        assert_eq!(prismatic_weight_force(40.0, 20.0, 1.5), 45.0);
+        assert_eq!(prismatic_weight_force(40.0, 20.0, -1.5), -45.0);
+        assert_eq!(prismatic_weight_force(40.0, 20.0, 0.0), 0.0);
+    }
 }

@@ -495,9 +495,8 @@ pub fn read_bridges(
                 let pier_ground = [ds_face.pier_ground.clone(), us_face.pier_ground.clone()];
                 let upstream_distance = floats(row, "Upstream Distance")?;
                 let deck_width = floats(row, "Weir Width")?;
-                let downstream_lengths = upstream
-                    .lengths
-                    .map(|length| length - upstream_distance - deck_width);
+                let downstream_length = upstream.lengths[1] - upstream_distance - deck_width;
+                let downstream_lengths = [downstream_length; 3];
                 let outer_loss = |lengths, section: usize| -> Result<ReachLoss> {
                     Ok(ReachLoss {
                         lengths,
@@ -564,10 +563,25 @@ pub fn read_bridges(
                     cd_pressure: floats(c, "Submerged Inlet-Outlet Cd")?,
                     cd_sluice: floats(c, "Submerged Inlet Cd")?,
                     max_submergence: floats(row, "Weir Max Submergence")?,
-                    roadways: [
-                        super::pressure::Roadway::build(&upstream.points, &upstream.manning, &deck("US")?, us_face.section.banks, weir_c),
-                        super::pressure::Roadway::build(&downstream.points, &downstream.manning, &deck("DS")?, ds_face.section.banks, weir_c),
-                    ],
+                    roadways: {
+                        let mut us_r = super::pressure::Roadway::build(&upstream.points, &upstream.manning, &deck("US")?, us_face.section.banks, weir_c);
+                        let mut ds_r = super::pressure::Roadway::build(&downstream.points, &downstream.manning, &deck("DS")?, ds_face.section.banks, weir_c);
+                        let attach = |r: &mut super::pressure::Roadway, manning: &[[f32; 2]], banks: [f32; 2], ineff: &[crate::IneffectiveBlock]| {
+                            if !ineff.is_empty() {
+                                let mut pts: Vec<[f32; 2]> = Vec::new();
+                                for sp in &r.spans {
+                                    if pts.last() != Some(&[sp.left, sp.crest_left]) {
+                                        pts.push([sp.left, sp.crest_left]);
+                                    }
+                                    pts.push([sp.right, sp.crest_right]);
+                                }
+                                r.section = Some(super::pressure::WeirSection::new(pts, manning, banks, ineff, 1.0));
+                            }
+                        };
+                        attach(&mut us_r, &upstream.manning, us_face.section.banks, &upstream.ineffective);
+                        attach(&mut ds_r, &downstream.manning, ds_face.section.banks, &downstream.ineffective);
+                        [us_r, ds_r]
+                    },
                     max_flow: floats(row, "HTAB Max Flow")?,
                     eg_criteria: if integer(row, "Use EG for Pressure Criteria")? != 0 { 1.0 } else { 0.0 },
                 };

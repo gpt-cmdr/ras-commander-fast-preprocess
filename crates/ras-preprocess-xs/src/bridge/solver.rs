@@ -102,6 +102,10 @@ pub struct BridgeSolver<'a> {
     pub momentum_invalid: bool,
 }
 
+pub(super) fn pressure_criterion_level(stage: f32, energy: f32, fraction: f32) -> f32 {
+    (energy - stage) * fraction + stage
+}
+
 impl<'a> BridgeSolver<'a> {
     pub fn new(geometry: &'a BridgeGeometry, cache: bool) -> Result<Self> {
         Ok(Self {
@@ -146,11 +150,21 @@ impl<'a> BridgeSolver<'a> {
     ) -> Result<PressureSolution> {
         let g = self.geometry;
         let high = &g.high_flow;
-        let tailwater = self.energy.start_stage(flow, tailwater)?;
-        // run field C: the exact-geometry energy of the downstream section.
+        let [(lc_ds, hc_ds), (lc_us, hc_us)] = g.chords;
+        let explicit_tailwater = tailwater.is_some();
+        let mut tailwater = self.energy.start_stage(flow, tailwater)?;
+        if !explicit_tailwater && tailwater >= lc_ds {
+            // A drowned opening uses the minimum-energy receiving depth.
+            let inputs = &mut self.energy.critical[0];
+            let original = std::mem::replace(&mut inputs.lowest_energy, true);
+            let receiving = self.energy.critical(0, flow);
+            self.energy.critical[0].lowest_energy = original;
+            if receiving.stage >= lc_ds && receiving.stage.is_finite() {
+                tailwater = receiving.stage;
+            }
+        }
         let downstream_energy = self.energy.exact_energy(0, tailwater, flow)?;
         let beds = g.sections().each_ref().map(|s| s.invert() + 0.01);
-        let [(lc_ds, hc_ds), (lc_us, hc_us)] = g.chords;
         let a_us = self.energy.path_area(2, lc_us.max(beds[2]))?;
         let a_ds = self.energy.path_area(1, lc_ds.max(beds[1]))?;
         let opening_area = a_us.min(a_ds);
@@ -184,7 +198,7 @@ impl<'a> BridgeSolver<'a> {
             .filter(|b| !b.permanent)
             .map(|b| b.elevation)
             .fold(None, |m: Option<f32>, e| Some(m.map_or(e, |m| m.max(e))));
-        let mut first_call = true;
+        let released = std::cell::Cell::new(false);
         let debug = std::env::var("B1_PR_DEBUG").is_ok_and(|v| {
             v.split(',')
                 .any(|f| f.parse::<f32>().is_ok_and(|f| f == flow))
@@ -194,13 +208,13 @@ impl<'a> BridgeSolver<'a> {
         // the native routine: the opening energy at an opening discharge. On the sluice
         // path it is the upstream section's energy (total discharge) at the
         // last evaluated sluice stage.
-        let mut opening = |energy: &mut EnergyBridge<'_>, q: f32| -> f32 {
+        let opening = |energy: &mut EnergyBridge<'_>, q: f32| -> f32 {
             let ep = orifice_energy(q, cd, opening_area, tailwater);
             let Some(s) = sluice.as_ref() else { return ep };
-            let start = if std::mem::take(&mut first_call) {
-                ineffective
-            } else {
+            let start = if released.get() {
                 ineffective.map(|_| s.bed)
+            } else {
+                ineffective
             };
             let automatic_area = high.cd_sluice.is_nan().then_some(a_us);
             let r = sluice_stage_with_area(s, q, ep, start, 0.01, 0.001, 20, automatic_area, |z| {
@@ -322,16 +336,14 @@ impl<'a> BridgeSolver<'a> {
             pressure_energy >= lower,
             "combined method fails: upper energy below the lower bound"
         );
-        // the native routine: the release test at the upstream
-        // face's breaks, from the highest down.
         let mut init = SplitInit::default();
-        // Either release lowers the blocks only for the native own tests; they
-        // are restored before the conversion, which sets its own forced
-        // states.
+        // Check breaks from highest to lowest to initialize the
+        // coupled opening and roadway flow brackets.
         if self.pressure_weir_bracket {
             let mut breaks = self.energy.critical_real[2].breaks.clone();
             breaks.reverse();
             let z_open = last_sluice.get().map(|(z, _)| z);
+            let mut retained_break = None;
             for b in breaks {
                 let mut z = b + 0.01;
                 if z == b {
@@ -344,30 +356,41 @@ impl<'a> BridgeSolver<'a> {
                     );
                 }
                 if eg <= lower && z_open.is_none_or(|zo| b < zo) {
+                    released.set(true);
                     break;
                 }
                 let w = weir(eg).total;
                 if w < flow {
                     let q_r = flow - w;
                     let e_r = opening(&mut self.energy, q_r);
-                    // Only the opening bound changes: the energy bounds stay
-                    // (calls 52 to 60 of beaver-slope-1 match with QU alone).
                     if debug {
                         eprintln!(
                             "  pressure-weir bracket break {b} z {z} eg {eg} lower {lower} weir {w} q_r {q_r} e_r {e_r} z_open {z_open:?}"
                         );
                     }
                     let z_r = last_sluice.get().map(|(z, _)| z);
-                    let released = eg <= e_r && z_r.is_none_or(|zr| b < zr);
-                    // The bound comes from the release branch only
-                    // Junction 9.55 call 4 (no release at break 83)
-                    // is bitwise only without it.
-                    if released {
-                        init = SplitInit {
-                            qu: Some(q_r),
-                            ..SplitInit::default()
-                        };
+                    let opens = eg <= e_r && z_r.is_none_or(|zr| b < zr);
+                    if opens {
+                        released.set(true);
+                        init = SplitInit::at_roadway_break(q_r, eg, e_r);
                         break;
+                    }
+                }
+                retained_break = Some(b);
+            }
+            if let Some(b) = retained_break
+                && !released.get()
+            {
+                // Evaluate with the ineffective blocks still active at the break.
+                // The velocity head can change when the blocks release.
+                let break_energy = self.energy.path_energy(3, b, flow)?;
+                if break_energy > lower {
+                    let roadway_flow = weir(break_energy).total;
+                    if roadway_flow < flow {
+                        let opening_flow = flow - roadway_flow;
+                        let opening_energy = opening(&mut self.energy, opening_flow);
+                        init =
+                            SplitInit::at_roadway_break(opening_flow, break_energy, opening_energy);
                     }
                 }
             }
@@ -429,7 +452,7 @@ impl<'a> BridgeSolver<'a> {
         };
         let [(lc_ds, _), (lc_us, _)] = g.chords;
         let k = g.high_flow.eg_criteria;
-        let tried = !g.methods.high_energy && (eg - ws) * k + ws >= lc_us;
+        let tried = !g.methods.high_energy && pressure_criterion_level(ws, eg, k) >= lc_us;
         let mut result = Call {
             flow,
             method: low.method,
@@ -453,7 +476,11 @@ impl<'a> BridgeSolver<'a> {
                 tailwater, result.low.method, energy_stages, self.saved_split
             );
         }
-        let pressure = self.pressure(flow, Some(result.low.tailwater), self.saved_split);
+        let pressure = self.pressure(
+            flow,
+            tailwater.map(|_| result.low.tailwater),
+            self.saved_split,
+        );
         if std::env::var("B1_PR_DEBUG").is_ok_and(|v| {
             v.split(',')
                 .any(|f| f.parse::<f32>().is_ok_and(|f| f == flow))
@@ -496,7 +523,13 @@ impl<'a> BridgeSolver<'a> {
             // outright.
             let reached = energy_stages.is_some_and(|s| s[2] >= lc_us || s[1] >= lc_ds)
                 || energy_energy > g.deck_low[1];
-            if reached || ws < p.stage {
+            let below_roadway = p.method == MethodCode::PressureWeir
+                && p.tailwater < lc_ds
+                && p.stage < g.deck_low[1];
+            // Below the roadway, the combined result must raise the
+            // headwater to displace the open-channel solution.
+            let pressure_controls = reached && !below_roadway;
+            if pressure_controls || ws < p.stage {
                 result.method = p.method;
                 result.headwater = p.stage;
                 result.energy = p.energy;
@@ -507,6 +540,14 @@ impl<'a> BridgeSolver<'a> {
                 result.headwater = ws;
                 result.energy = eg;
             }
+        }
+        // The combined method reports the energy that balances the opening
+        // and roadway flows. The section energy from the stage solve remains
+        // on the pressure solution and is used in the downstream-energy check.
+        if result.method == MethodCode::PressureWeir
+            && let Some(split) = &p.split
+        {
+            result.energy = split.energy;
         }
         result.pressure = Some(p);
         Ok(result)

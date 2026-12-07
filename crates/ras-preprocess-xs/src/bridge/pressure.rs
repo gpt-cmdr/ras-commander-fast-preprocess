@@ -592,15 +592,36 @@ struct State {
     fl: bool,
 }
 
-/// Bracket changes from the pressure-plus-weir initialiser the native routine
-///
-/// the opening bound Q - W at the tested break. The energy fields
-/// are for experiments; native leaves the energy bounds unchanged.
+/// Optional split bounds from an ineffective-flow break.
+/// The flow bound is the total discharge less the roadway discharge.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct SplitInit {
+    pub ql: Option<f32>,
     pub qu: Option<f32>,
     pub el: Option<f32>,
     pub eu: Option<f32>,
+}
+
+impl SplitInit {
+    /// Tighten the split bracket using the opening flow evaluated at
+    /// the roadway discharge corresponding to a break elevation.
+    pub(super) fn at_roadway_break(opening: f32, break_energy: f32, opening_energy: f32) -> Self {
+        if opening_energy <= break_energy {
+            Self {
+                ql: Some(opening),
+                el: Some(opening_energy),
+                eu: Some(break_energy + 0.05),
+                ..Self::default()
+            }
+        } else {
+            Self {
+                qu: Some(opening),
+                el: Some(break_energy - 0.05),
+                eu: Some(opening_energy),
+                ..Self::default()
+            }
+        }
+    }
 }
 
 /// Opening-Q trial. Returns true when accepted.
@@ -733,6 +754,9 @@ pub fn pressure_weir_split(
         fu: false,
         fl: false,
     };
+    if let Some(ql) = init.ql {
+        s.ql = ql;
+    }
     if let Some(qu) = init.qu {
         s.qu = qu;
     }
@@ -1070,6 +1094,17 @@ pub fn stage_from_energy_within(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn roadway_break_tightens_the_opening_and_energy_bounds() {
+        let below = super::SplitInit::at_roadway_break(500.0, 15.0, 14.0);
+        assert_eq!((below.ql, below.qu), (Some(500.0), None));
+        assert_eq!((below.el, below.eu), (Some(14.0), Some(15.05)));
+
+        let above = super::SplitInit::at_roadway_break(500.0, 15.0, 16.0);
+        assert_eq!((above.ql, above.qu), (None, Some(500.0)));
+        assert_eq!((above.el, above.eu), (Some(14.95), Some(16.0)));
+    }
+
     use super::*;
 
     /// Beaver downstream face spans with the native crossing station.

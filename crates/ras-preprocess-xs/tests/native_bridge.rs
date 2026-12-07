@@ -129,7 +129,7 @@ fn bald_eagle_rectangular_openings() -> Result<()> {
         "Bald Eagle, Loc Hav (36713)",
         mode,
         None,
-        "00111111111111111100000000000",
+        "00111111111111111111111101111",
         0.0037,
     )?;
     check(
@@ -138,7 +138,7 @@ fn bald_eagle_rectangular_openings() -> Result<()> {
         "Bald Eagle, Loc Hav (58780)",
         mode,
         None,
-        "000011111111111111111100001001010",
+        "000011111111111111111111111111111",
         0.0017,
     )
 }
@@ -519,6 +519,15 @@ fn butte_creek_automatic_maximum_discharge() -> Result<()> {
         .expect("Butte Creek bridge")
         .1?;
     let range = BridgeSolver::new(&bridge, false)?.range()?;
+    for (i, flow, stage, energy) in [
+        (0, 15_074.023_f32, 94.662_62_f32, 97.210_815_f32),
+        (6, 7_824.962_f32, 90.140_366_f32, 91.833_984_f32),
+    ] {
+        let call = &range.calls[i];
+        assert_eq!(call.flow.to_bits(), flow.to_bits());
+        assert_eq!(call.headwater.to_bits(), stage.to_bits());
+        assert_eq!(call.energy.to_bits(), energy.to_bits());
+    }
     let control_flow = range.maximum / 100.0;
     let control = range
         .calls

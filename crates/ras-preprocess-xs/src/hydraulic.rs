@@ -1170,14 +1170,7 @@ impl<'a> PreparedSection<'a> {
     fn at_with(&self, water: f32, state: f32, scratch: &mut Scratch) -> [f32; VALUE_COLUMNS] {
         let segments = self.evaluate(water, state, scratch);
         self.merge_lid(water, &mut scratch.intervals);
-        let walls = self.walls
-            && (!self.section.walls_above_both_ends
-                || segments
-                    .first()
-                    .zip(segments.last())
-                    .is_some_and(|(first, last)| {
-                        water > first.a.elevation && water > last.b.elevation
-                    }));
+        let walls = self.walls;
         let intervals = &scratch.intervals;
         // Intervals add their gross area and width to the zone of their
         // midpoint. Effective intervals add their totals to the conveyance

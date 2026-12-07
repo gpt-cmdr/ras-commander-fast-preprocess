@@ -253,7 +253,9 @@ fn k1(c: &mut Curve, reference: &Curve, flag: bool, hmax: f32) {
             } else {
                 k + 1
             };
-            c.truncate(keep.min(c.len()));
+            // Keep the first positive-discharge point when the
+            // headwater limit coincides with the initial tailwater.
+            c.truncate(keep.max(2).min(c.len()));
         }
         let _ = qn;
     }
@@ -543,4 +545,24 @@ pub fn finalize(
         out.push(c);
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Curve, k1, low_flow_fill};
+
+    #[test]
+    fn headwater_cap_retains_the_first_positive_discharge() {
+        let mut curve = Curve::new(vec![0.0, 4.0, 100.0], vec![19.0, 19.000004, 19.2]);
+        let free = Curve::new(vec![0.0, 100.0], vec![12.0, 20.0]);
+
+        k1(&mut curve, &free, false, 19.0);
+        assert_eq!(curve.q, [0.0, 4.0]);
+        assert_eq!(curve.h, [19.0, 19.01]);
+
+        low_flow_fill(&mut curve);
+        assert_eq!(curve.len(), 5);
+        assert_eq!(curve.q[1], 2.0);
+        assert_eq!(curve.last(), (4.0, 19.01));
+    }
 }

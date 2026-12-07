@@ -112,6 +112,7 @@ pub struct SubmergedCurve {
 /// updated after every the native routine call of the curve but the end-rule solve.
 #[derive(Clone, Copy, Debug)]
 struct Bracket {
+    use_energy_grade: bool,
     q_h: f32,
     q_l: f32,
     s_h: f32,
@@ -132,8 +133,9 @@ const UNSET: f32 = 3.4e38;
 const RATIO_TOLERANCE: f32 = 0.001;
 
 impl Bracket {
-    fn new() -> Self {
+    fn new(use_energy_grade: bool) -> Self {
         Self {
+            use_energy_grade,
             q_h: UNSET,
             q_l: 0.0,
             s_h: UNSET,
@@ -147,12 +149,11 @@ impl Bracket {
         }
     }
 
-    /// One result. Bridge field C is taken as 0 (Beaver), so the compared
-    /// stage is the low-flow headwater, else the final one. The
-    /// unexercised "field D set, run field E clear" skip is not modelled.
+    /// Bracket the transition using the low-flow method's pressure criterion.
+    /// The bracket records the selected headwater for table storage.
     fn update(&mut self, call: &Call) {
         self.converged = false;
-        let mut v = compared_headwater(call);
+        let mut v = compared_headwater(call, self.use_energy_grade);
         if v >= 1e38 || v.is_nan() {
             v = call.headwater;
         }
@@ -182,10 +183,12 @@ fn pressure_side(method: MethodCode) -> bool {
     matches!(method, MethodCode::PressureWeir | MethodCode::Pressure)
 }
 
-/// The low-flow ("compared") headwater of a call: the low-flow method's
-/// stage before the high-flow override.
-fn compared_headwater(call: &Call) -> f32 {
+/// The level used for comparison before the high-flow method takes over.
+fn compared_headwater(call: &Call, use_energy_grade: bool) -> f32 {
     match call.low.method {
+        MethodCode::StandardStep if use_energy_grade => {
+            super::solver::pressure_criterion_level(call.low.energy_stage, call.energy_energy, 1.0)
+        }
         MethodCode::StandardStep => call.low.energy_stage,
         _ => call.low.stage,
     }
@@ -692,7 +695,7 @@ impl BridgeSolver<'_> {
                 h = rh[..count].to_vec();
                 m = rm[..count].to_vec();
             }
-            let mut bracket = Bracket::new();
+            let mut bracket = Bracket::new(self.geometry().high_flow.eg_criteria > 0.5);
             for call in &calls {
                 bracket.update(call);
             }
@@ -767,5 +770,47 @@ impl BridgeSolver<'_> {
             carry = (k >= 2).then(|| c.flow[k - 2]);
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Bracket, Call, MethodCode};
+    use crate::bridge::solver::Headwater;
+
+    #[test]
+    fn submerged_transition_uses_authored_standard_step_pressure_criterion() {
+        let call = Call {
+            flow: 250.0,
+            method: MethodCode::Pressure,
+            headwater: 12.5,
+            energy: 14.0,
+            low: Headwater {
+                stage: 10.5,
+                method: MethodCode::StandardStep,
+                tailwater: 3.0,
+                energy_stage: 10.5,
+                yarnell_stage: None,
+                yarnell_valid: false,
+                yarnell_energy: None,
+                momentum_stage: None,
+                momentum_valid: false,
+                momentum_error: None,
+            },
+            energy_stages: None,
+            energy_energy: 11.25,
+            pressure: None,
+            failed: false,
+        };
+
+        let mut by_stage = Bracket::new(false);
+        by_stage.update(&call);
+        assert_eq!(by_stage.s_h, 10.5);
+
+        let mut by_energy_grade = Bracket::new(true);
+        by_energy_grade.update(&call);
+        assert_eq!(by_energy_grade.s_h, 11.25);
+        assert_eq!(by_energy_grade.q_h, 250.0);
+        assert_eq!(by_energy_grade.rec_h, 12.5);
     }
 }

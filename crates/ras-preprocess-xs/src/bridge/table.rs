@@ -36,6 +36,7 @@ pub struct FaceAbove {
     pub openings: Vec<(f32, f32)>,
     pub low: f32,
     pub high: f32,
+    crest_start: f32,
     /// Weir crest: the deck merged with the approach ground.
     pub crest: Vec<super::pressure::Span>,
     /// The weir crest as a section record of the face (built once).
@@ -163,18 +164,31 @@ fn wet_segment(x1: f32, z1: f32, x2: f32, z2: f32, water: f32) -> (f32, f32, f32
 
 impl FaceAbove {
     pub fn new(
-        tall: Section,
+        mut tall: Section,
         openings: Vec<(f32, f32)>,
         low: f32,
         high: f32,
         crest: Vec<super::pressure::Span>,
     ) -> Self {
+        for bank in tall.banks {
+            let i = tall.manning.partition_point(|m| m[0] < bank);
+            if i > 0 && !tall.manning.iter().any(|m| (m[0] - bank).abs() < 1e-6) {
+                tall.manning.insert(i, [bank, tall.manning[i - 1][1]]);
+            }
+        }
+        let crest_start = crest
+            .iter()
+            .map(|span| span.crest_left.min(span.crest_right))
+            .reduce(f32::min)
+            .unwrap_or(high)
+            + 0.01;
         let crest_profile = Self::crest_section(&tall, &crest);
         Self {
             tall,
             openings,
             low,
             high,
+            crest_start,
             crest,
             crest_profile,
             roofed: None,
@@ -284,18 +298,32 @@ impl FaceAbove {
             // Profile 1: the lid, wet from the low chord on.
             if water >= self.low {
                 for &(a, b) in &self.openings {
-                    let (area, perimeter, _) = wet_segment(a, self.low, b, self.low, water);
-                    let s = slice_of((a + b) * 0.5);
-                    l[s][0] += area;
-                    l[s][1] += if water > self.low { perimeter } else { b - a };
-                    l[s][2] += b - a;
+                    let mut left = a;
+                    let breaks = manning
+                        .iter()
+                        .skip(1)
+                        .map(|row| row[0])
+                        .filter(|&x| a < x && x < b);
+                    for right in breaks.chain(std::iter::once(b)) {
+                        let (area, perimeter, _) =
+                            wet_segment(left, self.low, right, self.low, water);
+                        let slot = slice_of((left + right) * 0.5);
+                        l[slot][0] += area;
+                        l[slot][1] += if water > self.low {
+                            perimeter
+                        } else {
+                            right - left
+                        };
+                        l[slot][2] += right - left;
+                        left = right;
+                    }
                 }
             }
         }
-        // Profile 2: the weir crest, once the water is above high chord + 0.01.
+        // Profile 2: the weir crest, once water exceeds the lowest crest by 0.01 ft.
         // Its wet segments use the D1 integrator (waterline crossings and
         // the left terminal wall), plus the right terminal wall.
-        if water > self.high + 0.01 && !env_flag!("B1_FACE_NO_CREST") {
+        if water > self.crest_start && !env_flag!("B1_FACE_NO_CREST") {
             // On the native routine section copy every ineffective block above the
             // bed is held at 3.4e38, so the crest
             // flow inside a block's stations never becomes effective. The
@@ -369,8 +397,8 @@ pub struct FaceExact<'a> {
 
 impl<'a> FaceExact<'a> {
     pub fn build(section: &Section, face: &'a FaceAbove) -> anyhow::Result<Self> {
-        let prepared = PreparedSection::new(section)?;
-        let manning = &section.manning;
+        let prepared = PreparedSection::new(&face.tall)?;
+        let manning = &face.tall.manning;
         let slice_of = |m: f32| manning.partition_point(|n| n[0] <= m).saturating_sub(1);
         let mut p = vec![0.0f32; manning.len()];
         let edges = prepared.wet_edges(face.low);
@@ -513,7 +541,7 @@ impl PropertyTable {
         // Ground perimeter per Manning's n slice at the low chord.
         let mut last_slice = None;
         let ground_perimeter = spec.face.as_ref().map(|face| {
-            let manning = &section.manning;
+            let manning = &face.tall.manning;
             let slice_of = |m: f32| manning.partition_point(|n| n[0] <= m).saturating_sub(1);
             let mut p = vec![0.0f32; manning.len()];
             let edges = prepared.wet_edges(face.low);
