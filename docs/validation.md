@@ -1016,6 +1016,12 @@ approach and the flow-weighted opening energies. Its inversion test uses an
 unsteady reference stage and synthetic opening energies with the same mean.
 [HEC-RAS computational procedure](https://www.hec.usace.army.mil/confluence/rasdocs/ras1dtechref/6.1/modeling-multiple-bridge-and-culvert-openings/multiple-opening-approach/computational-procedure-for-multiple-openings)
 
+The combined range diagnostic shares the culvert range search. It takes
+the combined opening area, roadway discharge at trial elevations, and the
+crossing's stage and energy at trial discharges. Trials used for the upper
+headwater limit also contribute to the lower energy bracket. The Kentwood
+discharge endpoints still come from the reference in the grid comparison.
+
 The `multiple-openings` refusal remains in effect. Full qualification requires generating the
 combined rating family from authored geometry, including its hydraulic range, flow allocation
 among openings, and headwater at each free-flow and submerged point. It also requires a solver

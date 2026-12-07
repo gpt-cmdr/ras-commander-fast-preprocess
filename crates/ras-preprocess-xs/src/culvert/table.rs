@@ -104,192 +104,23 @@ pub fn generate(
         p
     };
 
-    // Range.
-    let authored = Some(request.max_flow).filter(|q| q.is_finite() && *q > 0.0 && *q < 1.0e38);
-    let area = inlet_area_sum(&culvert.groups, hw_max);
-    let point = |p: &PointSolve| FreeFlowPoint {
-        flow: p.flow,
-        headwater: p.headwater,
-        tailwater: p.boundary.stage,
-    };
-    let mut trials: Vec<PointSolve> = Vec::new();
-    let maximum = if let Some(q_max) = authored {
-        let top = solve(q_max, None)?;
-        ensure!(
-            top.headwater <= hw_max,
-            "the authored maximum flow's headwater {} is above HW Max",
-            top.headwater
-        );
-        trials.push(top);
-        point(&top)
-    } else {
-        // Search for the discharge at the maximum headwater using the inlet area
-        // and roadway discharge to seed the bracket.
-        let road = culvert
-            .roadway
-            .as_ref()
-            .context("the upper range search without a roadway is not implemented")?;
-        let w = |e: f32| road.flow(e, f32::MIN, f32::MIN).total;
-        let first_seed = 20.0 * area + w(hw_max + 7.0);
-        let mut record = UpperRecord::new(hw_max);
-        let mut trial =
-            |q: f32, record: &mut UpperRecord, trials: &mut Vec<PointSolve>| -> Result<bool> {
-                let t = solve(q, None)?;
-                trials.push(t);
-                Ok(record.add(t))
-            };
-        // Establish the upper bracket. Once accepted, it stays fixed through later probes.
-        trial(first_seed, &mut record, &mut trials)?;
-        // Step toward the target from the initial side of the bracket.
-        let above_first = record.last_above;
-        let mut q = first_seed;
-        for k in 1..=10 {
-            q = if above_first {
-                if k == 1 {
-                    area + 0.5 * (0.7 * w(hw_max))
-                } else {
-                    q * if k <= 5 { 0.5 } else { 0.5 * 0.25 }
-                }
-            } else {
-                q * if k <= 5 { 2.0 } else { 10.0 }
-            };
-            if trial(q, &mut record, &mut trials)? || record.last_above != above_first {
-                break;
-            }
-        }
-        trial(w(hw_max + 1.0) + 8.0 * area, &mut record, &mut trials)?;
-        let mut accepted = false;
-        // The bisection loop: at most six trials; without acceptance it ends
-        // when the lower flow reaches 80% of the upper flow after the third probe.
-        for k in 1..=6 {
-            accepted = trial(record.next_bisection(), &mut record, &mut trials)?;
-            if accepted || (k > 3 && 0.8 * record.above.1 <= record.below.1) {
-                break;
-            }
-        }
-        if !accepted && record.bracketed() {
-            // Probe fixed ratios of the bracket midpoint.
-            let q_m = record.next_bisection();
-            let above = !trial(q_m, &mut record, &mut trials)? && record.last_above;
-            accepted = record.accepted();
-            if !accepted && above {
-                let mut q = 0.7 * q_m;
-                accepted = trial(q, &mut record, &mut trials)?;
-                if !accepted && record.last_above {
-                    let mut factor = 0.8f32;
-                    for _ in 0..7 {
-                        q *= factor;
-                        accepted = trial(q, &mut record, &mut trials)?;
-                        if accepted || !record.last_above {
-                            break;
-                        }
-                        factor *= 0.8;
-                    }
-                } else if !accepted {
-                    accepted = trial(0.9 * q_m, &mut record, &mut trials)?;
-                }
-            } else if !accepted {
-                let mut q = q_m;
-                let mut factor = 1.1f32;
-                for _ in 0..6 {
-                    q *= factor;
-                    accepted = trial(q, &mut record, &mut trials)?;
-                    if accepted || record.last_above {
-                        break;
-                    }
-                    factor *= 1.25;
-                }
-            }
-            // the blended interpolation. Trials count from 1.
-            let mut k = 1u32;
-            while !accepted && k <= 20 && record.bracketed() {
-                let q = record.blend(k);
-                accepted = trial(q, &mut record, &mut trials)?;
-                k += 1;
-            }
-        }
-        ensure!(
-            accepted,
-            "the upper range search did not accept (best error {})",
-            record.best_error
-        );
-        point(&record.best.expect("an accepted trial"))
-    };
-    // Lower search. The lower words of the range record are
-    // updated by every range trial from its upstream energy, upper-search
-    // trials included; the record starts accepted when HW Max <= target.
-    let low = if weir < hw_max {
-        let mut record = LowerRecord::new(weir);
-        for t in &trials {
-            record.add(t);
-        }
-        // runs only when not accepted and not yet bracketed.
-        if !record.accepted && !record.bracketed() {
-            let mut add = |q: f32, record: &mut LowerRecord| -> Result<bool> {
-                let t = solve(q, None)?;
-                Ok(record.add(&t))
-            };
-            let first = if record.above.1 <= 9.999_999_68e37 {
-                area
-            } else {
-                20.0 * area
-            };
-            let above = add(first, &mut record)?;
-            if !record.accepted {
-                if !above {
-                    // The up-ladder: q *= f, f *= 1.25, at most 6 repeats.
-                    let (mut q, mut f) = (first, 1.25f32);
-                    for _ in 0..6 {
-                        q *= f;
-                        let above = add(q, &mut record)?;
-                        f *= 1.25;
-                        if above || record.accepted {
-                            break;
-                        }
-                    }
-                } else {
-                    // The down-ladder: the factor-1 copy A, then q *= f,
-                    // f *= 0.8 while above; 8A once if A was at or below.
-                    let mut q = area;
-                    let above = add(q, &mut record)?;
-                    if !record.accepted {
-                        if above {
-                            let mut f = 0.8f32;
-                            for _ in 0..7 {
-                                q *= f;
-                                let above = add(q, &mut record)?;
-                                f *= 0.8;
-                                if !above || record.accepted {
-                                    break;
-                                }
-                            }
-                        } else {
-                            add(8.0 * area, &mut record)?;
-                        }
-                    }
-                }
-            }
-        }
-        // at most 20 blended trials; no bracket check.
-        let mut k = 1u32;
-        while !record.accepted && k <= 20 {
-            let q = crate::bridge::blend_trial(
-                k,
-                (record.below.0, record.below.1),
-                (record.above.0, record.above.1),
-                record.target,
-            );
-            let t = solve(q, None)?;
-            record.add(&t);
-            k += 1;
-        }
-        // Qlow is word 0x11, the best-error trial, accepted or not.
-        Some(point(
-            &record.best.context("lower range search made no trial")?,
-        ))
-    } else {
-        None
-    };
+    let range = find_rating_range(
+        RatingRangeInputs {
+            hw_max,
+            lower_energy: Some(weir),
+            authored_maximum: Some(request.max_flow)
+                .filter(|q| q.is_finite() && *q > 0.0 && *q < 1.0e38),
+            opening_area: inlet_area_sum(&culvert.groups, hw_max),
+        },
+        |stage| {
+            let road = culvert
+                .roadway
+                .as_ref()
+                .context("the upper range search without a roadway is not implemented")?;
+            Ok(road.flow(stage, f32::MIN, f32::MIN).total)
+        },
+        |q| solve(q, None),
+    )?;
 
     // The first free-flow point holds the table bases. At each end, raise
     // the section bed plus 0.01 ft to the lower of the lowest group invert
@@ -314,7 +145,7 @@ pub fn generate(
     let points = generate_free_flow(
         request.free_flow_points,
         first,
-        Range { maximum, low },
+        range,
         hw_max,
         perched,
         |q| {
@@ -381,6 +212,212 @@ pub fn generate(
         solved: unpacked,
         tailwaters,
     })
+}
+
+pub(crate) struct RatingRangeInputs {
+    pub hw_max: f32,
+    pub lower_energy: Option<f32>,
+    pub authored_maximum: Option<f32>,
+    pub opening_area: f32,
+}
+
+/// Search for the maximum free-flow discharge and the lower energy transition.
+/// The callback retains the hydraulic state from one discharge trial to the next.
+pub(crate) fn find_rating_range(
+    inputs: RatingRangeInputs,
+    mut roadway_flow: impl FnMut(f32) -> Result<f32>,
+    mut solve: impl FnMut(f32) -> Result<PointSolve>,
+) -> Result<Range> {
+    let RatingRangeInputs {
+        hw_max,
+        lower_energy,
+        authored_maximum: authored,
+        opening_area: area,
+    } = inputs;
+    let point = |p: &PointSolve| FreeFlowPoint {
+        flow: p.flow,
+        headwater: p.headwater,
+        tailwater: p.boundary.stage,
+    };
+    let mut trials: Vec<PointSolve> = Vec::new();
+    let maximum = if let Some(q_max) = authored {
+        let top = solve(q_max)?;
+        ensure!(
+            top.headwater <= hw_max,
+            "the authored maximum flow's headwater {} is above HW Max",
+            top.headwater
+        );
+        trials.push(top);
+        point(&top)
+    } else {
+        // Search for the discharge at the maximum headwater using the inlet area
+        // and roadway discharge to seed the bracket.
+        let first_seed = 20.0 * area + roadway_flow(hw_max + 7.0)?;
+        let mut record = UpperRecord::new(hw_max);
+        let mut trial =
+            |q: f32, record: &mut UpperRecord, trials: &mut Vec<PointSolve>| -> Result<bool> {
+                let t = solve(q)?;
+                trials.push(t);
+                Ok(record.add(t))
+            };
+        // Establish the upper bracket. Once accepted, it stays fixed through later probes.
+        trial(first_seed, &mut record, &mut trials)?;
+        // Step toward the target from the initial side of the bracket.
+        let above_first = record.last_above;
+        let mut q = first_seed;
+        for k in 1..=10 {
+            q = if above_first {
+                if k == 1 {
+                    area + 0.5 * (0.7 * roadway_flow(hw_max)?)
+                } else {
+                    q * if k <= 5 { 0.5 } else { 0.5 * 0.25 }
+                }
+            } else {
+                q * if k <= 5 { 2.0 } else { 10.0 }
+            };
+            if trial(q, &mut record, &mut trials)? || record.last_above != above_first {
+                break;
+            }
+        }
+        trial(
+            roadway_flow(hw_max + 1.0)? + 8.0 * area,
+            &mut record,
+            &mut trials,
+        )?;
+        let mut accepted = false;
+        // The bisection loop: at most six trials; without acceptance it ends
+        // when the lower flow reaches 80% of the upper flow after the third probe.
+        for k in 1..=6 {
+            accepted = trial(record.next_bisection(), &mut record, &mut trials)?;
+            if accepted || (k > 3 && 0.8 * record.above.1 <= record.below.1) {
+                break;
+            }
+        }
+        if !accepted && record.bracketed() {
+            // Probe fixed ratios of the bracket midpoint.
+            let q_m = record.next_bisection();
+            let above = !trial(q_m, &mut record, &mut trials)? && record.last_above;
+            accepted = record.accepted();
+            if !accepted && above {
+                let mut q = 0.7 * q_m;
+                accepted = trial(q, &mut record, &mut trials)?;
+                if !accepted && record.last_above {
+                    let mut factor = 0.8f32;
+                    for _ in 0..7 {
+                        q *= factor;
+                        accepted = trial(q, &mut record, &mut trials)?;
+                        if accepted || !record.last_above {
+                            break;
+                        }
+                        factor *= 0.8;
+                    }
+                } else if !accepted {
+                    accepted = trial(0.9 * q_m, &mut record, &mut trials)?;
+                }
+            } else if !accepted {
+                let mut q = q_m;
+                let mut factor = 1.1f32;
+                for _ in 0..6 {
+                    q *= factor;
+                    accepted = trial(q, &mut record, &mut trials)?;
+                    if accepted || record.last_above {
+                        break;
+                    }
+                    factor *= 1.25;
+                }
+            }
+            // the blended interpolation. Trials count from 1.
+            let mut k = 1u32;
+            while !accepted && k <= 20 && record.bracketed() {
+                let q = record.blend(k);
+                accepted = trial(q, &mut record, &mut trials)?;
+                k += 1;
+            }
+        }
+        ensure!(
+            accepted,
+            "the upper range search did not accept (best error {})",
+            record.best_error
+        );
+        point(&record.best.expect("an accepted trial"))
+    };
+    // Lower search. The lower words of the range record are
+    // updated by every range trial from its upstream energy, upper-search
+    // trials included; the record starts accepted when HW Max <= target.
+    let low = if let Some(lower) = lower_energy.filter(|&stage| stage < hw_max) {
+        let mut record = LowerRecord::new(lower);
+        for t in &trials {
+            record.add(t);
+        }
+        // runs only when not accepted and not yet bracketed.
+        if !record.accepted && !record.bracketed() {
+            let mut add = |q: f32, record: &mut LowerRecord| -> Result<bool> {
+                let t = solve(q)?;
+                Ok(record.add(&t))
+            };
+            let first = if record.above.1 <= 9.999_999_68e37 {
+                area
+            } else {
+                20.0 * area
+            };
+            let above = add(first, &mut record)?;
+            if !record.accepted {
+                if !above {
+                    // The up-ladder: q *= f, f *= 1.25, at most 6 repeats.
+                    let (mut q, mut f) = (first, 1.25f32);
+                    for _ in 0..6 {
+                        q *= f;
+                        let above = add(q, &mut record)?;
+                        f *= 1.25;
+                        if above || record.accepted {
+                            break;
+                        }
+                    }
+                } else {
+                    // The down-ladder: the factor-1 copy A, then q *= f,
+                    // f *= 0.8 while above; 8A once if A was at or below.
+                    let mut q = area;
+                    let above = add(q, &mut record)?;
+                    if !record.accepted {
+                        if above {
+                            let mut f = 0.8f32;
+                            for _ in 0..7 {
+                                q *= f;
+                                let above = add(q, &mut record)?;
+                                f *= 0.8;
+                                if !above || record.accepted {
+                                    break;
+                                }
+                            }
+                        } else {
+                            add(8.0 * area, &mut record)?;
+                        }
+                    }
+                }
+            }
+        }
+        // at most 20 blended trials; no bracket check.
+        let mut k = 1u32;
+        while !record.accepted && k <= 20 {
+            let q = crate::bridge::blend_trial(
+                k,
+                (record.below.0, record.below.1),
+                (record.above.0, record.above.1),
+                record.target,
+            );
+            let t = solve(q)?;
+            record.add(&t);
+            k += 1;
+        }
+        // Qlow is word 0x11, the best-error trial, accepted or not.
+        Some(point(
+            &record.best.context("lower range search made no trial")?,
+        ))
+    } else {
+        None
+    };
+
+    Ok(Range { maximum, low })
 }
 
 /// The lower words 0x0e-0x19 of the range record.

@@ -11,7 +11,10 @@ use ras_commander_fast_preprocess_hdf::GeometryHdf;
 
 use crate::bridge::geometry::{Face, pairs, profile, rectangular_face, rectangular_window};
 use crate::bridge::{SectionHydraulics, tailwaters};
-use crate::culvert::{inlet_area_sum, read_group, upstream_stage};
+use crate::culvert::{
+    PointSolve, Range, RatingRangeInputs, find_rating_range, inlet_area_sum, read_group,
+    upstream_stage,
+};
 use crate::geometry::{Record, floats, integer, read_geometry, records, text};
 use crate::hydraulic::sum_f32;
 
@@ -414,6 +417,38 @@ pub fn flow_weighted_headwater(
     Ok(upstream_stage(upstream, energy, flow)?.0)
 }
 
+/// Search the free-flow range with a combined crossing point solver.
+///
+/// The trial seeds use the combined opening area and the roadway discharge.
+/// The callback must evaluate all openings at each discharge and return the
+/// crossing's headwater and upstream energy. The authored maximum discharge
+/// is not used by this search.
+pub fn search_combined_range(
+    hw_max: f32,
+    lower_energy: Option<f32>,
+    opening_area: f32,
+    roadway_flow: impl FnMut(f32) -> Result<f32>,
+    solve: impl FnMut(f32) -> Result<PointSolve>,
+) -> Result<Range> {
+    ensure!(
+        hw_max.is_finite()
+            && lower_energy.is_none_or(f32::is_finite)
+            && opening_area.is_finite()
+            && opening_area >= 0.0,
+        "invalid multiple-opening range inputs"
+    );
+    find_rating_range(
+        RatingRangeInputs {
+            hw_max,
+            lower_energy,
+            authored_maximum: None,
+            opening_area,
+        },
+        roadway_flow,
+        solve,
+    )
+}
+
 /// Discharge coordinates of the 7.0.2 multiple-opening free-flow grid.
 ///
 /// The hydraulic range search supplies the maximum discharge and, when
@@ -565,6 +600,40 @@ mod tests {
         );
         assert!(free_flow_discharges(7, None, 100.0).is_err());
         assert!(free_flow_discharges(10, Some(40.0), 40.0).is_err());
+    }
+
+    #[test]
+    fn combined_range_reuses_upper_trials_for_the_lower_bracket() {
+        use crate::culvert::{Boundary, DownstreamForce};
+
+        let mut trials = Vec::new();
+        let range = search_combined_range(
+            220.0,
+            Some(210.25),
+            100.0,
+            |_| Ok(0.0),
+            |flow| {
+                trials.push(flow);
+                let headwater = 200.0 + flow / 1000.0;
+                Ok(PointSolve {
+                    flow,
+                    headwater,
+                    energy: headwater + 0.25,
+                    boundary: Boundary {
+                        stage: 199.0,
+                        energy: 199.0,
+                        velocity_head: 0.0,
+                        force: DownstreamForce::UNKNOWN,
+                    },
+                })
+            },
+        )
+        .unwrap();
+        assert_eq!(range.maximum.flow, 20_000.0);
+        let lower = range.low.unwrap();
+        assert!((9900.0..9960.0).contains(&lower.flow), "{lower:?}");
+        assert_eq!(trials[0], 2000.0);
+        assert_eq!(&trials[trials.len() - 2..], &[10_600.0, lower.flow]);
     }
 
     #[test]

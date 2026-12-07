@@ -45,6 +45,7 @@ pub use replay::{GridReplay, NativeFamily, replay_grid};
 pub use shape::{Barrel, BarrelProperties, ConSpanRow, Shape};
 pub use storage_rating::{StorageRatingFamily, StorageRatingInput, StorageRatingRequest};
 pub use table::{Family, generate as generate_family};
+pub(crate) use table::{RatingRangeInputs, find_rating_range};
 
 pub use point::{
     PointSolve, downstream_boundary, inlet_area_sum, lower_range, solve_crossing, solve_point,
