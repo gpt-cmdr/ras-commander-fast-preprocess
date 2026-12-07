@@ -1199,6 +1199,9 @@ impl<'a> PreparedSection<'a> {
             let k = m.area * (rounded_power(radius, TWO_THIRDS) * (MANNING_US / n));
             (k, n)
         };
+        let composite_numerator = |m: Measures| {
+            MANNING_US * rounded_power(m.area, FIVE_THIRDS) / rounded_power(m.perimeter, TWO_THIRDS)
+        };
         let mut flush = |slice: &mut Measures, zone: usize, roughness: usize| {
             active[zone].add(*slice);
             if slice.area > 0.0 && slice.perimeter > 0.0 {
@@ -1212,9 +1215,7 @@ impl<'a> PreparedSection<'a> {
                     // The native numerator uses the area and perimeter powers
                     // independently. This differs from k * n in binary32.
                     if slice.perimeter > 0.1 {
-                        roughness_numerator[zone] += MANNING_US
-                            * rounded_power(slice.area, FIVE_THIRDS)
-                            / rounded_power(slice.perimeter, TWO_THIRDS);
+                        roughness_numerator[zone] += composite_numerator(*slice);
                     }
                 }
             }
@@ -1251,13 +1252,27 @@ impl<'a> PreparedSection<'a> {
         if let Some((zone, roughness)) = owner {
             flush(&mut slice, zone, roughness);
         }
+        // A subdivided channel with banks at both profile ends sums effective
+        // measures by roughness interval. Gross measures retain the wet-run order.
+        let banks = self.section.banks;
+        let full_width_channel = banks[0] == self.section.points[0][0]
+            && banks[1] == self.section.points[self.section.points.len() - 1][0]
+            && self.section.manning[1..]
+                .iter()
+                .any(|n| banks[0] < n[0] && n[0] < banks[1]);
+        let mut channel_totals = Measures::default();
         let mut channel_n = 0.0;
         let mut wet_channel_intervals = 0;
         for (roughness, measures) in channel.into_iter().enumerate() {
             if measures.area > 0.0 && measures.perimeter > 0.0 {
                 let (k, n) = manning(measures, roughness);
                 conveyance[CHANNEL] += k;
-                roughness_numerator[CHANNEL] += k * n;
+                if full_width_channel {
+                    channel_totals.add(measures);
+                    roughness_numerator[CHANNEL] += composite_numerator(measures);
+                } else {
+                    roughness_numerator[CHANNEL] += k * n;
+                }
                 channel_n = n;
                 wet_channel_intervals += 1;
             }
@@ -1273,6 +1288,9 @@ impl<'a> PreparedSection<'a> {
             gross = active;
             gross_width = active_width;
         }
+        if full_width_channel {
+            active[CHANNEL] = channel_totals;
+        }
         let mut row = [0.0; VALUE_COLUMNS];
         for zone in 0..3 {
             row[1 + zone] = active[zone].area;
@@ -1285,7 +1303,7 @@ impl<'a> PreparedSection<'a> {
             }
             row[17 + zone] = gross_width[zone];
         }
-        if wet_channel_intervals == 1 {
+        if wet_channel_intervals == 1 && !full_width_channel {
             row[13 + CHANNEL] = channel_n;
         } else if conveyance[CHANNEL] > 0.0 {
             row[13 + CHANNEL] = roughness_numerator[CHANNEL] / conveyance[CHANNEL];
@@ -1569,6 +1587,26 @@ mod tests {
             inline_auxiliary: false,
             lid: None,
         }
+    }
+
+    #[test]
+    fn full_width_channel_uses_a_composite_roughness_numerator() {
+        let mut s = section(
+            &[[0.0, 100.0], [1000.0, 0.0], [2000.0, 0.0], [3000.0, 100.0]],
+            [0.0, 3000.0],
+        );
+        s.manning = vec![[0.0, 0.04], [1500.0, 0.04]];
+        let row = PreparedSection::with_cuts(&s, &[]).unwrap().at(1.0);
+        // The two roughness intervals each contain 500 square feet over
+        // the flat bed and 5 square feet over the sloping bank.
+        let area = 505.0;
+        let perimeter = 500.0 + 101.0f32.sqrt();
+        let conveyance = area * (rounded_power(area / perimeter, TWO_THIRDS) * (MANNING_US / 0.04));
+        let numerator =
+            MANNING_US * rounded_power(area, FIVE_THIRDS) / rounded_power(perimeter, TWO_THIRDS);
+        assert_eq!(row[2], 2.0 * area);
+        assert_eq!(row[8], 2.0 * conveyance);
+        assert_eq!(row[14].to_bits(), (numerator / conveyance).to_bits());
     }
 
     // Round 6, 3.1: a slice station whose interpolated bed is exactly the

@@ -23,8 +23,11 @@ pub fn run(
     let t0 = Instant::now();
     let g = GeometryHdf::open(g_hdf)?;
     let version = crate::version::check(&g, common.require_supported_version)?;
-    crate::scope::enforce_1d_plan_geometry(&g, "inspect")?;
-    // Other component refusals are reported by inspect without failing the command.
+    let plan_refusal = match crate::scope::enforce_1d_plan_geometry(&g, "inspect") {
+        Ok(_) => None,
+        Err(error) => Some(error.downcast::<crate::scope::Refused>()?),
+    };
+    // Refusals are reported by inspect without failing the command.
     let scope = crate::scope::Scope::of(&g, &common.allow_unqualified)?;
     let root = g.root_attributes()?;
     let records = g.flow_area_records()?;
@@ -72,6 +75,20 @@ pub fn run(
         let rows = crate::xs_htab::structure_rows(&g)?;
         let reasons = crate::xs_htab::inline_refusals(&g, feature.count, &rows)?;
         record_inline_refusals(g_hdf, &mut out, feature, reasons);
+    }
+    if let Some(plan) = plan_refusal {
+        let refusal = &mut out["refused"];
+        if refusal.is_null() {
+            *refusal = plan.report["refused"].clone();
+        } else {
+            let message = refusal["message"].as_str().unwrap_or_default();
+            refusal["message"] = json!(format!("{message}. {}", plan.message));
+            let mut items = refusal["items"].as_array().cloned().unwrap_or_default();
+            if let Some(plan_items) = plan.report["refused"]["items"].as_array() {
+                items.extend_from_slice(plan_items);
+            }
+            refusal["items"] = json!(items);
+        }
     }
     Ok(out)
 }

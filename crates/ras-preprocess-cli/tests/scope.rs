@@ -332,6 +332,72 @@ fn empty_placeholder_tables_are_not_features() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+fn synthetic_ungaged_without_gages(dir: &Path) -> PathBuf {
+    let path = synthetic_labelled(
+        dir,
+        &[("Geometry/Cross Sections/Attributes", 2)],
+        "HEC-RAS 7.0.2 October 2026",
+    );
+    std::fs::write(
+        dir.join("Synthetic.p01"),
+        "Geom File=g01\nUngaged Area Lateral Inflow=River,Reach,50\n",
+    )
+    .unwrap();
+    path
+}
+
+#[test]
+fn all_writes_the_plan_refusal_report_without_a_bundle() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = synthetic_ungaged_without_gages(dir.path());
+    let bundle = dir.path().join("bundle");
+    let report = dir.path().join("report.json");
+    let output = bin()
+        .arg("all")
+        .arg(path)
+        .arg("--out")
+        .arg(&bundle)
+        .arg("--report")
+        .arg(&report)
+        .output()
+        .unwrap();
+
+    assert_eq!(output.status.code(), Some(EXIT_REFUSED));
+    assert!(!bundle.exists());
+    let stdout = json(&output);
+    assert_eq!(stdout["refused"]["reason"], "1d-plan-geometry-refused");
+    let file: Value = serde_json::from_slice(&std::fs::read(report).unwrap()).unwrap();
+    assert_eq!(file, stdout);
+}
+
+#[test]
+fn inspect_includes_the_plan_refusal_and_geometry_summary() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = synthetic_ungaged_without_gages(dir.path());
+    let output = bin().arg("inspect").arg(&path).output().unwrap();
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report = json(&output);
+    assert_eq!(report["file"], path.display().to_string());
+    assert!(report["root"].is_object());
+    assert!(
+        components(&report)
+            .iter()
+            .any(|(id, count, _)| id == "cross-sections" && *count == 2)
+    );
+    assert_eq!(report["refused"]["reason"], "1d-plan-geometry-refused");
+    assert!(
+        report["refused"]["items"][0]
+            .as_str()
+            .unwrap()
+            .contains("Ungaged Area Lateral Inflow")
+    );
+}
+
 #[test]
 fn inspect_reports_the_same_inline_refusal_as_all() {
     let dir = tempfile::tempdir().unwrap();

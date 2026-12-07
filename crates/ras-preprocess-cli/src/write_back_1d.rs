@@ -36,6 +36,7 @@ pub fn run(args: &Args) -> Result<()> {
     );
     let source_sha256 = writer::file_sha256(target)?;
     let hdf = GeometryHdf::open(target)?;
+    let ungaged_gages = crate::scope::enforce_1d_plan_geometry(&hdf, "write-back-1d")?;
     let culvert =
         crate::qualified_culverts::qualify(&hdf, args.plan.as_deref(), "write-back-1d", None)?;
     let scope = crate::scope::enforce(
@@ -64,7 +65,13 @@ pub fn run(args: &Args) -> Result<()> {
     );
     let text = crate::xs_htab::sibling_text_geometry(target).expect("validated geometry extension");
     let text_sha256 = writer::file_sha256(&text)?;
-    let one_d = crate::xs_htab::compute(&hdf, target, Some(text.clone()), xs::PowerBody::host())?;
+    let one_d = crate::xs_htab::compute(
+        &hdf,
+        target,
+        Some(text.clone()),
+        xs::PowerBody::host(),
+        &ungaged_gages,
+    )?;
     ensure!(
         writer::file_sha256(&text)? == text_sha256,
         "authored text geometry changed during computation"

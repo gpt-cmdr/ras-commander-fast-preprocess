@@ -104,3 +104,46 @@ class CheckTargetTest(unittest.TestCase):
         with h5py.File(self.target, "r") as f:
             with self.assertRaisesRegex(ValueError, "regenerate the bundle"):
                 xs.check_target(f, self.manifest, self.source, retain_connectivity=True)
+
+    def test_ungaged_stripped_target_reconstructs_and_conflicting_target_refuses(self):
+        node_path = f"{xs.GEOM_PREPROCESS}/Node Info/Node Attributes"
+        dtype = [
+            ("River", "S16"), ("Reach", "S16"), ("Station", "S8"),
+            ("Name", "S16"), ("Type", "S16"), ("Snet Type", "<i4"),
+        ]
+        expected_nodes = np.array(
+            [(b"River", b"Reach", b"100", b"", b"XS", 1),
+             (b"River", b"Reach", b"99.99999", b"", b"Ungaged", 10)],
+            dtype=dtype,
+        )
+        other_nodes = np.array(
+            [(b"River", b"Reach", b"100", b"", b"XS", 1),
+             (b"River", b"Reach", b"50.00000", b"", b"Ungaged", 10)],
+            dtype=dtype,
+        )
+        self.manifest["section_count"] = 2
+        with h5py.File(self.source, "r+") as f:
+            f[xs.XSEC_PROPERTIES].attrs["ICS"] = 2
+            f.create_dataset(node_path, data=expected_nodes)
+        with h5py.File(self.target, "r+") as f:
+            del f[xs.XSEC_PROPERTIES].attrs["ICS"]
+
+        conn = {node_path: expected_nodes}
+        # Stripped target (no Node Info) is accepted for reconstruction from bundle connectivity.
+        with h5py.File(self.target, "r") as f:
+            checks = xs.check_target(f, self.manifest, self.source, conn, retain_connectivity=False)
+            self.assertIn(
+                "stripped target auxiliary cross-section layout will be reconstructed from bundle",
+                checks,
+            )
+            # Retaining connectivity on a stripped target must still fail closed.
+            with self.assertRaisesRegex(ValueError, "lacks native auxiliary cross-section connectivity"):
+                xs.check_target(f, self.manifest, self.source, conn, retain_connectivity=True)
+
+        # Conflicting existing auxiliary layout on target must still refuse.
+        with h5py.File(self.target, "r+") as f:
+            f[xs.XSEC_PROPERTIES].attrs["ICS"] = 2
+            f.create_dataset(node_path, data=other_nodes)
+        with h5py.File(self.target, "r") as f:
+            with self.assertRaisesRegex(ValueError, "native auxiliary cross-section layout differs"):
+                xs.check_target(f, self.manifest, self.source, conn, retain_connectivity=False)

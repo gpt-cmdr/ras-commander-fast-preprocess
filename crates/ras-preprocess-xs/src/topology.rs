@@ -189,7 +189,7 @@ struct SectionInput {
     name: String,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 struct StructureInput {
     kind: String,
     river: String,
@@ -277,6 +277,8 @@ pub struct TopologyInput {
     areas: Vec<(String, AreaKind)>,
     pumps: Vec<PumpInput>,
     mesh_nsacon_fill: i32,
+    // One-based upstream cross-section index and station text of the boundary node.
+    ungaged_boundaries: BTreeMap<usize, String>,
 }
 
 fn records(dataset: &Dataset) -> Result<Vec<Record>> {
@@ -441,12 +443,125 @@ pub fn read_topology_input(
         areas,
         pumps,
         mesh_nsacon_fill: mesh_nsacon_fill(hdf.root_attributes()?.file_version.as_deref()),
+        ungaged_boundaries: BTreeMap::new(),
     })
+}
+
+/// Resolve a plan gage to its authored cross section and numeric station.
+pub(crate) fn ungaged_gage_section(
+    sections: &[crate::Section],
+    [river, reach, station]: &[String; 3],
+) -> Result<(usize, f64)> {
+    let rs = station_value(station)?;
+    ensure!(
+        rs.is_finite(),
+        "ungaged area gage {station}: river station is not finite"
+    );
+    let index = sections
+        .iter()
+        .position(|s| {
+            &s.reach[0] == river
+                && &s.reach[1] == reach
+                && station_value(&s.rs).is_ok_and(|value| value == rs)
+        })
+        .with_context(|| {
+            format!("ungaged area gage {river} {reach} {station}: cross section not found")
+        })?;
+    Ok((index, rs))
+}
+
+/// Split a structure-free reach at the authored gage sections of an ungaged inflow plan.
+/// Keep the physical section order shared between the property and connectivity inputs.
+pub fn apply_ungaged_inflows(
+    geometry: &mut crate::Geometry,
+    input: &mut TopologyInput,
+    gages: &[[String; 3]],
+) -> Result<()> {
+    ensure!(
+        input.reaches.len() == 1
+            && input.reaches[0].us == End::External
+            && input.reaches[0].ds == End::External
+            && input.structures.is_empty()
+            && input.areas.is_empty()
+            && input.pumps.is_empty(),
+        "ungaged area inflow requires a single reach with external ends and no structures"
+    );
+    ensure!(
+        !gages.is_empty()
+            && input.ungaged_boundaries.is_empty()
+            && input.sections.len() == geometry.sections.len()
+            && input
+                .sections
+                .iter()
+                .zip(&geometry.sections)
+                .all(|(node, section)| {
+                    node.river == section.reach[0]
+                        && node.reach == section.reach[1]
+                        && node.station == section.rs
+                }),
+        "inconsistent ungaged inflow geometry"
+    );
+    let sections = &mut geometry.sections;
+    let topology_sections = &mut input.sections;
+    let mut positions = BTreeMap::new();
+    for gage in gages {
+        let (index, rs) = ungaged_gage_section(sections, gage)?;
+        let station = &gage[2];
+        ensure!(
+            index > 0 && index + 1 < sections.len(),
+            "ungaged area gage {station}: a routing segment needs two bounding sections"
+        );
+        let boundary = format!("{:.5}", rs - 0.00001);
+        let duplicate = format!("{:.5}", rs - 0.00002);
+        ensure!(
+            boundary.len() <= 8
+                && duplicate.len() <= 8
+                && station_value(&duplicate)? > station_value(&sections[index + 1].rs)?,
+            "ungaged area gage {station}: insufficient station spacing for the boundary"
+        );
+        ensure!(
+            sections[index]
+                .lengths
+                .iter()
+                .all(|v| v.is_finite() && *v > 1.0),
+            "ungaged area gage {station}: downstream reach lengths must exceed one foot"
+        );
+        ensure!(
+            positions.insert(index, (boundary, duplicate)).is_none(),
+            "duplicate ungaged area gage {station}"
+        );
+    }
+    ensure!(
+        positions
+            .keys()
+            .zip(positions.keys().skip(1))
+            .all(|(a, b)| b - a > 1),
+        "adjacent ungaged area gages are not qualified"
+    );
+    for (offset, (index, (boundary, duplicate))) in positions.into_iter().enumerate() {
+        let up = index + offset;
+        let mut downstream = sections[up].clone();
+        downstream.rs.clone_from(&duplicate);
+        downstream.id = format!(
+            "{} {} {}",
+            downstream.reach[0], downstream.reach[1], duplicate
+        );
+        downstream.lengths = downstream.lengths.map(|length| length - 1.0);
+        sections[up].lengths = [1.0; 3];
+        sections.insert(up + 1, downstream);
+
+        let mut topology_downstream = topology_sections[up].clone();
+        topology_downstream.station = duplicate;
+        topology_downstream.name.clear();
+        topology_sections.insert(up + 1, topology_downstream);
+        input.ungaged_boundaries.insert(up + 1, boundary);
+    }
+    Ok(())
 }
 
 /// Whether a downstream storage area receives both an SA/SA connection and a lateral
 /// structure from the first cross section of a reach with an external head.
-pub(crate) fn has_shared_headwater_storage(input: &TopologyInput) -> bool {
+pub(crate) fn has_shared_headwater_storage(input: &TopologyInput, name: &str) -> bool {
     input
         .reaches
         .iter()
@@ -466,6 +581,7 @@ pub(crate) fn has_shared_headwater_storage(input: &TopologyInput) -> bool {
                         && lateral.ds_type == "SA"
                         && input.structures.iter().any(|connection| {
                             connection.kind == "Connection"
+                                && connection.connection == name
                                 && connection.us_type == "SA"
                                 && connection.ds_type == "SA"
                                 && connection.ds_area == lateral.ds_area
@@ -492,6 +608,7 @@ enum NodeKind {
     Pump(usize),
     Section,
     Structure(usize),
+    UngagedBoundary,
 }
 
 #[derive(Clone, Debug)]
@@ -518,6 +635,7 @@ enum Class {
     Cv,
     Wr,
     Pd,
+    Uf,
 }
 
 impl Class {
@@ -530,6 +648,7 @@ impl Class {
             Self::Cv => "CV",
             Self::Wr => "WR",
             Self::Pd => "PD",
+            Self::Uf => "UF",
         }
     }
 }
@@ -757,6 +876,19 @@ pub fn compile_unchecked(input: &TopologyInput, junctions: &[JunctionLayout]) ->
                 section: i32::try_from(id)?,
                 reach_index,
             });
+            if let Some(station) = input.ungaged_boundaries.get(&id) {
+                nodes.push(Node {
+                    river: section.river.clone(),
+                    reach: section.reach.clone(),
+                    station: station.clone(),
+                    name: String::new(),
+                    label: "Z Q Bound",
+                    snet: 7,
+                    kind: NodeKind::UngagedBoundary,
+                    section: i32::try_from(id)?,
+                    reach_index,
+                });
+            }
             let here = station_value(&section.station)?;
             let next = match ids.get(k + 1) {
                 Some(&n) => station_value(&input.sections[n - 1].station)?,
@@ -818,6 +950,7 @@ pub fn compile_unchecked(input: &TopologyInput, junctions: &[JunctionLayout]) ->
     let mut ics2node = vec![0i32; num];
     let mut records: Vec<Record2> = Vec::new();
     let mut families = 0i32;
+    let mut ungaged_boundary_count = 0i32;
     let (mut ix_spla, mut ix_cross) = (0i32, 0i32);
     let (mut tp_sp, mut tp_la, mut tp_wr, mut tp_pd) = (0i32, 0i32, 0i32, 0i32);
     for (k, node) in nodes.iter().enumerate() {
@@ -975,6 +1108,17 @@ pub fn compile_unchecked(input: &TopologyInput, junctions: &[JunctionLayout]) ->
                     Coupling::None,
                 ))
             }
+            NodeKind::UngagedBoundary => Some((
+                Class::Uf,
+                10,
+                node.section,
+                node.section,
+                0,
+                node.section - 1,
+                " Z Q Bound".to_owned(),
+                String::new(),
+                Coupling::None,
+            )),
             _ => None,
         };
         let Some((class, kind, i1, n1, n2, nlscon, a, b, coupling)) = record else {
@@ -1006,6 +1150,10 @@ pub fn compile_unchecked(input: &TopologyInput, junctions: &[JunctionLayout]) ->
             Class::Pd => {
                 tp_pd += 1;
                 (tp_pd, tp_pd, 0)
+            }
+            Class::Uf => {
+                ungaged_boundary_count += 1;
+                (ungaged_boundary_count, ungaged_boundary_count, 0)
             }
         };
         records.push(Record2 {
@@ -1091,8 +1239,10 @@ pub fn compile_unchecked(input: &TopologyInput, junctions: &[JunctionLayout]) ->
         };
         let (width, apart) = strings(records.iter().map(|r| r.a.clone()).collect());
         products.push(Product::text(gp("IBC_CON/APART"), width, &apart));
-        let (width, bpart) = strings(records.iter().map(|r| r.b.clone()).collect());
-        products.push(Product::text(gp("IBC_CON/BPART"), width, &bpart));
+        if records.iter().any(|r| !r.b.is_empty()) {
+            let (width, bpart) = strings(records.iter().map(|r| r.b.clone()).collect());
+            products.push(Product::text(gp("IBC_CON/BPART"), width, &bpart));
+        }
         products.push(Product::text(
             gp("IBC_CON/CIBCTYP"),
             2,
@@ -1328,6 +1478,16 @@ pub fn compile_unchecked(input: &TopologyInput, junctions: &[JunctionLayout]) ->
                 }
             }
         }
+        // A duplicate cross section starts a new routing segment at the internal
+        // boundary. Its first flow equation has the same forward columns as a
+        // reach head, while the sections still share the authored reach number.
+        for &u in ids
+            .iter()
+            .filter(|u| input.ungaged_boundaries.contains_key(*u))
+        {
+            add(q(u + 1), q(u + 2));
+            add(q(u + 1), z(u + 2));
+        }
         match idstyp[i] {
             0 => add(z(t), q(t)),
             6 => add(z(t), z(usize::try_from(ndcon[i][0])?)),
@@ -1361,9 +1521,14 @@ pub fn compile_unchecked(input: &TopologyInput, junctions: &[JunctionLayout]) ->
     }
     for record in &records {
         match record.coupling {
-            Coupling::LateralToArea { u, area, .. } => {
+            Coupling::LateralToArea { u, area, reach } => {
                 if input.areas[area].1 == AreaKind::Storage {
                     let row = area_row[area];
+                    // At an external reach head, the first flow equation also
+                    // couples to the tailwater of the lateral structure.
+                    if iustyp[reach] == 0 && reach_sections[reach][0] == u {
+                        add(col_q[u], row);
+                    }
                     add(col_z[u], row);
                     add(col_q[u + 1], row);
                     add(row, col_z[u]);
@@ -1826,5 +1991,87 @@ mod tests {
                     .any(|r| r.contains("Crossing") && r.contains(mode))
             );
         }
+    }
+
+    fn external_reach(stations: &[&str]) -> TopologyInput {
+        TopologyInput {
+            reaches: vec![ReachInput {
+                river: "River".into(),
+                reach: "Reach".into(),
+                us: End::External,
+                ds: End::External,
+            }],
+            sections: stations
+                .iter()
+                .map(|station| SectionInput {
+                    river: "River".into(),
+                    reach: "Reach".into(),
+                    station: (*station).into(),
+                    name: String::new(),
+                })
+                .collect(),
+            ..Default::default()
+        }
+    }
+
+    fn integers(topology: &Topology, path: &str) -> Vec<i32> {
+        let path = format!("{GEOM_PREPROCESS}/{path}");
+        topology
+            .products
+            .iter()
+            .find(|p| p.path == path)
+            .unwrap()
+            .bytes
+            .chunks_exact(4)
+            .map(|bytes| i32::from_le_bytes(bytes.try_into().unwrap()))
+            .collect()
+    }
+
+    #[test]
+    fn ungaged_boundary_starts_a_routing_segment_in_the_same_reach() {
+        let mut input = external_reach(&["90", "80", "79.99998", "70", "60"]);
+        input.ungaged_boundaries.insert(2, "79.99999".into());
+        let topology = compile(&input, &[]).unwrap();
+        assert_eq!(integers(&topology, "NODE2ICS/NODE2ICS"), [1, 2, 2, 3, 4, 5]);
+        assert_eq!(integers(&topology, "NODE2ICS/ICS2NODE"), [1, 2, 4, 5, 6, 0]);
+        assert_eq!(integers(&topology, "IBC_CON/IBCTYP"), [10]);
+        assert_eq!(integers(&topology, "IBC_CON/NLSCON"), [1]);
+        assert_eq!(integers(&topology, "Skyline/ICSP"), [3, 4, 7, 8, 0]);
+    }
+
+    #[test]
+    fn external_reach_head_couples_to_lateral_storage_tailwater() {
+        let mut input = external_reach(&["90", "80", "70"]);
+        input.areas = vec![
+            ("A".into(), AreaKind::Storage),
+            ("B".into(), AreaKind::Storage),
+        ];
+        input.structures = vec![
+            StructureInput {
+                kind: "Lateral".into(),
+                river: "River".into(),
+                reach: "Reach".into(),
+                station: "85".into(),
+                us_type: "XS".into(),
+                us_station: "90".into(),
+                ds_type: "SA".into(),
+                ds_area: "B".into(),
+                ..Default::default()
+            },
+            StructureInput {
+                kind: "Connection".into(),
+                connection: "Connection".into(),
+                us_type: "SA".into(),
+                us_area: "A".into(),
+                ds_type: "SA".into(),
+                ds_area: "B".into(),
+                ..Default::default()
+            },
+        ];
+        assert!(has_shared_headwater_storage(&input, "Connection"));
+        assert!(!has_shared_headwater_storage(&input, "Other"));
+        let topology = compile(&input, &[]).unwrap();
+        assert_eq!(integers(&topology, "Skyline/IHIGH").last(), Some(&7));
+        assert_eq!(integers(&topology, "Skyline/ICSP")[..3], [3, 4, 8]);
     }
 }
