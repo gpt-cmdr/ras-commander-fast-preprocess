@@ -118,26 +118,36 @@ def write_back(bundle, output):
     source = Path(manifest["geometry"])
     if output.exists():
         raise FileExistsError(output)
+    pump_only = manifest.get("pump_cells_only") is True
     with h5py.File(source) as f:
-        if int(f[NETWORKS].attrs.get("Pin Property Tables", 0)):
-            raise ValueError("Pipe property tables are pinned")
-        units = f.attrs["Units System"]
-        schema = metadata("ft" if units in (b"US Customary", "US Customary") else "m")
         products = {}
-        for network in manifest["networks"]:
-            name = member(network["name"])
-            extents = np.asarray(network["extents"], dtype="<f8")
-            if name in products or extents.shape != (4,) or not np.all(np.isfinite(extents)):
-                raise ValueError(f"Invalid network or extents for {name!r}")
-            products[name] = extents, read_arrays(bundle, network["datasets"], schema)
-        authored = {row["Name"].decode() for row in f[f"{NETWORKS}/Attributes"]}
-        if not products or not products.keys() <= authored:
-            raise ValueError("Bundle names do not match authored pipe networks")
-        profiles = read_arrays(bundle, manifest["conduit_terrain_profiles"], PROFILES)
-        info, values = (profiles[name] for name in PROFILES)
-        if info.shape != (len(f[f"{CONDUITS}/Attributes"]), 2) or values.ndim != 2 or values.shape[1] != 2:
-            raise ValueError("Conduit terrain profiles do not match the authored conduits")
-        _packed(info, len(values), "Conduit Terrain Profiles", allow_zero=True)
+        profiles = {}
+        if pump_only:
+            if f.attrs.get("File Version") not in (
+                b"HEC-RAS 7.0.2 October 2026", "HEC-RAS 7.0.2 October 2026"
+            ):
+                raise ValueError("Pump cell write-back requires HEC-RAS 7.0.2")
+            if not manifest.get("pump_cells"):
+                raise ValueError("Pump cell bundle has no datasets")
+        else:
+            if int(f[NETWORKS].attrs.get("Pin Property Tables", 0)):
+                raise ValueError("Pipe property tables are pinned")
+            units = f.attrs["Units System"]
+            schema = metadata("ft" if units in (b"US Customary", "US Customary") else "m")
+            for network in manifest["networks"]:
+                name = member(network["name"])
+                extents = np.asarray(network["extents"], dtype="<f8")
+                if name in products or extents.shape != (4,) or not np.all(np.isfinite(extents)):
+                    raise ValueError(f"Invalid network or extents for {name!r}")
+                products[name] = extents, read_arrays(bundle, network["datasets"], schema)
+            authored = {row["Name"].decode() for row in f[f"{NETWORKS}/Attributes"]}
+            if not products or not products.keys() <= authored:
+                raise ValueError("Bundle names do not match authored pipe networks")
+            profiles = read_arrays(bundle, manifest["conduit_terrain_profiles"], PROFILES)
+            info, values = (profiles[name] for name in PROFILES)
+            if info.shape != (len(f[f"{CONDUITS}/Attributes"]), 2) or values.ndim != 2 or values.shape[1] != 2:
+                raise ValueError("Conduit terrain profiles do not match the authored conduits")
+            _packed(info, len(values), "Conduit Terrain Profiles", allow_zero=True)
         pump_cells = None
         if "pump_cells" in manifest:
             f[f"{PUMPS}/Attributes"]
@@ -147,23 +157,24 @@ def write_back(bundle, output):
                     raise ValueError(f"Invalid pump cell dataset {name!r}")
     now = datetime.now()
     stamp = np.bytes_(f"{now:%d}{DSS_MONTHS[now.month - 1]}{now:%Y %H:%M:%S}")
-    corrections = [c["id"] for c in manifest["corrections"]]
+    corrections = [] if pump_only else [c["id"] for c in manifest["corrections"]]
     with tempfile.TemporaryDirectory(prefix=".pipe-writeback-", dir=output.parent) as tmp:
         staged = Path(tmp) / "geometry.hdf"
         shutil.copyfile(source, staged)
         with h5py.File(staged, "r+") as f:
-            root = f[NETWORKS]
-            for name in list(root):
-                if isinstance(root[name], h5py.Group) and (name in products or name not in authored):
-                    del root[name]
-            for name, (extents, arrays) in products.items():
-                g = root.create_group(name)
-                g.attrs["Version"] = np.bytes_("1.0.19")
-                g.attrs["Extents"] = extents
-                g.attrs["Data Date"] = stamp
-                g.attrs["Property Tables Last Computed"] = stamp
-                write_arrays(g, arrays, schema)
-            write_arrays(f[CONDUITS], profiles, PROFILES)
+            if not pump_only:
+                root = f[NETWORKS]
+                for name in list(root):
+                    if isinstance(root[name], h5py.Group) and (name in products or name not in authored):
+                        del root[name]
+                for name, (extents, arrays) in products.items():
+                    g = root.create_group(name)
+                    g.attrs["Version"] = np.bytes_("1.0.19")
+                    g.attrs["Extents"] = extents
+                    g.attrs["Data Date"] = stamp
+                    g.attrs["Property Tables Last Computed"] = stamp
+                    write_arrays(g, arrays, schema)
+                write_arrays(f[CONDUITS], profiles, PROFILES)
             if pump_cells is not None:
                 group = f[PUMPS]
                 for name in PUMP_SIDES.keys() - pump_cells.keys():
@@ -179,7 +190,8 @@ def write_back(bundle, output):
         with h5py.File(staged) as f:
             for name, (_, arrays) in products.items():
                 check_arrays(f[f"{NETWORKS}/{name}"], arrays)
-            check_arrays(f[CONDUITS], profiles)
+            if not pump_only:
+                check_arrays(f[CONDUITS], profiles)
             if pump_cells is not None:
                 group = f[PUMPS]
                 check_arrays(group, pump_cells)
