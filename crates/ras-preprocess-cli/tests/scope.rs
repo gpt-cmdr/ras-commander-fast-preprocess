@@ -1278,6 +1278,53 @@ fn multipart_storage_areas_are_refused_before_writing_in_normal_and_replay_modes
 }
 
 #[test]
+fn storage_area_base_and_region_calibration_are_refused_in_normal_and_replay_modes() {
+    use ras_commander_fast_preprocess_stage4::h5write::Attr;
+
+    for family in ["Infiltration", "Percent Impervious"] {
+        for override_table in ["Base Overrides", "Variables/Parameter"] {
+            let dir = tempfile::tempdir().unwrap();
+            let calibration = format!("Geometry/{family}/{override_table}");
+            let geometry = synthetic_labelled_with_attrs(
+                dir.path(),
+                &[
+                    ("Geometry/Cross Sections/Attributes", 1),
+                    ("Geometry/Storage Areas/Attributes", 1),
+                    (&calibration, 1),
+                ],
+                "HEC-RAS 7.0.2 October 2026",
+                vec![(
+                    "Geometry".into(),
+                    vec![Attr::text(
+                        &format!("{family} Filename"),
+                        "classification.hdf",
+                    )],
+                )],
+            );
+            let bundle = dir.path().join("bundle");
+            for args in [&[][..], &["--compare", "--storage-association-replay"][..]] {
+                let output = bin()
+                    .arg("all")
+                    .arg(&geometry)
+                    .args(args)
+                    .arg("--out")
+                    .arg(&bundle)
+                    .output()
+                    .unwrap();
+                assert_eq!(output.status.code(), Some(EXIT_REFUSED), "{output:?}");
+                assert!(!bundle.exists());
+                let report = json(&output);
+                assert_eq!(report["wrote"], false);
+                assert_eq!(refused_ids(&report), vec![("storage-areas".into(), 1)]);
+                assert!(report["refused"]["message"].as_str().unwrap().contains(
+                    &format!("{family}: storage-area calibration overrides require native preprocessing")
+                ));
+            }
+        }
+    }
+}
+
+#[test]
 fn one_d_storage_area_association_tables_are_refused() {
     use ras_commander_fast_preprocess_stage4::h5write::Attr;
 

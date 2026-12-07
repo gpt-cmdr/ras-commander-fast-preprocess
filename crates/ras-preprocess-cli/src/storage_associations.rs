@@ -15,7 +15,7 @@ use ras_commander_fast_preprocess_hdf::{
     GeometryHdf,
     attrs::{AttrValue, decode_attributes, dtype_name},
     digest::file_sha256,
-    landcover::{ClassificationLayerFile, FamilyCalibration, read_polygons},
+    landcover::{ClassificationLayerFile, read_polygons},
 };
 use ras_commander_fast_preprocess_terrain::stage2::{
     AssociationLayer, PlainLayer, TiffTileRule, layer_hdf_of, resolve_association,
@@ -257,6 +257,9 @@ pub(crate) fn compute(
     if configured.is_empty() && groups.is_empty() {
         return Ok(Products::default());
     }
+    if !configured.is_empty() {
+        check_calibration_groups(&configured, &geom.member_names()?.0)?;
+    }
     ensure!(
         qualified_layout || (qualification_replay && qualified_one_d),
         "storage-area associations require 2D flow areas and no 1D river components"
@@ -304,10 +307,6 @@ pub(crate) fn compute(
     let canonical_dir = dir.canonicalize()?;
     let mut result = Products::default();
     for (name, reference) in configured {
-        ensure!(
-            qualification_replay || file.group(&format!("Geometry/{name}")).is_err(),
-            "{name}: storage-area parameter calibration is unsupported"
-        );
         let group_path = format!("{STORAGE_AREAS}/{name}");
         let group = file.group(&group_path)?;
         let group_attrs = decode_attributes(&group.attributes()?);
@@ -337,7 +336,7 @@ pub(crate) fn compute(
         }
         let combined = merged_sampling_classes(&layer)?;
         let class = combined.as_ref().unwrap_or_else(|| layer.classification());
-        let mut params = ParameterTable::from_rows(
+        let params = ParameterTable::from_rows(
             class,
             layer_file.parameter_names.clone(),
             &layer_file.variables,
@@ -346,18 +345,6 @@ pub(crate) fn compute(
             profile_columns_match(expected, &params.names, qualification_replay),
             "{name}: unsupported parameter columns"
         );
-        let calibration = if qualification_replay {
-            geometry.family_calibration(name)?
-        } else {
-            None
-        };
-        let regions = match calibration {
-            Some(calibration) => {
-                prepare_calibration(&mut params, class, &layer_file.variables, calibration)?
-            }
-            None => Vec::new(),
-        };
-
         let samples = polygons
             .iter()
             .map(|polygon| -> Result<Sample> {
@@ -374,19 +361,7 @@ pub(crate) fn compute(
                     "{name}: storage-area polygon covers no sample centers"
                 );
                 let ids = classification_pixels(&layer, &grid)?;
-                let overrides = regions
-                    .iter()
-                    .map(|region| {
-                        let mut region_mask = vec![false; grid.cell_count()];
-                        region.polygon.rasterize(
-                            &grid,
-                            &mut region_mask,
-                            &mut RasterizeScratch::default(),
-                        );
-                        (region_mask, region.values.as_slice())
-                    })
-                    .collect::<Vec<_>>();
-                sample_polygon(&ids, &mask, class, &params, &overrides)
+                sample_polygon(&ids, &mask, class, &params)
             })
             .collect::<Result<Vec<_>>>()?;
         let mut products = products(&group_path, &params.names, &samples, &layer_file.properties)?;
@@ -581,75 +556,14 @@ fn merge_class_names(
     Ok(Classification::new(names))
 }
 
-struct CalibrationRegion {
-    polygon: Polygon,
-    // Parameter-major, indexed by the input classification's class index.
-    values: Vec<Vec<Option<f32>>>,
-}
-
-type RasterOverride<'a> = (Vec<bool>, &'a [Vec<Option<f32>>]);
-
-fn prepare_calibration(
-    params: &mut ParameterTable,
-    classes: &Classification,
-    authored: &[(String, Vec<f32>)],
-    calibration: FamilyCalibration,
-) -> Result<Vec<CalibrationRegion>> {
-    for (class, values) in &calibration.base_overrides {
-        let Some(index) = classes.index_of_name(class) else {
-            continue;
-        };
-        let Some((_, base)) = authored
-            .iter()
-            .rev()
-            .find(|(name, _)| name.eq_ignore_ascii_case(class))
-        else {
-            continue;
-        };
-        for (name, &value) in calibration.base_parameters.iter().zip(values) {
-            if let Some(parameter) = params.index_of(name)
-                && parameter < base.len()
-                && value != -9999.0
-            {
-                // Replace an authored entry before dropping missing values. A
-                // missing class entry does not become a new base parameter.
-                params.values[parameter][index] = value;
-            }
-        }
-    }
-    ensure!(
-        calibration.region_polygons.len() == calibration.regions.len(),
-        "calibration regions and polygon counts differ"
-    );
-    let mut regions = calibration
-        .region_polygons
-        .into_iter()
-        .map(|parts| {
-            Ok(CalibrationRegion {
-                polygon: sampling_polygon(parts, true)?,
-                values: vec![vec![None; classes.len()]; params.names.len()],
-            })
-        })
-        .collect::<Result<Vec<_>>>()?;
-    for (name, columns, rows) in calibration.region_values {
-        let Some(parameter) = params.index_of(&name) else {
-            continue;
-        };
+fn check_calibration_groups(configured: &[(&str, &str)], groups: &[String]) -> Result<()> {
+    for (family, _) in configured {
         ensure!(
-            rows.len() == regions.len(),
-            "calibration value and polygon counts differ"
+            !groups.iter().any(|group| group == family),
+            "{family}: storage-area calibration overrides require native preprocessing"
         );
-        for (region, row) in regions.iter_mut().zip(rows) {
-            for (class, value) in columns.iter().zip(row) {
-                if let Some(index) = classes.index_of_name(class)
-                    && is_valid_value(value)
-                {
-                    region.values[parameter][index] = Some(value);
-                }
-            }
-        }
     }
-    Ok(regions)
+    Ok(())
 }
 
 /// Escape terminal control characters from untrusted HDF group/object names while leaving
@@ -671,7 +585,6 @@ fn sample_polygon(
     mask: &[bool],
     class: &Classification,
     params: &ParameterTable,
-    overrides: &[RasterOverride<'_>],
 ) -> Result<Sample> {
     let count = mask.iter().filter(|&&inside| inside).count();
     ensure!(count > 0, "storage-area polygon covers no sample centers");
@@ -682,20 +595,13 @@ fn sample_polygon(
         ids.len() == mask.len(),
         "classification and polygon grids differ"
     );
-    for (pixel, (&id, &inside)) in ids.iter().zip(mask).enumerate() {
+    for (&id, &inside) in ids.iter().zip(mask) {
         if !inside {
             continue;
         }
         if let Some(index) = class.index_of_id(id) {
-            for (parameter, (sum, values)) in totals.iter_mut().zip(&params.values).enumerate() {
-                let value = overrides
-                    .iter()
-                    .find_map(|(covered, columns)| {
-                        covered[pixel]
-                            .then_some(columns[parameter][index])
-                            .flatten()
-                    })
-                    .unwrap_or(values[index]);
+            for (sum, values) in totals.iter_mut().zip(&params.values) {
+                let value = values[index];
                 if is_valid_value(value) {
                     *sum += f64::from(value) * pixel_weight;
                 }
@@ -856,49 +762,19 @@ mod tests {
     }
 
     #[test]
-    fn calibration_uses_authored_base_entries_and_per_parameter_region_priority() {
-        let classes = Classification::new([(5, "A".into()), (12, "B".into())]);
-        let authored = vec![("A".into(), vec![10.0])];
-        let mut params = ParameterTable::from_rows(&classes, vec!["Rate".into()], &authored);
-        let ring = || {
-            vec![vec![
-                [0.0, 0.0],
-                [0.0, 1.0],
-                [1.0, 1.0],
-                [1.0, 0.0],
-                [0.0, 0.0],
-            ]]
-        };
-        let regions = prepare_calibration(
-            &mut params,
-            &classes,
-            &authored,
-            FamilyCalibration {
-                regions: vec![
-                    ("First".into(), "Different mesh".into()),
-                    ("Second".into(), "".into()),
-                ],
-                region_polygons: vec![ring(), ring()],
-                base_parameters: vec!["Rate".into()],
-                base_overrides: vec![("A".into(), vec![20.0]), ("B".into(), vec![123.0])],
-                region_values: vec![(
-                    "Rate".into(),
-                    vec!["A".into(), "B".into()],
-                    vec![vec![0.0, -9999.0], vec![40.0, 60.0]],
-                )],
-            },
-        )
-        .unwrap();
-        assert_eq!(params.values[0][classes.index_of_id(5).unwrap()], 20.0);
-        assert!(params.values[0][classes.index_of_id(12).unwrap()].is_nan());
-        let masks = [
-            (vec![true, true, false, false], regions[0].values.as_slice()),
-            (vec![true, true, false, false], regions[1].values.as_slice()),
-        ];
-        let sample =
-            sample_polygon(&[5, 12, 5, 12], &[true; 4], &classes, &params, &masks).unwrap();
-        assert_eq!(sample.values, [20.0]);
-        assert_eq!(sample.fractions, [(5, 0.5), (12, 0.5)]);
+    fn calibration_refusal_is_limited_to_configured_storage_area_families() {
+        for family in FAMILIES {
+            let configured = [(family, "classification.hdf")];
+            assert!(check_calibration_groups(&configured, &[]).is_ok());
+            let error = check_calibration_groups(&configured, &[family.into()]).unwrap_err();
+            assert_eq!(
+                error.to_string(),
+                format!(
+                    "{family}: storage-area calibration overrides require native preprocessing"
+                )
+            );
+            assert!(check_calibration_groups(&[], &[family.into()]).is_ok());
+        }
     }
 
     #[test]
@@ -972,14 +848,8 @@ mod tests {
             vec!["Parameter".into()],
             &[("Soil A".into(), vec![9.0])],
         );
-        let sample = sample_polygon(
-            &[2, 9, 2, 9],
-            &[false, true, true, true],
-            &classes,
-            &params,
-            &[],
-        )
-        .unwrap();
+        let sample =
+            sample_polygon(&[2, 9, 2, 9], &[false, true, true, true], &classes, &params).unwrap();
         assert_eq!(sample.fractions, [(9, 2.0 / 3.0), (2, 1.0 / 3.0)]);
         assert_eq!(sample.values, [3.0]);
     }

@@ -64,3 +64,10 @@ Storage areas with more than one polygon part remain refused. HEC-RAS 7.0.2
 geometry text stores one XY list per storage area. The HEC examples and stock
 corpus supplied no multipart or hole-bearing storage areas. Qualification
 requires a native 7.0.2 witness.
+
+## Storage-area calibration overrides
+
+Base and regional overrides for storage-area Infiltration and Percent
+Impervious are refused before writing in normal operation and comparison
+replay. Qualification requires a native Windows HEC-RAS 7.0.2 witness for both
+override forms in each family.
