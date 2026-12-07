@@ -55,6 +55,13 @@ A geometry that holds one of these is refused as a whole, before anything is wri
 | A non-circular ellipse whose face crossing has a zero binary32 discriminant | Native HEC-RAS throws and writes no tables; the engine reports an error. |
 | Stage 2 layers that cannot be resolved (missing association file and no `External Dependencies` copy) | Native HEC-RAS writes no tables in that case. |
 
+### Deferred terrain-modification qualification
+
+- **Phase 3 stacks.** Encroachment and legacy levee layers remain limited to their qualified singleton layouts. The 37 multi-layer geometries in the wider inventory use Phase 1 and 2 forms. Mixed Phase 3 stacks still trigger strict refusal.
+- **Polygon elevation flags.** The feature audit found terrain-sampled boundary elevations and ShapeFile Z on single-part polygons. The existing qualified single-part forms retain their scope. Multipart terrain sampling, multipart ShapeFile Z, and single-part inputs with missing required elevations remain refused.
+- **Ground-line control points.** The two control-point layers in the audit have blank system names. Existing qualified blank-system layouts retain their scope. Named systems with control points still trigger strict refusal.
+- **Clone terrain and legacy levees.** Use native preprocessing for the Bosque `ElevRectangles` clone case until a paired Windows 7.0.2 replay verifies the full layout. The `Levee1` path requires its qualified 7.0.2 prepared companion. Native-free TIN construction remains deferred.
+
 The Windows 7.0.2 example corpus replay at `0ab5254` matched all 3,123 emitted
 datasets across 52 of 69 geometries. Each of the 17 refusals cites a 1D bridge
 guard, including the mixed Bald Eagle g06, g08 and g10 cases. Six also cite a
