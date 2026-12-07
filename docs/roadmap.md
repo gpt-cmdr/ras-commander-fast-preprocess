@@ -48,3 +48,12 @@ Workstream I (`docs/status/workstream-i.md`) established that roughly 70% of Cum
 **Mandatory qualification constraints for E1 and E2:**
 - **Timing discipline:** No timing claims from virtual machines. All benchmarks must run on physical hosts and record the exact hardware identity.
 - **Review gate:** Any numerics or default-behavior changes require a formal review package and Coordinator approval before merge.
+
+## SI storage-area associations
+
+Contributions are welcome through a pull request to this library. The HEC-RAS
+6.6 and 7.0 example archives contain no SI 1D geometry with storage areas.
+Provide a native Windows 7.0.2 SI witness based on HEC example data. The witness
+must preserve the pinned topology with zero mesh regeneration, match every
+emitted storage-area association dataset bitwise, and introduce zero
+regressions on the stock geometry ledger.

@@ -452,30 +452,9 @@ fn projected_sampling_units(units: Option<&str>, projection: Option<&str>, repla
         return false;
     };
     let wkt = wkt.trim_start();
-    let projected = wkt.starts_with("PROJCS[");
-    if units.trim().eq_ignore_ascii_case("US Customary") {
-        return (projected || (replay && wkt.starts_with("LOCAL_CS[")))
-            && wkt.contains(r#"UNIT["Foot_US","#);
-    }
-    let Some((_, linear_units)) = wkt.rsplit_once("UNIT[") else {
-        return false;
-    };
-    let Some((name, rest)) = linear_units.split_once(',') else {
-        return false;
-    };
-    let metres = matches!(
-        name.trim_matches('"').to_ascii_lowercase().as_str(),
-        "meter" | "metre"
-    ) && rest
-        .split([',', ']'])
-        .next()
-        .and_then(|s| s.trim().parse::<f64>().ok())
-        == Some(1.0);
-    replay
-        && (projected || wkt.starts_with("LOCAL_CS["))
-        && (units.trim().eq_ignore_ascii_case("SI Units")
-            || units.trim().eq_ignore_ascii_case("SI"))
-        && metres
+    units.trim().eq_ignore_ascii_case("US Customary")
+        && (wkt.starts_with("PROJCS[") || (replay && wkt.starts_with("LOCAL_CS[")))
+        && wkt.contains(r#"UNIT["Foot_US","#)
 }
 
 fn sampling_polygon(parts: Vec<Vec<[f64; 2]>>, replay: bool) -> Result<Polygon> {
@@ -955,19 +934,28 @@ mod tests {
     }
 
     #[test]
-    fn metric_replay_uses_unscaled_project_coordinates() {
+    fn storage_area_associations_refuse_si_even_in_comparison_replay() {
         let metres = Some(r#"PROJCS["Example",UNIT["metre",1.0]]"#);
-        let label = Some("SI Units");
-        assert!(!projected_sampling_units(label, metres, false));
-        assert!(projected_sampling_units(label, metres, true));
+        let feet = Some(r#"PROJCS["Example",UNIT["Foot_US",0.3048006096012192]]"#);
+        let local_feet = Some(r#"LOCAL_CS["Example",UNIT["Foot_US",0.3048006096012192]]"#);
+        for replay in [false, true] {
+            assert!(!projected_sampling_units(Some("SI Units"), metres, replay));
+            assert!(!projected_sampling_units(Some("SI"), feet, replay));
+            assert!(!projected_sampling_units(
+                Some("US Customary"),
+                metres,
+                replay
+            ));
+            assert!(projected_sampling_units(Some("US Customary"), feet, replay));
+        }
         assert!(!projected_sampling_units(
             Some("US Customary"),
-            metres,
-            true
+            local_feet,
+            false
         ));
-        assert!(!projected_sampling_units(
-            label,
-            Some(r#"PROJCS["Example",UNIT["metre",0.3048]]"#),
+        assert!(projected_sampling_units(
+            Some("US Customary"),
+            local_feet,
             true
         ));
     }
