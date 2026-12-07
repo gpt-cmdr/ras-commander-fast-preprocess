@@ -1480,6 +1480,22 @@ bitwise ([S1](#s1-2d-structure-connectivity-tables)). Each bridge also has a nat
 `<area>, <bridge>` family. Curve generation for those bridges and bridge openings with a
 storage-area endpoint remains unqualified.
 
+Run `ras-preprocess structures <geometry.hdf> --bridge-profiles` to generate the
+clipped ground, soffit, and pier-adjusted ground used as rating-curve inputs for
+each face of an internal 2D bridge. The command reports both faces under
+`structures.bridge_rating_profiles`.
+
+The Windows HEC-RAS 7.0.2 Bald Eagle g03 (p05) test compares these profiles with
+the paired native run file. All 14 faces matched, including 686 ground pairs,
+40 soffit pairs, and 827 pier-adjusted pairs. The examples exercise sloping
+soffits, dry gaps below a deck, and tapered piers. Place the paired geometry
+and run file at `bald-p05/bridge-input.g03.hdf` and `bald-p05/native.x03` under
+`RAS_PREPROCESS_STRUCT_FIXTURES`, then run the fixture test.
+
+```text
+cargo test --locked --release -p ras-commander-fast-preprocess-structures --test native bridge_face_profiles_match_native_run_file
+```
+
 Native HEC-RAS 7.0.2 Bald Eagle g12 (p19) uses the same `LA`/3 solver node and writes no
 rating-family group when the single storage-to-2D weir has the family flag, a single box culvert,
 or both. The three variants have no 1D river reaches or lateral structures. All 13 weir rows

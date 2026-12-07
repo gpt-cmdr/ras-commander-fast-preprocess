@@ -18,6 +18,7 @@ pub mod culvert;
 pub mod input;
 pub mod inventory;
 pub mod output;
+pub mod rating_geometry;
 mod river;
 pub mod walk;
 pub mod weir;
