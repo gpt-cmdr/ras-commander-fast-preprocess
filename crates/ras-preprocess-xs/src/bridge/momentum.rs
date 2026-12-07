@@ -575,29 +575,30 @@ pub(super) fn momentum_profile_with_control(
                 }
             }
         }
-        let mut count = 0;
-        loop {
-            count += 1;
-            if hi - lo <= 0.01 || count > 99 {
-                break;
-            }
-            let mut next = if r_hi.abs() > 0.5 || count > 20 {
-                (lo + hi) / 2.0
-            } else {
-                hi - (hi - lo) * (r_hi / (r_hi - r_lo))
-            };
-            if next <= lo || next >= hi {
-                next = (lo + hi) / 2.0;
-            }
+        let mut next = start
+            .map(|s| s[trial])
+            .filter(|&z| lo < z && z < hi)
+            .unwrap_or((lo + hi) * 0.5);
+        // Keep tightening the bracket after the first near balance.
+        let mut refine = false;
+        for count in 1..=100 {
             let r = residual(next);
             if env_flag!("B1_MOM_DEBUG") {
                 eprintln!("  trial {next} force {} r {r}", force(next));
             }
-            if r.abs() < best.0 {
-                best = (r.abs(), next);
+            let error = r.abs();
+            if error < best.0 {
+                best = (error, next);
             }
-            if r.abs() < 0.001 && (hi - lo <= 0.02 || count > 70) {
+            let width = hi - lo;
+            if width < 0.01 {
                 break;
+            }
+            if error < 0.001 {
+                if width < 0.02 || count > 70 {
+                    break;
+                }
+                refine = true;
             }
             if r > 0.0 {
                 hi = next;
@@ -606,8 +607,17 @@ pub(super) fn momentum_profile_with_control(
                 lo = next;
                 r_lo = r;
             }
-            if r == 0.0 {
-                break;
+            let mid = (hi + lo) * 0.5;
+            if error <= 0.5 && count <= 20 {
+                next = hi - (hi - lo) * (r_hi / (r_hi - r_lo));
+                if next <= lo || next >= hi {
+                    next = mid;
+                }
+                if refine {
+                    next = (next + mid) * 0.5;
+                }
+            } else {
+                next = if refine { (mid + lo) * 0.5 } else { mid };
             }
         }
         stages[trial] = best.1;

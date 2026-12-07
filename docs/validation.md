@@ -1343,13 +1343,20 @@ the 220 ft contact at Butte Creek 0.22. The automatic discharge search
 reproduces the initial trial's discharge and headwater and the maximum
 discharge of 7,824.9619140625 cfs. When the downstream bridge face
 controls at critical depth, the momentum profile marches from that face
-to the upstream approach. On Butte Creek this moves the predicted
-pressure transition to 622.6436767578125 cfs, compared with the Windows
-7.0.2 result of 622.961669921875 cfs. Using the provisional Yarnell
-stage for the upper low-flow bracket gives a low-flow limit of
-302.7802429199219 cfs against 302.799072265625 cfs in Windows.
+to the upstream approach. The momentum solve switches between
+interpolation and bisection using the current force residual and
+continues refining after a near balance. On Butte Creek the pressure
+transition is 622.64453125 cfs against 622.961669921875 cfs in Windows
+7.0.2. Using the provisional Yarnell stage for the upper low-flow
+bracket gives 302.80322265625 cfs against 302.799072265625 cfs in Windows.
 The diagnostic generates 50 free-flow rows with one bitwise match.
 All 50 stored submerged curves differ.
+
+At the 1,814 cfs pressure bracket trial, the downstream section has
+two critical-depth candidates. Starting from the lower-energy candidate
+at 82.667 ft gives a pressure transition of 622.9634399414062 cfs.
+The low-flow limit in the same experiment moves to 295.1199951171875 cfs.
+The bridge remains outside the qualified scope.
 
 Both Canal bridges have horizontal soffits and pier caps that widen
 from 1.5 ft to 3 ft. The diagnostic constructs the stem as part of
