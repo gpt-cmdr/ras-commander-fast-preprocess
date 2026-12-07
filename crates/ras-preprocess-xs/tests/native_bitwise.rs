@@ -500,27 +500,17 @@ fn canal_pilot_tables_are_bitwise() -> Result<()> {
 }
 
 #[test]
-fn mannings_calibration_differences_are_pinned() -> Result<()> {
-    // Obstruction layouts are refused. Both inline auxiliary tables (485 and
-    // 489 merged points, vertical weir walls) and their split cells are
-    // bitwise, and so is everything computed: `Z_OB_Store` on the levee
-    // profile,
-    // Lower Miss. 880 row 52 (the isolated point that is the last wet point
-    // inside the right levee is dry) and the slices of the 72 Upper Miss
-    // sections that start left of station 0 (the station-0 cut, measured).
-    // The geometry is refused as a whole (obstructions, storage areas).
+fn mannings_calibration_tables_are_bitwise() -> Result<()> {
+    // All 384 sections (including Mode-1 abutting, higher-ground, buried, and
+    // levee-paired blocked obstructions), both inline auxiliary tables (485 and
+    // 489 merged points, vertical weir walls), their split cells, Z_OB_Store on
+    // the levee profile, Lower Miss. 880 row 52, and all 72 station-0-cut Upper
+    // Miss slice sections are bitwise.
     expect(
         s2().join("mannings"),
         "Manning'snCalibra.g01.hdf",
         Some("Manning'snCalibra.g01"),
-        Outcome {
-            sections: 6,
-            auxiliary: 0,
-            cells: 12,
-            junctions: 0,
-            slice_sections: 6,
-            differing: 0,
-        },
+        Outcome::default(),
     )
 }
 

@@ -129,7 +129,7 @@ fn all_writes_qualified_storage_geometries_and_refuses_the_rest() {
         ("leveebreach", "LeveeBreach.g01.hdf", true),
         ("saleak", "BeaverSALeak.g01.hdf", false),
         ("orleans", "OrleansEx.g04.hdf", true),
-        ("mannings", "Manning'snCalibra.g01.hdf", false),
+        ("mannings", "Manning'snCalibra.g01.hdf", true),
         // The end-wall refusal was lifted with D1 round 5: Hager g02 is bitwise and written.
         ("hager-g02", "HagerLatWeir.g02.hdf", true),
         ("ruleandtimeseries", "RuleAndTimeSeries.g01.hdf", true),
@@ -173,13 +173,18 @@ fn all_writes_qualified_storage_geometries_and_refuses_the_rest() {
                     | "latculv"
                     | "leveebreach"
                     | "orleans"
+                    | "mannings"
                     | "ruleandtimeseries"
             );
-            let inline_count = u64::from(
-                matches!(case, "inline" | "orleans")
-                    || case.starts_with("overflow-")
-                    || case.starts_with("rule"),
-            );
+            let inline_count = if case == "mannings" {
+                2
+            } else {
+                u64::from(
+                    matches!(case, "inline" | "orleans")
+                        || case.starts_with("overflow-")
+                        || case.starts_with("rule"),
+                )
+            };
             assert_eq!(one_d["inline_count"], inline_count, "{case}");
             let xsec_info = one_d["datasets"]
                 .as_array()

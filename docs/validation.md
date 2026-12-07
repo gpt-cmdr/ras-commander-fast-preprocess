@@ -757,6 +757,7 @@ tests exercise admission with both zero and multiple gate groups.
 | `InlineStructureE.g01` | 57 | 1 | 66 |
 | `StPaul.g02` | 60 | 1 | 64 |
 | `ROCK_TEST.g02` | 180 | 2 | 64 |
+| `Manning'snCalibra.g01` | 384 | 2 | 105 |
 
 For each geometry, the write-back check removed the generated tables from a
 copy of the native HDF, rebuilt the bundle with `all --out`, and applied

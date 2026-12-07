@@ -246,7 +246,7 @@ fn lidded_and_storage_geometries_write_every_native_table() -> Result<()> {
 }
 
 #[test]
-fn partial_lids_and_obstruction_geometries_are_refused() -> Result<()> {
+fn partial_lid_geometries_are_refused() -> Result<()> {
     // Round 6 `lid6`: two partial lids and a soffit touching the ground,
     // with the three reach cells and two junctions that touch them.
     assert_refused_in(
@@ -254,16 +254,7 @@ fn partial_lids_and_obstruction_geometries_are_refused() -> Result<()> {
         "JunctionHydraulics.g03.hdf",
         Some("JunctionHydraulics.g03"),
         8,
-    )?;
-    // Manning's n Calibration: 14 obstruction layouts and 4 cells (its storage
-    // areas are computed since the S2 merge).
-    assert_refused_in(
-        s2().join("mannings"),
-        "Manning'snCalibra.g01.hdf",
-        Some("Manning'snCalibra.g01"),
-        18,
-    )?;
-    Ok(())
+    )
 }
 
 #[test]
@@ -274,6 +265,11 @@ fn storage_area_geometries_write_every_native_table() -> Result<()> {
         s2().join("ruleandtimeseries"),
         "RuleAndTimeSeries.g01.hdf",
         None,
+    )?;
+    assert_native_in(
+        s2().join("mannings"),
+        "Manning'snCalibra.g01.hdf",
+        Some("Manning'snCalibra.g01"),
     )?;
     assert_native_in(s2().join("dam-g03"), "BaldEagleDamBrk.g03.hdf", None)
 }

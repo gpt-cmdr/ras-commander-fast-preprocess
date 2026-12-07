@@ -559,7 +559,7 @@ pub fn read_geometry(hdf: &GeometryHdf) -> Result<Geometry> {
             .collect::<Result<Vec<_>>>()?;
         if !matches!(
             (integer(row, "Obstr Block Mode")?, obstructions.len()),
-            (0, 0..=2) | (1, 1)
+            (0 | 1, 0..=2)
         ) {
             features.push("unsupported obstruction block layout");
         }

@@ -642,7 +642,13 @@ impl<'a> PreparedSection<'a> {
         profile_changes.dedup();
         ensure!(
             section.obstructions.is_empty()
-                || (section.ineffective.is_empty() && section.levees.iter().all(Option::is_none)),
+                || (section.ineffective.is_empty()
+                    && section.levees.iter().flatten().all(|levee| {
+                        section
+                            .obstructions
+                            .iter()
+                            .all(|b| levee.station < b.left || b.right < levee.station)
+                    })),
             "blocked obstructions combined with other flow limits require native preprocessing"
         );
         let obstruction_profile = stamp_obstructions(points, &section.obstructions)?;
@@ -1522,12 +1528,16 @@ fn stamp_obstruction(
             && !(block.left == first && block.right == last),
         "unsupported blocked-obstruction limits"
     );
+    let be = block.elevation;
     let at_left = block.left == first;
     let at_right = block.right == last;
     let left = points.partition_point(|point| point[0] < block.left);
     let right = points.partition_point(|point| point[0] <= block.right);
     let left_bed = if at_left {
         points[0][1]
+    } else if points[left][0] == block.left {
+        let after_left = points.partition_point(|point| point[0] <= block.left);
+        points[after_left - 1][1]
     } else {
         Point::from(points[left - 1])
             .at_station(Point::from(points[left]), block.left)
@@ -1535,36 +1545,107 @@ fn stamp_obstruction(
     };
     let right_bed = if at_right {
         points[points.len() - 1][1]
+    } else if points[right - 1][0] == block.right {
+        points[right - 1][1]
     } else {
         Point::from(points[right - 1])
             .at_station(Point::from(points[right]), block.right)
             .elevation
     };
-    ensure!(
-        left_bed < block.elevation
-            && right_bed < block.elevation
-            && points[left..right]
-                .iter()
-                .all(|point| point[1] < block.elevation),
-        "blocked obstruction intersects higher ground"
-    );
-    let mut profile = if at_left {
-        vec![[block.left, block.elevation]]
-    } else {
-        let mut p = points[..left].to_vec();
-        p.extend([[block.left, left_bed], [block.left, block.elevation]]);
-        p
+
+    // If every ground point on [block.left, block.right] is already at or above
+    // the block elevation, the block leaves the ground profile untouched.
+    if left_bed >= be && right_bed >= be && points[left..right].iter().all(|p| p[1] >= be) {
+        return Ok(points.to_vec());
+    }
+
+    let push_dedup = |out: &mut Vec<[f32; 2]>, pt: [f32; 2]| {
+        if out.last() != Some(&pt) {
+            out.push(pt);
+        }
     };
-    profile.extend(
-        points[left..right]
-            .iter()
-            .filter(|p| block.left < p[0] && p[0] < block.right)
-            .map(|p| [p[0], block.elevation]),
-    );
-    if at_right {
-        profile.push([block.right, block.elevation]);
+
+    // Build the clipped ground slice over [block.left, block.right].
+    let mut inner: Vec<[f32; 2]> = Vec::new();
+    push_dedup(&mut inner, [block.left, left_bed]);
+    for &p in &points[left..right] {
+        if block.left < p[0] && p[0] < block.right {
+            push_dedup(&mut inner, p);
+        }
+    }
+    push_dedup(&mut inner, [block.right, right_bed]);
+
+    let mut profile = Vec::with_capacity(points.len() + 6);
+    if !at_left {
+        let keep_before = points.partition_point(|point| point[0] < block.left);
+        profile.extend_from_slice(&points[..keep_before]);
+        let at_edge_end = points.partition_point(|point| point[0] <= block.left);
+        let at_edge = &points[keep_before..at_edge_end];
+        if left_bed < be {
+            // If an abutting preceding block ended with a vertical drop at
+            // block.left ([bl, prev_e], [bl, left_bed]), step directly from
+            // prev_e to be rather than dipping down to left_bed and back up.
+            if at_edge.len() >= 2 && at_edge[at_edge.len() - 1][1] == left_bed {
+                for &p in &at_edge[..at_edge.len() - 1] {
+                    push_dedup(&mut profile, p);
+                }
+                push_dedup(&mut profile, [block.left, be]);
+            } else {
+                for &p in at_edge {
+                    push_dedup(&mut profile, p);
+                }
+                push_dedup(&mut profile, [block.left, left_bed]);
+                push_dedup(&mut profile, [block.left, be]);
+            }
+        } else {
+            for &p in at_edge {
+                push_dedup(&mut profile, p);
+            }
+        }
     } else {
-        profile.extend([[block.right, block.elevation], [block.right, right_bed]]);
+        push_dedup(&mut profile, [block.left, left_bed.max(be)]);
+    }
+
+    let n_segs = inner.len().saturating_sub(1);
+    for (idx, seg) in inner.windows(2).enumerate() {
+        let [a, b] = [Point::from(seg[0]), Point::from(seg[1])];
+        let a_hi = a.elevation >= be;
+        let b_hi = b.elevation >= be;
+        let emit_a = !(idx == 0 && !at_left && left_bed >= be);
+        let emit_b = !(idx + 1 == n_segs && !at_right && right_bed >= be);
+        if a_hi && b_hi {
+            if emit_a {
+                push_dedup(&mut profile, [a.station, a.elevation]);
+            }
+            if emit_b {
+                push_dedup(&mut profile, [b.station, b.elevation]);
+            }
+        } else if !a_hi && !b_hi {
+            if emit_a {
+                push_dedup(&mut profile, [a.station, be]);
+            }
+            if emit_b {
+                push_dedup(&mut profile, [b.station, be]);
+            }
+        } else {
+            let x = a.crossing(b, be);
+            if emit_a {
+                push_dedup(&mut profile, [a.station, a.elevation.max(be)]);
+            }
+            if a.station < x && x < b.station {
+                push_dedup(&mut profile, [x, be]);
+            }
+            if emit_b {
+                push_dedup(&mut profile, [b.station, b.elevation.max(be)]);
+            }
+        }
+    }
+
+    if !at_right {
+        if right_bed < be {
+            push_dedup(&mut profile, [block.right, be]);
+            push_dedup(&mut profile, [block.right, right_bed]);
+        }
         profile.extend_from_slice(&points[right..]);
     }
     Ok(profile)
@@ -1578,9 +1659,15 @@ pub(crate) fn stamp_obstructions(
         return Ok(None);
     }
     ensure!(
-        blocks.windows(2).all(|pair| pair[0].right < pair[1].left),
+        blocks.windows(2).all(|pair| pair[0].right <= pair[1].left),
         "unsupported blocked-obstruction limits"
     );
+    let first = points[0][0];
+    let last = points[points.len() - 1][0];
+    let covers_whole_span = blocks[0].left == first
+        && blocks[blocks.len() - 1].right == last
+        && blocks.windows(2).all(|pair| pair[0].right == pair[1].left);
+    ensure!(!covers_whole_span, "unsupported blocked-obstruction limits");
     let mut profile = points.to_vec();
     for block in blocks {
         profile = stamp_obstruction(&profile, block)?;
@@ -1713,6 +1800,7 @@ mod tests {
             )
             .is_err()
         );
+        // Full-span abutting blocks and overlapping blocks are refused.
         assert!(
             stamp_obstructions(
                 &points,
@@ -1730,6 +1818,82 @@ mod tests {
                 ]
             )
             .is_err()
+        );
+        assert!(
+            stamp_obstructions(
+                &points,
+                &[
+                    crate::ObstructionBlock {
+                        left: 5.0,
+                        right: 25.0,
+                        elevation: 99.0,
+                    },
+                    crate::ObstructionBlock {
+                        left: 20.0,
+                        right: 35.0,
+                        elevation: 99.0,
+                    },
+                ]
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn higher_ground_buried_and_abutting_obstructions() {
+        let points = [
+            [0.0, 50.0],
+            [10.0, 20.0],
+            [20.0, 10.0],
+            [30.0, 35.0],
+            [40.0, 15.0],
+            [50.0, 50.0],
+        ];
+        // A block strictly below the ground leaves the profile untouched.
+        let buried = stamp_obstructions(
+            &points,
+            &[crate::ObstructionBlock {
+                left: 10.0,
+                right: 20.0,
+                elevation: 5.0,
+            }],
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(buried, points);
+
+        // Two abutting interior blocks step directly across their shared edge
+        // without dipping down to the bed, and clip against higher ground.
+        let stamped = stamp_obstructions(
+            &points,
+            &[
+                crate::ObstructionBlock {
+                    left: 10.0,
+                    right: 20.0,
+                    elevation: 30.0,
+                },
+                crate::ObstructionBlock {
+                    left: 20.0,
+                    right: 35.0,
+                    elevation: 25.0,
+                },
+            ],
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(
+            stamped,
+            vec![
+                [0.0, 50.0],
+                [10.0, 20.0],
+                [10.0, 30.0],
+                [20.0, 30.0],
+                [20.0, 25.0],
+                [26.0, 25.0],
+                [30.0, 35.0],
+                [40.0, 15.0],
+                [50.0, 50.0],
+            ]
         );
     }
 
