@@ -116,6 +116,8 @@ The recorded 2D-table results of the refused cases stand, and the tests reproduc
 
 ### 2.1 Native oracle procedure
 
+**Frozen geometry ledger.** Use the case manifest in the [native oracle catalog](../oracles/README.md#verify-a-retained-copy), or capture a manifest for a new reference using the catalog procedure. Record the verified native `*.g##.hdf` SHA-256 there and reuse that file for both sides of the comparison. Before comparing property tables, check the shape, dtype, and ordered bytes of the cell-center coordinates, face-point coordinates, and cell-face and face-point connectivity in each prepared input against the reference. [Full array list and RAS Commander comparison](https://rascommander.info/ras/mesh-reproducibility/#compare-ordered-topology-arrays)
+
 Every native table used here was produced through RAS Commander. `Ras.exe` and `RasProcess.exe` were never called directly ([AGENTS.md](https://github.com/gpt-cmdr/ras-commander/blob/main/AGENTS.md) "RAS Commander First").
 
 | Producer | RAS Commander call | Used for |
