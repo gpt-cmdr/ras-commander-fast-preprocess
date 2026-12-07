@@ -49,13 +49,26 @@ impl AuthoredFiles {
     }
 }
 
+fn same_project_name(left: &str, right: &str) -> bool {
+    #[cfg(windows)]
+    {
+        left.eq_ignore_ascii_case(right)
+    }
+    #[cfg(not(windows))]
+    {
+        left == right
+    }
+}
+
 fn is_unsteady_plan(path: &Path, stem: &str, extension: &str, text: &str) -> bool {
     let field = |prefix| {
         text.lines()
             .find_map(|line| line.strip_prefix(prefix))
             .map(str::trim)
     };
-    path.file_stem().and_then(|s| s.to_str()) == Some(stem)
+    path.file_stem()
+        .and_then(|s| s.to_str())
+        .is_some_and(|s| same_project_name(s, stem))
         && path
             .extension()
             .and_then(|s| s.to_str())
@@ -64,7 +77,7 @@ fn is_unsteady_plan(path: &Path, stem: &str, extension: &str, text: &str) -> boo
                     && ext.as_bytes()[0].eq_ignore_ascii_case(&b'p')
                     && ext[1..].bytes().all(|b| b.is_ascii_digit())
             })
-        && field("Geom File=") == Some(extension)
+        && field("Geom File=").is_some_and(|ext| same_project_name(ext, extension))
         && field("Flow File=").is_some_and(|ext| {
             ext.len() == 3
                 && ext.as_bytes()[0].eq_ignore_ascii_case(&b'u')
@@ -99,7 +112,10 @@ fn read_plan(geometry: &Path, specified: Option<&Path>) -> Result<(PathBuf, Stri
     let mut found = None;
     for entry in parent.read_dir()? {
         let path = entry?.path();
-        if path.file_stem().and_then(|v| v.to_str()) != Some(stem)
+        if !path
+            .file_stem()
+            .and_then(|v| v.to_str())
+            .is_some_and(|v| same_project_name(v, stem))
             || !path
                 .extension()
                 .and_then(|v| v.to_str())
@@ -154,7 +170,7 @@ pub fn qualify(
         ensure!(
             root.file_version.as_deref() == Some(crate::scope::XS_FILE_VERSION)
                 && root.is_us_customary() == Some(true)
-                && hdf.area_names().map_or(true, |areas| areas.is_empty()),
+                && crate::scope::flow_area_count(hdf)? == 0,
             "qualified culverts require HEC-RAS 7.0.2 US-customary 1D geometry"
         );
         culvert::validate_authored_scope(hdf)?;
@@ -264,7 +280,19 @@ impl Qualified {
     }
 
     pub fn write_bundle(&self, path: &Path, geometry: &Path) -> Result<Value> {
-        crate::culvert_htab::write_bundle(path, geometry, [(&self.name, &self.family)], &[])?;
+        self.inputs.verify()?;
+        crate::culvert_htab::write_bundle_with_authored_inputs(
+            path,
+            geometry,
+            [(&self.name, &self.family)],
+            &[],
+            Some(crate::culvert_htab::AuthoredInputs {
+                plan: &self.inputs.plan,
+                plan_sha256: &self.inputs.plan_sha256,
+                text_geometry: &self.inputs.geometry,
+                text_geometry_sha256: &self.inputs.geometry_sha256,
+            }),
+        )?;
         Ok(json!({"bundle": "culverts", "structure": self.name, "curves": self.family.info.len()}))
     }
 }
@@ -283,5 +311,56 @@ pub(crate) fn test_qualified(plan: PathBuf, geometry: PathBuf) -> Qualified {
             tailwaters: Vec::new(),
         },
         inputs,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn write_bundle_records_captured_authored_input_hashes() {
+        let dir = tempfile::tempdir().unwrap();
+        let plan = dir.path().join("Test.p01");
+        let geom = dir.path().join("Test.g01");
+        let hdf = dir.path().join("Test.g01.hdf");
+        std::fs::write(&plan, "Geom File=g01\nFlow File=u01\nUNET WFX= 1\n").unwrap();
+        std::fs::write(&geom, "Geom Title=Test\n").unwrap();
+        let qualified = test_qualified(plan.clone(), geom.clone());
+        let bundle_dir = dir.path().join("bundle");
+        qualified.write_bundle(&bundle_dir, &hdf).unwrap();
+        let manifest: Value = serde_json::from_str(
+            &std::fs::read_to_string(bundle_dir.join("manifest.json")).unwrap(),
+        )
+        .unwrap();
+        let authored = &manifest["authored_inputs"];
+        assert_eq!(authored["plan"].as_str(), Some(plan.to_str().unwrap()));
+        assert_eq!(
+            authored["plan_sha256"].as_str(),
+            Some(one_d_writeback::file_sha256(&plan).unwrap().as_str())
+        );
+        assert_eq!(
+            authored["text_geometry"].as_str(),
+            Some(geom.to_str().unwrap())
+        );
+        assert_eq!(
+            authored["text_geometry_sha256"].as_str(),
+            Some(one_d_writeback::file_sha256(&geom).unwrap().as_str())
+        );
+    }
+
+    #[test]
+    fn unsteady_plan_case_matching_follows_platform_rules() {
+        let dir = tempfile::tempdir().unwrap();
+        let plan = dir.path().join("Test.p01");
+        let geom = dir.path().join("Test.g01");
+        std::fs::write(&plan, "Geom File=g01\nFlow File=u01\n").unwrap();
+        std::fs::write(&geom, "Geom Title=Test\n").unwrap();
+        let text = std::fs::read_to_string(&plan).unwrap();
+        let matched = is_unsteady_plan(&plan, "test", "g01", &text);
+        assert_eq!(matched, cfg!(windows));
+        let lowercase_geom = dir.path().join("test.g01");
+        let discovered = read_plan(&lowercase_geom, None);
+        assert_eq!(discovered.is_ok(), cfg!(windows));
     }
 }

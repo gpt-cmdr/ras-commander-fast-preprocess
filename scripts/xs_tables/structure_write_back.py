@@ -82,6 +82,29 @@ def validate(structures) -> list[str]:
     return ["dtypes and shapes", "packed Info offsets and counts", "finite values"]
 
 
+def check_authored_inputs(manifest: dict) -> list[str]:
+    authored = manifest.get("authored_inputs")
+    if authored is None:
+        return []
+    _check(isinstance(authored, dict), "manifest authored_inputs must be an object")
+    for path_key, hash_key in (("plan", "plan_sha256"), ("text_geometry", "text_geometry_sha256")):
+        raw_path = authored.get(path_key)
+        expected = authored.get(hash_key)
+        _check(
+            isinstance(raw_path, str) and bool(raw_path) and isinstance(expected, str) and bool(expected),
+            f"manifest authored_inputs missing {path_key}/{hash_key}",
+        )
+        file_path = Path(raw_path)
+        _check(file_path.is_file(), f"authored culvert input missing: {file_path}")
+        with open(file_path, "rb") as stream:
+            actual = hashlib.file_digest(stream, "sha256").hexdigest()
+        _check(
+            actual == expected.lower(),
+            f"authored culvert input changed after bundle capture ({path_key}): {file_path}",
+        )
+    return ["authored plan and text geometry match captured hashes"]
+
+
 def check_target(f: h5py.File, structures, source: Path | None) -> list[str]:
     fv = f.attrs.get("File Version", b"")
     fv = fv.decode() if isinstance(fv, bytes) else str(fv)
@@ -150,8 +173,9 @@ def write_back(target: Path, bundle: Path, output: Path, check_source: bool = Tr
                  "source": str(source) if source else None,
                  "structures": sorted(structures),
                  "corrections": [c["id"] for c in manifest.get("corrections") or []]}
+    authored_checks = check_authored_inputs(manifest) if check_source else []
     with h5py.File(target, "r") as f:
-        rec["target_checks"] = check_target(f, structures, source)
+        rec["target_checks"] = check_target(f, structures, source) + authored_checks
         native_props = {f"{name}/{leaf}": properties(f[f"{TABLES}/{name}/{leaf}"])
                         for name in structures for leaf in ("Info", "Values")
                         if f"{TABLES}/{name}/{leaf}" in f}

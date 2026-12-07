@@ -900,6 +900,13 @@ fn generate(hdf: &GeometryHdf, corrections: &[Correction], args: &Args) -> Resul
     Ok(())
 }
 
+pub struct AuthoredInputs<'a> {
+    pub plan: &'a std::path::Path,
+    pub plan_sha256: &'a str,
+    pub text_geometry: &'a std::path::Path,
+    pub text_geometry_sha256: &'a str,
+}
+
 pub fn write_bundle<'a>(
     dir: &std::path::Path,
     path: &std::path::Path,
@@ -910,6 +917,21 @@ pub fn write_bundle<'a>(
         ),
     >,
     applied: &[&str],
+) -> Result<()> {
+    write_bundle_with_authored_inputs(dir, path, written, applied, None)
+}
+
+pub fn write_bundle_with_authored_inputs<'a>(
+    dir: &std::path::Path,
+    path: &std::path::Path,
+    written: impl IntoIterator<
+        Item = (
+            &'a String,
+            &'a ras_commander_fast_preprocess_xs::culvert::Family,
+        ),
+    >,
+    applied: &[&str],
+    authored_inputs: Option<AuthoredInputs<'a>>,
 ) -> Result<()> {
     std::fs::create_dir_all(dir)?;
     let mut datasets = Vec::new();
@@ -935,13 +957,21 @@ pub fn write_bundle<'a>(
             "max_submerged_points": family.max_submerged_points(),
         }));
     }
-    let manifest = json!({
+    let mut manifest = json!({
         "kind": "ras-preprocess culvert structure tables",
         "file_version": "HEC-RAS 7.0.2 October 2026",
         "geometry_hdf": path,
         "structures": datasets,
         "corrections": applied.iter().map(|id| json!({"id": id})).collect::<Vec<_>>(),
     });
+    if let Some(inputs) = authored_inputs {
+        manifest["authored_inputs"] = json!({
+            "plan": inputs.plan,
+            "plan_sha256": inputs.plan_sha256,
+            "text_geometry": inputs.text_geometry,
+            "text_geometry_sha256": inputs.text_geometry_sha256,
+        });
+    }
     std::fs::write(
         dir.join("manifest.json"),
         serde_json::to_string_pretty(&manifest)?,

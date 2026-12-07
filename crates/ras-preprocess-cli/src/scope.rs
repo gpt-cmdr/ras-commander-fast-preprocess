@@ -155,6 +155,16 @@ pub const XS_COMPONENTS: [Component; 7] = [
 /// The only `File Version` label in which the engine accepts 1D river components.
 pub const XS_FILE_VERSION: &str = "HEC-RAS 7.0.2 October 2026";
 
+pub(crate) fn flow_area_count(g: &GeometryHdf) -> anyhow::Result<usize> {
+    let group_count = match g.area_names() {
+        Ok(names) => names.len(),
+        Err(ras_commander_fast_preprocess_hdf::Error::Missing(_)) => 0,
+        Err(error) => return Err(error.into()),
+    };
+    let attr_count = g.flow_area_records()?.len();
+    Ok(group_count.max(attr_count))
+}
+
 /// Whether the geometry is a mixed Storage Area + 2D geometry (2D flow areas with storage areas
 /// and/or SA connections, and no 1D river reaches, cross sections, junctions, inline or lateral
 /// structures).
@@ -914,7 +924,7 @@ impl Scope {
     ) -> anyhow::Result<Self> {
         let features = features::scan(g)?;
         let file_version = g.root_attributes()?.file_version;
-        let area_count = g.area_names().map_or(0, |names| names.len());
+        let area_count = flow_area_count(g)?;
         let has_2d_areas = area_count != 0;
         let mixed_sa_2d = is_mixed_sa_2d(&features, has_2d_areas);
         // The 1D river components are qualified only in a 1D-only 7.0.2 geometry; pure SA + 2D
