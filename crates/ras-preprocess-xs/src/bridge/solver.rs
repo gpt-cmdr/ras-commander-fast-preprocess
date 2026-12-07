@@ -11,11 +11,12 @@ use anyhow::Result;
 
 use anyhow::{Context, ensure};
 
+use super::momentum::momentum_profile_with_control;
 use super::pressure::{
     Sluice, SplitControl, SplitInit, WeirFlow, energy_root, orifice_energy, pressure_weir_split,
     select_face, sluice_stage_with_area,
 };
-use super::{BridgeGeometry, EnergyBridge, YarnellReading, momentum_profile, yarnell_stage};
+use super::{BridgeGeometry, EnergyBridge, YarnellReading, yarnell_stage};
 
 /// Native method codes (bridge-methods specification Section 9).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -96,10 +97,8 @@ pub struct BridgeSolver<'a> {
     /// end-rule solve's own method code on its point. Native (false, the
     /// default) leaves slot i + 1's previous code there.
     pub correct_transition_codes: bool,
-    /// run field D: set when a computed momentum answer fails its validity
-    /// test. It is not cleared between calls, so
-    /// every later momentum answer of the run is invalid too
-    ///.
+    /// Whether the run has rejected a subcritical momentum result. A
+    /// critical-control profile has its own validity check.
     pub momentum_invalid: bool,
 }
 
@@ -557,10 +556,11 @@ impl<'a> BridgeSolver<'a> {
         }
         // Section-array field F.
         let deck_top = self.geometry.upstream_deck_floor();
+        let mut controlled_momentum = false;
         if let Some(cd) = methods.momentum_cd {
             let critical = self.energy.critical_stages(flow)?;
             let lengths = self.energy.reach_lengths();
-            let attempt = momentum_profile(
+            let attempt = momentum_profile_with_control(
                 self.geometry,
                 flow,
                 tailwater,
@@ -579,7 +579,8 @@ impl<'a> BridgeSolver<'a> {
                     self.momentum_invalid = true;
                 }
             }
-            if let Ok(stages) = attempt {
+            if let Ok(profile) = attempt {
+                let stages = profile.stages;
                 result.momentum_stage = Some(stages[3]);
                 // Run field D:
                 // momentum is invalid when its word-1 (upstream face) stage
@@ -588,12 +589,13 @@ impl<'a> BridgeSolver<'a> {
                 // energy exceeds section field F.
                 let e_mom = self.energy.path_energy(3, stages[3], flow)?;
                 let sticky = self.momentum_invalid && !env_flag!("B1_MOM_NOT_STICKY");
-                result.momentum_valid = !sticky
+                result.momentum_valid = (!sticky || profile.downstream_face_controls)
                     && stages[1..3]
                         .iter()
                         .zip(&self.geometry.ceilings()[1..3])
                         .all(|(s, c)| s < c)
                     && e_mom <= deck_top;
+                controlled_momentum = profile.downstream_face_controls && result.momentum_valid;
                 if !result.momentum_valid {
                     self.momentum_invalid = true;
                 }
@@ -607,11 +609,15 @@ impl<'a> BridgeSolver<'a> {
         }
         if methods.selected == 0 {
             let candidate = |stage: Option<f32>, valid: bool| stage.filter(|_| valid);
-            let chosen = select_highest(
-                candidate(result.momentum_stage, result.momentum_valid),
-                candidate(result.yarnell_stage, result.yarnell_valid),
-                (methods.energy && energy_error.is_none()).then_some(result.energy_stage),
-            );
+            let chosen = if controlled_momentum {
+                MethodCode::Momentum
+            } else {
+                select_highest(
+                    candidate(result.momentum_stage, result.momentum_valid),
+                    candidate(result.yarnell_stage, result.yarnell_valid),
+                    (methods.energy && energy_error.is_none()).then_some(result.energy_stage),
+                )
+            };
             result.method = chosen;
             result.stage = match chosen {
                 MethodCode::Momentum => result.momentum_stage.unwrap_or(f32::NAN),

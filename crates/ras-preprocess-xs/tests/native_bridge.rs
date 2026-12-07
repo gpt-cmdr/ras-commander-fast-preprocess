@@ -519,6 +519,18 @@ fn butte_creek_automatic_maximum_discharge() -> Result<()> {
         .expect("Butte Creek bridge")
         .1?;
     let range = BridgeSolver::new(&bridge, false)?.range()?;
+    let control_flow = range.maximum / 100.0;
+    let control = range
+        .calls
+        .iter()
+        .find(|call| call.flow == control_flow)
+        .expect("low-flow range trial");
+    assert_eq!(
+        control.method,
+        ras_commander_fast_preprocess_xs::bridge::MethodCode::Momentum
+    );
+    assert!((control.headwater - 74.773_8).abs() <= 0.002);
+    assert!((range.transition.expect("pressure transition") - 622.961_7).abs() <= 0.32);
     let (info, values) = table(&path, name)?;
     let last_free_flow_row = usize::try_from(info[0] + info[1] - 1)?;
     assert_eq!(

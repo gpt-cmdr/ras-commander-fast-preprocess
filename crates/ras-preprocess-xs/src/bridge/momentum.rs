@@ -394,6 +394,28 @@ pub fn momentum_profile(
     lengths: [f32; 3],
     start: Option<[f32; 4]>,
 ) -> Result<[f32; 4]> {
+    momentum_profile_with_control(
+        bridge, flow, downstream, cd, critical, friction, lengths, start,
+    )
+    .map(|profile| profile.stages)
+}
+
+pub(super) struct MomentumProfile {
+    pub(super) stages: [f32; 4],
+    pub(super) downstream_face_controls: bool,
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn momentum_profile_with_control(
+    bridge: &BridgeGeometry,
+    flow: f32,
+    downstream: f32,
+    cd: f32,
+    critical: [f32; 4],
+    friction: bool,
+    lengths: [f32; 3],
+    start: Option<[f32; 4]>,
+) -> Result<MomentumProfile> {
     let sections = bridge.sections();
     let prepared: Vec<PreparedSection<'_>> = sections
         .iter()
@@ -435,6 +457,7 @@ pub fn momentum_profile(
     let losses = bridge.losses();
     let mut stages = [downstream, 0.0, 0.0, 0.0];
     let mut known = point(0, downstream);
+    let mut downstream_face_controls = false;
     for trial in 1..4 {
         let known_stage = stages[trial - 1];
         let target = known.specific_force(flow);
@@ -512,6 +535,15 @@ pub fn momentum_profile(
         let residual = |stage: f32| force(stage) / target - 1.0;
         let (mut lo, mut hi) = (lower, upper);
         let (mut r_lo, mut r_hi) = (residual(lo), residual(hi));
+        if trial == 1 && r_lo > 0.0 {
+            // The approach's force cannot sustain subcritical flow at the
+            // downstream face. Start the upstream profile at critical depth
+            // there and solve the upstream face and approach normally.
+            downstream_face_controls = true;
+            stages[trial] = lower;
+            known = point(trial, lower);
+            continue;
+        }
         ensure!(
             r_lo <= 0.0,
             "insufficient momentum: critical force exceeds target"
@@ -581,5 +613,8 @@ pub fn momentum_profile(
         stages[trial] = best.1;
         known = point(trial, best.1);
     }
-    Ok(stages)
+    Ok(MomentumProfile {
+        stages,
+        downstream_face_controls,
+    })
 }
