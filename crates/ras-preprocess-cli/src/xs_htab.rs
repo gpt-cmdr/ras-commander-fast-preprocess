@@ -426,6 +426,7 @@ pub struct OneD {
     pub topology: ras_commander_fast_preprocess_xs::Topology,
     /// `Geometry/Storage Areas/Polygon Area`, when the geometry has storage areas.
     pub polygon_area: Option<ras_commander_fast_preprocess_xs::Product>,
+    storage_rating: Option<Value>,
     pub read_seconds: f64,
     pub compute_seconds: f64,
     source_inputs: SourceInputs,
@@ -513,7 +514,13 @@ pub(crate) fn inline_refusals(
 }
 
 /// Structure and storage-area products that a 1D bundle would otherwise leave stale.
-fn structure_refusals(hdf: &GeometryHdf, mixed: bool) -> Result<Vec<String>> {
+fn structure_refusals(
+    hdf: &GeometryHdf,
+    mixed: bool,
+) -> Result<(
+    Vec<String>,
+    Option<ras_commander_fast_preprocess_xs::culvert::StorageRatingRequest>,
+)> {
     let features = features::scan(hdf)?;
     let inline_count = features.count(Component::InlineStructures);
     let rows = structure_rows(hdf)?;
@@ -526,9 +533,11 @@ fn structure_refusals(hdf: &GeometryHdf, mixed: bool) -> Result<Vec<String>> {
     {
         reasons.push("pump-stations: the pump attributes are missing from the HDF".to_owned());
     }
-    for row in rows
+    let mut storage_rating = None;
+    for (index, row) in rows
         .iter()
-        .filter(|row| structure_text(row, "Type") == "Connection")
+        .enumerate()
+        .filter(|(_, row)| structure_text(row, "Type") == "Connection")
     {
         let integer = |name: &str| row.get(name).and_then(AttrValue::as_i64).unwrap_or(0);
         // Native evaluates a Weir/Gate/Culverts connection with Use RC Family through a
@@ -536,6 +545,17 @@ fn structure_refusals(hdf: &GeometryHdf, mixed: bool) -> Result<Vec<String>> {
         let family =
             structure_text(row, "Mode") == "Weir/Gate/Culverts" && integer("Use RC Family") != 0;
         if family || integer("Culvert Groups") > 0 {
+            if !mixed
+                && inline_count == 0
+                && storage_rating.is_none()
+                && let Ok(request) =
+                    ras_commander_fast_preprocess_xs::culvert::StorageRatingRequest::read(
+                        hdf, index,
+                    )
+            {
+                storage_rating = Some(request);
+                continue;
+            }
             reasons.push(format!(
                 "sa-connections: connection {} is evaluated through a rating family, which the engine does not compute",
                 structure_text(row, "Connection")
@@ -577,7 +597,7 @@ fn structure_refusals(hdf: &GeometryHdf, mixed: bool) -> Result<Vec<String>> {
             ));
         }
     }
-    Ok(reasons)
+    Ok((reasons, storage_rating))
 }
 
 /// Compile the connectivity tables and the storage-area polygon areas.
@@ -629,7 +649,8 @@ fn compute_with_scope(
     mixed: bool,
 ) -> Result<OneD> {
     use ras_commander_fast_preprocess_xs as xs;
-    let reasons = structure_refusals(hdf, mixed)?;
+    let source_inputs = SourceInputs::capture(hdf)?;
+    let (reasons, storage_request) = structure_refusals(hdf, mixed)?;
     if !reasons.is_empty() {
         return Err(ras_commander_fast_preprocess_xs::Refused { reasons }.into());
     }
@@ -643,7 +664,6 @@ fn compute_with_scope(
     };
     // The connectivity refusals are cheap and come before the cross-section tables.
     let started = std::time::Instant::now();
-    let source_inputs = SourceInputs::capture(hdf)?;
     let (topology, polygon_area) = if mixed {
         let input = xs::read_topology_input(hdf, text.as_deref())?;
         let layout = text
@@ -674,7 +694,7 @@ fn compute_with_scope(
         _ => None,
     };
     let computed = std::time::Instant::now();
-    let tables = if mixed {
+    let mut tables = if mixed {
         let tables = xs::tables_with_mesh(&geometry, layouts.as_deref())?;
         for table in &tables.datasets {
             let equal = hdf.read_raw(&table.path)?.is_some_and(|(shape, raw)| {
@@ -698,6 +718,29 @@ fn compute_with_scope(
     } else {
         xs::tables(&geometry, layouts.as_deref())?
     };
+    let storage_rating = if let Some(request) = storage_request {
+        let family = request.hydraulics.compute().map_err(|error| xs::Refused {
+            reasons: vec![format!("sa-connections: {}: {error:#}", request.name)],
+        })?;
+        let group = format!("{STRUCTURE_TABLES}/{}", request.name);
+        tables.datasets.push(xs::Table {
+            path: format!("{group}/Info"),
+            shape: vec![family.info.len(), 2],
+            values: xs::Values::I32(family.info.into_iter().flatten().collect()),
+        });
+        tables.datasets.push(xs::Table {
+            path: format!("{group}/Values"),
+            shape: vec![family.values.len(), 2],
+            values: xs::Values::F32(family.values.into_iter().flatten().collect()),
+        });
+        Some(json!({
+            "name": request.name,
+            "edited": request.edited,
+            "structure_node": request.structure_node,
+        }))
+    } else {
+        None
+    };
     let compute_seconds = computed.elapsed().as_secs_f64();
     ensure!(
         source_inputs == SourceInputs::capture(hdf)?,
@@ -711,6 +754,7 @@ fn compute_with_scope(
         tables,
         topology,
         polygon_area,
+        storage_rating,
         read_seconds,
         compute_seconds,
         source_inputs,
@@ -792,6 +836,7 @@ impl OneD {
             "corrections": [],
             "section_count": self.tables.sections,
             "inline_count": self.geometry.inline.len(),
+            "storage_rating": self.storage_rating,
             "sections": self.geometry.sections.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(),
             "junctions": self.geometry.junctions,
             "slice_width": self.tables.slice_width,

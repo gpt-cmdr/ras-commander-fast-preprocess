@@ -245,6 +245,7 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
                     );
                     let mut report = json!({
                         "status": "refused", "command": "all", "geometry": args.g_hdf.display().to_string(),
+                        "wrote": false,
                     });
                     version.record(&mut report);
                     scope.record(&args.g_hdf, &mut report);

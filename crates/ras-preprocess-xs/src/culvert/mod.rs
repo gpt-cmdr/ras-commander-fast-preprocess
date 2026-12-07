@@ -15,6 +15,7 @@ pub mod roadway;
 pub mod runfile;
 mod shape;
 mod shape_tables;
+mod storage_rating;
 mod table;
 pub mod weir_only;
 
@@ -37,6 +38,7 @@ pub use outlet::{
 pub use range::{Range, RangeSpec, RangeTrial, search_range};
 pub use replay::{GridReplay, NativeFamily, replay_grid};
 pub use shape::{Barrel, BarrelProperties, ConSpanRow, Shape};
+pub use storage_rating::{StorageRatingFamily, StorageRatingInput, StorageRatingRequest};
 pub use table::{Family, generate as generate_family};
 
 pub use point::{

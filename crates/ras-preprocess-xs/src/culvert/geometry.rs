@@ -251,7 +251,10 @@ fn section_id(structure: &Record, end: &str) -> Result<String> {
     ))
 }
 
-fn read_group(row: &Record, requested: &[Correction]) -> Result<(Group, Option<Correction>)> {
+pub(super) fn read_group(
+    row: &Record,
+    requested: &[Correction],
+) -> Result<(Group, Option<Correction>)> {
     let chart = u16::try_from(integer(row, "Chart")?)?;
     let shape = match integer(row, "Shape")? {
         1 => Shape::Circular,
