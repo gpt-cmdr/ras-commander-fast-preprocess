@@ -53,11 +53,14 @@ A geometry that holds one of these is refused as a whole, before anything is wri
 | `Levee1` outside the qualified singleton `SetIfHigher` trapezoidal form or without a 7.0.2 development TIN bound to the source terrain | Refused. Phase 3 admission is singleton-only and qualified on one model per form (`Example2DFloodway`). `Levee1` requires a HEC-RAS 7.0.2 prepared companion JSON (so this path is not native-free); the [qualified legacy levee](validation.md#phase-3-encroachment-and-legacy-levee) uses the maximum stored control-section reach and prepared TIN. |
 | Multi-part polygons with `Use ShapeFile Z Elevations` (native throws `IndexOutOfRangeException`) or terrain-sampled `Generate Boundary Elevations`; single-part shape-file-Z polygons missing finite Z coordinates when `Generate Boundary Elevations = 0`; named ground-line systems whose layer has control points; boundary elevations sampled from the terrain under HEC-RAS 6.6 | Not reproduced. Each refused layer is named in the message. |
 | A non-circular ellipse whose face crossing has a zero binary32 discriminant | Native HEC-RAS throws and writes no tables; the engine reports an error. |
-
-The Windows 7.0.2 example corpus replay records 31 scope refusals, including
-Bald Eagle g06, g08 and g10. Muncie g02 and g04 match all emitted datasets in the
-qualified mixed river layout. [Corpus replay](validation.md#133-windows-example-corpus-replay-on-current-main).
 | Stage 2 layers that cannot be resolved (missing association file and no `External Dependencies` copy) | Native HEC-RAS writes no tables in that case. |
+
+The Windows 7.0.2 example corpus replay at `0ab5254` matched all 3,123 emitted
+datasets across 52 of 69 geometries. Each of the 17 refusals cites a 1D bridge
+guard, including the mixed Bald Eagle g06, g08 and g10 cases. Six also cite a
+culvert guard. The six exclusions are outside those totals. The JunctionHydraulics
+retry was stopped without observed progress, and the Multiple Reaches retry
+never started. [Corpus replay and exclusion evidence](validation.md#133-windows-example-corpus-replay-on-current-main).
 
 ## Not validated
 
@@ -74,8 +77,6 @@ Processed, but with limited or no native comparison:
 
 - Manning's n region `Internal Cells` matches native 7.0.2 in the Muncie g04 fixture and the strict Bald Eagle baseline. Native 7.0.1 differs in within-bin row order on Bald Eagle g01, g02, g03, g09 and g13, and Muncie g04. Bin order and membership agree in each case. See the [Windows baseline](validation.md#windows-baseline-at-93bf5bf).
 - Muncie g02 and g04 pass the mixed-river `all` path and HEC-RAS 7.0.2 solver handoff. Stage-only commands and mixed 7.0.1 remain guarded. Bald Eagle g06, g08 and g10 match the native weir maps and require bridge rating families. Bald Eagle g06 and g08 also require inline structure products. See the [mixed-topology comparison](validation.md#mixed-topology-diagnostics).
-
-- In the stock 7.0.2 archive replay, two scope-accepted 1D geometries had mismatches. UngagedAreaInflows `Ungaged_area.g02` differs in the size of its cross-section and topology tables. Simplified Physical Breaching `L40_Levee_Outflow_H.g02` differs in `XSEC Value` and four Skyline datasets. See the [retained stock comparison](validation.md#315-retained-stock-windows-702-geometry-comparisons).
 
 - Manning's n region `Internal Cells` uses the 7.0.2 order. For 7.0.1 the [region comparison](validation.md#calibration-region-comparison-and-write-back) checks exact membership and bin order while allowing row permutations within each bin. Native HEC-RAS 7.0.2 unconditionally recomputes and overwrites `Internal Cells`, `Internal Faces`, and `External Faces` during geometry completion in the Muncie g04 and Upper Guadalupe 3 canaries, even when the mesh property tables are current. Region parity applies to the staged `.g##.hdf` tables. The solver uses the regenerated membership.
 - LWI Vermilion has six differing long faces and five differing low-elevation centroids. The native-defect record describes the long-face integration race.
