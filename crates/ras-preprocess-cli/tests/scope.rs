@@ -1213,7 +1213,7 @@ fn mixed_sa_2d_refuses_associations_rating_families_and_1d_rivers() {
             v["refused"]["message"]
                 .as_str()
                 .unwrap()
-                .contains("association tables (Infiltration)"),
+                .contains("require matching geometry references and existing output groups"),
             "{v}"
         );
     }

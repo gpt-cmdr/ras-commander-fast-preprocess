@@ -41,7 +41,7 @@ Summary of the 29 real and example 2D geometries:
   - **1 with a native-defect exception** (`RM-04` LWI Vermilion: six L-1 area tables and five centroids against 7.0.1. The 7.0.2 repeats confirm the same race).
   - **2 in-scope FEMA eBFE geometries with incomplete public terrain archives (not part of the full-parity claim):** `RM-28` `LBSG_505 g06` (diagnostic 3-TIFF mosaic: `--stitch-tin-type-id 175` reduces cell-volume diffs from 2,457 to 39 vertical equal-hash seam cells and `--sort legacy` resolves the 6 Stage 1 faces; see `docs/native-defects.md`) and `RM-29` `LBSG_504 g05` (not run).
 - **Refused mixed SA + 2D geometry (1 model):**
-  - `RM-03` LWI East Louisiana Coastal (`lwi-elc-g03`) triggers `sa-2d-refused` because both native references include storage-area `Infiltration` and `Percent Impervious` association tables. Its 2D mesh tables were compared using the diagnostic override in [section 3.3](#33-lwi-east-louisiana-coastal-lwi-elc-g03).
+  - `RM-03` LWI East Louisiana Coastal (`lwi-elc-g03`) is scope accepted for [the completed mixed SA + 2D layout](#33-lwi-east-louisiana-coastal-lwi-elc-g03), including storage-area Infiltration and Percent Impervious.
 - **Refused mixed-river geometries (three models):**
   - Bald Eagle g06, g08 and g10 (RM-14 through RM-16). The 2D tables match
     under the validation override, and the default lateral maps now match native.
@@ -55,7 +55,7 @@ Summary of the 29 real and example 2D geometries:
 |---|---|---|---|---|---:|---|---|---|
 | RM-01 | Scott AFB (`usgs-safb`) | scope-accepted | USGS ScienceBase Silver Creek model, 6.4.1 | 7.0.1 Mapper; 7.0.2 Mapper | 27,957 / 65,501 | bitwise, all stages, both versions | none | [3.1](#31-scott-afb-usgs-safb) |
 | RM-02 | Upper Guadalupe 3 (`ebfe-upgu3`) | scope-accepted | eBFE model, 6.3.1 | 7.0.1 Mapper on delivered mesh; 7.0.2 Mapper | 295,111 / 637,473 | bitwise, all 14 datasets | none (native N-2 ties vary between native runs) | [3.2](#32-upper-guadalupe-3-ebfe-upgu3) |
-| RM-03 | LWI East Louisiana Coastal (`lwi-elc-g03`) | refused (`sa-2d-refused`) | LWI Region 6, 6.5 | 7.0.1 Mapper (EnDMC); 7.0.2 Mapper | 53,777 / 121,896 | 20/20 2D bundle datasets bitwise in both versions under diagnostic override | storage-area Infiltration and Percent Impervious associations | [3.3](#33-lwi-east-louisiana-coastal-lwi-elc-g03) |
+| RM-03 | LWI East Louisiana Coastal (`lwi-elc-g03`) | accepted | LWI Region 6, 6.5 | 7.0.1 Mapper (EnDMC), 7.0.2 Mapper | 53,777 / 121,896 | [33 output datasets](#33-lwi-east-louisiana-coastal-lwi-elc-g03) | Deficit & Constant and percent impervious storage-area associations | [3.3](#33-lwi-east-louisiana-coastal-lwi-elc-g03) |
 | RM-04 | LWI Vermilion (EnDMC g09; `lwi-ve-g01`) | scope-accepted | LWI Region 5, 6.4.1 | 7.0.1 and two 7.0.2 Mapper runs | 310,178 / 752,823 | bitwise outside L-1 | L-1 varies the area tables and low-elevation centroids of long faces. D-7 resolves infiltration cell 68803 | [3.4](#34-lwi-vermilion) |
 | RM-05 | Cummins 10 m (`cummins-ebfe-701`, `ebfe-cummins10m`) | scope-accepted | greenfield eBFE build, HUC8 12090301, SI | 7.0.1 Mapper (pythonnet and post-PR #895); 7.0.2 Mapper | 194,186 / 429,628 | bitwise, all stages (US conveyance constant) | none | [3.5](#35-cummins-10-m) |
 | RM-06 | Cummins 1 m | scope-accepted | greenfield eBFE build, 200 ft mesh, 1 m terrain | 7.0.1 Mapper | 1,519,331 / 3,103,758 | bitwise, all stages | none | [3.6](#36-cummins-1-m) |
@@ -103,7 +103,7 @@ Since 2026-11-29 the engine refuses geometry with unqualified components (exit c
 |---|---|---|
 | in scope | Scott AFB, Upper Guadalupe 3, LWI Vermilion, Cummins 10 m and 1 m, Tickfaw, Lake Maurepas, Amite WA2, Weise, Ether Hollow, Chippewa; Bald Eagle g02, g03, g09, g11; Texas eBFE `DMF3 g01`, `DMF2 g01`, `LBSG_505 g06`, `LBSG_504 g05`; the CB, CT and Bald Eagle K/O cases (g09, g11) | none, or 2D/2D connections only (Scott AFB 37, Vermilion 615, Amite WA2 2, Bald Eagle g02 2, g03 11, g09 1, g11 1, `DMF3 g01` 1, `DMF2 g01` 4) |
 | in scope (mixed SA + 2D) | Bald Eagle g01 (and `be-g01-clcmfn`), g12, g13 | 1 storage area, 1 SA/2D connection (g01, g13: and 3 2D/2D); 2D tables (Stages 1–4) and `Geometry/Storage Areas/Polygon Area` bitwise in both 7.0.1 and 7.0.2; guarded `scripts/hdf_writeback.py` byte-identical on all 6 HDFs; `BaldEagle g12` (`p19`) solver handoff accepted (`Mesh property tables are current`) with 138/138 unsteady output datasets bitwise in both 7.0.1 and 7.0.2 |
-| refused (mixed SA + 2D) | LWI ELC (RM-03) | 2 storage areas with Infiltration and Percent Impervious associations, 39 SA/2D connections and 45 2D/2D connections |
+| accepted (mixed SA + 2D) | LWI ELC (RM-03) | 2 storage areas with Infiltration and Percent Impervious associations, 39 SA/2D connections and 45 2D/2D connections |
 | refused | Bald Eagle g06, g08, g10 | a 1D reach (192, 89, 69 cross sections), bridges, lateral structures, storage areas; g06 and g08 an inline structure, g06 an SA/2D connection |
 | in scope (mixed river, 7.0.2) | Muncie g02 and g04 | 1 river reach, 61 cross sections, 2 weir-only lateral structures |
 | refused | Davis g02 (RM-25), as delivered (`HEC-RAS 6.7 Beta 5 Development`) | 1 pipe network, 132 conduits, 133 nodes, 1 pump station: refused by the 7.0.2 pipe label rule. Converted to 7.0.2 (P1), in scope, pump station included (2026-12-01) |
@@ -203,13 +203,7 @@ Oracle root: `FAST_PREPROCESS_ORACLE_ROOT`, default a local work folder (moved f
 | Exercises | Six terrain modification layers include abutments with control points and boundary elevations, control-point levees with bends, flood-control structures, fill, pump stations and channels. The 2D mesh uses Deficit & Constant infiltration with a virtual-layer dependency, percent impervious and a self-intersecting land-cover polygon (`Water`). |
 | History | J first stopped at Stage 2. P identified differences on two levee faces, five Water faces and three cells. R matched the Stage 2 datasets and resolved face 28470. S and T isolated face 49594, whose elevation differed by up to 0.068 ft in `Faces Profile`. R2 resolved it. See the [S comparison](../evidence/faces-s/elc-fullcmp.json) and [R2 receipt](../evidence/residuals-r2/elc-all-compare-r2a.json). |
 
-On engine commit `48455c5`, `inspect` reports `sa-2d-refused` for both references.
-`all --compare` returns exit code 3 before creating a bundle. The guard identifies the
-`storage-areas` component and reports `storage-areas: association tables (Infiltration, Percent Impervious) are not computed`.
-Both groups under `Geometry/Storage Areas` contain populated native datasets. Each
-has two classification-info rows. The storage areas have 7 and 7 infiltration
-classifications and 19 and 1 percent-impervious classifications, respectively. Native
-preprocessing is required for the complete geometry.
+The earlier engine commit `48455c5` refused the complete geometry with `sa-2d-refused`. The mixed storage area and 2D path now computes the two association groups by sampling each storage-area polygon on a grid of up to 10,000 pixel centers. It emits the class IDs in first-seen order with their fractions and area-weighted parameter values. Infiltration uses the single soils dependency and includes the layer's properties table. The percent impervious association includes both parameter columns from the associated land-cover layer. The writer checks the storage polygon and classification source fingerprints before applying the tables to the existing HDF layout.
 
 The diagnostic override produces a bundle containing only 2D mesh datasets. Each
 dataset is counted in the stage that computes it. The bundle tags `FacePoints Elevation` under Stage 4 for write-back.
