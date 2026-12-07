@@ -998,7 +998,10 @@ structure output has one rating family with 50 free-flow points, 50 submerged cu
 
 The Rust diagnostics compare the solver connectivity and eight internal bridge-face profiles
 with native output. The bridge candidate reader pairs each face with its authored opening
-and method coefficients. The candidates initially use the crossing's whole approaches and
+and method coefficients. The experimental reader also accepts level lid panels
+separated by gaps in the lid profile. A single-crossing candidate read isolates
+the selected bridge records from other structures in the geometry.
+The candidates initially use the crossing's whole approaches and
 roadway. Combining them requires partitioning those sections at the trial stagnation stations.
 The free-flow grid comparison uses discharge endpoints from the native
 reference. For the stock example, all 50 submerged tailwaters match with the lower endpoint

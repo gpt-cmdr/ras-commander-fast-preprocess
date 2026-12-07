@@ -10,8 +10,8 @@ use anyhow::{Context, Result, bail, ensure};
 use ras_commander_fast_preprocess_hdf::GeometryHdf;
 
 use crate::bridge::geometry::{
-    BridgeInputs, Face, approach_transition, build_bridge, pairs, profile, rectangular_face,
-    rectangular_window, structure_bridge_coefficients,
+    BridgeInputs, Face, approach_transition, build_bridge, multiple_opening_windows, pairs,
+    profile, rectangular_face, structure_bridge_coefficients,
 };
 use crate::bridge::{BridgeGeometry, Friction, SectionHydraulics, tailwaters};
 use crate::culvert::{
@@ -167,7 +167,7 @@ pub struct BridgeFaceProfiles {
 /// authored stagnation limits bound the flow split at the approach sections.
 pub fn bridge_face_profiles(hdf: &GeometryHdf) -> Result<Vec<(String, Vec<BridgeFaceProfiles>)>> {
     let crossings = read_multiple_openings(hdf)?;
-    let faces = rectangular_bridge_faces(hdf, &crossings, None)?;
+    let faces = bridge_faces(hdf, &crossings, None)?;
     Ok(crossings
         .into_iter()
         .zip(faces)
@@ -197,7 +197,30 @@ pub fn bridge_candidates(
     hdf: &GeometryHdf,
     friction: Friction,
 ) -> Result<Vec<(String, OpeningBridges)>> {
-    let crossings = read_multiple_openings(hdf)?;
+    build_opening_bridges(hdf, friction, read_multiple_openings(hdf)?)
+}
+
+/// Read experimental bridge candidates for a single authored crossing.
+pub fn bridge_candidates_at(
+    hdf: &GeometryHdf,
+    friction: Friction,
+    structure_index: usize,
+) -> Result<OpeningBridges> {
+    let crossing = read_multiple_openings(hdf)?
+        .into_iter()
+        .find(|crossing| crossing.structure_index == structure_index)
+        .context("structure is not an authored multiple-opening crossing")?;
+    let (_, bridges) = build_opening_bridges(hdf, friction, vec![crossing])?
+        .pop()
+        .context("bridge candidates for the selected crossing are missing")?;
+    Ok(bridges)
+}
+
+fn build_opening_bridges(
+    hdf: &GeometryHdf,
+    friction: Friction,
+    crossings: Vec<MultipleOpening>,
+) -> Result<Vec<(String, OpeningBridges)>> {
     if !has_bridge(&crossings) {
         return Ok(crossings
             .into_iter()
@@ -216,7 +239,7 @@ pub fn bridge_candidates(
         section_attributes.len() == geometry.sections.len(),
         "cross-section attribute length mismatch"
     );
-    let faces = rectangular_bridge_faces(hdf, &crossings, Some(&geometry))?;
+    let faces = bridge_faces(hdf, &crossings, Some(&geometry))?;
 
     crossings
         .into_iter()
@@ -291,7 +314,7 @@ fn approach_index(geometry: &Geometry, row: &Record, face: &str) -> Result<usize
         .with_context(|| format!("missing {face} approach {id}"))
 }
 
-fn rectangular_bridge_faces(
+fn bridge_faces(
     hdf: &GeometryHdf,
     crossings: &[MultipleOpening],
     geometry: Option<&Geometry>,
@@ -341,18 +364,8 @@ fn rectangular_bridge_faces(
                 );
                 let approach = &geometry.sections[approach_index(geometry, row, face)?];
                 let deck = profile(&profiles, info, &format!("{face} BR Lid Profile"))?;
-                let windows: Vec<_> = deck
-                    .windows(4)
-                    .filter_map(|points| <&[[f32; 2]; 4]>::try_from(points).ok())
-                    .filter(|points| rectangular_window(points))
-                    .collect();
-                ensure!(
-                    windows.len() == bridges.len(),
-                    "{}: {face} deck has {} rectangular windows for {} bridge openings",
-                    crossing.name,
-                    windows.len(),
-                    bridges.len(),
-                );
+                let windows = multiple_opening_windows(&approach.points, deck, bridges.len())
+                    .with_context(|| format!("{}: {face} bridge lid", crossing.name))?;
                 let mut selected = vec![Vec::new(); windows.len()];
                 for pier in &piers {
                     if usize::try_from(integer(pier, "Structure ID")?)? != crossing.structure_index
@@ -389,7 +402,7 @@ fn rectangular_bridge_faces(
                         );
                         rectangular_face(
                             approach,
-                            window,
+                            &window,
                             local_piers.into_iter(),
                             &pier_data,
                             face,
@@ -446,7 +459,7 @@ pub fn initial_flow_distribution(
         }
     }
 
-    let faces = rectangular_bridge_faces(hdf, &crossings, None)?;
+    let faces = bridge_faces(hdf, &crossings, None)?;
     crossings
         .into_iter()
         .zip(faces)
@@ -700,6 +713,28 @@ pub fn default_submerged_tailwaters(
 mod tests {
     use super::*;
     use ras_commander_fast_preprocess_hdf::AttrValue::{F32, I64, Text};
+
+    #[test]
+    fn decodes_flat_lid_panels_separated_by_missing_elevations() -> Result<()> {
+        let ground = [[0.0, 5.0], [10.0, 5.0]];
+        let lid = [
+            [1.0, 9.0],
+            [3.0, 9.0],
+            [3.0, f32::NAN],
+            [6.0, f32::NAN],
+            [6.0, 8.0],
+            [9.0, 8.0],
+        ];
+        let windows = multiple_opening_windows(&ground, &lid, 2)?;
+        assert_eq!(
+            windows,
+            [
+                [[1.0, 5.0], [1.0, 9.0], [3.0, 9.0], [3.0, 5.0]],
+                [[6.0, 5.0], [6.0, 8.0], [9.0, 8.0], [9.0, 5.0]],
+            ]
+        );
+        Ok(())
+    }
 
     #[test]
     fn a_headwater_limit_trims_the_requested_free_flow_grid() -> Result<()> {

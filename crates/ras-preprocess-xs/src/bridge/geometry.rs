@@ -1,4 +1,4 @@
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use hdf5_reader::Hdf5File;
 use ras_commander_fast_preprocess_hdf::GeometryHdf;
 
@@ -602,6 +602,57 @@ pub(crate) fn rectangular_window(lid: &[[f32; 2]; 4]) -> bool {
         && lid[1][1] == lid[2][1]
         && lid[0][1] < lid[1][1]
         && lid[3][1] < lid[2][1]
+}
+
+/// Match the openings encoded by a lid with vertical walls or by flat lid
+/// panels separated by gaps. A gap has an undefined lid elevation.
+pub(crate) fn multiple_opening_windows(
+    ground: &[[f32; 2]],
+    lid: &[[f32; 2]],
+    expected: usize,
+) -> Result<Vec<[[f32; 2]; 4]>> {
+    let rectangular: Vec<_> = lid
+        .windows(4)
+        .filter_map(|segment| <&[[f32; 2]; 4]>::try_from(segment).ok())
+        .filter(|segment| rectangular_window(segment))
+        .copied()
+        .collect();
+    if rectangular.len() == expected {
+        return Ok(rectangular);
+    }
+
+    ensure!(
+        lid.iter().all(|point| point[0].is_finite())
+            && lid.windows(2).all(|segment| segment[0][0] <= segment[1][0]),
+        "bridge lid stations are not ordered"
+    );
+    let panels: Vec<_> = lid
+        .split(|point| point[1].is_nan())
+        .filter(|panel| !panel.is_empty())
+        .collect();
+    ensure!(
+        panels.len() == expected,
+        "expected {expected} bridge openings, found {} flat lid panels",
+        panels.len()
+    );
+    panels
+        .into_iter()
+        .map(|panel| {
+            let [left, right] = panel else {
+                bail!("flat lid panel must have two endpoints");
+            };
+            ensure!(
+                left[0] < right[0] && left[1].is_finite() && left[1] == right[1],
+                "bridge lid panel must be level and have positive width"
+            );
+            Ok([
+                [left[0], ground_at(ground, left[0])?],
+                *left,
+                *right,
+                [right[0], ground_at(ground, right[0])?],
+            ])
+        })
+        .collect()
 }
 
 pub(crate) fn rectangular_face<'a>(
