@@ -504,7 +504,7 @@ fn fast_unsteady_fixture_bridges() -> Result<()> {
 
 /// The blank inlet coefficient uses the native depth-ratio curve. Compare
 /// both columns of the generated free-flow block, including the range grid,
-/// and check the first submerged curve over the downstream bed.
+/// and check the submerged grid endpoints and pressure-only conversions.
 #[test]
 fn fall_river_automatic_sluice_coefficient() -> Result<()> {
     use ras_commander_fast_preprocess_xs::bridge::htab_requests;
@@ -549,7 +549,7 @@ fn fall_river_automatic_sluice_coefficient() -> Result<()> {
 
     let curves = solver.submerged(&free, req.curves, req.curve_points, req.tw_max)?;
     let stored = solver.stored_curves(&free, &curves, req.curve_points as usize + 200);
-    for i in [0, stored.len() - 1] {
+    for i in [0, 31, 32, 33, 35, 36, 45, stored.len() - 1] {
         assert_eq!(
             bits(&stored[i].q, &stored[i].h),
             native(i + 1)

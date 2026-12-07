@@ -1252,11 +1252,14 @@ grid uses the terminal free-flow discharge as its limit. This includes the
 free-flow extension point when present. Both the Average Friction Slope and
 90% weir submergence cases retained all 51 bitwise free-flow rows.
 
-Slurm jobs 82532 and 82535 captured Kentwood variants with both soffits
-sloping from 215.50 ft to 215.90 ft over 197 ft. The first retained the
-nine stock piers and the second removed them. HEC-RAS 7.0.2 stored 51
-free-flow rows and 50 submerged curves in each case. The diagnostic
-refuses both sloped openings.
+The Windows HEC-RAS 7.0.2 Kentwood controls slope both soffits from
+215.50 ft to 215.90 ft over 197 ft. One retains the nine authored piers.
+The other removes the piers. Native stores 51 free-flow rows and 50
+submerged curves in each case. In the pier control, each wall meets the
+lower of the local soffit and the authored pier top. That rule
+reproduces all 36 pier-edge elevations in the retained native run file
+after the eight-character text round trip. Sloped opening hydraulics
+remain outside the diagnostic solver's scope.
 
 `bridge-htab --generate --submerged` reports `Info` and `Values` separately
 for each generated bridge. The `Info` comparison checks the curve lengths
@@ -1306,6 +1309,11 @@ Kentwood variant is a separate diagnostic fixture.
 | Sloped soffit with vertical ends | 4 | Bald Eagle Creek 103245 and Lock Haven 103051 |
 | Other profiles, including compound soffits and sloped abutments | 30 | Bald Eagle, Baxter 45360 |
 
+Simple sloped soffits occur on six bridges across five stock geometries.
+The sloped and compound profile categories together affect 36 bridges
+across six geometries. None of the 63 stock bridge instances enables
+WSPRO.
+
 All ten Simplified Physical Breaching bridges have four coefficient
 records per bridge, with differing method settings. The diagnostic
 stops at coefficient selection for those bridges.
@@ -1335,9 +1343,14 @@ starts with the downstream bed at zero discharge. When a first pass
 reaches the headwater limit, its terminal discharge bounds the next
 tailwater grid, and the current grid remains eligible for refinement.
 All five stock occurrences of Fall River 9.55 reproduce the packed
-`Info` dataset, all 51 free-flow rows, and 40 of 50 stored submerged
-curves bitwise. The remaining differences include pressure-only
-energy-to-stage conversions and pressure-weir stages. [HEC-RAS Hydraulic Reference Manual, pressure flow](https://www.hec.usace.army.mil/confluence/rasdocs/ras1dtechref/7.0/modeling-bridges/hydraulic-computations-through-the-bridge/high-flow-computations).
+`Info` dataset, all 51 free-flow rows, and 46 of 50 stored submerged
+curves bitwise. When the pressure energy is below both energies at an
+ineffective-flow break, the stage search uses the real section and the
+pressure energy as its upper bound. This matches the pressure-only
+stages in curves 32, 33, 34, 36, and 37. At the configured maximum
+weir submergence, the pressure-weir calculation remains eligible. The
+standard-step switch applies above the limit. This also matches curve
+46. Curves 43, 44, 47, and 49 still differ. [HEC-RAS 7.0 User's Manual, bridge data](https://www.hec.usace.army.mil/confluence/rasdocs/rasum/7.0/entering-and-editing-geometric-data/bridges-and-culverts/entering-and-editing-bridge-data). [HEC-RAS Hydraulic Reference Manual, pressure flow](https://www.hec.usace.army.mil/confluence/rasdocs/ras1dtechref/7.0/modeling-bridges/hydraulic-computations-through-the-bridge/high-flow-computations).
 
 Read-only cross-section and connectivity comparisons are bitwise on
 all 64 evaluated datasets across each of the three Kentwood controls.

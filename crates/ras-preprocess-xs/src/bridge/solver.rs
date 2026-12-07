@@ -39,7 +39,7 @@ pub struct PressureSolution {
     pub pressure_energy: f32,
     pub split: Option<super::pressure::Split>,
     pub face: u8,
-    /// The roadway flow has reached the bridge's maximum weir submergence.
+    /// The roadway flow exceeds the bridge's maximum weir submergence.
     pub vetoed: bool,
     /// The last sluice iteration failed.
     pub failed: bool,
@@ -241,7 +241,7 @@ impl<'a> BridgeSolver<'a> {
                     // (no sluice): the native routine overwrites the working
                     // record before z1 is formed, so z1 = Et - the critical
                     // velocity head.
-                    let (z, e) = if env_flag!("B1_CONVERT_EA630_ONLY") {
+                    let (z, _) = if env_flag!("B1_CONVERT_EA630_ONLY") {
                         convert(&mut self.energy, pressure_energy)?
                     } else {
                         let hv_c = self.energy.exact_velocity_head(3, critical.stage, flow)?;
@@ -260,7 +260,9 @@ impl<'a> BridgeSolver<'a> {
                             hv_c,
                         )?
                     };
-                    (z, e, false)
+                    // The orifice relation supplies the energy of the pressure
+                    // solution. The stage search converges to a tolerance.
+                    (z, pressure_energy, false)
                 }
             };
             return Ok(PressureSolution {
@@ -391,7 +393,7 @@ impl<'a> BridgeSolver<'a> {
             None if split.converged => convert(&mut self.energy, split.energy)?,
             None => (f32::NAN, split.energy),
         };
-        let vetoed = split.weir.submergence >= high.max_submergence;
+        let vetoed = split.weir.submergence > high.max_submergence;
         Ok(PressureSolution {
             method: MethodCode::PressureWeir,
             stage,
@@ -675,11 +677,11 @@ mod tests {
 /// With one break b, the driver compares the
 /// target with the section's energy at b with the blocks active (E_act) and
 /// released (E_rel):
-/// - target >= E_act: one root solve in the original state;
+/// - target outside (E_rel, E_act): one root solve in the original state;
 /// - otherwise the intervals, each on a forced-state copy sharing one result
 ///   record: [z_c, b] with the blocks active, then [b, inf) with the blocks
-///   released if target > E_rel. A failed interval leaves its the native routine stage
-///   in the record, which is the next interval's first trial. The stored
+///   released. If the critical energy exceeds the target in the first
+///   interval, the next interval starts from that critical stage. The stored
 ///   stage is the highest successful one; its energy is the real section's.
 ///
 /// `record_hv` is word 3 of the working record when the driver forms z1 =
@@ -729,7 +731,10 @@ fn convert_energy(
                 "convert Q {flow} T {target} hv {hv} b {b} E_act {e_act} E_rel {e_rel} z_c {real:?}"
             );
         }
-        if target >= e_act {
+        // Both branches can contain a root only between their energies at the
+        // break. Outside that interval, search the real section using the
+        // target energy as the upper stage bound.
+        if target >= e_act || target <= e_rel {
             return plain(energy);
         }
         let mut record = entry;
@@ -769,9 +774,7 @@ fn convert_energy(
             }
         };
         attempt(energy, FORCED_ACTIVE, (z_c, b), z_c <= b);
-        if target > e_rel {
-            attempt(energy, FORCED_RELEASED, (b, 3.4e38), b < z_c);
-        }
+        attempt(energy, FORCED_RELEASED, (b, 3.4e38), b < z_c);
         if let Some(z) = best {
             return Ok((z, energy.exact_energy(3, z, flow)?));
         }
