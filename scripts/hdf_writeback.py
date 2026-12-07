@@ -62,7 +62,20 @@ SUPPORTED_FILE_VERSIONS = {
     FILE_VERSION,
     "HEC-RAS 7.0.2 October 2026",
 }
-STORAGE_POLYGON_AREA = "Geometry/Storage Areas/Polygon Area"
+STORAGE_GROUP = "Geometry/Storage Areas"
+STORAGE_POLYGON_AREA = f"{STORAGE_GROUP}/Polygon Area"
+STORAGE_ASSOCIATION_COLUMNS = {
+    "Infiltration": {"Initial Deficit", "Maximum Deficit", "Potential Percolation Rate"},
+    "Percent Impervious": {"ManningsN", "Percent Impervious"},
+}
+STORAGE_CLASSIFICATION_COLUMNS = {
+    "Classification Info", "Classification Value IDs", "Classification Value Fractions",
+}
+STORAGE_ASSOCIATION_DATASETS = frozenset(
+    f"{STORAGE_GROUP}/{family}/{column}"
+    for family, columns in STORAGE_ASSOCIATION_COLUMNS.items()
+    for column in columns | STORAGE_CLASSIFICATION_COLUMNS | {"Properties"}
+)
 STORAGE_POLYGON_INPUTS = (
     ("Geometry/Storage Areas/Polygon Info", "<i4"),
     ("Geometry/Storage Areas/Polygon Parts", "<i4"),
@@ -79,7 +92,9 @@ LAND_COVER_DATASETS = frozenset({
     f"{LAND_COVER_GROUP}/Polygon Parts",
     f"{LAND_COVER_GROUP}/Polygon Points",
 })
-SUPPORTED_GEOMETRY_DATASETS = frozenset({STORAGE_POLYGON_AREA}) | LAND_COVER_DATASETS
+SUPPORTED_GEOMETRY_DATASETS = (
+    frozenset({STORAGE_POLYGON_AREA}) | LAND_COVER_DATASETS | STORAGE_ASSOCIATION_DATASETS
+)
 CORRECTIONS_ATTRIBUTE = "ras-commander Corrections"
 WEIR_CONNECTIVITY = "Geometry/Structures/Default Weir Connectivity"
 REGION_GROUP = "Geometry/Land Cover (Manning's n)"
@@ -284,6 +299,119 @@ def validate_area(area: str, t: dict[str, np.ndarray], g: h5py.Group) -> list[st
     return checked
 
 
+def _association_path(parent: Path, reference: str) -> Path:
+    path = Path(reference.strip().replace("\\", "/"))
+    return path if path.is_absolute() else Path(os.path.normpath(parent / path))
+
+
+def _validate_storage_source_graph(parent: Path, family: str, reference: str, inputs: dict) -> None:
+    roles = {"reference_file", "layer", "dependency", "raster", "raster_aux"}
+    _check(isinstance(inputs, dict) and inputs.keys() == roles,
+           f"{family}: incomplete storage-area association source graph")
+    ref_path = _association_path(parent, reference)
+    if not ref_path.is_file():
+        basename = reference.replace("\\", "/").rsplit("/", 1)[-1].strip()
+        fallback = parent / "External Dependencies" / basename
+        if fallback.is_file():
+            ref_path = fallback
+    layer = ref_path
+    if ref_path.suffix.lower() in {".tif", ".tiff", ".img", ".vrt"}:
+        hdf = ref_path.with_suffix(".hdf")
+        if hdf.is_file():
+            layer = hdf
+
+    verified = {}
+
+    def bind(role: str, logical: Path | None) -> None:
+        record = inputs[role]
+        if logical is None:
+            _check(record is None, f"{family}: {role} source binding changed")
+            return
+        resolved = logical.resolve()
+        _check(logical.is_relative_to(parent) and resolved.is_relative_to(parent)
+               and resolved.is_file(), f"{family}: missing or external {role} source")
+        _check(isinstance(record, dict)
+               and record.get("logical") == logical.relative_to(parent).as_posix()
+               and record.get("resolved") == resolved.relative_to(parent).as_posix(),
+               f"{family}: {role} source binding changed")
+        verified[role] = resolved
+
+    bind("reference_file", ref_path if ref_path != layer else None)
+    bind("layer", layer)
+    try:
+        with h5py.File(verified["layer"], "r") as source:
+            dependencies = np.atleast_1d(source.attrs.get("Virtual Dependencies", ()))
+    except OSError as error:
+        raise ValidationError(f"{family}: could not read association source {layer}") from error
+    _check(dependencies.ndim == 1 and len(dependencies) <= 1,
+           f"{family}: unsupported storage-area classification dependencies")
+    dependency = None
+    if len(dependencies):
+        entry = dependencies[0]
+        _check(isinstance(entry, (str, bytes)), f"{family}: invalid storage-area dependency reference")
+        dependency = _association_path(layer.parent, entry.decode() if isinstance(entry, bytes) else entry)
+    bind("dependency", dependency)
+    raster = (dependency or layer).with_suffix(".tif")
+    bind("raster", raster)
+    aux = raster.with_name(raster.name + ".aux.xml")
+    bind("raster_aux", aux if aux.is_file() else None)
+
+    for role, source in verified.items():
+        _check(sha256(source) == inputs[role].get("sha256"),
+               f"{family}: {role} storage-area association source changed")
+
+
+def validate_storage_associations(
+    geom_arrays: dict[str, np.ndarray], f: h5py.File, target: Path, manifest: dict
+) -> bool:
+    paths = STORAGE_ASSOCIATION_DATASETS.intersection(geom_arrays)
+    if not paths:
+        return False
+
+    inputs = manifest.get("storage_area_association_inputs") or {}
+    references = inputs.get("references") or {}
+    sources = inputs.get("sources") or {}
+    families = {path.split("/")[2] for path in paths}
+    _check(families == references.keys() == sources.keys(), "storage-area association inputs are incomplete")
+    _check(STORAGE_POLYGON_AREA in geom_arrays, "storage-area association bundle is missing Polygon Area")
+    geometry = f["Geometry"]
+    parent = target.parent.resolve()
+    count = f[f"{STORAGE_GROUP}/Attributes"].shape[0]
+    for family in families:
+        prefix = f"{STORAGE_GROUP}/{family}"
+        _check(family not in geometry, f"{prefix}: storage-area parameter calibration is unsupported")
+        group = f[prefix]
+        attr = f"{family} Filename"
+        for owner in (geometry, group):
+            ref = owner.attrs.get(attr, "")
+            ref = (ref.decode() if isinstance(ref, bytes) else str(ref)).strip()
+            _check(ref == references[family], f"{prefix}: association reference changed")
+        _validate_storage_source_graph(parent, family, references[family], sources[family])
+        columns = STORAGE_ASSOCIATION_COLUMNS[family] | STORAGE_CLASSIFICATION_COLUMNS
+        if "Properties" in group:
+            columns = columns | {"Properties"}
+        _check(set(group) == columns and {f"{prefix}/{column}" for column in columns} <= paths,
+               f"{prefix}: incomplete storage-area association table")
+        info = geom_arrays[f"{prefix}/Classification Info"]
+        ids = geom_arrays[f"{prefix}/Classification Value IDs"]
+        fractions = geom_arrays[f"{prefix}/Classification Value Fractions"]
+        _check(info.shape == (count, 2) and ids.ndim == 1 and fractions.shape == ids.shape,
+               f"{prefix}: invalid classification table dimensions")
+        starts, counts = _packed(info, ids.size, prefix, allow_zero=False)
+        _check(bool(np.all(np.isfinite(fractions) & (fractions > 0) & (fractions <= 1))),
+               f"{prefix}: invalid classification fractions")
+        for start, length in zip(starts, counts):
+            stop = start + length
+            _check(len(set(ids[start:stop])) == length
+                   and abs(fractions[start:stop].sum(dtype=np.float64) - 1.0) < 1e-6,
+                   f"{prefix}: invalid classification row")
+        for column in STORAGE_ASSOCIATION_COLUMNS[family]:
+            values = geom_arrays[f"{prefix}/{column}"]
+            _check(values.shape == (count,) and bool(np.all(np.isfinite(values))),
+                   f"{prefix}/{column}: invalid parameter table")
+    return True
+
+
 def validate_land_cover_regions(geom_arrays: dict[str, np.ndarray], f: h5py.File) -> list[str]:
     """Check the resulting region group, using the target for tables outside the bundle."""
     if LAND_COVER_DATASETS.isdisjoint(geom_arrays):
@@ -465,7 +593,14 @@ def write_back(
         with h5py.File(g_hdf, "r") as f:
             fv = f.attrs["File Version"]
             fv = fv.decode() if isinstance(fv, bytes) else str(fv)
-            if fv not in SUPPORTED_FILE_VERSIONS:
+            has_storage_associations = validate_storage_associations(geom_arrays, f, g_hdf, manifest)
+            # A completed Mapper 7.x replay can retain the original 6.5 root label. Admit
+            # the existing layout only when the bundle supplies verified association inputs.
+            legacy_storage_layout = (
+                fv == "HEC-RAS 6.5 February 2024" and has_storage_associations and not one_d
+                and f.attrs.get("Units System") in (b"US Customary", "US Customary")
+            )
+            if fv not in SUPPORTED_FILE_VERSIONS and not legacy_storage_layout:
                 raise ValueError(f"root File Version {fv!r} not in {sorted(SUPPORTED_FILE_VERSIONS)!r}")
             if "file_version" in manifest and manifest["file_version"] != fv:
                 raise ValueError(
@@ -531,6 +666,7 @@ def write_back(
                             raise ValueError(f"{path}: {a.shape[0]} rows exceed maxshape {d.maxshape}")
                     if path == STORAGE_POLYGON_AREA:
                         _check(bool(np.all(np.isfinite(a) & (a >= 0))), f"{path}: values must be finite and non-negative")
+                    if path == STORAGE_POLYGON_AREA or path in STORAGE_ASSOCIATION_DATASETS:
                         want_sha = geom_meta.get(path, {}).get("source_inputs_sha256")
                         if not want_sha:
                             raise ValueError(
@@ -540,7 +676,7 @@ def write_back(
                         if got_sha != want_sha:
                             raise ValueError(
                                 f"{path}: target polygon inputs sha256 {got_sha} != bundle source {want_sha}; "
-                                "refusing to write stale Polygon Area"
+                                "refusing to write stale storage-area tables"
                             )
                         geom_inputs_verified[path] = True
                     geom_eq[path] = bool(d.shape == a.shape and d[()].tobytes() == a.astype(d.dtype).tobytes())

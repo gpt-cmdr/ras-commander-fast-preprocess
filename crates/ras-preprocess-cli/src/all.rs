@@ -870,11 +870,34 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
                 Some(inputs_sha256.as_str()),
             )?;
         }
+        let mut associations = serde_json::Map::new();
+        for table in &scope.storage_associations.datasets {
+            if let Some(b) = bundle.as_mut() {
+                b.put_geometry(
+                    &table.path,
+                    &table.dtype,
+                    table.shape.clone(),
+                    &table.bytes,
+                    Some(inputs_sha256.as_str()),
+                )?;
+            }
+            if args.compare {
+                let bitwise = g.read_raw(&table.path)?.is_some_and(|(shape, bytes)| {
+                    shape
+                        .iter()
+                        .copied()
+                        .eq(table.shape.iter().map(|&size| size as u64))
+                        && bytes == table.bytes
+                });
+                associations.insert(table.path.clone(), json!({"bitwise": bitwise}));
+            }
+        }
         let count = product.shape.first().copied().unwrap_or(0);
         let mut entry = json!({
             "count": count,
             "dataset": product.path,
             "source_inputs_sha256": inputs_sha256,
+            "associations": associations,
         });
         if args.compare {
             let rust_vals: Vec<f64> = product
@@ -937,6 +960,12 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
     });
     if let Some(sa) = storage_areas_report {
         report["storage_areas"] = sa;
+        if !scope.storage_associations.datasets.is_empty() {
+            report["storage_area_association_inputs"] = json!({
+                "references": scope.storage_associations.references,
+                "sources": scope.storage_associations.sources,
+            });
+        }
     }
     version.record(&mut report);
     scope.record(&args.g_hdf, &mut report);
@@ -1451,6 +1480,7 @@ impl Bundle {
             "one_d": report.get("one_d").cloned().unwrap_or(Value::Null),
             "culverts": report.get("culverts").cloned().unwrap_or(Value::Null),
             "geometry_datasets": self.geometry_entries,
+            "storage_area_association_inputs": report["storage_area_association_inputs"],
             "report": report,
         });
         std::fs::write(

@@ -92,10 +92,11 @@ pub const SA_2D_REASON: &str = "sa-2d-refused";
 ///   `Default Weir Connectivity`, and `GeomPreprocess` as stored. Validated bitwise on Bald Eagle
 ///   g01, g12, and g13 in both HEC-RAS 7.0.1 and 7.0.2 (and LWI ELC 2D tables). Like pure 2D and
 ///   `2d-connections`, root `File Version` warnings and strict `--require-supported-version`
-///   enforcement are handled by [`crate::version`] (RAS Mapper recomputes preserve 6.x `File
-///   Version` labels; `scripts/hdf_writeback.py` strictly enforces `7.0.1` / `7.0.2`).
-///   Storage-area association tables, unsupported storage-area modes, undecodable attribute
-///   tables, and SA connections with culverts, rating families (`Use RC Family`), or bridge modes
+///   enforcement are handled by [`crate::version`]. RAS Mapper recomputes can retain 6.x labels.
+///   Completed US survey foot geometries can also regenerate Deficit & Constant infiltration
+///   from a single soils dependency and percent impervious from a land-cover raster.
+///   Other association forms, unsupported storage-area modes, undecodable attribute tables,
+///   and SA connections with culverts, rating families (`Use RC Family`), or bridge modes
 ///   are refused before anything is written ([`SA_2D_REASON`]). The sole exception is a single
 ///   7.0.2 storage-to-2D weir with retained LA/3 products and either no culvert or a
 ///   single supported default box-culvert barrel.
@@ -258,20 +259,6 @@ pub struct Sa2dRefusalItem {
     pub reason: String,
 }
 
-/// Escape terminal control characters from untrusted HDF group/object names while leaving
-/// ordinary printable labels intact.
-fn sanitize_label(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for c in s.chars() {
-        if c.is_control() {
-            out.extend(c.escape_debug());
-        } else {
-            out.push(c);
-        }
-    }
-    out
-}
-
 /// Plain-text boolean flag (`False` / `0` / blank => false; `True` / `-1` / `1` / unknown => true
 /// so unrecognized values fail closed).
 fn parse_text_bool_flag(v: &str) -> bool {
@@ -428,25 +415,9 @@ fn sa_2d_refusals(
         None => None,
     };
 
-    // 1. Storage-area association subgroups (infiltration, land cover, etc.) are not computed.
-    if let Ok(group) = file.group(ras_commander_fast_preprocess_xs::STORAGE_AREAS) {
-        let (mut groups, _) = group.member_names()?;
-        groups.sort();
-        if !groups.is_empty() {
-            let safe: Vec<String> = groups.iter().map(|s| sanitize_label(s)).collect();
-            items.push(Sa2dRefusalItem {
-                component: Component::StorageAreas,
-                reason: format!(
-                    "storage-areas: association tables ({}) are not computed",
-                    safe.join(", ")
-                ),
-            });
-        }
-    }
-
     let mut storage_names = BTreeSet::new();
 
-    // 2. Storage-area Mode must be authored (`Elev Vol RC`, `Area x Depth`, or blank).
+    // Storage-area Mode must be authored (`Elev Vol RC`, `Area x Depth`, or blank).
     if let Ok(ds) = file.dataset("Geometry/Storage Areas/Attributes") {
         let row_count = ds.shape().first().copied().unwrap_or(0);
         if row_count > 0 {
@@ -909,9 +880,9 @@ pub struct Scope {
     /// (2D flow areas + storage areas / SA connections, no 1D river components, and no
     /// refused storage-area or SA-connection forms).
     pub sa_2d_qualified: bool,
-    /// Storage-area / SA-connection form refusals inside a mixed SA + 2D geometry that were
-    /// not overridden with `--allow-unqualified-component`.
+    /// Storage-area association and mixed SA / 2D form refusals after component overrides.
     pub sa_2d_refusals: Vec<Sa2dRefusalItem>,
+    pub(crate) storage_associations: crate::storage_associations::Products,
 }
 
 impl Scope {
@@ -942,11 +913,21 @@ impl Scope {
         } else {
             xs_scope_reason(&features, file_version.as_deref(), has_2d_areas)
         };
-        let all_sa_2d_refusals = if mixed_sa_2d {
+        let mut all_sa_2d_refusals = if mixed_sa_2d {
             sa_2d_refusals(g, &features, file_version.as_deref())?
         } else {
             Vec::new()
         };
+        let mut storage_associations = crate::storage_associations::Products::default();
+        if features.count(Component::StorageAreas) > 0 {
+            match crate::storage_associations::compute(g, mixed_sa_2d) {
+                Ok(products) => storage_associations = products,
+                Err(error) => all_sa_2d_refusals.push(Sa2dRefusalItem {
+                    component: Component::StorageAreas,
+                    reason: format!("storage-areas: {error:#}"),
+                }),
+            }
+        }
         let sa_2d_qualified = mixed_sa_2d && all_sa_2d_refusals.is_empty();
         // The pipe path computes pump cells. The 1D path checks endpoint support and computes
         // the pump's solver connectivity with the cross-section bundle.
@@ -995,6 +976,7 @@ impl Scope {
             mixed_river,
             sa_2d_qualified,
             sa_2d_refusals,
+            storage_associations,
         })
     }
 

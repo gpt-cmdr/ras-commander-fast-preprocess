@@ -1,0 +1,358 @@
+{
+  "engine_binary_sha256": "e8cfea0ba320bae4382e0a97770f677124c7251b289a6551e596a7703da11135",
+  "native_runs": 0,
+  "cases": [
+    {
+      "run": "r1",
+      "native_reference_sha256": "c017189fd6ed53285ced9821c65e2ff48bb62b1d217c7287845ca58936b5ac49",
+      "groups": {
+        "2D": 20,
+        "Storage-area associations": 12,
+        "Storage-area polygon": 1
+      },
+      "datasets": {
+        "Geometry/2D Flow Areas/<flow area>/Faces Profile Info": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Faces Profile Values": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Cells Center Manning's n": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Infiltration/Maximum Deficit": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Infiltration/Initial Deficit": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Infiltration/Potential Percolation Rate": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Infiltration/Cell Center Classifications": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Infiltration/Face Center Classifications": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Percent Impervious/Percent Impervious": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Percent Impervious/Cell Center Classifications": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Percent Impervious/Face Center Classifications": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Faces Area Elevation Info": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Faces Area Elevation Values": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Faces Minimum Elevation": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Faces Low Elevation Centroid": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Cells Volume Elevation Info": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Cells Volume Elevation Values": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Cells Surface Area": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Cells Minimum Elevation": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/FacePoints Elevation": {
+          "bitwise": true
+        },
+        "Geometry/Storage Areas/Polygon Area": {
+          "bitwise": true
+        },
+        "Geometry/Storage Areas/Infiltration/Classification Info": {
+          "bitwise": true
+        },
+        "Geometry/Storage Areas/Infiltration/Classification Value IDs": {
+          "bitwise": true
+        },
+        "Geometry/Storage Areas/Infiltration/Classification Value Fractions": {
+          "bitwise": true
+        },
+        "Geometry/Storage Areas/Infiltration/Maximum Deficit": {
+          "bitwise": true
+        },
+        "Geometry/Storage Areas/Infiltration/Initial Deficit": {
+          "bitwise": true
+        },
+        "Geometry/Storage Areas/Infiltration/Potential Percolation Rate": {
+          "bitwise": true
+        },
+        "Geometry/Storage Areas/Infiltration/Properties": {
+          "bitwise": true
+        },
+        "Geometry/Storage Areas/Percent Impervious/Classification Info": {
+          "bitwise": true
+        },
+        "Geometry/Storage Areas/Percent Impervious/Classification Value IDs": {
+          "bitwise": true
+        },
+        "Geometry/Storage Areas/Percent Impervious/Classification Value Fractions": {
+          "bitwise": true
+        },
+        "Geometry/Storage Areas/Percent Impervious/ManningsN": {
+          "bitwise": true
+        },
+        "Geometry/Storage Areas/Percent Impervious/Percent Impervious": {
+          "bitwise": true
+        }
+      },
+      "native_version": "Windows HEC-RAS 7.0.2",
+      "input_file_version": "HEC-RAS 6.5 February 2024",
+      "storage_polygon_inputs_sha256": "c8e8aa70a0828424d278fb266f6a1521ba5eeb8736f687401b99da676248b9f8",
+      "verified_classification_source_files": 6
+    },
+    {
+      "run": "r2",
+      "native_reference_sha256": "17b5144fbf145b8a4779dbbd84d833b0610f54c6107db573494f3054bed10187",
+      "groups": {
+        "2D": 20,
+        "Storage-area associations": 12,
+        "Storage-area polygon": 1
+      },
+      "datasets": {
+        "Geometry/2D Flow Areas/<flow area>/Faces Profile Info": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Faces Profile Values": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Cells Center Manning's n": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Infiltration/Maximum Deficit": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Infiltration/Initial Deficit": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Infiltration/Potential Percolation Rate": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Infiltration/Cell Center Classifications": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Infiltration/Face Center Classifications": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Percent Impervious/Percent Impervious": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Percent Impervious/Cell Center Classifications": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Percent Impervious/Face Center Classifications": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Faces Area Elevation Info": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Faces Area Elevation Values": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Faces Minimum Elevation": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Faces Low Elevation Centroid": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Cells Volume Elevation Info": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Cells Volume Elevation Values": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Cells Surface Area": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Cells Minimum Elevation": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/FacePoints Elevation": {
+          "bitwise": true
+        },
+        "Geometry/Storage Areas/Polygon Area": {
+          "bitwise": true
+        },
+        "Geometry/Storage Areas/Infiltration/Classification Info": {
+          "bitwise": true
+        },
+        "Geometry/Storage Areas/Infiltration/Classification Value IDs": {
+          "bitwise": true
+        },
+        "Geometry/Storage Areas/Infiltration/Classification Value Fractions": {
+          "bitwise": true
+        },
+        "Geometry/Storage Areas/Infiltration/Maximum Deficit": {
+          "bitwise": true
+        },
+        "Geometry/Storage Areas/Infiltration/Initial Deficit": {
+          "bitwise": true
+        },
+        "Geometry/Storage Areas/Infiltration/Potential Percolation Rate": {
+          "bitwise": true
+        },
+        "Geometry/Storage Areas/Infiltration/Properties": {
+          "bitwise": true
+        },
+        "Geometry/Storage Areas/Percent Impervious/Classification Info": {
+          "bitwise": true
+        },
+        "Geometry/Storage Areas/Percent Impervious/Classification Value IDs": {
+          "bitwise": true
+        },
+        "Geometry/Storage Areas/Percent Impervious/Classification Value Fractions": {
+          "bitwise": true
+        },
+        "Geometry/Storage Areas/Percent Impervious/ManningsN": {
+          "bitwise": true
+        },
+        "Geometry/Storage Areas/Percent Impervious/Percent Impervious": {
+          "bitwise": true
+        }
+      },
+      "native_version": "Windows HEC-RAS 7.0.2",
+      "input_file_version": "HEC-RAS 6.5 February 2024",
+      "storage_polygon_inputs_sha256": "c8e8aa70a0828424d278fb266f6a1521ba5eeb8736f687401b99da676248b9f8",
+      "verified_classification_source_files": 6
+    },
+    {
+      "run": "701-A",
+      "native_reference_sha256": "0153f9b4b6feada1c2ffe70834afd58b7440d04ba5f9e6b451c195eddd76fd41",
+      "groups": {
+        "2D": 20,
+        "Storage-area associations": 12,
+        "Storage-area polygon": 1
+      },
+      "datasets": {
+        "Geometry/2D Flow Areas/<flow area>/Faces Profile Info": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Faces Profile Values": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Cells Center Manning's n": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Infiltration/Maximum Deficit": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Infiltration/Initial Deficit": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Infiltration/Potential Percolation Rate": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Infiltration/Cell Center Classifications": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Infiltration/Face Center Classifications": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Percent Impervious/Percent Impervious": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Percent Impervious/Cell Center Classifications": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Percent Impervious/Face Center Classifications": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Faces Area Elevation Info": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Faces Area Elevation Values": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Faces Minimum Elevation": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Faces Low Elevation Centroid": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Cells Volume Elevation Info": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Cells Volume Elevation Values": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Cells Surface Area": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/Cells Minimum Elevation": {
+          "bitwise": true
+        },
+        "Geometry/2D Flow Areas/<flow area>/FacePoints Elevation": {
+          "bitwise": true
+        },
+        "Geometry/Storage Areas/Polygon Area": {
+          "bitwise": true
+        },
+        "Geometry/Storage Areas/Infiltration/Classification Info": {
+          "bitwise": true
+        },
+        "Geometry/Storage Areas/Infiltration/Classification Value IDs": {
+          "bitwise": true
+        },
+        "Geometry/Storage Areas/Infiltration/Classification Value Fractions": {
+          "bitwise": true
+        },
+        "Geometry/Storage Areas/Infiltration/Maximum Deficit": {
+          "bitwise": true
+        },
+        "Geometry/Storage Areas/Infiltration/Initial Deficit": {
+          "bitwise": true
+        },
+        "Geometry/Storage Areas/Infiltration/Potential Percolation Rate": {
+          "bitwise": true
+        },
+        "Geometry/Storage Areas/Infiltration/Properties": {
+          "bitwise": true
+        },
+        "Geometry/Storage Areas/Percent Impervious/Classification Info": {
+          "bitwise": true
+        },
+        "Geometry/Storage Areas/Percent Impervious/Classification Value IDs": {
+          "bitwise": true
+        },
+        "Geometry/Storage Areas/Percent Impervious/Classification Value Fractions": {
+          "bitwise": true
+        },
+        "Geometry/Storage Areas/Percent Impervious/ManningsN": {
+          "bitwise": true
+        },
+        "Geometry/Storage Areas/Percent Impervious/Percent Impervious": {
+          "bitwise": true
+        }
+      },
+      "native_version": "Windows HEC-RAS 7.0.1",
+      "input_file_version": "HEC-RAS 6.5 February 2024",
+      "storage_polygon_inputs_sha256": "c8e8aa70a0828424d278fb266f6a1521ba5eeb8736f687401b99da676248b9f8",
+      "verified_classification_source_files": 6
+    }
+  ],
+  "writeback": {
+    "bitwise_datasets": 33,
+    "changed_storage_datasets_verified": 13,
+    "sha256": "63b58619fb2774722454e4ad7cfb87108d7821da0a804de4588002978e7f5a2b",
+    "fixture": "r1 disposable completed geometry copy",
+    "method": "Cleared the storage-area outputs, applied the generated bundle, and checked all emitted datasets byte for byte."
+  },
+  "engine_commit": "aedce977cd6bff20b1313c16fda7969c75eee651",
+  "geometry": "RM-03",
+  "scope_overrides": []
+}
