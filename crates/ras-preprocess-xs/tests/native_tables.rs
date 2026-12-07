@@ -185,7 +185,10 @@ fn native_profile_at(lines: &[&str], count_line: usize) -> Result<Vec<[f32; 2]>>
 
 #[test]
 fn multiple_opening_bridge_faces_match_native() -> Result<()> {
-    use ras_commander_fast_preprocess_xs::multiple_openings::bridge_face_profiles;
+    use ras_commander_fast_preprocess_xs::bridge::Friction;
+    use ras_commander_fast_preprocess_xs::multiple_openings::{
+        bridge_candidates, bridge_face_profiles,
+    };
 
     let Some(path) = multiple_opening_fixture("beaver.g02.hdf") else {
         return Ok(());
@@ -208,6 +211,30 @@ fn multiple_opening_bridge_faces_match_native() -> Result<()> {
         panic!("expected two bridge openings");
     };
     assert_eq!([main.opening_index, relief.opening_index], [1, 2]);
+
+    let candidates = bridge_candidates(&hdf, Friction::AverageConveyance)?;
+    let [(candidate_name, candidates)] = candidates.as_slice() else {
+        panic!("expected one crossing with bridge candidates");
+    };
+    assert_eq!(candidate_name, crossing);
+    assert_eq!(candidates.len(), 2);
+    for ((index, candidate), face) in candidates.iter().zip(faces) {
+        assert_eq!(*index, face.opening_index);
+        for (source, expected) in candidate.open_faces().iter().zip(face.open.iter().rev()) {
+            assert_eq!(&source.points, expected);
+        }
+        for (source, expected) in candidate.sections()[1..3]
+            .iter()
+            .zip(face.with_piers.iter().rev())
+        {
+            assert_eq!(&source.points, expected);
+        }
+    }
+    assert_eq!(candidates[0].1.methods.momentum_cd, Some(2.0));
+    assert_eq!(candidates[0].1.methods.yarnell_k, Some(1.25));
+    assert!(!candidates[0].1.methods.high_energy);
+    assert_eq!(candidates[1].1.methods.momentum_cd, None);
+    assert!(candidates[1].1.methods.high_energy);
 
     let run = std::fs::read_to_string(run_path)?;
     let lines: Vec<_> = run.lines().collect();

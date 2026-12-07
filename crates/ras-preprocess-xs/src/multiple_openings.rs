@@ -9,13 +9,16 @@ use std::collections::BTreeMap;
 use anyhow::{Context, Result, bail, ensure};
 use ras_commander_fast_preprocess_hdf::GeometryHdf;
 
-use crate::bridge::geometry::{Face, pairs, profile, rectangular_face, rectangular_window};
-use crate::bridge::{SectionHydraulics, tailwaters};
+use crate::bridge::geometry::{
+    BridgeInputs, Face, approach_transition, build_bridge, pairs, profile, rectangular_face,
+    rectangular_window, structure_bridge_coefficients,
+};
+use crate::bridge::{BridgeGeometry, Friction, SectionHydraulics, tailwaters};
 use crate::culvert::{
     PointSolve, Range, RatingRangeInputs, assign_reference_discharge, find_rating_range,
     inlet_area_sum, read_group, reference_discharge_bounds, upstream_stage,
 };
-use crate::geometry::{Record, floats, integer, read_geometry, records, text};
+use crate::geometry::{Geometry, Record, floats, integer, read_geometry, records, text};
 use crate::hydraulic::sum_f32;
 
 const STRUCTURES: &str = "Geometry/Structures";
@@ -157,7 +160,7 @@ pub struct BridgeFaceProfiles {
 /// authored stagnation limits bound the flow split at the approach sections.
 pub fn bridge_face_profiles(hdf: &GeometryHdf) -> Result<Vec<(String, Vec<BridgeFaceProfiles>)>> {
     let crossings = read_multiple_openings(hdf)?;
-    let faces = rectangular_bridge_faces(hdf, &crossings)?;
+    let faces = rectangular_bridge_faces(hdf, &crossings, None)?;
     Ok(crossings
         .into_iter()
         .zip(faces)
@@ -175,17 +178,118 @@ pub fn bridge_face_profiles(hdf: &GeometryHdf) -> Result<Vec<(String, Vec<Bridge
         .collect())
 }
 
+/// The bridge candidates in one crossing, indexed in authored opening order.
+pub type OpeningBridges = Vec<(usize, BridgeGeometry)>;
+
+/// Read experimental bridge solvers directly from the multiple-opening geometry.
+/// Each bridge uses its own coefficient record and face profiles, with the
+/// crossing's whole approaches and roadway. The caller must partition the
+/// approaches and roadway at the trial stagnation stations before balancing
+/// more than one opening.
+pub fn bridge_candidates(
+    hdf: &GeometryHdf,
+    friction: Friction,
+) -> Result<Vec<(String, OpeningBridges)>> {
+    let crossings = read_multiple_openings(hdf)?;
+    if !has_bridge(&crossings) {
+        return Ok(crossings
+            .into_iter()
+            .map(|c| (c.name, Vec::new()))
+            .collect());
+    }
+    let file = hdf.file();
+    let geometry = read_geometry(hdf)?;
+    let attributes = records(&file.dataset(ATTRIBUTES)?)?;
+    let table_info = records(&file.dataset(&format!("{STRUCTURES}/Table Info"))?)?;
+    let profiles = pairs(file, "Profile Data")?;
+    let coefficients =
+        records(&file.dataset(&format!("{STRUCTURES}/Bridge Coefficient Attributes"))?)?;
+    let section_attributes = records(&file.dataset("Geometry/Cross Sections/Attributes")?)?;
+    ensure!(
+        section_attributes.len() == geometry.sections.len(),
+        "cross-section attribute length mismatch"
+    );
+    let faces = rectangular_bridge_faces(hdf, &crossings, Some(&geometry))?;
+
+    crossings
+        .into_iter()
+        .zip(faces)
+        .map(|(crossing, faces)| {
+            let row = &attributes[crossing.structure_index];
+            let coefficients =
+                structure_bridge_coefficients(&coefficients, crossing.structure_index);
+            ensure!(
+                coefficients.len() == faces.len(),
+                "{}: expected one coefficient record per bridge opening",
+                crossing.name
+            );
+            if faces.is_empty() {
+                return Ok((crossing.name, Vec::new()));
+            }
+            let info = table_info
+                .get(crossing.structure_index)
+                .context("missing Table Info")?;
+            let approach = |face| approach_index(&geometry, row, face);
+            let [ds, us] = [approach("DS")?, approach("US")?];
+            let transitions = [
+                approach_transition(&section_attributes[ds])?,
+                approach_transition(&section_attributes[us])?,
+            ];
+            let roadway = [
+                profile(&profiles, info, "DS BR Weir Profile")?,
+                profile(&profiles, info, "US BR Weir Profile")?,
+            ];
+            let bridges = faces
+                .into_iter()
+                .zip(coefficients)
+                .map(|((index, [us_face, ds_face]), c)| {
+                    let bridge = build_bridge(BridgeInputs {
+                        structure: row,
+                        coefficients: c,
+                        approaches: [geometry.sections[ds].clone(), geometry.sections[us].clone()],
+                        faces: [ds_face, us_face],
+                        transitions,
+                        roadway,
+                        friction,
+                    })
+                    .with_context(|| format!("{}: bridge opening {}", crossing.name, index + 1))?;
+                    Ok((index, bridge))
+                })
+                .collect::<Result<_>>()?;
+            Ok((crossing.name, bridges))
+        })
+        .collect()
+}
+
 type IndexedFaces = (usize, [Face; 2]);
+
+fn has_bridge(crossings: &[MultipleOpening]) -> bool {
+    crossings
+        .iter()
+        .flat_map(|crossing| &crossing.openings)
+        .any(|opening| opening.kind == OpeningKind::Bridge)
+}
+
+fn approach_index(geometry: &Geometry, row: &Record, face: &str) -> Result<usize> {
+    let id = format!(
+        "{}, {} ({})",
+        text(row, &format!("{face} River"))?,
+        text(row, &format!("{face} Reach"))?,
+        text(row, &format!("{face} RS"))?,
+    );
+    geometry
+        .sections
+        .iter()
+        .position(|section| section.id == id)
+        .with_context(|| format!("missing {face} approach {id}"))
+}
 
 fn rectangular_bridge_faces(
     hdf: &GeometryHdf,
     crossings: &[MultipleOpening],
+    geometry: Option<&Geometry>,
 ) -> Result<Vec<Vec<IndexedFaces>>> {
-    if !crossings
-        .iter()
-        .flat_map(|crossing| &crossing.openings)
-        .any(|opening| opening.kind == OpeningKind::Bridge)
-    {
+    if !has_bridge(crossings) {
         return Ok(crossings.iter().map(|_| Vec::new()).collect());
     }
 
@@ -197,7 +301,14 @@ fn rectangular_bridge_faces(
         Ok(dataset) => (records(&dataset)?, pairs(file, "Pier Data")?),
         Err(_) => (Vec::new(), Vec::new()),
     };
-    let geometry = read_geometry(hdf)?;
+    let loaded;
+    let geometry = match geometry {
+        Some(geometry) => geometry,
+        None => {
+            loaded = read_geometry(hdf)?;
+            &loaded
+        }
+    };
     crossings
         .iter()
         .map(|crossing| {
@@ -221,17 +332,7 @@ fn rectangular_bridge_faces(
                     "{}: explicit {face} bridge ground profile",
                     crossing.name,
                 );
-                let id = format!(
-                    "{}, {} ({})",
-                    text(row, &format!("{face} River"))?,
-                    text(row, &format!("{face} Reach"))?,
-                    text(row, &format!("{face} RS"))?,
-                );
-                let approach = geometry
-                    .sections
-                    .iter()
-                    .find(|s| s.id == id)
-                    .with_context(|| format!("missing {face} approach {id}"))?;
+                let approach = &geometry.sections[approach_index(geometry, row, face)?];
                 let deck = profile(&profiles, info, &format!("{face} BR Lid Profile"))?;
                 let windows: Vec<_> = deck
                     .windows(4)
@@ -338,7 +439,7 @@ pub fn initial_flow_distribution(
         }
     }
 
-    let faces = rectangular_bridge_faces(hdf, &crossings)?;
+    let faces = rectangular_bridge_faces(hdf, &crossings, None)?;
     crossings
         .into_iter()
         .zip(faces)
@@ -563,6 +664,27 @@ pub fn default_submerged_tailwaters(
 mod tests {
     use super::*;
     use ras_commander_fast_preprocess_hdf::AttrValue::{F32, I64, Text};
+
+    #[test]
+    fn bridge_coefficients_follow_the_opening_order_within_a_structure() {
+        let rows = [(1, 6), (0, 2), (1, 0), (0, 1)].map(|(owner, method)| {
+            [
+                ("Structure ID".into(), I64(owner)),
+                ("Method".into(), I64(method)),
+            ]
+            .into_iter()
+            .collect()
+        });
+        let methods = |owner| {
+            structure_bridge_coefficients(&rows, owner)
+                .into_iter()
+                .map(|row| integer(row, "Method").unwrap())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(methods(0), [2, 1]);
+        assert_eq!(methods(1), [6, 0]);
+        assert!(methods(2).is_empty());
+    }
 
     #[test]
     fn initial_split_assigns_zero_to_dry_openings() {

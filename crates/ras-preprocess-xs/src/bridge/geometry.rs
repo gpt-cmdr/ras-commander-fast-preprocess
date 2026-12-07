@@ -292,32 +292,12 @@ pub fn read_bridges(
                     "structure type {} is outside the single-bridge scope",
                     text(row, "Type")?
                 );
-                ensure!(floats(row, "Weir Skew")? == 0.0, "skewed bridge deck");
-                let coefficients = coefficient_rows
-                    .iter()
-                    .filter(|c| integer(c, "Structure ID").is_ok_and(|id| id as usize == index))
-                    .collect::<Vec<_>>();
+                let coefficients = structure_bridge_coefficients(&coefficient_rows, index);
                 ensure!(
                     coefficients.len() == 1,
                     "expected one bridge coefficient record"
                 );
                 let c = coefficients[0];
-                let enabled = |flag: &str| integer(c, flag).map(|v| v != 0);
-                let methods = Methods {
-                    selected: integer(c, "Method")?,
-                    energy: enabled("Low Standard Step")?,
-                    momentum_cd: enabled("Use Momentum")?
-                        .then(|| floats(c, "Momentum Cd"))
-                        .transpose()?,
-                    yarnell_k: enabled("Use Yarnell")?
-                        .then(|| floats(c, "Yarnell K"))
-                        .transpose()?,
-                    wspro: enabled("Use WSPro")?,
-                    high_energy: enabled("Use High Standard Step")?,
-                    momentum_friction: integer(row, "Use Friction in Momentum")? != 0,
-                    momentum_weight: integer(row, "Use Weight in Momentum")? != 0,
-                };
-                ensure!(!methods.wspro, "WSPRO method is not implemented");
                 let mut indices = [0; 2];
                 for (slot, face) in ["DS", "US"].into_iter().enumerate() {
                     let section_id = format!(
@@ -346,140 +326,222 @@ pub fn read_bridges(
                     &pier_data,
                     "DS",
                 )?;
-                let us_face =
-                    interior(&upstream, info, &profiles, local_piers, &pier_data, "US")?;
-                let (ds_soffit, us_soffit) = (ds_face.soffit, us_face.soffit);
-                let lid_min = [ds_face.lid_min, us_face.lid_min];
-                let pier_ground = [ds_face.pier_ground.clone(), us_face.pier_ground.clone()];
-                let upstream_distance = floats(row, "Upstream Distance")?;
-                let deck_width = floats(row, "Weir Width")?;
-                let downstream_lengths = upstream
-                    .lengths
-                    .map(|length| length - upstream_distance - deck_width);
-                let outer_loss = |lengths, section: usize| -> Result<ReachLoss> {
-                    Ok(ReachLoss {
-                        lengths,
-                        contraction: floats(&section_attributes[section], "Contr")?,
-                        expansion: floats(&section_attributes[section], "Expan")?,
-                        friction,
-                    })
-                };
-                // Zero bridge coefficients are unset in the authored record. The
-                // interior step then uses the upstream approach coefficients;
-                // Bridge Hydraulics agrees only with that reading (B1 status).
-                let authored = [floats(row, "BR Contraction")?, floats(row, "BR Expansion")?];
-                let interior = if authored == [0.0, 0.0] {
-                    [
-                        floats(&section_attributes[us], "Contr")?,
-                        floats(&section_attributes[us], "Expan")?,
-                    ]
-                } else {
-                    authored
-                };
-                let losses = [
-                    outer_loss(downstream_lengths, ds)?,
-                    ReachLoss {
-                        lengths: [deck_width; 3],
-                        contraction: interior[0],
-                        expansion: interior[1],
-                        friction,
-                    },
-                    outer_loss([upstream_distance; 3], us)?,
-                ];
-                // Restrict the diagnostic to stages beneath the open-channel deck.
-                let ceilings = [ds_soffit, ds_soffit, us_soffit, us_soffit].map(f32::next_down);
-                let high = |face: &str| -> Result<f32> {
-                    Ok(profile(&profiles, info, &format!("{face} BR Weir Profile"))?
-                        .iter()
-                        .map(|p| p[1])
-                        .fold(f32::NEG_INFINITY, f32::max))
-                };
-                let ground_top = |s: &Section| {
-                    s.points.iter().map(|p| p[1]).fold(f32::NEG_INFINITY, f32::max)
-                };
-                let banks = |s: &Section, banks: [f32; 2]| -> Result<[f32; 2]> {
-                    Ok([ground_at(&s.points, banks[0])?, ground_at(&s.points, banks[1])?])
-                };
-                let bank_ground = [
-                    banks(&downstream, downstream.banks)?,
-                    banks(&downstream, ds_face.section.banks)?,
-                    banks(&upstream, us_face.section.banks)?,
-                    banks(&upstream, upstream.banks)?,
-                ];
-                let top_ground = [
-                    ground_top(&downstream),
-                    ground_top(&downstream),
-                    ground_top(&upstream),
-                    ground_top(&upstream),
-                ];
-                let deck = |face: &str| profile(&profiles, info, &format!("{face} BR Weir Profile")).map(<[_]>::to_vec);
-                let weir_c = floats(row, "Weir Coef")?;
-                ensure!(
-                    text(row, "Weir Shape")? == "Broad Crested",
-                    "ogee roadway is not implemented"
-                );
-                let high_flow = HighFlow {
-                    cd_pressure: floats(c, "Submerged Inlet-Outlet Cd")?,
-                    cd_sluice: floats(c, "Submerged Inlet Cd")?,
-                    max_submergence: floats(row, "Weir Max Submergence")?,
-                    roadways: [
-                        super::pressure::Roadway::build(&upstream.points, &upstream.manning, &deck("US")?, us_face.section.banks, weir_c),
-                        super::pressure::Roadway::build(&downstream.points, &downstream.manning, &deck("DS")?, ds_face.section.banks, weir_c),
+                let us_face = interior(&upstream, info, &profiles, local_piers, &pier_data, "US")?;
+                let roadway =
+                    |face: &str| profile(&profiles, info, &format!("{face} BR Weir Profile"));
+                build_bridge(BridgeInputs {
+                    structure: row,
+                    coefficients: c,
+                    approaches: [downstream, upstream],
+                    faces: [ds_face, us_face],
+                    transitions: [
+                        approach_transition(&section_attributes[ds])?,
+                        approach_transition(&section_attributes[us])?,
                     ],
-                    max_flow: floats(row, "HTAB Max Flow")?,
-                    eg_criteria: if integer(row, "Use EG for Pressure Criteria")? != 0 { 1.0 } else { 0.0 },
-                };
-                let (ds_high, us_high) = (high("DS")?, high("US")?);
-                // field F of each face: the lowest deck elevation above the
-                // ground.
-                let deck_low = [
-                    super::pressure::Roadway::deck_low(&downstream.points, &deck("DS")?),
-                    super::pressure::Roadway::deck_low(&upstream.points, &deck("US")?),
-                ];
-                let faces_above = [
-                    FaceAbove::new(
-                        ds_face.tall.clone(),
-                        ds_face.openings.clone(),
-                        ds_soffit,
-                        ds_high,
-                        high_flow.roadways[1].spans.clone(),
-                    ),
-                    FaceAbove::new(
-                        us_face.tall.clone(),
-                        us_face.openings.clone(),
-                        us_soffit,
-                        us_high,
-                        high_flow.roadways[0].spans.clone(),
-                    ),
-                ];
-                let authored_check = floats(c, "Low Cord Weir Check")?;
-                ensure!(
-                    !authored_check.is_finite() || authored_check == us_soffit,
-                    "Low Cord Weir Check {authored_check} differs from the low chord {us_soffit}:                      the readers of bridge +0xd0 are not mapped"
-                );
-                Ok(BridgeGeometry {
-                    low_chord_check: if authored_check.is_finite() { authored_check } else { us_soffit },
-                    deck_low,
-                    lid_min,
-                    faces_above,
-                    high_flow,
-                    hw_max: floats(row, "HTAB HW Max")?,
-                    chords: [(ds_soffit, high("DS")?), (us_soffit, high("US")?)],
-                    bank_ground,
-                    top_ground,
-                    tables: TableOptions::default(),
-                    id: id.clone(),
-                    methods,
-                    sections: [downstream, ds_face.section, us_face.section, upstream],
-                    open_faces: [ds_face.open, us_face.open],
-                    ceilings,
-                    losses,
-                    pier_ground,
+                    roadway: [roadway("DS")?, roadway("US")?],
+                    friction,
                 })
             })();
             Ok((id, result))
         })
         .collect()
+}
+
+pub(crate) struct BridgeInputs<'a> {
+    pub structure: &'a Record,
+    pub coefficients: &'a Record,
+    pub approaches: [Section; 2],
+    pub faces: [Face; 2],
+    pub transitions: [[f32; 2]; 2],
+    pub roadway: [&'a [[f32; 2]]; 2],
+    pub friction: Friction,
+}
+
+pub(crate) fn structure_bridge_coefficients(rows: &[Record], index: usize) -> Vec<&Record> {
+    rows.iter()
+        .filter(|c| integer(c, "Structure ID").is_ok_and(|id| id as usize == index))
+        .collect()
+}
+
+pub(crate) fn approach_transition(section: &Record) -> Result<[f32; 2]> {
+    Ok([floats(section, "Contr")?, floats(section, "Expan")?])
+}
+
+pub(crate) fn build_bridge(inputs: BridgeInputs<'_>) -> Result<BridgeGeometry> {
+    let BridgeInputs {
+        structure: row,
+        coefficients: c,
+        approaches: [downstream, upstream],
+        faces: [ds_face, us_face],
+        transitions: [downstream_transition, upstream_transition],
+        roadway: [ds_road, us_road],
+        friction,
+    } = inputs;
+    ensure!(floats(row, "Weir Skew")? == 0.0, "skewed bridge deck");
+    let enabled = |flag: &str| integer(c, flag).map(|v| v != 0);
+    let methods = Methods {
+        selected: integer(c, "Method")?,
+        energy: enabled("Low Standard Step")?,
+        momentum_cd: enabled("Use Momentum")?
+            .then(|| floats(c, "Momentum Cd"))
+            .transpose()?,
+        yarnell_k: enabled("Use Yarnell")?
+            .then(|| floats(c, "Yarnell K"))
+            .transpose()?,
+        wspro: enabled("Use WSPro")?,
+        high_energy: enabled("Use High Standard Step")?,
+        momentum_friction: integer(row, "Use Friction in Momentum")? != 0,
+        momentum_weight: integer(row, "Use Weight in Momentum")? != 0,
+    };
+    ensure!(!methods.wspro, "WSPRO method is not implemented");
+    let (ds_soffit, us_soffit) = (ds_face.soffit, us_face.soffit);
+    let lid_min = [ds_face.lid_min, us_face.lid_min];
+    let pier_ground = [ds_face.pier_ground.clone(), us_face.pier_ground.clone()];
+    let upstream_distance = floats(row, "Upstream Distance")?;
+    let deck_width = floats(row, "Weir Width")?;
+    let downstream_lengths = upstream
+        .lengths
+        .map(|length| length - upstream_distance - deck_width);
+    let outer_loss = |lengths, [contraction, expansion]: [f32; 2]| ReachLoss {
+        lengths,
+        contraction,
+        expansion,
+        friction,
+    };
+    // Zero bridge coefficients are unset in the authored record. The
+    // interior step then uses the upstream approach coefficients;
+    // Bridge Hydraulics agrees only with that reading (B1 status).
+    let authored = [floats(row, "BR Contraction")?, floats(row, "BR Expansion")?];
+    let interior = if authored == [0.0, 0.0] {
+        upstream_transition
+    } else {
+        authored
+    };
+    let losses = [
+        outer_loss(downstream_lengths, downstream_transition),
+        ReachLoss {
+            lengths: [deck_width; 3],
+            contraction: interior[0],
+            expansion: interior[1],
+            friction,
+        },
+        outer_loss([upstream_distance; 3], upstream_transition),
+    ];
+    // Restrict the diagnostic to stages beneath the open-channel deck.
+    let ceilings = [ds_soffit, ds_soffit, us_soffit, us_soffit].map(f32::next_down);
+    let high = |profile: &[[f32; 2]]| {
+        profile
+            .iter()
+            .map(|p| p[1])
+            .fold(f32::NEG_INFINITY, f32::max)
+    };
+    let ground_top = |s: &Section| {
+        s.points
+            .iter()
+            .map(|p| p[1])
+            .fold(f32::NEG_INFINITY, f32::max)
+    };
+    let banks = |s: &Section, banks: [f32; 2]| -> Result<[f32; 2]> {
+        Ok([
+            ground_at(&s.points, banks[0])?,
+            ground_at(&s.points, banks[1])?,
+        ])
+    };
+    let bank_ground = [
+        banks(&downstream, downstream.banks)?,
+        banks(&downstream, ds_face.section.banks)?,
+        banks(&upstream, us_face.section.banks)?,
+        banks(&upstream, upstream.banks)?,
+    ];
+    let top_ground = [
+        ground_top(&downstream),
+        ground_top(&downstream),
+        ground_top(&upstream),
+        ground_top(&upstream),
+    ];
+    let weir_c = floats(row, "Weir Coef")?;
+    ensure!(
+        text(row, "Weir Shape")? == "Broad Crested",
+        "ogee roadway is not implemented"
+    );
+    let high_flow = HighFlow {
+        cd_pressure: floats(c, "Submerged Inlet-Outlet Cd")?,
+        cd_sluice: floats(c, "Submerged Inlet Cd")?,
+        max_submergence: floats(row, "Weir Max Submergence")?,
+        roadways: [
+            super::pressure::Roadway::build(
+                &upstream.points,
+                &upstream.manning,
+                us_road,
+                us_face.section.banks,
+                weir_c,
+            ),
+            super::pressure::Roadway::build(
+                &downstream.points,
+                &downstream.manning,
+                ds_road,
+                ds_face.section.banks,
+                weir_c,
+            ),
+        ],
+        max_flow: floats(row, "HTAB Max Flow")?,
+        eg_criteria: if integer(row, "Use EG for Pressure Criteria")? != 0 {
+            1.0
+        } else {
+            0.0
+        },
+    };
+    let (ds_high, us_high) = (high(ds_road), high(us_road));
+    // field F of each face: the lowest deck elevation above the
+    // ground.
+    let deck_low = [
+        super::pressure::Roadway::deck_low(&downstream.points, ds_road),
+        super::pressure::Roadway::deck_low(&upstream.points, us_road),
+    ];
+    let faces_above = [
+        FaceAbove::new(
+            ds_face.tall.clone(),
+            ds_face.openings.clone(),
+            ds_soffit,
+            ds_high,
+            high_flow.roadways[1].spans.clone(),
+        ),
+        FaceAbove::new(
+            us_face.tall.clone(),
+            us_face.openings.clone(),
+            us_soffit,
+            us_high,
+            high_flow.roadways[0].spans.clone(),
+        ),
+    ];
+    let authored_check = floats(c, "Low Cord Weir Check")?;
+    ensure!(
+        !authored_check.is_finite() || authored_check == us_soffit,
+        "Low Cord Weir Check {authored_check} differs from the low chord {us_soffit}:                      the readers of bridge +0xd0 are not mapped"
+    );
+    Ok(BridgeGeometry {
+        low_chord_check: if authored_check.is_finite() {
+            authored_check
+        } else {
+            us_soffit
+        },
+        deck_low,
+        lid_min,
+        faces_above,
+        high_flow,
+        hw_max: floats(row, "HTAB HW Max")?,
+        chords: [(ds_soffit, high(ds_road)), (us_soffit, high(us_road))],
+        bank_ground,
+        top_ground,
+        tables: TableOptions::default(),
+        id: text(row, "Groupname")?.to_owned(),
+        methods,
+        sections: [downstream, ds_face.section, us_face.section, upstream],
+        open_faces: [ds_face.open, us_face.open],
+        ceilings,
+        losses,
+        pier_ground,
+    })
 }
 
 pub(crate) fn pairs(file: &Hdf5File, name: &str) -> Result<Vec<[f32; 2]>> {
