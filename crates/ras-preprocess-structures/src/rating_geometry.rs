@@ -259,6 +259,65 @@ fn face_profiles(
     })
 }
 
+/// The overflow section follows the higher of the face ground and the deck.
+fn roadway_crest(ground: &[[f32; 2]], deck: &[[f32; 2]], lid: &[[f32; 2]]) -> Result<Profile> {
+    let convert = |profile: &[[f32; 2]]| {
+        profile
+            .iter()
+            .map(|p| p.map(f64::from))
+            .collect::<Profile>()
+    };
+    let (ground, deck, lid) = (convert(ground), convert(deck), convert(lid));
+    ensure!(
+        valid_profile(&ground, false) && valid_profile(&deck, false) && valid_profile(&lid, true),
+        "roadway crest needs finite ground, deck and soffit profiles in ascending station order"
+    );
+    let left = ground[0][0];
+    let right = ground[ground.len() - 1][0];
+    let deck_at = |x: f64| -> Result<f64> {
+        let x = x.clamp(deck[0][0], deck[deck.len() - 1][0]);
+        elevation(&deck, x, false)
+    };
+    let stations = |groups: &[&[Point]]| {
+        let mut result = groups
+            .iter()
+            .flat_map(|profile| profile.iter().map(|p| p[0]))
+            .filter(|&x| left <= x && x <= right)
+            .collect::<Vec<_>>();
+        result.sort_by(f64::total_cmp);
+        result.dedup();
+        result
+    };
+    let mut crest = Profile::new();
+    for &[x, z] in &ground {
+        let top = deck_at(x)?;
+        if x == left || x == right || z >= top {
+            crest.push([x, z.max(top)]);
+        }
+    }
+    for x in stations(&[&deck, &lid])
+        .into_iter()
+        .filter(|&x| left < x && x < right)
+    {
+        let top = deck_at(x)?;
+        if top >= elevation(&ground, x, false)? {
+            crest.push([x, top]);
+        }
+    }
+    for pair in stations(&[&ground, &deck]).windows(2) {
+        let [a, b] = [pair[0], pair[1]];
+        let low = elevation(&ground, a, false)? - deck_at(a)?;
+        let high = elevation(&ground, b, false)? - deck_at(b)?;
+        if low * high < 0.0 {
+            let x = a + (b - a) * low / (low - high);
+            crest.push([x, deck_at(x)?]);
+        }
+    }
+    crest.sort_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
+    crest.dedup();
+    Ok(crest)
+}
+
 /// Native run-file profiles use eight-character single-precision fields.
 fn run_file_value(value: f64) -> f32 {
     let single = value as f32;
@@ -277,7 +336,7 @@ fn as_run_file(profile: Profile) -> Vec<[f32; 2]> {
     profile.into_iter().map(|p| p.map(run_file_value)).collect()
 }
 
-/// Generate the clipped floor, soffit, and floor with piers for each face
+/// Generate the clipped floor, soffit, pier-adjusted floor, and roadway crest for each face
 /// from the authored HDF. Reports unsupported faces without emitting any
 /// rating curve.
 pub fn report(file: &Hdf5File) -> Result<Value> {
@@ -321,6 +380,8 @@ pub fn report(file: &Hdf5File) -> Result<Value> {
         let faces = ["US", "DS"]
             .into_iter()
             .map(|side| {
+                let ground = || indexed_profile(&data, info, &format!("{side} BR Profile"));
+                let lid = || indexed_profile(&data, info, &format!("{side} BR Lid Profile"));
                 let result = (|| {
                     ensure!(
                         ["Weir Skew", "Pier Skew"].into_iter().all(|field| {
@@ -328,21 +389,29 @@ pub fn report(file: &Hdf5File) -> Result<Value> {
                         }),
                         "skewed 2D bridge geometry is unqualified"
                     );
-                    face_profiles(
-                        &local_piers,
-                        &pier_data,
-                        indexed_profile(&data, info, &format!("{side} BR Profile"))?,
-                        indexed_profile(&data, info, &format!("{side} BR Lid Profile"))?,
-                        side,
-                    )
+                    face_profiles(&local_piers, &pier_data, ground()?, lid()?, side)
                 })();
                 match result {
-                    Ok(face) => json!({
-                        "side": side,
-                        "floor": as_run_file(face.floor),
-                        "soffit": as_run_file(face.soffit),
-                        "piered_floor": as_run_file(face.piered_floor),
-                    }),
+                    Ok(face) => {
+                        let mut report = json!({
+                            "side": side,
+                            "floor": as_run_file(face.floor),
+                            "soffit": as_run_file(face.soffit),
+                            "piered_floor": as_run_file(face.piered_floor),
+                        });
+                        let crest = (|| {
+                            let deck =
+                                indexed_profile(&data, info, &format!("{side} BR Weir Profile"))?;
+                            roadway_crest(ground()?, deck, lid()?)
+                        })();
+                        match crest {
+                            Ok(crest) => report["roadway_crest"] = json!(as_run_file(crest)),
+                            Err(error) => {
+                                report["roadway_crest_refused"] = json!(format!("{error:#}"))
+                            }
+                        }
+                        report
+                    }
                     Err(error) => json!({"side": side, "refused": format!("{error:#}")}),
                 }
             })

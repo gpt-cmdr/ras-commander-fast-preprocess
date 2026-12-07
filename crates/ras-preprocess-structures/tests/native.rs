@@ -165,7 +165,7 @@ fn inventory_rules_hold() {
     }
 }
 
-/// Native run-file ground, soffit and pier profiles for both faces of all seven
+/// Native run-file ground, soffit, pier and roadway profiles for both faces of all seven
 /// Bald Eagle g03 bridges. The pairs use fixed-width eight-character fields.
 #[test]
 fn bridge_face_profiles_match_native_run_file() {
@@ -195,7 +195,7 @@ fn bridge_face_profiles_match_native_run_file() {
     )
     .unwrap();
     let mut start = 0;
-    let mut counts = [0; 3];
+    let mut counts = [0; 4];
     for bridge in bridges {
         let name = bridge["name"].as_str().unwrap();
         let offset = lines[start..]
@@ -221,7 +221,24 @@ fn bridge_face_profiles_match_native_run_file() {
             .collect::<Vec<_>>();
         assert_eq!(sections.len(), 2, "{name}");
         let faces = bridge["faces"].as_array().unwrap();
-        for (section, face) in sections.into_iter().zip(faces) {
+        let table = start
+            + lines[start..]
+                .iter()
+                .position(|line| *line == "Bridge Hydraulic Table Parameters")
+                .unwrap();
+        let coefficients = table
+            + lines[table..]
+                .iter()
+                .position(|line| *line == "Weir Coefficients")
+                .unwrap();
+        let weirs = lines[table..coefficients]
+            .iter()
+            .enumerate()
+            .filter(|(_, line)| **line == "Bridge Weir XS")
+            .map(|(i, _)| table + i)
+            .collect::<Vec<_>>();
+        assert_eq!(weirs.len(), 2, "{name}");
+        for ((section, face), weir) in sections.into_iter().zip(faces).zip(weirs) {
             assert!(face["refused"].is_null(), "{name}: {face}");
             let (floor, after_floor) = run_file_pairs(&lines, section + 1);
             let roof_gaps: usize = lines[after_floor + 7].trim().parse().unwrap();
@@ -238,10 +255,12 @@ fn bridge_face_profiles_match_native_run_file() {
                 (floor.clone(), next)
             };
             let (soffit, _) = run_file_pairs(&lines, next);
+            let (crest, _) = run_file_pairs(&lines, weir + 2);
             for (i, (key, expected)) in [
                 ("floor", floor),
                 ("soffit", soffit),
                 ("piered_floor", piered),
+                ("roadway_crest", crest),
             ]
             .into_iter()
             .enumerate()
@@ -264,7 +283,7 @@ fn bridge_face_profiles_match_native_run_file() {
         }
         start = downstream_approach;
     }
-    assert_eq!(counts, [686, 40, 827]);
+    assert_eq!(counts, [686, 40, 827, 67]);
 }
 
 fn run_file_pairs(lines: &[&str], count_line: usize) -> (Vec<[f32; 2]>, usize) {
