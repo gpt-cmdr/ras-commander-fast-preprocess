@@ -23,7 +23,10 @@ use crate::hydraulic::sum_f32;
 
 mod balance;
 
-pub use balance::{OpeningBalance, OpeningBalanceLimits, balance_opening_flows};
+pub use balance::{
+    OpeningBalance, OpeningBalanceLimits, balance_opening_flows, balance_opening_flows_from_trials,
+    opening_wetting_stages,
+};
 
 const STRUCTURES: &str = "Geometry/Structures";
 const ATTRIBUTES: &str = "Geometry/Structures/Attributes";
@@ -639,6 +642,35 @@ pub fn free_flow_discharges(requested: u32, lower: Option<f32>, maximum: f32) ->
     Ok(flows)
 }
 
+/// Generate the stored prefix of an experimental multiple-opening free-flow
+/// curve. The requested point count defines the discharge grid. A sample at
+/// or above the headwater limit ends the curve before that sample is stored.
+pub fn sample_free_flow(
+    requested: u32,
+    lower: Option<f32>,
+    maximum_flow: f32,
+    zero_flow_headwater: f32,
+    maximum_headwater: f32,
+    mut headwater: impl FnMut(f32) -> Result<f32>,
+) -> Result<Vec<[f32; 2]>> {
+    ensure!(
+        zero_flow_headwater.is_finite() && maximum_headwater.is_finite(),
+        "invalid multiple-opening headwater limits"
+    );
+    let flows = free_flow_discharges(requested, lower, maximum_flow)?;
+    let mut curve = Vec::with_capacity(flows.len());
+    curve.push([0.0, zero_flow_headwater]);
+    for flow in flows.into_iter().skip(1) {
+        let stage = headwater(flow)?;
+        ensure!(stage.is_finite(), "invalid multiple-opening headwater");
+        if stage >= maximum_headwater {
+            break;
+        }
+        curve.push([flow, stage]);
+    }
+    Ok(curve)
+}
+
 /// Submerged-curve tailwaters when the authored tailwater limit is unset.
 /// The lower endpoint is halfway from the downstream bed plus 0.01 ft to
 /// critical stage at the first nonzero free-flow discharge. The upper
@@ -668,6 +700,19 @@ pub fn default_submerged_tailwaters(
 mod tests {
     use super::*;
     use ras_commander_fast_preprocess_hdf::AttrValue::{F32, I64, Text};
+
+    #[test]
+    fn a_headwater_limit_trims_the_requested_free_flow_grid() -> Result<()> {
+        let grid = free_flow_discharges(50, Some(500.0), 1000.0)?;
+        let shortened = sample_free_flow(50, Some(500.0), 1000.0, 200.0, 210.0, |flow| {
+            Ok(if flow < 1000.0 { 205.0 } else { 210.0 })
+        })?;
+        assert_eq!(shortened.len(), 49);
+        for (point, flow) in shortened.iter().zip(grid) {
+            assert_eq!(point[0].to_bits(), flow.to_bits());
+        }
+        Ok(())
+    }
 
     #[test]
     fn bridge_coefficients_follow_the_opening_order_within_a_structure() {

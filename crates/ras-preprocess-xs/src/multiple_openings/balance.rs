@@ -75,6 +75,33 @@ fn statistics(flows: &[f32], energies: &[Option<f32>]) -> Option<EnergyStats> {
     })
 }
 
+/// Select up to two elevations for the trial opening areas. The supplied
+/// floors belong to openings eligible to participate in the rating point.
+pub fn opening_wetting_stages(
+    downstream_stage: f32,
+    downstream_energy: f32,
+    floors: &[f32],
+) -> Result<Vec<f32>> {
+    ensure!(
+        !floors.is_empty() && floors.iter().all(|z| z.is_finite()),
+        "invalid multiple-opening wetting floors"
+    );
+    let receiving = (downstream_stage + downstream_energy) / 2.0;
+    ensure!(receiving.is_finite(), "invalid downstream wetting stage");
+    let lowest = floors.iter().copied().fold(f32::INFINITY, f32::min);
+    let highest = floors.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+    let candidate = if receiving > lowest + 0.5 {
+        receiving
+    } else {
+        lowest + 1.0
+    };
+    let mut stages = vec![candidate.max(highest + 1.0)];
+    if highest > candidate + 2.0 {
+        stages.push(candidate);
+    }
+    Ok(stages)
+}
+
 /// Balance an experimental rating point. The evaluator supplies the energies
 /// in authored order and returns None for a dry opening. It owns section
 /// partitioning, receiving-state projection, and any roadway calculation.
@@ -83,15 +110,30 @@ pub fn balance_opening_flows(
     total: f32,
     initial: &[f32],
     max_iterations: u32,
+    evaluate: impl FnMut(&[f32]) -> Result<Vec<Option<f32>>>,
+) -> Result<OpeningBalance> {
+    balance_opening_flows_from_trials(limits, total, &[initial], max_iterations, evaluate)
+}
+
+/// Evaluate the wetting trials in order before starting the discharge updates.
+/// Earlier trials seed the flow–energy history used to activate dry openings.
+pub fn balance_opening_flows_from_trials(
+    limits: &[OpeningBalanceLimits],
+    total: f32,
+    initial: &[&[f32]],
+    max_iterations: u32,
     mut evaluate: impl FnMut(&[f32]) -> Result<Vec<Option<f32>>>,
 ) -> Result<OpeningBalance> {
+    let (&current, earlier) = initial.split_last().context("no opening wetting trial")?;
     ensure!(
         (1..=7).contains(&limits.len())
-            && limits.len() == initial.len()
+            && initial.len() <= 2
             && max_iterations > 0
             && total.is_finite()
             && total > 0.0
-            && initial.iter().all(|flow| (0.0..=total).contains(flow))
+            && initial.iter().all(|flows| {
+                flows.len() == limits.len() && flows.iter().all(|flow| (0.0..=total).contains(flow))
+            })
             && limits.iter().all(|opening| {
                 opening.dry_energy.is_finite()
                     && opening
@@ -104,7 +146,7 @@ pub fn balance_opening_flows(
     let floors: Vec<_> = limits.iter().map(|opening| opening.dry_energy).collect();
     let mut histories: Vec<_> = floors.iter().copied().map(FlowEnergyHistory::new).collect();
     let mut bounds = vec![[0.0, total]; limits.len()];
-    let mut discharges = initial.to_vec();
+    let mut discharges = current.to_vec();
     let mut best: Option<(f32, Vec<f32>)> = None;
     let mut fallback_energy = None;
     let mut evaluate_trial = |flows: &[f32]| {
@@ -119,6 +161,10 @@ pub fn balance_opening_flows(
         );
         Ok(energies)
     };
+    for flows in earlier {
+        let energies = evaluate_trial(flows)?;
+        remember_trials(&mut histories, flows, &energies);
+    }
     let ceiling = (max_iterations as f32 * 1.5) as usize;
     for iteration in 0..=ceiling {
         let energies = evaluate_trial(&discharges)?;
@@ -148,11 +194,7 @@ pub fn balance_opening_flows(
             });
         }
 
-        for ((history, &flow), &energy) in histories.iter_mut().zip(&discharges).zip(&energies) {
-            if let Some(energy) = energy {
-                history.push(flow, energy);
-            }
-        }
+        remember_trials(&mut histories, &discharges, &energies);
         let (target, trial) = if iteration < FAST_UPDATES && fallback_energy.is_none() {
             let next = fast_update(
                 limits,
@@ -194,6 +236,14 @@ pub fn balance_opening_flows(
         discharges = trial;
     }
     unreachable!("the iteration ceiling returns a trial or an error")
+}
+
+fn remember_trials(histories: &mut [FlowEnergyHistory], flows: &[f32], energies: &[Option<f32>]) {
+    for ((history, &flow), &energy) in histories.iter_mut().zip(flows).zip(energies) {
+        if let Some(energy) = energy {
+            history.push(flow, energy);
+        }
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -267,6 +317,46 @@ fn fast_update(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn opening_wetting_stages_seed_all_openings_then_the_lower_trial() -> Result<()> {
+        assert_eq!(
+            opening_wetting_stages(198.0, 200.0, &[200.0, 210.0])?,
+            [211.0, 201.0]
+        );
+        assert_eq!(
+            opening_wetting_stages(149.0, 151.0, &[151.5, 154.5])?,
+            [155.5]
+        );
+        assert_eq!(
+            opening_wetting_stages(210.0, 212.0, &[200.0, 210.0])?,
+            [211.0]
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn evaluates_the_higher_wetting_allocation_before_the_lower_trial() -> Result<()> {
+        let limits = [0.0, 10.0].map(|dry_energy| OpeningBalanceLimits {
+            dry_energy,
+            proportional_above: None,
+        });
+        let mut tried = Vec::new();
+        let result = balance_opening_flows_from_trials(
+            &limits,
+            5.0,
+            &[&[3.0, 2.0], &[5.0, 0.0]],
+            1,
+            |flows| {
+                tried.push(flows.to_vec());
+                Ok(vec![Some(2.0), (flows[1] > 0.0).then_some(11.0)])
+            },
+        )?;
+        assert_eq!(tried, [vec![3.0, 2.0], vec![5.0, 0.0]]);
+        assert_eq!(result.discharges, [5.0, 0.0]);
+        assert!(result.converged);
+        Ok(())
+    }
 
     #[test]
     fn dry_opening_below_the_highest_energy_requires_another_trial() -> Result<()> {

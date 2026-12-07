@@ -1030,6 +1030,14 @@ crossing's stage and energy at trial discharges. Trials used for the upper
 headwater limit also contribute to the lower energy bracket. The Kentwood
 discharge endpoints still come from the reference in the grid comparison.
 
+The requested free-flow point count defines the discharge grid. When a trial
+headwater reaches the maximum headwater, the stored curve ends before that
+trial. The retained points keep their original discharge coordinates.
+
+The balance starts with a trial elevation that wets all eligible openings.
+If a second, lower elevation is needed, the higher trial seeds the flow–energy
+history before the lower split is evaluated.
+
 The experimental discharge balance checks a 0.05 ft energy spread and the
 eligibility of dry openings. It assigns the reference opening the residual
 discharge and uses the opening flow–energy histories when the bounded updates
