@@ -188,7 +188,13 @@ impl BarrelRun {
         });
         // / 50.2: the single-group wrapper runs the
         // post-choice check after every choice, forced or not.
-        let control = self.post_choice_check(flow, &head, inlet, chosen, forced, boundary)?;
+        let (control, pressurize) =
+            self.post_choice_check(flow, &head, inlet, chosen, forced, boundary)?;
+        let outlet = if pressurize {
+            self.full_barrel_head(flow, boundary).energy
+        } else {
+            outlet
+        };
         Ok(BarrelResult {
             energy: match control {
                 Control::Inlet => inlet,
@@ -200,12 +206,10 @@ impl BarrelRun {
         })
     }
 
-    /// The post-choice check.
-    /// Returns the control after the check: an outlet result can become
-    /// inlet (code 2 with the inlet depth below the crown), and an inlet
-    /// result can become outlet through (a failed full-flow test,
-    /// or code 2 with the inlet depth at the crown) unless inlet is forced.
-    /// Code 3 keeps the result.
+    /// Return the checked control and whether the secondary check pressurizes
+    /// the entire barrel. A completed check can promote a mixed profile
+    /// when the inlet and outlet are both at the crown. The early returns
+    /// can select outlet control without recomputing the outlet energy.
     fn post_choice_check(
         &self,
         flow: f32,
@@ -214,15 +218,15 @@ impl BarrelRun {
         control: Control,
         forced: Option<Control>,
         boundary: Boundary,
-    ) -> Result<Control> {
+    ) -> Result<(Control, bool)> {
         if flow <= 0.0 {
-            return Ok(control);
+            return Ok((control, false));
         }
         let critical = self.barrel.critical_depth(flow)?;
         let rise = self.barrel.rise();
         let (outlet_depth, mut inlet_depth) = (head.depths[0], head.depths[15]);
         if !(control == Control::Inlet || inlet_depth == critical || outlet_depth == critical) {
-            return Ok(control);
+            return Ok((control, false));
         }
         // A crown-depth inlet converts to outlet control if the profile reaches
         // the crown before the inlet and inlet control was not forced.
@@ -238,26 +242,29 @@ impl BarrelRun {
             inlet_depth = rise;
             root = self.full_flow_root(flow, inlet_energy, critical);
             if root.is_none() {
-                return Ok(crown_control(inlet_depth));
+                return Ok((crown_control(inlet_depth), false));
             }
         }
         let normal = self.normal_depth(flow);
         if !(normal < critical || root.is_some()) {
-            return Ok(if control == Control::Inlet {
+            let checked = if control == Control::Inlet {
                 crown_control(inlet_depth)
             } else {
                 control
-            });
+            };
+            return Ok((checked, false));
         }
         if !self.code_two(flow, head, critical, normal, root, boundary)? {
             // Code 3.
-            return Ok(control);
+            return Ok((control, false));
         }
-        Ok(if inlet_depth < rise {
-            Control::Inlet
-        } else {
-            crown_control(inlet_depth)
-        })
+        if inlet_depth < rise {
+            return Ok((Control::Inlet, false));
+        }
+        let checked = crown_control(inlet_depth);
+        let pressurize =
+            checked == Control::Outlet && outlet_depth >= rise && head.state != FlowState::Full;
+        Ok((checked, pressurize))
     }
 
     /// The full-flow test, in binary32: the residual
@@ -517,12 +524,10 @@ impl BarrelRun {
 
         let outlet_depth = self.outlet_depth(flow, boundary, critical);
         let normal = self.normal_depth(flow);
-        let exit_loss = self.exit_loss_at(flow, boundary, outlet_depth);
-        let full_velocity_head = self.barrel.velocity_head(rise, flow);
         if outlet_depth == rise {
-            let friction = self.full_friction(flow, self.length);
-            let entrance = self.entrance_loss * full_velocity_head;
-            let inlet_surplus = ((exit_loss + friction) + boundary.energy)
+            let full = self.full_barrel_head(flow, boundary);
+            let full_velocity_head = self.barrel.velocity_head(rise, flow);
+            let inlet_surplus = ((full.exit_loss + full.friction_loss) + boundary.energy)
                 - full_velocity_head
                 - rise
                 - self.inlet_invert;
@@ -530,35 +535,50 @@ impl BarrelRun {
                 || (inlet_surplus >= -0.5 && critical < SAVED_NORMAL)
                 || critical == rise
             {
-                let head = OutletHead {
-                    energy: ((exit_loss + friction) + entrance) + boundary.energy,
-                    full_length: self.length,
-                    depths: [rise; 16],
-                    entrance_loss: entrance,
-                    exit_loss,
-                    friction_loss: friction,
-                    state: FlowState::Full,
-                };
-                return Ok(self.correct(flow, boundary, head, critical, normal));
+                return Ok(self.correct(flow, boundary, full, critical, normal));
             }
             // a_o = (((E_d + h_x) - v_h) - D) - z_o; L_f is the native
             // interpolator at 0 between (a_o, 0) and (a_i, L).
-            let outlet_surplus =
-                (((boundary.energy + exit_loss) - full_velocity_head) - rise) - self.outlet_invert;
+            let outlet_surplus = (((boundary.energy + full.exit_loss) - full_velocity_head) - rise)
+                - self.outlet_invert;
             let full_length = if outlet_surplus > 0.0 {
                 crate::culvert::interpolate(outlet_surplus, 0.0, inlet_surplus, self.length, 0.0)
             } else {
                 0.0
             };
-            let mut head = self.march(flow, outlet_depth, critical, normal, exit_loss, full_length);
+            let mut head = self.march(
+                flow,
+                outlet_depth,
+                critical,
+                normal,
+                full.exit_loss,
+                full_length,
+            );
             head.state = FlowState::Mixed;
             return Ok(self.correct(flow, boundary, head, critical, normal));
         }
+        let exit_loss = self.exit_loss_at(flow, boundary, outlet_depth);
         let head = self.march(flow, outlet_depth, critical, normal, exit_loss, 0.0);
         if head.state == FlowState::Partial {
             return Ok(head);
         }
         Ok(self.correct(flow, boundary, head, critical, normal))
+    }
+
+    fn full_barrel_head(&self, flow: f32, boundary: Boundary) -> OutletHead {
+        let rise = self.barrel.rise();
+        let exit_loss = self.exit_loss_at(flow, boundary, rise);
+        let friction_loss = self.full_friction(flow, self.length);
+        let entrance_loss = self.entrance_loss * self.barrel.velocity_head(rise, flow);
+        OutletHead {
+            energy: ((exit_loss + friction_loss) + entrance_loss) + boundary.energy,
+            full_length: self.length,
+            depths: [rise; 16],
+            entrance_loss,
+            exit_loss,
+            friction_loss,
+            state: FlowState::Full,
+        }
     }
 
     /// Correction. It runs on a
@@ -1045,6 +1065,43 @@ mod tests {
         assert!(head.depths[15] < run.barrel.rise());
         assert!((head.full_length - 28.458_973).abs() < 1.0e-4, "{head:?}");
         assert!((head.energy - 6.980_939).abs() < 1.0e-5, "{head:?}");
+    }
+
+    #[test]
+    fn secondary_crown_check_recomputes_the_full_barrel_energy() {
+        crate::set_power_body(crate::PowerBody::L9);
+        let run = BarrelRun {
+            inlet_invert: 3.75,
+            outlet_invert: 1.5,
+            roughness: 0.017,
+            entrance_loss: 0.3,
+            ..run(Shape::Box, 4.0, 7.0, 2.25, 71.0)
+        };
+        let stage = 6.94;
+        let boundary = Boundary {
+            stage,
+            energy: stage + 0.8,
+            velocity_head: 0.8,
+            force: DownstreamForce {
+                value: 100.0,
+                exact: true,
+            },
+        };
+        let flow = 253.0;
+        let (coefficients, _) = crate::culvert::coefficients(8, 1, &[]).unwrap();
+        let initial_outlet = run.outlet_head(flow, boundary).unwrap();
+        assert_eq!(initial_outlet.state, FlowState::Mixed);
+        let result = run.evaluate(flow, boundary, coefficients, None).unwrap();
+        assert_eq!(result.control, Control::Outlet);
+        assert_eq!(result.energy, result.outlet);
+        assert!((result.energy - 9.139_975).abs() < 1.0e-5, "{result:?}");
+
+        let forced = run
+            .evaluate(flow, boundary, coefficients, Some(Control::Inlet))
+            .unwrap();
+        assert_eq!(forced.control, Control::Inlet);
+        assert_eq!(forced.energy, forced.inlet);
+        assert_eq!(forced.outlet, initial_outlet.energy);
     }
 
     fn run(shape: Shape, rise: f32, span: f32, drop: f32, length: f32) -> BarrelRun {
