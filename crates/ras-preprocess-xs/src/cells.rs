@@ -77,6 +77,13 @@ fn endpoint_limit(section: &Section) -> Result<f32> {
                 .filter(|block| !block.permanent)
                 .map(|block| block.elevation),
         )
+        .chain(
+            section
+                .obstructions
+                .iter()
+                .map(|block| block.elevation)
+                .filter(|z| z.is_finite()),
+        )
         // A lidded section's pieces include the lid's chords; the high chord
         // lies above the slot table on Orleans, so the cap does not bind.
         .chain(
@@ -251,4 +258,52 @@ fn cell_rows(upstream: &Section, downstream: &Section, lengths: [f32; 3]) -> Res
         }
     }
     Ok(rows)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{ElevationGrid, ObstructionBlock};
+
+    #[test]
+    fn obstruction_elevation_raises_cell_endpoint_limit() {
+        let mut s = Section {
+            id: "obstr".into(),
+            reach: ["River".into(), "Reach".into()],
+            points: vec![
+                [0.0, 500.0],
+                [100.0, 480.0],
+                [200.0, 440.0],
+                [300.0, 480.0],
+                [400.0, 500.0],
+            ],
+            manning: vec![[0.0, 0.04]],
+            banks: [100.0, 300.0],
+            flow_slices: [1, 1, 1],
+            levees: [None, None],
+            grid: ElevationGrid {
+                start: 440.5,
+                increment: 1.0,
+                count: 61,
+            },
+            lengths: [100.0; 3],
+            ineffective: Vec::new(),
+            obstructions: Vec::new(),
+            unsupported: Vec::new(),
+            manning_irregular: None,
+            pilot: None,
+            rs: "1".into(),
+            inline_auxiliary: false,
+            lid: None,
+            walls_above_both_ends: false,
+        };
+        assert_eq!(endpoint_limit(&s).unwrap(), 500.0);
+        s.obstructions.push(ObstructionBlock {
+            left: 0.0,
+            right: 100.0,
+            elevation: 999.0,
+        });
+        // Tabulated top (440.5 + 62 * 1.0 = 502.5) is no longer capped at 500.0.
+        assert_eq!(endpoint_limit(&s).unwrap(), 502.5);
+    }
 }

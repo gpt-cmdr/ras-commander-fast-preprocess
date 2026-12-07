@@ -642,16 +642,10 @@ impl<'a> PreparedSection<'a> {
         profile_changes.dedup();
         ensure!(
             section.obstructions.is_empty()
-                || (section.obstructions.len() == 1
-                    && section.ineffective.is_empty()
-                    && section.levees.iter().all(Option::is_none)),
+                || (section.ineffective.is_empty() && section.levees.iter().all(Option::is_none)),
             "blocked obstructions combined with other flow limits require native preprocessing"
         );
-        let obstruction_profile = section
-            .obstructions
-            .first()
-            .map(|block| stamp_obstruction(points, block))
-            .transpose()?;
+        let obstruction_profile = stamp_obstructions(points, &section.obstructions)?;
         let profile = obstruction_profile.as_deref().unwrap_or(points);
         let moved: Vec<_> = section
             .ineffective
@@ -1518,21 +1512,34 @@ fn stamp_obstruction(
     points: &[[f32; 2]],
     block: &crate::ObstructionBlock,
 ) -> Result<Vec<[f32; 2]>> {
+    let first = points[0][0];
+    let last = points[points.len() - 1][0];
     ensure!(
         block.elevation.is_finite()
-            && points[0][0] < block.left
+            && first <= block.left
             && block.left < block.right
-            && block.right < points[points.len() - 1][0],
+            && block.right <= last
+            && !(block.left == first && block.right == last),
         "unsupported blocked-obstruction limits"
     );
+    let at_left = block.left == first;
+    let at_right = block.right == last;
     let left = points.partition_point(|point| point[0] < block.left);
     let right = points.partition_point(|point| point[0] <= block.right);
-    let left_bed = Point::from(points[left - 1])
-        .at_station(Point::from(points[left]), block.left)
-        .elevation;
-    let right_bed = Point::from(points[right - 1])
-        .at_station(Point::from(points[right]), block.right)
-        .elevation;
+    let left_bed = if at_left {
+        points[0][1]
+    } else {
+        Point::from(points[left - 1])
+            .at_station(Point::from(points[left]), block.left)
+            .elevation
+    };
+    let right_bed = if at_right {
+        points[points.len() - 1][1]
+    } else {
+        Point::from(points[right - 1])
+            .at_station(Point::from(points[right]), block.right)
+            .elevation
+    };
     ensure!(
         left_bed < block.elevation
             && right_bed < block.elevation
@@ -1541,17 +1548,44 @@ fn stamp_obstruction(
                 .all(|point| point[1] < block.elevation),
         "blocked obstruction intersects higher ground"
     );
-    let mut profile = points[..left].to_vec();
-    profile.extend([[block.left, left_bed], [block.left, block.elevation]]);
+    let mut profile = if at_left {
+        vec![[block.left, block.elevation]]
+    } else {
+        let mut p = points[..left].to_vec();
+        p.extend([[block.left, left_bed], [block.left, block.elevation]]);
+        p
+    };
     profile.extend(
         points[left..right]
             .iter()
             .filter(|p| block.left < p[0] && p[0] < block.right)
             .map(|p| [p[0], block.elevation]),
     );
-    profile.extend([[block.right, block.elevation], [block.right, right_bed]]);
-    profile.extend_from_slice(&points[right..]);
+    if at_right {
+        profile.push([block.right, block.elevation]);
+    } else {
+        profile.extend([[block.right, block.elevation], [block.right, right_bed]]);
+        profile.extend_from_slice(&points[right..]);
+    }
     Ok(profile)
+}
+
+pub(crate) fn stamp_obstructions(
+    points: &[[f32; 2]],
+    blocks: &[crate::ObstructionBlock],
+) -> Result<Option<Vec<[f32; 2]>>> {
+    if blocks.is_empty() {
+        return Ok(None);
+    }
+    ensure!(
+        blocks.windows(2).all(|pair| pair[0].right < pair[1].left),
+        "unsupported blocked-obstruction limits"
+    );
+    let mut profile = points.to_vec();
+    for block in blocks {
+        profile = stamp_obstruction(&profile, block)?;
+    }
+    Ok(Some(profile))
 }
 
 #[cfg(test)]
@@ -1630,6 +1664,73 @@ mod tests {
             / rounded_power(row[11], TWO_THIRDS))
             / row[8];
         assert_eq!(row[14].to_bits(), expected_n.to_bits());
+    }
+
+    #[test]
+    fn boundary_obstruction_blocks_stamp_and_validate() {
+        let points = [
+            [0.0, 50.0],
+            [10.0, 20.0],
+            [20.0, 10.0],
+            [30.0, 20.0],
+            [40.0, 50.0],
+        ];
+        let blocks = [
+            crate::ObstructionBlock {
+                left: 0.0,
+                right: 10.0,
+                elevation: 99.0,
+            },
+            crate::ObstructionBlock {
+                left: 30.0,
+                right: 40.0,
+                elevation: 99.0,
+            },
+        ];
+        let stamped = stamp_obstructions(&points, &blocks).unwrap().unwrap();
+        assert_eq!(
+            stamped,
+            vec![
+                [0.0, 99.0],
+                [10.0, 99.0],
+                [10.0, 20.0],
+                [20.0, 10.0],
+                [30.0, 20.0],
+                [30.0, 99.0],
+                [40.0, 99.0],
+            ]
+        );
+
+        // Full-span block and overlapping blocks are refused.
+        assert!(
+            stamp_obstructions(
+                &points,
+                &[crate::ObstructionBlock {
+                    left: 0.0,
+                    right: 40.0,
+                    elevation: 99.0,
+                }]
+            )
+            .is_err()
+        );
+        assert!(
+            stamp_obstructions(
+                &points,
+                &[
+                    crate::ObstructionBlock {
+                        left: 0.0,
+                        right: 20.0,
+                        elevation: 99.0,
+                    },
+                    crate::ObstructionBlock {
+                        left: 20.0,
+                        right: 40.0,
+                        elevation: 99.0,
+                    },
+                ]
+            )
+            .is_err()
+        );
     }
 
     // Round 6, 3.1: a slice station whose interpolated bed is exactly the

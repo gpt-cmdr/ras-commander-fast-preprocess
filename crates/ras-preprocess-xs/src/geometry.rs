@@ -309,13 +309,17 @@ fn manning_values(mut rows: &[[f32; 2]]) -> Vec<[f32; 2]> {
         return rows.to_vec();
     }
 
-    // Repeated copies can restart at the left edge. Collapse identical pairs
-    // only when the first occurrences form a single ordered, unambiguous set.
+    // Repeated copies can restart at the left edge, and legacy tables can store
+    // breakpoints out of station order. Collapse identical pairs and sort by
+    // station only when all finite stations are distinct and unambiguous.
     let mut unique = Vec::new();
     for &row in rows {
         if !unique.contains(&row) {
             unique.push(row);
         }
+    }
+    if unique.iter().all(|row| row[0].is_finite()) {
+        unique.sort_by(|a, b| a[0].total_cmp(&b[0]));
     }
     if unique.windows(2).all(|pair| pair[0][0] < pair[1][0]) {
         unique
@@ -353,7 +357,33 @@ fn drop_unused_manning_rows(rows: Vec<[f32; 2]>, points: &[[f32; 2]]) -> Vec<[f3
 
 #[cfg(test)]
 mod manning_tests {
-    use super::drop_unused_manning_rows;
+    use super::{drop_unused_manning_rows, manning_values};
+
+    #[test]
+    fn out_of_order_distinct_manning_stations_are_sorted() {
+        let rows = [
+            [0.0, 0.09],
+            [150.0, 0.029],
+            [3000.0, 0.028],
+            [2700.0, 0.09],
+            [6957.0, 0.03],
+        ];
+        assert_eq!(
+            manning_values(&rows),
+            vec![
+                [0.0, 0.09],
+                [150.0, 0.029],
+                [2700.0, 0.09],
+                [3000.0, 0.028],
+                [6957.0, 0.03],
+            ]
+        );
+
+        // Conflicting roughness values at the same station remain unsorted so
+        // PreparedSection refuses them.
+        let conflicting = [[0.0, 0.09], [200.0, 0.03], [100.0, 0.04], [100.0, 0.05]];
+        assert_eq!(manning_values(&conflicting), conflicting);
+    }
 
     #[test]
     fn zero_at_unused_endpoint_is_a_placeholder() {
@@ -529,7 +559,7 @@ pub fn read_geometry(hdf: &GeometryHdf) -> Result<Geometry> {
             .collect::<Result<Vec<_>>>()?;
         if !matches!(
             (integer(row, "Obstr Block Mode")?, obstructions.len()),
-            (0, 0) | (1, 1)
+            (0, 0..=2) | (1, 1)
         ) {
             features.push("unsupported obstruction block layout");
         }
