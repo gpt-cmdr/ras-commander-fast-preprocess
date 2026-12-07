@@ -357,7 +357,8 @@ impl BridgeSolver<'_> {
         // Point 1 (Q = 0): the upstream section bed + 0.01 (four of four
         // native tables).
         headwater[0] = g.sections()[3].invert() + 0.01;
-        tailwater[0] = headwater[0];
+        // The zero-flow knot of the tailwater grid uses the downstream bed.
+        tailwater[0] = g.sections()[0].invert() + 0.01;
         let last = *headwater.last().expect("solved points");
         if last < hw_max {
             flow.push(extension_flow(*flow.last().expect("flows")));
@@ -610,8 +611,10 @@ impl BridgeSolver<'_> {
         ensure!(n >= 3, "too few submerged points requested");
         let mut out = Vec::with_capacity(curves as usize);
         let mut carry = free.range.carry;
+        let mut headwater_flow_limit = f32::INFINITY;
         for tailwater in tailwaters(lower, maximum, curves) {
-            let limit = submerged::flow_limit(&free.tailwater, &free.flow, tailwater);
+            let limit = submerged::flow_limit(&free.tailwater, &free.flow, tailwater)
+                .min(headwater_flow_limit);
             let q = submerged::first_grid(n, seed, limit);
             let mut h = vec![submerged::UNDEFINED; q.len()];
             let mut m = vec![0u8; q.len()];
@@ -624,8 +627,16 @@ impl BridgeSolver<'_> {
                 h[..count].to_vec(),
                 m[..count].to_vec(),
             );
+            let reached_headwater_limit = !stopped && h[count - 1] >= g.hw_max;
+            if reached_headwater_limit {
+                // The next tailwater grid stops at or below the discharge
+                // that first reached the headwater limit on this grid.
+                headwater_flow_limit = q[count - 1];
+            }
             let mut refined = false;
-            if stopped && let Some((rq, mut rh, mut rm)) = submerged::refine(&q, &h, &m, n, seed) {
+            if (stopped || reached_headwater_limit)
+                && let Some((rq, mut rh, mut rm)) = submerged::refine(&q, &h, &m, n, seed)
+            {
                 refined = true;
                 let (count, x, _) =
                     self.run_grid(&rq, &mut rh, &mut rm, tailwater, free, &mut calls)?;

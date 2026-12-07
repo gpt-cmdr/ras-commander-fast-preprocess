@@ -13,7 +13,7 @@ use anyhow::{Context, ensure};
 
 use super::pressure::{
     Sluice, SplitControl, SplitInit, WeirFlow, energy_root, orifice_energy, pressure_weir_split,
-    select_face, sluice_stage,
+    select_face, sluice_stage_with_area,
 };
 use super::{BridgeGeometry, EnergyBridge, YarnellReading, momentum_profile, yarnell_stage};
 
@@ -203,7 +203,8 @@ impl<'a> BridgeSolver<'a> {
             } else {
                 ineffective.map(|_| s.bed)
             };
-            let r = sluice_stage(s, q, ep, start, 0.01, 0.001, 20, |z| {
+            let automatic_area = high.cd_sluice.is_nan().then_some(a_us);
+            let r = sluice_stage_with_area(s, q, ep, start, 0.01, 0.001, 20, automatic_area, |z| {
                 energy.path_velocity_head(3, z, flow).unwrap_or(f32::NAN)
             });
             last_sluice.set(Some((r.stage, r.failed)));

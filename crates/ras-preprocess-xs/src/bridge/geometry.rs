@@ -684,12 +684,12 @@ fn ground_clipped_opening(
     let intersection =
         |a: [f32; 2], b: [f32; 2]| [text8(super::table::ip(a[1], a[0], b[1], b[0], z)), z];
     let left = if start == 0 {
-        profile[0]
+        [left, edge_ground(ground, left)?]
     } else {
         intersection(profile[start - 1], profile[start])
     };
     let right = if end + 1 == profile.len() {
-        profile[end]
+        [right, edge_ground(ground, right)?]
     } else {
         intersection(profile[end], profile[end + 1])
     };
@@ -774,6 +774,15 @@ mod tests {
         assert_eq!(
             ground_clipped_opening(&ground, [14.0, 6.0], [21.0, 6.0]).unwrap(),
             ([14.0, 3.0], [19.0, 6.0])
+        );
+    }
+
+    #[test]
+    fn horizontal_soffit_rounds_the_ground_at_an_authored_end() {
+        let ground = [[0.0, 73.613716], [1.0, 73.613716], [2.0, 73.613716]];
+        assert_eq!(
+            ground_clipped_opening(&ground, [0.5, 80.0], [1.5, 80.0]).unwrap(),
+            ([0.5, 73.61372], [1.5, 73.61372])
         );
     }
 

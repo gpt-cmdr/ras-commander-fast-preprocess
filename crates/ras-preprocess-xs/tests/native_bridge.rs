@@ -502,6 +502,67 @@ fn fast_unsteady_fixture_bridges() -> Result<()> {
     Ok(())
 }
 
+/// The blank inlet coefficient uses the native depth-ratio curve. Compare
+/// both columns of the generated free-flow block, including the range grid,
+/// and check the first submerged curve over the downstream bed.
+#[test]
+fn fall_river_automatic_sluice_coefficient() -> Result<()> {
+    use ras_commander_fast_preprocess_xs::bridge::htab_requests;
+
+    let path = root()
+        .join("junctionhyd-p01")
+        .join("JunctionHydraulics.g01.hdf");
+    if !path.is_file() {
+        fixture_policy::missing(format_args!("bridge HTAB {}", path.display()));
+        return Ok(());
+    }
+    let hdf = GeometryHdf::open(&path)?;
+    let name = "Fall River, Lower Reach (9.55)";
+    let req = htab_requests(&hdf)?
+        .into_iter()
+        .find(|request| request.name == name)
+        .expect("Fall River HTAB request");
+    let bridge = read_bridges(&hdf, Friction::AverageConveyance)?
+        .into_iter()
+        .find(|(id, _)| id == name)
+        .expect("Fall River bridge")
+        .1?;
+    assert!(bridge.high_flow.cd_sluice.is_nan());
+    let mut solver = BridgeSolver::new(&bridge, false)?;
+    let free = solver.free_flow(req.free_flow_points)?;
+    let (index, packed) = table(&path, name)?;
+    let native = |curve: usize| {
+        let offset = index[2 * curve] as usize;
+        let rows = index[2 * curve + 1] as usize;
+        &packed[2 * offset..2 * (offset + rows)]
+    };
+    let bits = |flow: &[f32], stage: &[f32]| {
+        flow.iter()
+            .zip(stage)
+            .flat_map(|(&q, &w)| [q.to_bits(), w.to_bits()])
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        bits(&free.flow, &free.headwater),
+        native(0).iter().map(|q| q.to_bits()).collect::<Vec<_>>()
+    );
+
+    let curves = solver.submerged(&free, req.curves, req.curve_points, req.tw_max)?;
+    let stored = solver.stored_curves(&free, &curves, req.curve_points as usize + 200);
+    for i in [0, stored.len() - 1] {
+        assert_eq!(
+            bits(&stored[i].q, &stored[i].h),
+            native(i + 1)
+                .iter()
+                .map(|q| q.to_bits())
+                .collect::<Vec<_>>(),
+            "submerged curve {}",
+            i + 1
+        );
+    }
+    Ok(())
+}
+
 /// Native defect B-1 (`docs/native-defects.md`) under the end rule: the correction stores
 /// the end-rule solve's own code. On every Beaver variant the inherited
 /// and the solved codes are both pressure codes, so the stored curves are

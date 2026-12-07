@@ -1317,21 +1317,31 @@ piers ending below the soffit still require separate treatment.
 Windows HEC-RAS 7.0.2 comparisons give 40 of 51 bitwise free-flow rows
 and 10 of 50 bitwise submerged curves for Baxter Lower Reach 44367.
 Butte Creek 0.22 produces 51 free-flow rows and 50 submerged curves,
-with 1 and 0 bitwise respectively. Both Canal bridges have piers
-ending below the soffit.
+with one bitwise row and zero bitwise submerged curves. The native
+Butte Creek table contains 50 free-flow rows. Both Canal bridges have
+piers ending below the soffit.
 
-Fall River 9.55 has a blank sluice discharge coefficient. The native
-solver derives this coefficient from inlet submergence. Rust's fixed
-coefficient path reads the blank as NaN and falls back to the standard
-step solution during free-flow range generation. It emits 35 of the
-expected 51 rows, of which one is bitwise. An offline probe using
-the documented coefficient curve by water-surface elevation
-recovered the 51-row grid, with 28 bitwise rows and 26 of 50 bitwise
-submerged curves. The production diagnostic still uses the fixed
-coefficient path. [HEC-RAS Hydraulic Reference Manual, pressure flow](https://www.hec.usace.army.mil/confluence/rasdocs/ras1dtechref/7.0/modeling-bridges/hydraulic-computations-through-the-bridge/high-flow-computations).
+Baxter Lower Reach 44367 has computed ground elevations at three
+authored soffit-end stations. Applying the same eight-character
+round trip used for pier-edge elevations reproduces all 145
+face vertices in the retained run file. Butte Creek 0.22 reproduces
+all 16 face vertices. Both bridges still differ in stored curves.
 
-Complete 7.0.2 `Bridge` table and geometry parity with native solver
-handoff is pending for all 15 geometries.
+A blank sluice discharge coefficient uses the upstream water-surface
+depth divided by the hydraulic depth of the opening. The submerged grid
+starts with the downstream bed at zero discharge. When a first pass
+reaches the headwater limit, its terminal discharge bounds the next
+tailwater grid, and the current grid remains eligible for refinement.
+All five stock occurrences of Fall River 9.55 reproduce the packed
+`Info` dataset, all 51 free-flow rows, and 40 of 50 stored submerged
+curves bitwise. The remaining differences include pressure-only
+energy-to-stage conversions and pressure-weir stages. [HEC-RAS Hydraulic Reference Manual, pressure flow](https://www.hec.usace.army.mil/confluence/rasdocs/ras1dtechref/7.0/modeling-bridges/hydraulic-computations-through-the-bridge/high-flow-computations).
+
+Read-only cross-section and connectivity comparisons are bitwise on
+all 64 evaluated datasets across each of the three Kentwood controls.
+The stored bridge `Values` still differ. Complete 7.0.2 `Bridge` table
+and geometry parity with native solver handoff is pending for all 15
+geometries.
 
 The remaining differences include elevations and curve row counts. Every
 1D bridge geometry remains refused by `all`. HEC-RAS 6.6 and 6.4.1 bridge

@@ -1173,6 +1173,33 @@ mod tests {
     }
 
     #[test]
+    fn automatic_sluice_coefficient_uses_the_stage_ratio() {
+        let s = Sluice {
+            coefficient_area: f32::NAN,
+            reference: 70.0,
+            opening_top: 80.0,
+            bed: 68.0,
+            low_chord: 80.0,
+            critical: 76.0,
+        };
+        assert_eq!(inlet_discharge_coefficient(1.05), 0.27);
+        assert_eq!(inlet_discharge_coefficient(1.078), 0.338);
+        assert_eq!(inlet_discharge_coefficient(1.7), 0.5);
+        let coefficient = inlet_discharge_coefficient(1.2);
+        let area = 200.0;
+        let stage = 82.0;
+        let hv = 1.25;
+        let fixed = Sluice {
+            coefficient_area: area * coefficient,
+            ..s
+        };
+        assert_eq!(
+            inlet_flow(&s, stage, hv, Some(area)),
+            sluice_flow(&fixed, stage, hv)
+        );
+    }
+
+    #[test]
     fn scheduler_limits_the_second_trial_only_for_a_close_saved_split() {
         for (warm, energy, weir_flow, expected) in [
             ((40.0, 40.0), 50.0, 0.0, 55.0),
@@ -1253,16 +1280,59 @@ pub struct Sluice {
     pub critical: f32,
 }
 
+/// Discharge coefficient as a function of upstream depth divided by the
+/// opening depth (the sluice-gate curve in the HEC-RAS Hydraulic Reference
+/// Manual). HEC-RAS 7.0.2 clamps the coefficient outside the interpolation
+/// interval.
+fn inlet_discharge_coefficient(depth_ratio: f32) -> f32 {
+    const CURVE: [(f32, f32); 13] = [
+        (1.0, 0.1),
+        (1.024, 0.2),
+        (1.058, 0.3),
+        (1.078, 0.338),
+        (1.1, 0.37),
+        (1.128, 0.4),
+        (1.163, 0.425),
+        (1.2, 0.443),
+        (1.245, 0.46),
+        (1.3, 0.474),
+        (1.4, 0.485),
+        (1.5, 0.494),
+        (1.7, 0.5),
+    ];
+    if depth_ratio <= 1.05 {
+        return 0.27;
+    }
+    if depth_ratio >= 1.7 {
+        return 0.5;
+    }
+    if depth_ratio.is_nan() {
+        return f32::NAN;
+    }
+    let i = CURVE.partition_point(|&(depth, _)| depth < depth_ratio);
+    let (x1, y1) = CURVE[i - 1];
+    let (x2, y2) = CURVE[i];
+    super::table::ip(x1, y1, x2, y2, depth_ratio)
+}
+
 /// Sluice discharge at a trial stage: `hv` is the upstream
 /// section's velocity head there at the total discharge.
 pub fn sluice_flow(s: &Sluice, stage: f32, hv: f32) -> f32 {
+    inlet_flow(s, stage, hv, None)
+}
+
+fn inlet_flow(s: &Sluice, stage: f32, hv: f32, automatic_area: Option<f32>) -> f32 {
     let d = stage - s.reference;
     let h = s.opening_top - s.reference;
     let radicand = ((d - h / 2.0) + hv) * TWICE_GRAVITY;
     if radicand <= 0.0 {
         return 0.01;
     }
-    (f64::from(radicand).powf(0.5) as f32) * s.coefficient_area
+    let coefficient_area = match automatic_area {
+        Some(area) => area * inlet_discharge_coefficient(d / h),
+        None => s.coefficient_area,
+    };
+    (f64::from(radicand).powf(0.5) as f32) * coefficient_area
 }
 
 /// Result of one B_PR_SL call.
@@ -1290,8 +1360,24 @@ pub fn sluice_stage(
     tol: f32,
     flow_tol: f32,
     cap: u32,
+    hv: impl FnMut(f32) -> f32,
+) -> SluiceStage {
+    sluice_stage_with_area(s, flow, start, ineffective, tol, flow_tol, cap, None, hv)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn sluice_stage_with_area(
+    s: &Sluice,
+    flow: f32,
+    start: f32,
+    ineffective: Option<f32>,
+    tol: f32,
+    flow_tol: f32,
+    cap: u32,
+    automatic_area: Option<f32>,
     mut hv: impl FnMut(f32) -> f32,
 ) -> SluiceStage {
+    let mut discharge = |stage| inlet_flow(s, stage, hv(stage), automatic_area);
     let bed = s.bed;
     let floor = ((s.opening_top - bed) / 2.0 + bed)
         .max(s.low_chord)
@@ -1320,7 +1406,7 @@ pub fn sluice_stage(
     loop {
         i += 1;
         z = z.max(lo);
-        let q = sluice_flow(s, z, hv(z));
+        let q = discharge(z);
         let r = q / flow;
         if (1.0 - r).abs() <= flow_tol {
             return SluiceStage {
@@ -1369,7 +1455,7 @@ pub fn sluice_stage(
     loop {
         k += 1;
         z = (lo + hi) / 2.0;
-        let q = sluice_flow(s, z, hv(z));
+        let q = discharge(z);
         let r = q / flow;
         if (1.0 - r).abs() <= flow_tol || hi - lo <= tol {
             return SluiceStage {
