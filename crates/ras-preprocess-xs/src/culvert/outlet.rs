@@ -818,8 +818,14 @@ impl BarrelRun {
         let slope = self.slope();
         let mut increment = ((self.inlet_invert - self.outlet_invert).abs() + rise) / 400.0;
         increment = increment.max(0.02);
-        // The march from the outlet moves toward normal depth.
-        if outlet > normal {
+        // Above the depth of maximum conveyance, friction can exceed
+        // the barrel slope even when the outlet is above normal depth.
+        // In that case the advancing profile rises toward the crown.
+        let rising_above_normal = outlet > normal
+            && outlet < rise
+            && outlet > self.barrel.upper_bound()
+            && self.specific_energy_and_slope(outlet, flow).1 > slope;
+        if outlet > normal && !rising_above_normal {
             increment = -increment;
         }
 
@@ -855,14 +861,7 @@ impl BarrelRun {
             } else {
                 increment
             };
-            // Above the circular section's maximum-conveyance depth, a
-            // falling first step uses the magnitude of the upstream distance.
-            // Later steps keep the signed distance and its critical fallback.
-            let from_upper_circular_limb = self.barrel.shape() == super::Shape::Circular
-                && outlet > self.barrel.upper_bound()
-                && outlet < rise
-                && outlet > normal;
-            for index in 0..500 {
+            for _ in 0..500 {
                 let trial = depth + first;
                 first = increment;
                 if trial >= rise {
@@ -879,7 +878,9 @@ impl BarrelRun {
                     inlet = critical;
                     break;
                 }
-                if (increment < 0.0 && trial <= normal) || (increment > 0.0 && trial >= normal) {
+                if (increment < 0.0 && trial <= normal)
+                    || (increment > 0.0 && !rising_above_normal && trial >= normal)
+                {
                     inlet = normal;
                     break;
                 }
@@ -894,11 +895,6 @@ impl BarrelRun {
                     } else {
                         (energy - new_energy) / denominator
                     }
-                };
-                let step = if index == 0 && from_upper_circular_limb {
-                    step.abs()
-                } else {
-                    step
                 };
                 record([trial, new_energy, new_sf, step, step + distance, f32::NAN]);
                 if step > 0.0 {
@@ -1065,7 +1061,7 @@ mod tests {
     }
 
     #[test]
-    fn descending_circular_crown_step_continues_toward_normal_depth() {
+    fn high_limb_friction_drives_circular_profile_toward_crown() {
         crate::set_power_body(crate::PowerBody::L9);
         let circle = run(Shape::Circular, 6.0, 6.0, 25.1_f32 - 25.0, 50.0);
         let flow = 203.72;
@@ -1073,9 +1069,11 @@ mod tests {
         let normal = circle.normal_depth(flow);
         let critical = circle.barrel.critical_depth(flow).unwrap();
         assert!(normal < circle.barrel.upper_bound() && outlet > circle.barrel.upper_bound());
+        assert!(circle.specific_energy_and_slope(outlet, flow).1 > circle.slope());
         let head = circle.march(flow, outlet, critical, normal, 0.0, 0.0);
         assert_eq!(head.state, FlowState::Partial);
-        assert!((head.depths[15] - 5.89894).abs() < 2e-5, "{head:?}");
+        assert!(head.depths.windows(2).all(|pair| pair[0] < pair[1]));
+        assert!((head.depths[15] - 5.909_072).abs() < 2e-5, "{head:?}");
     }
 
     #[test]
