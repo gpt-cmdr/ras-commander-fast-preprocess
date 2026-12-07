@@ -1335,11 +1335,12 @@ piers ending below the soffit still require separate treatment.
 Windows HEC-RAS 7.0.2 comparisons give 40 of 51 bitwise free-flow rows
 and 10 of 50 bitwise submerged curves for Baxter Lower Reach 44367.
 The roadway crest keeps ground vertices at deck crossings, including
-the 220 ft contact at Butte Creek 0.22. Its first range-search discharge
-and headwater are bitwise, and the diagnostic produces the native
-50-row free-flow count. One free-flow row is bitwise, and all 50 stored
-submerged curves differ. Both Canal bridges have piers ending below
-the soffit.
+the 220 ft contact at Butte Creek 0.22. The automatic discharge search
+reproduces the initial trial's discharge and headwater and the maximum
+discharge of 7,824.9619140625 cfs. The low-flow and pressure transition
+still differ. The diagnostic generates 50 free-flow rows with one bitwise
+match, and all 50 stored submerged curves differ. Both Canal bridges
+have piers ending below the soffit.
 
 Baxter Lower Reach 44367 has computed ground elevations at three
 authored soffit-end stations. Applying the same eight-character

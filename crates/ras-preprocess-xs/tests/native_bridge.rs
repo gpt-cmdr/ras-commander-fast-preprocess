@@ -502,6 +502,32 @@ fn fast_unsteady_fixture_bridges() -> Result<()> {
     Ok(())
 }
 
+#[test]
+fn butte_creek_automatic_maximum_discharge() -> Result<()> {
+    let path = root()
+        .join("junctionhyd-p01")
+        .join("JunctionHydraulics.g01.hdf");
+    if !path.is_file() {
+        fixture_policy::missing(format_args!("bridge HTAB {}", path.display()));
+        return Ok(());
+    }
+    let name = "Butte Cr., Butte Cr. (0.22)";
+    let hdf = GeometryHdf::open(&path)?;
+    let bridge = read_bridges(&hdf, Friction::AverageConveyance)?
+        .into_iter()
+        .find(|(id, _)| id == name)
+        .expect("Butte Creek bridge")
+        .1?;
+    let range = BridgeSolver::new(&bridge, false)?.range()?;
+    let (info, values) = table(&path, name)?;
+    let last_free_flow_row = usize::try_from(info[0] + info[1] - 1)?;
+    assert_eq!(
+        range.maximum.to_bits(),
+        values[2 * last_free_flow_row].to_bits()
+    );
+    Ok(())
+}
+
 /// The blank inlet coefficient uses the native depth-ratio curve. Compare
 /// both columns of the generated free-flow and submerged blocks, including
 /// the range and tailwater grids.

@@ -170,6 +170,58 @@ impl RangeRecord {
         }
     }
 
+    /// Refine the initial bracket for an automatically determined maximum
+    /// discharge before using the stage interpolation search.
+    pub(super) fn seed_headwater(
+        &mut self,
+        mut solve: impl FnMut(f32) -> Result<RangeTrial>,
+    ) -> Result<()> {
+        if self.headwater.done {
+            return Ok(());
+        }
+        let below = self.headwater.below.1;
+        let above = self.headwater.above.1;
+        let seed = if above < 1e38 {
+            (below + above) / 2.0
+        } else {
+            5.0 * below
+        };
+        let mut over_target = |record: &mut Self, flow| -> Result<bool> {
+            let trial = solve(flow)?;
+            record.classify(trial);
+            Ok(trial.stage > record.headwater.target)
+        };
+
+        let seed_above = over_target(self, seed)?;
+        let mut flow = seed;
+        let (mut factor, factor_step, attempts) = if seed_above {
+            if self.headwater.done {
+                return Ok(());
+            }
+            flow = 0.7 * seed;
+            if !over_target(self, flow)? {
+                if !self.headwater.done {
+                    over_target(self, 0.9 * seed)?;
+                }
+                return Ok(());
+            }
+            (0.8, 0.8, 7)
+        } else {
+            (1.1, 1.25, 6)
+        };
+        for _ in 0..attempts {
+            if self.headwater.done {
+                break;
+            }
+            flow *= factor;
+            if over_target(self, flow)? != seed_above {
+                break;
+            }
+            factor *= factor_step;
+        }
+        Ok(())
+    }
+
     /// Qmax of the curves: the block-1 result.
     pub fn maximum(&self) -> f32 {
         self.headwater.best.1
@@ -237,5 +289,28 @@ mod tests {
         assert_eq!(first, 16_953.03_f32);
         let second = blend_trial(2, (205.895_065, 500.0), (226.503_098, first), target);
         assert_eq!(second, 9_258.886_f32);
+    }
+
+    #[test]
+    fn automatic_headwater_seed_brackets_from_the_midpoint() -> Result<()> {
+        let mut record = RangeRecord::new(None, 90.0, 82.0, 79.0);
+        record.headwater.below = (89.0, 6_000.0);
+        record.headwater.above = (92.0, 10_000.0);
+        let mut calls = Vec::new();
+        record.seed_headwater(|flow| {
+            calls.push(flow);
+            let stage = 90.125 + (flow - 7_200.0) / 1_000.0;
+            Ok(RangeTrial {
+                flow,
+                stage,
+                energy: stage,
+                pressure_energy: None,
+                envelope: None,
+            })
+        })?;
+        assert_eq!(calls, [8_000.0, 5_600.0, 7_200.0]);
+        assert_eq!(record.maximum(), 7_200.0);
+        assert!(record.headwater.done);
+        Ok(())
     }
 }

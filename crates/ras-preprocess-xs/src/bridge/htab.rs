@@ -176,10 +176,15 @@ impl BridgeSolver<'_> {
         calls: &mut Vec<Call>,
         q: f32,
     ) -> Result<()> {
-        let call = self.call(q, None)?;
-        record.classify(trial(&call));
-        calls.push(call);
+        record.classify(self.evaluate_range_trial(calls, q)?);
         Ok(())
+    }
+
+    fn evaluate_range_trial(&mut self, calls: &mut Vec<Call>, q: f32) -> Result<RangeTrial> {
+        let call = self.call(q, None)?;
+        let result = trial(&call);
+        calls.push(call);
+        Ok(result)
     }
 
     /// The range search: block 1 (Qmax), the Qmax/100 and
@@ -203,6 +208,7 @@ impl BridgeSolver<'_> {
             self.range_call(&mut record, &mut calls, max_flow)?;
         } else {
             self.nan_start(&mut record, &mut calls)?;
+            record.seed_headwater(|q| self.evaluate_range_trial(&mut calls, q))?;
         }
         let mut k = 0;
         while !record.headwater.done && k < MAX_TRIALS {
