@@ -20,6 +20,7 @@ use crate::culvert::{
 };
 use crate::geometry::{Geometry, Record, floats, integer, read_geometry, records, text};
 use crate::hydraulic::sum_f32;
+use crate::{IneffectiveBlock, Section};
 
 mod balance;
 
@@ -97,6 +98,72 @@ impl MultipleOpening {
         }
         Ok(limits)
     }
+
+    /// Prepare the upstream and downstream approaches for a single active
+    /// opening. Stations and banks remain in the surveyed reference frame.
+    /// Exterior ground is ineffective and its boundary adds no wall.
+    pub fn single_active_approaches(
+        &self,
+        active: usize,
+        approaches: [&Section; 2],
+    ) -> Result<[Section; 2]> {
+        let [upstream, downstream] = approaches.map(|section| {
+            let (first, last) = section
+                .points
+                .first()
+                .zip(section.points.last())
+                .context("missing approach section endpoints")?;
+            Ok::<_, anyhow::Error>(StagnationLimits {
+                left: first[0],
+                right: last[0],
+            })
+        });
+        let extents = [upstream?, downstream?];
+        let limits = self.single_active_limits(active, extents)?;
+        Ok(std::array::from_fn(|side| {
+            let mut section = approaches[side].clone();
+            let kept = limits[side];
+            if kept != extents[side] {
+                section.ineffective =
+                    opening_ineffective_limits(&section.ineffective, extents[side], kept);
+                // Critical stages may be cached by section identifier.
+                section.id = format!("{} [{}, {}]", section.id, kept.left, kept.right);
+            }
+            section
+        }))
+    }
+}
+
+fn opening_ineffective_limits(
+    authored: &[IneffectiveBlock],
+    extent: StagnationLimits,
+    kept: StagnationLimits,
+) -> Vec<IneffectiveBlock> {
+    let outside = |left, right| IneffectiveBlock {
+        left,
+        right,
+        elevation: f32::NAN,
+        permanent: true,
+    };
+    // The integrator's station lookup requires disjoint blocks. Intersect
+    // authored blocks with the opening before adding its exterior exclusions.
+    let mut blocks = Vec::with_capacity(authored.len() + 2);
+    if extent.left < kept.left {
+        blocks.push(outside(extent.left, kept.left));
+    }
+    blocks.extend(authored.iter().filter_map(|block| {
+        let left = block.left.max(kept.left);
+        let right = block.right.min(kept.right);
+        (left < right).then_some(IneffectiveBlock {
+            left,
+            right,
+            ..*block
+        })
+    }));
+    if kept.right < extent.right {
+        blocks.push(outside(kept.right, extent.right));
+    }
+    blocks
 }
 
 /// Read authored opening geometry. This only reads geometry inputs and can
@@ -965,6 +1032,41 @@ mod tests {
         crossing.openings.truncate(1);
         assert_eq!(crossing.single_active_limits(0, extents)?, extents);
         Ok(())
+    }
+
+    #[test]
+    fn exterior_exclusions_clip_authored_ineffective_blocks_without_overlap() {
+        let authored = [
+            IneffectiveBlock {
+                left: 5.0,
+                right: 30.0,
+                elevation: 8.0,
+                permanent: false,
+            },
+            IneffectiveBlock {
+                left: 60.0,
+                right: 90.0,
+                elevation: 9.0,
+                permanent: true,
+            },
+        ];
+        let extent = StagnationLimits {
+            left: 0.0,
+            right: 100.0,
+        };
+        let kept = StagnationLimits {
+            left: 20.0,
+            right: 80.0,
+        };
+        let blocks = opening_ineffective_limits(&authored, extent, kept);
+        assert_eq!(
+            blocks.iter().map(|b| [b.left, b.right]).collect::<Vec<_>>(),
+            [[0.0, 20.0], [20.0, 30.0], [60.0, 80.0], [80.0, 100.0]]
+        );
+        assert!(blocks[0].permanent && blocks[0].elevation.is_nan());
+        assert!(!blocks[1].permanent && blocks[1].elevation == 8.0);
+        assert!(blocks[2].permanent && blocks[2].elevation == 9.0);
+        assert!(blocks[3].permanent && blocks[3].elevation.is_nan());
     }
 
     #[test]

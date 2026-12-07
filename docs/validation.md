@@ -1061,6 +1061,9 @@ as inputs and uses the combined energy as its starting value.
 The experimental single-active-opening partition uses the authored bounds
 on each interior side of the opening and the surveyed section end on each
 exterior side. With only one authored opening, both ends are exterior.
+The approach profiles retain their surveyed stations and banks. Ground
+outside the partition is ineffective, and existing ineffective blocks are
+clipped to the retained interval.
 
 The `multiple-openings` refusal remains in effect. Full qualification requires generating the
 combined rating family from authored geometry, including its hydraulic range, flow allocation
