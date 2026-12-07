@@ -60,10 +60,16 @@ regressions on the stock geometry ledger.
 
 ## Multipart or hole-bearing storage areas
 
-Storage areas with more than one polygon part remain refused. HEC-RAS 7.0.2
-geometry text stores one XY list per storage area. The HEC examples and stock
-corpus supplied no multipart or hole-bearing storage areas. Qualification
-requires a native 7.0.2 witness.
+Storage areas with more than one polygon part remain refused in normal
+operation and comparison replay. HEC-RAS 7.0.2 geometry text stores one XY
+list per storage area. The HEC examples and stock corpus supplied no multipart
+or hole-bearing storage areas.
+
+Contributions are welcome through a pull request to this library. Provide a
+native Windows HEC-RAS 7.0.2 witness based on HEC example data that preserves
+the pinned topology with zero mesh regeneration. The contribution must match
+every emitted storage-area association dataset bitwise and introduce zero
+regressions on the stock geometry ledger.
 
 ## Storage-area calibration overrides
 
