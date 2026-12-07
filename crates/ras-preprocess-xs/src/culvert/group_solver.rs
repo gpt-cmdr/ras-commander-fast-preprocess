@@ -89,21 +89,21 @@ pub fn reset_group_state() {
 
 /// A group's (q, E) history.
 #[derive(Clone, Debug)]
-struct History {
+pub(crate) struct FlowEnergyHistory {
     points: Vec<(f32, f32)>,
     /// One-based index of the latest insertion or bracket.
     last: usize,
 }
 
-impl History {
-    fn new(dry: f32) -> Self {
+impl FlowEnergyHistory {
+    pub(crate) fn new(dry: f32) -> Self {
         Self {
             points: vec![(0.0, dry)],
             last: 1,
         }
     }
 
-    fn push(&mut self, q: f32, e: f32) {
+    pub(crate) fn push(&mut self, q: f32, e: f32) {
         if self.points.len() >= HISTORY {
             return;
         }
@@ -128,7 +128,7 @@ impl History {
 
     /// the discharge at energy `e`, with the upper and lower
     /// energies it reports.
-    fn at(&mut self, e: f32) -> (f32, f32, f32) {
+    pub(crate) fn at(&mut self, e: f32) -> (f32, f32, f32) {
         let p = &self.points;
         let n = p.len();
         let energy = |i: usize| p[i - 1].1;
@@ -297,7 +297,8 @@ pub fn solve_groups(
     let rise: Vec<f32> = groups.iter().map(|g| g.run.barrel.rise()).collect();
     let mut upper = vec![total; n];
     let mut lower = vec![0.0f32; n];
-    let mut history: Vec<History> = z_f.iter().map(|&z| History::new(z)).collect();
+    let mut history: Vec<FlowEnergyHistory> =
+        z_f.iter().map(|&z| FlowEnergyHistory::new(z)).collect();
     let mut evaluated = Vec::new();
     let debug = std::env::var("C1_DEBUG_GROUP_Q")
         .ok()
@@ -342,7 +343,7 @@ pub fn solve_groups(
         }
         (s, balanced)
     };
-    let push = |history: &mut [History], q: &[f32], e: &[f32]| {
+    let push = |history: &mut [FlowEnergyHistory], q: &[f32], e: &[f32]| {
         for j in 0..n {
             if e[j] < LIMIT {
                 history[j].push(q[j], e[j]);
@@ -518,7 +519,7 @@ pub fn solve_groups(
     // 4. Fallback.
     let mut e0 = z;
     loop {
-        let (dagger, next) = fallback(&mut history, &z_f, &q, total, e0, k);
+        let (dagger, next) = history_flow_balance(&mut history, &z_f, &q, total, e0, k);
         q = next;
         e = eval(&q, &mut evaluated)?;
         let (s, balanced) = record(&q, &e, &mut best);
@@ -551,7 +552,7 @@ struct GroupSum {
     count: usize,
 }
 
-fn group_sum(history: &mut [History], z_f: &[f32], q: &[f32], e: f32) -> GroupSum {
+fn group_sum(history: &mut [FlowEnergyHistory], z_f: &[f32], q: &[f32], e: f32) -> GroupSum {
     let n = q.len();
     let mut flows = q.to_vec();
     let mut sum = 0.0f32;
@@ -597,8 +598,8 @@ fn group_sum(history: &mut [History], z_f: &[f32], q: &[f32], e: f32) -> GroupSu
     }
 }
 
-fn fallback(
-    history: &mut [History],
+pub(crate) fn history_flow_balance(
+    history: &mut [FlowEnergyHistory],
     z_f: &[f32],
     q: &[f32],
     total: f32,
@@ -669,7 +670,7 @@ mod tests {
 
     #[test]
     fn history_walk_keeps_an_exact_interior_point() {
-        let mut history = History {
+        let mut history = FlowEnergyHistory {
             points: vec![
                 (0.0, 0.0),
                 (10.0, 1.0),

@@ -1030,6 +1030,14 @@ crossing's stage and energy at trial discharges. Trials used for the upper
 headwater limit also contribute to the lower energy bracket. The Kentwood
 discharge endpoints still come from the reference in the grid comparison.
 
+The experimental discharge balance checks a 0.05 ft energy spread and the
+eligibility of dry openings. It assigns the reference opening the residual
+discharge and uses the opening flow–energy histories when the bounded updates
+do not settle. Retained unsteady Kentwood replays at free-flow rows 42 and 49
+met the energy-spread criterion with diagnostic opening sections. Both
+headwaters still differ from the reference. The roadway and receiving-state
+inputs remain under qualification.
+
 The `multiple-openings` refusal remains in effect. Full qualification requires generating the
 combined rating family from authored geometry, including its hydraulic range, flow allocation
 among openings, and headwater at each free-flow and submerged point. It also requires a solver

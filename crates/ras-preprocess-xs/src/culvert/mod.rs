@@ -31,8 +31,10 @@ pub use geometry::{
 pub use grid::{
     FreeFlowPoint, discharge_grid, free_flow_curve, generate_free_flow, submerged_tailwaters,
 };
+pub(crate) use group_solver::{
+    FlowEnergyHistory, assign_reference_discharge, history_flow_balance, reference_discharge_bounds,
+};
 pub use group_solver::{GroupProblem, GroupSolution, reset_group_state, solve_groups};
-pub(crate) use group_solver::{assign_reference_discharge, reference_discharge_bounds};
 pub use groups::{
     Group, GroupBalance, balance, balance_with, group_estimate, initial_split, split_elevation,
 };

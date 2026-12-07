@@ -21,6 +21,10 @@ use crate::culvert::{
 use crate::geometry::{Geometry, Record, floats, integer, read_geometry, records, text};
 use crate::hydraulic::sum_f32;
 
+mod balance;
+
+pub use balance::{OpeningBalance, OpeningBalanceLimits, balance_opening_flows};
+
 const STRUCTURES: &str = "Geometry/Structures";
 const ATTRIBUTES: &str = "Geometry/Structures/Attributes";
 const OPENINGS: &str = "Geometry/Structures/Multiple Opening Attributes";

@@ -1,0 +1,330 @@
+//! Experimental balance of discharge across the openings of one structure.
+
+use anyhow::{Context, Result, ensure};
+
+use crate::culvert::{
+    FlowEnergyHistory, assign_reference_discharge, history_flow_balance, reference_discharge_bounds,
+};
+
+const ENERGY_SPREAD: f32 = 0.05;
+const FAST_UPDATES: usize = 4;
+const INACTIVE: f32 = 3.4e38;
+
+/// Inputs from the hydraulic evaluation of an opening for one rating point.
+#[derive(Clone, Copy, Debug)]
+pub struct OpeningBalanceLimits {
+    /// The energy at which the opening first becomes eligible to carry flow.
+    pub dry_energy: f32,
+    /// If set, the opening uses proportional-head updates when both the
+    /// evaluated and the proposed energy are above this transition.
+    pub proportional_above: Option<f32>,
+}
+
+/// The last accepted discharge split and the corresponding evaluated energies.
+#[derive(Debug)]
+pub struct OpeningBalance {
+    pub discharges: Vec<f32>,
+    pub energies: Vec<Option<f32>>,
+    pub converged: bool,
+}
+
+#[derive(Clone, Copy)]
+struct EnergyStats {
+    min: f32,
+    max: f32,
+    lowest: usize,
+    highest: usize,
+    reference: usize,
+    active: usize,
+    mean: f32,
+}
+
+fn statistics(flows: &[f32], energies: &[Option<f32>]) -> Option<EnergyStats> {
+    let mut min = f32::INFINITY;
+    let mut max = f32::NEG_INFINITY;
+    let mut largest = f32::NEG_INFINITY;
+    let (mut lowest, mut highest, mut reference) = (0, 0, 0);
+    let (mut flow_sum, mut weighted) = (0.0f32, 0.0f32);
+    let mut active = 0;
+    for (index, (&flow, &energy)) in flows.iter().zip(energies).enumerate() {
+        let Some(energy) = energy else { continue };
+        active += 1;
+        flow_sum += flow;
+        weighted += flow * energy;
+        if energy < min {
+            min = energy;
+            lowest = index;
+        }
+        if energy > max {
+            max = energy;
+            highest = index;
+        }
+        if flow > largest {
+            largest = flow;
+            reference = index;
+        }
+    }
+    (flow_sum > 0.0).then(|| EnergyStats {
+        min,
+        max,
+        lowest,
+        highest,
+        reference,
+        active,
+        mean: weighted / flow_sum,
+    })
+}
+
+/// Balance an experimental rating point. The evaluator supplies the energies
+/// in authored order and returns None for a dry opening. It owns section
+/// partitioning, receiving-state projection, and any roadway calculation.
+pub fn balance_opening_flows(
+    limits: &[OpeningBalanceLimits],
+    total: f32,
+    initial: &[f32],
+    max_iterations: u32,
+    mut evaluate: impl FnMut(&[f32]) -> Result<Vec<Option<f32>>>,
+) -> Result<OpeningBalance> {
+    ensure!(
+        (1..=7).contains(&limits.len())
+            && limits.len() == initial.len()
+            && max_iterations > 0
+            && total.is_finite()
+            && total > 0.0
+            && initial.iter().all(|flow| (0.0..=total).contains(flow))
+            && limits.iter().all(|opening| {
+                opening.dry_energy.is_finite()
+                    && opening
+                        .proportional_above
+                        .is_none_or(|energy| energy.is_finite() && energy >= opening.dry_energy)
+            }),
+        "invalid multiple-opening balance inputs"
+    );
+
+    let floors: Vec<_> = limits.iter().map(|opening| opening.dry_energy).collect();
+    let mut histories: Vec<_> = floors.iter().copied().map(FlowEnergyHistory::new).collect();
+    let mut bounds = vec![[0.0, total]; limits.len()];
+    let mut discharges = initial.to_vec();
+    let mut best: Option<(f32, Vec<f32>)> = None;
+    let mut fallback_energy = None;
+    let mut evaluate_trial = |flows: &[f32]| {
+        let energies = evaluate(flows)?;
+        ensure!(
+            energies.len() == limits.len()
+                && energies
+                    .iter()
+                    .zip(flows)
+                    .all(|(energy, &flow)| energy.is_none_or(|e| e.is_finite() && flow > 0.0)),
+            "invalid multiple-opening trial energies"
+        );
+        Ok(energies)
+    };
+    let ceiling = (max_iterations as f32 * 1.5) as usize;
+    for iteration in 0..=ceiling {
+        let energies = evaluate_trial(&discharges)?;
+        let stats = statistics(&discharges, &energies).context("no flowing opening")?;
+        let dry_is_eligible = energies
+            .iter()
+            .zip(&floors)
+            .any(|(energy, floor)| energy.is_none() && *floor < stats.max);
+        let spread = stats.max - stats.min;
+        if !dry_is_eligible && spread <= ENERGY_SPREAD {
+            return Ok(OpeningBalance {
+                discharges,
+                energies,
+                converged: true,
+            });
+        }
+        if !dry_is_eligible && best.as_ref().is_none_or(|(min, _)| spread < *min) {
+            best = Some((spread, discharges.clone()));
+        }
+        if iteration == ceiling {
+            let (_, discharges) = best.context("no eligible multiple-opening allocation")?;
+            let energies = evaluate_trial(&discharges)?;
+            return Ok(OpeningBalance {
+                discharges,
+                energies,
+                converged: false,
+            });
+        }
+
+        for ((history, &flow), &energy) in histories.iter_mut().zip(&discharges).zip(&energies) {
+            if let Some(energy) = energy {
+                history.push(flow, energy);
+            }
+        }
+        let (target, trial) = if iteration < FAST_UPDATES && fallback_energy.is_none() {
+            let next = fast_update(
+                limits,
+                total,
+                &discharges,
+                &energies,
+                stats,
+                &mut histories,
+                &mut bounds,
+                iteration,
+            );
+            if let Some(next) = next {
+                discharges = next;
+                continue;
+            }
+            history_flow_balance(
+                &mut histories,
+                &floors,
+                &discharges,
+                total,
+                stats.mean,
+                iteration,
+            )
+        } else {
+            history_flow_balance(
+                &mut histories,
+                &floors,
+                &discharges,
+                total,
+                fallback_energy.unwrap_or(stats.mean),
+                iteration,
+            )
+        };
+        fallback_energy = Some(target);
+        ensure!(
+            trial.iter().all(|flow| (0.0..=total).contains(flow)),
+            "history produced an invalid multiple-opening allocation"
+        );
+        discharges = trial;
+    }
+    unreachable!("the iteration ceiling returns a trial or an error")
+}
+
+#[allow(clippy::too_many_arguments)]
+fn fast_update(
+    limits: &[OpeningBalanceLimits],
+    total: f32,
+    flows: &[f32],
+    energies: &[Option<f32>],
+    stats: EnergyStats,
+    histories: &mut [FlowEnergyHistory],
+    bounds: &mut [[f32; 2]],
+    iteration: usize,
+) -> Option<Vec<f32>> {
+    let earliest_dry = limits
+        .iter()
+        .zip(energies)
+        .zip(flows)
+        .filter(|((_, e), q)| e.is_none() && **q < 0.01)
+        .map(|((limit, _), _)| limit.dry_energy)
+        .fold(INACTIVE, f32::min);
+    let highest = stats.highest;
+    bounds[highest][1] = bounds[highest][1].min(flows[highest]);
+    let lowest = stats.lowest;
+    if stats.min < earliest_dry {
+        bounds[lowest][0] = bounds[lowest][0].max(flows[lowest]);
+    }
+
+    let eligible: Vec<_> = (0..limits.len())
+        .filter(|&i| limits[i].dry_energy < stats.mean)
+        .collect();
+    if eligible.len() == 1 {
+        let mut next = vec![0.0; flows.len()];
+        next[eligible[0]] = total;
+        return Some(next);
+    }
+    if !eligible.contains(&stats.reference) {
+        return None;
+    }
+
+    let mut next = vec![0.0; flows.len()];
+    let mut other_flow = 0.0f32;
+    for &i in eligible.iter().filter(|&&i| i != stats.reference) {
+        let limit = limits[i];
+        let proposal = match (energies[i], limit.proportional_above) {
+            (Some(old), Some(transition)) if old > transition && stats.mean >= transition => {
+                (flows[i] * (stats.mean - limit.dry_energy)) / (old - limit.dry_energy)
+            }
+            _ => histories[i].at(stats.mean).0,
+        };
+        next[i] = proposal.min(bounds[i][1]).max(bounds[i][0]);
+        other_flow += next[i];
+    }
+    let reference_bounds = reference_discharge_bounds(
+        flows[stats.reference],
+        iteration,
+        bounds[stats.reference],
+        eligible.len() != stats.active,
+    );
+    assign_reference_discharge(
+        &mut next,
+        stats.reference,
+        total,
+        other_flow,
+        reference_bounds,
+    );
+    next.iter()
+        .all(|flow| (0.0..=total).contains(flow))
+        .then_some(next)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dry_opening_below_the_highest_energy_requires_another_trial() -> Result<()> {
+        let limits = [
+            OpeningBalanceLimits {
+                dry_energy: 0.0,
+                proportional_above: None,
+            },
+            OpeningBalanceLimits {
+                dry_energy: 5.0,
+                proportional_above: None,
+            },
+        ];
+        let mut trials = 0;
+        let result = balance_opening_flows(&limits, 12.0, &[12.0, 0.0], 1, |q| {
+            trials += 1;
+            assert_eq!(q.iter().sum::<f32>(), 12.0);
+            Ok(vec![Some(9.0), None])
+        });
+        assert_eq!(trials, 2);
+        assert!(result.is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn accepts_the_energy_spread_limit_when_a_dry_opening_is_ineligible() -> Result<()> {
+        let limits = [0.0, 0.0, ENERGY_SPREAD].map(|dry_energy| OpeningBalanceLimits {
+            dry_energy,
+            proportional_above: None,
+        });
+        let mut trials = 0;
+        let result = balance_opening_flows(&limits, 12.0, &[8.0, 4.0, 0.0], 1, |_| {
+            trials += 1;
+            Ok(vec![Some(0.0), Some(ENERGY_SPREAD), None])
+        })?;
+        assert_eq!(trials, 1);
+        assert!(result.converged);
+        Ok(())
+    }
+
+    #[test]
+    fn fast_update_balances_the_reference_residual_in_authored_order() -> Result<()> {
+        let limit = OpeningBalanceLimits {
+            dry_energy: 0.0,
+            proportional_above: Some(5.0),
+        };
+        let mut trials = 0;
+        let result = balance_opening_flows(&[limit; 2], 12.0, &[8.0, 4.0], 1, |q| {
+            trials += 1;
+            if trials == 1 {
+                return Ok(vec![Some(8.0), Some(16.0)]);
+            }
+            let second = 4.0 * ((8.0 * 8.0 + 16.0 * 4.0) / 12.0) / 16.0;
+            assert_eq!(q, &[12.0 - second, second]);
+            Ok(vec![Some(9.0), Some(9.03125)])
+        })?;
+        assert_eq!(trials, 2);
+        assert!(result.converged);
+        Ok(())
+    }
+}
