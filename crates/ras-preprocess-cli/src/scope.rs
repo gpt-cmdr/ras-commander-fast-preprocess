@@ -920,7 +920,10 @@ impl Scope {
         };
         let mut storage_associations = crate::storage_associations::Products::default();
         if features.count(Component::StorageAreas) > 0 {
-            match crate::storage_associations::compute(g, mixed_sa_2d) {
+            let one_d_sa = !has_2d_areas
+                && one_d_note.is_none()
+                && features.count(Component::CrossSections) > 0;
+            match crate::storage_associations::compute(g, mixed_sa_2d, one_d_sa) {
                 Ok(products) => storage_associations = products,
                 Err(error) => all_sa_2d_refusals.push(Sa2dRefusalItem {
                     component: Component::StorageAreas,

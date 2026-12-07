@@ -380,10 +380,13 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
     let sa_count = scope
         .features
         .count(ras_commander_fast_preprocess_hdf::Component::StorageAreas);
-    let storage_polygon_area = if one_d.is_none() && scope.sa_2d_qualified() && sa_count > 0 {
+    let storage_polygon_area = if sa_count > 0
+        && ((one_d.is_none() && scope.sa_2d_qualified())
+            || !scope.storage_associations.datasets.is_empty())
+    {
         let product = ras_commander_fast_preprocess_xs::polygon_areas(&g)?.ok_or_else(|| {
             anyhow::anyhow!(
-                "qualified mixed Storage Area + 2D geometry has {sa_count} storage area(s) but \
+                "geometry has {sa_count} storage area(s) but \
                  Geometry/Storage Areas/Attributes is absent or empty in {}",
                 args.g_hdf.display()
             )
@@ -965,6 +968,9 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
                 "references": scope.storage_associations.references,
                 "sources": scope.storage_associations.sources,
             });
+            if crate::storage_associations::QUALIFICATION_REPLAY {
+                report["storage_area_association_inputs"]["qualification_replay"] = json!(true);
+            }
         }
     }
     version.record(&mut report);
