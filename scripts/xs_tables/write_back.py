@@ -508,11 +508,33 @@ def check_target(
         # insert an equal number of auxiliary sections at different gages.
         node_path = f"{GEOM_PREPROCESS}/Node Info/Node Attributes"
         expected_nodes = (connectivity or {}).get(node_path)
+        _check(
+            expected_nodes is not None,
+            "the bundle lacks compiled auxiliary cross-section connectivity",
+        )
         native_nodes = f.get(node_path)
-        _check(expected_nodes is not None and native_nodes is not None
-               and raw_read(native_nodes) == expected_nodes.tobytes(),
-               "the target's native auxiliary cross-section layout differs from the bundle's")
-        checks.append("native auxiliary cross-section layout matches the bundle")
+        if native_nodes is not None:
+            _check(
+                raw_read(native_nodes) == expected_nodes.tobytes(),
+                "the target's native auxiliary cross-section layout differs from the bundle's",
+            )
+            checks.append("native auxiliary cross-section layout matches the bundle")
+        else:
+            _check(
+                manifest.get("connectivity") is not None and not retain_connectivity,
+                "the target lacks native auxiliary cross-section connectivity (Node Info/Node Attributes)",
+            )
+            if source is not None:
+                with h5py.File(source, "r") as s:
+                    source_nodes = s.get(node_path)
+                    if source_nodes is not None:
+                        _check(
+                            raw_read(source_nodes) == expected_nodes.tobytes(),
+                            "the source's native auxiliary cross-section layout differs from the bundle's",
+                        )
+            checks.append(
+                "stripped target auxiliary cross-section layout will be reconstructed from bundle"
+            )
     if source is not None:
         with h5py.File(source, "r") as s:
             check_source_inputs(s, manifest, "source")
