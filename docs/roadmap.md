@@ -57,3 +57,10 @@ Provide a native Windows 7.0.2 SI witness based on HEC example data. The witness
 must preserve the pinned topology with zero mesh regeneration, match every
 emitted storage-area association dataset bitwise, and introduce zero
 regressions on the stock geometry ledger.
+
+## Multipart or hole-bearing storage areas
+
+Storage areas with more than one polygon part remain refused. HEC-RAS 7.0.2
+geometry text stores one XY list per storage area. The HEC examples and stock
+corpus supplied no multipart or hole-bearing storage areas. Qualification
+requires a native 7.0.2 witness.

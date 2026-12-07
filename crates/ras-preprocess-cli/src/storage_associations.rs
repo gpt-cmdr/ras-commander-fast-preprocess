@@ -214,6 +214,20 @@ pub(crate) fn compute(
         return Ok(Products::default());
     };
     let storage = file.group(STORAGE_AREAS);
+    if let Ok(info) = file.dataset(&format!("{STORAGE_AREAS}/Polygon Info")) {
+        ensure!(
+            matches!(info.shape(), [_, 4]),
+            "storage-area Polygon Info requires four columns"
+        );
+        ensure!(
+            info.read_array::<i32>()?
+                .iter()
+                .skip(3)
+                .step_by(4)
+                .all(|count| *count <= 1),
+            "multipart storage-area polygons require native preprocessing"
+        );
+    }
     let groups = match &storage {
         Ok(group) => group.member_names()?.0,
         Err(_) => Vec::new(),
@@ -458,48 +472,24 @@ fn projected_sampling_units(units: Option<&str>, projection: Option<&str>, repla
 }
 
 fn sampling_polygon(parts: Vec<Vec<[f64; 2]>>, replay: bool) -> Result<Polygon> {
+    let [ring]: [Vec<[f64; 2]>; 1] = parts
+        .try_into()
+        .map_err(|_| anyhow::anyhow!("storage-area associations require single-ring polygons"))?;
     ensure!(
-        !parts.is_empty() && (replay || parts.len() == 1),
-        "storage-area associations require single-ring polygons"
-    );
-    ensure!(
-        parts.iter().all(|ring| {
-            ring.len() >= 4
-                && ring.first() == ring.last()
-                && ring.iter().flatten().all(|v| v.is_finite())
-        }),
+        ring.len() >= 4
+            && ring.first() == ring.last()
+            && ring.iter().flatten().all(|v| v.is_finite()),
         "storage-area associations require finite closed polygons"
     );
+    let polygon = Polygon::new(ring);
     if replay {
-        let min_y = parts
-            .iter()
-            .flatten()
-            .map(|p| p[1])
-            .fold(f64::INFINITY, f64::min);
-        let signed_area: f64 = parts
-            .iter()
-            .map(|part| {
-                let mut sum = 0.0;
-                for edge in part.windows(2) {
-                    let [a, b] = [edge[0], edge[1]];
-                    sum += ((a[1] - min_y) + (b[1] - min_y)) * (b[0] - a[0]);
-                }
-                sum * 0.5
-            })
-            .sum();
+        let area = polygon.area();
         ensure!(
-            signed_area.is_finite() && signed_area > 0.0,
+            area.is_finite() && area > 0.0,
             "storage-area replay requires already normalized polygon orientation"
         );
     }
-    if parts.len() == 1 {
-        return Ok(Polygon::new(parts.into_iter().next().unwrap()));
-    }
-    let mut boundary: Vec<_> = parts.into_iter().flatten().collect();
-    // Sampling uses a single cyclic point sequence. Earlier ring endpoints stay
-    // in the sequence, and the final repeated endpoint drops.
-    boundary.pop();
-    Ok(Polygon::new(boundary))
+    Ok(polygon)
 }
 
 fn classification_pixels(layer: &AssociationLayer, grid: &RasterGrid) -> Result<Vec<i32>> {
@@ -912,7 +902,7 @@ mod tests {
     }
 
     #[test]
-    fn multipart_sampling_connects_stored_rings_in_order() {
+    fn multipart_storage_area_sampling_is_refused_in_normal_and_replay_modes() {
         let outer = vec![
             [0.0, 0.0],
             [0.0, 10.0],
@@ -921,16 +911,11 @@ mod tests {
             [0.0, 0.0],
         ];
         let hole = vec![[3.0, 3.0], [7.0, 3.0], [7.0, 7.0], [3.0, 7.0], [3.0, 3.0]];
-        assert!(sampling_polygon(vec![outer.clone(), hole.clone()], false).is_err());
-        let flat = sampling_polygon(vec![outer, hole], true).unwrap();
-        assert_eq!(flat.points[4..6], [[0.0, 0.0], [3.0, 3.0]]);
-        assert_eq!(flat.points[8..], [[3.0, 7.0], [0.0, 0.0]]);
-        let grid = RasterGrid::new(10, 10, 10.0, 0.0, 10.0, 0.0);
-        let mut mask = vec![false; grid.cell_count()];
-        assert!(flat.rasterize(&grid, &mut mask, &mut RasterizeScratch::default()));
-        // The connecting edges exclude this pixel below the stored inner ring.
-        assert!(!mask[grid.cell_index(7, 1) as usize]);
-        assert!(mask[grid.cell_index(7, 8) as usize]);
+        for replay in [false, true] {
+            assert!(sampling_polygon(vec![outer.clone()], replay).is_ok());
+            let error = sampling_polygon(vec![outer.clone(), hole.clone()], replay).unwrap_err();
+            assert!(error.to_string().contains("single-ring polygons"));
+        }
     }
 
     #[test]
