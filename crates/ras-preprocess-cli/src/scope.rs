@@ -82,8 +82,8 @@ pub const SA_2D_REASON: &str = "sa-2d-refused";
 ///   `Skyline`, `NSAC`, `NSACON`) are computed and written with the 1D bundle. Every computed
 ///   dataset is bitwise on the S2 fixtures. A connection with culverts (its rating family) and
 ///   storage-area association tables are refused by `all` before anything is written. Inline
-///   structures and bridges stay unqualified. Separate authored and native output checks
-///   admit the two solver-verified culvert layouts in all and write-back-1d.
+///   structures and bridges stay unqualified. The 7.0.2 unsteady culvert predicate
+///   uses authored group and structure options in all and write-back-1d.
 ///
 /// - `storage-areas` and `sa-connections` in a **mixed Storage Area + 2D** geometry (2D flow
 ///   areas without 1D river reaches, cross sections, junctions, or lateral structures;

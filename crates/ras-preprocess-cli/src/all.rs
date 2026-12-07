@@ -272,12 +272,6 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
     } else {
         None
     };
-    if culvert.is_some() {
-        let tables = one_d.as_ref().context("missing qualified 1D tables")?;
-        tables.verify_existing_products(&g).map_err(|error| {
-            crate::qualified_culverts::refused(&args.g_hdf, "all", args.report.as_deref(), &error)
-        })?;
-    }
     // In mixed Storage Area + 2D geometries (no 1D river reaches), compute
     // `Geometry/Storage Areas/Polygon Area` before writing anything so an absent or unreadable
     // storage-area table fails closed rather than silently omitting Polygon Area.
@@ -882,7 +876,7 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
     if let Some(culvert) = culvert {
         report["culverts"] = match &bundle {
             Some(bundle) => culvert.write_bundle(&bundle.dir.join("culverts"), &args.g_hdf)?,
-            None => json!({"structure": culvert.name, "curves_bitwise": culvert.family.info.len()}),
+            None => json!({"structure": culvert.name, "curves": culvert.family.info.len()}),
         };
     }
     if let Some(b) = bundle {

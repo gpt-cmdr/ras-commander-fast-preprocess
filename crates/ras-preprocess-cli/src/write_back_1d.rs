@@ -36,7 +36,6 @@ pub fn run(args: &Args) -> Result<()> {
     );
     let source_sha256 = writer::file_sha256(target)?;
     let hdf = GeometryHdf::open(target)?;
-    writer::check_geometry(&hdf)?;
     let culvert =
         crate::qualified_culverts::qualify(&hdf, args.plan.as_deref(), "write-back-1d", None)?;
     let scope = crate::scope::enforce(
@@ -51,6 +50,7 @@ pub fn run(args: &Args) -> Result<()> {
         None,
         culvert.is_some(),
     )?;
+    writer::check_geometry(&hdf)?;
     let active = || scope.features.features.iter().filter(|f| f.count > 0);
     ensure!(
         scope.one_d_qualified()
@@ -70,11 +70,6 @@ pub fn run(args: &Args) -> Result<()> {
         "authored text geometry changed during computation"
     );
 
-    if culvert.is_some() {
-        one_d.verify_existing_products(&hdf).map_err(|error| {
-            crate::qualified_culverts::refused(target, "write-back-1d", None, &error)
-        })?;
-    }
     // These objects include attributes and non-numeric datasets. The guarded
     // writer keeps the native topology only when it matches the compiled one.
     let topology = xs::compare_topology(&hdf, &one_d.topology)?;

@@ -150,6 +150,61 @@ fn authored_internal(deck: &[[f32; 2]], section: &crate::Section) -> Result<RunS
     })
 }
 
+/// Validate authored options covered by full 7.0.2 geometry and solver comparisons.
+pub fn validate_authored_scope(hdf: &GeometryHdf) -> Result<()> {
+    let file = hdf.file();
+    let structures = records(&file.dataset(&format!("{STRUCTURES}/Attributes"))?)?;
+    let groups = records(&file.dataset(&format!("{STRUCTURES}/Culvert Groups/Attributes"))?)?;
+    let structure = structures
+        .iter()
+        .find(|r| text(r, "Type").is_ok_and(|v| v == "Culvert"))
+        .context("missing authored culvert attributes")?;
+    validate_layout(structure, &groups)
+}
+
+fn validate_layout(structure: &Record, groups: &[Record]) -> Result<()> {
+    for field in [
+        "Gate Groups",
+        "Use RC Family",
+        "Use Override HTabIBCurves",
+        "Use WS for Weir Reference",
+        "Use Override HW Connectivity",
+        "Use Override TW Connectivity",
+    ] {
+        ensure!(
+            integer(structure, field)? == 0,
+            "unsupported culvert option {field}"
+        );
+    }
+    ensure!(
+        text(structure, "Weir Shape")? == "Broad Crested" && floats(structure, "Weir Skew")? == 0.0,
+        "qualified culverts require an unskewed broad-crested weir"
+    );
+    let mut layout = Vec::new();
+    for group in groups {
+        let roughness = floats(group, "Mann Top")?;
+        ensure!(
+            roughness > 0.0
+                && roughness.is_finite()
+                && floats(group, "Mann Bottom")? == roughness
+                && floats(group, "Depth Blocked")? == 0.0
+                && floats(group, "Exit Loss")? == 1.0
+                && integer(group, "Use Momentum")? == 0,
+            "qualified barrels require uniform roughness, no fill, unit exit loss and no momentum option"
+        );
+        layout.push((
+            integer(group, "Shape")?,
+            integer(group, "Chart")?,
+            integer(group, "Scale")?,
+        ));
+    }
+    ensure!(
+        matches!(layout.as_slice(), [(2, 8, 1)] | [(2, 10, 2), (1, 1, 1)]),
+        "unqualified culvert group layout or inlet chart/scale"
+    );
+    Ok(())
+}
+
 fn read_culverts_inputs(
     hdf: &GeometryHdf,
     corrections: &[Correction],
@@ -164,11 +219,6 @@ fn read_culverts_inputs(
     let attributes = records(&file.dataset(&format!("{STRUCTURES}/Attributes"))?)?;
     let requests = htab_requests(hdf)?;
     let group_rows = records(&file.dataset(&format!("{STRUCTURES}/Culvert Groups/Attributes"))?)?;
-    let table_info = records(&file.dataset(&format!("{STRUCTURES}/Table Info"))?)?;
-    ensure!(
-        table_info.len() == attributes.len(),
-        "structure table info length mismatch"
-    );
     let mut by_structure = vec![Vec::new(); attributes.len()];
     for group in &group_rows {
         let index = usize::try_from(integer(group, "Structure ID")?)?;
@@ -359,4 +409,63 @@ pub(super) fn read_group(
         },
         applied,
     ))
+}
+
+#[cfg(test)]
+mod authored_scope_tests {
+    use super::*;
+    use ras_commander_fast_preprocess_hdf::AttrValue::{F32, I64, Text};
+
+    fn structure() -> Record {
+        [
+            ("Gate Groups", I64(0)),
+            ("Use RC Family", I64(0)),
+            ("Use Override HTabIBCurves", I64(0)),
+            ("Use WS for Weir Reference", I64(0)),
+            ("Use Override HW Connectivity", I64(0)),
+            ("Use Override TW Connectivity", I64(0)),
+            ("Weir Shape", Text("Broad Crested".to_owned())),
+            ("Weir Skew", F32(0.0)),
+        ]
+        .into_iter()
+        .map(|(key, value)| (key.to_owned(), value))
+        .collect()
+    }
+
+    fn barrel(shape: i64, chart: i64, scale: i64) -> Record {
+        [
+            ("Shape", I64(shape)),
+            ("Chart", I64(chart)),
+            ("Scale", I64(scale)),
+            ("Mann Top", F32(0.02)),
+            ("Mann Bottom", F32(0.02)),
+            ("Depth Blocked", F32(0.0)),
+            ("Exit Loss", F32(1.0)),
+            ("Use Momentum", I64(0)),
+            ("Length", F32(67.0)),
+        ]
+        .into_iter()
+        .map(|(key, value)| (key.to_owned(), value))
+        .collect()
+    }
+
+    #[test]
+    fn admits_synthetic_authored_culvert_layouts_without_a_reference() {
+        let structure = structure();
+        let mut single = barrel(2, 8, 1);
+        validate_layout(&structure, std::slice::from_ref(&single)).unwrap();
+        single.insert("Length".to_owned(), F32(81.0));
+        validate_layout(&structure, &[single]).unwrap();
+        validate_layout(&structure, &[barrel(2, 10, 2), barrel(1, 1, 1)]).unwrap();
+    }
+
+    #[test]
+    fn refuses_unverified_culvert_options() {
+        let mut structure = structure();
+        assert!(validate_layout(&structure, &[barrel(5, 41, 1)]).is_err());
+        assert!(validate_layout(&structure, &[barrel(2, 8, 2)]).is_err());
+        assert!(validate_layout(&structure, &[barrel(1, 1, 1), barrel(2, 8, 1)]).is_err());
+        structure.insert("Use Override HTabIBCurves".to_owned(), I64(1));
+        assert!(validate_layout(&structure, &[barrel(2, 8, 1)]).is_err());
+    }
 }

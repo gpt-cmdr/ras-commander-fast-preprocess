@@ -1433,21 +1433,31 @@ fn family_flag_requires_the_retained_unrated_connection_products() {
 
 #[test]
 fn unverified_culvert_layout_refuses_production_output() {
-    for (tag, text) in [
+    for (tag, label, text) in [
         (
             "unverified-single-group",
+            "HEC-RAS 7.0.2 October 2026",
             "Type RM Length L Ch R = 2 ,30,,,,\nCulvert=1\n",
         ),
         (
             "unverified-multiple-groups",
+            "HEC-RAS 7.0.2 October 2026",
             "Type RM Length L Ch R = 2 ,30,,,,\nCulvert=1\nCulvert=2\n",
+        ),
+        (
+            "older-version",
+            "HEC-RAS 6.6 September 2024",
+            "Type RM Length L Ch R = 2 ,30,,,,\nCulvert=1\n",
         ),
     ] {
         let dir = tempfile::tempdir().unwrap();
         let path = synthetic_labelled(
             dir.path(),
-            &[("Geometry/Cross Sections/Attributes", 2)],
-            "HEC-RAS 7.0.2 October 2026",
+            &[
+                ("Geometry/Cross Sections/Attributes", 2),
+                ("Geometry/River Centerlines/Attributes", 1),
+            ],
+            label,
         );
         let geometry = path.with_extension("");
         std::fs::write(&geometry, format!("River Reach=River,Reach\n{text}")).unwrap();

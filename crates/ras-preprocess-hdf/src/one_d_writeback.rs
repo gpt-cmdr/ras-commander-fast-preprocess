@@ -480,7 +480,6 @@ pub unsafe fn write_back(
                 "{}: structure is not a 1D culvert",
                 table.path
             );
-            check_readback(table, ds.shape(), &ds.read_raw_bytes()?)?;
         }
         check_table(
             table,

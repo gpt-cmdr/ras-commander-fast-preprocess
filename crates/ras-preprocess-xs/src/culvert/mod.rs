@@ -25,6 +25,7 @@ pub use family::{
 };
 pub use geometry::{
     Culvert, read_culverts, read_culverts_from_plan, read_culverts_run, read_culverts_with,
+    validate_authored_scope,
 };
 pub use grid::{
     FreeFlowPoint, discharge_grid, free_flow_curve, generate_free_flow, submerged_tailwaters,

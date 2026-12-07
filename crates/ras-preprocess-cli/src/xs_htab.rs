@@ -761,45 +761,6 @@ fn compute_with_scope(
     })
 }
 impl OneD {
-    /// Prove that regenerated products match the completed geometry before culvert admission.
-    pub fn verify_existing_products(&self, hdf: &GeometryHdf) -> Result<()> {
-        for table in &self.tables.datasets {
-            ensure!(
-                hdf.read_raw(&table.path)?.is_some_and(|(shape, bytes)| {
-                    shape
-                        .into_iter()
-                        .eq(table.shape.iter().map(|&size| size as u64))
-                        && bytes == table.values.le_bytes()
-                }),
-                "{}: generated cross-section table differs from native",
-                table.path
-            );
-        }
-        let products = ras_commander_fast_preprocess_xs::compare_topology(hdf, &self.topology)?;
-        if let Some(area) = &self.polygon_area {
-            let (shape, bytes) = hdf
-                .read_raw(&area.path)?
-                .context("missing native polygon area")?;
-            ensure!(
-                shape
-                    .into_iter()
-                    .eq(area.shape.iter().map(|&size| size as u64))
-                    && bytes == area.bytes,
-                "{}: generated polygon area differs from native",
-                area.path
-            );
-        }
-        ensure!(
-            products.iter().all(|(_, status)| status == "bitwise"),
-            "generated 1D connectivity differs from native: {:?}",
-            products
-                .iter()
-                .filter(|(_, status)| status != "bitwise")
-                .collect::<Vec<_>>()
-        );
-        Ok(())
-    }
-
     /// Write the bundle (`manifest.json` plus one raw little-endian file per dataset) for
     /// `scripts/xs_tables/write_back.py`, and return a summary for reports.
     pub fn write(&self, out: &std::path::Path) -> Result<Value> {

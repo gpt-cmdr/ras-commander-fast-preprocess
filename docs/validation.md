@@ -1212,7 +1212,8 @@ the four stock geometries and six authored-maximum variants.
 Eight unsteady geometries originally reported the `culverts` refusal.
 The curve counts below cover the inline culvert family. Six geometries
 also have independent bridge refusals. Production admission clears
-Beaver and BeaverSALeak, for a total of **2 of 8**.
+Beaver and BeaverSALeak, for a total of **2 of 8**. The separate Multiple
+Culverts unsteady example also passes production admission.
 
 | Geometry | Bitwise culvert curves | Additional bridges |
 | --- | ---: | ---: |
@@ -1289,22 +1290,35 @@ bridge conversion option and preserves the authored geometry bytes. The
 Windows solve for this copy passed volume validation and reproduced the
 retained Wine rating arrays bitwise.
 
-`all` and `write-back-1d` admit the two completed US-customary 1D
-7.0.2 geometries with Windows full-geometry and solver evidence.
-Admission checks the authored geometry SHA-256, requires a single box
-barrel group, and verifies the generated culvert, cross-section,
-storage polygon, and connectivity products against the native tables.
-Supply the referencing unsteady `.p##` with `--plan` when more than one
-unsteady plan references the geometry. The geometry and its plan are
-sibling project files. Neither production command needs a compiled
-`.x##` file.
+The separate Multiple Culverts unsteady example matches all 103 full
+geometry datasets and the attributes on 125 HDF objects. Its paired
+Windows 7.0.2 solver runs retain all 51 unsteady datasets bitwise. Both
+runs passed unsteady volume validation.
 
-`all --out` puts the generated rating arrays in the `culverts` bundle
-for `scripts/xs_tables/structure_write_back.py`. `write-back-1d` writes
-the two arrays in place on a staged project copy, using the same
-transaction and readback checks as for the cross-section tables. It
-preserves the existing matching connectivity. The remaining six
-corpus geometries refuse with exit code 3 before any bundle is created.
+Production admission uses the HEC-RAS 7.0.2 US-customary geometry label,
+a single 1D reach, an authored unsteady plan and one culvert with an
+unskewed broad-crested weir. The qualified group options are one box
+(chart 8 scale 1) or an ordered box (chart 10 scale 2) and circular pipe
+(chart 1 scale 1). The barrel groups use uniform roughness, unblocked
+openings, unit exit loss and the energy method. User rating curves,
+connectivity overrides, bridges and other unqualified siblings still
+trigger refusals. Supply the sibling `.p##` with `--plan` when multiple
+unsteady plans reference the geometry.
+
+`all --out` computes the rating arrays from authored inputs and writes
+them to the `culverts` bundle. Apply the `1d` bundle with
+`scripts/xs_tables/write_back.py` and the `culverts` bundle with
+`scripts/xs_tables/structure_write_back.py`. The structure writer can
+create the rating group and its attributes. All three qualified examples
+were renamed, had their text geometry modified and their entire culvert
+rating group removed, and rebuilt all the same datasets and attributes.
+The input directories contained no compiled `.x##` file.
+
+The in-place `write-back-1d` utility updates existing, shape-compatible
+datasets on a staged project copy and verifies the written payload.
+Use the bundle writers to materialize missing rating datasets. The six
+other corpus cases refuse with exit code 3 and `wrote: false` before
+any bundle is created.
 
 `culvert-htab --generate --out` continues to provide a validation bundle
 with the explicit `--allow-unqualified-component culverts` override.

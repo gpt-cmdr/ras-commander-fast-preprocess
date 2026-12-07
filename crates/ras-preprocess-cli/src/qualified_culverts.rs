@@ -1,4 +1,4 @@
-//! Admission of retained 7.0.2 unsteady culvert geometries with solver evidence.
+//! Admission and compilation of qualified 7.0.2 unsteady culverts.
 
 use std::path::{Path, PathBuf};
 
@@ -7,17 +7,9 @@ use ras_commander_fast_preprocess_hdf::{Component, GeometryHdf, features, one_d_
 use ras_commander_fast_preprocess_xs::{
     self as xs, PowerBody,
     bridge::SectionHydraulics,
-    culvert::{self, Family, NativeFamily, Shape},
+    culvert::{self, Family},
 };
 use serde_json::{Value, json};
-
-// Authored .g## inputs from the public HEC-RAS examples that passed both full
-// geometry comparison and Windows unsteady solver handoff. A different layout
-// needs its own evidence, even if it has the same number and shape of barrels.
-const QUALIFIED_GEOMETRIES: [&str; 2] = [
-    "b9d83a44a618212cd4579c1ee21399e778db583ee197e5445c568fc706f6c5af", // Beav_Culvert.g01
-    "6514895d044cf16b7520829fa737277326c29c274cc270c30c3abf90931909e6", // BeaverSALeak.g01
-];
 
 pub struct Qualified {
     pub name: String,
@@ -36,12 +28,14 @@ fn is_unsteady_plan(path: &Path, stem: &str, extension: &str, text: &str) -> boo
             .and_then(|s| s.to_str())
             .is_some_and(|ext| {
                 ext.len() == 3
-                    && ext.starts_with('p')
+                    && ext.as_bytes()[0].eq_ignore_ascii_case(&b'p')
                     && ext[1..].bytes().all(|b| b.is_ascii_digit())
             })
         && field("Geom File=") == Some(extension)
         && field("Flow File=").is_some_and(|ext| {
-            ext.len() == 3 && ext.starts_with('u') && ext[1..].bytes().all(|b| b.is_ascii_digit())
+            ext.len() == 3
+                && ext.as_bytes()[0].eq_ignore_ascii_case(&b'u')
+                && ext[1..].bytes().all(|b| b.is_ascii_digit())
         })
 }
 
@@ -78,7 +72,7 @@ fn read_plan(geometry: &Path, specified: Option<&Path>) -> Result<(PathBuf, Stri
                 .and_then(|v| v.to_str())
                 .is_some_and(|ext| {
                     ext.len() == 3
-                        && ext.starts_with('p')
+                        && ext.as_bytes()[0].eq_ignore_ascii_case(&b'p')
                         && ext[1..].bytes().all(|b| b.is_ascii_digit())
                 })
         {
@@ -104,32 +98,36 @@ pub fn qualify(
 ) -> Result<Option<Qualified>> {
     let features = features::scan(hdf)?;
     if features.count(Component::Culverts) != 1
+        || features.count(Component::RiverReaches) != 1
         || features.count(Component::CrossSections) == 0
         || !features.features.iter().all(|f| {
             f.count == 0
                 || f.component == Component::Culverts
-                || crate::scope::XS_COMPONENTS.contains(&f.component)
+                || matches!(
+                    f.component,
+                    Component::RiverReaches
+                        | Component::CrossSections
+                        | Component::StorageAreas
+                        | Component::LateralStructures
+                        | Component::StorageAreaConnections
+                )
         })
     {
         return Ok(None);
     }
 
-    let Some(text_geometry) =
-        crate::xs_htab::sibling_text_geometry(hdf.path()).filter(|path| path.is_file())
-    else {
-        return Ok(None);
-    };
-    let sha = one_d_writeback::file_sha256(&text_geometry)?;
-    if !QUALIFIED_GEOMETRIES.contains(&sha.as_str()) {
-        return Ok(None);
-    }
     let compute = || -> Result<Qualified> {
-        one_d_writeback::check_geometry(hdf)?;
+        let root = hdf.root_attributes()?;
         ensure!(
-            hdf.root_attributes()?.is_us_customary() == Some(true)
+            root.file_version.as_deref() == Some(crate::scope::XS_FILE_VERSION)
+                && root.is_us_customary() == Some(true)
                 && hdf.area_names().map_or(true, |areas| areas.is_empty()),
-            "qualified culverts require US-customary 1D geometry"
+            "qualified culverts require HEC-RAS 7.0.2 US-customary 1D geometry"
         );
+        culvert::validate_authored_scope(hdf)?;
+        let text_geometry = crate::xs_htab::sibling_text_geometry(hdf.path())
+            .context("missing sibling authored geometry")?;
+        let authored_geometry = std::fs::read(&text_geometry)?;
         let (plan, plan_text) = read_plan(&text_geometry, plan)?;
         let geometry = xs::read_geometry(hdf)?;
         let mut authored = culvert::read_culverts_from_plan(hdf, &[], &geometry, &plan)?;
@@ -139,10 +137,6 @@ pub fn qualify(
         );
         let (name, culvert) = authored.pop().expect("one decoded culvert");
         let culvert = culvert?;
-        ensure!(
-            matches!(culvert.groups.as_slice(), [group] if group.run.barrel.shape() == Shape::Box),
-            "qualified layouts have one box barrel group"
-        );
         let section = |id: &str| {
             let section = geometry
                 .sections
@@ -151,7 +145,6 @@ pub fn qualify(
                 .with_context(|| format!("missing culvert approach {id}"))?;
             SectionHydraulics::new(section)
         };
-        let native = NativeFamily::read(hdf, &name)?;
         xs::set_power_body(PowerBody::L9);
         culvert::approach::reset_last_depth();
         culvert::reset_group_state();
@@ -159,17 +152,7 @@ pub fn qualify(
         let upstream = section(&culvert.upstream_section)?;
         let family = culvert::generate_family(&culvert, &downstream, &upstream)?;
         ensure!(
-            family.info == native.info
-                && family.values.len() == native.values.len()
-                && family
-                    .values
-                    .iter()
-                    .zip(&native.values)
-                    .all(|(a, b)| a.map(f32::to_bits) == b.map(f32::to_bits)),
-            "generated culvert family differs from the completed geometry"
-        );
-        ensure!(
-            one_d_writeback::file_sha256(&text_geometry)? == sha
+            std::fs::read(&text_geometry)? == authored_geometry
                 && std::fs::read_to_string(&plan)? == plan_text,
             "authored culvert inputs changed during computation"
         );
@@ -241,8 +224,6 @@ impl Qualified {
 
     pub fn write_bundle(&self, path: &Path, geometry: &Path) -> Result<Value> {
         crate::culvert_htab::write_bundle(path, geometry, [(&self.name, &self.family)], &[])?;
-        Ok(
-            json!({"bundle": "culverts", "structure": self.name, "curves_bitwise": self.family.info.len()}),
-        )
+        Ok(json!({"bundle": "culverts", "structure": self.name, "curves": self.family.info.len()}))
     }
 }
