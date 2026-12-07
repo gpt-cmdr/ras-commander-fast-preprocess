@@ -443,14 +443,14 @@ pub fn read_bridges(
                         ds_soffit,
                         ds_high,
                         high_flow.roadways[1].spans.clone(),
-                    ),
+                    ).with_sloped_soffit(&ds_face.section, ds_face.sloped_soffit),
                     FaceAbove::new(
                         us_face.tall.clone(),
                         us_face.openings.clone(),
                         us_soffit,
                         us_high,
                         high_flow.roadways[0].spans.clone(),
-                    ),
+                    ).with_sloped_soffit(&us_face.section, us_face.sloped_soffit),
                 ];
                 let authored_check = floats(c, "Low Cord Weir Check")?;
                 ensure!(
@@ -525,20 +525,37 @@ fn interior<'a>(
         "bridge face has an explicit ground profile"
     );
     let lid = profile(profiles, info, &format!("{face} BR Lid Profile"))?;
-    let (left_edge, right_edge, soffit, ground_clipped) = match lid {
-        [_, a, b, c, d, _]
-            if a[0] == b[0] && c[0] == d[0] && b[1] == c[1] && a[1] < b[1] && d[1] < c[1] =>
-        {
-            (*a, *d, b[1], false)
+    let (left_edge, right_edge, roof, ground_clipped) = match lid {
+        [_, a, b, c, d, _] if a[0] == b[0] && c[0] == d[0] && a[1] < b[1] && d[1] < c[1] => {
+            (*a, *d, [*b, *c], false)
         }
-        [a, b] if a[1].is_finite() && a[1] == b[1] => {
+        [a, b] if a[1].is_finite() && b[1].is_finite() => {
             let (left, right) = ground_clipped_opening(&approach.points, *a, *b)?;
-            (left, right, a[1], true)
+            let elevation = |x| super::table::ip(a[0], a[1], b[0], b[1], x);
+            (
+                left,
+                right,
+                [
+                    [left[0], elevation(left[0])],
+                    [right[0], elevation(right[0])],
+                ],
+                true,
+            )
         }
-        _ => anyhow::bail!("bridge face does not have a single horizontal deck opening"),
+        [a, b, c, d, _] if a[0] == b[0] && c[0] == d[0] && a[1] < b[1] && d[1] < c[1] => {
+            (*a, *d, [*b, *c], false)
+        }
+        [_, a, b, c, d] if a[0] == b[0] && c[0] == d[0] && a[1] < b[1] && d[1] < c[1] => {
+            (*a, *d, [*b, *c], false)
+        }
+        _ => anyhow::bail!("bridge face requires a single straight soffit"),
     };
     let left = left_edge[0];
     let right = right_edge[0];
+    let [a, b] = roof;
+    let soffit = a[1].max(b[1]);
+    let sloped = a[1] != b[1];
+    let roof_at = |x: f32| a[1] + (x - a[0]) * (b[1] - a[1]) / (b[0] - a[0]);
     ensure!(
         left < right
             && approach.points.first().is_some_and(|p| p[0] <= left)
@@ -550,6 +567,21 @@ fn interior<'a>(
         "bridge face has levee inputs"
     );
 
+    if sloped {
+        let inside = |a: f32, b: f32| left < b && a < right;
+        ensure!(
+            approach
+                .ineffective
+                .iter()
+                .all(|b| !inside(b.left, b.right))
+                && approach
+                    .obstructions
+                    .iter()
+                    .all(|b| !inside(b.left, b.right))
+                && approach.pilot.is_none(),
+            "sloped soffit has an ineffective-flow area, obstruction, or pilot channel in the opening"
+        );
+    }
     let mut openings = Vec::new();
     let mut pile_limits = Vec::new();
     for pier in piers {
@@ -559,17 +591,17 @@ fn interior<'a>(
             points.len() == 2
                 && points[0][0] == points[1][0]
                 && points[0][0] > 0.0
-                && points[1][1] >= soffit,
+                && (sloped || points[1][1] >= soffit),
             "pier does not extend to the soffit at a constant width"
         );
         let center = floats(pier, &format!("{face} Station"))?;
         let half = points[0][0] / 2.0;
-        pile_limits.push((center - half, center + half, points[0][1]));
+        pile_limits.push((center - half, center + half, points[0][1], points[1][1]));
     }
     pile_limits.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut start = left;
     let mut pier_ground = Vec::new();
-    for &(a, b, _) in &pile_limits {
+    for &(a, b, _, _) in &pile_limits {
         let mut line = vec![[a, ground_at(&approach.points, a)?]];
         line.extend(
             approach
@@ -581,12 +613,18 @@ fn interior<'a>(
         line.push([b, ground_at(&approach.points, b)?]);
         pier_ground.push(line);
     }
-    for (a, b, base) in pile_limits {
+    for &(a, b, base, top) in &pile_limits {
         ensure!(
             a > start && b < right,
             "overlapping or out-of-opening piers"
         );
-        let bed = ground_at(&approach.points, a)?.min(ground_at(&approach.points, b)?);
+        let a_ground = ground_at(&approach.points, a)?;
+        let b_ground = ground_at(&approach.points, b)?;
+        ensure!(
+            !sloped || (top >= a_ground && top >= b_ground),
+            "sloped-soffit pier ends below the face ground"
+        );
+        let bed = a_ground.min(b_ground);
         let lowest = approach
             .points
             .iter()
@@ -611,9 +649,16 @@ fn interior<'a>(
         // `beaver-slope-1` free flow 29 of 29 bitwise with this). Interior
         // pier edges are walls to the soffit.
         result.walls_above_both_ends = true;
+        let pier_wall = |x: f32, i: usize| {
+            if wall_top == soffit && sloped {
+                text8(roof_at(x).min(pile_limits[i].3))
+            } else {
+                wall_top
+            }
+        };
         for (k, &(a, b)) in openings.iter().enumerate() {
             if k > 0 {
-                result.points.push([a, wall_top]);
+                result.points.push([a, pier_wall(a, k - 1)]);
             }
             let bed = if ground_clipped && a == left_edge[0] {
                 left_edge[1]
@@ -633,7 +678,7 @@ fn interior<'a>(
             };
             result.points.push([b, bed]);
             if k + 1 < openings.len() {
-                result.points.push([b, wall_top]);
+                result.points.push([b, pier_wall(b, k)]);
             }
         }
         Ok(result)
@@ -645,6 +690,7 @@ fn interior<'a>(
         tall: build(&openings, " pier columns", 1.0e6)?,
         openings,
         soffit,
+        sloped_soffit: sloped.then_some(roof),
         pier_ground,
         // field G: the lid's walls stand on the ground at the opening ends,
         // so the lid acts from the higher end (213.5 on both Beaver faces,
@@ -662,7 +708,9 @@ fn ground_clipped_opening(
     a: [f32; 2],
     b: [f32; 2],
 ) -> Result<([f32; 2], [f32; 2])> {
-    let z = a[1];
+    let flat = a[1] == b[1];
+    let lid = |x| super::table::ip(a[0], a[1], b[0], b[1], x);
+    let clearance = |p: [f32; 2]| lid(p[0]) - p[1];
     let left = a[0].max(ground.first().context("empty bridge approach")?[0]);
     let right = b[0].min(ground.last().context("empty bridge approach")?[0]);
     ensure!(
@@ -674,15 +722,26 @@ fn ground_clipped_opening(
     profile.push([right, ground_at(ground, right)?]);
     let start = profile
         .iter()
-        .position(|p| p[1] < z)
+        .position(|&p| clearance(p) > 0.0)
         .context("no opening below the bridge lid")?;
-    let end = start + profile[start..].iter().rposition(|p| p[1] < z).unwrap_or(0);
+    let end = start
+        + profile[start..]
+            .iter()
+            .rposition(|&p| clearance(p) > 0.0)
+            .unwrap_or(0);
     ensure!(
-        profile[start..=end].iter().all(|p| p[1] < z),
+        profile[start..=end].iter().all(|&p| clearance(p) > 0.0),
         "bridge lid has more than one ground-clipped opening"
     );
-    let intersection =
-        |a: [f32; 2], b: [f32; 2]| [text8(super::table::ip(a[1], a[0], b[1], b[0], z)), z];
+    let intersection = |p: [f32; 2], q: [f32; 2]| {
+        use super::table::ip;
+        if flat {
+            [text8(ip(p[1], p[0], q[1], q[0], a[1])), a[1]]
+        } else {
+            let x = text8(ip(clearance(p), p[0], clearance(q), q[0], 0.0));
+            [x, text8(lid(x))]
+        }
+    };
     let left = if start == 0 {
         [left, edge_ground(ground, left)?]
     } else {
@@ -702,6 +761,7 @@ pub(super) struct Face {
     pub(super) openings: Vec<(f32, f32)>,
     pub(super) open: Section,
     pub(super) soffit: f32,
+    sloped_soffit: Option<[[f32; 2]; 2]>,
     pub(super) lid_min: f32,
     /// Ground under each pier, from its left to its right edge.
     pub(super) pier_ground: Vec<Vec<[f32; 2]>>,

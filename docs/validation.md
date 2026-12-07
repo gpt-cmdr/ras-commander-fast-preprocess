@@ -1258,8 +1258,11 @@ The other removes the piers. Native stores 51 free-flow rows and 50
 submerged curves in each case. In the pier control, each wall meets the
 lower of the local soffit and the authored pier top. That rule
 reproduces all 36 pier-edge elevations in the retained native run file
-after the eight-character text round trip. Sloped opening hydraulics
-remain outside the diagnostic solver's scope.
+after the eight-character text round trip. The diagnostic integrates
+wetted area and perimeter below the straight soffit and counts free
+surface width only where the water lies below it. Both sloped Kentwood
+controls produce 51 free-flow rows and 50 submerged curves. Each has
+two bitwise free-flow rows and zero bitwise submerged curves.
 
 `bridge-htab --generate --submerged` reports `Info` and `Values` separately
 for each generated bridge. The `Info` comparison checks the curve lengths
@@ -1313,6 +1316,13 @@ Simple sloped soffits occur on six bridges across five stock geometries.
 The sloped and compound profile categories together affect 36 bridges
 across six geometries. None of the 63 stock bridge instances enables
 WSPRO.
+
+The straight-soffit diagnostic generates complete curve families for
+Baxter Upper Reach 77737 and 63211 and Baxter Lower Reach 45360. The
+bitwise free-flow and submerged counts are 16/51 and 8/50, 13/51 and
+5/50, and 38/51 and 18/50, respectively. The other sloped stock cases
+contain compound soffits, variable-width piers, levees, or more than
+one bridge coefficient record. The diagnostic refuses those inputs.
 
 All ten Simplified Physical Breaching bridges have four coefficient
 records per bridge, with differing method settings. The diagnostic

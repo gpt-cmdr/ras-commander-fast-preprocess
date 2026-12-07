@@ -40,6 +40,84 @@ pub struct FaceAbove {
     pub crest: Vec<super::pressure::Span>,
     /// The weir crest as a section record of the face (built once).
     pub crest_profile: Section,
+    sloped: Option<SlopedFace>,
+}
+
+#[derive(Clone, Debug)]
+struct SlopedFace {
+    ground: Vec<[f32; 2]>,
+    roof: [[f32; 2]; 2],
+}
+
+impl SlopedFace {
+    fn measure(&self, water: f32, manning: &[[f32; 2]], result: &mut [[f32; 3]]) {
+        let [[a, za], [b, zb]] = self.roof;
+        let roof = |x| ip(a, za, b, zb, x);
+        let slice = |x| manning.partition_point(|n| n[0] <= x).saturating_sub(1);
+        let waterline = ip(za, a, zb, b, water);
+        let mut cuts = Vec::new();
+        for pair in self.ground.windows(2) {
+            let [[x0, z0], [x1, z1]] = [pair[0], pair[1]];
+            if x0 == x1 {
+                let ceiling = water.min(roof(x0));
+                result[slice(x0)][1] += (z0.min(ceiling) - z1.min(ceiling)).abs();
+                continue;
+            }
+            cuts.clear();
+            cuts.extend([x0, x1]);
+            cuts.extend(manning.iter().map(|p| p[0]).filter(|&x| x0 < x && x < x1));
+            if x0 < waterline && waterline < x1 {
+                cuts.push(waterline);
+            }
+            cuts.sort_unstable_by(f32::total_cmp);
+            cuts.dedup();
+            for dx in cuts.windows(2) {
+                let (left, right) = (dx[0], dx[1]);
+                let g = [ip(x0, z0, x1, z1, left), ip(x0, z0, x1, z1, right)];
+                let lid = [roof(left), roof(right)];
+                let midpoint = (left + right) * 0.5;
+                let covered = roof(midpoint) < water;
+                let s = slice(midpoint);
+                let [area, perimeter, width] =
+                    opening_panel(right - left, g, lid.map(|z| z.min(water)), covered);
+                result[s][0] += area;
+                result[s][1] += perimeter;
+                result[s][2] += width;
+            }
+        }
+
+        let [left, right] = [self.ground[0], self.ground[self.ground.len() - 1]];
+        if water >= left[1].max(right[1]) {
+            for [x, z] in [left, right] {
+                let slot = if x == right[0] { x.next_down() } else { x };
+                result[slice(slot)][1] += (water.min(roof(x)) - z).max(0.0);
+            }
+        }
+    }
+}
+
+/// Measure the wetted part of one span after splitting at the waterline, roof
+/// and roughness changes. The ground and ceiling are both linear in the span.
+fn opening_panel(width: f32, ground: [f32; 2], ceiling: [f32; 2], covered: bool) -> [f32; 3] {
+    let [d0, d1] = [ceiling[0] - ground[0], ceiling[1] - ground[1]];
+    if d0 <= 0.0 && d1 <= 0.0 {
+        return [0.0; 3];
+    }
+    let mut fraction = 1.0;
+    if d0 < 0.0 || d1 < 0.0 {
+        fraction = d0.max(d1) / (d0 - d1).abs();
+    }
+    let wet_width = width * fraction;
+    let area = ((d0.max(0.0) + d1.max(0.0)) * wet_width) * 0.5;
+    let length = |rise: f32| {
+        let wet_rise = rise * fraction;
+        (wet_width * wet_width + wet_rise * wet_rise).sqrt()
+    };
+    let mut perimeter = length(ground[1] - ground[0]);
+    if covered {
+        perimeter += length(ceiling[1] - ceiling[0]);
+    }
+    [area, perimeter, if covered { 0.0 } else { wet_width }]
 }
 
 /// Wet trapezoid of one straight segment: area, perimeter and width.
@@ -82,7 +160,26 @@ impl FaceAbove {
             high,
             crest,
             crest_profile,
+            sloped: None,
         }
+    }
+
+    pub(super) fn with_sloped_soffit(
+        mut self,
+        ground: &Section,
+        roof: Option<[[f32; 2]; 2]>,
+    ) -> Self {
+        self.sloped = roof.map(|roof| SlopedFace {
+            ground: ground.points.clone(),
+            roof,
+        });
+        self
+    }
+
+    fn lid_start(&self) -> f32 {
+        self.sloped
+            .as_ref()
+            .map_or(self.low, |s| s.roof[0][1].min(s.roof[1][1]))
     }
 
     /// The weir-crest profile as a section record of the face.
@@ -129,33 +226,37 @@ impl FaceAbove {
         let mut g = vec![[0.0f32; 3]; slices];
         let mut l = vec![[0.0f32; 3]; slices];
         let mut c = vec![[0.0f32; 3]; slices];
-        for (s, p) in ground_perimeter.iter().enumerate() {
-            g[s][1] = *p;
-        }
-        // Profile 0: the ground, clipped to the opening, between pier columns.
-        // Native sums it per wet run between the columns, as D1 does per
-        // subsection (26 of 26 Junction 9.55 rows between the chords).
-        let row = prepared.0.at_unpacked(water);
-        for zone in 0..3 {
-            if row[1 + zone] > 0.0 || row[17 + zone] > 0.0 {
-                let station = match zone {
-                    0 => manning[0][0],
-                    1 => self.tall.banks[0],
-                    _ => self.tall.banks[1],
-                };
-                let s = slice_of(station);
-                g[s][0] += row[1 + zone];
-                g[s][2] += row[17 + zone];
+        if let Some(sloped) = &self.sloped {
+            sloped.measure(water, manning, &mut g);
+        } else {
+            for (s, p) in ground_perimeter.iter().enumerate() {
+                g[s][1] = *p;
             }
-        }
-        // Profile 1: the lid, wet from the low chord on.
-        if water >= self.low {
-            for &(a, b) in &self.openings {
-                let (area, perimeter, _) = wet_segment(a, self.low, b, self.low, water);
-                let s = slice_of((a + b) * 0.5);
-                l[s][0] += area;
-                l[s][1] += if water > self.low { perimeter } else { b - a };
-                l[s][2] += b - a;
+            // Profile 0: the ground, clipped to the opening, between pier columns.
+            // Native sums it per wet run between the columns, as D1 does per
+            // subsection (26 of 26 Junction 9.55 rows between the chords).
+            let row = prepared.0.at_unpacked(water);
+            for zone in 0..3 {
+                if row[1 + zone] > 0.0 || row[17 + zone] > 0.0 {
+                    let station = match zone {
+                        0 => manning[0][0],
+                        1 => self.tall.banks[0],
+                        _ => self.tall.banks[1],
+                    };
+                    let s = slice_of(station);
+                    g[s][0] += row[1 + zone];
+                    g[s][2] += row[17 + zone];
+                }
+            }
+            // Profile 1: the lid, wet from the low chord on.
+            if water >= self.low {
+                for &(a, b) in &self.openings {
+                    let (area, perimeter, _) = wet_segment(a, self.low, b, self.low, water);
+                    let s = slice_of((a + b) * 0.5);
+                    l[s][0] += area;
+                    l[s][1] += if water > self.low { perimeter } else { b - a };
+                    l[s][2] += b - a;
+                }
             }
         }
         // Profile 2: the weir crest, once the water is above high chord + 0.01.
@@ -258,7 +359,7 @@ impl<'a> FaceExact<'a> {
     }
 
     pub fn low(&self) -> f32 {
-        self.face.low
+        self.face.lid_start()
     }
 
     /// Per-subsection area and conveyance and the top width at `stage` >=
@@ -274,7 +375,8 @@ impl<'a> FaceExact<'a> {
         if let Some(row) = self.memo.borrow().get(&key) {
             return *row;
         }
-        let row = if stage == self.face.low
+        let row = if self.face.sloped.is_none()
+            && stage == self.face.low
             && let Some(last) = self.last_slice
         {
             let mut gp = self.ground_perimeter.clone();
@@ -347,6 +449,12 @@ pub fn row_elevations(section: &Section, r0: f32, spec: &TableSpec) -> Vec<f32> 
         insert(&mut rows, b);
         insert(&mut rows, plus(b, 0.01));
     }
+    if let Some(face) = &spec.face
+        && face.sloped.is_some()
+    {
+        let start = face.lid_start();
+        insert(&mut rows, start);
+    }
     if let Some((low, high)) = spec.chords {
         insert(&mut rows, low - 0.01);
         insert(&mut rows, low);
@@ -392,10 +500,11 @@ impl PropertyTable {
                 spec.face.as_ref(),
                 ground_perimeter.as_ref(),
                 face_prepared.as_ref(),
-            ) && stage >= face.low
+            ) && stage >= face.lid_start()
             {
                 let mut gp = gp.clone();
-                if stage == face.low
+                if face.sloped.is_none()
+                    && stage == face.low
                     && let Some(last) = last_slice
                 {
                     // Observed (Junction 9.55 CSVs): at exactly the low chord
@@ -527,5 +636,23 @@ impl PierTable {
             self.area[i],
             stage,
         )
+    }
+}
+
+#[cfg(test)]
+mod sloped_tests {
+    use super::*;
+
+    #[test]
+    fn sloped_soffit_clips_wet_area_and_free_surface() {
+        let face = SlopedFace {
+            ground: vec![[0.0, 0.0], [4.0, 0.0]],
+            roof: [[0.0, 2.0], [4.0, 4.0]],
+        };
+        let mut row = [[0.0; 3]];
+        face.measure(3.0, &[[0.0, 0.04]], &mut row);
+        assert_eq!(row[0][0], 11.0);
+        assert!((row[0][1] - (9.0 + 5.0f32.sqrt())).abs() < 2e-6);
+        assert_eq!(row[0][2], 2.0);
     }
 }
