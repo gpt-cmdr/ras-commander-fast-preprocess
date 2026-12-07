@@ -368,27 +368,27 @@ fn generated_stored_curves() -> Result<()> {
         (
             "beaver-slope-1",
             Friction::AverageConveyance,
-            "1111111111111111111111111111111111111111111vvvvv11",
+            "11111111111111111111111111111111111111111111111111",
         ),
         (
             "beaver-slope-2",
             Friction::AverageSlope,
-            "11111111111111111111111111111111111111111vvvvvvvv1",
+            "11111111111111111111111111111111111111111v11111111",
         ),
         (
             "beaver-slope-3",
             Friction::GeometricMean,
-            "11111111111111111111111111111111111111v11v1vvvvvvv",
+            "11111111111111111111111111111111111111v11v11vvvvvv",
         ),
         (
             "beaver-slope-4",
             Friction::HarmonicMean,
-            "1111111111111111111111111111111111111111111vvvvv11",
+            "11111111111111111111111111111111111111111111111111",
         ),
         (
             "beaver-pressure-weir",
             Friction::AverageConveyance,
-            "1111111111111111111111111111111111111111111vvvvv11",
+            "11111111111111111111111111111111111111111111111111",
         ),
         (
             "beaver-momentum",
@@ -503,8 +503,8 @@ fn fast_unsteady_fixture_bridges() -> Result<()> {
 }
 
 /// The blank inlet coefficient uses the native depth-ratio curve. Compare
-/// both columns of the generated free-flow block, including the range grid,
-/// and check the submerged grid endpoints and pressure-only conversions.
+/// both columns of the generated free-flow and submerged blocks, including
+/// the range and tailwater grids.
 #[test]
 fn fall_river_automatic_sluice_coefficient() -> Result<()> {
     use ras_commander_fast_preprocess_xs::bridge::htab_requests;
@@ -549,9 +549,10 @@ fn fall_river_automatic_sluice_coefficient() -> Result<()> {
 
     let curves = solver.submerged(&free, req.curves, req.curve_points, req.tw_max)?;
     let stored = solver.stored_curves(&free, &curves, req.curve_points as usize + 200);
-    for i in [0, 31, 32, 33, 35, 36, 45, stored.len() - 1] {
+    assert_eq!(stored.len() + 1, index.len() / 2);
+    for (i, curve) in stored.iter().enumerate() {
         assert_eq!(
-            bits(&stored[i].q, &stored[i].h),
+            bits(&curve.q, &curve.h),
             native(i + 1)
                 .iter()
                 .map(|q| q.to_bits())

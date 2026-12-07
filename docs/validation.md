@@ -1353,20 +1353,24 @@ starts with the downstream bed at zero discharge. When a first pass
 reaches the headwater limit, its terminal discharge bounds the next
 tailwater grid, and the current grid remains eligible for refinement.
 All five stock occurrences of Fall River 9.55 reproduce the packed
-`Info` dataset, all 51 free-flow rows, and 46 of 50 stored submerged
-curves bitwise. When the pressure energy is below both energies at an
-ineffective-flow break, the stage search uses the real section and the
-pressure energy as its upper bound. This matches the pressure-only
-stages in curves 32, 33, 34, 36, and 37. At the configured maximum
-weir submergence, the pressure-weir calculation remains eligible. The
-standard-step switch applies above the limit. This also matches curve
-46. Curves 43, 44, 47, and 49 still differ. [HEC-RAS 7.0 User's Manual, bridge data](https://www.hec.usace.army.mil/confluence/rasdocs/rasum/7.0/entering-and-editing-geometric-data/bridges-and-culverts/entering-and-editing-bridge-data). [HEC-RAS Hydraulic Reference Manual, pressure flow](https://www.hec.usace.army.mil/confluence/rasdocs/ras1dtechref/7.0/modeling-bridges/hydraulic-computations-through-the-bridge/high-flow-computations).
+`Info` and `Values` datasets, including all 51 free-flow rows and all
+50 submerged curves. Once tailwater reaches the downstream high chord,
+the weir submergence correction uses energy interpolated from the
+receiving approach table. The face selection and initial pressure
+search still use the exact downstream energy. When pressure energy is
+below both energies at an ineffective-flow break, the stage search uses
+the real section and limits the search to the pressure energy. The
+pressure-weir calculation remains eligible at the configured maximum
+weir submergence. The standard-step switch applies above that limit.
+[HEC-RAS 7.0 User's Manual, bridge data](https://www.hec.usace.army.mil/confluence/rasdocs/rasum/7.0/entering-and-editing-geometric-data/bridges-and-culverts/entering-and-editing-bridge-data).
+[HEC-RAS Hydraulic Reference Manual, pressure flow](https://www.hec.usace.army.mil/confluence/rasdocs/ras1dtechref/7.0/modeling-bridges/hydraulic-computations-through-the-bridge/high-flow-computations).
 
-Read-only cross-section and connectivity comparisons are bitwise on
-all 64 evaluated datasets across each of the three Kentwood controls.
-The stored bridge `Values` still differ. Complete 7.0.2 `Bridge` table
-and geometry parity with native solver handoff is pending for all 15
-geometries.
+Kentwood 5.4 reproduces all 51 free-flow rows in the stock geometry and
+both controls. The stock and 90% weir-submergence control also reproduce
+all 50 stored submerged curves. The Average Friction Slope control
+reproduces 49 of 50, with a residual in curve 42. Read-only
+cross-section and connectivity comparisons are bitwise on all 64
+evaluated datasets across these three Kentwood geometries.
 
 The remaining differences include elevations and curve row counts. Every
 1D bridge geometry remains refused by `all`. HEC-RAS 6.6 and 6.4.1 bridge

@@ -279,6 +279,14 @@ impl<'a> BridgeSolver<'a> {
                 failed,
             });
         }
+        // The drowned roadway uses the downstream approach's interpolated
+        // energy in its weir submergence correction. Below the downstream high
+        // chord the correction uses the exact receiving section energy.
+        let receiving_energy = if tailwater >= hc_ds {
+            self.energy.path_energy(0, tailwater, flow)?
+        } else {
+            downstream_energy
+        };
         let roads = &high.roadways;
         let top = g.top_ground[1].max(g.top_ground[2]);
         let face = select_face(d4, top, |f, e| {
@@ -286,8 +294,8 @@ impl<'a> BridgeSolver<'a> {
         });
 
         let weir = |e: f32| -> WeirFlow {
-            let us = || roads[0].flow(e, downstream_energy, tailwater);
-            let ds = || roads[1].flow(e, downstream_energy, tailwater);
+            let us = || roads[0].flow(e, receiving_energy, tailwater);
+            let ds = || roads[1].flow(e, receiving_energy, tailwater);
             match face {
                 2 => us(),
                 3 => ds(),
