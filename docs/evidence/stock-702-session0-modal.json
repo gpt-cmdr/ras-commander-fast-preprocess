@@ -1,0 +1,80 @@
+{
+  "native_host": "CLB-06",
+  "reference_runtime": "Windows HEC-RAS 7.0.2",
+  "ras_commander_api": "GeomPreprocessor.run_geometry_preprocessor",
+  "first_attempt_task_override_max_wait_seconds": 190,
+  "retry_task_override_max_wait_seconds": 10800,
+  "native_queue_ticket": "5000-20261206T2329599840702Z-25cc071cd7fd",
+  "queue_release_verified": true,
+  "archive_release": "7.0",
+  "archive_sha256": "fac04f071e624c841b20e943e3b68f351b4531f565a0c24ab7d885cf9e38d523",
+  "cases": [
+    {
+      "project": "JunctionHydraulics",
+      "geometry": "g04",
+      "plan": "p03",
+      "geometry_member": "1D Unsteady Flow Hydraulics/JunctionHydraulics/JunctionHydraulics.g04",
+      "source_geometry_sha256": "3c28d332d05bdd74900b67be9a56e383003e7ac4ee1301ffa1d15a5c342c052c",
+      "source_plan_sha256": "716c43e1d2d29dd17b2ab5268f9ff1175c92b963a04901617a63e6844ca0c6cc",
+      "status": "excluded \u2014 retry stopped without observed progress",
+      "stock_setting": "UNET Convert EG Bridges= 1",
+      "retry_outcome": "The launcher and its plot-driver child were stopped after unchanged outputs and minimal CPU activity.",
+      "suspected_cause": "A legacy bridge-conversion prompt in Session 0 is consistent with the observations and archived plan setting. No dialog or Windows session ID was observed."
+    },
+    {
+      "project": "Multiple Reaches with Hydraulic Structures",
+      "geometry": "g02",
+      "plan": "p02",
+      "geometry_member": "1D Unsteady Flow Hydraulics/Multiple Reaches with Hydraulic Structures/3ReachUnsteady.g02",
+      "source_geometry_sha256": "071a993cdaaaf4c87604d0ee240624d185fb6c199ebd8c65f257698e353072aa",
+      "source_plan_sha256": "cf42592a5f65ca5d50eb9c5f638e2c2adad7eb36017cc26523408a3717e32c8b",
+      "status": "excluded \u2014 retry not started",
+      "stock_setting": "UNET Convert EG Bridges= 1",
+      "retry_outcome": "The queue ticket was retired before the retry for this plan began."
+    }
+  ],
+  "diagnostic_case": "JunctionHydraulics g04/p03",
+  "cpu_samples": [
+    {
+      "utc": "2026-12-07T00:51:38.735526+00:00",
+      "processes": {
+        "15600": {
+          "name": "RasPlotDriver.exe",
+          "parent_pid": 17132,
+          "cpu_seconds": 1.53125
+        },
+        "17132": {
+          "name": "Ras.exe",
+          "parent_pid": 15480,
+          "cpu_seconds": 0.328125
+        }
+      }
+    },
+    {
+      "utc": "2026-12-07T00:52:38.773309+00:00",
+      "processes": {
+        "15600": {
+          "name": "RasPlotDriver.exe",
+          "parent_pid": 17132,
+          "cpu_seconds": 1.546875
+        },
+        "17132": {
+          "name": "Ras.exe",
+          "parent_pid": 15480,
+          "cpu_seconds": 0.34375
+        }
+      }
+    }
+  ],
+  "output_mtimes_and_sizes_changed": false,
+  "native_geometry_or_solver_workers_observed": false,
+  "fresh_native_geometry_hdf_produced": false,
+  "fresh_native_compute_messages_available": false,
+  "stopped_native_pids": [
+    15600,
+    17132
+  ],
+  "surviving_native_pids": [],
+  "preserved_full_samples_sha256": "320b4e94fdc7bb092f46bc5ef4b81d0ea002650949138fca37622d75231a099a",
+  "diagnostic_scope": "The process and output samples apply only to JunctionHydraulics g04/p03."
+}

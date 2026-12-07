@@ -1547,28 +1547,45 @@ only, so their dataset parity is unknown.
 
 ### 13.3 Windows example corpus replay on current main
 
-On Rust commit `102ecdd77651bd70f19950342242706ad0a78e89`, 38 of the 69
-Windows 7.0.2 geometry comparisons matched every emitted dataset, and 31
-geometries triggered a production scope refusal. No compared datasets differed.
-The measured cases include
-the twelve CLB06 captures and 57 retained Windows captures whose original HDF
-hashes match their producer receipts. Four earlier witnesses are marked
-**not re-verifiable** because their original HDFs were unavailable. The
-corpus ledger lists the 69 measured cases and the exclusions. The
-archive-specific evidence records scope reasons and dataset hashes.
+At Rust commit `0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e`, 52 of 69
+Windows HEC-RAS 7.0.2 geometries matched all 3,123 emitted datasets. The
+other 17 triggered the production scope guard, returned exit code 3, and
+reported `wrote: false`. All 17 cite a 1D bridge guard, including three mixed
+1D/2D cases. Six of the 17 also cite a culvert guard. The replay launched no
+native processes. It used 44 original Windows HDFs, 12 alternate retained
+Windows HDFs, and 13 same-plan Windows recaptures. The evidence includes
+the release binary SHA-256, replay receipt SHA-256, and the HDF and
+dataset hashes used for each row.
 [Windows corpus ledger](evidence/stock-702-windows-ledger.md) ·
 [Archive-specific evidence](evidence/stock-702-windows-main.json).
 
-Muncie g02 matched all 78 emitted datasets, including its mixed lateral
-connectivity, and g04 matched all 86. Bald Eagle g06, g08 and g10 remain under
-the production scope guard for mixed river geometries with structures.
+Since the 48-bitwise checkpoint, the Advanced Inline Structure example
+(`InlineStructureE.g01`) matched 66/66 datasets. Both NavigationDam geometries
+(`ROCK_TEST.g02` and `StPaul.g02`) matched 64/64 each. The Manning's n
+Calibration example (`Manning'snCalibra.g01`) matched 105/105.
+Muncie g02 and g04 remain bitwise at 78/78 and 86/86, respectively.
+Bald Eagle g06, g08 and g10 remain refused under the mixed river and bridge
+scope guard.
 
-The initial attempts for JunctionHydraulics g04/p03 and Multiple Reaches with
-Hydraulic Structures g02/p02 used a task override of `max_wait=190` seconds
-in `GeomPreprocessor.run_geometry_preprocessor`. RAS Commander 0.125.1
-defaults to 600 seconds. Both stock cases are **excluded — long retry pending**
-under CLB06 ticket `5000-20261206T2329599840702Z-25cc071cd7fd`, with
-`max_wait=10800` seconds per model.
+Six cases are outside the 69 comparisons. The original HDFs for four
+earlier witnesses were unavailable for re-verification. JunctionHydraulics
+g04/p03 and Multiple Reaches with Hydraulic Structures g02/p02 initially
+timed out with the task override `max_wait=190` seconds in
+`GeomPreprocessor.run_geometry_preprocessor`. The follow-up ticket
+`5000-20261206T2329599840702Z-25cc071cd7fd` allowed up to 10,800 seconds
+per model. Both archived plans specify `UNET Convert EG Bridges= 1`.
+
+**JunctionHydraulics g04/p03** was stopped without observed progress.
+`Ras.exe` and its `RasPlotDriver.exe` child each accumulated 0.015625 CPU
+seconds across two samples 60 seconds apart. Output file modification times
+and sizes stayed unchanged, and no geometry or solver worker was observed.
+A Session 0 bridge-conversion dialog is a suspected cause. The samples
+recorded neither a dialog nor a Windows session ID.
+
+**Multiple Reaches with Hydraulic Structures g02/p02** stayed excluded.
+The ticket was retired after the two owned JunctionHydraulics processes were
+stopped, before the Multiple Reaches retry started. The process observations
+apply to JunctionHydraulics only. [Archived plan hashes and CPU samples](evidence/stock-702-session0-modal.json).
 
 ## 1D plan geometry in retained 7.0.2 stock examples
 
