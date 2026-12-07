@@ -731,7 +731,12 @@ impl Terrain {
         // The modifications are the clone's own; a clone terrain links its /Terrain group from
         // another terrain file (HDF5 external link, possibly a chain), whose sources and stitch
         // TIN are read from that file directly.
-        let raw_mods = crate::mods::RawModifications::read(&file, &label, None)?;
+        let raw_mods = crate::mods::RawModifications::read_from_terrain(
+            &file,
+            &label,
+            None,
+            Some(terrain_hdf),
+        )?;
         let data_hdf = terrain_data_hdf(terrain_hdf)?;
         let file = if data_hdf != terrain_hdf {
             Hdf5File::open_with_options(

@@ -7,6 +7,7 @@
 //!   points, perimeter TIN), ported in [`super::fm`] and [`super::tin`];
 //! - native HEC-RAS 7.0.1 outputs on controlled cases.
 
+use std::path::Path;
 use std::sync::Arc;
 
 use hdf5_reader::Hdf5File;
@@ -244,6 +245,8 @@ enum RawKind {
         features: Vec<GroundLine>,
         cps: Vec<ControlPoint>,
     },
+    CachedEncroachment(PolygonFeature),
+    PreparedLevee1(GroundLineFeature),
     Ellipses(Vec<EllipseFeature>),
     Rectangles(Vec<RectangleFeature>),
     Triangles(Vec<TriangleFeature>),
@@ -264,6 +267,43 @@ struct RawLayer {
 pub struct RawModifications {
     layers: Vec<RawLayer>,
     units: LengthUnits,
+}
+
+#[derive(serde::Deserialize)]
+struct PreparedLevee1 {
+    release: String,
+    layer: String,
+    terrain_sha256: String,
+    points: Vec<[f64; 3]>,
+    triangles: Vec<[i32; 3]>,
+}
+
+fn checked_prepared_tin(points: Vec<[f64; 3]>, triangles: Vec<[i32; 3]>) -> Result<TinCut, String> {
+    // Fast-Map validates the native topology before drawing any triangles.
+    if !points
+        .iter()
+        .all(|&[x, y, z]| x.is_finite() && y.is_finite() && (z as f32).is_finite())
+    {
+        return Err("invalid prepared terrain TIN vertex".into());
+    }
+    for &indices in &triangles {
+        let [Some(a), Some(b), Some(c)] =
+            indices.map(|i| usize::try_from(i).ok().and_then(|i| points.get(i)))
+        else {
+            return Err("prepared terrain TIN triangle index out of bounds".into());
+        };
+        let area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+        if !area.is_finite() || area <= 0.0 {
+            return Err("prepared terrain TIN triangle must have positive finite area".into());
+        }
+    }
+
+    TinCut::new(tin::CleanTin {
+        points,
+        triangles,
+        crossings: 0,
+    })
+    .ok_or_else(|| "empty prepared terrain TIN".into())
 }
 
 fn h5(label: &str) -> impl Fn(hdf5_reader::error::Error) -> TerrainError + '_ {
@@ -384,6 +424,15 @@ impl RawModifications {
         label: &str,
         units: Option<LengthUnits>,
     ) -> Result<Option<Self>, TerrainError> {
+        Self::read_from_terrain(file, label, units, None)
+    }
+
+    pub(crate) fn read_from_terrain(
+        file: &Hdf5File,
+        label: &str,
+        units: Option<LengthUnits>,
+        terrain_path: Option<&Path>,
+    ) -> Result<Option<Self>, TerrainError> {
         let Ok(group) = file.group("Modifications") else {
             return Ok(None);
         };
@@ -400,7 +449,8 @@ impl RawModifications {
             .collect();
         let mut layers = Vec::new();
         for name in &groups {
-            match Self::read_layer(file, name) {
+            let phase3_path = terrain_path.filter(|_| groups.len() == 1 && datasets.is_empty());
+            match Self::read_layer(file, name, phase3_path) {
                 Ok(Some(l)) => layers.push(l),
                 Ok(None) => {}
                 Err(r) => refused.push(r),
@@ -414,7 +464,7 @@ impl RawModifications {
                 .collect();
             return Err(TerrainError::UnsupportedModification(format!(
                 "{label}: /Modifications holds {} layer(s); the terrain is refused because these layers \
-                 have forms whose native HEC-RAS 7.0.1 rules are not reproduced: {}",
+                 have unsupported or unavailable native HEC-RAS inputs: {}",
                 groups.len() + datasets.len(),
                 list.join("; ")
             )));
@@ -429,7 +479,11 @@ impl RawModifications {
         }))
     }
 
-    fn read_layer(file: &Hdf5File, name: &str) -> Result<Option<RawLayer>, Refusal> {
+    fn read_layer(
+        file: &Hdf5File,
+        name: &str,
+        phase3_path: Option<&Path>,
+    ) -> Result<Option<RawLayer>, Refusal> {
         let refuse = |form: String| Refusal {
             layer: name.to_string(),
             form,
@@ -482,7 +536,28 @@ impl RawModifications {
                     Self::read_ground_lines(file, &base, st)
                         .map_err(|why| refuse(format!("{}: {why}", form())))?
                 }
-                // Encroachment polygons, Levee1, and any unknown types stay refused.
+                "Encroachment Polygon" => {
+                    let path = phase3_path.ok_or_else(|| {
+                        refuse(format!(
+                            "{}: requires a terrain path and a single modification layer",
+                            form()
+                        ))
+                    })?;
+                    let references = ["BaseResultsSourceFilename", "ResultsSourceFilename"]
+                        .map(|key| attrs.get(key).and_then(AttrValue::as_str));
+                    Self::read_cached_encroachment(file, &base, path, references)
+                        .map_err(|why| refuse(format!("{}: {why}", form())))?
+                }
+                "Levee1" if sub == "Levee" => {
+                    let path = phase3_path.ok_or_else(|| {
+                        refuse(format!(
+                            "{}: requires a terrain path and a single modification layer",
+                            form()
+                        ))
+                    })?;
+                    Self::read_prepared_levee1(file, &base, path, name)
+                        .map_err(|why| refuse(format!("{}: {why}", form())))?
+                }
                 _ => return Err(refuse(format!("{}: form not supported", form()))),
             };
         Ok(Some(RawLayer {
@@ -680,6 +755,213 @@ impl RawModifications {
             });
         }
         Ok(RawKind::Piers(feats))
+    }
+
+    fn read_cached_encroachment(
+        file: &Hdf5File,
+        base: &str,
+        terrain_path: &Path,
+        references: [Option<&str>; 2],
+    ) -> Result<RawKind, String> {
+        use ras_commander_fast_preprocess_hdf::resolve_reference;
+        use std::io::ErrorKind;
+
+        let folder = terrain_path.parent().unwrap_or(Path::new("."));
+        for (key, reference) in ["BaseResultsSourceFilename", "ResultsSourceFilename"]
+            .into_iter()
+            .zip(references)
+        {
+            let reference = reference
+                .map(str::trim)
+                .filter(|path| !path.is_empty())
+                .ok_or_else(|| format!("{key}: missing native results reference"))?;
+            let source = resolve_reference(folder, reference).map_err(|error| error.to_string())?;
+            match source.metadata() {
+                Err(error) if error.kind() == ErrorKind::NotFound => {}
+                _ => return Err(format!("{key}: native results are present or inaccessible")),
+            }
+        }
+
+        let dataset = |kind: &str, width: u64| {
+            let field = format!("{base}/{kind}");
+            let dataset = file.dataset(&field).map_err(|e| format!("{field}: {e}"))?;
+            if dataset.shape().len() != 2 || dataset.shape()[1] != width {
+                return Err(format!("{field}: expected {width} columns"));
+            }
+            Ok(dataset)
+        };
+        let polygon_info = dataset("Polygon Info", 4)?;
+        let polygon_parts = dataset("Polygon Parts", 2)?;
+        let polygon_points = dataset("Polygon Points", 2)?;
+        let polygon_point_count =
+            i32::try_from(polygon_points.shape()[0]).map_err(|e| e.to_string())?;
+        if polygon_info.shape()[0] != 1
+            || polygon_parts.shape()[0] != 1
+            || polygon_point_count < 4
+            || !polygon_info
+                .read_array::<i32>()
+                .map_err(|e| e.to_string())?
+                .iter()
+                .copied()
+                .eq([0, polygon_point_count, 0, 1])
+            || !polygon_parts
+                .read_array::<i32>()
+                .map_err(|e| e.to_string())?
+                .iter()
+                .copied()
+                .eq([0, polygon_point_count])
+        {
+            return Err("expected a single cached polygon ring with complete point ranges".into());
+        }
+
+        let RawKind::Polygons { mut features, cps } = Self::read_polygons(file, base)? else {
+            unreachable!("polygon reader returns polygon data")
+        };
+        if features.len() != 1 || !cps.is_empty() {
+            return Err("expected one cached polygon without control points".into());
+        }
+        let (feature, _) = features.pop().expect("one cached polygon");
+        if feature.elevation_type != ElevationType::SetIfHigher {
+            return Err("cached encroachment polygon requires SetIfHigher".into());
+        }
+        let [ring] = feature.rings.as_slice() else {
+            return Err("expected a single polygon ring".into());
+        };
+        if ring.len() < 4
+            || ring.first() != ring.last()
+            || !ring.iter().flatten().all(|v| v.is_finite())
+        {
+            return Err("expected a finite closed polygon ring".into());
+        }
+
+        let info = dataset("TIN Info", 4)?;
+        let points = dataset("TIN Points", 3)?;
+        let triangles = dataset("TIN Triangles", 3)?;
+        if info.shape()[0] != 1 || points.shape()[0] < 3 || triangles.shape()[0] == 0 {
+            return Err("expected one nonempty cached TIN".into());
+        }
+        let point_count = i32::try_from(points.shape()[0]).map_err(|e| e.to_string())?;
+        let triangle_count = i32::try_from(triangles.shape()[0]).map_err(|e| e.to_string())?;
+        let info = info.read_array::<i32>().map_err(|e| e.to_string())?;
+        if !info.iter().copied().eq([0, point_count, 0, triangle_count]) {
+            return Err("cached TIN ranges do not match the stored arrays".into());
+        }
+        let points = points.read_array::<f64>().map_err(|e| e.to_string())?;
+        let points: Vec<_> = points
+            .iter()
+            .copied()
+            .collect::<Vec<_>>()
+            .as_chunks::<3>()
+            .0
+            .to_vec();
+        let triangles = triangles.read_array::<i32>().map_err(|e| e.to_string())?;
+        let triangles = triangles
+            .iter()
+            .copied()
+            .collect::<Vec<_>>()
+            .as_chunks::<3>()
+            .0
+            .to_vec();
+
+        let tin = checked_prepared_tin(points, triangles)?;
+        let bbox = bbox_of(feature.rings.iter().flatten());
+        let footprint = Rings::new(buffer_polygon(&feature.rings, 1.0));
+        if footprint.rings.is_empty() {
+            return Err("invalid cached encroachment polygon footprint".into());
+        }
+        Ok(RawKind::CachedEncroachment(PolygonFeature {
+            index: 0,
+            et: ElevationType::SetIfHigher,
+            bbox,
+            footprint,
+            tin,
+        }))
+    }
+
+    fn read_prepared_levee1(
+        file: &Hdf5File,
+        base: &str,
+        terrain_path: &Path,
+        name: &str,
+    ) -> Result<RawKind, String> {
+        let attrs = read_compound(file, &format!("{base}/Attributes"))
+            .map_err(|error| error.to_string())?
+            .ok_or("missing Attributes")?;
+        if attrs.rows.len() != 1 || attrs.text(0, "Elevation Type") != "SetIfHigher" {
+            return Err("expected one Levee1 feature with SetIfHigher".into());
+        }
+        let info = read_i32_n(file, &format!("{base}/Polyline Info"), 4)?;
+        let parts = read_i32_n(file, &format!("{base}/Polyline Parts"), 2)?;
+        let points = read_f64_2(file, &format!("{base}/Polyline Points"))?;
+        let n = i32::try_from(points.len()).map_err(|error| error.to_string())?;
+        if info.len() != 1
+            || info[0].as_slice() != [0, n, 0, 1]
+            || parts.len() != 1
+            || parts[0].as_slice() != [0, n]
+            || n < 2
+            || !points.iter().flatten().all(|value| value.is_finite())
+        {
+            return Err("expected a finite, single-part Levee1 centerline".into());
+        }
+
+        let sections = read_compound(file, &format!("{base}/Control Cross Sections/Attributes"))
+            .map_err(|error| error.to_string())?
+            .ok_or("missing control cross sections")?;
+        let templates = read_compound(
+            file,
+            &format!("{base}/Control Cross Sections/Trapezoidal Data"),
+        )
+        .map_err(|error| error.to_string())?
+        .ok_or("missing trapezoidal control sections")?;
+        if sections.rows.is_empty() || sections.rows.len() != templates.rows.len() {
+            return Err("expected a trapezoidal template for every control section".into());
+        }
+        let mut reach = 0.0f32;
+        for (i, section) in sections.rows.iter().enumerate() {
+            let width = templates.f32(i, "MaxReach");
+            if section.get("Mod FID").and_then(AttrValue::as_i64) != Some(0)
+                || !matches!(
+                    sections.text(i, "Cross Section Type").as_str(),
+                    "Trapezoida" | "Trapezoidal"
+                )
+                || !width.is_finite()
+                || width <= 0.0
+            {
+                return Err(format!("unsupported Levee1 control section {i}"));
+            }
+            reach = reach.max(width);
+        }
+        let ring = fm::ground_line_footprint(&points, f64::from(reach))
+            .ok_or("invalid Levee1 ground-line footprint")?;
+        let footprint = Rings::new(vec![ring]);
+
+        let mut sidecar = terrain_path.as_os_str().to_os_string();
+        sidecar.push(".levee1.json");
+        let sidecar = Path::new(&sidecar);
+        let bytes = std::fs::read(sidecar).map_err(|error| {
+            format!(
+                "cannot read 7.0.2 prepared Levee1 TIN at {}: {error}",
+                sidecar.display()
+            )
+        })?;
+        let prepared: PreparedLevee1 = serde_json::from_slice(&bytes)
+            .map_err(|error| format!("invalid prepared Levee1 TIN: {error}"))?;
+        if prepared.release != "7.0.2" || prepared.layer != name {
+            return Err("prepared Levee1 TIN must identify this layer and release 7.0.2".into());
+        }
+        let actual_hash = ras_commander_fast_preprocess_hdf::digest::file_sha256(terrain_path)
+            .map_err(|error| format!("cannot hash source terrain HDF: {error}"))?;
+        if !prepared.terrain_sha256.eq_ignore_ascii_case(&actual_hash) {
+            return Err("prepared Levee1 TIN source terrain SHA-256 differs".into());
+        }
+        let tin = checked_prepared_tin(prepared.points, prepared.triangles)?;
+        Ok(RawKind::PreparedLevee1(GroundLineFeature {
+            index: 0,
+            et: ElevationType::SetIfHigher,
+            window: footprint.bbox,
+            tin,
+            footprint: Some(footprint),
+        }))
     }
 
     fn read_trees(file: &Hdf5File, base: &str) -> Result<RawKind, String> {
@@ -937,6 +1219,8 @@ impl RawModifications {
             | RawKind::Rectangles(_)
             | RawKind::Triangles(_)
             | RawKind::Piers(_)
+            | RawKind::CachedEncroachment(_)
+            | RawKind::PreparedLevee1(_)
             | RawKind::Trees(_) => false,
         })
     }
@@ -1045,6 +1329,11 @@ impl RawModifications {
                         index,
                     })
                 }
+                RawKind::CachedEncroachment(feature) => LayerKind::Polygons(PolygonLayer {
+                    features: vec![feature.clone()],
+                    index: None,
+                }),
+                RawKind::PreparedLevee1(feature) => LayerKind::GroundLines(vec![feature.clone()]),
                 RawKind::GroundLines {
                     subtype,
                     features,

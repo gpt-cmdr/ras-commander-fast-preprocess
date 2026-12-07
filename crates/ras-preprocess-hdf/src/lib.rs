@@ -15,6 +15,7 @@
 
 pub mod attrs;
 pub mod bundle_inputs;
+pub mod digest;
 pub mod error;
 pub mod features;
 pub mod landcover;
