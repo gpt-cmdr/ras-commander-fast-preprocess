@@ -211,7 +211,7 @@ pub struct Dataset {
     /// Little-endian values, row-major; empty for a dataset never written (it reads as its fill
     /// value).
     pub data: Vec<u8>,
-    /// The fill value, little-endian.
+    /// The fill value, little-endian. Empty uses the HDF5 default.
     pub fill: Vec<u8>,
     pub storage: Storage,
     pub attrs: Vec<Attr>,
@@ -673,9 +673,12 @@ pub fn encode(f: &File) -> Vec<u8> {
             h.messages.push((MSG_DATATYPE, datatype(&d.dtype)));
             let chunked = stored[i].is_some();
             // Fill value: allocated late (contiguous) or incrementally (chunked), written if set.
-            let mut fv = vec![3, (if chunked { 3 } else { 2 }) | (2 << 2) | 0x20];
-            fv.extend_from_slice(&(d.fill.len() as u32).to_le_bytes());
-            fv.extend_from_slice(&d.fill);
+            let mut fv = vec![3, (if chunked { 3 } else { 2 }) | (2 << 2)];
+            if !d.fill.is_empty() {
+                fv[1] |= 0x20;
+                fv.extend_from_slice(&(d.fill.len() as u32).to_le_bytes());
+                fv.extend_from_slice(&d.fill);
+            }
             h.messages.push((MSG_FILL_VALUE, fv));
             let mut layout = vec![3];
             match (&d.storage.chunks, chunked) {
@@ -878,6 +881,20 @@ mod tests {
                 },
             ],
         }
+    }
+
+    #[test]
+    fn distinguishes_default_and_explicit_fill_values() {
+        let mut file = sample(Storage::default());
+        file.datasets[0].fill.clear();
+        let encoded = hdf5_reader::Hdf5File::from_vec(encode(&file)).unwrap();
+        let x = encoded.dataset("/x").unwrap();
+        let v = encoded.dataset("/v").unwrap();
+        assert!(x.fill_value().is_none());
+        assert_eq!(
+            v.fill_value().unwrap().value.as_deref(),
+            Some((-1i16).to_le_bytes().as_slice())
+        );
     }
 
     #[test]

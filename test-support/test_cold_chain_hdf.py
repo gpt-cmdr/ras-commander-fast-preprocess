@@ -1,4 +1,4 @@
-"""Synthetic test for publication of a stripped mesh file."""
+"""Synthetic tests for mesh extraction and cold-chain comparison."""
 
 from pathlib import Path
 import tempfile
@@ -40,6 +40,36 @@ class ExtractTests(unittest.TestCase):
 
             self.assertEqual(output.read_bytes(), b"earlier writer")
             self.assertEqual(set(directory.iterdir()), {output, reference})
+
+
+class CompareTests(unittest.TestCase):
+    def test_fill_values_compare_by_definition_and_bits(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            reference, product = (Path(tmp) / name for name in ("reference.hdf", "product.hdf"))
+            negative_nan = np.array(0xffc00000, dtype="<u4").view("<f4")[()]
+            positive_nan = np.array(0x7fc00000, dtype="<u4").view("<f4")[()]
+            with h5py.File(reference, "w") as file:
+                file.create_dataset("float", data=np.zeros(1, "<f4"), fillvalue=negative_nan)
+                file.create_dataset("int", data=np.zeros(1, "<i4"))
+            with h5py.File(product, "w") as file:
+                file.create_dataset("float", data=np.zeros(1, "<f4"), fillvalue=positive_nan)
+                file.create_dataset("int", data=np.zeros(1, "<i4"), fillvalue=0)
+
+            self.assertTrue(mesh.compare(reference, reference)["identical"])
+            report = mesh.compare(reference, product, allow_observational=True)
+            self.assertFalse(report["identical"])
+            self.assertEqual(report["dataset_pairs"], 2)
+            self.assertEqual(report["fill_value_pairs"], 2)
+            self.assertEqual(report["fill_value_differences"], 2)
+            self.assertEqual(
+                [(row["reference"]["bytes"], row["product"]["bytes"])
+                 for row in report["differences"]],
+                [("0000c0ff", "0000c07f"), ("00000000", "00000000")],
+            )
+            self.assertEqual(
+                [row["reason"] for row in report["differences"]],
+                ["dataset fill value", "dataset fill value"],
+            )
 
 
 if __name__ == "__main__":

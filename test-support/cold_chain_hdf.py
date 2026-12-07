@@ -142,9 +142,28 @@ def hdf_objects(file):
     return objects
 
 
+def fill_value(dataset):
+    props = dataset.id.get_create_plist()
+    try:
+        status = props.fill_value_defined()
+        if status == h5py.h5d.FILL_VALUE_UNDEFINED:
+            return {"definition": "undefined"}
+        definition = {
+            h5py.h5d.FILL_VALUE_DEFAULT: "default",
+            h5py.h5d.FILL_VALUE_USER_DEFINED: "user_defined",
+        }[status]
+        value = np.zeros((), dtype=dataset.dtype)
+        props.get_fill_value(value)
+        return {"definition": definition, "bytes": value.tobytes().hex()}
+    except (ValueError, TypeError, KeyError) as error:
+        return {"definition": "invalid", "error": str(error)}
+
+
 def compare(reference, product, allow_observational=False, scope=None):
     differences = []
     observational = []
+    fill_pairs = 0
+    fill_differences = 0
     stamp = re.compile(rb"\d{2}[A-Za-z]{3}\d{4} \d{2}:\d{2}:\d{2}")
     datasets = 0
     attributes = 0
@@ -177,6 +196,16 @@ def compare(reference, product, allow_observational=False, scope=None):
                         b.id.read(h5py.h5s.ALL, h5py.h5s.ALL, bv, mtype=dtype)
                     if av.tobytes() != bv.tobytes():
                         differences.append({"object": name, "reason": "dataset bytes"})
+                    fill_pairs += 1
+                    af, bf = fill_value(a), fill_value(b)
+                    if af != bf or af["definition"] == "invalid":
+                        fill_differences += 1
+                        differences.append({
+                            "object": name,
+                            "reason": "dataset fill value",
+                            "reference": af,
+                            "product": bf,
+                        })
             for key in sorted(set(a.attrs) | set(b.attrs)):
                 attributes += 1
                 attr = f"{name}@{key}"
@@ -214,6 +243,8 @@ def compare(reference, product, allow_observational=False, scope=None):
         "reference_sha256": sha256(reference),
         "product_sha256": sha256(product),
         "dataset_pairs": datasets,
+        "fill_value_pairs": fill_pairs,
+        "fill_value_differences": fill_differences,
         "attribute_pairs": attributes,
         "differences": differences,
         "observational_timestamp_differences": observational,
@@ -233,7 +264,7 @@ def main():
     strip = commands.add_parser("extract", help="copy only mesh-owned inputs")
     strip.add_argument("reference", type=Path)
     strip.add_argument("output", type=Path)
-    check = commands.add_parser("compare", help="check every dataset and attribute byte")
+    check = commands.add_parser("compare", help="check dataset bytes, fill values and attributes")
     check.add_argument("reference", type=Path)
     check.add_argument("product", type=Path)
     check.add_argument("--receipt", type=Path)

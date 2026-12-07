@@ -1635,8 +1635,11 @@ attributes from each pinned reference, the authored project files, and the
 associated raster layers. The extractor and comparison helper are in
 `test-support/cold_chain_hdf.py`. The extractor checks the allowlist
 after reopening the stripped mesh. The comparison checks dataset paths,
-datatypes, shapes and payload bytes, including structured record layout. It
-checks attribute names, datatypes, shapes and bytes. The comparison permits
+datatypes, shapes, payload bytes and HDF5 fill values, including the fill
+definition and exact bits. The Windows 7.0.2 mesh and property-table arrays
+with custom fills use negative quiet NaN for floating-point data and the
+minimum signed integer for int32 data. The comparison checks attribute
+names, datatypes, shapes and bytes. It permits
 different valid observation timestamps and reports each timestamp difference.
 
 | HEC example | Comparison scope | Dataset paths | Attribute pairs |

@@ -101,6 +101,68 @@ pub(super) fn append(
             file.datasets.push(value);
         }
     }
+    set_geometry_fill_values(file)?;
+    Ok(())
+}
+
+// The Windows 7.0.2 writer sets sentinel fill values on these mesh,
+// property-table and calibration polygon arrays. Other datasets use the
+// HDF5 library default, even when they have the same numeric type.
+fn set_geometry_fill_values(file: &mut File) -> Result<()> {
+    for dataset in &mut file.datasets {
+        let area_dataset = dataset
+            .name
+            .strip_prefix(FLOW_AREAS_GROUP)
+            .and_then(|name| name.strip_prefix('/'))
+            .and_then(|relative| relative.split_once('/'))
+            .is_some_and(|(_, name)| {
+                matches!(
+                    name,
+                    "Cells Center Coordinate"
+                        | "Cells Center Manning's n"
+                        | "Cells Face and Orientation Info"
+                        | "Cells Face and Orientation Values"
+                        | "Cells FacePoint Indexes"
+                        | "Cells Minimum Elevation"
+                        | "Cells Surface Area"
+                        | "Cells Volume Elevation Info"
+                        | "Cells Volume Elevation Values"
+                        | "FacePoints Cell Index Values"
+                        | "FacePoints Cell Info"
+                        | "FacePoints Coordinate"
+                        | "FacePoints Face and Orientation Info"
+                        | "FacePoints Face and Orientation Values"
+                        | "FacePoints Is Perimeter"
+                        | "Faces Area Elevation Info"
+                        | "Faces Area Elevation Values"
+                        | "Faces Cell Indexes"
+                        | "Faces FacePoint Indexes"
+                        | "Faces Low Elevation Centroid"
+                        | "Faces Minimum Elevation"
+                        | "Faces NormalUnitVector and Length"
+                        | "Faces Perimeter Info"
+                        | "Faces Perimeter Values"
+                        | "Faces Profile Info"
+                        | "Faces Profile Values"
+                        | "Perimeter"
+                )
+            });
+        let calibration_polygon = dataset
+            .name
+            .strip_prefix(LAND_COVER_GROUP)
+            .and_then(|name| name.strip_prefix('/'))
+            .is_some_and(|name| {
+                matches!(name, "Polygon Info" | "Polygon Parts" | "Polygon Points")
+            });
+        if area_dataset || calibration_polygon {
+            dataset.fill = match dataset.dtype {
+                I32 => i32::MIN.to_le_bytes().to_vec(),
+                F32 => 0xffc0_0000_u32.to_le_bytes().to_vec(),
+                F64 => 0xfff8_0000_0000_0000_u64.to_le_bytes().to_vec(),
+                _ => bail!("{}: unsupported geometry fill datatype", dataset.name),
+            };
+        }
+    }
     Ok(())
 }
 
@@ -343,4 +405,43 @@ pub(super) fn add_base_calibration(
         bytes,
     ));
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn geometry_fill_values_are_scoped_to_native_tables() {
+        let mut file = File::default();
+        for (path, dtype) in [
+            (format!("{FLOW_AREAS_GROUP}/Area/Faces Profile Info"), I32),
+            (format!("{FLOW_AREAS_GROUP}/Area/Faces Profile Values"), F32),
+            (format!("{FLOW_AREAS_GROUP}/Area/Perimeter"), F64),
+            (format!("{LAND_COVER_GROUP}/Polygon Info"), I32),
+            (format!("{LAND_COVER_GROUP}/Polygon Points"), F64),
+            (format!("{FLOW_AREAS_GROUP}/Polygon Points"), F64),
+            (format!("{FLOW_AREAS_GROUP}/Area/FacePoints Elevation"), F32),
+            (
+                format!("{FLOW_AREAS_GROUP}/Area/Sediment Bed Material/Cells"),
+                I32,
+            ),
+        ] {
+            file.datasets.push(raw(path, dtype, vec![0], Vec::new()));
+        }
+        set_geometry_fill_values(&mut file).unwrap();
+        let expected = [
+            vec![0, 0, 0, 0x80],
+            vec![0, 0, 0xc0, 0xff],
+            vec![0, 0, 0, 0, 0, 0, 0xf8, 0xff],
+            vec![0, 0, 0, 0x80],
+            vec![0, 0, 0, 0, 0, 0, 0xf8, 0xff],
+            vec![],
+            vec![],
+            vec![],
+        ];
+        for (dataset, fill) in file.datasets.iter().zip(expected) {
+            assert_eq!(dataset.fill, fill, "{}", dataset.name);
+        }
+    }
 }
