@@ -1,5 +1,6 @@
 //! Experimental HEC-RAS 7.0.2 culvert hydraulics.
 pub mod approach;
+mod authored;
 mod family;
 mod geometry;
 mod grid;
@@ -22,7 +23,9 @@ pub mod weir_only;
 pub use family::{
     FreeFlowRow, interpolate, intersect, pack, seed_grid, seed_grid_capped, solve_curve,
 };
-pub use geometry::{Culvert, read_culverts, read_culverts_run, read_culverts_with};
+pub use geometry::{
+    Culvert, read_culverts, read_culverts_from_plan, read_culverts_run, read_culverts_with,
+};
 pub use grid::{
     FreeFlowPoint, discharge_grid, free_flow_curve, generate_free_flow, submerged_tailwaters,
 };

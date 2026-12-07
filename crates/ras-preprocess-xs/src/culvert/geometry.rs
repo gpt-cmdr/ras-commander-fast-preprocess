@@ -1,6 +1,10 @@
+use std::path::Path;
+
 use anyhow::{Context, Result, ensure};
 use ras_commander_fast_preprocess_hdf::GeometryHdf;
 
+use super::authored::{AuthoredInputs, StructureKey};
+use super::runfile::{RunFile, RunSection};
 use super::{Barrel, BarrelRun, Correction, Group, Shape, coefficients};
 use crate::bridge::{HtabRequest, htab_requests};
 use crate::geometry::{Record, floats, integer, records, text};
@@ -25,8 +29,7 @@ pub struct Culvert {
     /// Summary words of the upstream and downstream internal sections
     /// when both roadway profiles and sections are available.
     pub internal: Option<[super::internal::InternalWords; 2]>,
-    /// The two internal-section profiles, as Ras.exe wrote them to the run
-    /// file.
+    /// The two internal-section profiles used to generate the rating table.
     pub internal_profiles: Option<[Vec<[f32; 2]>; 2]>,
     /// Weir-record word 9: the plan's `UNET WFX`, Job Control field 2 of the
     /// run file.
@@ -80,16 +83,78 @@ pub fn read_culverts_with(
     )
 }
 
-/// Decode authored groups with the roadway built on the given geometry and
-/// run file. The preprocessor's plain-text input is the run file Ras.exe
-/// writes for the plan: the culvert internal sections and the
-/// weir exponent come from it, never from the `.g##` text. Culverts are
-/// refused when a geometry is given and the run file is not.
+/// Decode authored groups with the roadway from the compiled plan run file.
 pub fn read_culverts_run(
     hdf: &GeometryHdf,
     corrections: &[Correction],
     geometry: Option<&crate::Geometry>,
-    run: std::result::Result<Option<&super::runfile::RunFile>, String>,
+    run: std::result::Result<Option<&RunFile>, String>,
+) -> Result<Vec<(String, Result<Culvert>)>> {
+    read_culverts_inputs(hdf, corrections, geometry, |key, _| {
+        let run = run
+            .as_ref()
+            .map_err(|error| anyhow::anyhow!("run file: {error}"))?
+            .context(
+                "no run file (.x##) beside the geometry; specify a run file or authored plan",
+            )?;
+        let section = run.culverts.get(key).with_context(|| {
+            format!(
+                "culvert {key:?} is absent from the run file {}",
+                run.path.display()
+            )
+        })?;
+        Ok((section.internal.clone(), run.checked_weir_exponent()?))
+    })
+}
+
+/// Decode culverts with approach sections from the HDF, roadway decks from
+/// the geometry named by the authored plan, and the plan's weir exponent.
+pub fn read_culverts_from_plan(
+    hdf: &GeometryHdf,
+    corrections: &[Correction],
+    geometry: &crate::Geometry,
+    plan: &Path,
+) -> Result<Vec<(String, Result<Culvert>)>> {
+    let inputs = AuthoredInputs::read(hdf.path(), plan)?;
+    read_culverts_inputs(hdf, corrections, Some(geometry), |key, sections| {
+        let [us, ds] = inputs
+            .decks
+            .get(key)
+            .with_context(|| format!("culvert {key:?} has no authored roadway deck"))?;
+        Ok((
+            [
+                authored_internal(us, sections[0])?,
+                authored_internal(ds, sections[1])?,
+            ],
+            inputs.weir_exponent,
+        ))
+    })
+}
+
+fn authored_internal(deck: &[[f32; 2]], section: &crate::Section) -> Result<RunSection> {
+    ensure!(
+        deck.len() >= 2
+            && deck
+                .first()
+                .zip(deck.last())
+                .is_some_and(|(a, b)| a[0] < b[0])
+            && deck.windows(2).all(|p| p[0][0] < p[1][0] || p[0] == p[1]),
+        "culvert internal section {} needs an ordered roadway profile without vertical deck steps",
+        section.id
+    );
+    Ok(RunSection {
+        points: super::internal::internal_profile(deck, section),
+        manning: section.manning.clone(),
+        banks: section.banks,
+        ineffective: section.ineffective.clone(),
+    })
+}
+
+fn read_culverts_inputs(
+    hdf: &GeometryHdf,
+    corrections: &[Correction],
+    geometry: Option<&crate::Geometry>,
+    read_internal: impl Fn(&StructureKey, [&crate::Section; 2]) -> Result<([RunSection; 2], f32)>,
 ) -> Result<Vec<(String, Result<Culvert>)>> {
     ensure!(
         hdf.root_attributes()?.is_us_customary() == Some(true),
@@ -151,25 +216,7 @@ pub fn read_culverts_run(
                 text(structure, "Reach")?.trim().to_string(),
                 text(structure, "RS")?.trim().to_string(),
             );
-            // The internal sections Ras.exe built: their
-            // points, Manning stations, banks and ineffective areas.
-            let internal_sections = match (geometry, &run) {
-                (None, _) => None,
-                (Some(_), Ok(Some(run))) => Some((
-                    run.culverts.get(&key).with_context(|| {
-                        format!(
-                            "culvert {key:?} is absent from the run file {}",
-                            run.path.display()
-                        )
-                    })?,
-                    run.checked_weir_exponent()?,
-                )),
-                (Some(_), Ok(None)) => anyhow::bail!(
-                    "no run file (.x##) beside the geometry: the culvert internal sections and the weir                      exponent come from the plan's run file"
-                ),
-                (Some(_), Err(e)) => anyhow::bail!("run file: {e}"),
-            };
-            if let (Some(geometry), Some(_)) = (geometry, &internal_sections) {
+            let internal_sections = if let Some(geometry) = geometry {
                 let find = |id: String| {
                     geometry
                         .sections
@@ -183,16 +230,21 @@ pub fn read_culverts_run(
                     us.levees.iter().chain(&ds.levees).all(Option::is_none),
                     "culvert internal section with levees"
                 );
-            }
-            let internal = internal_sections.map(|(sections, _)| {
-                sections.internal.clone().map(|s| {
+                Some(read_internal(&key, [us, ds])?)
+            } else {
+                None
+            };
+            let (internal, weir_exponent) = if let Some((sections, exponent)) = internal_sections {
+                let words = sections.map(|s| {
                     (
                         super::internal::internal_words(&s.points, &s.ineffective, s.banks),
                         s,
                     )
-                })
-            });
-            let weir_exponent = internal_sections.map(|(_, p)| p);
+                });
+                (Some(words), Some(exponent))
+            } else {
+                (None, None)
+            };
             // The weir core receives the upstream internal section
             // with its own Manning stations, banks and blocks.
             let roadway = match (&internal, weir_exponent) {

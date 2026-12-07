@@ -41,13 +41,16 @@ pub struct InternalWords {
 /// the deck and the bounding section's ground
 /// Each emitted point is a point of the higher profile: ground
 /// points where the ground is at or above the deck, deck points where the
-/// deck is above the ground, and the crossings of the two, which pass
+/// deck is at or above the ground, and the crossings of the two, which pass
 /// through the 8-character geometry text (`text8`). Beyond the deck ends the
 /// profile is the ground; at a deck end above the ground both the deck end
 /// and the ground at that station are emitted.
 pub fn internal_profile(deck: &[[f32; 2]], bounding: &Section) -> Vec<[f32; 2]> {
+    overlay_profile(deck, &bounding.points)
+}
+
+fn overlay_profile(deck: &[[f32; 2]], ground: &[[f32; 2]]) -> Vec<[f32; 2]> {
     use crate::bridge::geometry::text8;
-    let ground = bounding.points.as_slice();
     let (g0, g1) = (ground[0][0], ground[ground.len() - 1][0]);
     let (d0, d1) = (deck[0][0], deck[deck.len() - 1][0]);
     let mut stations: Vec<f32> = ground
@@ -67,12 +70,17 @@ pub fn internal_profile(deck: &[[f32; 2]], bounding: &Section) -> Vec<[f32; 2]> 
     };
     let mut previous: Option<(f32, f32, f32)> = None; // (station, deck, ground)
     for &x in &stations {
-        let g = interpolate_at(ground, x);
+        let start = ground.partition_point(|p| p[0] < x);
+        let end = ground.partition_point(|p| p[0] <= x);
+        let ground_points = &ground[start..end];
         if x < d0 || x > d1 {
-            push([x, g], &mut out);
+            for &point in ground_points {
+                push(point, &mut out);
+            }
             previous = None;
             continue;
         }
+        let g = interpolate_at(ground, x);
         let d = interpolate_at(deck, x);
         if let Some((x0, dp, gp)) = previous {
             if (dp > gp && d < g) || (dp < gp && d > g) {
@@ -91,8 +99,13 @@ pub fn internal_profile(deck: &[[f32; 2]], bounding: &Section) -> Vec<[f32; 2]> 
             if x == d1 && x < g1 {
                 push([x, text8(g)], &mut out);
             }
-        } else if on(ground, x) {
-            push([x, g], &mut out);
+        } else if d == g && ground_points.is_empty() && on(deck, x) {
+            push([x, d], &mut out);
+        }
+        for &point in ground_points {
+            if point[1] >= d {
+                push(point, &mut out);
+            }
         }
         previous = Some((x, d, g));
     }
@@ -204,4 +217,26 @@ pub fn section_words(deck: &[[f32; 2]], bounding: &Section) -> (InternalWords, V
         internal_words(&points, &bounding.ineffective, bounding.banks),
         points,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::overlay_profile;
+
+    #[test]
+    fn internal_profile_keeps_vertical_ground_above_the_deck() {
+        let ground = [[0.0, 10.0], [4.0, 9.0], [4.0, 7.0], [10.0, 8.0]];
+        let deck = [[0.0, 5.0], [10.0, 5.0]];
+        assert_eq!(overlay_profile(&deck, &ground), ground);
+    }
+
+    #[test]
+    fn internal_profile_keeps_deck_station_at_ground_elevation() {
+        let ground = [[0.0, 5.0], [10.0, 5.0]];
+        let deck = [[0.0, 5.0], [4.0, 5.0], [10.0, 4.0]];
+        assert_eq!(
+            overlay_profile(&deck, &ground),
+            [[0.0, 5.0], [4.0, 5.0], [10.0, 5.0]],
+        );
+    }
 }

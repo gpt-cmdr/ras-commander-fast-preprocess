@@ -47,8 +47,22 @@ pub fn upstream_stage(
     energy: f32,
     flow: f32,
 ) -> Result<(f32, Vec<f32>)> {
+    upstream_stage_with_receiving_critical(upstream, energy, flow, None)
+}
+
+fn upstream_stage_with_receiving_critical(
+    upstream: &SectionHydraulics<'_>,
+    energy: f32,
+    flow: f32,
+    receiving_critical: Option<(f32, f32)>,
+) -> Result<(f32, Vec<f32>)> {
     let mut trace = super::approach::Trace::default();
-    let stage = super::approach::Approach::new(upstream).stage(energy, flow, Some(&mut trace))?;
+    let stage = super::approach::Approach::new(upstream).stage_with_receiving_critical(
+        energy,
+        flow,
+        receiving_critical,
+        Some(&mut trace),
+    )?;
     let trials = trace.bands.into_iter().flat_map(|b| b.1).collect();
     Ok((stage, trials))
 }
@@ -63,7 +77,11 @@ pub fn solve_point(
 ) -> Result<PointSolve> {
     let boundary = downstream_boundary(downstream, flow, tailwater)?;
     let energy = balance(groups, flow, boundary)?.energy;
-    let (headwater, _) = upstream_stage(upstream, energy, flow)?;
+    let receiving_critical = tailwater
+        .is_none()
+        .then_some((boundary.stage, boundary.energy));
+    let (headwater, _) =
+        upstream_stage_with_receiving_critical(upstream, energy, flow, receiving_critical)?;
     Ok(PointSolve {
         flow,
         boundary,
@@ -145,7 +163,11 @@ pub fn solve_crossing(
             };
         }
     }
-    let (headwater, trials) = upstream_stage(upstream, energy, flow)?;
+    let receiving_critical = tailwater
+        .is_none()
+        .then_some((boundary.stage, boundary.energy));
+    let (headwater, trials) =
+        upstream_stage_with_receiving_critical(upstream, energy, flow, receiving_critical)?;
     if gated {
         super::set_gated(false);
         let hv = upstream.energy(energy, flow).map(|e| e - energy);

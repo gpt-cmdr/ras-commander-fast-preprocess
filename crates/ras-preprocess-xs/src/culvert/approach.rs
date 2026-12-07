@@ -77,7 +77,7 @@ pub fn critical_stage_energy(section: &SectionHydraulics<'_>, flow: f32, tol: f3
     // points per sub-grid, with its retries kept (bitwise on 33764's 199
     // traced section evaluations). The count formula stays on sections that never try
     // the parabola: 40 there loses every bitwise fixture.
-    let c = section.critical_grid(flow, tol, parabolic_attempted(section.section()));
+    let c = section.culvert_critical_grid(flow, tol, parabolic_attempted(section.section()));
     (c.stage, c.energy)
 }
 
@@ -306,9 +306,7 @@ impl<'a, 's> Approach<'a, 's> {
                 if near && e <= e1 + 0.01 {
                     return self.converged(s, e);
                 }
-                if evaluations >= PARABOLIC_EVALUATIONS {
-                    break 'triple;
-                }
+                // Finish the current pull-back before checking the evaluation limit.
                 if near || e > e1 {
                     s = 0.3 * s + 0.7 * s1;
                     e = eval(s, trace);
@@ -343,6 +341,7 @@ impl<'a, 's> Approach<'a, 's> {
         mut lower: f32,
         mut upper: f32,
         critical: (f32, f32),
+        receiving_critical: Option<(f32, f32)>,
         trials: &mut Vec<f32>,
     ) -> (bool, f32) {
         let (yc, ec) = critical;
@@ -379,10 +378,20 @@ impl<'a, 's> Approach<'a, 's> {
             lo = (lower, r(es));
             hi = (upper, r(eu));
         } else {
-            // The bracket starts at the critical point itself, not at the
-            // band's raised lower bound (Culvert Hydraulics solve 2).
-            // the stage is clamped to the band, max(lower, y_c);
-            // the energy stays the critical energy.
+            // Begin at the critical depth, clamped to the band's lower bound.
+            // In free flow, the receiving critical record supplies the lower
+            // bracket when it lies across an ineffective-flow crest and below
+            // the trial stage and target energy.
+            let mut ec = ec;
+            if let Some((stage, energy)) = receiving_critical
+                && self.crests.iter().any(|&crest| yc < crest && crest < stage)
+                && lower < stage
+                && stage < s
+                && energy < target
+            {
+                lower = stage;
+                ec = energy;
+            }
             upper = upper.min(s);
             z = super::interpolate(ec, lower, es, upper, target);
             lo = (lower, r(ec));
@@ -422,7 +431,7 @@ impl<'a, 's> Approach<'a, 's> {
     /// (`reuse`: from the section's step-1 critical instead). Returns the
     /// critical stage and energy.
     pub fn critical(&self, flow: f32, reuse: bool) -> (f32, f32) {
-        let critical = self.section.critical(flow, TOLERANCE);
+        let critical = self.section.culvert_critical_grid(flow, TOLERANCE, false);
         let cache = reuse.then_some(Cached {
             stage: critical.stage,
             flow,
@@ -466,12 +475,23 @@ impl<'a, 's> Approach<'a, 's> {
             yc,
             SENTINEL,
             (yc, ec),
+            None,
             &mut trials,
         );
         Ok(z)
     }
 
     pub fn stage(&self, target: f32, flow: f32, trace: Option<&mut Trace>) -> Result<f32> {
+        self.stage_with_receiving_critical(target, flow, None, trace)
+    }
+
+    pub(super) fn stage_with_receiving_critical(
+        &self,
+        target: f32,
+        flow: f32,
+        receiving_critical: Option<(f32, f32)>,
+        trace: Option<&mut Trace>,
+    ) -> Result<f32> {
         ensure!(target.is_finite(), "invalid culvert upstream energy");
         if flow == 0.0 {
             return Ok(target);
@@ -483,7 +503,7 @@ impl<'a, 's> Approach<'a, 's> {
             let (stage, energy) = critical_stage_energy(self.section, flow, TOLERANCE);
             crate::bridge::CriticalReplay { stage, energy }
         } else {
-            self.section.critical(flow, TOLERANCE)
+            self.section.culvert_critical_grid(flow, TOLERANCE, false)
         };
         let id = self.section.section().id.clone();
         // The reusable critical of the section. Within a point solve it is
@@ -541,6 +561,7 @@ impl<'a, 's> Approach<'a, 's> {
                 yc,
                 SENTINEL,
                 (yc, ec),
+                receiving_critical,
                 &mut trials,
             );
             trace.bands.push((0, trials, ok, z));
@@ -580,6 +601,7 @@ impl<'a, 's> Approach<'a, 's> {
             yc,
             c1,
             (yc, ec),
+            None,
             &mut trials,
         );
         trace.bands.push((0, trials, ok, z));
@@ -603,6 +625,7 @@ impl<'a, 's> Approach<'a, 's> {
             c1,
             SENTINEL,
             (yc, ec),
+            None,
             &mut trials,
         );
         trace.bands.push((1, trials, ok, z));

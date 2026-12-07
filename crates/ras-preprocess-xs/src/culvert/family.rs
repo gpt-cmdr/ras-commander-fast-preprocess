@@ -47,6 +47,10 @@ fn segment(a: Row, b: Row, x: f32) -> f32 {
 
 /// Segment intersection.
 pub fn intersect(p1: Row, p2: Row, p3: Row, p4: Row) -> Row {
+    intersect_segments(p1, p2, p3, p4, false)
+}
+
+fn intersect_segments(p1: Row, p2: Row, p3: Row, p4: Row, wide_second_dx: bool) -> Row {
     let [x1, y1] = p1;
     let dx1 = p2[0] - x1;
     let dy1 = p2[1] - y1;
@@ -55,16 +59,17 @@ pub fn intersect(p1: Row, p2: Row, p3: Row, p4: Row) -> Row {
     let a1 = -dy1;
     let b1 = dx1;
     let a2 = y3 - y4;
-    let b2 = x4 - x3;
+    let b2 = if wide_second_dx {
+        f64::from(x4) - f64::from(x3)
+    } else {
+        f64::from(x4 - x3)
+    };
     // C2, det and the quotients are evaluated in the 16-byte
     // extended type, then converted to binary32; only x' + x1 is binary32.
     // C2 and det here are exact (double-double); `qmax-circular` curve 29
     // needs the exact det.
-    let c2 = two_sum(f64::from(b2) * f64::from(y3), f64::from(a2) * f64::from(x3));
-    let det = two_sum(
-        f64::from(a1) * f64::from(b2),
-        -(f64::from(b1) * f64::from(a2)),
-    );
+    let c2 = two_sum(b2 * f64::from(y3), f64::from(a2) * f64::from(x3));
+    let det = two_sum(f64::from(a1) * b2, -(f64::from(b1) * f64::from(a2)));
     let (x, y) = if det.0 == 0.0 && det.1 == 0.0 {
         let x = if dx1 == 0.0 {
             0.0
@@ -265,9 +270,10 @@ pub fn solve_curve(
     let mut grid = seed;
     let mut values: Vec<Option<f32>> = vec![None; grid.len()];
     values[0] = Some(tailwater);
-    // The curve's own seeded count, not the requested one: a two-point
-    // seed (L <= 1.1 q_lo) is never refined.
-    let span = grid.len() - 1;
+    // A two-point seed needs no refinement. A seed starting at q_lo has
+    // one fewer interval to refine above q_lo.
+    let from_q_lo = grid.len() > 2 && grid[1] == q_lo;
+    let span = grid.len() - 1 - usize::from(from_q_lo);
     for pass in 0..=REFINEMENTS {
         let mut stop = grid.len() - 1;
         for k in 1..grid.len() {
@@ -294,7 +300,7 @@ pub fn solve_curve(
         let solved: Vec<Row> = (1..=stop)
             .filter_map(|i| values[i].map(|h| [grid[i], h]))
             .collect();
-        let f = span / solved.len().max(1);
+        let f = span / solved.len().saturating_sub(usize::from(from_q_lo)).max(1);
         if f < 2 || pass == REFINEMENTS {
             let mut curve = vec![[0.0, tailwater]];
             curve.extend(solved);
@@ -337,6 +343,8 @@ fn thin(mut c: Vec<Row>, flag: bool, hw_max: f32, free: &[Row]) -> Vec<Row> {
         last = c[1];
     } else {
         running_max(&mut c);
+        // The thinning walk always visits the second row, even after trimming.
+        let second = c[1];
         if !flag {
             let [qn, hn] = c[n - 1];
             if hw_max > hn + DELTA {
@@ -360,6 +368,13 @@ fn thin(mut c: Vec<Row>, flag: bool, hw_max: f32, free: &[Row]) -> Vec<Row> {
         last = c[n - 1];
         let h = |i: usize| c[i][1];
         let mut out = vec![c[0]];
+        if n == 1 {
+            out.push(if second[1] >= h(0) + DELTA {
+                second
+            } else {
+                [second[0], h(0) + DELTA]
+            });
+        }
         let mut j = 1;
         while j < n {
             if h(j) >= h(j - 1) + DELTA {
@@ -563,7 +578,9 @@ fn free_flow_cut(mut c: Vec<Row>, free: &[Row], floor: f32, hw_max: f32) -> Vec<
             return c;
         }
         if hc <= hf {
-            let p = intersect(c[i - 1], c[i], free[k - 1], free[k]);
+            // At the crossing, retain the full difference between the translated
+            // free-flow discharges. Rounding it first shifts the cut by an ULP.
+            let p = intersect_segments(c[i - 1], c[i], free[k - 1], free[k], true);
             c.truncate(i + 1);
             c[i] = p;
             return c;
@@ -678,6 +695,27 @@ pub fn pack(solved: Vec<Vec<Row>>, free: &[Row], hw_max: f32, capacity: usize) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn thinning_keeps_the_second_point_after_trimming_to_one() {
+        let curve = vec![[0.0, 100.0], [1.0, 100.005], [2.0, 101.0]];
+        let free = [[0.0, 100.0], [10.0, 101.0]];
+        assert_eq!(
+            thin(curve, false, 100.0, &free),
+            [[0.0, 100.0], [1.0, 100.0 + DELTA]],
+        );
+    }
+
+    #[test]
+    fn free_flow_cut_keeps_the_full_discharge_delta() {
+        let curve = vec![[14.413_595, 26.196_562], [17.444_038, 26.226_175]];
+        let free = [[14.787_786, 26.149_874], [35.490_69, 26.744_57]];
+        let cut = free_flow_cut(curve, &free, 0.0, 27.0);
+        assert_eq!(
+            cut[1].map(f32::to_bits),
+            [17.444_04_f32, 26.226_175].map(f32::to_bits),
+        );
+    }
 
     #[test]
     fn intersection_uses_the_exact_determinant() {

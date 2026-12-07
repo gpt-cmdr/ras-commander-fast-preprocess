@@ -10,7 +10,8 @@ use ras_commander_fast_preprocess_xs::{
     bridge::{SectionHydraulics, critical_stage_at, htab_requests, properties_at},
     culvert::{
         Boundary, Correction, Culvert, FreeFlowRow, NativeFamily, balance, downstream_boundary,
-        lower_range, read_culverts_run, replay_grid, runfile::RunFile, solve_point, upstream_stage,
+        lower_range, read_culverts_from_plan, read_culverts_run, replay_grid, runfile::RunFile,
+        solve_point, upstream_stage,
     },
     read_geometry, set_power_body,
 };
@@ -25,6 +26,9 @@ pub struct Args {
     /// come from it. Default: the one run file beside the HDF.
     #[arg(long, value_name = "X##")]
     pub run_file: Option<PathBuf>,
+    /// Use the authored plan and its referenced geometry in place of a run file.
+    #[arg(long, value_name = "P##", conflicts_with = "run_file")]
+    pub plan: Option<PathBuf>,
     /// Replay group hydraulics at native free-flow discharges using the
     /// downstream approach critical stage as the receiving boundary.
     #[arg(long)]
@@ -81,16 +85,16 @@ pub struct Args {
     pub correct_culvert_group_split_barrel_count: bool,
 }
 
-static RUN_FILE: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
-
-/// The culverts of `hdf`, with the run file given on the command line or the
-/// one beside the HDF.
 fn culverts(
     hdf: &GeometryHdf,
     corrections: &[Correction],
     geometry: &ras_commander_fast_preprocess_xs::Geometry,
+    args: &Args,
 ) -> Result<Vec<(String, Result<Culvert>)>> {
-    let path = match RUN_FILE.get().cloned().flatten() {
+    if let Some(plan) = &args.plan {
+        return read_culverts_from_plan(hdf, corrections, geometry, plan);
+    }
+    let path = match args.run_file.clone() {
         Some(path) => Ok(Some(path)),
         None => ras_commander_fast_preprocess_xs::culvert::runfile::sibling(hdf.path()),
     };
@@ -132,7 +136,6 @@ pub fn run(args: &Args, common: &crate::Common) -> Result<()> {
         });
         return Err(crate::scope::Refused { report, message }.into());
     }
-    let _ = RUN_FILE.set(args.run_file.clone());
     set_power_body(PowerBody::L9);
     let hdf = GeometryHdf::open(&args.hdf)?;
     ensure!(
@@ -160,22 +163,22 @@ pub fn run(args: &Args, common: &crate::Common) -> Result<()> {
     .filter_map(|(id, selected)| selected.then_some(id))
     .collect();
     if args.free_flow {
-        return free_flow(&hdf, &corrections);
+        return free_flow(&hdf, &corrections, args);
     }
     if args.submerged {
-        return submerged(&hdf, &corrections);
+        return submerged(&hdf, &corrections, args);
     }
     if args.generate {
-        return generate(&hdf, &args.hdf, &corrections, args.out.as_deref());
+        return generate(&hdf, &corrections, args);
     }
     if let Some(csv) = &args.point_solves {
-        return point_solves(&hdf, csv, &corrections, args.weir_minimum);
+        return point_solves(&hdf, csv, &corrections, args);
     }
     let geometry = args
         .replay_hydraulics
         .then(|| read_geometry(&hdf))
         .transpose()?;
-    let mut authored: BTreeMap<_, _> = culverts(&hdf, &corrections, &read_geometry(&hdf)?)?
+    let mut authored: BTreeMap<_, _> = culverts(&hdf, &corrections, &read_geometry(&hdf)?, args)?
         .into_iter()
         .collect();
     let mut applied: BTreeMap<&str, Vec<String>> = BTreeMap::new();
@@ -387,11 +390,12 @@ fn point_solves(
     hdf: &GeometryHdf,
     csv: &std::path::Path,
     corrections: &[Correction],
-    weir_minimum: f32,
+    args: &Args,
 ) -> Result<()> {
+    let weir_minimum = args.weir_minimum;
     let solves = read_solves(csv)?;
     let geometry = read_geometry(hdf)?;
-    let found = culverts(hdf, corrections, &geometry)?;
+    let found = culverts(hdf, corrections, &geometry, args)?;
     ensure!(found.len() == 1, "point-solve replay expects one culvert");
     let (name, culvert) = found.into_iter().next().expect("one culvert");
     let culvert = culvert?;
@@ -486,12 +490,12 @@ fn point_solves(
     Ok(())
 }
 
-fn free_flow(hdf: &GeometryHdf, corrections: &[Correction]) -> Result<()> {
+fn free_flow(hdf: &GeometryHdf, corrections: &[Correction], args: &Args) -> Result<()> {
     let geometry = read_geometry(hdf)?;
     let mut reports = BTreeMap::new();
     let mut totals = [0usize; 4];
     let mut seconds = 0.0;
-    for (name, culvert) in culverts(hdf, corrections, &geometry)? {
+    for (name, culvert) in culverts(hdf, corrections, &geometry, args)? {
         let result = (|| {
             let culvert = culvert?;
             let native = NativeFamily::read(hdf, &name)?;
@@ -621,12 +625,12 @@ fn family_tailwaters(
     .unwrap_or_default()
 }
 
-fn submerged(hdf: &GeometryHdf, corrections: &[Correction]) -> Result<()> {
+fn submerged(hdf: &GeometryHdf, corrections: &[Correction], args: &Args) -> Result<()> {
     use ras_commander_fast_preprocess_xs::culvert::{pack, seed_grid, solve_curve};
     let geometry = read_geometry(hdf)?;
     let mut reports = BTreeMap::new();
     let mut totals = [0usize; 6];
-    for (name, culvert) in culverts(hdf, corrections, &geometry)? {
+    for (name, culvert) in culverts(hdf, corrections, &geometry, args)? {
         let result = (|| {
             let culvert = culvert?;
             let native = NativeFamily::read(hdf, &name)?;
@@ -765,13 +769,10 @@ fn submerged(hdf: &GeometryHdf, corrections: &[Correction]) -> Result<()> {
 
 /// Generate whole families with the Rust engine, compare `Info` and `Values`
 /// with the native file, and optionally write a bundle of the bitwise ones.
-fn generate(
-    hdf: &GeometryHdf,
-    path: &std::path::Path,
-    corrections: &[Correction],
-    out: Option<&std::path::Path>,
-) -> Result<()> {
+fn generate(hdf: &GeometryHdf, corrections: &[Correction], args: &Args) -> Result<()> {
     use ras_commander_fast_preprocess_xs::culvert::generate_family;
+    let path = &args.hdf;
+    let out = args.out.as_deref();
     let geometry = read_geometry(hdf)?;
     // The approach search's last critical depth and reusable criticals, and
     // the group solver's old heads, carry across structures as in native
@@ -782,7 +783,7 @@ fn generate(
     let mut written = Vec::new();
     let mut applied: Vec<&str> = Vec::new();
     let (mut complete, mut total) = (0, 0);
-    for (name, culvert) in culverts(hdf, corrections, &geometry)? {
+    for (name, culvert) in culverts(hdf, corrections, &geometry, args)? {
         total += 1;
         let result = (|| {
             let culvert = culvert?;

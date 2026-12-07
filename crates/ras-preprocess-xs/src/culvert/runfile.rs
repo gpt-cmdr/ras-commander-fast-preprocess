@@ -336,10 +336,7 @@ impl RunFile {
         if let Some(plan) = self.plan_text() {
             let text = std::fs::read_to_string(&plan)
                 .with_context(|| format!("reading {}", plan.display()))?;
-            let value = match text.lines().find_map(|l| l.strip_prefix("UNET WFX=")) {
-                Some(v) => v.trim().parse::<f32>().context("UNET WFX")?,
-                None => 1.0,
-            };
+            let value = plan_weir_exponent(&text)?;
             ensure!(
                 value == p,
                 "{}: UNET WFX {value} but the run file holds {p} (stale run file?)",
@@ -347,5 +344,12 @@ impl RunFile {
             );
         }
         Ok(p)
+    }
+}
+
+pub(super) fn plan_weir_exponent(text: &str) -> Result<f32> {
+    match text.lines().find_map(|line| line.strip_prefix("UNET WFX=")) {
+        Some(value) => value.trim().parse().context("UNET WFX"),
+        None => Ok(1.0),
     }
 }
