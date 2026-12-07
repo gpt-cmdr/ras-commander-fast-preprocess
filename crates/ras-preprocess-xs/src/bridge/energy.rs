@@ -230,7 +230,7 @@ impl ReachLoss {
             weighted += a.zone_flow(zone, rule.zone_flow) * length;
             weighted += b.zone_flow(zone, rule.zone_flow) * length;
         }
-        let length = weighted / (a.flow + b.flow);
+        let length = weighted / (a.flow_word + b.flow_word);
         if length.is_nan() {
             self.lengths[1]
         } else {
@@ -1074,4 +1074,23 @@ fn native_next(t: NativeTrial) -> (f32, bool) {
         s = lower;
     }
     (s, true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reach_length_uses_the_evaluated_section_discharge() -> Result<()> {
+        let point = HydraulicPoint::from_table([0.0, 1.0, 0.0], [0.0, 55.12, 0.0], 1.0, 1.0, 0.3)?;
+        let loss = ReachLoss {
+            lengths: [3.0, 1.0, 19.0],
+            contraction: 0.1,
+            expansion: 0.3,
+            friction: Friction::AverageConveyance,
+        };
+        assert_ne!(point.flow_word.to_bits(), point.flow.to_bits());
+        assert_eq!(loss.effective_length(point, point, TrialRule::B1), 1.0);
+        Ok(())
+    }
 }
