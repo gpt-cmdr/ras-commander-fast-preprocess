@@ -29,6 +29,7 @@ pub mod face_profile;
 pub mod face_table;
 pub mod histogram;
 pub mod landcover;
+mod polygon_edges;
 pub mod polygon_raster;
 pub mod profile;
 pub mod roughness;

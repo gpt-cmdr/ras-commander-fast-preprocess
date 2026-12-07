@@ -60,6 +60,15 @@ pub enum Mode {
     Corrected,
 }
 
+/// Release that produced the region oracle. Mapper can leave an earlier HDF File Version.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+enum RegionOracleVersion {
+    #[value(name = "7.0.1")]
+    V701,
+    #[value(name = "7.0.2")]
+    V702,
+}
+
 #[derive(ClapArgs, Debug)]
 pub struct Args {
     #[command(flatten)]
@@ -137,6 +146,9 @@ pub struct Args {
     /// Compare every stage with the native tables stored in the input.
     #[arg(long)]
     compare: bool,
+    /// Release that produced the stored region tables (defaults to the HDF File Version).
+    #[arg(long, requires = "compare", value_enum)]
+    region_oracle_version: Option<RegionOracleVersion>,
     /// Also write the JSON report here.
     #[arg(long)]
     report: Option<PathBuf>,
@@ -158,6 +170,74 @@ pub struct Args {
     /// Authored .p## unsteady plan for the qualified culvert path. Defaults to its unique sibling.
     #[arg(long)]
     plan: Option<PathBuf>,
+}
+
+fn compare_internal_cells(
+    regions: &ras_commander_fast_preprocess_terrain::regions::LandCoverRegions,
+    native_shape: &[usize],
+    native_bytes: &[u8],
+) -> (bool, bool) {
+    let expected = &regions.internal_cells;
+    let (records, remainder) = native_bytes.as_chunks::<8>();
+    if native_shape != [expected.len()] || records.len() != expected.len() || !remainder.is_empty()
+    {
+        return (false, false);
+    }
+
+    // Compare the exact multiset and the sequence of (region, bin) keys independently.
+    // A row assigned by the fallback has no proven bin and cannot qualify for permutation.
+    let mut ordered = true;
+    let mut remaining: std::collections::HashMap<_, _> = expected
+        .iter()
+        .zip(&regions.internal_cell_bins)
+        .map(|(&row, &bin)| (row, bin))
+        .collect();
+    for (record, (&[region, _], &bin)) in records
+        .iter()
+        .zip(expected.iter().zip(&regions.internal_cell_bins))
+    {
+        let row = [
+            i32::from_le_bytes(record[..4].try_into().unwrap()),
+            i32::from_le_bytes(record[4..].try_into().unwrap()),
+        ];
+        let Some(native_bin) = remaining.remove(&row) else {
+            return (false, false);
+        };
+        ordered &= (row[0], native_bin) == (region, bin) && bin != u32::MAX;
+    }
+    let same_set = remaining.is_empty() && regions.internal_cell_bins.len() == expected.len();
+    (same_set, same_set && ordered)
+}
+
+#[cfg(test)]
+mod region_comparison_tests {
+    use super::compare_internal_cells;
+    use ras_commander_fast_preprocess_terrain::regions::LandCoverRegions;
+
+    #[test]
+    fn permutations_are_local_to_each_region_and_bin() {
+        let regions = LandCoverRegions {
+            internal_cells: vec![[0, 2], [0, 7], [0, 8], [1, 2]],
+            internal_cell_bins: vec![3, 3, 4, 3],
+            ..LandCoverRegions::default()
+        };
+        let compare = |rows: [[i32; 2]; 4]| {
+            let bytes: Vec<_> = rows
+                .into_iter()
+                .flatten()
+                .flat_map(i32::to_le_bytes)
+                .collect();
+            compare_internal_cells(&regions, &[4], &bytes)
+        };
+        assert_eq!(compare([[0, 7], [0, 2], [0, 8], [1, 2]]), (true, true));
+        assert_eq!(compare([[0, 8], [0, 2], [0, 7], [1, 2]]), (true, false));
+        assert_eq!(compare([[1, 2], [0, 2], [0, 7], [0, 8]]), (true, false));
+        assert_eq!(compare([[0, 2], [0, 2], [0, 8], [1, 2]]), (false, false));
+        assert_eq!(
+            compare_internal_cells(&regions, &[4, 1], &[0; 32]),
+            (false, false)
+        );
+    }
 }
 
 pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
@@ -708,6 +788,10 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
     };
     if let Some(r) = &regions {
         use ras_commander_fast_preprocess_terrain::regions::LandCoverRegions;
+        let allow_within_bin_order = args.region_oracle_version.map_or(
+            version.file_version.as_deref() == Some(crate::version::SUPPORTED_FILE_VERSIONS[0]),
+            |release| release == RegionOracleVersion::V701,
+        );
         let mut parity = serde_json::Map::new();
         for (name, dtype, shape, bytes) in r.datasets() {
             let path = LandCoverRegions::path(&name);
@@ -719,49 +803,25 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
                     None => json!({"native": "absent"}),
                     Some((nshape, nb)) => {
                         let nshape: Vec<usize> = nshape.iter().map(|&x| x as usize).collect();
-                        let mut e = json!({"bitwise": nshape == shape && nb == bytes, "rows": shape[0], "native_rows": nshape.first()});
+                        let bitwise = nshape == shape && nb == bytes;
+                        let mut e = json!({
+                            "bitwise": bitwise,
+                            "equivalent": bitwise,
+                            "rows": shape[0],
+                            "native_rows": nshape.first(),
+                        });
                         if name == "Internal Cells" {
-                            let pairs = |b: &[u8]| {
-                                let mut v: Vec<[u8; 8]> =
-                                    b.chunks_exact(8).map(|c| c.try_into().unwrap()).collect();
-                                v.sort_unstable();
-                                v
-                            };
-                            e["same_set"] = json!(pairs(&nb) == pairs(&bytes));
-                            // 7.0.1 does not sort within a bin: the same bins in the same order,
-                            // each the same set.
-                            let rows = |b: &[u8]| -> Vec<(i32, i32)> {
-                                b.chunks_exact(8)
-                                    .map(|c| {
-                                        (
-                                            i32::from_le_bytes(c[..4].try_into().unwrap()),
-                                            i32::from_le_bytes(c[4..].try_into().unwrap()),
-                                        )
-                                    })
-                                    .collect()
-                            };
-                            let bin_of: std::collections::HashMap<(i32, i32), u32> = rows(&bytes)
-                                .into_iter()
-                                .zip(r.internal_cell_bins.iter().copied())
-                                .collect();
-                            let key = |v: Vec<(i32, i32)>| -> Option<Vec<(i32, u32, i32)>> {
-                                v.into_iter()
-                                    .map(|(rg, c)| bin_of.get(&(rg, c)).map(|&b| (rg, b, c)))
-                                    .collect()
-                            };
-                            let (nk, ek) = (key(rows(&nb)), key(rows(&bytes)));
-                            let grouped = match (nk, ek) {
-                                (Some(n), Some(e)) => {
-                                    let ordered =
-                                        n.windows(2).all(|w| (w[0].0, w[0].1) <= (w[1].0, w[1].1));
-                                    let (mut ns, mut es) = (n, e);
-                                    ns.sort_unstable();
-                                    es.sort_unstable();
-                                    ordered && ns == es
-                                }
-                                _ => false,
-                            };
-                            e["same_bins_in_order"] = json!(grouped);
+                            let (same_set, same_bins_in_order) =
+                                compare_internal_cells(r, &nshape, &nb);
+                            e["same_set"] = json!(same_set);
+                            e["same_bins_in_order"] = json!(same_bins_in_order);
+                            e["equivalent"] =
+                                json!(bitwise || (allow_within_bin_order && same_bins_in_order));
+                            e["comparison"] = json!(if allow_within_bin_order {
+                                "within-bin-permutation"
+                            } else {
+                                "bitwise"
+                            });
                         }
                         e
                     }
@@ -775,6 +835,7 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
             "internal_cells": r.internal_cells.len(),
             "internal_faces": r.internal_faces.len(),
             "external_faces": r.external_faces.len(),
+            "equivalent": args.compare.then(|| parity.values().all(|e| e["equivalent"] == true)),
             "parity": parity,
         });
     }

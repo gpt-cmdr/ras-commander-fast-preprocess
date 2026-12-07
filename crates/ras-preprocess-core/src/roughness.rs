@@ -27,6 +27,7 @@ use std::collections::HashMap;
 
 use crate::dotnet::math_pow;
 use crate::landcover::{ManningsTable, NO_DATA, RegionPolygon};
+use crate::polygon_edges::PolygonEdges;
 use crate::polygon_raster::RasterGrid;
 
 /// Native land cover tile side in pixels.
@@ -528,6 +529,11 @@ pub fn extract_mannings_n_polylines(
     // 2. Region pieces.
     let mut vector: Vec<Option<Vec<Piece>>> = vec![None; polylines.len()];
     if !inputs.regions.is_empty() {
+        let edges: Vec<_> = inputs
+            .regions
+            .iter()
+            .map(|region| PolygonEdges::new(region.polygon.stored_rings()))
+            .collect();
         for (i, poly) in polylines.iter().enumerate() {
             let mut list: Vec<Piece> = Vec::new();
             let (pminx, pmaxx, pminy, pmaxy) = bbox(poly);
@@ -536,7 +542,7 @@ pub fn extract_mannings_n_polylines(
                 if g.max_x < pminx || g.min_x > pmaxx || g.max_y < pminy || g.min_y > pmaxy {
                     continue;
                 }
-                for (s0, s1) in clip_polyline(poly, &lengths[i], g) {
+                for (s0, s1) in clip_polyline(poly, &lengths[i], g, &edges[r]) {
                     let (a, b) = if s0 <= s1 { (s0, s1) } else { (s1, s0) };
                     list.push(Piece::new(a, b, r as i32, region.scalar_n, r as i32));
                 }
@@ -820,44 +826,24 @@ fn clip_polyline(
     poly: &[[f64; 2]],
     seg_lengths: &[f64],
     region: &RegionPolygon,
+    edges: &PolygonEdges,
 ) -> Vec<(f64, f64)> {
     let n = poly.len();
     if n < 2 {
         return Vec::new();
     }
-    let mut edges: Vec<Seg> = Vec::new();
-    for ring in region.stored_rings() {
-        for w in ring.windows(2) {
-            edges.push(Seg { a: w[0], b: w[1] });
-        }
-        if ring.len() > 2 && ring[0] != ring[ring.len() - 1] {
-            edges.push(Seg {
-                a: ring[ring.len() - 1],
-                b: ring[0],
-            });
-        }
-    }
     // (face segment, unclamped face parameter, hit point, polygon edge)
-    let mut hits: Vec<(usize, f64, [f64; 2], usize)> = Vec::new();
-    let (fminx, fmaxx, fminy, fmaxy) = bbox(poly);
-    for (k, e) in edges.iter().enumerate() {
-        if e.max_x() + 1e-6 < fminx
-            || e.min_x() - 1e-6 > fmaxx
-            || e.max_y() + 1e-6 < fminy
-            || e.min_y() - 1e-6 > fmaxy
-        {
-            continue;
-        }
-        for j in 0..n - 1 {
-            let s = Seg {
-                a: poly[j],
-                b: poly[j + 1],
-            };
+    let mut hits: Vec<(usize, f64, [f64; 2], Seg)> = Vec::new();
+    let bounds = bbox(poly);
+    edges.visit(bounds, 1e-6, |[a, b], _| {
+        let e = Seg { a, b };
+        for (j, w) in poly.windows(2).enumerate() {
+            let s = Seg { a: w[0], b: w[1] };
             if let Some((_, _, t1, t2)) = e.intersect_raw(&s) {
-                hits.push((j, t2, [e.a[0] + t1 * e.dx(), e.a[1] + t1 * e.dy()], k));
+                hits.push((j, t2, [e.a[0] + t1 * e.dx(), e.a[1] + t1 * e.dy()], e));
             }
         }
-    }
+    });
     // Stable, like LINQ OrderBy(...).ThenBy(...).
     hits.sort_by(|a, b| {
         a.0.cmp(&b.0)
@@ -865,7 +851,7 @@ fn clip_polyline(
     });
     hits.dedup_by(|b, a| a.2 == b.2);
     let (first, last) = (poly[0], poly[n - 1]);
-    let contains = |p: [f64; 2]| region.contains_stored(p[0], p[1]);
+    let contains = |p: [f64; 2]| edges.contains(region.bounds(), p);
     let station = |p: [f64; 2]| nearest_station(poly, seg_lengths, p);
     let mut out = Vec::new();
     if hits.is_empty() {
@@ -875,7 +861,7 @@ fn clip_polyline(
         }
         return out;
     }
-    let mut inside = if point_segment_distance(first, &edges[hits[0].3]) <= 1e-4 {
+    let mut inside = if point_segment_distance(first, &hits[0].3) <= 1e-4 {
         hits.len() == 1 && !contains(last)
     } else {
         contains(first)
@@ -921,7 +907,12 @@ mod tests {
             .windows(2)
             .map(|w| Seg { a: w[0], b: w[1] }.length())
             .collect();
-        clip_polyline(face, &lengths, region)
+        clip_polyline(
+            face,
+            &lengths,
+            region,
+            &PolygonEdges::new(region.stored_rings()),
+        )
     }
 
     #[test]

@@ -4,7 +4,7 @@ The bundle comes from ``ras-preprocess all --out <bundle>`` or
 ``cargo run --release -p ras-commander-fast-preprocess-stage4 --example emit_products``
 (``manifest.json`` plus one raw little-endian file per dataset). The writer extends the
 workstream A guarded pattern (``scripts/solver_handoff.py``) from four face datasets to every
-Stage 2-4 product and qualified geometry-level datasets (such as ``Geometry/Storage Areas/Polygon Area``):
+Stage 2-4 product and qualified geometry-level datasets (storage-area polygon areas and Manning's n regions):
 
 1. preconditions: exact root ``File Version`` in ``SUPPORTED_FILE_VERSIONS`` matching the bundle's
    ``file_version`` (when present), ``Complete Geometry=True``, every target dataset already exists
@@ -68,6 +68,18 @@ STORAGE_POLYGON_INPUTS = (
     ("Geometry/Storage Areas/Polygon Parts", "<i4"),
     ("Geometry/Storage Areas/Polygon Points", "<f8"),
 )
+LAND_COVER_GROUP = "Geometry/Land Cover (Manning's n)"
+LAND_COVER_DATASETS = frozenset({
+    f"{LAND_COVER_GROUP}/Attributes",
+    f"{LAND_COVER_GROUP}/Calibration Table",
+    f"{LAND_COVER_GROUP}/External Faces",
+    f"{LAND_COVER_GROUP}/Internal Cells",
+    f"{LAND_COVER_GROUP}/Internal Faces",
+    f"{LAND_COVER_GROUP}/Polygon Info",
+    f"{LAND_COVER_GROUP}/Polygon Parts",
+    f"{LAND_COVER_GROUP}/Polygon Points",
+})
+SUPPORTED_GEOMETRY_DATASETS = frozenset({STORAGE_POLYGON_AREA}) | LAND_COVER_DATASETS
 CORRECTIONS_ATTRIBUTE = "ras-commander Corrections"
 WEIR_CONNECTIVITY = "Geometry/Structures/Default Weir Connectivity"
 REGION_GROUP = "Geometry/Land Cover (Manning's n)"
@@ -75,6 +87,24 @@ REGION_DATASETS = {
     "Attributes", "Calibration Table", "External Faces", "Internal Cells", "Internal Faces",
     "Polygon Info", "Polygon Parts", "Polygon Points",
 }
+
+
+def _parse_dtype(spec: str) -> np.dtype:
+    s = spec.strip()
+    if s.startswith("["):
+        return np.dtype(ast.literal_eval(s))
+    return np.dtype(s)
+
+
+def _dtype_compatible(actual: np.dtype, expected: np.dtype) -> bool:
+    if actual.names is not None or expected.names is not None:
+        if actual.names != expected.names:
+            return False
+        return all(
+            actual.fields[n][0].newbyteorder("=") == expected.fields[n][0].newbyteorder("=")
+            for n in actual.names
+        )
+    return actual.newbyteorder("=") == expected.newbyteorder("=")
 
 
 def sha256(path: Path) -> str:
@@ -104,13 +134,15 @@ def load_bundle(bundle: Path) -> tuple[dict, dict[tuple[str, str], np.ndarray]]:
 
 
 def load_geometry_datasets(bundle: Path, manifest: dict) -> dict[str, np.ndarray]:
-    """Load supported geometry-level datasets (e.g. Storage Areas/Polygon Area) from the bundle."""
+    """Load supported geometry-level datasets (Storage Areas and Land Cover regions) from the bundle."""
     out: dict[str, np.ndarray] = {}
     for e in manifest.get("geometry_datasets") or []:
         path = e.get("dataset")
-        if path != STORAGE_POLYGON_AREA:
+        if path not in SUPPORTED_GEOMETRY_DATASETS:
             continue
-        a = np.fromfile(bundle / e["file"], dtype=np.dtype(e["dtype"]))
+        if path in out:
+            raise ValueError(f"duplicate geometry dataset: {path}")
+        a = np.fromfile(bundle / e["file"], dtype=_parse_dtype(e["dtype"]))
         out[path] = a.reshape(e["shape"])
     return out
 
@@ -250,6 +282,66 @@ def validate_area(area: str, t: dict[str, np.ndarray], g: h5py.Group) -> list[st
         _check(bool(np.all(np.isfinite(fp))), "FacePoints Elevation must be finite")
         checked.append("stage4 face-point elevations")
     return checked
+
+
+def validate_land_cover_regions(geom_arrays: dict[str, np.ndarray], f: h5py.File) -> list[str]:
+    """Check the resulting region group, using the target for tables outside the bundle."""
+    if LAND_COVER_DATASETS.isdisjoint(geom_arrays):
+        return []
+
+    def table(name: str) -> np.ndarray:
+        path = f"{LAND_COVER_GROUP}/{name}"
+        if path in geom_arrays:
+            return geom_arrays[path]
+        _check(path in f, f"{path}: required to validate region write-back")
+        return f[path][()]
+
+    attrs = table("Attributes")
+    _check(
+        attrs.ndim == 1 and attrs.size > 0 and attrs.dtype.names == ("Name", "2D Area Name"),
+        "Land Cover Attributes must contain one or more named region rows",
+    )
+    names = tuple(row["Name"].decode("utf-8") for row in attrs)
+    cal = table("Calibration Table")
+    _check(
+        cal.ndim == 1 and cal.size > 0
+        and cal.dtype.names == ("Land Cover Name", "Base Manning's n Value", *names),
+        "Land Cover Calibration Table columns must match region names in order",
+    )
+    for field in cal.dtype.names[1:]:
+        _check(not np.any(np.isinf(cal[field])), f"Land Cover Calibration Table: infinite {field}")
+
+    info, parts, points = (table(f"Polygon {kind}") for kind in ("Info", "Parts", "Points"))
+    _check(info.shape == (len(attrs), 4), "Land Cover Polygon Info must have one 4-column row per region")
+    _check(parts.ndim == 2 and parts.shape[1] == 2, "Land Cover Polygon Parts must be [n, 2]")
+    _check(points.ndim == 2 and points.shape[1] == 2 and bool(np.all(np.isfinite(points))),
+           "Land Cover Polygon Points must be finite [n, 2]")
+    _packed(info[:, :2], len(points), "Land Cover Polygon Points", allow_zero=False)
+    _packed(info[:, 2:], len(parts), "Land Cover Polygon Parts", allow_zero=False)
+    for _, count, first, n_parts in info:
+        _packed(parts[first:first + n_parts], int(count), "Land Cover Polygon Part Points", allow_zero=False)
+
+    for name, field, limit_table in (
+        ("Internal Cells", "Cell Index", "Cells Face and Orientation Info"),
+        ("Internal Faces", "Face Index", "Faces FacePoint Indexes"),
+        ("External Faces", "Face Index", "Faces FacePoint Indexes"),
+    ):
+        pairs = table(name)
+        _check(pairs.ndim == 1 and pairs.dtype.names == ("Region ID", field),
+               f"Land Cover {name}: invalid membership layout")
+        ids, indices = pairs["Region ID"], pairs[field]
+        _check(bool(np.all((ids >= 0) & (ids < len(attrs)))), f"Land Cover {name}: invalid Region ID")
+        for rid in np.unique(ids):
+            area = attrs[rid]["2D Area Name"].decode("utf-8")
+            limit_path = f"Geometry/2D Flow Areas/{area}/{limit_table}"
+            _check(bool(area) and limit_path in f, f"Land Cover {name}: unknown flow area {area!r}")
+            selected = indices[ids == rid]
+            bound = f[limit_path].shape[0]
+            _check(bool(np.all((selected >= 0) & (selected < bound))),
+                   f"Land Cover {name}: invalid {field} in region {rid}")
+
+    return ["region names and calibration columns", "packed polygons and finite coordinates",
+            "area-local cell and face indexes"]
 
 
 def _attr_equal(a, want) -> bool:
@@ -428,10 +520,15 @@ def write_back(
                     if path not in f:
                         raise ValueError(f"{path} does not exist; the writer never creates datasets")
                     d = f[path]
-                    if d.dtype.newbyteorder("=") != a.dtype.newbyteorder("="):
+                    if not _dtype_compatible(a.dtype, d.dtype):
                         raise TypeError(f"{path}: dtype {a.dtype} != native {d.dtype}")
                     if d.shape != a.shape:
-                        raise ValueError(f"{path}: shape {a.shape} != native {d.shape}")
+                        if path not in LAND_COVER_DATASETS:
+                            raise ValueError(f"{path}: shape {a.shape} != native {d.shape}")
+                        if d.ndim != a.ndim or d.shape[1:] != a.shape[1:]:
+                            raise ValueError(f"{path}: shape {a.shape} incompatible with {d.shape}")
+                        if d.maxshape[0] is not None and d.maxshape[0] < a.shape[0]:
+                            raise ValueError(f"{path}: {a.shape[0]} rows exceed maxshape {d.maxshape}")
                     if path == STORAGE_POLYGON_AREA:
                         _check(bool(np.all(np.isfinite(a) & (a >= 0))), f"{path}: values must be finite and non-negative")
                         want_sha = geom_meta.get(path, {}).get("source_inputs_sha256")
@@ -446,10 +543,12 @@ def write_back(
                                 "refusing to write stale Polygon Area"
                             )
                         geom_inputs_verified[path] = True
-                    geom_eq[path] = bool(d[()].tobytes() == a.astype(d.dtype).tobytes())
+                    geom_eq[path] = bool(d.shape == a.shape and d[()].tobytes() == a.astype(d.dtype).tobytes())
+                lc_validation = validate_land_cover_regions(geom_arrays, f)
                 rec["geometry_datasets"] = {
                     "written_equals_existing": geom_eq,
                     "source_inputs_sha256_verified": geom_inputs_verified,
+                    "land_cover_validation": lc_validation,
                 }
         rec["sha256_before"] = sha256(g_hdf)
         before = dataset_hashes(g_hdf)
@@ -472,7 +571,15 @@ def write_back(
                         d[...] = a.astype(d.dtype)
                 for path, a in geom_arrays.items():
                     d = f[path]
-                    d[...] = a.astype(d.dtype)
+                    if d.shape != a.shape:
+                        d.resize(a.shape)
+                    buf = np.ascontiguousarray(a.astype(d.dtype))
+                    if d.dtype.names is not None:
+                        # Write with the dataset's exact HDF5 compound type so H5T_STR_NULLTERM
+                        # fixed-width strings written without trailing NULs are not truncated.
+                        d.id.write(h5py.h5s.ALL, h5py.h5s.ALL, buf, mtype=d.id.get_type())
+                    else:
+                        d[...] = buf
                 for path, a in xs_arrays.items():
                     d = f[path]
                     if d.shape != a.shape:

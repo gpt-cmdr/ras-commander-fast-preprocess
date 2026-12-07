@@ -774,10 +774,24 @@ Status note. Native runs through RAS Commander on a CLB host (8 logical CPUs), o
 | D-4 `clc` at worker limits 4, 5, 6, 7, 8, 12, 16 | 7.0.2 Mapper (`native_workers.py`); 5–8 byte-identical to 7.0.1, 16 the same 72 cells | the engine rule (.NET `Parallel.For` schedule) is bitwise with all 7 runs in every Composite LC dataset; the one-mask rule differs at 5–16 |
 | D-4 g01 Composite LC + MFN at 4, 5, 8, 12, 16 | 7.0.2 Mapper | bitwise with all 5 (g01 does not discriminate) |
 | `be-g02-clc` (new: g02 with Composite LC, 28,449 real cells) at 1, 4, 5, 8, 8, 10, 12, 16 | 7.0.1 conversion (`prep_clc_case.py`), 7.0.2 Mapper | bitwise with all 8 (g02 does not discriminate) |
-| Muncie g04 roughness regions | 7.0.2 plan-compute preprocess of `RasExamples` Muncie, 2 identical runs | `Geometry/Land Cover (Manning's n)` 7/8 bitwise, also against the 7.0.1 J oracle and against the T two-area g11 case (plan compute and Mapper); `Internal Cells` has native's set in index order, not native's tile order |
+| Muncie g04 roughness regions | 7.0.2 plan-compute preprocess of `RasExamples` Muncie, 2 identical runs | All eight `Geometry/Land Cover (Manning's n)` datasets match bitwise. The 7.0.1 oracle agrees on ordered bins and their cell membership. |
 | `be701-ga-starter` (input only) | native fails on this input (D-2) | the default fails like native; `--correct-green-ampt-optional` writes -9999 for the two variables and records the correction |
 
 Evidence: `evidence/d4-partition/schedule-check-*-702.json`, `evidence/d4-partition/native-*-702-runs.jsonl`, `evidence/regions-r2/`, `evidence/residuals-r2/`. Reproduce: `stage2_corrections` tests `hecras_workers_match_native_7_0_2` (`RAS_PREPROCESS_D4_FIXTURES`) and `green_ampt_optional_correction` (`RAS_PREPROCESS_D2_FIXTURE`); test `regions` (`RAS_PREPROCESS_REGIONS_FIXTURE`); `scripts/d4_partition/schedule_check.py`.
+
+#### Calibration-region comparison and write-back
+
+The engine emits regions in region ID order, then in the mesh index's bin order, with ascending cell IDs within each bin. This is the HEC-RAS 7.0.2 order. A HEC-RAS 7.0.1 comparison accepts a permutation only within the same bin of the same region. The comparison checks shapes, exact cell membership and the sequence of region and bin IDs. All other region datasets require byte equality. The report keeps `bitwise` and `equivalent` as distinct fields. Use `--region-oracle-version 7.0.1` or `7.0.2` when a Mapper recompute left an older HDF version label.
+
+Previously captured Bald Eagle g02 data have two 7.0.1 `Internal Cells` byte streams for the same 1,226 cells. The directly captured geometry used `native_worker_threads=1` and its row order differs from the 7.0.2 order. The other capture used Mapper. The pinned run retains a different order from the 7.0.2 order. Repeated captures through one producer with the same worker settings are required to establish repeatability under those settings. See [the Bald Eagle qualification record](https://github.com/gpt-cmdr/ras-commander-fast-preprocess/pull/10).
+
+The retained Bald Eagle g01/g02/g03/g09/g13 7.0.1 oracles match under the ordered-bin rule. Each differs only in `Internal Cells`. In 7.0.2, all eight region datasets for these five geometries and Muncie g04 match bitwise. The g02 7.0.2 comparison uses the native dataset hashes retained in the qualification receipt. Both versions of g11 and g12 have a base calibration table and no calibration regions. All emitted 2D flow-area datasets match their native references in these Bald Eagle checks and the Muncie g04 check.
+
+On the Upper Guadalupe 3 7.0.2 oracle (292,677 real cells), the HDF-source polygon has 1,062,037 vertices and all eight region datasets match bitwise, including 44,839 internal cells, 71,401 internal faces and 57,908 external faces. The retained 7.0.1 oracle has identical region inputs, topology and seven of the output datasets. Its 44,839 internal cells match by the ordered-bin rule. The 7.0.2 plain-text geometry gives the same membership and matches seven datasets bitwise. In `Polygon Points`, 522 of 2,124,074 coordinates differ by one ULP (a maximum difference of about `1.86e-9` US survey feet), consistent with the 15-digit coordinate export in the 6.3.1 text geometry. On the 7.0.2 HDF source, all 12 emitted 2D flow-area tables match the unmodified engine bitwise. The five pre-existing flow-area differences against this native HDF reproduce in both builds. Indexed clipping also matches the unmodified clipper bitwise on all 83 station intervals from 127 sampled internal and external face polylines against the full 1,062,037-vertex region. A separate native 7.0.2 Bald Eagle g09 fixture with Multiple Face Mann n enabled matches all 20 emitted flow-area datasets.
+
+The [write-back script](../scripts/hdf_writeback.py) writes region tables into an existing, complete staged HDF after validating the group, preserving its layouts and checking the exact readback. It passes the target HDF5 compound datatype to the low-level write so that full-width strings in `Attributes` and `Calibration Table` retain their final byte.
+
+Native HEC-RAS 7.0.2 plan compute recomputed and replaced `Internal Cells`, `Internal Faces` and `External Faces` during `CompletePreprocess` (`Writing Geometry...`) on Upper Guadalupe 3 and Muncie g04. Upper Guadalupe 3 still logged `UPGU3_2DArea: Mesh property tables are current.` The staged write-back receipt verifies what was written before native execution. Native subsequently supplies these three membership tables at solver handoff.
 
 ## 5. HEC-RAS 7.0.2 qualification
 
@@ -886,7 +900,7 @@ What has **not** been validated against native output:
 - Composite LC at scale and on models other than Bald Eagle (Cummins with Composite LC: native-defects open item 2).
 - The D-4 schedule rule is measured on Bald Eagle g09 (`clc`), g01 and g02, on one 8-CPU host. Other processor counts are not measured, nor is the 1,000-cell block on cell counts other than 18,066.
 - Family calibration regions spanning several areas. Manning's n region membership across areas is measured (R2).
-- Native 7.0.1 within-bin `Internal Cells` row order, multipart Manning's n regions, and further coverage of geometries with several regions.
+- Exact serialization of native 7.0.1 within-bin `Internal Cells` order, multipart Manning's n regions, and further coverage of geometries with several regions.
 
 **Mesh and scale.**
 - Long faces in a controlled fixture: only Vermilion has faces over 1,000 points, and its native output is racy; the Rust path is qualified on synthetic long faces (`long_faces.rs`).
