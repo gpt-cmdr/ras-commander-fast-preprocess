@@ -236,10 +236,19 @@ impl Roadway {
         stations.push(first);
         stations.push(last);
         // Ground points above the deck, and the crossings of the two.
-        for pair in ground.windows(2) {
+        for (i, pair) in ground.windows(2).enumerate() {
             let ([x1, z1], [x2, z2]) = (pair[0], pair[1]);
             let d1 = at(deck, x1);
-            if z1 > d1 {
+            // A deck crossing can occur at an existing ground vertex.
+            // Keep that contact when an adjacent segment contributes ground
+            // above the deck. A vertex along a flat crest adds no break.
+            let crest_contact = z1 == d1
+                && (z2 > at(deck, x2)
+                    || i.checked_sub(1).is_some_and(|j| {
+                        let [x, z] = ground[j];
+                        z > at(deck, x)
+                    }));
+            if z1 > d1 || crest_contact {
                 stations.push(x1);
             }
             if x2 <= x1 {
@@ -1107,6 +1116,17 @@ mod tests {
         let deck = [[1723.0f32, 216.93], [1824.0, 216.93]];
         let road = Roadway::build(&ground, &[], &deck, [0.0, 0.0], 2.6);
         assert_eq!(road.spans[0].right.to_bits(), 1813.89905f32.to_bits());
+    }
+
+    #[test]
+    fn roadway_keeps_ground_contact_at_a_vertex() {
+        let ground = [[0.0, 9.0], [1.0, 5.0], [2.0, 5.0], [4.0, 3.0]];
+        let deck = [[0.0, 5.0], [4.0, 5.0]];
+        let road = Roadway::build(&ground, &[], &deck, [0.0, 4.0], 2.6);
+        assert_eq!(road.spans.len(), 2);
+        assert_eq!(road.spans[0].right, 1.0);
+        assert_eq!(road.spans[0].crest_right, 5.0);
+        assert_eq!(road.spans[1].left, 1.0);
     }
 
     /// Bald Eagle 58780 upstream face: the deck

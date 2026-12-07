@@ -1316,10 +1316,12 @@ pier geometry inside that interval. Multiple ground openings and
 piers ending below the soffit still require separate treatment.
 Windows HEC-RAS 7.0.2 comparisons give 40 of 51 bitwise free-flow rows
 and 10 of 50 bitwise submerged curves for Baxter Lower Reach 44367.
-Butte Creek 0.22 produces 51 free-flow rows and 50 submerged curves,
-with one bitwise row and zero bitwise submerged curves. The native
-Butte Creek table contains 50 free-flow rows. Both Canal bridges have
-piers ending below the soffit.
+The roadway crest keeps ground vertices at deck crossings, including
+the 220 ft contact at Butte Creek 0.22. Its first range-search discharge
+and headwater are bitwise, and the diagnostic produces the native
+50-row free-flow count. One free-flow row is bitwise, and all 50 stored
+submerged curves differ. Both Canal bridges have piers ending below
+the soffit.
 
 Baxter Lower Reach 44367 has computed ground elevations at three
 authored soffit-end stations. Applying the same eight-character
