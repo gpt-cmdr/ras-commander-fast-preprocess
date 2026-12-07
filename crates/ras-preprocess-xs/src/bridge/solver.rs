@@ -11,7 +11,7 @@ use anyhow::Result;
 
 use anyhow::{Context, ensure};
 
-use super::momentum::momentum_profile_with_control;
+use super::momentum::{momentum_profile_with_control, momentum_reference_stages};
 use super::pressure::{
     Sluice, SplitControl, SplitInit, WeirFlow, energy_root, orifice_energy, pressure_weir_split,
     select_face, sluice_stage_with_area,
@@ -618,6 +618,9 @@ impl<'a> BridgeSolver<'a> {
         if let Some(cd) = methods.momentum_cd {
             let critical = self.energy.critical_stages(flow)?;
             let lengths = self.energy.reach_lengths();
+            let reference_stages = methods
+                .momentum_weight
+                .then(|| momentum_reference_stages(&mut self.energy, flow, critical));
             let attempt = momentum_profile_with_control(
                 self.geometry,
                 flow,
@@ -627,6 +630,7 @@ impl<'a> BridgeSolver<'a> {
                 methods.momentum_friction,
                 lengths,
                 energy_profile,
+                reference_stages,
             );
             if let Err(e) = &attempt {
                 result.momentum_error = Some(format!("{e:#}"));

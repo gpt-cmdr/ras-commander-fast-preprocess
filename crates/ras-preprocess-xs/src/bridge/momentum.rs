@@ -19,13 +19,40 @@
 
 use anyhow::{Result, ensure};
 
-use super::BridgeGeometry;
+use super::{BridgeGeometry, EnergyBridge};
 use crate::{PreparedSection, Section};
 
 const GRAVITY: f32 = 32.174;
 
 fn prismatic_weight_force(known_area: f32, trial_area: f32, bed_rise: f32) -> f32 {
     ((known_area + trial_area) / 2.0) * bed_rise
+}
+
+/// Reference elevation used for the weight of the water between the two
+/// open bridge faces. Prefer the effective main channel where it has width.
+fn hydraulic_reference(section: &Section, prepared: &PreparedSection<'_>, stage: f32) -> f32 {
+    let row = prepared.at_unpacked(stage);
+    let [left_bank, right_bank] = section.banks;
+    let channel_width = if section.ineffective.is_empty() {
+        row[18]
+    } else {
+        prepared
+            .wet_edges(stage)
+            .iter()
+            .filter(|edge| !edge.ineffective)
+            .map(|edge| (edge.right.min(right_bank) - edge.left.max(left_bank)).max(0.0))
+            .sum()
+    };
+    let (area, width) = if channel_width > 0.1 && channel_width < 3.0e38 {
+        (row[2], channel_width)
+    } else {
+        ((row[1] + row[2]) + row[3], row[16])
+    };
+    if width > 0.0001 {
+        stage - area / width
+    } else {
+        stage
+    }
 }
 
 /// First moment of the wet area about the water surface (A x ybar), with
@@ -419,10 +446,39 @@ pub fn momentum_profile(
     lengths: [f32; 3],
     start: Option<[f32; 4]>,
 ) -> Result<[f32; 4]> {
+    let reference_stages = if bridge.methods.momentum_weight {
+        Some(momentum_reference_stages(
+            &mut bridge.energy_solver(false)?,
+            flow,
+            critical,
+        ))
+    } else {
+        None
+    };
     momentum_profile_with_control(
-        bridge, flow, downstream, cd, critical, friction, lengths, start,
+        bridge,
+        flow,
+        downstream,
+        cd,
+        critical,
+        friction,
+        lengths,
+        start,
+        reference_stages,
     )
     .map(|profile| profile.stages)
+}
+
+pub(super) fn momentum_reference_stages(
+    energy: &mut EnergyBridge<'_>,
+    flow: f32,
+    critical: [f32; 4],
+) -> [f32; 2] {
+    [1, 2].map(|face| {
+        energy
+            .real_critical(face, flow)
+            .map_or(critical[face], |(stage, _)| stage)
+    })
 }
 
 pub(super) struct MomentumProfile {
@@ -440,6 +496,7 @@ pub(super) fn momentum_profile_with_control(
     friction: bool,
     lengths: [f32; 3],
     start: Option<[f32; 4]>,
+    reference_stages: Option<[f32; 2]>,
 ) -> Result<MomentumProfile> {
     let sections = bridge.sections();
     let prepared: Vec<PreparedSection<'_>> = sections
@@ -517,9 +574,19 @@ pub(super) fn momentum_profile_with_control(
         None
     };
     let losses = bridge.losses();
-    let bed_rises = if bridge.methods.momentum_weight {
-        let bed = sections.each_ref().map(Section::invert);
-        std::array::from_fn(|i| bed[i + 1] - bed[i])
+    let bed_rises = if let Some(reference_stages) = reference_stages {
+        let reference: [f32; 2] = std::array::from_fn(|face| {
+            hydraulic_reference(
+                &bridge.open_faces()[face],
+                &open[face],
+                reference_stages[face],
+            )
+        });
+        [
+            sections[1].invert() - sections[0].invert(),
+            reference[1] - reference[0],
+            sections[3].invert() - sections[2].invert(),
+        ]
     } else {
         [0.0; 3]
     };
@@ -703,7 +770,45 @@ pub(super) fn momentum_profile_with_control(
 
 #[cfg(test)]
 mod tests {
-    use super::prismatic_weight_force;
+    use super::{PreparedSection, Section, hydraulic_reference, prismatic_weight_force};
+    use crate::ElevationGrid;
+
+    #[test]
+    fn hydraulic_reference_uses_open_main_channel_depth() {
+        let section = Section {
+            id: String::new(),
+            reach: [String::new(), String::new()],
+            rs: String::new(),
+            points: vec![[0.0, 12.0], [0.0, 10.0], [10.0, 10.0], [10.0, 12.0]],
+            manning: vec![[0.0, 0.03]],
+            banks: [0.0, 10.0],
+            flow_slices: [0; 3],
+            levees: [None; 2],
+            grid: ElevationGrid {
+                start: 10.0,
+                increment: 1.0,
+                count: 3,
+            },
+            lengths: [1.0; 3],
+            ineffective: Vec::new(),
+            obstructions: Vec::new(),
+            unsupported: Vec::new(),
+            manning_irregular: None,
+            pilot: None,
+            inline_auxiliary: false,
+            lid: None,
+            walls_above_both_ends: false,
+        };
+        let prepared = PreparedSection::new(&section).unwrap();
+        assert_eq!(hydraulic_reference(&section, &prepared, 11.0), 10.0);
+
+        let triangle = Section {
+            points: vec![[0.0, 11.0], [5.0, 10.0], [10.0, 11.0]],
+            ..section
+        };
+        let prepared = PreparedSection::new(&triangle).unwrap();
+        assert_eq!(hydraulic_reference(&triangle, &prepared, 11.0), 10.5);
+    }
 
     #[test]
     fn prismatic_weight_follows_the_signed_bed_rise() {
