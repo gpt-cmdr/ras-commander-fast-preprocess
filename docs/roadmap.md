@@ -31,3 +31,20 @@ Implement a deterministic Rust preprocessor for 2D hydraulic property tables by 
 3. **D3. Validate restart and deployment.** Induce interrupted reads, cancelled writes, memory budget rejection, stalled native children and duplicate submissions. Verify bounded retries, diagnostic retention, unchanged source files and isolated failure. Measure staging and data movement on campaign storage. Pilot on a state subset before drawing continental-scale conclusions.
 
 C1 starts from the captured 7.0.1 profiles. Continue A2 and A3 where a Rust acceptance claim needs a more controlled native oracle. C4 and C5 gate production integration. D2 and D3 gate supported use at scale.
+
+## E. Deferred: iGPU and SIMD acceleration (after equivalence complete)
+
+**Status:** Deferred by direction. Do not start or allocate an implementation slot until all feature-equivalence work is complete.
+
+Workstream I (`docs/status/workstream-i.md`) established that roughly 70% of Cummins 1 m runtime (59.9 s at 8 threads on a physical `i7-11700K` host) is spent in Stage 4 per-cell compute rather than tile decoding. Design notes live in `feature_dev_notes/igpu_and_simd_acceleration/` (`README.md`, `ARCHITECTURE_AND_ROOFLINE.md`, `ROADMAP.md`) and define two candidate tiers to assess once equivalence closes:
+
+1. **E1. Tier 1 — Strict bitwise SIMD (0 ULP, default-eligible after review).** Vectorize `resample`, `cell_volume`, and Stage 3 kernels using AVX-512 (projected ~24–32 s on Cummins 1 m).
+   - Must preserve **0-ULP bitwise parity** against the full stock and corpus ledger with **zero regressions**.
+   - Must include a runtime CPU-dispatch fallback for processors without AVX-512.
+2. **E2. Tier 2 — Opt-in fast GPU (`--fast-gpu`, non-bitwise).** Workgroup-per-cell WGSL compute with a workgroup shared-SRAM 256-bin histogram, pipelined with CPU tile decode.
+   - **Opt-in only, never default**, and clearly marked in outputs and receipts in the same manner as unqualified features.
+   - Its hydraulic equivalence claim must be explicitly measured and stated (L2), and it must **refuse** inputs outside its qualified matrix.
+
+**Mandatory qualification constraints for E1 and E2:**
+- **Timing discipline:** No timing claims from virtual machines. All benchmarks must run on physical hosts and record the exact hardware identity.
+- **Review gate:** Any numerics or default-behavior changes require a formal review package and Coordinator approval before merge.
