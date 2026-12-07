@@ -1639,7 +1639,11 @@ datatypes, shapes, payload bytes, hard-link identity and HDF5 fill values,
 including the fill definition and exact bits. The writer links
 `/Geometry/GeomPreprocess/Property Tables` to
 `/Geometry/Cross Sections/Property Tables`. Both paths resolve to the same
-group and the same four datasets. The Windows 7.0.2 mesh and property-table arrays
+group and the same four datasets. The comparison helper follows local hard
+and soft links, compares each link's type and any stored soft-link target,
+and checks which paths share an object address within each file. It rejects
+dangling links, cycles, and links to other files. The Windows 7.0.2 mesh and
+property-table arrays
 with custom fills use negative quiet NaN for floating-point data and the
 minimum signed integer for int32 data. The comparison checks attribute
 names, datatypes, shapes and bytes. It permits

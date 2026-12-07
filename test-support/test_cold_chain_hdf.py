@@ -90,6 +90,62 @@ class CompareTests(unittest.TestCase):
             self.assertEqual(linked["hard_link_alias_pairs"], 5)
             self.assertEqual(linked["hard_link_alias_differences"], 0)
 
+    def test_detects_retargeted_soft_links_to_identical_payloads(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            reference, product = (Path(tmp) / name for name in ("reference.hdf", "product.hdf"))
+            for path in (reference, product):
+                with h5py.File(path, "w") as file:
+                    group = file.create_group("Area")
+                    for name in ("A", "B"):
+                        group.create_dataset(name, data=[0], dtype="<i4", fillvalue=-9)
+                    group["Relative"] = h5py.SoftLink("./A" if path == reference else "./B")
+                    file["GroupAlias"] = h5py.SoftLink("/Area")
+                    file["Chained"] = h5py.SoftLink("/GroupAlias/Relative")
+
+            same = mesh.compare(reference, reference)
+            self.assertTrue(same["identical"])
+            self.assertEqual(same["link_graph"]["alias_paths_compared"], 6)
+            changed = mesh.compare(reference, product)
+            self.assertFalse(changed["identical"])
+            self.assertEqual(changed["fill_value_differences"], 0)
+            self.assertEqual(changed["link_graph"]["link_differences"], 2)
+            self.assertEqual(changed["link_graph"]["reference_soft_links"]["Chained"], "/GroupAlias/Relative")
+            self.assertEqual(changed["link_graph"]["product_soft_links"]["GroupAlias/Relative"], "./B")
+            self.assertGreater(changed["link_graph"]["alias_differences"], 0)
+            self.assertEqual(
+                {row["reason"] for row in changed["differences"]},
+                {"link type or target", "object alias identity"},
+            )
+
+    def test_detects_hard_link_replaced_with_soft_link_to_same_object(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            reference, product = (Path(tmp) / name for name in ("reference.hdf", "product.hdf"))
+            for path in (reference, product):
+                with h5py.File(path, "w") as file:
+                    dataset = file.create_dataset("Canonical", data=[0], dtype="<i4", fillvalue=-9)
+                    file["Alias"] = dataset if path == reference else h5py.SoftLink("/Canonical")
+            changed = mesh.compare(reference, product)
+            self.assertFalse(changed["identical"])
+            self.assertEqual(changed["fill_value_differences"], 0)
+            self.assertEqual(changed["link_graph"]["alias_differences"], 0)
+            self.assertEqual(changed["link_graph"]["link_differences"], 1)
+            self.assertEqual(changed["differences"][0]["object"], "Alias")
+
+    def test_fails_closed_for_dangling_cyclic_and_external_links(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, target, error in (
+                ("dangling", h5py.SoftLink("/missing"), "dangling HDF soft-link target"),
+                ("loop", h5py.SoftLink("/loop/child"), "cyclic HDF soft-link target"),
+                ("group-cycle", h5py.SoftLink("/"), "cyclic HDF group"),
+                ("external", h5py.ExternalLink("other.hdf", "/data"), "unsupported HDF link"),
+            ):
+                with self.subTest(name=name):
+                    path = Path(tmp) / f"{name}.hdf"
+                    with h5py.File(path, "w") as file:
+                        file[name] = target
+                    with self.assertRaisesRegex(ValueError, error):
+                        mesh.compare(path, path)
+
     def test_fill_values_compare_by_definition_and_bits(self):
         with tempfile.TemporaryDirectory() as tmp:
             reference, product = (Path(tmp) / name for name in ("reference.hdf", "product.hdf"))

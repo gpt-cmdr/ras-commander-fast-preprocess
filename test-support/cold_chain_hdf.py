@@ -122,7 +122,36 @@ def extract(reference, output):
 
 
 def hdf_objects(file):
+    """Walk the mesh handoff, which permits only hard links."""
+    return hdf_graph(file, allow_soft=False)[0]
+
+
+def hdf_graph(file, *, allow_soft=True):
+    """Return every local path and its terminal link, including alias descendants."""
     objects = {"/": file}
+    edges = {}
+
+    def resolve_soft(group, key, link, active):
+        edge = (h5py.h5o.get_info(group.id).addr, key)
+        if edge in active:
+            raise ValueError("cyclic HDF soft-link target")
+        active = active | {edge}
+        obj = file if link.path.startswith("/") else group
+        # Resolve one component at a time so a soft link cannot cause the
+        # library to open a different file through an external link.
+        for part in (p for p in link.path.split("/") if p and p != "."):
+            if not isinstance(obj, h5py.Group):
+                raise ValueError(f"non-group component before {part!r}")
+            step = obj.get(part, getlink=True)
+            if isinstance(step, h5py.HardLink):
+                obj = obj[part]
+            elif isinstance(step, h5py.SoftLink):
+                obj = resolve_soft(obj, part, step, active)
+            elif step is None:
+                raise ValueError(f"dangling HDF soft-link target at {part!r}")
+            else:
+                raise ValueError(f"unsupported HDF link type {type(step).__name__}")
+        return obj
 
     def walk(group, prefix, ancestors):
         address = h5py.h5o.get_info(group.id).addr
@@ -131,15 +160,24 @@ def hdf_objects(file):
         ancestors = ancestors | {address}
         for key in group:
             name = f"{prefix}/{key}" if prefix else key
-            if not isinstance(group.get(key, getlink=True), h5py.HardLink):
-                raise ValueError(f"unexpected indirect HDF link at {name}")
-            obj = group[key]
+            link = group.get(key, getlink=True)
+            if isinstance(link, h5py.HardLink):
+                obj = group[key]
+                edges[name] = {"kind": "hard"}
+            elif allow_soft and isinstance(link, h5py.SoftLink):
+                try:
+                    obj = resolve_soft(group, key, link, set())
+                except ValueError as error:
+                    raise ValueError(f"cannot resolve HDF soft link {name}: {error}") from error
+                edges[name] = {"kind": "soft", "target": link.path}
+            else:
+                raise ValueError(f"unsupported HDF link at {name}: {type(link).__name__}")
             objects[name] = obj
             if isinstance(obj, h5py.Group):
                 walk(obj, name, ancestors)
 
     walk(file, "", set())
-    return objects
+    return objects, edges
 
 
 def hard_link_aliases(objects, paths):
@@ -181,7 +219,8 @@ def compare(reference, product, allow_observational=False, scope=None):
     datasets = 0
     attributes = 0
     with h5py.File(reference, "r") as oracle, h5py.File(product, "r") as generated:
-        expected, actual = hdf_objects(oracle), hdf_objects(generated)
+        expected, expected_edges = hdf_graph(oracle)
+        actual, actual_edges = hdf_graph(generated)
         scope = scope.strip("/") if scope is not None else None
         if scope is not None and (scope not in expected or scope not in actual):
             raise ValueError(f"comparison scope does not exist in both files: {scope}")
@@ -190,9 +229,37 @@ def compare(reference, product, allow_observational=False, scope=None):
             if scope is None or name == scope or name.startswith(scope + "/")
         )
         common = [name for name in paths if name in expected and name in actual]
+        edge_paths = [name for name in paths if name != "/"]
+        edge_differences = 0
+        for path in edge_paths:
+            left, right = expected_edges.get(path), actual_edges.get(path)
+            if left != right:
+                edge_differences += 1
+                # The object comparison reports missing and unexpected paths.
+                if left is None or right is None:
+                    continue
+                differences.append({
+                    "object": path,
+                    "reason": "link type or target",
+                    "reference_link": left,
+                    "product_link": right,
+                })
+
         reference_links = hard_link_aliases(expected, common)
         product_links = hard_link_aliases(actual, common)
         alias_paths = sorted(reference_links.keys() | product_links.keys())
+        soft_paths = {
+            path for edges in (expected_edges, actual_edges)
+            for path, link in edges.items() if link["kind"] == "soft"
+        }
+        hard_only = [
+            name for name in common
+            if not any(name == soft or name.startswith(soft + "/") for soft in soft_paths)
+        ]
+        hard_reference = hard_link_aliases(expected, hard_only)
+        hard_product = hard_link_aliases(actual, hard_only)
+        hard_paths = hard_reference.keys() | hard_product.keys()
+        hard_differences = sum(hard_reference.get(p) != hard_product.get(p) for p in hard_paths)
         alias_differences = 0
         for path in alias_paths:
             left, right = reference_links.get(path), product_links.get(path)
@@ -200,7 +267,7 @@ def compare(reference, product, allow_observational=False, scope=None):
                 alias_differences += 1
                 differences.append({
                     "object": path,
-                    "reason": "hard-link identity",
+                    "reason": "hard-link identity" if path in hard_paths else "object alias identity",
                     "reference_target": left,
                     "product_target": right,
                 })
@@ -275,8 +342,24 @@ def compare(reference, product, allow_observational=False, scope=None):
         "dataset_pairs": datasets,
         "fill_value_pairs": fill_pairs,
         "fill_value_differences": fill_differences,
-        "hard_link_alias_pairs": len(alias_paths),
-        "hard_link_alias_differences": alias_differences,
+        "hard_link_alias_pairs": len(hard_paths),
+        "hard_link_alias_differences": hard_differences,
+        "link_graph": {
+            "paths_compared": len(edge_paths),
+            "link_differences": edge_differences,
+            "alias_paths_compared": len(alias_paths),
+            "alias_differences": alias_differences,
+            "reference_aliases": reference_links,
+            "product_aliases": product_links,
+            "reference_soft_links": {
+                path: expected_edges[path]["target"] for path in edge_paths
+                if path in expected_edges and expected_edges[path]["kind"] == "soft"
+            },
+            "product_soft_links": {
+                path: actual_edges[path]["target"] for path in edge_paths
+                if path in actual_edges and actual_edges[path]["kind"] == "soft"
+            },
+        },
         "attribute_pairs": attributes,
         "differences": differences,
         "observational_timestamp_differences": observational,
@@ -296,7 +379,7 @@ def main():
     strip = commands.add_parser("extract", help="copy only mesh-owned inputs")
     strip.add_argument("reference", type=Path)
     strip.add_argument("output", type=Path)
-    check = commands.add_parser("compare", help="check dataset bytes, fill values, hard links and attributes")
+    check = commands.add_parser("compare", help="check dataset bytes, fill values, link graph and attributes")
     check.add_argument("reference", type=Path)
     check.add_argument("product", type=Path)
     check.add_argument("--receipt", type=Path)
