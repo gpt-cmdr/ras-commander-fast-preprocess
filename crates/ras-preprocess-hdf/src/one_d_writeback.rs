@@ -75,6 +75,17 @@ pub fn check_geometry(hdf: &GeometryHdf) -> Result<()> {
     Ok(())
 }
 
+fn culvert_group_exists(hdf: &GeometryHdf, name: &str) -> Result<bool> {
+    let dataset = hdf.file().dataset("Geometry/Structures/Attributes")?;
+    let records =
+        crate::attrs::decode_compound_records(&dataset.read_raw_bytes()?, dataset.dtype())
+            .context("invalid native structure attributes")?;
+    Ok(records.iter().any(|row| {
+        let text = |field| row.get(field).and_then(AttrValue::as_str).map(str::trim);
+        text("Groupname") == Some(name) && text("Type") == Some("Culvert")
+    }))
+}
+
 fn expected_schema(path: &str) -> Option<(&'static str, Option<u64>)> {
     let (group, leaf) = path.rsplit_once('/')?;
     let schema = match (group, leaf) {
@@ -116,6 +127,13 @@ fn expected_schema(path: &str) -> Option<(&'static str, Option<u64>)> {
             | "Z_OB_Store",
         ) => ("<f4", None),
         ("Geometry/Storage Areas", "Polygon Area") => ("<f8", None),
+        (group, "Info" | "Values")
+            if group
+                .strip_prefix("Geometry/Structures/Property Tables/")
+                .is_some_and(|name| !name.is_empty() && !name.contains('/')) =>
+        {
+            (if leaf == "Info" { "<i4" } else { "<f4" }, Some(2))
+        }
         _ => return None,
     };
     Some(schema)
@@ -165,6 +183,16 @@ fn check_table(table: &Table, current: &[u64], max: &[u64], chunked: bool) -> Re
                 value.is_finite() || (nan_allowed && value.is_nan())
             }),
             "{}: unexpected non-finite values",
+            table.path
+        );
+    }
+    if table
+        .path
+        .starts_with("Geometry/Structures/Property Tables/")
+    {
+        ensure!(
+            want == current,
+            "{}: a culvert dataset must retain its native shape",
             table.path
         );
     }
@@ -440,6 +468,20 @@ pub unsafe fn write_back(
             .file()
             .dataset(&table.path)
             .with_context(|| format!("{}: target dataset must already exist", table.path))?;
+        if let Some(path) = table
+            .path
+            .strip_prefix("Geometry/Structures/Property Tables/")
+        {
+            let (name, _) = path
+                .rsplit_once('/')
+                .context("invalid culvert dataset path")?;
+            ensure!(
+                culvert_group_exists(&hdf, name)?,
+                "{}: structure is not a 1D culvert",
+                table.path
+            );
+            check_readback(table, ds.shape(), &ds.read_raw_bytes()?)?;
+        }
         check_table(
             table,
             ds.shape(),

@@ -6,14 +6,14 @@
 //!
 //! The engine computes the 2D flow-area property tables; the 1D cross-section tables of
 //! 1D-only HEC-RAS 7.0.2 geometries, with their storage areas, lateral structures, SA/SA
-//! connections, qualified pump stations and compiled solver connectivity; and HEC-RAS
-//! 7.0.2 pipe-network and pump tables (`all --rebuild-pipes`, `pipes --out`). A geometry that holds unsupported inline-structure forms,
-//! bridges, culverts, multiple openings, SA/2D connections, or pump stations and other 1D
-//! components outside qualified geometry layouts needs native preprocessing of those components. Every subcommand counts the
-//! authored records of each component ([`ras_commander_fast_preprocess_hdf::features`]): `inspect` reports
+//! connections, qualified pump stations and compiled solver connectivity. The engine also computes
+//! HEC-RAS 7.0.2 pipe-network and pump tables (`all --rebuild-pipes`, `pipes --out`) and
+//! culvert rating tables for qualified 1D unsteady layouts. Unsupported inline structures,
+//! bridges, unqualified culvert layouts, multiple openings, SA/2D connections, and pumps or
+//! other 1D components outside qualified layouts require native preprocessing. Every subcommand
+//! counts the authored records of each component ([`ras_commander_fast_preprocess_hdf::features`]): `inspect` reports
 //! them, and `stage1`, `stage4` and `all` refuse, before anything is written, a geometry that
-//! has any component not in [`QUALIFIED`], 1D components outside the 1D scope, or pump
-//! stations outside a 7.0.2 pipe geometry.
+//! has unqualified components or 1D components outside qualified layouts.
 //!
 //! A refusal exits with [`EXIT_REFUSED`] (3), prints one `refused:` line on stderr naming each
 //! component with its count and where it was read, and prints the JSON report (also written to
@@ -82,7 +82,8 @@ pub const SA_2D_REASON: &str = "sa-2d-refused";
 ///   `Skyline`, `NSAC`, `NSACON`) are computed and written with the 1D bundle. Every computed
 ///   dataset is bitwise on the S2 fixtures. A connection with culverts (its rating family) and
 ///   storage-area association tables are refused by `all` before anything is written. Inline
-///   structures, bridges and culverts stay unqualified.
+///   structures and bridges stay unqualified. Separate authored and native output checks
+///   admit the two solver-verified culvert layouts in all and write-back-1d.
 ///
 /// - `storage-areas` and `sa-connections` in a **mixed Storage Area + 2D** geometry (2D flow
 ///   areas without 1D river reaches, cross sections, junctions, or lateral structures;
@@ -902,10 +903,15 @@ pub struct Scope {
 impl Scope {
     /// Count the components of an open geometry and classify them.
     pub fn of(g: &GeometryHdf, allow: &[Component]) -> anyhow::Result<Self> {
-        Self::classify(g, allow, false)
+        Self::classify(g, allow, false, false)
     }
 
-    fn classify(g: &GeometryHdf, allow: &[Component], accept_mixed: bool) -> anyhow::Result<Self> {
+    fn classify(
+        g: &GeometryHdf,
+        allow: &[Component],
+        accept_mixed: bool,
+        qualified_culverts: bool,
+    ) -> anyhow::Result<Self> {
         let features = features::scan(g)?;
         let file_version = g.root_attributes()?.file_version;
         let area_count = g.area_names().map_or(0, |names| names.len());
@@ -947,6 +953,9 @@ impl Scope {
             let sa_form_refused = all_sa_2d_refusals
                 .iter()
                 .any(|r| r.component == f.component);
+            if qualified_culverts && f.component == Component::Culverts {
+                continue;
+            }
             if is_qualified(f.component)
                 && !(one_d_note.is_some() && XS_COMPONENTS.contains(&f.component))
                 && (f.component != Component::PumpStations || pipe_pumps || one_d_pumps)
@@ -1129,8 +1138,14 @@ pub fn enforce(
     common: &crate::Common,
     version: &VersionCheck,
     report_path: Option<&Path>,
+    qualified_culverts: bool,
 ) -> anyhow::Result<Scope> {
-    let scope = Scope::classify(g, &common.allow_unqualified, command == "all")?;
+    let scope = Scope::classify(
+        g,
+        &common.allow_unqualified,
+        command == "all",
+        qualified_culverts,
+    )?;
     if let Some(message) =
         pipe_version_refusal(g_hdf, &scope.features, version.file_version.as_deref())
     {
@@ -1156,7 +1171,7 @@ pub fn enforce(
     }
     if let Some(refused) = scope.refusal(g_hdf) {
         let mut report = json!({
-            "status": "refused",
+            "status": "refused", "wrote": false,
             "command": command,
             "geometry": g_hdf.display().to_string(),
         });

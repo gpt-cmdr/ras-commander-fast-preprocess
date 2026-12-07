@@ -77,6 +77,7 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
         common,
         &version,
         args.report.as_deref(),
+        false,
     )?;
     let names = match &args.area {
         Some(a) => vec![a.clone()],

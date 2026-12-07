@@ -855,7 +855,14 @@ impl BarrelRun {
             } else {
                 increment
             };
-            for _ in 0..500 {
+            // Above the circular section's maximum-conveyance depth, a
+            // falling first step uses the magnitude of the upstream distance.
+            // Later steps keep the signed distance and its critical fallback.
+            let from_upper_circular_limb = self.barrel.shape() == super::Shape::Circular
+                && outlet > self.barrel.upper_bound()
+                && outlet < rise
+                && outlet > normal;
+            for index in 0..500 {
                 let trial = depth + first;
                 first = increment;
                 if trial >= rise {
@@ -887,6 +894,11 @@ impl BarrelRun {
                     } else {
                         (energy - new_energy) / denominator
                     }
+                };
+                let step = if index == 0 && from_upper_circular_limb {
+                    step.abs()
+                } else {
+                    step
                 };
                 record([trial, new_energy, new_sf, step, step + distance, f32::NAN]);
                 if step > 0.0 {
@@ -1050,6 +1062,20 @@ mod tests {
         let mild_circle = run(Shape::Circular, 6.0, 6.0, 2.0, 1000.0);
         assert_eq!(mild_circle.normal_depth_at(250.0, 0.002), 6.0);
         assert_eq!(rect.normal_depth_at(600.0, 0.002), 6.0);
+    }
+
+    #[test]
+    fn descending_circular_crown_step_continues_toward_normal_depth() {
+        crate::set_power_body(crate::PowerBody::L9);
+        let circle = run(Shape::Circular, 6.0, 6.0, 25.1_f32 - 25.0, 50.0);
+        let flow = 203.72;
+        let outlet = f32::from_bits(0x40bc_e9b8);
+        let normal = circle.normal_depth(flow);
+        let critical = circle.barrel.critical_depth(flow).unwrap();
+        assert!(normal < circle.barrel.upper_bound() && outlet > circle.barrel.upper_bound());
+        let head = circle.march(flow, outlet, critical, normal, 0.0, 0.0);
+        assert_eq!(head.state, FlowState::Partial);
+        assert!((head.depths[15] - 5.89894).abs() < 2e-5, "{head:?}");
     }
 
     #[test]

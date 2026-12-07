@@ -97,7 +97,7 @@ Summary of the 29 real and example 2D geometries:
 
 ### 1.3 Geometry scope
 
-Since 2026-11-29 the engine refuses geometry with unqualified components (exit code 3; [README, Geometry scope](../README.md#geometry-scope)). The scope guard qualifies 2D/2D connections (their own `2DBR *` and `Default Weir Connectivity` tables are kept as stored and checked by `structures`, [S1](#s1-2d-structure-connectivity-tables)); since 2026-11-30 pipe networks, conduits and nodes in HEC-RAS 7.0.2 ([P1](#p1-pipe-networks)); river reaches, cross sections and junctions in 1D-only HEC-RAS 7.0.2 geometry ([D1](#411-d1-cross-section-hydraulic-property-tables)); since 2026-12-01 storage areas, lateral structures and SA/SA connections in the same 1D-only scope ([S2](#13-1d-storage-areas-structures-and-solver-connectivity-workstream-s2)) and pump stations inside a 7.0.2 pipe geometry; and since 2026-12-05 (issue #2) mixed Storage Area + 2D geometries without 1D river reaches in HEC-RAS 7.0.1 and 7.0.2 (`all` computes the 2D tables and `Geometry/Storage Areas/Polygon Area`, keeping authored storage curves, `Default Weir Connectivity`, and `GeomPreprocess` as stored, and refusing storage-area association tables, unsupported storage modes, and SA connections with culverts, `Use RC Family` rating families, or bridge modes with `reason: "sa-2d-refused"`, subject to the [single storage-to-2D weir exception](#storage-connection-and-internal-2d-bridge-rating-families)). A pipe component under any other File Version is refused with reason `pipe-network-file-version`, even under the validation override. Bridges, culverts, multiple openings, and pump stations outside qualified 7.0.2 pipe and 1D-only layouts are refused by default. The 1D-only 7.0.2 scope includes inline weirs and gated spillways without a separate rating family. See [native inline examples](#inline-weirs-and-gated-spillways). See [Mixed topology diagnostics](#mixed-topology-diagnostics) for the qualified mixed-river layout.
+Since 2026-11-29 the engine refuses geometry with unqualified components (exit code 3; [README, Geometry scope](../README.md#geometry-scope)). The scope guard qualifies 2D/2D connections (their own `2DBR *` and `Default Weir Connectivity` tables are kept as stored and checked by `structures`, [S1](#s1-2d-structure-connectivity-tables)); since 2026-11-30 pipe networks, conduits and nodes in HEC-RAS 7.0.2 ([P1](#p1-pipe-networks)); river reaches, cross sections and junctions in 1D-only HEC-RAS 7.0.2 geometry ([D1](#411-d1-cross-section-hydraulic-property-tables)); since 2026-12-01 storage areas, lateral structures and SA/SA connections in the same 1D-only scope ([S2](#13-1d-storage-areas-structures-and-solver-connectivity-workstream-s2)) and pump stations inside a 7.0.2 pipe geometry; and since 2026-12-05 (issue #2) mixed Storage Area + 2D geometries without 1D river reaches in HEC-RAS 7.0.1 and 7.0.2 (`all` computes the 2D tables and `Geometry/Storage Areas/Polygon Area`, keeping authored storage curves, `Default Weir Connectivity`, and `GeomPreprocess` as stored, and refusing storage-area association tables, unsupported storage modes, and SA connections with culverts, `Use RC Family` rating families, or bridge modes with `reason: "sa-2d-refused"`, subject to the [single storage-to-2D weir exception](#storage-connection-and-internal-2d-bridge-rating-families)). A pipe component under any other File Version is refused with reason `pipe-network-file-version`, even under the validation override. Bridges, unqualified culvert layouts, multiple openings, and pump stations outside qualified 7.0.2 pipe and 1D-only layouts are refused by default. The 1D-only 7.0.2 scope includes inline weirs and gated spillways without a separate rating family. The [1D culvert qualification](#122-c1-culvert-family-of-curves) covers the supported 7.0.2 unsteady layouts. See [native inline examples](#inline-weirs-and-gated-spillways). See [Mixed topology diagnostics](#mixed-topology-diagnostics) for the qualified mixed-river layout.
 
 | Scope | Cases | Components found |
 |---|---|---|
@@ -1178,15 +1178,18 @@ so the curves stay below the roadway.
 | Authored maximum, ellipse | 51/51 | 625/625 |
 | Authored maximum, semicircle | 51/51 | 622/622 |
 | Authored maximum, arch | 51/51 | 671/671 |
-| Junction Hydraulics `JunctionHydraulics.g01` culvert | 41/51 | 820/832 |
-| Example 4 `MULTCULV.g01` with an unsteady plan | 50/51 | 400/852 |
+| Junction Hydraulics `JunctionHydraulics.g01` culvert | 41/51 | 821/832 |
+| Example 4 `MULTCULV.g01` with an unsteady plan | 51/51 | 852/852 |
 | West Fork Calcasieu `WF_WestForkCalcasieu.g01`, 24 culverts | 914/1,464 | 24,186/40,848 |
 
-Multiple Culverts' remaining mismatch is submerged curve 25, using
-one-based numbering for the 50 submerged curves. At about 597.51 ft³/s
-and 30.90 ft tailwater, the two-group solution produces 31.53 ft headwater
-where native stores 32.01 ft. Junction Hydraulics matches the free-flow
-curve and 40 submerged curves. At 4,558.54 ft³/s, the receiving critical
+Multiple Culverts' submerged curve 25 now matches all rows, using
+one-based numbering for the 50 submerged curves. A descending direct
+step from above the circular barrel's maximum-conveyance depth uses the
+magnitude of the first upstream distance. The change reproduces the headwater
+of 32.009624 ft at about 597.51 cubic feet per second and 30.90 ft tailwater.
+It also reproduces one previously differing headwater on Fall River
+curve 20. Junction Hydraulics matches the free-flow curve and 40 submerged
+curves. At 4,558.54 ft³/s, the receiving critical
 record supplies the lower bracket across the ineffective-flow crest.
 West Fork's complete families at river stations 33764 (Brushy Branch)
 and 227087 (Hickory Branch) match both arrays.
@@ -1206,9 +1209,10 @@ the four stock geometries and six authored-maximum variants.
 
 ### Unsteady 7.0.2 corpus refusals
 
-Eight unsteady geometries reported the `culverts` refusal. The examples
-below compare the in-line culvert family only. Six geometries also
-reported independent bridge refusals.
+Eight unsteady geometries originally reported the `culverts` refusal.
+The curve counts below cover the inline culvert family. Six geometries
+also have independent bridge refusals. Production admission clears
+Beaver and BeaverSALeak, for a total of **2 of 8**.
 
 | Geometry | Bitwise culvert curves | Additional bridges |
 | --- | ---: | ---: |
@@ -1223,8 +1227,8 @@ reported independent bridge refusals.
 
 The five Fall River crossings have identical native `Values` arrays. Each
 has an 8 ft circular barrel and two box barrels with 8 ft rise and 6 ft
-span. The Rust comparison misses the same ten submerged curves on all
-five. Diamond has a single 6 ft circular barrel and a 20 ft authored
+span. The Rust comparison differs in 11 rows across the same ten
+submerged curves on all five. Diamond has a single 6 ft circular barrel and a 20 ft authored
 headwater maximum. The upper-range search accepts the 20.507978 ft
 approach stage at 645.48065 ft³/s with a 0.51 ft tolerance. That trial
 reproduces the native discharge grid, and both culvert arrays match
@@ -1270,22 +1274,42 @@ were preserved. All 51 unsteady result datasets matched the Windows
 native solve bitwise, and the run passed volume validation. Three of 220
 plan HDF datasets differed, all in the compute summary.
 
-The nine paired unsteady solves match all 650 datasets under
-`Results/Unsteady`. BeaverSALeak produced geometry in both runtimes
-and exceeded the 1% unsteady volume-error limit with 4.64% in each.
+The nine Windows and Wine paired solves match all 650 datasets under
+`Results/Unsteady`. The independent Windows-only BeaverSALeak pair then
+compared native geometry preprocessing against Rust geometry write-back
+with existing internal boundary tables enabled. All 118 unsteady
+result datasets match bitwise. Both solves report exactly 4.641938%
+volume error against the 1% volume validation limit, with matching
+volume terms. The 110 geometry datasets and all HDF object attributes
+are identical before and after solver reuse.
 
 Authored GroundwaterInterac plan 02 timed out in both runtimes before
 producing a fresh geometry. The controlled plan copy disables the legacy
 bridge conversion option and preserves the authored geometry bytes. The
 Windows solve for this copy passed volume validation and reproduced the
-retained Wine rating arrays bitwise. Production clearance remains zero of eight.
+retained Wine rating arrays bitwise.
 
-The generated bundles are validation products. With the explicit
-`--allow-unqualified-component culverts` override, the diagnostic writes
-only the families that match both native arrays bitwise. The production
-geometry preprocessor continues to refuse 1D culverts. The diagnostic
-requires the 7.0.2 HDF layout. HEC-RAS 6.6 and 6.4.1 culvert HTAB
-equivalence is unverified.
+`all` and `write-back-1d` admit the two completed US-customary 1D
+7.0.2 geometries with Windows full-geometry and solver evidence.
+Admission checks the authored geometry SHA-256, requires a single box
+barrel group, and verifies the generated culvert, cross-section,
+storage polygon, and connectivity products against the native tables.
+Supply the referencing unsteady `.p##` with `--plan` when more than one
+unsteady plan references the geometry. The geometry and its plan are
+sibling project files. Neither production command needs a compiled
+`.x##` file.
+
+`all --out` puts the generated rating arrays in the `culverts` bundle
+for `scripts/xs_tables/structure_write_back.py`. `write-back-1d` writes
+the two arrays in place on a staged project copy, using the same
+transaction and readback checks as for the cross-section tables. It
+preserves the existing matching connectivity. The remaining six
+corpus geometries refuse with exit code 3 before any bundle is created.
+
+`culvert-htab --generate --out` continues to provide a validation bundle
+with the explicit `--allow-unqualified-component culverts` override.
+It writes only the families that match both native arrays bitwise.
+HEC-RAS 6.6 and 6.4.1 culvert HTAB equivalence is unverified.
 
 The native comparison suite is opt-in. Set
 `RAS_PREPROCESS_REQUIRE_FIXTURES=1`, `RAS_PREPROCESS_C1_FIXTURES`,

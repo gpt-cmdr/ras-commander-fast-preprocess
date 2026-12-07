@@ -879,40 +879,11 @@ fn generate(hdf: &GeometryHdf, corrections: &[Correction], args: &Args) -> Resul
     }
     let mut bundle = Value::Null;
     if let Some(dir) = out {
-        std::fs::create_dir_all(dir)?;
-        let mut datasets = Vec::new();
-        for (k, (name, family)) in written.iter().enumerate() {
-            let info: Vec<u8> = family
-                .info
-                .iter()
-                .flatten()
-                .flat_map(|v| v.to_le_bytes())
-                .collect();
-            let values: Vec<u8> = family
-                .values
-                .iter()
-                .flatten()
-                .flat_map(|v| v.to_le_bytes())
-                .collect();
-            std::fs::write(dir.join(format!("{k}.info.i4")), info)?;
-            std::fs::write(dir.join(format!("{k}.values.f4")), values)?;
-            datasets.push(json!({
-                "structure": name,
-                "info": {"file": format!("{k}.info.i4"), "dtype": "<i4", "shape": [family.info.len(), 2]},
-                "values": {"file": format!("{k}.values.f4"), "dtype": "<f4", "shape": [family.values.len(), 2]},
-                "max_submerged_points": family.max_submerged_points(),
-            }));
-        }
-        let manifest = json!({
-            "kind": "ras-preprocess culvert structure tables",
-            "file_version": "HEC-RAS 7.0.2 October 2026",
-            "geometry_hdf": path,
-            "structures": datasets,
-            "corrections": applied.iter().map(|id| json!({"id": id})).collect::<Vec<_>>(),
-        });
-        std::fs::write(
-            dir.join("manifest.json"),
-            serde_json::to_string_pretty(&manifest)?,
+        write_bundle(
+            dir,
+            path,
+            written.iter().map(|(name, family)| (name, family)),
+            &applied,
         )?;
         bundle = json!({"dir": dir, "structures": written.len()});
     }
@@ -926,5 +897,54 @@ fn generate(hdf: &GeometryHdf, corrections: &[Correction], args: &Args) -> Resul
             "bundle": bundle,
         }))?
     );
+    Ok(())
+}
+
+pub fn write_bundle<'a>(
+    dir: &std::path::Path,
+    path: &std::path::Path,
+    written: impl IntoIterator<
+        Item = (
+            &'a String,
+            &'a ras_commander_fast_preprocess_xs::culvert::Family,
+        ),
+    >,
+    applied: &[&str],
+) -> Result<()> {
+    std::fs::create_dir_all(dir)?;
+    let mut datasets = Vec::new();
+    for (k, (name, family)) in written.into_iter().enumerate() {
+        let info: Vec<u8> = family
+            .info
+            .iter()
+            .flatten()
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
+        let values: Vec<u8> = family
+            .values
+            .iter()
+            .flatten()
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
+        std::fs::write(dir.join(format!("{k}.info.i4")), info)?;
+        std::fs::write(dir.join(format!("{k}.values.f4")), values)?;
+        datasets.push(json!({
+            "structure": name,
+            "info": {"file": format!("{k}.info.i4"), "dtype": "<i4", "shape": [family.info.len(), 2]},
+            "values": {"file": format!("{k}.values.f4"), "dtype": "<f4", "shape": [family.values.len(), 2]},
+            "max_submerged_points": family.max_submerged_points(),
+        }));
+    }
+    let manifest = json!({
+        "kind": "ras-preprocess culvert structure tables",
+        "file_version": "HEC-RAS 7.0.2 October 2026",
+        "geometry_hdf": path,
+        "structures": datasets,
+        "corrections": applied.iter().map(|id| json!({"id": id})).collect::<Vec<_>>(),
+    });
+    std::fs::write(
+        dir.join("manifest.json"),
+        serde_json::to_string_pretty(&manifest)?,
+    )?;
     Ok(())
 }

@@ -152,6 +152,9 @@ pub struct Args {
     /// HDF's sibling without the `.hdf` extension.
     #[arg(long)]
     text_geometry: Option<PathBuf>,
+    /// Authored .p## unsteady plan for the qualified culvert path. Defaults to its unique sibling.
+    #[arg(long)]
+    plan: Option<PathBuf>,
 }
 
 pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
@@ -179,6 +182,11 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
     let version = crate::version::check(&g, common.require_supported_version)?;
     // Check component scope before creating any output.
     crate::scope::enforce_1d_plan_geometry(&g, "all")?;
+    let culvert = if common.allow_unqualified.is_empty() {
+        crate::qualified_culverts::qualify(&g, args.plan.as_deref(), "all", args.report.as_deref())?
+    } else {
+        None
+    };
     let scope = crate::scope::enforce(
         &g,
         &args.g_hdf,
@@ -186,6 +194,7 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
         common,
         &version,
         args.report.as_deref(),
+        culvert.is_some(),
     )?;
     let rebuilt_pipes = if args.rebuild_pipes {
         crate::pipes::build_for_all(&g, args.pipe_corrections)?
@@ -263,6 +272,12 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
     } else {
         None
     };
+    if culvert.is_some() {
+        let tables = one_d.as_ref().context("missing qualified 1D tables")?;
+        tables.verify_existing_products(&g).map_err(|error| {
+            crate::qualified_culverts::refused(&args.g_hdf, "all", args.report.as_deref(), &error)
+        })?;
+    }
     // In mixed Storage Area + 2D geometries (no 1D river reaches), compute
     // `Geometry/Storage Areas/Polygon Area` before writing anything so an absent or unreadable
     // storage-area table fails closed rather than silently omitting Polygon Area.
@@ -864,6 +879,12 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
             None => t.summary(),
         };
     }
+    if let Some(culvert) = culvert {
+        report["culverts"] = match &bundle {
+            Some(bundle) => culvert.write_bundle(&bundle.dir.join("culverts"), &args.g_hdf)?,
+            None => json!({"structure": culvert.name, "curves_bitwise": culvert.family.info.len()}),
+        };
+    }
     if let Some(b) = bundle {
         if let Some(pipes) = rebuilt_pipes {
             let subdir = "pipes";
@@ -1317,6 +1338,7 @@ impl Bundle {
             "datasets": self.entries,
             // The 1D cross-section tables, a separate bundle for scripts/xs_tables/write_back.py.
             "one_d": report.get("one_d").cloned().unwrap_or(Value::Null),
+            "culverts": report.get("culverts").cloned().unwrap_or(Value::Null),
             "geometry_datasets": self.geometry_entries,
             "report": report,
         });

@@ -9,8 +9,8 @@ approximate a component it has not qualified.
 
 The qualified scope is `scope::QUALIFIED` in
 [`crates/ras-preprocess-cli/src/scope.rs`](../crates/ras-preprocess-cli/src/scope.rs). Lifting
-a refusal needs evidence that native output is reproduced, a change to `QUALIFIED`, and an
-update of this page and the validation record.
+a refusal needs native equivalence evidence, an update to the applicable production
+scope check, and an update of this page and the validation record.
 
 `--allow-unqualified-component` (and `RAS_PREPROCESS_ALLOW_UNQUALIFIED_COMPONENTS`) exists for
 validation only. With it the engine processes the 2D tables of such a geometry and still writes
@@ -21,7 +21,7 @@ no table for the unqualified component.
 | Class (component id) | Refused where | Reason |
 |---|---|---|
 | 1D bridges (`bridges`) | Every geometry | The bridge family of curves (pressure, weir, WSPRO, sloped low chords, submerged curves) is not complete, and no structure table is bitwise against native HEC-RAS 7.0.2. The `bridge-htab` and `bridge-energy` subcommands are comparison diagnostics only and write no tables. |
-| 1D culverts (`culverts`) | Every geometry | Culvert Hydraulics and six authored-maximum variants match the retained 7.0.2 rating tables. Multiple Culverts matches 50/51 curves, five Junction-style unsteady geometries match 41/51 each, and BeaverSALeak matches 51/51. Diamond's rating tables match Windows 7.0.2 bitwise and await solver handoff validation. West Fork Calcasieu has unmatched families. [Unsteady corpus evidence](validation.md#unsteady-702-corpus-refusals). The diagnostic accepts an authored plan and its geometry with `--plan`, or the paired compiled run file. `culvert-htab --generate --out` writes matching families for validation with `--allow-unqualified-component culverts`. |
+| 1D culverts (`culverts`) | Outside the two qualified Beaver unsteady 7.0.2 geometries | `all` and `write-back-1d` admit the authored Beaver and BeaverSALeak single-group box layouts when all regenerated products match the completed geometry. The scope is tied to their authored geometry SHA-256 and their Windows solver handoffs. Multiple Culverts matches 51/51 curves and awaits full-geometry and solver handoff qualification. Five Junction-style geometries match 41/51 each. Diamond matches the culvert arrays and has an independent bridge refusal. West Fork Calcasieu has unmatched families. [Unsteady corpus evidence](validation.md#unsteady-702-corpus-refusals). |
 | Multiple openings (`multiple-openings`) | Every geometry | Not implemented: their tables depend on the bridge and culvert families above. |
 | Inline structures (`inline-structures`) | Outside 1D-only HEC-RAS 7.0.2 geometry, or when a structure needs a culvert or separate rating family | The qualified weir and gated spillway forms produce an auxiliary HTAB, two reach cells and solver connectivity. Rating families, HTAB overrides, and mixed 1D/2D layouts require native preprocessing. [Validation](validation.md#inline-weirs-and-gated-spillways) |
 | Other structure types (`other-structures`) | Every geometry | Not implemented or compared. |

@@ -22,7 +22,7 @@
 //!   reaches, cross sections, junctions, inline weirs and gated spillways, storage areas, lateral structures and SA/SA connections
 //!   in a 1D-only HEC-RAS 7.0.2 geometry (`xs-htab`, `all`); pipe networks, conduits, nodes and
 //!   their pump stations in a HEC-RAS 7.0.2 pipe geometry (`pipes`). Geometry with any other
-//!   component (bridges, culverts, multiple openings, SA/2D connections, pump
+//!   component (bridges, culverts outside the solver-verified scope, multiple openings, SA/2D connections, pump
 //!   stations outside a pipe geometry, mixed 1D/2D) is refused by `stage1`, `stage4` and `all`
 //!   before anything is written: exit code 3, a `refused:` line on stderr and a JSON report with
 //!   `"status": "refused"` (see [`scope`]). `inspect` reports the components. `structures`
@@ -36,6 +36,7 @@ mod culvert_htab;
 mod inspect;
 mod notices;
 mod pipes;
+mod qualified_culverts;
 mod scope;
 mod stage1;
 mod stage4;
