@@ -553,6 +553,7 @@ fn read_into_fast<T: Element>(
 pub struct GeometryHdf {
     path: PathBuf,
     file: Hdf5File,
+    allow_text_fallback: bool,
 }
 
 impl GeometryHdf {
@@ -560,7 +561,11 @@ impl GeometryHdf {
     pub fn open(path: impl AsRef<Path>) -> Result<Self> {
         let path = path.as_ref().to_path_buf();
         let file = Hdf5File::open(&path).map_err(|e| Error::hdf5(path.display().to_string(), e))?;
-        Ok(Self { path, file })
+        Ok(Self {
+            path,
+            file,
+            allow_text_fallback: true,
+        })
     }
 
     /// Read a fresh in-memory geometry, resolving authored references against its destination.
@@ -568,7 +573,15 @@ impl GeometryHdf {
         let path = path.as_ref().to_path_buf();
         let file = Hdf5File::from_bytes(bytes)
             .map_err(|error| Error::hdf5(path.display().to_string(), error))?;
-        Ok(Self { path, file })
+        Ok(Self {
+            path,
+            file,
+            allow_text_fallback: false,
+        })
+    }
+
+    pub(crate) fn allow_text_fallback(&self) -> bool {
+        self.allow_text_fallback
     }
 
     pub fn path(&self) -> &Path {

@@ -49,6 +49,7 @@ const AREA_DATASETS: [&str; 16] = [
 pub struct MeshHdf {
     geometry: GeometryHdf,
     physical_cells: Vec<usize>,
+    area_names: Vec<String>,
 }
 
 impl MeshHdf {
@@ -140,12 +141,24 @@ impl MeshHdf {
         Ok(Self {
             geometry,
             physical_cells,
+            area_names: area_names.to_vec(),
         })
     }
 
     /// The original read-only HDF can supply the exact pass-through bytes.
     pub fn geometry(&self) -> &GeometryHdf {
         &self.geometry
+    }
+
+    /// Area names in the order used to validate the mesh collection tables.
+    pub fn area_names(&self) -> &[String] {
+        &self.area_names
+    }
+
+    /// Perimeter from an area of the validated mesh.
+    pub fn perimeter(&self, area: &str) -> Result<Vec<[f64; 2]>> {
+        let group = self.geometry.file().group(FLOW_AREAS_GROUP)?.group(area)?;
+        coords(&group, PERIMETER)
     }
 
     /// Physical cell counts in authored area order.
@@ -466,7 +479,11 @@ fn validate_area_contents(area: &Group, physical: usize) -> Result<()> {
         vertices.len() == cells * sides && (3..=8).contains(&sides),
         "invalid cell vertex matrix"
     );
-    for (cell, (&[start, count], vertices)) in incidence
+    let mut seen = vec![[false; 2]; face_count];
+    let incident_faces = incident_faces.as_chunks::<2>().0;
+    let face_cells = faces.as_chunks::<2>().0;
+    let face_vertices = endpoints.as_chunks::<2>().0;
+    for (cell, (&cell_span, vertices)) in incidence
         .as_chunks::<2>()
         .0
         .iter()
@@ -481,52 +498,188 @@ fn validate_area_contents(area: &Group, physical: usize) -> Result<()> {
                 && vertices[vertex_count..].iter().all(|&v| v == -1),
             "cell {cell}: invalid vertex indices or padding"
         );
-        if cell < physical {
-            ensure!(
-                vertex_count >= 3 && count as usize == vertex_count,
-                "physical cell {cell}: mismatched counts of faces and vertices"
-            );
-        } else {
-            // A native 7.0.2 boundary cell has the two boundary vertices and one incident face.
-            ensure!(
-                vertex_count == 2 && count == 1,
-                "boundary cell {cell}: expected two vertices and one incident face"
-            );
-        }
-        for &[face, orientation] in
-            &incident_faces.as_chunks::<2>().0[start as usize..(start as usize + count as usize)]
-        {
-            let [left, right] = faces.as_chunks::<2>().0[face as usize];
-            ensure!(
-                (left as usize == cell && orientation == 1)
-                    || (right as usize == cell && orientation == -1),
-                "cell {cell}: face {face} does not reference the cell"
-            );
-        }
+        let range = span(cell_span, incident_faces.len()).expect("validated cell span");
+        check_cell(
+            cell,
+            cell < physical,
+            &vertices[..vertex_count],
+            &incident_faces[range],
+            face_cells,
+            face_vertices,
+            &mut seen,
+        )?;
+    }
+    if let Some(face) = seen.iter().position(|sides| *sides != [true; 2]) {
+        anyhow::bail!("face {face}: absent from an adjacent cell's incidence list");
     }
 
     let fp_cells = ints(area, FP_CELL_VALUES, Columns::Vector)?;
     let fp_faces = ints(area, FP_FACE_VALUES, Columns::Exactly(2))?;
-    for (info, values) in [
-        (FP_CELL_INFO, fp_cells.len()),
-        (FP_FACE_INFO, fp_faces.len() / 2),
-    ] {
-        let rows = ints(area, info, Columns::Exactly(2))?;
-        ensure!(
-            rows.len() == facepoints * 2,
-            "{info}: expected one span per facepoint"
-        );
-        check_spans(&rows, values, info)?;
-    }
+    let cell_rows = ints(area, FP_CELL_INFO, Columns::Exactly(2))?;
+    let face_rows = ints(area, FP_FACE_INFO, Columns::Exactly(2))?;
+    ensure!(
+        cell_rows.len() == facepoints * 2 && face_rows.len() == facepoints * 2,
+        "expected one cell span and face span per facepoint"
+    );
+    check_spans(&cell_rows, fp_cells.len(), FP_CELL_INFO)?;
+    check_spans(&face_rows, fp_faces.len() / 2, FP_FACE_INFO)?;
     ensure!(
         fp_cells.iter().all(|&v| index(v, cells)),
         "{FP_CELL_VALUES}: invalid cell index"
     );
     face_orientations(&fp_faces, face_count, FP_FACE_VALUES)?;
+    check_facepoint_faces(
+        face_rows.as_chunks::<2>().0,
+        fp_faces.as_chunks::<2>().0,
+        face_vertices,
+    )?;
     let flags = ints(area, FP_PERIMETER, Columns::Vector)?;
     ensure!(
         flags.len() == facepoints && flags.iter().all(|&x| matches!(x, -1 | 0)),
         "{FP_PERIMETER}: expected one native signed Boolean per facepoint"
     );
     Ok(())
+}
+
+fn check_cell(
+    cell: usize,
+    physical: bool,
+    vertices: &[i32],
+    incident: &[[i32; 2]],
+    face_cells: &[[i32; 2]],
+    face_vertices: &[[i32; 2]],
+    seen: &mut [[bool; 2]],
+) -> Result<()> {
+    if physical {
+        ensure!(
+            vertices.len() >= 3 && incident.len() == vertices.len(),
+            "physical cell {cell}: mismatched counts of faces and vertices"
+        );
+    } else {
+        ensure!(
+            vertices.len() == 2 && incident.len() == 1,
+            "boundary cell {cell}: expected two vertices and one incident face"
+        );
+    }
+    ensure!(
+        vertices
+            .iter()
+            .enumerate()
+            .all(|(i, point)| !vertices[..i].contains(point)),
+        "cell {cell}: duplicate vertices"
+    );
+
+    let mut directed = [[0; 2]; 8];
+    for (row, &[face, orientation]) in directed.iter_mut().zip(incident) {
+        let face = face as usize;
+        let side = usize::from(orientation == -1);
+        ensure!(
+            face_cells[face][side] as usize == cell,
+            "cell {cell}: face {face} does not reference the cell with this orientation"
+        );
+        ensure!(
+            !std::mem::replace(&mut seen[face][side], true),
+            "cell {cell}: duplicate incidence for face {face}"
+        );
+        let endpoints = face_vertices[face];
+        ensure!(
+            endpoints.iter().all(|p| vertices.contains(p)),
+            "cell {cell}: face {face} endpoints do not match the cell vertices"
+        );
+        *row = [endpoints[side], endpoints[1 - side]];
+    }
+    if physical {
+        let ring = &directed[..incident.len()];
+        ensure!(
+            ring.iter()
+                .zip(ring.iter().cycle().skip(1))
+                .all(|(a, b)| a[1] == b[0]),
+            "cell {cell}: incident faces do not form a closed ring in stored order"
+        );
+        ensure!(
+            vertices
+                .iter()
+                .all(|point| ring.iter().any(|edge| edge[0] == *point)),
+            "cell {cell}: cell vertex is absent from its incident faces"
+        );
+    }
+    Ok(())
+}
+
+fn check_facepoint_faces(
+    rows: &[[i32; 2]],
+    values: &[[i32; 2]],
+    face_vertices: &[[i32; 2]],
+) -> Result<()> {
+    for (point, &row) in rows.iter().enumerate() {
+        let range = span(row, values.len()).expect("validated facepoint span");
+        for &[face, _] in &values[range] {
+            ensure!(
+                face_vertices[face as usize]
+                    .iter()
+                    .any(|&p| p as usize == point),
+                "facepoint {point}: face {face} does not touch the facepoint"
+            );
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cell_faces_must_match_the_vertices_in_cyclic_order() {
+        let faces = [[0, 1], [0, 2], [0, 3]];
+        let endpoints = [[0, 1], [1, 2], [2, 0]];
+        let run = |vertices: &[i32], incident: &[[i32; 2]]| {
+            check_cell(
+                0,
+                true,
+                vertices,
+                incident,
+                &faces,
+                &endpoints,
+                &mut [[false; 2]; 3],
+            )
+        };
+        assert!(run(&[0, 1, 2], &[[1, 1], [2, 1], [0, 1]]).is_ok());
+        for (vertices, incident, error) in [
+            ([0, 1, 3], [[0, 1], [1, 1], [2, 1]], "endpoints"),
+            ([0, 1, 2], [[0, 1], [0, 1], [2, 1]], "duplicate incidence"),
+            ([0, 1, 2], [[0, 1], [2, 1], [1, 1]], "closed ring"),
+        ] {
+            assert!(
+                run(&vertices, &incident)
+                    .unwrap_err()
+                    .to_string()
+                    .contains(error)
+            );
+        }
+
+        for (verts, ok) in [([1, 0], true), ([0, 3], false)] {
+            assert_eq!(
+                check_cell(
+                    1,
+                    false,
+                    &verts,
+                    &[[0, -1]],
+                    &faces,
+                    &endpoints,
+                    &mut [[false; 2]; 3]
+                )
+                .is_ok(),
+                ok
+            );
+        }
+    }
+
+    #[test]
+    fn a_facepoint_can_only_list_faces_that_touch_it() {
+        let endpoints = [[1, 0], [1, 2]];
+        let spans = [[0, 1], [1, 1], [2, 1]];
+        assert!(check_facepoint_faces(&spans, &[[0, -1], [0, 1], [1, -1]], &endpoints).is_ok());
+        assert!(check_facepoint_faces(&spans, &[[1, -1], [0, 1], [1, -1]], &endpoints).is_err());
+    }
 }

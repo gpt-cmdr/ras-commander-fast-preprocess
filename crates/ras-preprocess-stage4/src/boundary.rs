@@ -57,6 +57,10 @@ pub fn external_faces(
             length,
         });
     }
+    walk_boundary(line, &edges)
+}
+
+fn walk_boundary(line: &BoundaryLine, edges: &[Edge]) -> io::Result<(f64, Vec<FaceRow>)> {
     let by_start: HashMap<_, _> = edges
         .iter()
         .enumerate()
@@ -74,10 +78,13 @@ pub fn external_faces(
         .points
         .last()
         .ok_or_else(|| refuse("missing boundary end"))?;
-    let start = project(first, &edges)?;
-    let end = project(last, &edges)?;
-    let mut forward = arc(&edges, &by_start, start, end, true)?;
-    let mut reverse = arc(&edges, &by_end, start, end, false)?;
+    let start = project(first, edges)?;
+    let end = project(last, edges)?;
+    if same_station(edges, start, end) {
+        return Err(refuse("coincident projected boundary endpoints"));
+    }
+    let mut forward = arc(edges, &by_start, start, end, true)?;
+    let mut reverse = arc(edges, &by_end, start, end, false)?;
     if forward.0 < reverse.0 {
         std::mem::swap(&mut forward, &mut reverse);
     }
@@ -102,6 +109,23 @@ fn distance(a: Point, b: Point) -> f64 {
 struct Along {
     edge: usize,
     offset: f64,
+}
+
+fn same_station(edges: &[Edge], a: Along, b: Along) -> bool {
+    let vertex = |station: Along| {
+        let edge = &edges[station.edge];
+        if station.offset == 0.0 {
+            Some(edge.first)
+        } else if station.offset == edge.length {
+            Some(edge.last)
+        } else {
+            None
+        }
+    };
+    (a.edge == b.edge && a.offset == b.offset)
+        || vertex(a)
+            .zip(vertex(b))
+            .is_some_and(|(first, last)| first == last)
 }
 
 /// Map the point to a perimeter station, retaining the containing mesh edge
@@ -290,4 +314,87 @@ pub fn import_legacy_line(line: &BoundaryLine, perimeter: &[Point]) -> io::Resul
         };
     }
     Err(refuse("cannot trace legacy boundary perimeter"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn edges(vertices: &[Point]) -> Vec<Edge> {
+        vertices
+            .iter()
+            .zip(vertices.iter().cycle().skip(1))
+            .enumerate()
+            .map(|(i, (&start, &end))| Edge {
+                face: i as i32,
+                first: i as i32,
+                last: ((i + 1) % vertices.len()) as i32,
+                line: vec![start, end],
+                length: distance(start, end),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn coincident_stations_are_refused_before_either_walk() {
+        let edges = edges(&[[0., 0.], [100., 0.], [100., 72.1], [0., 72.1]]);
+        let line = BoundaryLine {
+            name: "Loop".into(),
+            area: "Area".into(),
+            points: vec![[1., 0.], [50., 0.], [1., 0.]],
+        };
+        assert!(
+            walk_boundary(&line, &edges)
+                .unwrap_err()
+                .to_string()
+                .contains("coincident")
+        );
+        assert!(same_station(
+            &edges,
+            Along {
+                edge: 0,
+                offset: 100.0
+            },
+            Along {
+                edge: 1,
+                offset: 0.0
+            }
+        ));
+        assert!(!same_station(
+            &edges,
+            Along {
+                edge: 0,
+                offset: 99.0
+            },
+            Along {
+                edge: 1,
+                offset: 0.0
+            }
+        ));
+    }
+
+    #[test]
+    fn legacy_display_offset_can_cross_to_the_other_bank() {
+        let perimeter = [
+            [0., 0.],
+            [30., 0.],
+            [30., 30.],
+            [19., 30.],
+            [19., 8.],
+            [11., 8.],
+            [11., 30.],
+            [0., 30.],
+        ];
+        let edges = edges(&perimeter);
+        let authored = BoundaryLine {
+            name: "Right bank".into(),
+            area: "Area".into(),
+            points: vec![[19., 14.], [19., 23.]],
+        };
+        let display = import_legacy_line(&authored, &perimeter).unwrap();
+        let (_, actual) = walk_boundary(&authored, &edges).unwrap();
+        let (_, offset) = walk_boundary(&display, &edges).unwrap();
+        assert_eq!(actual.iter().map(|r| r.face).collect::<Vec<_>>(), [3]);
+        assert_eq!(offset.iter().map(|r| r.face).collect::<Vec<_>>(), [5]);
+    }
 }

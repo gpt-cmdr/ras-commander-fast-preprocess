@@ -444,6 +444,7 @@ pub fn scan(g: &GeometryHdf) -> Result<GeometryFeatures> {
     // Pipes are not written to the plain text: there is nothing to fall back.
     need_text.retain(|c| !c.text_location().is_empty());
     if !need_text.is_empty()
+        && g.allow_text_fallback()
         && let Some(path) = text_geometry_path(g.path())
     {
         let bytes = std::fs::read(&path).map_err(|e| {

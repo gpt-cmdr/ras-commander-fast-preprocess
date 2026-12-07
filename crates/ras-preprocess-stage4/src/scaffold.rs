@@ -34,6 +34,46 @@ const TOLERANCES: [(&str, &str); 6] = [
     ("Laminar Depth", "Laminar Depth"),
 ];
 
+fn validate_area_order(authored: &[String], mesh: &[String]) -> io::Result<()> {
+    if authored != mesh {
+        return Err(invalid("mesh and authored flow area order differs"));
+    }
+    Ok(())
+}
+
+fn perimeters_match(authored: &[[f64; 2]], mesh: &[[f64; 2]]) -> bool {
+    // The authored fixed-width decimal coordinates can differ from the
+    // binary mesh by a few floating-point roundoff bits.
+    let same = |a: [f64; 2], b: [f64; 2]| {
+        a.into_iter()
+            .zip(b)
+            .all(|(x, y)| (x - y).abs() <= 4.0 * f64::EPSILON * x.abs().max(y.abs()).max(1.0))
+    };
+    let mut rings = [authored, mesh];
+    for ring in &mut rings {
+        if let [first, .., last] = *ring
+            && same(*first, *last)
+        {
+            *ring = &ring[..ring.len() - 1];
+        }
+    }
+    let [authored, mesh] = rings;
+    let n = mesh.len();
+    n >= 3
+        && authored.len() == n
+        && mesh.iter().enumerate().any(|(start, &point)| {
+            same(authored[0], point)
+                && (authored
+                    .iter()
+                    .enumerate()
+                    .all(|(i, &p)| same(p, mesh[(start + i) % n]))
+                    || authored
+                        .iter()
+                        .enumerate()
+                        .all(|(i, &p)| same(p, mesh[(start + n - i) % n])))
+        })
+}
+
 /// Compile core authored data over validated mesh arrays. Layer and hydraulic
 /// products are supplied by the caller before publishing a completed geometry.
 pub fn compile(
@@ -47,8 +87,15 @@ pub fn compile(
         .iter()
         .map(|area| area.name.clone())
         .collect();
-    if names.len() != mesh.physical_cells().len() {
-        return Err(invalid("mesh and authored flow area counts differ"));
+    validate_area_order(&names, mesh.area_names())?;
+    for area in &geometry.areas {
+        let perimeter = mesh.perimeter(&area.name).map_err(invalid)?;
+        if !perimeters_match(&area.perimeter, &perimeter) {
+            return Err(invalid(format!(
+                "{:?}: authored perimeter differs from the mesh",
+                area.name
+            )));
+        }
     }
     let mut file = mesh_file(mesh, &names)?;
     file.attrs = vec![
@@ -216,7 +263,7 @@ pub fn compile(
         let path = "Geometry/Boundary Condition Lines";
         let mut rows = Vec::new();
         let mut faces = Vec::new();
-        for (id, line) in boundary_lines.iter().enumerate() {
+        for (id, line) in geometry.boundary_lines.iter().enumerate() {
             let index = names
                 .iter()
                 .position(|name| name == &line.area)
@@ -427,4 +474,26 @@ pub(crate) fn lines<'a>(
         ),
     ]);
     Ok(())
+}
+
+#[cfg(test)]
+mod review_tests {
+    use super::*;
+
+    #[test]
+    fn authored_areas_must_stay_in_mesh_order() {
+        let names = ["A".to_string(), "B".to_string()];
+        let reversed = ["B".to_string(), "A".to_string()];
+        assert!(validate_area_order(&names, &names).is_ok());
+        assert!(validate_area_order(&reversed, &names).is_err());
+    }
+
+    #[test]
+    fn authored_perimeter_matches_only_the_same_ring() {
+        let mesh = [[100., 0.], [103., 0.], [102., 2.], [100., 0.]];
+        let rotated_reversed = [[103., 0.], [100_f64.next_up(), 0.], [102., 2.]];
+        assert!(perimeters_match(&rotated_reversed, &mesh));
+        let moved = [[103., 0.], [100.01, 0.], [102., 2.]];
+        assert!(!perimeters_match(&moved, &mesh));
+    }
 }

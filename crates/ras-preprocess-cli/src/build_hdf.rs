@@ -410,7 +410,7 @@ fn stages(input: &Input, args: &Args, common: &Common, bundle: &Path) -> Result<
     ])?;
     let bytes = h5write::encode(&input.hdf);
     let geometry = GeometryHdf::from_bytes(&args.out_hdf, &bytes)?;
-    all::run_with_geometry(&pipeline.all, common, geometry, false)
+    all::run_with_geometry(&pipeline.all, common, geometry, &input.geometry.land_cover)
 }
 
 pub fn run(args: &Args, common: &Common) -> Result<()> {

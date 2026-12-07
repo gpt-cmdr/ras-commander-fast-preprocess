@@ -107,6 +107,71 @@ pub fn parse_land_cover_text(text: &str) -> TextLandCover {
     out
 }
 
+/// Compile authored calibration only when each declared row is valid and
+/// each calibration column can be addressed independently.
+pub fn parse_land_cover_text_strict(text: &str) -> Result<TextLandCover> {
+    use std::collections::BTreeSet;
+
+    let invalid = |message| Error::invalid("authored land-cover calibration", message);
+    let mut lines = text.lines().enumerate();
+    let mut names = BTreeSet::from(["Land Cover Name", "Base Manning's n Value"]);
+    let mut base_table = false;
+    let mut region_table = None;
+    while let Some((line, record)) = lines.next() {
+        if let Some(name) = record.strip_prefix("LCMann Region Name=") {
+            let name = name.trim_end();
+            if name.is_empty() || !names.insert(name) {
+                return Err(invalid(format!(
+                    "line {}: invalid or duplicate region column {name:?}",
+                    line + 1
+                )));
+            }
+            region_table = Some(false);
+            continue;
+        }
+        let count = if let Some(count) = record.strip_prefix("LCMann Table=") {
+            if std::mem::replace(&mut base_table, true) {
+                return Err(invalid(format!("line {}: duplicate base table", line + 1)));
+            }
+            count
+        } else if let Some(count) = record.strip_prefix("LCMann Region Table=") {
+            if region_table != Some(false) {
+                return Err(invalid(format!(
+                    "line {}: missing region or duplicate region table",
+                    line + 1
+                )));
+            }
+            region_table = Some(true);
+            count
+        } else {
+            continue;
+        };
+        let count = count
+            .trim()
+            .parse::<usize>()
+            .map_err(|_| invalid(format!("line {}: invalid calibration row count", line + 1)))?;
+        let mut classes = BTreeSet::new();
+        for offset in 0..count {
+            let error = || {
+                invalid(format!(
+                    "line {}: malformed or duplicate calibration row",
+                    line + offset + 2
+                ))
+            };
+            let (_, row) = lines.next().ok_or_else(error)?;
+            let (name, value) = table_row(row).ok_or_else(error)?;
+            if name.trim().is_empty()
+                || name.contains('\0')
+                || !value.is_finite()
+                || !classes.insert(name)
+            {
+                return Err(error());
+            }
+        }
+    }
+    Ok(parse_land_cover_text(text))
+}
+
 /// The `LCMann` records of the plain-text geometry beside `g_hdf` (`<name>.g##`), `None` when
 /// there is no such file.
 pub fn read_land_cover_text(g_hdf: &Path) -> Result<Option<TextLandCover>> {
@@ -138,6 +203,29 @@ impl GeometryHdf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn strict_calibration_rejects_malformed_or_missing_rows() {
+        for input in [
+            "LCMann Table=2\nGrass,0.04\nForest,typo",
+            "LCMann Table=2\nGrass,0.04",
+            "LCMann Table=typo",
+            "LCMann Region Name=Floodplain\nLCMann Region Table=1\nGrass,inf",
+            "LCMann Table=2\nGrass,0.04\nGrass,0.05",
+        ] {
+            assert!(parse_land_cover_text_strict(input).is_err(), "{input}");
+        }
+        let input = "LCMann Table=1\nDeveloped, Open Space,0.04";
+        assert_eq!(parse_land_cover_text_strict(input).unwrap().base.len(), 1);
+    }
+
+    #[test]
+    fn strict_calibration_rejects_duplicate_or_reserved_region_columns() {
+        for name in ["Floodplain", "Land Cover Name", "Base Manning's n Value"] {
+            let input = format!("LCMann Region Name=Floodplain\nLCMann Region Name={name}");
+            assert!(parse_land_cover_text_strict(&input).is_err(), "{input}");
+        }
+    }
 
     #[test]
     fn muncie_g04_region_records() {

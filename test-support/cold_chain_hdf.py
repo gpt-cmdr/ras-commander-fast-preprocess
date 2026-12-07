@@ -113,7 +113,9 @@ def extract(reference, output):
                     copy_dataset(source_area, area, key)
         with h5py.File(temp, "r") as mesh:
             check_mesh(mesh, areas)
-        os.replace(temp, output)
+        # Both paths are in the same directory. An existing destination wins
+        # even when it was created after the initial existence check.
+        os.link(temp, output)
     finally:
         temp.unlink(missing_ok=True)
     return {"areas": areas, "mesh_datasets": len(COLLECTION_DATASETS) + len(areas) * len(AREA_DATASETS)}

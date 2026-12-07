@@ -218,6 +218,50 @@ mod region_comparison_tests {
     use ras_commander_fast_preprocess_terrain::regions::LandCoverRegions;
 
     #[test]
+    fn standalone_regions_and_scope_ignore_the_output_sibling() -> anyhow::Result<()> {
+        use ras_commander_fast_preprocess_hdf::{
+            GeometryHdf, features,
+            regions::{TextLandCover, TextRegion},
+        };
+        use ras_commander_fast_preprocess_stage4::h5write::{self, File};
+
+        let directory = tempfile::tempdir()?;
+        let hdf_path = directory.path().join("Export.g01.hdf");
+        let sibling = hdf_path.with_extension("");
+        let coords = format!("{:16}{:16}{:16}{:16}\n{:16}{:16}\n", 2, 2, 3, 2, 2, 3);
+        std::fs::write(
+            &sibling,
+            format!(
+                "River Reach=Unrelated, Fake\nLCMann Region Name=Unrelated\nLCMann Region Polygon=3\n{coords}"
+            ),
+        )?;
+        let bytes = h5write::encode(&File {
+            group_attrs: vec![("Geometry/2D Flow Areas".to_string(), Vec::new())],
+            ..File::default()
+        });
+        let geometry = GeometryHdf::from_bytes(&hdf_path, &bytes)?;
+        let expected = TextLandCover {
+            base: Vec::new(),
+            regions: vec![TextRegion {
+                name: "Authored".into(),
+                polygon: vec![[0., 0.], [1., 0.], [0., 1.]],
+                ..TextRegion::default()
+            }],
+        };
+        assert!(features::scan(&geometry)?.features.is_empty());
+        let explicit = super::compute_regions(&geometry, Some(&expected))?.unwrap();
+        assert_eq!(explicit.attributes[0].0, "Authored");
+        assert_eq!(explicit.polygons[0][0][0], [0., 0.]);
+
+        std::fs::write(&hdf_path, bytes)?;
+        let existing = GeometryHdf::open(hdf_path)?;
+        assert!(!features::scan(&existing)?.features.is_empty());
+        let discovered = super::compute_regions(&existing, None)?.unwrap();
+        assert_eq!(discovered.attributes[0].0, "Unrelated");
+        Ok(())
+    }
+
+    #[test]
     fn permutations_are_local_to_each_region_and_bin() {
         let regions = LandCoverRegions {
             internal_cells: vec![[0, 2], [0, 7], [0, 8], [1, 2]],
@@ -244,23 +288,38 @@ mod region_comparison_tests {
 }
 
 pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
-    run_impl(args, common, None, true)
+    run_impl(args, common, None)
+}
+
+fn compute_regions(
+    geometry: &GeometryHdf,
+    authored: Option<&ras_commander_fast_preprocess_hdf::regions::TextLandCover>,
+) -> ras_commander_fast_preprocess_terrain::stage2::Stage2Result<
+    Option<ras_commander_fast_preprocess_terrain::regions::LandCoverRegions>,
+> {
+    use ras_commander_fast_preprocess_terrain::regions;
+    match authored {
+        Some(text) => regions::compute_land_cover_regions_from_text(geometry, text),
+        None => regions::compute_land_cover_regions(geometry),
+    }
 }
 
 pub(crate) fn run_with_geometry(
     args: &Args,
     common: &crate::Common,
     geometry: GeometryHdf,
-    print_report: bool,
+    land_cover: &ras_commander_fast_preprocess_hdf::regions::TextLandCover,
 ) -> anyhow::Result<()> {
-    run_impl(args, common, Some(geometry), print_report)
+    run_impl(args, common, Some((geometry, land_cover)))
 }
 
 fn run_impl(
     args: &Args,
     common: &crate::Common,
-    geometry: Option<GeometryHdf>,
-    print_report: bool,
+    standalone: Option<(
+        GeometryHdf,
+        &ras_commander_fast_preprocess_hdf::regions::TextLandCover,
+    )>,
 ) -> anyhow::Result<()> {
     let common = &crate::Common {
         storage_association_replay: args.storage_association_replay,
@@ -283,11 +342,15 @@ fn run_impl(
         .build()
         .context("building the thread pool")?;
     let total = Instant::now();
-    let g = match geometry {
-        Some(g) => g,
-        None => GeometryHdf::open(&args.g_hdf)
-            .with_context(|| format!("opening {}", args.g_hdf.display()))?,
+    let (g, authored) = match standalone {
+        Some((geometry, land_cover)) => (geometry, Some(land_cover)),
+        None => (
+            GeometryHdf::open(&args.g_hdf)
+                .with_context(|| format!("opening {}", args.g_hdf.display()))?,
+            None,
+        ),
     };
+    let print_report = authored.is_none();
     // Before anything is written: `--require-supported-version` refuses an unsupported
     // input here.
     let version = crate::version::check(&g, common.require_supported_version)?;
@@ -830,9 +893,7 @@ fn run_impl(
     }
     // Geometry/Land Cover (Manning's n): calibration regions and their membership (R2).
     // A failure here is reported, not fatal: the 2D tables above do not depend on it.
-    let (regions, mut regions_report) = match pool
-        .install(|| ras_commander_fast_preprocess_terrain::regions::compute_land_cover_regions(&g))
-    {
+    let (regions, mut regions_report) = match pool.install(|| compute_regions(&g, authored)) {
         Ok(r) => (r, Value::Null),
         Err(e) => {
             eprintln!("ras-preprocess: warning: land cover regions not computed: {e}");

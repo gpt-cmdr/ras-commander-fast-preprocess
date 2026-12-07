@@ -10,7 +10,7 @@ use anyhow::{Context, Result, ensure};
 use crate::{
     Component,
     features::parse_text,
-    regions::{TextLandCover, parse_land_cover_text},
+    regions::{TextLandCover, parse_land_cover_text_strict},
 };
 
 const NET_NAN: f32 = f32::from_bits(0xffc0_0000);
@@ -172,7 +172,7 @@ impl Geometry {
             );
         }
         let components = parse_text(text, &names).counts.into_keys().collect();
-        let land_cover = parse_land_cover_text(text);
+        let land_cover = parse_land_cover_text_strict(text)?;
         ensure!(
             land_cover.regions.iter().all(|r| !r.name.is_empty()
                 && r.polygon.len() >= 3
