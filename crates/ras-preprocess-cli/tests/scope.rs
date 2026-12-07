@@ -1197,6 +1197,23 @@ fn mixed_sa_2d_is_qualified_in_701_and_702() {
 }
 
 #[test]
+fn storage_association_replay_requires_compare_before_opening_a_geometry() {
+    let dir = temp_dir("sa-replay-without-compare");
+    let bundle = dir.join("bundle");
+    let output = bin()
+        .arg("all")
+        .arg(dir.join("unopened.g01.hdf"))
+        .args(["--storage-association-replay", "--out"])
+        .arg(&bundle)
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert!(!bundle.exists());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("--compare"));
+    let _ = std::fs::remove_dir(&dir);
+}
+
+#[test]
 fn one_d_storage_area_association_tables_are_refused() {
     use ras_commander_fast_preprocess_stage4::h5write::Attr;
 

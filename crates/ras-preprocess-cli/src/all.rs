@@ -146,6 +146,9 @@ pub struct Args {
     /// Compare every stage with the native tables stored in the input.
     #[arg(long)]
     compare: bool,
+    /// Compare unqualified storage-area association layouts. Bundles are comparison-only.
+    #[arg(long, requires = "compare")]
+    storage_association_replay: bool,
     /// Release that produced the stored region tables (defaults to the HDF File Version).
     #[arg(long, requires = "compare", value_enum)]
     region_oracle_version: Option<RegionOracleVersion>,
@@ -241,6 +244,10 @@ mod region_comparison_tests {
 }
 
 pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
+    let common = &crate::Common {
+        storage_association_replay: args.storage_association_replay,
+        ..common.clone()
+    };
     if args.out.is_none() && !args.compare {
         bail!("nothing to do: give --out and/or --compare");
     }
@@ -968,7 +975,7 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
                 "references": scope.storage_associations.references,
                 "sources": scope.storage_associations.sources,
             });
-            if crate::storage_associations::QUALIFICATION_REPLAY {
+            if args.storage_association_replay {
                 report["storage_area_association_inputs"]["qualification_replay"] = json!(true);
             }
         }
@@ -1536,6 +1543,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let (_, _, qualified) = culvert_inputs(dir.path());
         let mut common = crate::Common {
+            storage_association_replay: false,
             require_supported_version: true,
             allow_unqualified: vec![Component::Bridges],
         };

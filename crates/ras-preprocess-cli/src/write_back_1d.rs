@@ -44,6 +44,7 @@ pub fn run(args: &Args) -> Result<()> {
         target,
         "write-back-1d",
         &crate::Common {
+            storage_association_replay: false,
             require_supported_version: true,
             allow_unqualified: Vec::new(),
         },

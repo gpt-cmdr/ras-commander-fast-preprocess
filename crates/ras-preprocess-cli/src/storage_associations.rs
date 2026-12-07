@@ -27,10 +27,6 @@ const INFILTRATION: &str = "Infiltration";
 const IMPERVIOUS: &str = "Percent Impervious";
 const FAMILIES: [&str; 2] = [INFILTRATION, IMPERVIOUS];
 
-// Replay builds can exercise the additional forms after independent Windows
-// references exist. Default admission still requires those qualifications.
-pub(crate) const QUALIFICATION_REPLAY: bool = false;
-
 const DEFICIT_CONSTANT: &[&str] = &[
     "Maximum Deficit",
     "Initial Deficit",
@@ -148,7 +144,12 @@ impl Source {
 }
 
 impl SourceGraph {
-    fn read(dir: &Path, canonical_dir: &Path, reference: &str) -> Result<(PathBuf, Self)> {
+    fn read(
+        dir: &Path,
+        canonical_dir: &Path,
+        reference: &str,
+        qualification_replay: bool,
+    ) -> Result<(PathBuf, Self)> {
         let referenced = resolve_association(dir, reference);
         let path = layer_hdf_of(referenced.clone());
         let read = |path: &Path| Source::read(path, dir, canonical_dir);
@@ -159,7 +160,7 @@ impl SourceGraph {
         let file = ClassificationLayerFile::open(&path)?;
         let dependencies = file.virtual_dependencies.as_slice();
         ensure!(
-            dependencies.len() <= if QUALIFICATION_REPLAY { 2 } else { 1 },
+            dependencies.len() <= if qualification_replay { 2 } else { 1 },
             "unsupported storage-area classification dependencies"
         );
         let read_raster = |raster: &Path| -> Result<(Source, Option<Source>)> {
@@ -207,6 +208,7 @@ pub(crate) fn compute(
     geometry: &GeometryHdf,
     qualified_layout: bool,
     qualified_one_d: bool,
+    qualification_replay: bool,
 ) -> Result<Products> {
     let file = geometry.file();
     let Ok(geom) = file.group("Geometry") else {
@@ -243,7 +245,7 @@ pub(crate) fn compute(
         return Ok(Products::default());
     }
     ensure!(
-        qualified_layout || (QUALIFICATION_REPLAY && qualified_one_d),
+        qualified_layout || (qualification_replay && qualified_one_d),
         "storage-area associations require 2D flow areas and no 1D river components"
     );
     ensure!(
@@ -258,7 +260,7 @@ pub(crate) fn compute(
         projected_sampling_units(
             root.units_system.as_deref(),
             root.projection.as_deref(),
-            QUALIFICATION_REPLAY,
+            qualification_replay,
         ),
         "storage-area associations require a projected US survey foot geometry"
     );
@@ -277,7 +279,7 @@ pub(crate) fn compute(
     );
     let polygons = polygons
         .into_iter()
-        .map(|parts| sampling_polygon(parts, QUALIFICATION_REPLAY))
+        .map(|parts| sampling_polygon(parts, qualification_replay))
         .collect::<Result<Vec<_>>>()?;
 
     let dir = geometry
@@ -290,7 +292,7 @@ pub(crate) fn compute(
     let mut result = Products::default();
     for (name, reference) in configured {
         ensure!(
-            QUALIFICATION_REPLAY || file.group(&format!("Geometry/{name}")).is_err(),
+            qualification_replay || file.group(&format!("Geometry/{name}")).is_err(),
             "{name}: storage-area parameter calibration is unsupported"
         );
         let group_path = format!("{STORAGE_AREAS}/{name}");
@@ -303,16 +305,17 @@ pub(crate) fn compute(
                 == Some(reference),
             "{name}: stored association reference differs from the geometry reference"
         );
-        let (path, sources) = SourceGraph::read(&dir, &canonical_dir, reference)
-            .with_context(|| format!("reading storage-area {name} sources"))?;
+        let (path, sources) =
+            SourceGraph::read(&dir, &canonical_dir, reference, qualification_replay)
+                .with_context(|| format!("reading storage-area {name} sources"))?;
         let layer = AssociationLayer::open(&path)
             .with_context(|| format!("opening storage-area {name} layer {}", path.display()))?;
         let layer_file = layer.file();
-        let expected = parameter_schema(name, &layer_file.lc_type, QUALIFICATION_REPLAY)
+        let expected = parameter_schema(name, &layer_file.lc_type, qualification_replay)
             .with_context(|| format!("{name}: unsupported storage-area classification layer"))?;
         match (&layer, name) {
             (AssociationLayer::Merged { a, b, .. }, INFILTRATION)
-                if QUALIFICATION_REPLAY
+                if qualification_replay
                     || (b.is_none()
                         && a.file.lc_type == "Soils"
                         && a.file.classification_polygons.is_empty()) => {}
@@ -327,10 +330,10 @@ pub(crate) fn compute(
             &layer_file.variables,
         );
         ensure!(
-            profile_columns_match(expected, &params.names, QUALIFICATION_REPLAY),
+            profile_columns_match(expected, &params.names, qualification_replay),
             "{name}: unsupported parameter columns"
         );
-        let calibration = if QUALIFICATION_REPLAY {
+        let calibration = if qualification_replay {
             geometry.family_calibration(name)?
         } else {
             None
@@ -393,7 +396,8 @@ pub(crate) fn compute(
                 target.shape()
             );
         }
-        let (_, current_sources) = SourceGraph::read(&dir, &canonical_dir, reference)?;
+        let (_, current_sources) =
+            SourceGraph::read(&dir, &canonical_dir, reference, qualification_replay)?;
         ensure!(
             sources == current_sources,
             "{name}: storage-area association sources changed during computation"

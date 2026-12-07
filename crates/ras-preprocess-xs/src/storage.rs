@@ -281,6 +281,24 @@ mod tests {
     }
 
     #[test]
+    fn storage_area_polygon_subtracts_the_signed_hole_without_connecting_rings() {
+        let rings = [
+            [0.0, 0.0],
+            [0.0, 10.0],
+            [10.0, 10.0],
+            [10.0, 0.0],
+            [0.0, 0.0],
+            [3.0, 3.0],
+            [7.0, 3.0],
+            [7.0, 7.0],
+            [3.0, 7.0],
+            [3.0, 3.0],
+        ];
+        let area = polygon_area(&rings, &[[0, 5], [5, 5]]).unwrap();
+        assert_eq!(area, 84.0);
+    }
+
+    #[test]
     fn degenerate_polygons_are_zero() {
         let closed = [[0.0, 0.0], [1.0, 1.0], [0.0, 0.0]];
         assert_eq!(polygon_area(&closed, &[[0, 3]]).unwrap(), 0.0);
