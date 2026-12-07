@@ -1293,9 +1293,43 @@ lane.
 | Unsteady Flow Encroachment Analysis | `UnsteadyEncroachment.g01` | `p02`, `p03` | Bridges |
 
 All 23 archived unsteady plans in this cohort select Average Conveyance
-for bridges. The authored decks include sloped soffits, and the delivered
-geometry records include standard step and pressure-weir high-flow modes.
-The WSPRO-only Kentwood variant is a separate diagnostic fixture.
+for bridges. The Windows geometries contain 63 bridge instances,
+counting a bridge once per geometry. The delivered geometry records
+include standard step and pressure-weir high-flow modes. The WSPRO-only
+Kentwood variant is a separate diagnostic fixture.
+
+| Soffit shape across the two faces | Bridge instances | Examples |
+| --- | ---: | --- |
+| Rectangular opening with vertical ends | 18 | Kentwood 5.4, Fall River 9.55, Diamond 1.895 |
+| Horizontal two-point soffit | 9 | Butte Creek 0.22, Baxter 44367 and 4514, Canal |
+| Sloped two-point soffit | 2 | Baxter Upper Reach 77737 and 63211 |
+| Sloped soffit with vertical ends | 4 | Bald Eagle Creek 103245 and Lock Haven 103051 |
+| Other profiles, including compound soffits and sloped abutments | 30 | Bald Eagle, Baxter 45360 |
+
+All ten Simplified Physical Breaching bridges have four coefficient
+records per bridge, with differing method settings. The diagnostic
+stops at coefficient selection for those bridges.
+
+For a horizontal two-point soffit, the diagnostic clips the approach
+ground to the part of the opening below the soffit and applies the
+pier geometry inside that interval. Multiple ground openings and
+piers ending below the soffit still require separate treatment.
+Windows HEC-RAS 7.0.2 comparisons give 40 of 51 bitwise free-flow rows
+and 10 of 50 bitwise submerged curves for Baxter Lower Reach 44367.
+Butte Creek 0.22 produces 51 free-flow rows and 50 submerged curves,
+with 1 and 0 bitwise respectively. Both Canal bridges have piers
+ending below the soffit.
+
+Fall River 9.55 has a blank sluice discharge coefficient. The native
+solver derives this coefficient from inlet submergence. Rust's fixed
+coefficient path reads the blank as NaN and falls back to the standard
+step solution during free-flow range generation. It emits 35 of the
+expected 51 rows, of which one is bitwise. An offline probe using
+the documented coefficient curve by water-surface elevation
+recovered the 51-row grid, with 28 bitwise rows and 26 of 50 bitwise
+submerged curves. The production diagnostic still uses the fixed
+coefficient path. [HEC-RAS Hydraulic Reference Manual, pressure flow](https://www.hec.usace.army.mil/confluence/rasdocs/ras1dtechref/7.0/modeling-bridges/hydraulic-computations-through-the-bridge/high-flow-computations).
+
 Complete 7.0.2 `Bridge` table and geometry parity with native solver
 handoff is pending for all 15 geometries.
 

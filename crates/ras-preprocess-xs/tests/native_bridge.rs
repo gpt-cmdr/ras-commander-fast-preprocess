@@ -476,8 +476,7 @@ fn fast_unsteady_fixture_bridges() -> Result<()> {
                 .clone()
         };
         assert!(
-            reason("Butte Cr., Butte Cr. (0.22)")
-                .is_some_and(|r| r.contains("single rectangular deck opening")),
+            reason("Butte Cr., Butte Cr. (0.22)").is_none(),
             "{case}: {status:?}"
         );
         assert!(

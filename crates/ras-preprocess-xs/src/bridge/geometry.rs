@@ -525,18 +525,20 @@ fn interior<'a>(
         "bridge face has an explicit ground profile"
     );
     let lid = profile(profiles, info, &format!("{face} BR Lid Profile"))?;
-    ensure!(
-        lid.len() == 6
-            && lid[1][0] == lid[2][0]
-            && lid[3][0] == lid[4][0]
-            && lid[2][1] == lid[3][1]
-            && lid[1][1] < lid[2][1]
-            && lid[4][1] < lid[3][1],
-        "bridge face does not have a single rectangular deck opening"
-    );
-    let left = lid[2][0];
-    let right = lid[3][0];
-    let soffit = lid[2][1];
+    let (left_edge, right_edge, soffit, ground_clipped) = match lid {
+        [_, a, b, c, d, _]
+            if a[0] == b[0] && c[0] == d[0] && b[1] == c[1] && a[1] < b[1] && d[1] < c[1] =>
+        {
+            (*a, *d, b[1], false)
+        }
+        [a, b] if a[1].is_finite() && a[1] == b[1] => {
+            let (left, right) = ground_clipped_opening(&approach.points, *a, *b)?;
+            (left, right, a[1], true)
+        }
+        _ => anyhow::bail!("bridge face does not have a single horizontal deck opening"),
+    };
+    let left = left_edge[0];
+    let right = right_edge[0];
     ensure!(
         left < right
             && approach.points.first().is_some_and(|p| p[0] <= left)
@@ -601,10 +603,7 @@ fn interior<'a>(
         let mut result = approach.clone();
         result.id = format!("{} {face} bridge face{label}", approach.id);
         // The faces keep the approach bank stations, limited to the opening.
-        result.banks = [
-            approach.banks[0].clamp(left, right),
-            approach.banks[1].clamp(left, right),
-        ];
+        result.banks = approach.banks.map(|bank| bank.clamp(left, right));
         result.points.clear();
         // The opening ends are not walls in the record: the face is the
         // clipped ground, and its terminal walls stand only once the water
@@ -616,13 +615,23 @@ fn interior<'a>(
             if k > 0 {
                 result.points.push([a, wall_top]);
             }
-            result.points.push([a, edge_ground(&approach.points, a)?]);
+            let bed = if ground_clipped && a == left_edge[0] {
+                left_edge[1]
+            } else {
+                edge_ground(&approach.points, a)?
+            };
+            result.points.push([a, bed]);
             let first = approach.points.partition_point(|p| p[0] <= a);
             let last = approach.points.partition_point(|p| p[0] < b);
             result
                 .points
                 .extend_from_slice(&approach.points[first..last]);
-            result.points.push([b, edge_ground(&approach.points, b)?]);
+            let bed = if ground_clipped && b == right_edge[0] {
+                right_edge[1]
+            } else {
+                edge_ground(&approach.points, b)?
+            };
+            result.points.push([b, bed]);
             if k + 1 < openings.len() {
                 result.points.push([b, wall_top]);
             }
@@ -640,13 +649,52 @@ fn interior<'a>(
         // field G: the lid's walls stand on the ground at the opening ends,
         // so the lid acts from the higher end (213.5 on both Beaver faces,
         //).
-        lid_min: lid[1][1]
+        lid_min: left_edge[1]
             .max(ground_at(&approach.points, left)?)
-            .max(lid[4][1].max(ground_at(&approach.points, right)?))
+            .max(right_edge[1].max(ground_at(&approach.points, right)?))
             .min(soffit),
     })
 }
 
+/// Find the contiguous part of a horizontal bridge lid over the channel.
+fn ground_clipped_opening(
+    ground: &[[f32; 2]],
+    a: [f32; 2],
+    b: [f32; 2],
+) -> Result<([f32; 2], [f32; 2])> {
+    let z = a[1];
+    let left = a[0].max(ground.first().context("empty bridge approach")?[0]);
+    let right = b[0].min(ground.last().context("empty bridge approach")?[0]);
+    ensure!(
+        left < right,
+        "bridge lid does not overlap the ground profile"
+    );
+    let mut profile = vec![[left, ground_at(ground, left)?]];
+    profile.extend(ground.iter().filter(|p| left < p[0] && p[0] < right));
+    profile.push([right, ground_at(ground, right)?]);
+    let start = profile
+        .iter()
+        .position(|p| p[1] < z)
+        .context("no opening below the bridge lid")?;
+    let end = start + profile[start..].iter().rposition(|p| p[1] < z).unwrap_or(0);
+    ensure!(
+        profile[start..=end].iter().all(|p| p[1] < z),
+        "bridge lid has more than one ground-clipped opening"
+    );
+    let intersection =
+        |a: [f32; 2], b: [f32; 2]| [text8(super::table::ip(a[1], a[0], b[1], b[0], z)), z];
+    let left = if start == 0 {
+        profile[0]
+    } else {
+        intersection(profile[start - 1], profile[start])
+    };
+    let right = if end + 1 == profile.len() {
+        profile[end]
+    } else {
+        intersection(profile[end], profile[end + 1])
+    };
+    Ok((left, right))
+}
 /// A bridge face section, the same opening without piers, and its soffit.
 pub(super) struct Face {
     pub(super) section: Section,
@@ -705,4 +753,39 @@ fn ground_at(profile: &[[f32; 2]], station: f32) -> Result<f32> {
     Ok(Point::from(*previous)
         .at_station(Point::from(next), station)
         .elevation)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ground_clipped_opening;
+
+    #[test]
+    fn horizontal_soffit_clips_to_ground_intersections() {
+        let ground = [[10.0, 9.0], [12.0, 3.0], [18.0, 3.0], [20.0, 9.0]];
+        assert_eq!(
+            ground_clipped_opening(&ground, [8.0, 6.0], [21.0, 6.0]).unwrap(),
+            ([11.0, 6.0], [19.0, 6.0])
+        );
+    }
+
+    #[test]
+    fn horizontal_soffit_honors_authored_end_with_submerged_ground() {
+        let ground = [[10.0, 9.0], [12.0, 3.0], [18.0, 3.0], [20.0, 9.0]];
+        assert_eq!(
+            ground_clipped_opening(&ground, [14.0, 6.0], [21.0, 6.0]).unwrap(),
+            ([14.0, 3.0], [19.0, 6.0])
+        );
+    }
+
+    #[test]
+    fn horizontal_soffit_refuses_two_disjoint_openings() {
+        let ground = [
+            [10.0, 9.0],
+            [12.0, 3.0],
+            [15.0, 6.0],
+            [18.0, 3.0],
+            [20.0, 9.0],
+        ];
+        assert!(ground_clipped_opening(&ground, [10.0, 6.0], [20.0, 6.0]).is_err());
+    }
 }
