@@ -68,7 +68,15 @@ pub struct Args {
 pub fn run(args: &Args, common: &crate::Common) -> Result<()> {
     let geom = GeometryHdf::open(&args.geometry)?;
     let version = crate::version::check(&geom, common.require_supported_version)?;
-    let scope = crate::scope::enforce(&geom, &args.geometry, "pipes", common, &version, None)?;
+    let scope = crate::scope::enforce(
+        &geom,
+        &args.geometry,
+        "pipes",
+        common,
+        &version,
+        None,
+        false,
+    )?;
     let oracle = args
         .compare_to
         .as_ref()

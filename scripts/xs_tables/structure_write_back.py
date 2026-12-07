@@ -2,28 +2,26 @@
 
 The bundle comes from ``ras-preprocess culvert-htab GEOMETRY.g##.hdf --generate
 --out DIR``: ``manifest.json`` plus one raw little-endian ``Info`` (int32) and
-``Values`` (float32) file per structure. The CLI writes a structure only when
-its whole family is bitwise against the native file it was generated from, so
-a written file never mixes engine and native rows within a structure.
+``Values`` (float32) file per structure. Production bundles come from the
+``culverts`` directory of ``ras-preprocess all --out``. Diagnostic bundles
+contain complete families that matched a native reference.
 
 This is the D1 write-back path (``write_back.py``) for structure tables. It
 
 1. checks the target: root ``File Version`` ``HEC-RAS 7.0.2 October 2026``,
-   that every bundle structure exists under
-   ``Geometry/Structures/Property Tables`` and is a culvert, and that the
+   that every bundle structure has authored culvert attributes, and that the
    authored structure inputs (``Geometry/Structures`` attributes, culvert
    groups, profiles, table info) equal the bundle source byte for byte;
 2. validates the bundle: dtypes, shapes, packed ``Info`` offsets and counts,
    finite values;
-3. copies the target to a temporary sibling, deletes and re-creates each
+3. copies the target to a temporary sibling and creates or replaces each
    structure's ``Info`` and ``Values`` with the native 7.0.2 layout
    (contiguous, fill value zero, no attributes), sets the preprocessor's
    group attributes (``Free Flow points``, ``Number Curves``, ``Total number
    points``, ``Max number Submerged points``) and the root
    ``ras-commander Corrections`` attribute when corrections were applied;
 4. reads every written dataset back, checks that no other dataset changed,
-   compares the dataset creation properties with the target's, then
-   publishes with an exclusive create and writes a receipt.
+   then publishes with an exclusive create and writes a receipt.
 
 Usage::
 
@@ -84,6 +82,29 @@ def validate(structures) -> list[str]:
     return ["dtypes and shapes", "packed Info offsets and counts", "finite values"]
 
 
+def check_authored_inputs(manifest: dict) -> list[str]:
+    authored = manifest.get("authored_inputs")
+    if authored is None:
+        return []
+    _check(isinstance(authored, dict), "manifest authored_inputs must be an object")
+    for path_key, hash_key in (("plan", "plan_sha256"), ("text_geometry", "text_geometry_sha256")):
+        raw_path = authored.get(path_key)
+        expected = authored.get(hash_key)
+        _check(
+            isinstance(raw_path, str) and bool(raw_path) and isinstance(expected, str) and bool(expected),
+            f"manifest authored_inputs missing {path_key}/{hash_key}",
+        )
+        file_path = Path(raw_path)
+        _check(file_path.is_file(), f"authored culvert input missing: {file_path}")
+        with open(file_path, "rb") as stream:
+            actual = hashlib.file_digest(stream, "sha256").hexdigest()
+        _check(
+            actual == expected.lower(),
+            f"authored culvert input changed after bundle capture ({path_key}): {file_path}",
+        )
+    return ["authored plan and text geometry match captured hashes"]
+
+
 def check_target(f: h5py.File, structures, source: Path | None) -> list[str]:
     fv = f.attrs.get("File Version", b"")
     fv = fv.decode() if isinstance(fv, bytes) else str(fv)
@@ -91,9 +112,8 @@ def check_target(f: h5py.File, structures, source: Path | None) -> list[str]:
     types = {r["Groupname"].decode().strip(): r["Type"].decode().strip()
              for r in f[f"{STRUCTURES}/Attributes"][()]}
     for name in structures:
-        _check(name in f[TABLES], f"{name}: absent from the target")
-        _check(types.get(name) == "Culvert", f"{name}: not a culvert")
-    checks = ["file version", "structures present and culverts"]
+        _check("/" not in name and types.get(name) == "Culvert", f"{name}: not an authored culvert")
+    checks = ["file version", "authored culvert structures present"]
     if source is not None:
         with h5py.File(source, "r") as s:
             for name in AUTHORED:
@@ -114,10 +134,27 @@ def properties(d: h5py.Dataset) -> dict:
 
 
 def write(f: h5py.File, manifest: dict, structures) -> None:
+    if not structures:
+        return
+    families = f.require_group(TABLES)
+    absent = set(structures) - set(families.keys())
+    if absent:
+        _check(len(structures) == 1 and not len(families),
+               "creating a rating table requires one culvert and no other rating families")
+        authored = {r["Groupname"].decode().strip(): r for r in f[f"{STRUCTURES}/Attributes"][()]}
+        name = next(iter(absent))
+        row = authored[name]
+        g = families.create_group(name)
+        g.attrs.create("Edited Date/Time", row["Last Edited"], dtype=row.dtype["Last Edited"])
+        g.attrs.create("Encroachment", np.bytes_("False"))
+        g.attrs.create("IB Curve Number", np.int32(1))
+        g.attrs.create("SSN ID", np.int32(row["SNN ID"]))
+        families.attrs.modify("NRCF", np.int32(1))
     for name, (info, values, spec) in structures.items():
-        g = f[f"{TABLES}/{name}"]
+        g = families[name]
         for leaf, a in (("Info", info.astype("<i4")), ("Values", values.astype("<f4"))):
-            del g[leaf]
+            if leaf in g:
+                del g[leaf]
             g.create_dataset(leaf, data=a)
         for attr, value in (("Free Flow points", info[0][1]), ("Number Curves", len(info)),
                             ("Total number points", len(values)),
@@ -136,11 +173,14 @@ def write_back(target: Path, bundle: Path, output: Path, check_source: bool = Tr
                  "source": str(source) if source else None,
                  "structures": sorted(structures),
                  "corrections": [c["id"] for c in manifest.get("corrections") or []]}
+    authored_checks = check_authored_inputs(manifest) if check_source else []
     with h5py.File(target, "r") as f:
-        rec["target_checks"] = check_target(f, structures, source)
+        rec["target_checks"] = check_target(f, structures, source) + authored_checks
         native_props = {f"{name}/{leaf}": properties(f[f"{TABLES}/{name}/{leaf}"])
-                        for name in structures for leaf in ("Info", "Values")}
-        native_attrs = {name: {k: repr(v) for k, v in f[f"{TABLES}/{name}"].attrs.items()} for name in structures}
+                        for name in structures for leaf in ("Info", "Values")
+                        if f"{TABLES}/{name}/{leaf}" in f}
+        native_attrs = {name: {k: repr(v) for k, v in f[f"{TABLES}/{name}"].attrs.items()}
+                        for name in structures if f"{TABLES}/{name}" in f}
     rec["validation"] = validate(structures)
     before = dataset_hashes(target)
     fd, tmp = tempfile.mkstemp(prefix=output.name + ".", suffix=".tmp", dir=output.parent)
@@ -151,16 +191,19 @@ def write_back(target: Path, bundle: Path, output: Path, check_source: bool = Tr
         shutil.copyfile(target, tmp)
         with h5py.File(tmp, "r+") as f:
             write(f, manifest, structures)
+        written_props = {}
         with h5py.File(tmp, "r") as f:
             for name, (info, values, _) in structures.items():
                 for leaf, a in (("Info", info), ("Values", values)):
                     d = f[f"{TABLES}/{name}/{leaf}"]
                     if d.shape != a.shape or d[()].tobytes() != a.astype(d.dtype).tobytes():
                         raise RuntimeError(f"{name}/{leaf} failed exact readback")
-                    if properties(d) != native_props[f"{name}/{leaf}"]:
-                        raise RuntimeError(f"{name}/{leaf}: layout differs from the target's")
-            rec["group_attributes_equal_target"] = all(
-                {k: repr(v) for k, v in f[f"{TABLES}/{n}"].attrs.items()} == native_attrs[n] for n in structures)
+                    if d.dtype != a.dtype or d.chunks is not None or d.attrs:
+                        raise RuntimeError(f"{name}/{leaf}: invalid culvert dataset layout")
+                    written_props[f"{name}/{leaf}"] = properties(d)
+            rec["group_attributes_equal_target"] = len(native_attrs) == len(structures) and all(
+                {k: repr(v) for k, v in f[f"{TABLES}/{n}"].attrs.items()} == attrs
+                for n, attrs in native_attrs.items())
             rec["root_corrections_attribute"] = (f.attrs[CORRECTIONS_ATTRIBUTE].decode()
                                                  if CORRECTIONS_ATTRIBUTE in f.attrs else None)
         after = dataset_hashes(tmp)
@@ -175,7 +218,7 @@ def write_back(target: Path, bundle: Path, output: Path, check_source: bool = Tr
     rec["datasets_written"] = written
     rec["datasets_changed_values"] = changed
     rec["datasets_tracked"] = len(after)
-    rec["layout_equal_target"] = True
+    rec["layout_equal_target"] = written_props == native_props
     with open(output, "rb") as s:
         rec["output_sha256"] = hashlib.file_digest(s, "sha256").hexdigest()
     return rec

@@ -97,7 +97,7 @@ Summary of the 29 real and example 2D geometries:
 
 ### 1.3 Geometry scope
 
-Since 2026-11-29 the engine refuses geometry with unqualified components (exit code 3; [README, Geometry scope](../README.md#geometry-scope)). The scope guard qualifies 2D/2D connections (their own `2DBR *` and `Default Weir Connectivity` tables are kept as stored and checked by `structures`, [S1](#s1-2d-structure-connectivity-tables)); since 2026-11-30 pipe networks, conduits and nodes in HEC-RAS 7.0.2 ([P1](#p1-pipe-networks)); river reaches, cross sections and junctions in 1D-only HEC-RAS 7.0.2 geometry ([D1](#411-d1-cross-section-hydraulic-property-tables)); since 2026-12-01 storage areas, lateral structures and SA/SA connections in the same 1D-only scope ([S2](#13-1d-storage-areas-structures-and-solver-connectivity-workstream-s2)) and pump stations inside a 7.0.2 pipe geometry; and since 2026-12-05 (issue #2) mixed Storage Area + 2D geometries without 1D river reaches in HEC-RAS 7.0.1 and 7.0.2 (`all` computes the 2D tables and `Geometry/Storage Areas/Polygon Area`, keeping authored storage curves, `Default Weir Connectivity`, and `GeomPreprocess` as stored, and refusing storage-area association tables, unsupported storage modes, and SA connections with culverts, `Use RC Family` rating families, or bridge modes with `reason: "sa-2d-refused"`, subject to the [single storage-to-2D weir exception](#storage-connection-and-internal-2d-bridge-rating-families)). A pipe component under any other File Version is refused with reason `pipe-network-file-version`, even under the validation override. Bridges, culverts, multiple openings, and pump stations outside qualified 7.0.2 pipe and 1D-only layouts are refused by default. The 1D-only 7.0.2 scope includes inline weirs and gated spillways without a separate rating family. See [native inline examples](#inline-weirs-and-gated-spillways). See [Mixed topology diagnostics](#mixed-topology-diagnostics) for the qualified mixed-river layout.
+Since 2026-11-29 the engine refuses geometry with unqualified components (exit code 3; [README, Geometry scope](../README.md#geometry-scope)). The scope guard qualifies 2D/2D connections (their own `2DBR *` and `Default Weir Connectivity` tables are kept as stored and checked by `structures`, [S1](#s1-2d-structure-connectivity-tables)); since 2026-11-30 pipe networks, conduits and nodes in HEC-RAS 7.0.2 ([P1](#p1-pipe-networks)); river reaches, cross sections and junctions in 1D-only HEC-RAS 7.0.2 geometry ([D1](#411-d1-cross-section-hydraulic-property-tables)); since 2026-12-01 storage areas, lateral structures and SA/SA connections in the same 1D-only scope ([S2](#13-1d-storage-areas-structures-and-solver-connectivity-workstream-s2)) and pump stations inside a 7.0.2 pipe geometry; and since 2026-12-05 (issue #2) mixed Storage Area + 2D geometries without 1D river reaches in HEC-RAS 7.0.1 and 7.0.2 (`all` computes the 2D tables and `Geometry/Storage Areas/Polygon Area`, keeping authored storage curves, `Default Weir Connectivity`, and `GeomPreprocess` as stored, and refusing storage-area association tables, unsupported storage modes, and SA connections with culverts, `Use RC Family` rating families, or bridge modes with `reason: "sa-2d-refused"`, subject to the [single storage-to-2D weir exception](#storage-connection-and-internal-2d-bridge-rating-families)). A pipe component under any other File Version is refused with reason `pipe-network-file-version`, even under the validation override. Bridges, unqualified culvert layouts, multiple openings, and pump stations outside qualified 7.0.2 pipe and 1D-only layouts are refused by default. The 1D-only 7.0.2 scope includes inline weirs and gated spillways without a separate rating family. The [1D culvert qualification](#122-c1-culvert-family-of-curves) covers the supported 7.0.2 unsteady layouts. See [native inline examples](#inline-weirs-and-gated-spillways). See [Mixed topology diagnostics](#mixed-topology-diagnostics) for the qualified mixed-river layout.
 
 | Scope | Cases | Components found |
 |---|---|---|
@@ -1155,24 +1155,182 @@ Qmax from the native table.
 
 ### 12.2 C1 culvert family of curves
 
-C1 checks the native culvert discharge column given anchors fitted from the
-native series. It uses a separate hydraulic replay to measure residuals at
-native discharge. See the C1 status for
-per-structure comparisons and trace requests.
+`culvert-htab --generate` regenerates the free-flow and submerged rating
+curves from a HEC-RAS 7.0.2 geometry HDF. By default it reads the paired
+plan run file (`.x##`). Pass `--plan Project.p01` to build the internal
+sections from the authored plan and its referenced geometry. It compares
+the complete `Info` and `Values` arrays against the native HDF. A curve
+count compares each curve's rows separately.
+A row count compares the same storage positions, so a different curve length
+can shift subsequent rows.
 
-| Test or fixture | Verification | Scope |
-| --- | --- | --- |
-| `native_culvert::documented_west_fork_discharge_grids` | 402 discharge values across four West Fork structures | Linear, geometric and logarithmic grids and extensions |
-| Culvert coefficient unit tests | Six opt-in flags activate independently | Coefficient lookup |
-| Culvert Hydraulics | `Info` and `Values` repeat bitwise in two guarded 7.0.2 runs | Native fixture |
-| Example 4 and nine single-shape variants | `Info` and `Values` repeat bitwise in two guarded 7.0.2 runs each | Native fixtures under a local work folder |
-| `culvert::outlet::critical_and_normal_depth_match_the_native_replay` | 4 critical and normal depths bitwise, 2 full-flag crown results | replay values |
-| `native_culvert::culvert_hydraulics_traced_point_solves` | Downstream boundary 866/866, barrel energy below the roadway 491/509, headwater from energy 755/866, Rust Qlow bitwise | The 866 traced point solves |
-| `culvert-htab --free-flow` on 13 structures | 131 of 299 barrel-only free-flow rows bitwise; Qlow bitwise on 8 structures | Roadway rows, groups and submerged curves open |
-| `native_culvert::culvert_hydraulics_submerged_schedule_and_packing` | 808/808 traced submerged solves requested in native order; 50/50 curves and 760/760 `Values` rows packed bitwise | Study section 9 driven by the traced solves |
-| `native_culvert::qmax_culvert_hydraulics_whole_family` | Whole family from geometry: free flow 51/51, 31/51 curves, 723/777 rows | Authored-maximum variant, no roadway contact |
-| `culvert-htab --generate` on five steep authored-maximum variants | Free flow 51/51 each; 5–6 of 51 curves | Submerged S1 pool at small flow open |
-| Culvert family write-back | Open: no family bitwise end to end | Roadway iteration, groups and one-ulp submerged outlets open |
+The comparisons use retained 7.0.2 fixtures in US customary units.
+Culvert Hydraulics includes roadway overtopping. The authored-maximum
+variants set the maximum headwater to 215.5 ft and constrain the discharge
+so the curves stay below the roadway.
+
+| Geometry (plan 01) | Bitwise curves | Bitwise `Values` rows |
+| --- | ---: | ---: |
+| Culvert Hydraulics `Beav_Culvert.g01` | 51/51 | 811/811 |
+| Authored maximum, original barrels | 51/51 | 777/777 |
+| Authored maximum, box | 51/51 | 609/609 |
+| Authored maximum, circular | 51/51 | 563/563 |
+| Authored maximum, ellipse | 51/51 | 625/625 |
+| Authored maximum, semicircle | 51/51 | 622/622 |
+| Authored maximum, arch | 51/51 | 671/671 |
+| Junction Hydraulics `JunctionHydraulics.g01` culvert | 41/51 | 821/832 |
+| Example 4 `MULTCULV.g01` with an unsteady plan | 51/51 | 852/852 |
+| West Fork Calcasieu `WF_WestForkCalcasieu.g01`, 24 culverts | 914/1,464 | 24,186/40,848 |
+
+Multiple Culverts' submerged curve 25 now matches all rows, using
+one-based numbering for the 50 submerged curves. A descending direct
+step from above the circular barrel's maximum-conveyance depth uses the
+magnitude of the first upstream distance. The change reproduces the headwater
+of 32.009624 ft at about 597.51 cubic feet per second and 30.90 ft tailwater.
+It also reproduces one previously differing headwater on Fall River
+curve 20. Junction Hydraulics matches the free-flow curve and 40 submerged
+curves. At 4,558.54 ft³/s, the receiving critical
+record supplies the lower bracket across the ineffective-flow crest.
+West Fork's complete families at river stations 33764 (Brushy Branch)
+and 227087 (Hickory Branch) match both arrays.
+
+The authored path reads bank stations, Manning's n changes, and
+ineffective-flow areas from the approach sections in
+`Geometry/Cross Sections`. It reads the two deck profiles from the
+`.g##` file. Culvert Hydraulics' deck points at stations 450 and 647 ft
+appear in the authored geometry and in the compiled internal profiles.
+The HDF's `Geometry/Structures/Profile Data` omits these collinear points.
+The selected `.p##` supplies the weir submergence exponent
+(`UNET WFX`, default 1 when absent). The reconstructed station-elevation
+profiles, bank stations, roughness and ineffective-flow areas matched the
+run files on all 54 internal sections in the four stock geometries above.
+Both input paths generated identical arrays for all 33 families across
+the four stock geometries and six authored-maximum variants.
+
+### Unsteady 7.0.2 corpus refusals
+
+Eight unsteady geometries originally reported the `culverts` refusal.
+The curve counts below cover the inline culvert family. Six geometries
+also have independent bridge refusals. Production admission clears
+Beaver and BeaverSALeak, for a total of **2 of 8**. The separate Multiple
+Culverts unsteady example also passes production admission.
+
+| Geometry | Bitwise culvert curves | Additional bridges |
+| --- | ---: | ---: |
+| `Beav_Culvert.g01` | 51/51 | 0 |
+| `Diamond.g01` | 51/51 | 1 |
+| `BeaverSALeak.g01` | 51/51 | 0 |
+| `GroundwaterInterac.g02`, plan 02 with legacy bridge conversion disabled | 41/51 | 2 |
+| `JunctionHydraulics.g01` | 41/51 | 2 |
+| `JunctionHydraulics.g02` | 41/51 | 2 |
+| `3Reach_with_Lat.g01` | 41/51 | 2 |
+| `3ReachUnsteady.g01` | 41/51 | 2 |
+
+The five Fall River crossings have identical native `Values` arrays. Each
+has an 8 ft circular barrel and two box barrels with 8 ft rise and 6 ft
+span. The Rust comparison differs in 11 rows across the same ten
+submerged curves on all five. Diamond has a single 6 ft circular barrel and a 20 ft authored
+headwater maximum. The upper-range search accepts the 20.507978 ft
+approach stage at 645.48065 ft³/s with a 0.51 ft tolerance. That trial
+reproduces the native discharge grid, and both culvert arrays match
+Windows HEC-RAS 7.0.2 bitwise. The culvert guard remains active for this
+geometry pending solver handoff validation.
+
+Beaver and BeaverSALeak each have six box barrels. Beaver's barrels are
+6 ft high and 40 ft long with Manning's n of 0.013. BeaverSALeak's are
+10 ft high and 90 ft long with Manning's n of 0.030. Both specify a 220 ft
+HTAB maximum headwater. The roadway crests are 216.93 ft and 215 ft.
+BeaverSALeak has vertical faces at both banks of its approach section.
+Checking the reusable critical depth with ineffective areas released
+reproduces the two free-flow stages at 43,311.40 and 48,851.83 cubic feet
+per second and the three stages on submerged curves 36 through 38. The
+free-flow curve matches Windows bitwise. On submerged curve 49, the
+preceding stage cutoff supplies a discharge above the free-flow limit.
+Curve 50 returns to that limit because curve 49 ends below the maximum
+headwater. When curves 48 and 49 end above both limits, extending the
+last in-range segment to the free-flow discharge limit reproduces their
+packed endpoints. Curve 50 keeps its computed point at that discharge.
+Both BeaverSALeak arrays match Windows bitwise on both input routes.
+
+Windows HEC-RAS 7.0.2 supplies the reference for culvert rating tables
+and solver handoff. The retained Slurm Wine captures from jobs 82503,
+82522, 82562, and 82586 support cross-runtime comparisons. The Windows
+and Wine `Info` and `Values` arrays match bitwise on Multiple Culverts,
+Beaver, the authored-maximum arch, Diamond, BeaverSALeak, normalized
+GroundwaterInterac, Junction Hydraulics `g01` and `g02`,
+`3Reach_with_Lat.g01`, and `3ReachUnsteady.g01`.
+
+The Beaver geometry matches all 104 Windows datasets after the dedicated
+1D and culvert writers apply 25 cross-section, 39 connectivity, and two
+culvert datasets. The other 38 datasets are preserved from the staged
+geometry. Dataset layouts and attributes on 126 HDF objects match.
+The BeaverSALeak write-back likewise matches all 110 datasets, including
+68 regenerated datasets, and the attributes on all 134 HDF objects.
+Both combined write-backs used validation overrides, and the resulting
+files have different SHA-256 digests from their goldens.
+
+The Windows Beaver handoff used the Rust-generated `Info` and `Values`
+with the existing internal boundary tables enabled. Both rating arrays
+were preserved. All 51 unsteady result datasets matched the Windows
+native solve bitwise, and the run passed volume validation. Three of 220
+plan HDF datasets differed, all in the compute summary.
+
+The nine Windows and Wine paired solves match all 650 datasets under
+`Results/Unsteady`. The independent Windows-only BeaverSALeak pair then
+compared native geometry preprocessing against Rust geometry write-back
+with existing internal boundary tables enabled. All 118 unsteady
+result datasets match bitwise. Both solves report exactly 4.641938%
+volume error against the 1% volume validation limit, with matching
+volume terms. The 110 geometry datasets and all HDF object attributes
+are identical before and after solver reuse.
+
+Authored GroundwaterInterac plan 02 timed out in both runtimes before
+producing a fresh geometry. The controlled plan copy disables the legacy
+bridge conversion option and preserves the authored geometry bytes. The
+Windows solve for this copy passed volume validation and reproduced the
+retained Wine rating arrays bitwise.
+
+The separate Multiple Culverts unsteady example matches all 103 full
+geometry datasets and the attributes on 125 HDF objects. Its paired
+Windows 7.0.2 solver runs retain all 51 unsteady datasets bitwise. Both
+runs passed unsteady volume validation.
+
+Production admission uses the HEC-RAS 7.0.2 US-customary geometry label,
+a single 1D reach, an authored unsteady plan and one culvert with an
+unskewed broad-crested weir. The qualified group options are one box
+(chart 8 scale 1) or an ordered box (chart 10 scale 2) and circular pipe
+(chart 1 scale 1). The barrel groups use uniform roughness, unblocked
+openings, unit exit loss and the energy method. User rating curves,
+connectivity overrides, bridges and other unqualified siblings still
+trigger refusals. Supply the sibling `.p##` with `--plan` when multiple
+unsteady plans reference the geometry.
+
+`all --out` computes the rating arrays from authored inputs and writes
+them to the `culverts` bundle. Apply the `1d` bundle with
+`scripts/xs_tables/write_back.py` and the `culverts` bundle with
+`scripts/xs_tables/structure_write_back.py`. The structure writer can
+create the rating group and its attributes. All three qualified examples
+were renamed, had their text geometry modified and their entire culvert
+rating group removed, and rebuilt all the same datasets and attributes.
+The input directories contained no compiled `.x##` file.
+
+The in-place `write-back-1d` utility updates existing, shape-compatible
+datasets on a staged project copy and verifies the written payload.
+Use the bundle writers to materialize missing rating datasets. The six
+other corpus cases refuse with exit code 3 and `wrote: false` before
+any bundle is created.
+
+`culvert-htab --generate --out` continues to provide a validation bundle
+with the explicit `--allow-unqualified-component culverts` override.
+It writes only the families that match both native arrays bitwise.
+HEC-RAS 6.6 and 6.4.1 culvert HTAB equivalence is unverified.
+
+The native comparison suite is opt-in. Set
+`RAS_PREPROCESS_REQUIRE_FIXTURES=1`, `RAS_PREPROCESS_C1_FIXTURES`,
+`RAS_PREPROCESS_C1_RUN_FILES`, and `RAS_PREPROCESS_XS_FIXTURES` for
+`cargo test --locked -p ras-commander-fast-preprocess-xs --test native_culvert`.
+Per-PR CI runs the fixture-free tests, including the upper-range bracket,
+group history ties, free-flow cuts, thinning, and roadway profile points.
 
 ## 13. 1D storage areas, structures and solver connectivity (workstream S2)
 

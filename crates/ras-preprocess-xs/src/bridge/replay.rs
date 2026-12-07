@@ -282,6 +282,20 @@ impl<'s> SectionHydraulics<'s> {
     /// Native routine grid path; `forty` scans 40-point sub-grids (see
     /// `CriticalInputs::forty`).
     pub fn critical_grid(&self, flow: f32, tol: f32, forty: bool) -> CriticalReplay {
+        self.critical_grid_with_retries(flow, tol, forty, false)
+    }
+
+    pub(crate) fn culvert_critical_grid(&self, flow: f32, tol: f32, forty: bool) -> CriticalReplay {
+        self.critical_grid_with_retries(flow, tol, forty, true)
+    }
+
+    fn critical_grid_with_retries(
+        &self,
+        flow: f32,
+        tol: f32,
+        forty: bool,
+        culvert: bool,
+    ) -> CriticalReplay {
         let mut inputs = self.inputs.clone();
         inputs.forty = forty;
         let mut energy = super::critical::SectionEnergy {
@@ -289,7 +303,13 @@ impl<'s> SectionHydraulics<'s> {
             prepared: &self.prepared,
             flow,
         };
-        let c = super::critical_water_surface(&inputs, &mut energy, flow, tol);
+        let c = super::critical::critical_water_surface_with_retries(
+            &inputs,
+            &mut energy,
+            flow,
+            tol,
+            culvert,
+        );
         CriticalReplay {
             stage: c.stage,
             energy: c.energy,

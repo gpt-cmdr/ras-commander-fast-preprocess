@@ -358,7 +358,9 @@ pub fn group_estimate(group: &Group, z: f32, submerged: bool) -> (f32, f32) {
 
 /// Initial trial elevation of the group solver.
 pub fn split_elevation(groups: &[Group], downstream_energy: f32) -> f32 {
-    let inverts = groups.iter().map(|g| g.run.inlet_invert);
+    let inverts = groups
+        .iter()
+        .map(|g| g.run.inlet_invert.max(g.run.outlet_invert));
     let z_min = inverts.clone().fold(f32::INFINITY, f32::min);
     let z_max = inverts.clone().fold(f32::NEG_INFINITY, f32::max);
     let mut z = if inverts.clone().any(|zi| zi + 0.5 < downstream_energy) {

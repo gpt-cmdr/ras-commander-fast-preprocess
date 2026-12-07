@@ -9,8 +9,8 @@ approximate a component it has not qualified.
 
 The qualified scope is `scope::QUALIFIED` in
 [`crates/ras-preprocess-cli/src/scope.rs`](../crates/ras-preprocess-cli/src/scope.rs). Lifting
-a refusal needs evidence that native output is reproduced, a change to `QUALIFIED`, and an
-update of this page and the validation record.
+a refusal needs native equivalence evidence, an update to the applicable production
+scope check, and an update of this page and the validation record.
 
 `--allow-unqualified-component` (and `RAS_PREPROCESS_ALLOW_UNQUALIFIED_COMPONENTS`) exists for
 validation only. With it the engine processes the 2D tables of such a geometry and still writes
@@ -21,7 +21,7 @@ no table for the unqualified component.
 | Class (component id) | Refused where | Reason |
 |---|---|---|
 | 1D bridges (`bridges`) | Every geometry | The bridge family of curves (pressure, weir, WSPRO, sloped low chords, submerged curves) is not complete, and no structure table is bitwise against native HEC-RAS 7.0.2. The `bridge-htab` and `bridge-energy` subcommands are comparison diagnostics only and write no tables. |
-| 1D culverts (`culverts`) | Every geometry | Culvert families are bitwise on some single-shape fixtures only; roadway iteration, multi-group culverts and some submerged outlets are open, and no HEC-RAS plan compute has been qualified from written culvert tables. `culvert-htab` is a comparison diagnostic; its `--out` bundle is refused without `--allow-unqualified-component culverts`. |
+| 1D culverts (`culverts`) | Outside qualified US-customary, single-reach 7.0.2 unsteady layouts | The authored single box group and ordered box plus circular pipe groups qualify at the supported inlet chart and scale settings. Broad-crested weirs, uniform barrel roughness and no rating or connectivity overrides define the qualified options. Five Fall River geometries match 41/51 curves each and include bridges. Diamond matches the culvert arrays and has an independent bridge refusal. West Fork Calcasieu has unmatched families. [Unsteady corpus evidence](validation.md#unsteady-702-corpus-refusals). |
 | Multiple openings (`multiple-openings`) | Every geometry | Not implemented: their tables depend on the bridge and culvert families above. |
 | Inline structures (`inline-structures`) | Outside 1D-only HEC-RAS 7.0.2 geometry, or when a structure needs a culvert or separate rating family | The qualified weir and gated spillway forms produce an auxiliary HTAB, two reach cells and solver connectivity. Rating families, HTAB overrides, and mixed 1D/2D layouts require native preprocessing. [Validation](validation.md#inline-weirs-and-gated-spillways) |
 | Other structure types (`other-structures`) | Every geometry | Not implemented or compared. |

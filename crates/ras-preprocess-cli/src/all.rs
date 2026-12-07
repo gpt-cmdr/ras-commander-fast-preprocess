@@ -28,7 +28,9 @@ use clap::{Args as ClapArgs, ValueEnum};
 use ras_commander_fast_preprocess_core::face_profile::SortAlgorithm;
 use ras_commander_fast_preprocess_core::roughness::pack_profiles;
 use ras_commander_fast_preprocess_core::{FaceRoughness, FaceTableParams, compute_face_tables_par};
-use ras_commander_fast_preprocess_hdf::{Area2D, AreaParts, GeometryHdf, resolve_terrain_hdf};
+use ras_commander_fast_preprocess_hdf::{
+    Area2D, AreaParts, Component, GeometryHdf, resolve_terrain_hdf,
+};
 use ras_commander_fast_preprocess_stage4::parity::compare as compare_stage4;
 use ras_commander_fast_preprocess_stage4::pipeline::AreaMesh;
 use ras_commander_fast_preprocess_stage4::resample::{
@@ -46,6 +48,7 @@ use ras_commander_fast_preprocess_terrain::stage2::{
 };
 use serde_json::{Value, json};
 
+use crate::qualified_culverts::{self, Qualified};
 use crate::stage1::{Sort, UnitsArg};
 
 /// Former `--mode` (hidden alias, kept so existing scripts work): `native` is the default;
@@ -152,6 +155,9 @@ pub struct Args {
     /// HDF's sibling without the `.hdf` extension.
     #[arg(long)]
     text_geometry: Option<PathBuf>,
+    /// Authored .p## unsteady plan for the qualified culvert path. Defaults to its unique sibling.
+    #[arg(long)]
+    plan: Option<PathBuf>,
 }
 
 pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
@@ -179,6 +185,9 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
     let version = crate::version::check(&g, common.require_supported_version)?;
     // Check component scope before creating any output.
     crate::scope::enforce_1d_plan_geometry(&g, "all")?;
+    let culvert = qualify_culverts(common, || {
+        qualified_culverts::qualify(&g, args.plan.as_deref(), "all", args.report.as_deref())
+    })?;
     let scope = crate::scope::enforce(
         &g,
         &args.g_hdf,
@@ -186,6 +195,7 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
         common,
         &version,
         args.report.as_deref(),
+        culvert.is_some(),
     )?;
     let rebuilt_pipes = if args.rebuild_pipes {
         crate::pipes::build_for_all(&g, args.pipe_corrections)?
@@ -864,6 +874,12 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
             None => t.summary(),
         };
     }
+    if let Some(culvert) = &culvert {
+        report["culverts"] = match &bundle {
+            Some(bundle) => culvert.write_bundle(&bundle.dir.join("culverts"), &args.g_hdf)?,
+            None => json!({"structure": culvert.name, "curves": culvert.family.info.len()}),
+        };
+    }
     if let Some(b) = bundle {
         if let Some(pipes) = rebuilt_pipes {
             let subdir = "pipes";
@@ -881,7 +897,14 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
             )?;
             report["structure_bundle"] = json!(name);
         }
-        b.finish(&args.g_hdf, &report, manifest_areas)?;
+        publish_bundle(
+            b,
+            &args.g_hdf,
+            &report,
+            manifest_areas,
+            culvert.as_ref(),
+            args.report.as_deref(),
+        )?;
     }
     let text = serde_json::to_string_pretty(&report)?;
     if let Some(p) = &args.report {
@@ -889,6 +912,33 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
     }
     println!("{text}");
     Ok(())
+}
+
+fn qualify_culverts(
+    common: &crate::Common,
+    qualify: impl FnOnce() -> anyhow::Result<Option<Qualified>>,
+) -> anyhow::Result<Option<Qualified>> {
+    if common.allow_unqualified.contains(&Component::Culverts) {
+        Ok(None)
+    } else {
+        qualify()
+    }
+}
+
+fn publish_bundle(
+    bundle: Bundle,
+    geometry: &Path,
+    report: &Value,
+    areas: Vec<Value>,
+    culvert: Option<&Qualified>,
+    report_path: Option<&Path>,
+) -> anyhow::Result<()> {
+    if let Some(culvert) = culvert {
+        culvert
+            .verify_inputs()
+            .map_err(|error| qualified_culverts::refused(geometry, "all", report_path, &error))?;
+    }
+    bundle.finish(geometry, report, areas)
 }
 
 /// `RAS_PREPROCESS_ALL_SWEEP=separate`: run Stage 1 and Stage 4 as separate passes (the
@@ -1317,6 +1367,7 @@ impl Bundle {
             "datasets": self.entries,
             // The 1D cross-section tables, a separate bundle for scripts/xs_tables/write_back.py.
             "one_d": report.get("one_d").cloned().unwrap_or(Value::Null),
+            "culverts": report.get("culverts").cloned().unwrap_or(Value::Null),
             "geometry_datasets": self.geometry_entries,
             "report": report,
         });
@@ -1347,4 +1398,78 @@ fn le_bytes<T: Copy>(v: &[T], to: fn(T) -> [u8; 4]) -> Vec<u8> {
         out.extend_from_slice(&to(*x));
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn culvert_inputs(dir: &Path) -> (PathBuf, PathBuf, Qualified) {
+        let geometry = dir.join("Test.g01");
+        let plan = dir.join("Test.p01");
+        std::fs::write(&geometry, "River Reach=River, Reach\n").unwrap();
+        std::fs::write(&plan, "Geom File=g01\nFlow File=u01\n").unwrap();
+        let culvert = qualified_culverts::test_qualified(plan.clone(), geometry.clone());
+        (geometry, plan, culvert)
+    }
+
+    #[test]
+    fn unrelated_unqualified_allowance_admits_a_qualified_culvert() {
+        let dir = tempfile::tempdir().unwrap();
+        let (_, _, qualified) = culvert_inputs(dir.path());
+        let mut common = crate::Common {
+            require_supported_version: true,
+            allow_unqualified: vec![Component::Bridges],
+        };
+        let result = qualify_culverts(&common, || Ok(Some(qualified))).unwrap();
+        assert_eq!(result.unwrap().name, "River, Reach (20)");
+        common.allow_unqualified.push(Component::Culverts);
+        assert!(
+            qualify_culverts(&common, || panic!(
+                "culvert allowance bypasses qualification"
+            ))
+            .unwrap()
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn bundle_publish_rechecks_the_authored_culvert_files() {
+        for changed in [None, Some("plan"), Some("text geometry")] {
+            let dir = tempfile::tempdir().unwrap();
+            let (geometry, plan, culvert) = culvert_inputs(dir.path());
+            let destination = dir.path().join("published");
+            let hdf = geometry.with_extension("g01.hdf");
+            let bundle = Bundle::new(destination.clone()).unwrap();
+            std::fs::write(bundle.dir.join("staged-product.bin"), b"staged").unwrap();
+            match changed {
+                Some("plan") => {
+                    std::fs::write(&plan, "Geom File=g01\nFlow File=u02\n").unwrap();
+                }
+                Some("text geometry") => {
+                    std::fs::write(&geometry, "River Reach=River, Changed\n").unwrap();
+                }
+                None => {}
+                Some(name) => panic!("unexpected file {name}"),
+            }
+            let result = publish_bundle(bundle, &hdf, &json!({}), Vec::new(), Some(&culvert), None);
+            if let Some(name) = changed {
+                let error = result
+                    .unwrap_err()
+                    .downcast::<crate::scope::Refused>()
+                    .unwrap();
+                assert!(
+                    error
+                        .message
+                        .contains(&format!("authored culvert {name} changed"))
+                );
+                assert_eq!(error.report["wrote"], false);
+                assert!(!destination.exists());
+            } else {
+                result.unwrap();
+                assert!(destination.join("staged-product.bin").is_file());
+                assert!(destination.join("manifest.json").is_file());
+            }
+        }
+    }
 }

@@ -278,11 +278,14 @@ impl Barrel {
             // perimeter is 2b + (((pi/2 - theta) S) 0.5) 2.
             let h = depth / a;
             let root = (1.0 - h * h).sqrt();
-            let angle = asinf(h);
             let theta = acosf(h);
             let sum = gauss_forward(theta, HALF_PI, speed);
+            // Subtract the segment above the water from the half ellipse.
+            let half = ((PI * a) * b) * 0.5;
+            let segment = ((asinf(1.0) * a) * a - (a * a - depth * depth).sqrt() * depth)
+                - (asinf(h) * a) * a;
             return properties(
-                (a * b) * (angle + h * root),
+                half - segment * (b / a),
                 (2.0 * b) + ((((HALF_PI - theta) * sum) * 0.5) * 2.0),
                 (2.0 * b) * root,
             );

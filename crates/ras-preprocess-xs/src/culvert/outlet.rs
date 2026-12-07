@@ -224,27 +224,30 @@ impl BarrelRun {
         if !(control == Control::Inlet || inlet_depth == critical || outlet_depth == critical) {
             return Ok(control);
         }
-        // code 2, the outlet energy, unless inlet is forced.
-        let to_outlet = || {
-            if forced == Some(Control::Inlet) {
-                Control::Inlet
-            } else {
-                Control::Outlet
-            }
+        // A crown-depth inlet converts to outlet control if the profile reaches
+        // the crown before the inlet and inlet control was not forced.
+        let crown_control = |inlet_depth: f32| {
+            let convert = inlet_depth >= rise
+                && (outlet_depth >= rise || head.depths[1..=14].iter().any(|&y| y >= rise))
+                && forced != Some(Control::Inlet);
+            if convert { Control::Outlet } else { control }
         };
-        // field B, set by the full-flow test; its root
-        // is where the supercritical march of starts.
+        // The full-flow root seeds the supercritical march.
         let mut root = None;
         if control == Control::Inlet && inlet_energy - self.inlet_invert >= 1.5 * rise {
             inlet_depth = rise;
             root = self.full_flow_root(flow, inlet_energy, critical);
             if root.is_none() {
-                return Ok(to_outlet());
+                return Ok(crown_control(inlet_depth));
             }
         }
         let normal = self.normal_depth(flow);
         if !(normal < critical || root.is_some()) {
-            return Ok(control);
+            return Ok(if control == Control::Inlet {
+                crown_control(inlet_depth)
+            } else {
+                control
+            });
         }
         if !self.code_two(flow, head, critical, normal, root, boundary)? {
             // Code 3.
@@ -253,7 +256,7 @@ impl BarrelRun {
         Ok(if inlet_depth < rise {
             Control::Inlet
         } else {
-            to_outlet()
+            crown_control(inlet_depth)
         })
     }
 
@@ -824,6 +827,7 @@ impl BarrelRun {
         let mut distance = initial_full;
         let mut depth = outlet;
         let mut crown_contact = None;
+        let mut overshoot = f32::NAN;
         if initial_full > 0.0 {
             profile.push((initial_full, rise));
         }
@@ -851,12 +855,24 @@ impl BarrelRun {
             } else {
                 increment
             };
-            for _ in 0..500 {
+            // Above the circular section's maximum-conveyance depth, a
+            // falling first step uses the magnitude of the upstream distance.
+            // Later steps keep the signed distance and its critical fallback.
+            let from_upper_circular_limb = self.barrel.shape() == super::Shape::Circular
+                && outlet > self.barrel.upper_bound()
+                && outlet < rise
+                && outlet > normal;
+            for index in 0..500 {
                 let trial = depth + first;
                 first = increment;
                 if trial >= rise {
                     inlet = rise;
                     crown_contact = Some(distance);
+                    overshoot = trial;
+                    // Samples upstream of first contact stay at the crown.
+                    if distance < self.length {
+                        profile.push((distance, rise));
+                    }
                     break;
                 }
                 if increment < 0.0 && trial <= critical {
@@ -878,6 +894,11 @@ impl BarrelRun {
                     } else {
                         (energy - new_energy) / denominator
                     }
+                };
+                let step = if index == 0 && from_upper_circular_limb {
+                    step.abs()
+                } else {
+                    step
                 };
                 record([trial, new_energy, new_sf, step, step + distance, f32::NAN]);
                 if step > 0.0 {
@@ -912,6 +933,17 @@ impl BarrelRun {
             let (hi, yhi) = profile[right];
             ylo + ((position - lo) / (hi - lo)) * (yhi - ylo)
         });
+        // Preserve the unclipped step in the penultimate sample when crown
+        // contact leaves at least two profile samples to write.
+        let mut depths: [f32; 16] = depths;
+        if let Some(contact) = crown_contact {
+            let written = (0..16)
+                .filter(|&k| (k as f32 / 15.0) * self.length <= contact)
+                .count();
+            if written <= 14 {
+                depths[14] = overshoot;
+            }
+        }
         let vh = self.barrel.velocity_head(inlet, flow);
         let entrance_loss = self.entrance_loss * vh;
         let (energy, full_length, friction_loss, state) = if let Some(contact) = crown_contact {
@@ -1030,6 +1062,20 @@ mod tests {
         let mild_circle = run(Shape::Circular, 6.0, 6.0, 2.0, 1000.0);
         assert_eq!(mild_circle.normal_depth_at(250.0, 0.002), 6.0);
         assert_eq!(rect.normal_depth_at(600.0, 0.002), 6.0);
+    }
+
+    #[test]
+    fn descending_circular_crown_step_continues_toward_normal_depth() {
+        crate::set_power_body(crate::PowerBody::L9);
+        let circle = run(Shape::Circular, 6.0, 6.0, 25.1_f32 - 25.0, 50.0);
+        let flow = 203.72;
+        let outlet = f32::from_bits(0x40bc_e9b8);
+        let normal = circle.normal_depth(flow);
+        let critical = circle.barrel.critical_depth(flow).unwrap();
+        assert!(normal < circle.barrel.upper_bound() && outlet > circle.barrel.upper_bound());
+        let head = circle.march(flow, outlet, critical, normal, 0.0, 0.0);
+        assert_eq!(head.state, FlowState::Partial);
+        assert!((head.depths[15] - 5.89894).abs() < 2e-5, "{head:?}");
     }
 
     #[test]

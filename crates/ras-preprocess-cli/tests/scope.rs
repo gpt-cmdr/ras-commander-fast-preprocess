@@ -1430,3 +1430,61 @@ fn family_flag_requires_the_retained_unrated_connection_products() {
         assert!(!has_unrated_storage_to_2d_products(hdf.file(), "Other").unwrap());
     }
 }
+
+#[test]
+fn unverified_culvert_layout_refuses_production_output() {
+    for (tag, label, text) in [
+        (
+            "unverified-single-group",
+            "HEC-RAS 7.0.2 October 2026",
+            "Type RM Length L Ch R = 2 ,30,,,,\nCulvert=1\n",
+        ),
+        (
+            "unverified-multiple-groups",
+            "HEC-RAS 7.0.2 October 2026",
+            "Type RM Length L Ch R = 2 ,30,,,,\nCulvert=1\nCulvert=2\n",
+        ),
+        (
+            "older-version",
+            "HEC-RAS 6.6 September 2024",
+            "Type RM Length L Ch R = 2 ,30,,,,\nCulvert=1\n",
+        ),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let path = synthetic_labelled(
+            dir.path(),
+            &[
+                ("Geometry/Cross Sections/Attributes", 2),
+                ("Geometry/River Centerlines/Attributes", 1),
+            ],
+            label,
+        );
+        let geometry = path.with_extension("");
+        std::fs::write(&geometry, format!("River Reach=River,Reach\n{text}")).unwrap();
+        let plan = geometry.with_extension("p01");
+        std::fs::write(&plan, "Geom File=g01\nFlow File=u01\n").unwrap();
+        let bundle = dir.path().join("bundle");
+        let result = bin()
+            .arg("all")
+            .arg(&path)
+            .arg("--plan")
+            .arg(&plan)
+            .arg("--out")
+            .arg(&bundle)
+            .output()
+            .unwrap();
+        assert_eq!(
+            result.status.code(),
+            Some(EXIT_REFUSED),
+            "{tag}: {}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        let report = json(&result);
+        assert_eq!(report["wrote"], false, "{tag}: {report}");
+        assert_eq!(
+            report["refused"]["components"][0]["id"], "culverts",
+            "{tag}: {report}"
+        );
+        assert!(!bundle.exists(), "{tag}: bundle written");
+    }
+}

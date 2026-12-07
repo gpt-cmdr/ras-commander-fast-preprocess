@@ -598,6 +598,16 @@ pub fn critical_water_surface<E: CriticalEnergy>(
     flow: f32,
     tol: f32,
 ) -> Critical {
+    critical_water_surface_with_retries(inputs, energy, flow, tol, false)
+}
+
+pub(super) fn critical_water_surface_with_retries<E: CriticalEnergy>(
+    inputs: &CriticalInputs,
+    energy: &mut E,
+    flow: f32,
+    tol: f32,
+    culvert: bool,
+) -> Critical {
     let mut search = Search {
         inputs,
         energy,
@@ -669,7 +679,8 @@ pub fn critical_water_surface<E: CriticalEnergy>(
         let mut retry = None;
         let low = ((near && e1 < e2) || e1 < e || z <= z1) && !high_retried;
         if low {
-            if !(passes > 2 || z2 <= bed + 0.5) {
+            let within_retry_limit = if culvert { retries <= 2 } else { passes <= 2 };
+            if within_retry_limit && !(z2 <= bed + 0.5) {
                 retry = Some(true);
             } else if z <= z2 && !kept_any && first.is_none() {
                 first = Some(answer);
@@ -681,9 +692,10 @@ pub fn critical_water_surface<E: CriticalEnergy>(
                 retry = Some(false);
             }
         }
+        let retry_limit = if culvert { 5 } else { 4 };
         match retry {
             None => break,
-            Some(_) if retries >= 4 => {
+            Some(_) if retries >= retry_limit => {
                 answer.2 = false;
                 break;
             }
@@ -697,7 +709,7 @@ pub fn critical_water_surface<E: CriticalEnergy>(
                     f4: bed,
                     f0,
                     e8,
-                    deep,
+                    deep: deep && !culvert,
                     fixed: true,
                     forty: inputs.forty,
                     split_at_e8: false,

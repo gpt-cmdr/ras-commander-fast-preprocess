@@ -15,6 +15,9 @@ pub struct Args {
     /// Leave the new HDF modification time. By default restore the previous time.
     #[arg(long)]
     pub new_mtime: bool,
+    /// Authored .p## unsteady plan for the qualified culvert path. Defaults to its unique sibling.
+    #[arg(long)]
+    pub plan: Option<PathBuf>,
 }
 
 pub fn run(args: &Args) -> Result<()> {
@@ -33,7 +36,8 @@ pub fn run(args: &Args) -> Result<()> {
     );
     let source_sha256 = writer::file_sha256(target)?;
     let hdf = GeometryHdf::open(target)?;
-    writer::check_geometry(&hdf)?;
+    let culvert =
+        crate::qualified_culverts::qualify(&hdf, args.plan.as_deref(), "write-back-1d", None)?;
     let scope = crate::scope::enforce(
         &hdf,
         target,
@@ -44,7 +48,9 @@ pub fn run(args: &Args) -> Result<()> {
         },
         &crate::version::check(&hdf, true)?,
         None,
+        culvert.is_some(),
     )?;
+    writer::check_geometry(&hdf)?;
     let active = || scope.features.features.iter().filter(|f| f.count > 0);
     ensure!(
         scope.one_d_qualified()
@@ -52,6 +58,7 @@ pub fn run(args: &Args) -> Result<()> {
             && active().all(|f| {
                 crate::scope::XS_COMPONENTS.contains(&f.component)
                     || f.component == Component::PumpStations
+                    || (f.component == Component::Culverts && culvert.is_some())
             }),
         "write-back requires qualified 1D-only geometry"
     );
@@ -89,7 +96,15 @@ pub fn run(args: &Args) -> Result<()> {
             bytes: polygon.bytes,
         });
     }
+    if let Some(culvert) = &culvert {
+        tables.extend(culvert.tables());
+    }
     drop(hdf);
+    if let Some(culvert) = &culvert {
+        culvert.verify_inputs().map_err(|error| {
+            crate::qualified_culverts::refused(target, "write-back-1d", None, &error)
+        })?;
+    }
     // SAFETY: --hdf5-library is explicitly a caller-trusted native HDF5 runtime.
     let receipt = unsafe {
         writer::write_back(

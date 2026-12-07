@@ -146,7 +146,8 @@ fn bracket(st: &mut State, b: &mut Bounds) -> Result<Bracketed> {
     let z_w = st.inputs.weir_minimum;
     b.q_lo = b.q_lo.max(0.0);
     b.q_hi = b.q_hi.min(q);
-    let z0 = z_w.max(z_w + 0.001);
+    // Floor the bracket at both the combined crest and raised profile minimum.
+    let z0 = z_w.max(st.inputs.profile_minimum + 0.001);
     b.e_lo = b.e_lo.max(z0).max(st.inputs.downstream_energy);
     let mut e1 = ((b.e_hi + b.e_lo) * 0.5).min(st.inputs.cap);
     let mut e_w = e1;
