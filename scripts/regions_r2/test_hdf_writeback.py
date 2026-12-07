@@ -1,6 +1,7 @@
 """Run with python -m unittest discover -s scripts/regions_r2."""
 
 import json
+import shutil
 import sys
 import tempfile
 import unittest
@@ -10,7 +11,15 @@ import h5py
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from hdf_writeback import LAND_COVER_GROUP, ValidationError, sha256, write_back
+from hdf_writeback import (
+    LAND_COVER_GROUP,
+    STORAGE_ASSOCIATION_COLUMNS,
+    STORAGE_POLYGON_AREA,
+    ValidationError,
+    sha256,
+    validate_storage_associations,
+    write_back,
+)
 
 
 def native_compound(group, name, values):
@@ -97,6 +106,98 @@ class RegionWritebackTest(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "invalid Cell Index"):
             write_back(self.target, self.bundle)
         self.assertEqual(sha256(self.target), before)
+
+
+class StorageAssociationWritebackTest(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.root = Path(work.name).resolve()
+        self.target = self.root / "geometry.g01.hdf"
+        self.family = "Infiltration"
+        self.group = f"Geometry/Storage Areas/{self.family}"
+        reference = r"Layers\\infiltration.hdf"
+        fallback = self.root / "External Dependencies"
+        fallback.mkdir()
+        self.layer = fallback / "infiltration.hdf"
+        self.soil = fallback / "soils.hdf"
+        with h5py.File(self.layer, "w") as f:
+            f.attrs["Virtual Dependencies"] = [np.bytes_("soils.hdf")]
+        with h5py.File(self.soil, "w"):
+            pass
+        self.raster = self.soil.with_suffix(".tif")
+        self.raster.write_bytes(b"test raster")
+
+        def record(path):
+            return {
+                "logical": path.relative_to(self.root).as_posix(),
+                "resolved": path.resolve().relative_to(self.root).as_posix(),
+                "sha256": sha256(path),
+            }
+
+        self.record = record
+        self.graph = {
+            "reference_file": None, "layer": record(self.layer), "dependency": record(self.soil),
+            "raster": record(self.raster), "raster_aux": None,
+        }
+        self.manifest = {"storage_area_association_inputs": {
+            "references": {self.family: reference},
+            "sources": {self.family: self.graph},
+        }}
+        self.arrays = {
+            STORAGE_POLYGON_AREA: np.array([1.0]),
+            f"{self.group}/Classification Info": np.array([[0, 1]], dtype="<i4"),
+            f"{self.group}/Classification Value IDs": np.array([1], dtype="<i4"),
+            f"{self.group}/Classification Value Fractions": np.array([1.0], dtype="<f4"),
+            **{f"{self.group}/{name}": np.array([1.0], dtype="<f4")
+               for name in STORAGE_ASSOCIATION_COLUMNS[self.family]},
+        }
+        with h5py.File(self.target, "w") as f:
+            group = f.create_group(self.group)
+            for owner in (f["Geometry"], group):
+                owner.attrs[f"{self.family} Filename"] = reference
+            f["Geometry/Storage Areas/Attributes"] = np.zeros(1)
+            for path, values in self.arrays.items():
+                f[path] = values
+
+    def validate(self):
+        with h5py.File(self.target, "r") as f:
+            return validate_storage_associations(self.arrays, f, self.target, self.manifest)
+
+    def test_fallback_is_verified_and_new_direct_source_is_refused(self):
+        self.assertTrue(self.validate())
+        direct = self.root / "Layers" / self.layer.name
+        direct.parent.mkdir()
+        shutil.copyfile(self.layer, direct)
+        with self.assertRaisesRegex(ValidationError, "layer source binding changed"):
+            self.validate()
+
+    def test_changed_dependency_is_refused(self):
+        with h5py.File(self.soil, "r+") as f:
+            f.attrs["Updated"] = True
+        with self.assertRaisesRegex(ValidationError, "dependency storage-area association source changed"):
+            self.validate()
+
+    def test_retargeted_dependency_symlink_is_refused_with_identical_bytes(self):
+        original, other = (self.soil.with_name(name) for name in ("original.hdf", "other.hdf"))
+        self.soil.rename(original)
+        shutil.copyfile(original, other)
+        try:
+            self.soil.symlink_to(original)
+        except OSError as error:
+            self.skipTest(f"symlink creation unavailable: {error}")
+        self.graph["dependency"] = self.record(self.soil)
+        self.assertTrue(self.validate())
+        self.soil.unlink()
+        self.soil.symlink_to(other)
+        with self.assertRaisesRegex(ValidationError, "dependency source binding changed"):
+            self.validate()
+
+    def test_target_calibration_is_refused(self):
+        with h5py.File(self.target, "r+") as f:
+            f.create_group(f"Geometry/{self.family}")
+        with self.assertRaisesRegex(ValidationError, "calibration is unsupported"):
+            self.validate()
 
 
 if __name__ == "__main__":

@@ -963,7 +963,7 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
         if !scope.storage_associations.datasets.is_empty() {
             report["storage_area_association_inputs"] = json!({
                 "references": scope.storage_associations.references,
-                "sources_sha256": scope.storage_associations.sources,
+                "sources": scope.storage_associations.sources,
             });
         }
     }

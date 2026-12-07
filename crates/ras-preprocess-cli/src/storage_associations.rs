@@ -1,6 +1,9 @@
 //! Polygon-sampled classification tables for storage areas.
 
-use std::{collections::BTreeMap, path::Path};
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+};
 
 use anyhow::{Context, Result, ensure};
 use ras_commander_fast_preprocess_core::{
@@ -12,12 +15,13 @@ use ras_commander_fast_preprocess_hdf::{
     GeometryHdf,
     attrs::{AttrValue, decode_attributes},
     digest::file_sha256,
-    landcover::read_polygons,
+    landcover::{ClassificationLayerFile, read_polygons},
 };
 use ras_commander_fast_preprocess_terrain::stage2::{
-    AssociationLayer, RasterRegistry, TiffTileRule, layer_hdf_of, resolve_association,
+    AssociationLayer, TiffTileRule, layer_hdf_of, resolve_association,
 };
 use ras_commander_fast_preprocess_xs::STORAGE_AREAS;
+use serde::Serialize;
 
 const INFILTRATION: &str = "Infiltration";
 const IMPERVIOUS: &str = "Percent Impervious";
@@ -35,7 +39,71 @@ pub(crate) struct Dataset {
 pub(crate) struct Products {
     pub datasets: Vec<Dataset>,
     pub references: BTreeMap<String, String>,
-    pub sources: BTreeMap<String, String>,
+    pub sources: BTreeMap<String, SourceGraph>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub(crate) struct SourceGraph {
+    reference_file: Option<Source>,
+    layer: Source,
+    dependency: Option<Source>,
+    raster: Source,
+    raster_aux: Option<Source>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+struct Source {
+    logical: String,
+    resolved: String,
+    sha256: String,
+}
+
+impl Source {
+    fn read(path: &Path, dir: &Path, canonical_dir: &Path) -> Result<Self> {
+        let relative = |path: &Path, root: &Path| -> Result<String> {
+            Ok(path
+                .strip_prefix(root)
+                .with_context(|| format!("{} is outside the geometry directory", path.display()))?
+                .to_str()
+                .context("association source path is not Unicode")?
+                .replace('\\', "/"))
+        };
+        let canonical = path.canonicalize()?;
+        Ok(Self {
+            logical: relative(path, dir)?,
+            resolved: relative(&canonical, canonical_dir)?,
+            sha256: file_sha256(&canonical)?,
+        })
+    }
+}
+
+impl SourceGraph {
+    fn read(dir: &Path, canonical_dir: &Path, reference: &str) -> Result<(PathBuf, Self)> {
+        let referenced = resolve_association(dir, reference);
+        let path = layer_hdf_of(referenced.clone());
+        let read = |path: &Path| Source::read(path, dir, canonical_dir);
+        let layer = read(&path)?;
+        let reference_file = (referenced != path)
+            .then(|| read(&referenced))
+            .transpose()?;
+        let file = ClassificationLayerFile::open(&path)?;
+        let (dependency, raster) = match file.virtual_dependencies.as_slice() {
+            [] => (None, file.tiff_path()),
+            [(dependency, _)] => (Some(read(dependency)?), dependency.with_extension("tif")),
+            _ => anyhow::bail!("unsupported storage-area classification dependencies"),
+        };
+        let mut aux = raster.as_os_str().to_owned();
+        aux.push(".aux.xml");
+        let aux = Path::new(&aux);
+        let graph = Self {
+            reference_file,
+            layer,
+            dependency,
+            raster: read(&raster)?,
+            raster_aux: aux.is_file().then(|| read(aux)).transpose()?,
+        };
+        Ok((path, graph))
+    }
 }
 
 struct Sample {
@@ -135,7 +203,7 @@ pub(crate) fn compute(geometry: &GeometryHdf, qualified_layout: bool) -> Result<
         .parent()
         .filter(|path| !path.as_os_str().is_empty())
         .unwrap_or_else(|| Path::new("."));
-    let rasters = RasterRegistry::default();
+    let dir = std::path::absolute(dir)?;
     let canonical_dir = dir.canonicalize()?;
     let mut result = Products::default();
     for (name, reference) in configured {
@@ -153,8 +221,9 @@ pub(crate) fn compute(geometry: &GeometryHdf, qualified_layout: bool) -> Result<
                 == Some(reference),
             "{name}: stored association reference differs from the geometry reference"
         );
-        let path = layer_hdf_of(resolve_association(dir, reference));
-        let layer = AssociationLayer::open_shared(&path, &rasters)
+        let (path, sources) = SourceGraph::read(&dir, &canonical_dir, reference)
+            .with_context(|| format!("reading storage-area {name} sources"))?;
+        let layer = AssociationLayer::open(&path)
             .with_context(|| format!("opening storage-area {name} layer {}", path.display()))?;
         let source = match (&layer, name) {
             (
@@ -177,30 +246,6 @@ pub(crate) fn compute(geometry: &GeometryHdf, qualified_layout: bool) -> Result<
             source.raster.is_some(),
             "{name}: missing classification raster"
         );
-
-        result
-            .references
-            .insert(name.to_owned(), reference.to_owned());
-        let tiff = source.file.tiff_path();
-        let mut aux = tiff.as_os_str().to_owned();
-        aux.push(".aux.xml");
-        let aux = Path::new(&aux);
-        for input in [&path, &source.file.path, &tiff]
-            .into_iter()
-            .map(std::path::PathBuf::as_path)
-            .chain(aux.is_file().then_some(aux))
-        {
-            let canonical = input.canonicalize()?;
-            let key = canonical
-                .strip_prefix(&canonical_dir)
-                .with_context(|| format!("{} is outside the geometry directory", input.display()))?
-                .to_str()
-                .context("association source path is not Unicode")?
-                .replace('\\', "/");
-            if let std::collections::btree_map::Entry::Vacant(entry) = result.sources.entry(key) {
-                entry.insert(file_sha256(&canonical)?);
-            }
-        }
 
         let class = layer.classification();
         let layer_file = layer.file();
@@ -273,6 +318,15 @@ pub(crate) fn compute(geometry: &GeometryHdf, qualified_layout: bool) -> Result<
                 target.shape()
             );
         }
+        let (_, current_sources) = SourceGraph::read(&dir, &canonical_dir, reference)?;
+        ensure!(
+            sources == current_sources,
+            "{name}: storage-area association sources changed during computation"
+        );
+        result
+            .references
+            .insert(name.to_owned(), reference.to_owned());
+        result.sources.insert(name.to_owned(), sources);
         result.datasets.extend(products);
     }
     Ok(result)
