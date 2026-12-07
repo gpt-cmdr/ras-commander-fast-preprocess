@@ -205,7 +205,7 @@ Oracle root: `FAST_PREPROCESS_ORACLE_ROOT`, default a local work folder (moved f
 
 The earlier engine commit `48455c5` refused the complete geometry with `sa-2d-refused`. The mixed storage area and 2D path now computes the two association groups by sampling each storage-area polygon on a grid of up to 10,000 pixel centers. It emits the class IDs in first-seen order with their fractions and area-weighted parameter values. Infiltration uses the single soils dependency and includes the layer's properties table. The percent impervious association includes both parameter columns from the associated land-cover layer. The writer checks the storage polygon and classification source fingerprints before applying the tables to the existing HDF layout.
 
-The diagnostic override produces a bundle containing only 2D mesh datasets. Each
+The earlier diagnostic override produced a bundle containing only 2D mesh datasets. Each
 dataset is counted in the stage that computes it. The bundle tags `FacePoints Elevation` under Stage 4 for write-back.
 
 | 2D mesh stage | 7.0.1 Mapper A | 7.0.2 Mapper r1 |
@@ -219,6 +219,12 @@ All 37 native datasets under `Geometry/2D Flow Areas/EC_0101` match across A, r1
 including topology and the 20 datasets emitted by the engine. The engine also reports
 equality of the 2D `Infiltration/Properties` name and value in its Stage 2 comparison.
 The 12 native storage-area association datasets match across A, r1 and r2.
+
+The [strict replay receipt](evidence/elc-sa-associations-replay.json) records **33/33 byte-identical
+datasets** for each reference. The count includes 20 2D datasets, 12 storage-area association
+datasets, and the storage-area polygon areas. Write-back restored the 13 cleared storage-area
+datasets on a disposable r1 copy and verified all 33 bundle datasets after the write. The two
+Windows 7.0.2 Mapper repeats and the Windows 7.0.1 Mapper reference required zero new native runs.
 
 The [dataset receipt](evidence/elc-scope-verdict.json) records the oracle filenames,
 full SHA-256 values, scope results and per-dataset byte comparisons. The local 7.0.2 r1
