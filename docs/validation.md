@@ -1043,12 +1043,18 @@ face builder still requires piers with constant width through the soffit.
 
 The balance starts with a trial elevation that wets all eligible openings.
 If a second, lower elevation is needed, the higher trial seeds the flow–energy
-history before the lower split is evaluated.
+history before the lower split is evaluated. At culvert-only crossings,
+the seed divides the total discharge by the combined inlet area, then
+multiplies that velocity by each group's inlet area.
 
-The experimental discharge balance checks a 0.05 ft energy spread and the
-eligibility of dry openings. It assigns the reference opening the residual
-discharge and uses the opening flow–energy histories when the bounded updates
-do not settle. Retained unsteady Kentwood replays at free-flow rows 42 and 49
+The experimental discharge balance checks whether a dry opening can carry
+flow. The fast update accepts an energy spread at or below 0.05 ft and uses
+the requested discharge when weighting the target energy. The history
+fallback requires a spread below 0.05 ft and uses participating discharge
+for its weighted starting energy. For a fresh rating point, the controller
+checks the wetting split before entering the history pass. The balance assigns
+the reference opening the residual discharge and keeps the best eligible trial, including the
+initial wetting trials. Retained unsteady Kentwood replays at free-flow rows 42 and 49
 met the energy-spread criterion with diagnostic opening sections. Both
 headwaters still differ from the reference. The roadway and receiving-state
 inputs remain under qualification.

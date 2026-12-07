@@ -672,7 +672,16 @@ pub fn initial_flow_distribution(
                 "{}: extra culvert groups",
                 crossing.name
             );
-            let flows = split_by_area(&areas, discharge).with_context(|| crossing.name.clone())?;
+            let split = if crossing
+                .openings
+                .iter()
+                .all(|o| o.kind == OpeningKind::Culvert)
+            {
+                split_culvert_wetting_flows(&areas, discharge)
+            } else {
+                split_by_area(&areas, discharge)
+            };
+            let flows = split.with_context(|| crossing.name.clone())?;
             Ok((crossing.name, flows))
         })
         .collect()
@@ -688,6 +697,25 @@ fn split_by_area(areas: &[f32], discharge: f32) -> Result<Vec<f32>> {
         .iter()
         .map(|area| (area / total) * discharge)
         .collect())
+}
+
+/// The culvert-only trial uses a common velocity through the inlet areas.
+/// If the wet area or a positive trial flow is too small, seed all groups
+/// equally so the balance can evaluate a valid split.
+fn split_culvert_wetting_flows(areas: &[f32], discharge: f32) -> Result<Vec<f32>> {
+    let total_area = sum_f32(areas.iter().copied());
+    ensure!(
+        !areas.is_empty() && total_area.is_finite(),
+        "invalid culvert inlet areas"
+    );
+    if total_area > 0.01 {
+        let velocity = discharge / total_area;
+        let flows: Vec<_> = areas.iter().map(|area| area * velocity).collect();
+        if flows.iter().all(|&flow| flow == 0.0 || flow > 0.015) {
+            return Ok(flows);
+        }
+    }
+    Ok(vec![discharge / areas.len() as f32; areas.len()])
 }
 
 /// Allocate the residual discharge in a trial split. The reference opening's
@@ -887,6 +915,20 @@ pub fn default_submerged_tailwaters(
 mod tests {
     use super::*;
     use ras_commander_fast_preprocess_hdf::AttrValue::{F32, I64, Text};
+
+    #[test]
+    fn culvert_wetting_seed_multiplies_by_common_velocity() -> Result<()> {
+        let flows = split_culvert_wetting_flows(&[1.0, 2.0], 100.0)?;
+        assert_eq!(flows, [100.0f32 / 3.0, 2.0 * (100.0f32 / 3.0)]);
+        assert_ne!(flows, split_by_area(&[1.0, 2.0], 100.0)?);
+        assert_eq!(split_culvert_wetting_flows(&[0.0, 2.0], 10.0)?, [0.0, 10.0]);
+        assert_eq!(
+            split_culvert_wetting_flows(&[0.005, 0.0], 10.0)?,
+            [5.0, 5.0]
+        );
+        assert_eq!(split_culvert_wetting_flows(&[0.001, 1.0], 1.0)?, [0.5, 0.5]);
+        Ok(())
+    }
 
     #[test]
     fn reads_independent_pier_faces_with_a_variable_width() -> Result<()> {
