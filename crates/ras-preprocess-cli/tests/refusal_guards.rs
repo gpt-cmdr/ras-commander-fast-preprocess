@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 const XS: &str = "Geometry/Cross Sections";
 const STRUCTURES: &str = "Geometry/Structures";
-const MARKER_LEN: usize = 768;
+const MARKER_LEN: usize = 1024;
 
 enum Column<'a> {
     Text(&'a [&'a str]),
@@ -60,6 +60,7 @@ impl Column<'_> {
 
 #[derive(Default)]
 struct Synthetic {
+    units: Option<&'static str>,
     datasets: Vec<Dataset>,
     compounds: Vec<(u8, Vec<u8>)>,
 }
@@ -151,7 +152,7 @@ impl Synthetic {
             attrs: vec![
                 Attr::text("File Type", "HEC-RAS Geometry"),
                 Attr::text("File Version", "HEC-RAS 7.0.2 October 2026"),
-                Attr::text("Units System", "US Customary"),
+                Attr::text("Units System", self.units.unwrap_or("US Customary")),
             ],
             datasets: self.datasets,
             group_attrs: vec![(
@@ -250,12 +251,12 @@ fn assert_refusal(geometry: Synthetic, item: &str) {
             .any(|reason| reason.as_str().unwrap().contains(item)),
         "{cli_report}"
     );
-    // Record the actual filesystem side effect. The CLI's refusal report
-    // does not contain a write flag.
-    let receipt =
-        json!({"exit": out.status.code(), "wrote": bundle.exists(), "report": cli_report});
-    assert_eq!(receipt["wrote"], Value::Bool(false));
-    println!("{receipt}");
+    assert_eq!(cli_report["wrote"], Value::Bool(false));
+    assert!(!bundle.exists());
+    println!(
+        "{}",
+        json!({"exit": out.status.code(), "wrote": cli_report["wrote"], "report": cli_report})
+    );
     assert_eq!(std::fs::read_dir(temp.path()).unwrap().count(), 2);
 }
 
@@ -389,5 +390,120 @@ fn storage_connection_with_a_51_curve_culvert_family_refuses_without_a_bundle() 
     assert_refusal(
         g,
         "sa-connections: connection Pool crossing is evaluated through a rating family",
+    );
+}
+
+fn storage_culvert(shape: i32, barrels: i32, units: &'static str) -> Synthetic {
+    let mut g = Synthetic {
+        units: Some(units),
+        ..Synthetic::default()
+    };
+    g.compound(&format!("{XS}/Attributes"), &[("Name", Text(&["Section"]))]);
+    g.compound(
+        "Geometry/Storage Areas/Attributes",
+        &[("Name", Text(&["Pool A", "Pool B"]))],
+    );
+    g.compound(
+        &format!("{STRUCTURES}/Attributes"),
+        &[
+            ("Type", Text(&["Connection"])),
+            ("Mode", Text(&["Weir/Gate/Culverts"])),
+            ("Connection", Text(&["Pool crossing"])),
+            ("US Type", Text(&["SA"])),
+            ("US SA/2D", Text(&["Pool A"])),
+            ("DS Type", Text(&["SA"])),
+            ("DS SA/2D", Text(&["Pool B"])),
+            ("Use RC Family", Int(&[1])),
+            ("Culvert Groups", Int(&[1])),
+            ("Weir Shape", Text(&["Broad Crested"])),
+            ("Weir Max Submergence", Float(&[0.98])),
+            ("Use WS for Weir Reference", Int(&[1])),
+            ("Weir Skew", Float(&[0.])),
+            ("Gate Groups", Int(&[0])),
+            ("Culverts Flap Gates", Int(&[0])),
+            ("Use 2D for Overflow", Int(&[0])),
+            ("Use Velocity into 2D", Int(&[0])),
+            ("Use Override HW Connectivity", Int(&[0])),
+            ("Use Override TW Connectivity", Int(&[0])),
+            ("Use Override HTabIBCurves", Int(&[0])),
+            ("HTAB FF Points", Int(&[50])),
+            ("HTAB RC Count", Int(&[50])),
+            ("HTAB RC Points", Int(&[20])),
+            ("HTAB HW Max", Float(&[35.])),
+            ("HTAB TW Max", Float(&[35.])),
+            ("Weir Coef", Float(&[3.])),
+            ("Last Edited", Text(&["01Jan2026 00:00:00"])),
+            ("SNN ID", Int(&[1])),
+        ],
+    );
+    g.compound(
+        &format!("{STRUCTURES}/Culvert Groups/Attributes"),
+        &[
+            ("Structure ID", Int(&[0])),
+            ("Shape", Int(&[shape])),
+            ("Chart", Int(&[8])),
+            ("Scale", Int(&[1])),
+            ("Barrels", Int(&[barrels])),
+            ("Use Momentum", Int(&[0])),
+            ("Depth Blocked", Float(&[0.])),
+            ("Depth for Bottom Mann", Float(&[0.])),
+            ("Mann Bottom", Float(&[0.02])),
+            ("Mann Top", Float(&[0.02])),
+            ("Rise", Float(&[3.])),
+            ("Span", Float(&[3.])),
+            ("US Invert", Float(&[10.])),
+            ("DS Invert", Float(&[10.])),
+            ("Length", Float(&[25.])),
+            ("Entrance Loss", Float(&[0.5])),
+            ("Exit Loss", Float(&[1.])),
+        ],
+    );
+    g.compound(
+        &format!("{STRUCTURES}/Table Info"),
+        &[
+            ("Centerline Profile (Index)", Int(&[0])),
+            ("Centerline Profile (Count)", Int(&[2])),
+        ],
+    );
+    g.float_pairs(
+        &format!("{STRUCTURES}/Profile Data"),
+        &[[0., 25.], [50., 25.]],
+    );
+    g
+}
+
+#[test]
+fn storage_culvert_scope_accepts_a_level_single_box_in_us_customary_geometry() {
+    use ras_commander_fast_preprocess_hdf::GeometryHdf;
+    use ras_commander_fast_preprocess_xs::culvert::StorageRatingRequest;
+
+    let temp = tempfile::tempdir().unwrap();
+    let input = temp.path().join("Synthetic.g01.hdf");
+    storage_culvert(2, 1, "US Customary").write(&input);
+    let hdf = GeometryHdf::open(&input).unwrap();
+    assert!(StorageRatingRequest::read(&hdf, 0).is_ok());
+}
+
+#[test]
+fn storage_culvert_with_two_barrels_refuses_without_a_bundle() {
+    assert_refusal(
+        storage_culvert(2, 2, "US Customary"),
+        "sa-connections: connection Pool crossing",
+    );
+}
+
+#[test]
+fn storage_culvert_with_a_non_box_barrel_refuses_without_a_bundle() {
+    assert_refusal(
+        storage_culvert(1, 1, "US Customary"),
+        "sa-connections: connection Pool crossing",
+    );
+}
+
+#[test]
+fn storage_culvert_in_si_geometry_refuses_without_a_bundle() {
+    assert_refusal(
+        storage_culvert(2, 1, "SI Metric"),
+        "sa-connections: connection Pool crossing",
     );
 }

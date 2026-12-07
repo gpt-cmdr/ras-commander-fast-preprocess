@@ -30,6 +30,7 @@ const AUTHORED: &[&str] = &[
     "Geometry/Structures/Attributes",
     "Geometry/Structures/Table Info",
     "Geometry/Structures/Profile Data",
+    "Geometry/Structures/Culvert Groups/Attributes",
     "Geometry/Storage Areas/Attributes",
     "Geometry/Storage Areas/Polygon Info",
     "Geometry/Storage Areas/Polygon Parts",
