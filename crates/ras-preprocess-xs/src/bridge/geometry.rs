@@ -52,6 +52,8 @@ pub struct BridgeGeometry {
     pub tables: TableOptions,
     /// Pressure and roadway-weir inputs.
     pub high_flow: HighFlow,
+    /// The authored roadway crest for automatic range seeds when roughness adds subdivisions.
+    pub(super) range_roadway: Option<super::pressure::Roadway>,
     /// Downstream and upstream face profiles above the low chord.
     pub faces_above: [FaceAbove; 2],
     /// Lowest lid-profile elevation of each face.
@@ -559,12 +561,14 @@ pub fn read_bridges(
                     text(row, "Weir Shape")? == "Broad Crested",
                     "ogee roadway is not implemented"
                 );
+                let max_flow = floats(row, "HTAB Max Flow")?;
+                let us_deck = deck("US")?;
                 let high_flow = HighFlow {
                     cd_pressure: floats(c, "Submerged Inlet-Outlet Cd")?,
                     cd_sluice: floats(c, "Submerged Inlet Cd")?,
                     max_submergence: floats(row, "Weir Max Submergence")?,
                     roadways: {
-                        let mut us_r = super::pressure::Roadway::build(&upstream.points, &upstream.manning, &deck("US")?, us_face.section.banks, weir_c);
+                        let mut us_r = super::pressure::Roadway::build(&upstream.points, &upstream.manning, &us_deck, us_face.section.banks, weir_c);
                         let mut ds_r = super::pressure::Roadway::build(&downstream.points, &downstream.manning, &deck("DS")?, ds_face.section.banks, weir_c);
                         let attach = |r: &mut super::pressure::Roadway, manning: &[[f32; 2]], banks: [f32; 2], ineff: &[crate::IneffectiveBlock]| {
                             if !ineff.is_empty() {
@@ -582,8 +586,14 @@ pub fn read_bridges(
                         attach(&mut ds_r, &downstream.manning, ds_face.section.banks, &downstream.ineffective);
                         [us_r, ds_r]
                     },
-                    max_flow: floats(row, "HTAB Max Flow")?,
+                    max_flow,
                     eg_criteria: if integer(row, "Use EG for Pressure Criteria")? != 0 { 1.0 } else { 0.0 },
+                };
+                let range_roadway = if max_flow.is_finite() && max_flow > 0.0 {
+                    None
+                } else {
+                    let lid = profile(&profiles, info, "US BR Lid Profile")?;
+                    high_flow.roadways[0].for_range(&upstream.points, &us_deck, lid)
                 };
                 let (ds_high, us_high) = (high("DS")?, high("US")?);
                 // field F of each face: the lowest deck elevation above the
@@ -621,6 +631,7 @@ pub fn read_bridges(
                     lid_min,
                     faces_above,
                     high_flow,
+                    range_roadway,
                     hw_max: floats(row, "HTAB HW Max")?,
                     chords: [(ds_soffit, high("DS")?), (us_soffit, high("US")?)],
                     bank_ground,

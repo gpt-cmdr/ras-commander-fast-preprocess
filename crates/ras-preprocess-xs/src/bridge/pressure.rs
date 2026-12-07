@@ -206,12 +206,12 @@ fn submergence(z: f32, head: f32, receiving_energy: f32, receiving_stage: f32) -
 }
 
 impl Roadway {
-    /// Spans from the face's ground and deck: breaks at the Manning stations,
+    /// Spans from the face's ground and deck: breaks at the supplied stations,
     /// the deck stations, the ground ends and where the ground crosses the
     /// deck. Crest = max(deck, ground) at each end.
     pub fn build(
         ground: &[[f32; 2]],
-        manning: &[[f32; 2]],
+        breakpoints: &[[f32; 2]],
         deck: &[[f32; 2]],
         banks: [f32; 2],
         coefficient: f32,
@@ -231,7 +231,7 @@ impl Roadway {
                 (None, None) => f32::NAN,
             }
         };
-        let mut stations: Vec<f32> = manning.iter().map(|m| m[0]).collect();
+        let mut stations: Vec<f32> = breakpoints.iter().map(|p| p[0]).collect();
         stations.extend(deck.iter().map(|p| p[0]));
         stations.push(first);
         stations.push(last);
@@ -303,6 +303,18 @@ impl Roadway {
             coefficient,
             section: None,
         }
+    }
+
+    /// The automatic discharge range integrates the authored roadway panels.
+    /// The lid retains station breaks where the deck profile collapses collinear points.
+    pub(super) fn for_range(
+        &self,
+        ground: &[[f32; 2]],
+        deck: &[[f32; 2]],
+        lid: &[[f32; 2]],
+    ) -> Option<Self> {
+        let roadway = Self::build(ground, lid, deck, self.banks, self.coefficient);
+        (roadway.spans != self.spans).then_some(roadway)
     }
 
     /// The roadway of a culvert: the weir core receives the upstream
@@ -1106,6 +1118,24 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn automatic_range_retains_authored_panels() {
+        let ground = [[0.0, 10.0], [20.0, 6.0], [80.0, 6.0], [100.0, 10.0]];
+        let deck = [[0.0, 8.0], [100.0, 8.0]];
+        let lid = [[0.0, 5.0], [30.0, 5.0], [30.0, 7.0], [100.0, 7.0]];
+        let roughness = [[0.0, 0.03], [30.0, 0.04], [50.0, 0.035]];
+        let road = Roadway::build(&ground, &roughness, &deck, [30.0, 50.0], 2.6);
+        let seed = road.for_range(&ground, &deck, &lid).unwrap();
+        assert_eq!(
+            seed.spans
+                .iter()
+                .map(|span| [span.left, span.right])
+                .collect::<Vec<_>>(),
+            [[0.0, 10.0], [10.0, 30.0], [30.0, 90.0], [90.0, 100.0]],
+        );
+        assert!(seed.for_range(&ground, &deck, &lid).is_none());
+    }
 
     /// Beaver downstream face spans with the native crossing station.
     fn beaver() -> Roadway {

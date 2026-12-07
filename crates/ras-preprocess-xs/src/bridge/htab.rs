@@ -307,7 +307,7 @@ impl BridgeSolver<'_> {
         // of the previous the native routine call, possibly another structure's) and
         // run field H, set to the upstream face's deck top; only the upstream
         // face is evaluated.
-        let road = &g.high_flow.roadways[0];
+        let road = g.range_roadway.as_ref().unwrap_or(&g.high_flow.roadways[0]);
         let deck_top = g.deck_low[1];
         let stale = self.stale_receiving;
         let w = |e: f32| match stale {
