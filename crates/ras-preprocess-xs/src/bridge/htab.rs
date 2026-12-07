@@ -228,6 +228,18 @@ impl BridgeSolver<'_> {
             hc_us.max(hc_ds) + 0.01,
             lc_us,
         );
+        // With standard step throughout, the low chord and deck do not
+        // mark hydraulic method transitions. Use the uninterrupted grid.
+        let uninterrupted_standard_step = g.methods.high_energy
+            && g.methods.energy
+            && g.methods.yarnell_k.is_none()
+            && g.methods.momentum_cd.is_none()
+            && !g.methods.wspro;
+        if uninterrupted_standard_step {
+            record.transition.done = true;
+            record.transition.absent = true;
+            record.low_chord.done = true;
+        }
         let mut calls = Vec::new();
         if finite {
             self.range_call(&mut record, &mut calls, max_flow)?;
@@ -270,7 +282,11 @@ impl BridgeSolver<'_> {
         Ok(Range {
             maximum,
             transition: record.transition_flow(),
-            low: record.low_flow(),
+            low: if uninterrupted_standard_step {
+                maximum
+            } else {
+                record.low_flow()
+            },
             carry: record.low_chord.above.1,
             calls,
         })

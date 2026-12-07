@@ -1355,9 +1355,12 @@ Both Canal bridges have horizontal soffits and pier caps that widen
 from 1.5 ft to 3 ft. The diagnostic constructs the stem as part of
 the ground profile and the widening cap as part of the soffit. The
 four faces reproduce 418 ground vertices and 288 soffit vertices
-bitwise against the retained Windows run file. Each bridge produces
-51 free-flow rows and 50 submerged curves, with one free-flow row
-bitwise per bridge. The stored curves require further qualification.
+bitwise against the retained Windows run file. Both bridges use
+standard step throughout, so the diagnostic skips the pressure
+transition and low-chord discharge searches. The first positive
+free-flow discharges are within 0.0023 cfs of Windows. Each bridge
+reproduces one of 51 free-flow rows bitwise. All 50 submerged curves
+still differ on each bridge.
 
 Baxter Lower Reach 44367 has computed ground elevations at three
 authored soffit-end stations. Applying the same eight-character
