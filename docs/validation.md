@@ -729,9 +729,10 @@ The native HDF has an empty `Geometry/Structures/Property Tables` group with
 hydraulics from the authored configuration at runtime. [HEC-RAS Geometric Preprocessor](https://www.hec.usace.army.mil/confluence/rasdocs/rasum/latest/performing-a-1d-unsteady-flow-analysis/performing-unsteady-flow-calculations/geometric-preprocessor)
 
 `all --out` and `xs-htab --out` build the 1D bundle for US Customary, 1D-only
-HEC-RAS 7.0.2 inline weirs and gated spillways with no separate structure
-rating family.
-Culvert groups, HTAB overrides, rating families and mixed 1D/2D layouts
+HEC-RAS 7.0.2 inline weirs, gated spillways, and inline culvert groups with no
+separate structure rating family (`Use RC Family = 0`, `HTAB RC Count = 0`, and
+an empty `Geometry/Structures/Property Tables` group).
+HTAB overrides, rating families and mixed 1D/2D layouts
 require native preprocessing. The refusal also applies when the engine
 cannot construct an auxiliary section from the crest and the adjacent
 bounding sections. HEC-RAS 6.6 and 6.4.1 require their native preprocessors.
@@ -753,6 +754,8 @@ tests exercise admission with both zero and multiple gate groups.
 | `RuleTimeOfDay.g01` | 35 | 1 | 64 |
 | `RulePoolAndLat.g01` | 35 | 1 | 64 |
 | `RuleAndTimeSeries.g01` | 35 | 1 | 67 |
+| `InlineStructureE.g01` | 57 | 1 | 66 |
+| `StPaul.g02` | 60 | 1 | 64 |
 
 For each geometry, the write-back check removed the generated tables from a
 copy of the native HDF, rebuilt the bundle with `all --out`, and applied

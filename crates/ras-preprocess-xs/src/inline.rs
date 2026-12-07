@@ -139,9 +139,17 @@ pub fn merged_inline_profile(
         let w_max = w.iter().copied().fold(f32::NEG_INFINITY, f32::max);
         let w_min = w.iter().copied().fold(f32::INFINITY, f32::min);
         if g.len() > 1 && w.len() > 1 {
+            let starts_inside = x == w_first && x_first < x;
+            let ends_inside = x == w_last && x < x_last;
+            if g == w && !starts_inside && !ends_inside {
+                for &z in &g {
+                    emit(&mut out, [x, z]);
+                }
+                continue;
+            }
             return Err("inline structure: ground and weir faces at one station");
         }
-        let ground_straddles = g.len() > 1 && !w.is_empty() && g_min < w_min && w_min <= g_max;
+        let ground_straddles = g.len() > 1 && !w.is_empty() && g_min < w_min && w_min < g_max;
         if ground_straddles
             && x_first < x_last
             && let [a, b] = g.as_slice()
@@ -326,6 +334,51 @@ mod tests {
                 [150.0, 5.0],
                 [200.0, 10.0]
             ]
+        );
+    }
+
+    #[test]
+    fn weir_touching_ground_face_top_and_coincident_vertical_step() {
+        // Weir reaches the top of an interior vertical ground rise at x=40, then
+        // shares an identical vertical step with the ground at x=60 before the
+        // ground rises above the weir at their shared right end x=70.
+        let ground = [
+            [0.0, 660.0],
+            [10.0, 640.0],
+            [40.0, 644.0],
+            [40.0, 654.5],
+            [60.0, 654.5],
+            [60.0, 645.5],
+            [70.0, 645.5],
+            [70.0, 660.0],
+        ];
+        let weir = [[0.0, 654.5], [60.0, 654.5], [60.0, 645.5], [70.0, 645.5]];
+        let merged = merged_inline_profile(&ground, &weir).unwrap();
+        assert_eq!(
+            bits(&merged),
+            bits(&[
+                [0.0, 660.0],
+                [2.75, 654.5],
+                [40.0, 654.5],
+                [60.0, 654.5],
+                [60.0, 645.5],
+                [70.0, 645.5],
+                [70.0, 660.0],
+            ])
+        );
+
+        // Non-identical vertical faces at one station remain refused.
+        let mismatched_weir = [[0.0, 654.5], [60.0, 654.5], [60.0, 646.0], [70.0, 646.0]];
+        assert_eq!(
+            merged_inline_profile(&ground, &mismatched_weir),
+            Err("inline structure: ground and weir faces at one station")
+        );
+
+        // Coincident vertical faces at an interior weir end remain refused.
+        let ending_weir = [[0.0, 654.5], [60.0, 654.5], [60.0, 645.5]];
+        assert_eq!(
+            merged_inline_profile(&ground, &ending_weir),
+            Err("inline structure: ground and weir faces at one station")
         );
     }
 }

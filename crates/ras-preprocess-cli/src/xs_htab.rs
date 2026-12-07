@@ -463,12 +463,13 @@ pub fn sibling_text_geometry(g_hdf: &std::path::Path) -> Option<PathBuf> {
 const STRUCTURE_TABLES: &str = "Geometry/Structures/Property Tables";
 
 /// The native preprocessor emits an empty rating-family group for these inline forms.
+/// Inline culvert groups without a rating family (`Use RC Family = 0`, `HTAB RC Count = 0`)
+/// are evaluated by the solver at runtime and emit no structure property tables.
 fn inline_form_refusal(row: &BTreeMap<String, AttrValue>) -> Option<&'static str> {
     if row.get("Mode").and_then(AttrValue::as_str).map(str::trim) != Some("") {
         return Some("expected the inline weir or gated spillway mode");
     }
     for field in [
-        "Culvert Groups",
         "Use RC Family",
         "Use Override HTabIBCurves",
         "HTAB RC Count",
@@ -1361,11 +1362,14 @@ mod inline_tests {
             ("HTAB RC Count".into(), AttrValue::I64(0)),
         ]);
         for gates in [0, 3] {
-            row.insert("Gate Groups".into(), AttrValue::I64(gates));
-            assert_eq!(inline_form_refusal(&row), None);
+            for culverts in [0, 2] {
+                row.insert("Gate Groups".into(), AttrValue::I64(gates));
+                row.insert("Culvert Groups".into(), AttrValue::I64(culverts));
+                assert_eq!(inline_form_refusal(&row), None);
+            }
         }
+        row.insert("Culvert Groups".into(), AttrValue::I64(0));
         for field in [
-            "Culvert Groups",
             "Use RC Family",
             "Use Override HTabIBCurves",
             "HTAB RC Count",
