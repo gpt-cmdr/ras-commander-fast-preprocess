@@ -608,9 +608,22 @@ impl<'a, 's> Approach<'a, 's> {
         if ok {
             best = Some(z);
         }
-        // Top band, released above the crest.
+        // Vertical bank faces can change the critical minimum when the
+        // ineffective areas are released. Check reuse in the released section.
+        let section = self.section.section();
+        let vertical_banks = section.banks.iter().all(|&bank| {
+            section
+                .points
+                .windows(2)
+                .any(|p| p[0][0] == bank && p[1][0] == bank && p[0][1] != p[1][1])
+        });
+        let check = if vertical_banks {
+            released
+        } else {
+            Mode::Natural
+        };
         let mut evaluated = Vec::new();
-        let found = self.parabolic(flow, released, Mode::Natural, cache, &mut evaluated);
+        let found = self.parabolic(flow, released, check, cache, &mut evaluated);
         trace.parabolic.push(evaluated);
         if let Some((stage, _)) = found {
             CACHE.with(|c| c.borrow_mut().insert(id.clone(), Cached { stage, flow }));

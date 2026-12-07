@@ -1214,7 +1214,7 @@ reported independent bridge refusals.
 | --- | ---: | ---: |
 | `Beav_Culvert.g01` | 51/51 | 0 |
 | `Diamond.g01` | 51/51 | 1 |
-| `BeaverSALeak.g01` | 32/51 | 0 |
+| `BeaverSALeak.g01` | 51/51 | 0 |
 | `GroundwaterInterac.g02`, plan 02 with legacy bridge conversion disabled | 41/51 | 2 |
 | `JunctionHydraulics.g01` | 41/51 | 2 |
 | `JunctionHydraulics.g02` | 41/51 | 2 |
@@ -1235,14 +1235,17 @@ Beaver and BeaverSALeak each have six box barrels. Beaver's barrels are
 6 ft high and 40 ft long with Manning's n of 0.013. BeaverSALeak's are
 10 ft high and 90 ft long with Manning's n of 0.030. Both specify a 220 ft
 HTAB maximum headwater. The roadway crests are 216.93 ft and 215 ft.
-The BeaverSALeak free-flow discharge grid matches Windows bitwise. Two
-roadway-coupled point solves at 43,311.40 and 48,851.83 cubic feet per
-second account for four different free-flow rows after monotonic cleanup.
-On submerged curve 49, the preceding stage cutoff supplies a discharge
-above the free-flow limit. Curve 50 returns to the free-flow limit
-because curve 49 ends below the maximum headwater. The two grids match
-that Windows behavior. BeaverSALeak still matches 32 of 51 complete
-curves because the roadway balance and curve endpoints differ.
+BeaverSALeak has vertical faces at both banks of its approach section.
+Checking the reusable critical depth with ineffective areas released
+reproduces the two free-flow stages at 43,311.40 and 48,851.83 cubic feet
+per second and the three stages on submerged curves 36 through 38. The
+free-flow curve matches Windows bitwise. On submerged curve 49, the
+preceding stage cutoff supplies a discharge above the free-flow limit.
+Curve 50 returns to that limit because curve 49 ends below the maximum
+headwater. When curves 48 and 49 end above both limits, extending the
+last in-range segment to the free-flow discharge limit reproduces their
+packed endpoints. Curve 50 keeps its computed point at that discharge.
+Both BeaverSALeak arrays match Windows bitwise on both input routes.
 
 Windows HEC-RAS 7.0.2 supplies the reference for culvert rating tables
 and solver handoff. The retained Slurm Wine captures from jobs 82503,
@@ -1251,6 +1254,15 @@ and Wine `Info` and `Values` arrays match bitwise on Multiple Culverts,
 Beaver, the authored-maximum arch, Diamond, BeaverSALeak, normalized
 GroundwaterInterac, Junction Hydraulics `g01` and `g02`,
 `3Reach_with_Lat.g01`, and `3ReachUnsteady.g01`.
+
+The Beaver geometry matches all 104 Windows datasets after the dedicated
+1D and culvert writers apply 25 cross-section, 39 connectivity, and two
+culvert datasets. The other 38 datasets are preserved from the staged
+geometry. Dataset layouts and attributes on 126 HDF objects match.
+The BeaverSALeak write-back likewise matches all 110 datasets, including
+68 regenerated datasets, and the attributes on all 134 HDF objects.
+Both combined write-backs used validation overrides, and the resulting
+files have different SHA-256 digests from their goldens.
 
 The Windows Beaver handoff used the Rust-generated `Info` and `Values`
 with the existing internal boundary tables enabled. Both rating arrays

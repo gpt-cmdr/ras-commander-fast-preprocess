@@ -338,6 +338,8 @@ fn thin(mut c: Vec<Row>, flag: bool, hw_max: f32, free: &[Row]) -> Vec<Row> {
     if n == 1 {
         return c;
     }
+    let q_max = free[free.len() - 1][0];
+    let end_above_both_limits = c[n - 1][0] > q_max && c[n - 1][1] > hw_max + DELTA;
     let last;
     if n == 2 {
         if c[0][1] + DELTA <= c[1][1] {
@@ -442,12 +444,21 @@ fn thin(mut c: Vec<Row>, flag: bool, hw_max: f32, free: &[Row]) -> Vec<Row> {
         }
         c[end][0] = q;
     }
-    let q_max = free[free.len() - 1][0];
     if c[c.len() - 1][0] > q_max {
-        let i = first_at_or_above(&c, 0, q_max).expect("last row is above");
+        let mut i = first_at_or_above(&c, 0, q_max).expect("last row is above");
         if c[i][0] != q_max {
-            let h = interpolate(c[i][0], c[i][1], c[i - 1][0], c[i - 1][1], q_max);
-            c[i] = [q_max, h];
+            // When the end exceeds both limits, extend the last in-range
+            // segment to Qmax if its headwater still lies within the range.
+            let extended_headwater = (end_above_both_limits && i >= 2 && c[i - 2][0] < c[i - 1][0])
+                .then(|| interpolate(c[i - 1][0], c[i - 1][1], c[i - 2][0], c[i - 2][1], q_max))
+                .filter(|&h| h <= hw_max);
+            let headwater = if let Some(h) = extended_headwater {
+                i -= 1;
+                h
+            } else {
+                interpolate(c[i][0], c[i][1], c[i - 1][0], c[i - 1][1], q_max)
+            };
+            c[i] = [q_max, headwater];
         }
         c.truncate(i + 1);
     }
@@ -721,6 +732,28 @@ mod tests {
         assert_eq!(
             seed_grid_capped(6.0, &free, 4, f32::INFINITY).unwrap(),
             [0.0, (1.0 / 3.0) * 100.0, (2.0 / 3.0) * 100.0, 100.0]
+        );
+    }
+
+    #[test]
+    fn thinning_at_both_limits_extends_the_last_in_range_segment() {
+        let free = [[0.0, 5.0], [10.0, 10.0]];
+        let curve = vec![[0.0, 5.0], [4.0, 6.0], [8.0, 7.0], [12.0, 11.0]];
+        assert_eq!(
+            thin(curve, false, 10.0, &free),
+            [[0.0, 5.0], [4.0, 6.0], [10.0, 7.5]]
+        );
+
+        let curve = vec![
+            [0.0, 5.0],
+            [4.0, 6.0],
+            [8.0, 7.0],
+            [10.0, 8.0],
+            [12.0, 11.0],
+        ];
+        assert_eq!(
+            thin(curve, false, 10.0, &free),
+            [[0.0, 5.0], [4.0, 6.0], [8.0, 7.0], [10.0, 8.0]]
         );
     }
 
