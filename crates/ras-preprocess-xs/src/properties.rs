@@ -1,5 +1,5 @@
 use crate::Section;
-use crate::hydraulic::PreparedSection;
+use crate::hydraulic::{PreparedSection, stamp_obstructions};
 use crate::pilot::pilot_top;
 
 /// The native missing value.
@@ -125,7 +125,13 @@ pub fn overbank_storage_elevation(section: &Section) -> Option<f32> {
     if left_empty && right_empty {
         return Some(MISSING_VALUE);
     }
-    let profile = levee_profile(section);
+    let profile = if section.obstructions.is_empty() {
+        levee_profile(section)
+    } else {
+        stamp_obstructions(points, &section.obstructions)
+            .ok()?
+            .unwrap_or_else(|| levee_profile(section))
+    };
     let left_points = if left_empty {
         &profile[..0]
     } else {
@@ -298,5 +304,28 @@ mod tests {
         s.grid.start = -17.2;
         assert_eq!(s.grid_start(), zmn + 0.05);
         assert_eq!(s.elevations().unwrap()[0], -17.37);
+    }
+
+    #[test]
+    fn z_ob_store_uses_obstruction_stamped_overbank_profile() {
+        let mut s = section(
+            &[
+                [0.0, 500.0],
+                [50.0, 455.0],
+                [100.0, 480.0],
+                [150.0, 460.0],
+                [200.0, 440.0],
+                [250.0, 460.0],
+                [300.0, 500.0],
+            ],
+            [150.0, 250.0],
+        );
+        assert_eq!(overbank_storage_elevation(&s), Some(455.0));
+        s.obstructions.push(crate::ObstructionBlock {
+            left: 0.0,
+            right: 100.0,
+            elevation: 999.0,
+        });
+        assert_eq!(overbank_storage_elevation(&s), Some(460.0));
     }
 }
