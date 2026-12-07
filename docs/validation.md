@@ -1372,6 +1372,18 @@ reproduces 49 of 50, with a residual in curve 42. Read-only
 cross-section and connectivity comparisons are bitwise on all 64
 evaluated datasets across these three Kentwood geometries.
 
+For the stock and 90% cases, a qualification-only write-back replaced
+66 datasets, including the two packed bridge datasets, and 10 integer
+attributes in disposable copies. Both copies match the Windows 7.0.2
+reference across all 104 unique geometry datasets and 101 attribute
+paths. Four additional paths are hard links to regenerated cross-section
+tables. Windows 7.0.2 solved plan 03 through `RasCmdr.compute_plan` for
+each reference and regenerated copy. With the plan set to reuse the
+geometry and internal-boundary tables, both pairs retain all 66
+generated datasets in the plan HDF and match all 111 non-diagnostic
+result datasets bitwise. The three changing result datasets record the
+compute messages and processes.
+
 The remaining differences include elevations and curve row counts. Every
 1D bridge geometry remains refused by `all`. HEC-RAS 6.6 and 6.4.1 bridge
 equivalence remains unverified. WSPRO and other unsupported bridge
