@@ -446,7 +446,7 @@ pub struct OneD {
     pub topology: ras_commander_fast_preprocess_xs::Topology,
     /// `Geometry/Storage Areas/Polygon Area`, when the geometry has storage areas.
     pub polygon_area: Option<ras_commander_fast_preprocess_xs::Product>,
-    storage_rating: Option<Value>,
+    storage_ratings: Vec<Value>,
     pub read_seconds: f64,
     pub compute_seconds: f64,
     source_inputs: SourceInputs,
@@ -495,6 +495,49 @@ fn structure_text<'a>(row: &'a BTreeMap<String, AttrValue>, name: &str) -> &'a s
         .trim()
 }
 
+fn collect_storage_ratings(
+    hdf: &GeometryHdf,
+    rows: &[BTreeMap<String, AttrValue>],
+    mixed: bool,
+) -> (
+    Vec<String>,
+    Vec<ras_commander_fast_preprocess_xs::culvert::StorageRatingRequest>,
+) {
+    let mut reasons = Vec::new();
+    let mut requests: Vec<ras_commander_fast_preprocess_xs::culvert::StorageRatingRequest> =
+        Vec::new();
+    for (index, row) in rows
+        .iter()
+        .enumerate()
+        .filter(|(_, row)| structure_text(row, "Type") == "Connection")
+    {
+        let integer = |name: &str| row.get(name).and_then(AttrValue::as_i64).unwrap_or(0);
+        // Native evaluates a Weir/Gate/Culverts connection with Use RC Family through a
+        // rating family (Structures/Property Tables), culverts or not.
+        let family =
+            structure_text(row, "Mode") == "Weir/Gate/Culverts" && integer("Use RC Family") != 0;
+        if family || integer("Culvert Groups") > 0 {
+            if !mixed
+                && let Ok(request) =
+                    ras_commander_fast_preprocess_xs::culvert::StorageRatingRequest::read(
+                        hdf, index,
+                    )
+                && !requests
+                    .iter()
+                    .any(|existing| existing.name == request.name)
+            {
+                requests.push(request);
+                continue;
+            }
+            reasons.push(format!(
+                "sa-connections: connection {} is evaluated through a rating family, which the engine does not compute",
+                structure_text(row, "Connection")
+            ));
+        }
+    }
+    (reasons, requests)
+}
+
 /// Inline forms whose native preprocessing products this engine cannot reproduce.
 pub(crate) fn inline_refusals(
     hdf: &GeometryHdf,
@@ -519,14 +562,19 @@ pub(crate) fn inline_refusals(
         reasons.push("inline-structures: matching HDF structure attributes are required".into());
     }
     if inline_count > 0 {
-        if hdf.area_names().is_ok_and(|areas| !areas.is_empty()) {
+        let has_2d = hdf.area_names().is_ok_and(|areas| !areas.is_empty());
+        if has_2d {
             reasons.push(
                 "inline-structures: mixed 1D/2D geometries require native preprocessing".into(),
             );
         }
         if let Ok(group) = hdf.file().group(STRUCTURE_TABLES) {
             let (groups, datasets) = group.member_names()?;
-            if !groups.is_empty() || !datasets.is_empty() {
+            let (_, qualified_storage) = collect_storage_ratings(hdf, rows, has_2d);
+            let unexpected_group = groups
+                .iter()
+                .any(|g| !qualified_storage.iter().any(|r| r.name == *g));
+            if unexpected_group || !datasets.is_empty() {
                 reasons.push("inline-structures: existing structure rating tables require native preprocessing".into());
             }
         }
@@ -540,7 +588,7 @@ fn structure_refusals(
     mixed: bool,
 ) -> Result<(
     Vec<String>,
-    Option<ras_commander_fast_preprocess_xs::culvert::StorageRatingRequest>,
+    Vec<ras_commander_fast_preprocess_xs::culvert::StorageRatingRequest>,
 )> {
     let features = features::scan(hdf)?;
     let inline_count = features.count(Component::InlineStructures);
@@ -554,35 +602,8 @@ fn structure_refusals(
     {
         reasons.push("pump-stations: the pump attributes are missing from the HDF".to_owned());
     }
-    let mut storage_rating = None;
-    for (index, row) in rows
-        .iter()
-        .enumerate()
-        .filter(|(_, row)| structure_text(row, "Type") == "Connection")
-    {
-        let integer = |name: &str| row.get(name).and_then(AttrValue::as_i64).unwrap_or(0);
-        // Native evaluates a Weir/Gate/Culverts connection with Use RC Family through a
-        // rating family (Structures/Property Tables), culverts or not.
-        let family =
-            structure_text(row, "Mode") == "Weir/Gate/Culverts" && integer("Use RC Family") != 0;
-        if family || integer("Culvert Groups") > 0 {
-            if !mixed
-                && inline_count == 0
-                && storage_rating.is_none()
-                && let Ok(request) =
-                    ras_commander_fast_preprocess_xs::culvert::StorageRatingRequest::read(
-                        hdf, index,
-                    )
-            {
-                storage_rating = Some(request);
-                continue;
-            }
-            reasons.push(format!(
-                "sa-connections: connection {} is evaluated through a rating family, which the engine does not compute",
-                structure_text(row, "Connection")
-            ));
-        }
-    }
+    let (storage_reasons, storage_ratings) = collect_storage_ratings(hdf, &rows, mixed);
+    reasons.extend(storage_reasons);
     let file = hdf.file();
     if mixed {
         for row in &rows {
@@ -618,7 +639,7 @@ fn structure_refusals(
             ));
         }
     }
-    Ok((reasons, storage_rating))
+    Ok((reasons, storage_ratings))
 }
 
 /// Compute every 1D dataset of a geometry. Refuses ([`ras_commander_fast_preprocess_xs::Refused`]) when
@@ -739,7 +760,8 @@ fn compute_with_scope(
     } else {
         xs::tables(&geometry, junction_layouts)?
     };
-    let storage_rating = if let Some(request) = storage_request {
+    let mut storage_ratings = Vec::with_capacity(storage_request.len());
+    for (idx, request) in storage_request.into_iter().enumerate() {
         let family = request.hydraulics.compute().map_err(|error| xs::Refused {
             reasons: vec![format!("sa-connections: {}: {error:#}", request.name)],
         })?;
@@ -754,14 +776,13 @@ fn compute_with_scope(
             shape: vec![family.values.len(), 2],
             values: xs::Values::F32(family.values.into_iter().flatten().collect()),
         });
-        Some(json!({
+        storage_ratings.push(json!({
             "name": request.name,
             "edited": request.edited,
             "structure_node": request.structure_node,
-        }))
-    } else {
-        None
-    };
+            "curve_number": idx + 1,
+        }));
+    }
     let compute_seconds = computed.elapsed().as_secs_f64();
     ensure!(
         source_inputs == SourceInputs::capture(hdf)?,
@@ -777,7 +798,7 @@ fn compute_with_scope(
         tables,
         topology,
         polygon_area,
-        storage_rating,
+        storage_ratings,
         read_seconds,
         compute_seconds,
         source_inputs,
@@ -859,7 +880,12 @@ impl OneD {
             "corrections": [],
             "section_count": self.tables.sections,
             "inline_count": self.inline_count,
-            "storage_rating": self.storage_rating,
+            "storage_rating": if self.storage_ratings.len() == 1 {
+                self.storage_ratings.first().cloned()
+            } else {
+                None
+            },
+            "storage_ratings": self.storage_ratings,
             "sections": self.authored_section_ids,
             "junctions": self.junctions,
             "slice_width": self.tables.slice_width,

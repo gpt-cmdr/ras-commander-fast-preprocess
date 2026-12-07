@@ -156,23 +156,33 @@ def layout(name: str, shape: tuple[int, ...], sections: int) -> dict:
     raise ValueError(f"no native layout for {name}")
 
 
-def storage_rating_group(manifest: dict) -> str | None:
-    rating = manifest.get("storage_rating")
-    if rating is None:
-        return None
-    _check(isinstance(rating, dict), "invalid storage rating metadata")
-    name = rating.get("name")
-    _check(isinstance(name, str) and name not in ("", ".", "..") and
-           not any(c in name for c in '/\\:*?"<>|'),
-           "invalid storage rating family name")
-    edited = rating.get("edited")
-    _check(isinstance(edited, str) and len(edited) == 18 and edited.isascii(),
-           "invalid storage rating edit timestamp")
-    node = rating.get("structure_node")
-    _check(type(node) is int and 0 < node <= np.iinfo(np.int32).max,
-           "invalid storage rating structure node")
-    _check(not manifest.get("inline_count"), "combined inline and storage rating families are unsupported")
-    return f"{STRUCTURE_TABLES}/{name}"
+def storage_rating_entries(manifest: dict) -> list[tuple[str, dict]]:
+    raw = manifest.get("storage_ratings")
+    if raw is None:
+        single = manifest.get("storage_rating")
+        raw = [] if single is None else [single]
+    _check(isinstance(raw, list), "invalid storage ratings metadata")
+    out: list[tuple[str, dict]] = []
+    seen: set[str] = set()
+    for idx, rating in enumerate(raw):
+        _check(isinstance(rating, dict), "invalid storage rating metadata")
+        name = rating.get("name")
+        _check(isinstance(name, str) and name not in ("", ".", "..") and
+               not any(c in name for c in '/\\:*?"<>|'),
+               "invalid storage rating family name")
+        _check(name not in seen, f"duplicate storage rating family {name!r}")
+        seen.add(name)
+        edited = rating.get("edited")
+        _check(isinstance(edited, str) and len(edited) == 18 and edited.isascii(),
+               "invalid storage rating edit timestamp")
+        node = rating.get("structure_node")
+        _check(type(node) is int and 0 < node <= np.iinfo(np.int32).max,
+               "invalid storage rating structure node")
+        curve_number = rating.get("curve_number", idx + 1)
+        _check(type(curve_number) is int and curve_number == idx + 1,
+               "invalid storage rating curve number")
+        out.append((f"{STRUCTURE_TABLES}/{name}", rating))
+    return out
 
 
 def expected_inventory(manifest: dict) -> dict[str, tuple[str, int]]:
@@ -188,7 +198,7 @@ def expected_inventory(manifest: dict) -> dict[str, tuple[str, int]]:
     inv.update({f"{FLOW}/{s}": ("<f4", width) for s in SLICES})
     inv.update({f"{XSEC_PROPERTIES}/{p}": ("<f4", 0) for p in PROPERTIES_F4})
     inv.update({f"{XSEC_PROPERTIES}/{p}": ("<i4", 0) for p in PROPERTIES_I4})
-    if (group := storage_rating_group(manifest)) is not None:
+    for group, _ in storage_rating_entries(manifest):
         inv.update({f"{group}/Info": ("<i4", 2), f"{group}/Values": ("<f4", 2)})
     return inv
 
@@ -348,19 +358,20 @@ def validate(manifest: dict, t: dict[str, np.ndarray], target: h5py.File) -> lis
     for name, a in t.items():
         if a.dtype.kind == "f":
             _check_finite_table(name, a, target)
-    if (group := storage_rating_group(manifest)) is not None:
-        values = t[f"{group}/Values"]
-        counts = _packed(t[f"{group}/Info"], values.shape[0], "Storage culvert Info")
-        _check(len(counts) == 51 and counts[0] == 50, "unexpected storage rating dimensions")
-        metadata = manifest["storage_rating"]
+    ratings = storage_rating_entries(manifest)
+    if ratings:
         authored = target[STRUCTURE_ATTRIBUTES][()]
-        matching = [row for row in authored if row["Type"].strip() == b"Connection"
-                    and row["Connection"].strip() == metadata["name"].encode()]
-        _check(len(matching) == 1 and
-               matching[0]["Last Edited"].strip() == metadata["edited"].encode() and
-               matching[0]["SNN ID"] == metadata["structure_node"],
-               "storage rating family identity differs from authored structure attributes")
-        _check(bool(np.all(values[:, 0] >= 0)), "negative storage rating discharge")
+        for group, metadata in ratings:
+            values = t[f"{group}/Values"]
+            counts = _packed(t[f"{group}/Info"], values.shape[0], "Storage rating Info")
+            _check(len(counts) == 51 and counts[0] == 50, "unexpected storage rating dimensions")
+            matching = [row for row in authored if row["Type"].strip() == b"Connection"
+                        and row["Connection"].strip() == metadata["name"].encode()]
+            _check(len(matching) == 1 and
+                   matching[0]["Last Edited"].strip() == metadata["edited"].encode() and
+                   matching[0]["SNN ID"] == metadata["structure_node"],
+                   "storage rating family identity differs from authored structure attributes")
+            _check(bool(np.all(values[:, 0] >= 0)), "negative storage rating discharge")
     for stem, cols in (("XSEC", 23), ("Cell", 3), ("Junction Cell", 3)):
         info = t.get(f"{PROPERTY_TABLES}/{stem} Info")
         if info is None:
@@ -452,7 +463,7 @@ def check_source_inputs(f: h5py.File, manifest: dict, role: str) -> None:
            and isinstance(recorded.get("datasets"), dict),
            "bundle is missing authored input fingerprints; regenerate the bundle")
     paths = set(AUTHORED)
-    if manifest.get("storage_rating") is None and CULVERT_ATTRIBUTES not in recorded["datasets"]:
+    if not storage_rating_entries(manifest) and CULVERT_ATTRIBUTES not in recorded["datasets"]:
         paths.remove(CULVERT_ATTRIBUTES)
     _check(recorded["datasets"].keys() == paths,
            "bundle is missing authored input fingerprints; regenerate the bundle")
@@ -485,9 +496,10 @@ def check_target(
         else 0
     )
     _check(target_inline_count == inline_count, "the target's inline structure count differs from the bundle's")
+    expected_rating_names = {meta["name"] for _, meta in storage_rating_entries(manifest)}
     if inline_count:
         families = f.get(STRUCTURE_TABLES)
-        _check(families is None or (isinstance(families, h5py.Group) and not len(families)),
+        _check(families is None or (isinstance(families, h5py.Group) and set(families).issubset(expected_rating_names)),
                "the target has structure rating tables")
     gp = f.get(GEOM_PREPROCESS)
     if manifest.get("connectivity") is None:
@@ -557,13 +569,13 @@ def create_attr(obj, name: str, value) -> None:
     aid.write(np.ascontiguousarray(a), mtype=tid)
 
 
-def storage_rating_attributes(group: str, metadata: dict, arrays: dict[str, np.ndarray]) -> dict:
+def storage_rating_attributes(group: str, metadata: dict, arrays: dict[str, np.ndarray], default_curve_number: int = 1) -> dict:
     info = arrays[f"{group}/Info"]
     return {
         "Edited Date/Time": np.asarray(metadata["edited"].encode(), dtype="S18"),
         "Encroachment": np.asarray(b"False", dtype="S5"),
         "Free Flow points": np.int32(info[0, 1]),
-        "IB Curve Number": np.int32(1),
+        "IB Curve Number": np.int32(metadata.get("curve_number", default_curve_number)),
         "Max number Submerged points": np.int32(info[1:, 1].max()),
         "Number Curves": np.int32(info.shape[0]),
         "SSN ID": np.int32(metadata["structure_node"]),
@@ -600,23 +612,24 @@ def write(f: h5py.File, manifest: dict, arrays: dict[str, np.ndarray]) -> None:
     if "ICS" in props.attrs:
         del props.attrs["ICS"]
     props.attrs.create("ICS", np.int32(n))
-    if manifest.get("inline_count", 0):
+    ratings = storage_rating_entries(manifest)
+    if manifest.get("inline_count", 0) and not ratings:
         families = f.require_group(STRUCTURE_TABLES)
         families.attrs["NRCF"] = np.int32(0)
-    if (group := storage_rating_group(manifest)) is not None:
+    if ratings:
         parent = f[STRUCTURE_TABLES]
-        _check(set(parent) == {manifest["storage_rating"]["name"]},
+        _check(set(parent) == {meta["name"] for _, meta in ratings},
                "unexpected additional structure rating family")
-        parent.attrs["NRCF"] = np.int32(1)
-        family = f[group]
-        metadata = manifest["storage_rating"]
-        for attr, value in storage_rating_attributes(group, metadata, arrays).items():
-            if attr in family.attrs:
-                del family.attrs[attr]
-            if np.asarray(value).dtype.kind == "S":
-                create_attr(family, attr, value)
-            else:
-                family.attrs.create(attr, value)
+        parent.attrs["NRCF"] = np.int32(len(ratings))
+        for idx, (group, metadata) in enumerate(ratings):
+            family = f[group]
+            for attr, value in storage_rating_attributes(group, metadata, arrays, idx + 1).items():
+                if attr in family.attrs:
+                    del family.attrs[attr]
+                if np.asarray(value).dtype.kind == "S":
+                    create_attr(family, attr, value)
+                else:
+                    family.attrs.create(attr, value)
     if manifest.get("corrections"):
         f.attrs[CORRECTIONS_ATTRIBUTE] = np.bytes_(";".join(c["id"] for c in manifest["corrections"]))
 
@@ -647,19 +660,20 @@ def write_back(target: Path, bundle: Path, output: Path, check_source: bool = Tr
             if conn:
                 write_connectivity(f, conn, conn_arrays)
         with h5py.File(tmp, "r") as f:
-            if manifest.get("inline_count", 0):
+            ratings = storage_rating_entries(manifest)
+            if manifest.get("inline_count", 0) and not ratings:
                 families = f[STRUCTURE_TABLES]
                 if len(families) or families.attrs["NRCF"] != np.int32(0):
                     raise RuntimeError("empty structure rating-family group failed readback")
-            if (group := storage_rating_group(manifest)) is not None:
-                metadata = manifest["storage_rating"]
-                family = f[group]
-                expected = storage_rating_attributes(group, metadata, arrays)
-                if f[STRUCTURE_TABLES].attrs["NRCF"] != np.int32(1):
+            if ratings:
+                if f[STRUCTURE_TABLES].attrs["NRCF"] != np.int32(len(ratings)):
                     raise RuntimeError("storage rating family count failed readback")
-                for attr, value in expected.items():
-                    if family.attrs[attr] != value:
-                        raise RuntimeError(f"{group}@{attr} failed readback")
+                for idx, (group, metadata) in enumerate(ratings):
+                    family = f[group]
+                    expected = storage_rating_attributes(group, metadata, arrays, idx + 1)
+                    for attr, value in expected.items():
+                        if family.attrs[attr] != value:
+                            raise RuntimeError(f"{group}@{attr} failed readback")
             for name, a in arrays.items():
                 d = f[name]
                 if d.shape != a.shape or d[()].tobytes() != a.astype(d.dtype).tobytes():

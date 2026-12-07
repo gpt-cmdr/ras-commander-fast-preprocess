@@ -423,7 +423,7 @@ impl Roadway {
             }
             let (s, r_s) = submergence(z, head, receiving_energy, receiving_stage);
             let o = 1.0f32;
-            let power = f64::from(head).powf(1.5) as f32;
+            let power = crate::native_powf(head, 1.5);
             let q = power * (((s * self.coefficient) * o) * length);
             let middle = (left + right) / 2.0;
             let zone = if middle < self.banks[0] {

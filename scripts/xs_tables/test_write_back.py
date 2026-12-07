@@ -147,3 +147,29 @@ class CheckTargetTest(unittest.TestCase):
         with h5py.File(self.target, "r") as f:
             with self.assertRaisesRegex(ValueError, "native auxiliary cross-section layout differs"):
                 xs.check_target(f, self.manifest, self.source, conn, retain_connectivity=False)
+
+    def test_multiple_storage_ratings_with_inline_structures(self):
+        self.manifest["inline_count"] = 1
+        self.manifest["slice_width"] = 3
+        self.manifest["junctions"] = []
+        self.manifest["storage_ratings"] = [
+            {"name": "2074", "edited": "21Nov2011 08:58:18", "structure_node": 28, "curve_number": 1},
+            {"name": "2076", "edited": "21Nov2011 08:59:11", "structure_node": 29, "curve_number": 2},
+        ]
+        entries = xs.storage_rating_entries(self.manifest)
+        self.assertEqual([g for g, _ in entries], [
+            f"{xs.STRUCTURE_TABLES}/2074",
+            f"{xs.STRUCTURE_TABLES}/2076",
+        ])
+        inv = xs.expected_inventory(self.manifest)
+        self.assertIn(f"{xs.STRUCTURE_TABLES}/2074/Info", inv)
+        self.assertIn(f"{xs.STRUCTURE_TABLES}/2076/Values", inv)
+
+        # Duplicate family names are rejected.
+        bad = dict(self.manifest)
+        bad["storage_ratings"] = [
+            {"name": "2074", "edited": "21Nov2011 08:58:18", "structure_node": 28, "curve_number": 1},
+            {"name": "2074", "edited": "21Nov2011 08:59:11", "structure_node": 29, "curve_number": 2},
+        ]
+        with self.assertRaisesRegex(ValueError, "duplicate storage rating family"):
+            xs.storage_rating_entries(bad)
