@@ -12,8 +12,8 @@ use ras_commander_fast_preprocess_hdf::GeometryHdf;
 use crate::bridge::geometry::{Face, pairs, profile, rectangular_face, rectangular_window};
 use crate::bridge::{SectionHydraulics, tailwaters};
 use crate::culvert::{
-    PointSolve, Range, RatingRangeInputs, find_rating_range, inlet_area_sum, read_group,
-    upstream_stage,
+    PointSolve, Range, RatingRangeInputs, assign_reference_discharge, find_rating_range,
+    inlet_area_sum, read_group, reference_discharge_bounds, upstream_stage,
 };
 use crate::geometry::{Record, floats, integer, read_geometry, records, text};
 use crate::hydraulic::sum_f32;
@@ -395,6 +395,49 @@ fn split_by_area(areas: &[f32], discharge: f32) -> Result<Vec<f32>> {
         .collect())
 }
 
+/// Allocate the residual discharge in a trial split. The reference opening's
+/// input retains its previous trial flow. Other openings supply their
+/// updated, bounded discharges, with zero for dry openings.
+pub fn rebalance_opening_discharge(
+    provisional: &[f32],
+    reference: usize,
+    total: f32,
+    iteration: usize,
+    reference_limits: [f32; 2],
+    active_count_changed: bool,
+) -> Result<Vec<f32>> {
+    let [lower, upper] = reference_limits;
+    ensure!(
+        reference < provisional.len()
+            && total.is_finite()
+            && total > 0.0
+            && provisional.iter().all(|flow| (0.0..=total).contains(flow))
+            && 0.0 <= lower
+            && lower <= upper
+            && upper <= total,
+        "invalid multiple-opening trial discharges"
+    );
+    let bounds = reference_discharge_bounds(
+        provisional[reference],
+        iteration,
+        reference_limits,
+        active_count_changed,
+    );
+    let other_total = sum_f32(
+        provisional
+            .iter()
+            .enumerate()
+            .filter_map(|(index, &flow)| (index != reference).then_some(flow)),
+    );
+    let mut adjusted = provisional.to_vec();
+    assign_reference_discharge(&mut adjusted, reference, total, other_total, bounds);
+    ensure!(
+        adjusted.iter().all(|flow| (0.0..=total).contains(flow)),
+        "unbalanced multiple-opening trial discharges"
+    );
+    Ok(adjusted)
+}
+
 /// Upstream headwater of the entire approach section for a settled opening split.
 /// Inputs are pairs of opening discharge and upstream energy.
 pub fn flow_weighted_headwater(
@@ -529,6 +572,23 @@ mod tests {
         );
         assert!(split_by_area(&[0.0, 0.0], 120.0).is_err());
         assert_eq!(split_by_area(&[0.0, 0.0], 0.0).unwrap(), vec![0.0, 0.0]);
+    }
+
+    #[test]
+    fn trial_split_recomputes_the_residual_after_redistribution() {
+        let cases = [
+            ([50.0, 25.0, 25.0, 0.0], 0, false, [50.0, 25.0, 25.0, 0.0]),
+            ([10.0, 25.0, 25.0, 0.0], 9, false, [87.0, 6.5, 6.5, 0.0]),
+            ([10.0, 25.0, 25.0, 0.0], 9, true, [80.5, 9.75, 9.75, 0.0]),
+            ([20.0, 50.0, 50.0, 0.0], 0, false, [90.0, 5.0, 5.0, 0.0]),
+        ];
+        for (flows, iteration, changed, expected) in cases {
+            assert_eq!(
+                rebalance_opening_discharge(&flows, 0, 100.0, iteration, [0.0, 100.0], changed)
+                    .unwrap(),
+                expected,
+            );
+        }
     }
 
     fn structure(kind: &str) -> Record {

@@ -615,11 +615,11 @@ pub(crate) fn rectangular_face<'a>(
     let build = |openings: &[(f32, f32)], label: &str, wall_top: f32| -> Result<Section> {
         let mut result = approach.clone();
         result.id = format!("{} {face} bridge face{label}", approach.id);
-        // The faces keep the approach bank stations, limited to the opening.
-        result.banks = [
-            approach.banks[0].clamp(left, right),
-            approach.banks[1].clamp(left, right),
-        ];
+        // The relief opening can lie entirely in an overbank. Keep both
+        // stations outside that face so its wetted area stays in that zone.
+        if approach.banks[1] > left && approach.banks[0] < right {
+            result.banks = approach.banks.map(|bank| bank.clamp(left, right));
+        }
         result.points.clear();
         // The opening ends are not walls in the record: the face is the
         // clipped ground, and its terminal walls stand only once the water

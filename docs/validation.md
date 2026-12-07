@@ -1016,6 +1016,11 @@ approach and the flow-weighted opening energies. Its inversion test uses an
 unsteady reference stage and synthetic opening energies with the same mean.
 [HEC-RAS computational procedure](https://www.hec.usace.army.mil/confluence/rasdocs/ras1dtechref/6.1/modeling-multiple-bridge-and-culvert-openings/multiple-opening-approach/computational-procedure-for-multiple-openings)
 
+The relief bridge face lies entirely in the right overbank. Its hydraulic
+evaluation retains the authored bank stations so conveyance stays in the right
+overbank. The trial flow adjustment shares the culvert solver's reference-opening
+discharge limits and recomputes the residual after adjusting the other openings.
+
 The combined range diagnostic shares the culvert range search. It takes
 the combined opening area, roadway discharge at trial elevations, and the
 crossing's stage and energy at trial discharges. Trials used for the upper
