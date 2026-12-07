@@ -1252,14 +1252,13 @@ impl<'a> PreparedSection<'a> {
         if let Some((zone, roughness)) = owner {
             flush(&mut slice, zone, roughness);
         }
-        // A subdivided channel with banks at both profile ends sums effective
-        // measures by roughness interval. Gross measures retain the wet-run order.
+        // A subdivided channel (with a Manning breakpoint strictly between its
+        // bank stations) sums effective measures by roughness interval and uses
+        // the composite roughness numerator. Gross measures retain wet-run order.
         let banks = self.section.banks;
-        let full_width_channel = banks[0] == self.section.points[0][0]
-            && banks[1] == self.section.points[self.section.points.len() - 1][0]
-            && self.section.manning[1..]
-                .iter()
-                .any(|n| banks[0] < n[0] && n[0] < banks[1]);
+        let subdivided_channel = self.section.manning[1..]
+            .iter()
+            .any(|n| banks[0] < n[0] && n[0] < banks[1]);
         let mut channel_totals = Measures::default();
         let mut channel_n = 0.0;
         let mut wet_channel_intervals = 0;
@@ -1267,7 +1266,7 @@ impl<'a> PreparedSection<'a> {
             if measures.area > 0.0 && measures.perimeter > 0.0 {
                 let (k, n) = manning(measures, roughness);
                 conveyance[CHANNEL] += k;
-                if full_width_channel {
+                if subdivided_channel {
                     channel_totals.add(measures);
                     roughness_numerator[CHANNEL] += composite_numerator(measures);
                 } else {
@@ -1288,7 +1287,7 @@ impl<'a> PreparedSection<'a> {
             gross = active;
             gross_width = active_width;
         }
-        if full_width_channel {
+        if subdivided_channel {
             active[CHANNEL] = channel_totals;
         }
         let mut row = [0.0; VALUE_COLUMNS];
@@ -1303,7 +1302,7 @@ impl<'a> PreparedSection<'a> {
             }
             row[17 + zone] = gross_width[zone];
         }
-        if wet_channel_intervals == 1 && !full_width_channel {
+        if wet_channel_intervals == 1 && !subdivided_channel {
             row[13 + CHANNEL] = channel_n;
         } else if conveyance[CHANNEL] > 0.0 {
             row[13 + CHANNEL] = roughness_numerator[CHANNEL] / conveyance[CHANNEL];
@@ -1607,6 +1606,30 @@ mod tests {
         assert_eq!(row[2], 2.0 * area);
         assert_eq!(row[8], 2.0 * conveyance);
         assert_eq!(row[14].to_bits(), (numerator / conveyance).to_bits());
+    }
+
+    #[test]
+    fn interior_bank_subdivided_channel_uses_composite_roughness_numerator() {
+        let mut s = section(
+            &[
+                [0.0, 20.0],
+                [100.0, 10.0],
+                [200.0, 5.0],
+                [300.0, 0.0],
+                [400.0, 10.0],
+                [500.0, 20.0],
+            ],
+            [100.0, 400.0],
+        );
+        s.manning = vec![[0.0, 0.06], [250.0, 0.022], [400.0, 0.06]];
+        // At water = 1.0 only the [250, 400] channel roughness interval is wet,
+        // yet the subdivided channel still reports composite_numerator / K rather
+        // than the raw authored Manning's n.
+        let row = PreparedSection::with_cuts(&s, &[]).unwrap().at(1.0);
+        let expected_n = (MANNING_US * rounded_power(row[2], FIVE_THIRDS)
+            / rounded_power(row[11], TWO_THIRDS))
+            / row[8];
+        assert_eq!(row[14].to_bits(), expected_n.to_bits());
     }
 
     // Round 6, 3.1: a slice station whose interpolated bed is exactly the
