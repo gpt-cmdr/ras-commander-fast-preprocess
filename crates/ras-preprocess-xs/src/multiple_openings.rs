@@ -11,7 +11,7 @@ use ras_commander_fast_preprocess_hdf::GeometryHdf;
 
 use crate::bridge::geometry::{
     BridgeInputs, Face, approach_transition, build_bridge, multiple_opening_windows, pairs,
-    profile, rectangular_face, structure_bridge_coefficients,
+    pier_face_profile, profile, rectangular_face, structure_bridge_coefficients,
 };
 use crate::bridge::{BridgeGeometry, Friction, SectionHydraulics, tailwaters};
 use crate::culvert::{
@@ -188,6 +188,60 @@ pub fn bridge_face_profiles(hdf: &GeometryHdf) -> Result<Vec<(String, Vec<Bridge
 /// The bridge candidates in one crossing, indexed in authored opening order.
 pub type OpeningBridges = Vec<(usize, BridgeGeometry)>;
 
+/// One pier face from authored geometry, with full width at each elevation.
+#[derive(Debug, PartialEq)]
+pub struct BridgePierFace {
+    pub station: f32,
+    pub width_elevations: Vec<[f32; 2]>,
+}
+
+/// Read the pier profiles for a single multiple-opening crossing in authored
+/// order. Each pair contains the upstream and downstream faces. A width step
+/// retains its two distinct widths at the same elevation.
+pub fn read_bridge_piers_at(
+    hdf: &GeometryHdf,
+    structure_index: usize,
+) -> Result<Vec<[BridgePierFace; 2]>> {
+    ensure!(
+        read_multiple_openings(hdf)?
+            .iter()
+            .any(|crossing| crossing.structure_index == structure_index),
+        "structure is not an authored multiple-opening crossing"
+    );
+    let (piers, data) = bridge_pier_data(hdf)?;
+    let mut profiles = Vec::new();
+    for pier in &piers {
+        if usize::try_from(integer(pier, "Structure ID")?)? == structure_index {
+            profiles.push(decode_pier_faces(&data, pier)?);
+        }
+    }
+    Ok(profiles)
+}
+
+fn decode_pier_faces(data: &[[f32; 2]], pier: &Record) -> Result<[BridgePierFace; 2]> {
+    let read = |face| -> Result<BridgePierFace> {
+        let (station, points) = pier_face_profile(data, pier, face)?;
+        Ok(BridgePierFace {
+            station,
+            width_elevations: points.to_vec(),
+        })
+    };
+    Ok([read("US")?, read("DS")?])
+}
+
+fn bridge_pier_data(hdf: &GeometryHdf) -> Result<(Vec<Record>, Vec<[f32; 2]>)> {
+    let file = hdf.file();
+    let structures = file.group(STRUCTURES)?;
+    let (_, datasets) = structures.member_names()?;
+    if !datasets.iter().any(|name| name == "Pier Attributes") {
+        return Ok((Vec::new(), Vec::new()));
+    }
+    Ok((
+        records(&file.dataset(&format!("{STRUCTURES}/Pier Attributes"))?)?,
+        pairs(file, "Pier Data")?,
+    ))
+}
+
 /// Read experimental bridge solvers directly from the multiple-opening geometry.
 /// Each bridge uses its own coefficient record and face profiles, with the
 /// crossing's whole approaches and roadway. The caller must partition the
@@ -327,10 +381,7 @@ fn bridge_faces(
     let attributes = records(&file.dataset(ATTRIBUTES)?)?;
     let table = records(&file.dataset(&format!("{STRUCTURES}/Table Info"))?)?;
     let profiles = pairs(file, "Profile Data")?;
-    let (piers, pier_data) = match file.dataset(&format!("{STRUCTURES}/Pier Attributes")) {
-        Ok(dataset) => (records(&dataset)?, pairs(file, "Pier Data")?),
-        Err(_) => (Vec::new(), Vec::new()),
-    };
+    let (piers, pier_data) = bridge_pier_data(hdf)?;
     let loaded;
     let geometry = match geometry {
         Some(geometry) => geometry,
@@ -713,6 +764,36 @@ pub fn default_submerged_tailwaters(
 mod tests {
     use super::*;
     use ras_commander_fast_preprocess_hdf::AttrValue::{F32, I64, Text};
+
+    #[test]
+    fn reads_independent_pier_faces_with_a_variable_width() -> Result<()> {
+        let record = [
+            ("US Station".into(), F32(30.0)),
+            ("US Profile (Index)".into(), I64(2)),
+            ("US Profile (Count)".into(), I64(4)),
+            ("DS Station".into(), F32(31.0)),
+            ("DS Profile (Index)".into(), I64(0)),
+            ("DS Profile (Count)".into(), I64(2)),
+        ]
+        .into_iter()
+        .collect();
+        let mut data = [
+            [2.0, 0.0],
+            [2.0, 10.0],
+            [2.0, 0.0],
+            [2.0, 4.0],
+            [6.0, 4.0],
+            [6.0, 10.0],
+        ];
+        let [upstream, downstream] = decode_pier_faces(&data, &record)?;
+        assert_eq!(upstream.station, 30.0);
+        assert_eq!(upstream.width_elevations, data[2..]);
+        assert_eq!(downstream.station, 31.0);
+        assert_eq!(downstream.width_elevations, data[..2]);
+        data[4][1] = 3.0;
+        assert!(decode_pier_faces(&data, &record).is_err());
+        Ok(())
+    }
 
     #[test]
     fn decodes_flat_lid_panels_separated_by_missing_elevations() -> Result<()> {

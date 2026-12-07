@@ -1037,6 +1037,10 @@ The requested free-flow point count defines the discharge grid. When a trial
 headwater reaches the maximum headwater, the stored curve ends before that
 trial. The retained points keep their original discharge coordinates.
 
+The experimental pier reader retains the upstream and downstream width profiles,
+including shoulders defined by two widths at the same elevation. The hydraulic
+face builder still requires piers with constant width through the soffit.
+
 The balance starts with a trial elevation that wets all eligible openings.
 If a second, lower elevation is needed, the higher trial seeds the flow–energy
 history before the lower split is evaluated.

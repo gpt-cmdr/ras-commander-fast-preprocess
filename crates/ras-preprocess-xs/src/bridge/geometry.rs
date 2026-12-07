@@ -573,6 +573,29 @@ pub(crate) fn profile<'a>(
     )
 }
 
+pub(crate) fn pier_face_profile<'a>(
+    data: &'a [[f32; 2]],
+    row: &Record,
+    face: &str,
+) -> Result<(f32, &'a [[f32; 2]])> {
+    let station = floats(row, &format!("{face} Station"))?;
+    let points = profile(data, row, &format!("{face} Profile"))?;
+    ensure!(
+        station.is_finite()
+            && points.iter().all(|[width, elevation]| {
+                width.is_finite() && *width >= 0.0 && elevation.is_finite()
+            })
+            && points.iter().any(|[width, _]| *width > 0.0)
+            && points
+                .first()
+                .zip(points.last())
+                .is_some_and(|(base, top)| base[1] < top[1])
+            && points.windows(2).all(|pair| pair[0][1] <= pair[1][1]),
+        "invalid {face} pier width-elevation profile"
+    );
+    Ok((station, points))
+}
+
 fn interior<'a>(
     approach: &Section,
     info: &Record,
@@ -680,7 +703,7 @@ pub(crate) fn rectangular_face<'a>(
     let mut pile_limits = Vec::new();
     for pier in piers {
         ensure!(integer(pier, "Use Debris")? == 0, "pier debris");
-        let points = profile(pier_data, pier, &format!("{face} Profile"))?;
+        let (center, points) = pier_face_profile(pier_data, pier, face)?;
         ensure!(
             points.len() == 2
                 && points[0][0] == points[1][0]
@@ -688,7 +711,6 @@ pub(crate) fn rectangular_face<'a>(
                 && points[1][1] >= soffit,
             "pier does not extend to the soffit at a constant width"
         );
-        let center = floats(pier, &format!("{face} Station"))?;
         let half = points[0][0] / 2.0;
         pile_limits.push((center - half, center + half, points[0][1]));
     }
