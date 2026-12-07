@@ -498,7 +498,8 @@ impl<'a> EnergyBridge<'a> {
         let mut sticky = false;
         let mut count = 0usize;
         let rank_of = |s: &energy::Step| s.residual.abs();
-        let dv_of = |s: &energy::Step| (known.velocity_head - s.point.velocity_head).abs();
+        let zone_flow = self.rule.zone_flow;
+        let dv_of = |s: &energy::Step| known.interval_velocity_head_delta(s.point, zone_flow);
         // 1. First interval (below B1): considered when z_c < B1.
         if z_c < breaks[0] {
             let p = probe(self, breaks[0]);
