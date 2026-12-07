@@ -169,7 +169,7 @@ impl GateGroup {
     }
 }
 
-fn fixed<const WIDTH: usize>(
+pub(super) fn fixed<const WIDTH: usize>(
     lines: &[&str],
     key: &str,
     values_per_record: usize,
@@ -186,7 +186,7 @@ fn fixed<const WIDTH: usize>(
     fixed_data::<WIDTH>(&lines[row + 1..], count)
 }
 
-fn fixed_data<const WIDTH: usize>(lines: &[&str], count: usize) -> Result<Vec<f32>> {
+pub(super) fn fixed_data<const WIDTH: usize>(lines: &[&str], count: usize) -> Result<Vec<f32>> {
     ensure!(
         count <= lines.len().saturating_mul(10),
         "fixed-width record count exceeds input"
@@ -212,7 +212,7 @@ fn fixed_data<const WIDTH: usize>(lines: &[&str], count: usize) -> Result<Vec<f3
     Ok(out)
 }
 
-fn native_date(text: &str) -> Result<String> {
+pub(super) fn native_date(text: &str) -> Result<String> {
     let (date, time) = text
         .split_once(' ')
         .context("invalid connection edit timestamp")?;

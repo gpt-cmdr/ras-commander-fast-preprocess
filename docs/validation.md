@@ -1669,3 +1669,24 @@ type. The node mappings, reach connectivity and skyline arrays vary with the
 2D connection and whether the first boundary belongs to the generated reach.
 The root unit system follows the project. The 7.0.2 geometry header writes
 `SI Units = "False"` for the SI example as well.
+
+
+### Mixed single-reach qualification witness
+
+A test-only carrier-free witness compiles the authored reach, cross sections,
+and broad-crested lateral weirs of the retained Windows 7.0.2 Muncie examples.
+It uses the existing lateral connectivity, 1D table, and mixed solver topology
+kernels. The witness accepts only authored inputs, raster layers, and the
+stripped mesh. The comparison reads the pinned HDF after generation.
+
+| HEC example | Byte-identical datasets | Reference dataset paths |
+|---|---:|---:|
+| Muncie g02 | 134 | 144 |
+| Muncie g04 | 141 | 151 |
+
+The remaining paths are the generated bank and edge polylines and the
+interpolation surface TIN and areas. Their source hashes also require
+qualification. The right bound in `Geometry@Extents` differs by one binary64 ULP from the value parsed from the authored viewing rectangle.
+The two binary64 values have the same stored decimal representation.
+The test-only artifact omits the completion flag. The public mixed
+`build-hdf` refusal remains in effect.

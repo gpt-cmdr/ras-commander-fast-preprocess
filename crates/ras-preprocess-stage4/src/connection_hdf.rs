@@ -16,7 +16,7 @@ const U8: H5Type = H5Type::Int {
 };
 const NAN: f32 = f32::from_bits(0xffc0_0000);
 
-enum Value<'a> {
+pub(crate) enum Value<'a> {
     Text(&'a str, u32),
     Float(f32),
     Int(i32),
@@ -339,7 +339,7 @@ fn append_gates(file: &mut File, conn: &Connection) -> io::Result<()> {
     )
 }
 
-fn records(path: &str, rows: &[&[(&str, Value<'_>)]]) -> io::Result<Dataset> {
+pub(crate) fn records(path: &str, rows: &[&[(&str, Value<'_>)]]) -> io::Result<Dataset> {
     let mut fields = Vec::new();
     let mut data = Vec::new();
     let mut size = 0;

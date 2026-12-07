@@ -38,3 +38,7 @@ pub use terrain::{Terrain, TerrainError};
 
 /// Default tile-cache budget: 1 GiB of decoded tiles (about 3,200 256² tiles).
 pub const DEFAULT_CACHE_BYTES: u64 = 1 << 30;
+
+pub mod river_hdf;
+
+pub mod lateral_hdf;

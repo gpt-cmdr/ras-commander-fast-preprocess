@@ -293,6 +293,10 @@ fn native_utc() -> Result<String> {
 }
 
 #[cfg(test)]
+#[path = "mixed_witness.rs"]
+mod mixed_witness;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

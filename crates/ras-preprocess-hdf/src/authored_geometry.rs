@@ -1,6 +1,7 @@
 //! Authored records used to compile the carrier-free 2D scaffold.
 
 mod connection;
+pub mod river;
 pub use connection::{Connection, GateGroup};
 
 use std::{collections::BTreeSet, fs, path::Path};
