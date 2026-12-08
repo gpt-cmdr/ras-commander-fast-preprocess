@@ -3,7 +3,7 @@
 use crate::hec702_text_double::parse_hec702_f64;
 use anyhow::{Context, Result, ensure};
 
-use super::connection::{fixed, fixed_data, native_date};
+use super::connection::{GateGroup, fixed, fixed_data, native_date};
 use super::{coords, fields, flag, number, required};
 
 const NODE: &str = "Type RM Length L Ch R";
@@ -30,6 +30,8 @@ pub struct CrossSection {
     pub ineffective_block_mode: bool,
     pub levees: Option<[f32; 4]>,
     pub expansion_contraction: [f32; 2],
+    pub unsteady_expansion_contraction: Option<[f32; 2]>,
+    pub minor_loss: Option<f32>,
     pub elevation_start: f32,
     pub elevation_step: f32,
     pub elevation_count: i32,
@@ -67,21 +69,49 @@ pub struct Lateral {
     pub stations: [Vec<(String, f32)>; 2],
 }
 
+#[derive(Debug)]
+pub struct InlineWeir {
+    pub upstream: usize,
+    pub station: String,
+    pub description: String,
+    pub edited: String,
+    pub centerline: Vec<[f64; 2]>,
+    pub profile: Vec<[f32; 2]>,
+    pub distance: f32,
+    pub width: f32,
+    pub coefficient: f32,
+    pub maximum_submergence: f32,
+    pub minimum_elevation: f32,
+    pub design_height: f32,
+    pub design_head: f32,
+    pub slopes: [f32; 2],
+    pub pilot_flow: f32,
+    pub gate: GateGroup,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Layout {
+    Mixed,
+    Legacy,
+    FreeLateral,
+    Inline,
+}
+
 impl River {
     /// Read the authored reach and its cross sections. Lateral nodes are
     /// parsed separately when compiling their structure records.
     pub fn parse(text: &str) -> Result<Self> {
-        Self::parse_reach(text, false, false)
+        Self::parse_reach(text, Layout::Mixed).map(|(river, _)| river)
     }
 
     /// Read a structure-free reach with older levee and ineffective-flow cards.
     pub fn parse_legacy_1d(text: &str) -> Result<Self> {
-        Self::parse_reach(text, true, false)
+        Self::parse_reach(text, Layout::Legacy).map(|(river, _)| river)
     }
 
     /// Read the legacy single-reach layout with a free-outflow Hager weir.
     pub fn parse_free_lateral_1d(text: &str) -> Result<Self> {
-        let river = Self::parse_reach(text, true, true)?;
+        let (river, _) = Self::parse_reach(text, Layout::FreeLateral)?;
         ensure!(
             river.laterals.len() == 1,
             "expected one free-outflow lateral"
@@ -89,7 +119,14 @@ impl River {
         Ok(river)
     }
 
-    fn parse_reach(text: &str, legacy_1d: bool, free_lateral: bool) -> Result<Self> {
+    /// Read an English-unit legacy reach with one gated inline weir.
+    pub fn parse_inline_1d(text: &str) -> Result<(Self, InlineWeir)> {
+        let (river, inline) = Self::parse_reach(text, Layout::Inline)?;
+        Ok((river, inline.context("missing inline weir")?))
+    }
+
+    fn parse_reach(text: &str, layout: Layout) -> Result<(Self, Option<InlineWeir>)> {
+        let free_lateral = layout == Layout::FreeLateral;
         let lines = text.lines().collect::<Vec<_>>();
         let mut reaches = lines
             .iter()
@@ -118,6 +155,7 @@ impl River {
             .peekable();
         let mut sections: Vec<CrossSection> = Vec::new();
         let mut laterals = Vec::new();
+        let mut inline = None;
         let mut previous_station = f64::INFINITY;
         let mut node = if free_lateral { 1i32 } else { 2i32 };
         while let Some((row, header)) = nodes.next() {
@@ -144,17 +182,19 @@ impl River {
                     );
                     previous_station = numeric;
                     sections.push(
-                        CrossSection::parse(
-                            &block[..end],
-                            station,
-                            [left, channel, right],
-                            legacy_1d,
-                            free_lateral,
-                        )
-                        .with_context(|| format!("cross section {station}"))?,
+                        CrossSection::parse(&block[..end], station, [left, channel, right], layout)
+                            .with_context(|| format!("cross section {station}"))?,
                     );
                 }
-                "6" if !legacy_1d || free_lateral => {
+                "5" if layout == Layout::Inline => {
+                    ensure!(inline.is_none(), "multiple inline nodes are unqualified");
+                    let upstream = sections
+                        .len()
+                        .checked_sub(1)
+                        .context("inline weir has no upstream section")?;
+                    inline = Some(InlineWeir::parse(&block[..end], station, upstream)?);
+                }
+                "6" if layout == Layout::Mixed || free_lateral => {
                     let upstream = sections.last().context("lateral has no upstream section")?;
                     laterals.push(
                         Lateral::parse(
@@ -172,12 +212,206 @@ impl River {
             node += 1;
         }
         ensure!(sections.len() >= 2, "expected at least two cross sections");
+        if let Some(weir) = inline.as_mut() {
+            let upstream = &sections[weir.upstream];
+            let downstream = sections
+                .get(weir.upstream + 1)
+                .context("inline weir has no downstream section")?;
+            let station = weir.station.parse::<f64>()?;
+            ensure!(
+                upstream
+                    .station
+                    .trim_end_matches('*')
+                    .trim()
+                    .parse::<f64>()?
+                    > station
+                    && station
+                        > downstream
+                            .station
+                            .trim_end_matches('*')
+                            .trim()
+                            .parse::<f64>()?,
+                "inline station must lie between its bounding sections"
+            );
+            weir.set_centerline(upstream, downstream)?;
+        }
+        Ok((
+            Self {
+                names,
+                centerline,
+                sections,
+                laterals,
+            },
+            inline,
+        ))
+    }
+}
+
+impl InlineWeir {
+    fn parse(lines: &[&str], station: &str, upstream: usize) -> Result<Self> {
+        const CREST: &str = "IW Dist,WD,Coef,Skew,MaxSub,Min_El,Is_Ogee,SpillHt,DesHd";
+        const GATE: &str = "IW Gate Name Wd,H,Inv,GCoef,Exp_T,Exp_O,Exp_H,Type,WCoef,Is_Ogee,SpillHt,DesHd,#Openings";
+        let after = |key: &str| -> Result<&[&str]> {
+            let mut heads = lines.iter().enumerate().filter(|(_, line)| **line == key);
+            let (at, _) = heads.next().with_context(|| format!("missing {key}"))?;
+            ensure!(heads.next().is_none(), "duplicate {key}");
+            let rows = &lines[at + 1..];
+            ensure!(!rows.is_empty(), "missing record after {key}");
+            Ok(rows)
+        };
+        ensure!(
+            lines.iter().all(|line| !line.starts_with("IW ")
+                || matches!(*line, CREST | GATE)
+                || line.starts_with("IW Pilot Flow=")),
+            "unqualified inline weir option"
+        );
+        let [
+            distance,
+            width,
+            coefficient,
+            "0",
+            submergence,
+            minimum,
+            "0",
+            height,
+            head,
+            us_slope,
+            ds_slope,
+            "",
+        ] = fields(after(CREST)?[0])?
+        else {
+            anyhow::bail!("inline weir must be broad-crested with zero skew");
+        };
+        let width = number(width)?;
+        let distance = number(distance)?;
+        let coefficient = number(coefficient)?;
+        let submergence = number(submergence)?;
+        ensure!(
+            width > 0.0
+                && distance >= 0.0
+                && coefficient > 0.0
+                && (0.0..=1.0).contains(&submergence),
+            "invalid inline crest controls"
+        );
+        let gate_rows = after(GATE)?;
+        let [
+            name,
+            gate_width,
+            gate_height,
+            invert,
+            sluice,
+            trunc,
+            opening,
+            head_exponent,
+            "0",
+            gate_weir,
+            "0",
+            "",
+            "",
+            count,
+            "0",
+            orifice,
+            "0",
+            radial,
+            "",
+            "0",
+            "0",
+            "0",
+            "0",
+        ] = fields(gate_rows[0])?
+        else {
+            anyhow::bail!("unqualified inline gate controls");
+        };
+        let count: usize = count.parse()?;
+        let gate_width = number(gate_width)?;
+        let gate_height = number(gate_height)?;
+        ensure!(
+            !name.is_empty() && gate_width > 0.0 && gate_height > 0.0 && count > 0 && count <= 64,
+            "invalid inline gate dimensions or count"
+        );
+        let profile = fixed::<8>(lines, "#Inline Weir SE=", 2)?
+            .as_chunks::<2>()
+            .0
+            .to_vec();
+        ensure!(
+            profile.len() >= 2
+                && profile[0][0] < profile[profile.len() - 1][0]
+                && profile.windows(2).all(|p| p[0][0] <= p[1][0]),
+            "invalid inline crest profile"
+        );
+        let openings = fixed_data::<8>(&gate_rows[1..], count)?;
+        ensure!(
+            openings.windows(2).all(|v| v[0] < v[1])
+                && openings
+                    .iter()
+                    .all(|&v| v >= profile[0][0] && v <= profile[profile.len() - 1][0]),
+            "invalid inline gate stations"
+        );
         Ok(Self {
-            names,
-            centerline,
-            sections,
-            laterals,
+            upstream,
+            station: station.to_owned(),
+            description: section_description(lines)?,
+            edited: native_date(required(lines, "Node Last Edited Time=")?)?,
+            centerline: Vec::new(),
+            profile,
+            distance,
+            width,
+            coefficient,
+            maximum_submergence: submergence,
+            minimum_elevation: number(minimum)?,
+            design_height: number(height)?,
+            design_head: number(head)?,
+            slopes: [number(us_slope)?, number(ds_slope)?],
+            pilot_flow: number(required(lines, "IW Pilot Flow=")?)?,
+            gate: GateGroup {
+                name: name.to_owned(),
+                width: gate_width,
+                height: gate_height,
+                invert: number(invert)?,
+                sluice: number(sluice)?,
+                radial: number(radial)?,
+                orifice: number(orifice)?,
+                trunnion_exponent: number(trunc)?,
+                open_exponent: number(opening)?,
+                head_exponent: number(head_exponent)?,
+                weir_coefficient: number(gate_weir)?,
+                openings: openings
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, v)| (format!("Opening #{}", i + 1), v))
+                    .collect(),
+            },
         })
+    }
+
+    fn set_centerline(&mut self, upstream: &CrossSection, downstream: &CrossSection) -> Result<()> {
+        let [a, b, c] = *upstream.cut_line.as_slice() else {
+            anyhow::bail!("inline weir requires a three-vertex upstream cut");
+        };
+        let [d, e] = *downstream.cut_line.as_slice() else {
+            anyhow::bail!("inline weir requires a two-vertex downstream cut");
+        };
+        let length =
+            |[x, y]: [f64; 2], [a, b]: [f64; 2]| ((x - a) * (x - a) + (y - b) * (y - b)).sqrt();
+        let left = length(a, b);
+        let right = length(b, c);
+        let ratio = (f64::from(self.distance) + 0.5 * f64::from(self.width))
+            / f64::from(upstream.lengths[1]);
+        ensure!(
+            left > 0.0 && right > 0.0 && length(d, e) > 0.0 && ratio > 0.0 && ratio < 1.0,
+            "invalid inline centerline interpolation"
+        );
+        let blend = |p: [f64; 2], q: [f64; 2], t: f64| {
+            std::array::from_fn(|i| (1.0 - t).mul_add(p[i], t * q[i]))
+        };
+        let middle = blend(d, e, left / (left + right));
+        self.centerline = [
+            blend(a, d, ratio),
+            blend(b, middle, ratio),
+            blend(c, e, ratio),
+        ]
+        .to_vec();
+        Ok(())
     }
 }
 
@@ -359,13 +593,10 @@ impl Lateral {
 }
 
 impl CrossSection {
-    fn parse(
-        lines: &[&str],
-        station: &str,
-        lengths: [&str; 3],
-        legacy_1d: bool,
-        free_lateral: bool,
-    ) -> Result<Self> {
+    fn parse(lines: &[&str], station: &str, lengths: [&str; 3], layout: Layout) -> Result<Self> {
+        let legacy_1d = layout != Layout::Mixed;
+        let free_lateral = layout == Layout::FreeLateral;
+        let inline = layout == Layout::Inline;
         ensure!(
             !lines.iter().any(|line| {
                 ["#XS Levee=", "#XS Block=", "XS Lid=", "Pilot Channel="]
@@ -413,7 +644,26 @@ impl CrossSection {
             }
             _ => {
                 let [start, step, count] = fields(required(lines, grid_key)?)?;
-                (number(start)?, number(step)?, count.parse::<i32>()?)
+                let start = number(start)?;
+                let step = number(step)?;
+                let count = count.parse::<i32>()?;
+                if inline && count == 0 {
+                    ensure!(step > 0.0, "unqualified inline hydraulic table default");
+                    let (floor, ceiling) = profile
+                        .iter()
+                        .map(|p| p[1])
+                        .fold((f32::INFINITY, f32::NEG_INFINITY), |(lo, hi), z| {
+                            (lo.min(z), hi.max(z))
+                        });
+                    let span = (ceiling - floor) as i32;
+                    (
+                        start - 0.5,
+                        if span <= 20 { 0.98 } else { 1.0 },
+                        span.clamp(20, 100),
+                    )
+                } else {
+                    (start, step, count)
+                }
             }
         };
         let slices = match super::field(lines, "XS HTab Horizontal Distribution=") {
@@ -429,6 +679,20 @@ impl CrossSection {
             expansion_contraction.iter().all(|v| v.is_finite()),
             "invalid expansion or contraction"
         );
+        let unsteady_expansion_contraction = if inline {
+            super::field(lines, "Exp/Cntr(USF)=")
+                .map(super::csv::<f32, 2>)
+                .transpose()?
+        } else {
+            None
+        };
+        ensure!(
+            unsteady_expansion_contraction
+                .iter()
+                .flatten()
+                .all(|v| v.is_finite()),
+            "invalid unsteady expansion or contraction"
+        );
         let basic = legacy_1d
             && super::field(lines, "#XS Ineff=").is_some_and(|card| {
                 card.split_once(',')
@@ -443,7 +707,7 @@ impl CrossSection {
         let ineffective_block_mode = !basic && !ineffective.is_empty();
         Ok(Self {
             station: station.to_owned(),
-            description: if free_lateral {
+            description: if free_lateral || inline {
                 section_description(lines)?
             } else {
                 String::new()
@@ -462,6 +726,14 @@ impl CrossSection {
                 None
             },
             expansion_contraction,
+            unsteady_expansion_contraction,
+            minor_loss: if inline {
+                super::field(lines, "Minor Loss Coefficient=")
+                    .map(number)
+                    .transpose()?
+            } else {
+                None
+            },
             elevation_start,
             elevation_step,
             elevation_count,

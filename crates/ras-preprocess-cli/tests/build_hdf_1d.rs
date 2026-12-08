@@ -141,7 +141,10 @@ fn two_d_requires_mesh_and_mapper() {
 fn one_d_structure_and_mixed_geometry_refuse_before_write() {
     let reach = authored_reach();
     for (extra, reason) in [
-        ("Type RM Length L Ch R =5,1000,0,0,0\n", "InlineStructures"),
+        ("Type RM Length L Ch R =5,50,0,0,0\n", "missing IW"),
+        ("Type RM Length L Ch R =2,50,0,0,0\n", "Culverts"),
+        ("Type RM Length L Ch R =3,50,0,0,0\n", "Bridges"),
+        ("Type RM Length L Ch R =4,50,0,0,0\n", "MultipleOpenings"),
         (
             "Storage Area=Floodplain\nStorage Area Is2D=-1\n",
             "mixed 1D river and 2D",
@@ -301,5 +304,86 @@ fn straight_strip_refuses_banks_on_the_same_side_of_the_center_crossing() {
         let input = Inputs::new(&geometry);
         let result = input.build().output().unwrap();
         input.assert_refused(result, "ordered left bank, center crossing, and right bank");
+    }
+}
+
+fn authored_inline_weir() -> String {
+    let mut geometry = authored_reach()
+        .lines()
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+    let line = geometry
+        .iter()
+        .position(|row| row == "XS GIS Cut Line=2")
+        .unwrap();
+    geometry[line] = "XS GIS Cut Line=3".to_owned();
+    geometry[line + 1] = [0, 2000, 1000, 2000, 2000, 2000]
+        .into_iter()
+        .map(|v| format!("{v:>16}"))
+        .collect();
+    let downstream = geometry
+        .iter()
+        .position(|row| row.starts_with("Type RM Length L Ch R =1,100,"))
+        .unwrap();
+    let crest: String = [0, 12, 2000, 12]
+        .into_iter()
+        .map(|v| format!("{v:>8}"))
+        .collect();
+    let gate_stations: String = [800, 1200].into_iter().map(|v| format!("{v:>8}")).collect();
+    geometry.insert(
+        downstream,
+        format!(
+            "Type RM Length L Ch R =5,1000,,,\n\
+         Node Last Edited Time=Jan/01/2000 00:00:00\n\
+         IW Pilot Flow=0\n\
+         #Inline Weir SE=2\n{crest}\n\
+         IW Dist,WD,Coef,Skew,MaxSub,Min_El,Is_Ogee,SpillHt,DesHd\n\
+         900,25,3.82,0,0.95,3,0,12,20,3,3,\n\
+         IW Gate Name Wd,H,Inv,GCoef,Exp_T,Exp_O,Exp_H,Type,WCoef,Is_Ogee,SpillHt,DesHd,#Openings\n\
+         Gate A,7,15,5,0.65,0,1,0.5,0,3,0,,,2,0,0.8,0,0.65,,0,0,0,0\n{gate_stations}"
+        ),
+    );
+    geometry.join("\n") + "\n"
+}
+
+#[test]
+fn gated_inline_weir_builds_and_round_trips() {
+    let source = Inputs::new(&authored_inline_weir());
+    let result = source.build().output().unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stdout)
+    );
+    let result = cli()
+        .args(["all", "--compare"])
+        .arg(&source.output)
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+}
+
+#[test]
+fn gated_inline_weir_refuses_unsupported_control_cards() {
+    let geometry = authored_inline_weir();
+    for (before, after, reason) in [
+        ("900,25,3.82,0,", "900,25,3.82,45,", "zero skew"),
+        (
+            "Gate A,7,15,5,0.65,0,1,0.5,0,",
+            "Gate A,7,15,5,0.65,0,1,0.5,1,",
+            "gate controls",
+        ),
+        (
+            "IW Pilot Flow=0",
+            "IW Unqualified Option=1\nIW Pilot Flow=0",
+            "unqualified inline weir option",
+        ),
+    ] {
+        let source = Inputs::new(&geometry.replacen(before, after, 1));
+        source.assert_refused(source.build().output().unwrap(), reason);
     }
 }

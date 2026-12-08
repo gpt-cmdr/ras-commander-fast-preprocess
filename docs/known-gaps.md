@@ -112,11 +112,15 @@ grids. The qualified lateral route supports one sharp-crested Hager weir
 with default centerline alignment and an unmodeled outlet. It requires a
 straight reach, bank stations at the cut endpoints, and an authored cut
 vertex at each reach crossing. The banks, edges and interpolation surfaces
-are generated from the authored reach and cuts. Other lateral layouts,
-custom Mapper line features, raster associations, SI 1D layouts, multiple
-reaches, junctions, inline structures, bridges, culverts and multiple
-openings are outside this scope. The original mixed Muncie g02 and g04
-inputs are refused.
+are generated from the authored reach and cuts. The qualified inline route
+supports one undrawn broad-crested weir with zero skew, a single sluice
+gate group, and adjacent three-vertex upstream and two-vertex downstream
+cuts. It supports the legacy zero-count hydraulic table request, unsteady
+contraction and expansion coefficients, and cross-section minor losses.
+Other structure layouts, custom Mapper line features, raster associations,
+SI 1D layouts, multiple reaches, junctions, bridges, culverts, and multiple
+opening structures are outside this scope. The original mixed Muncie g02
+and g04 inputs are refused.
 
 The 2D writer requires both a Mapper project and a mesh handoff. It refuses
 SI and multipart storage areas, storage-area calibration overrides, pipe

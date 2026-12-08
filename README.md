@@ -121,8 +121,9 @@ the authored geometry with GIS cut lines and explicit cross-section hydraulic
 table grids. This path generates the banks, edges, and interpolation surfaces
 from authored coordinates without a mesh handoff or raster layers. A straight
 reach with one sharp-crested Hager lateral weir discharging to an unmodeled
-outlet also qualifies with the endpoint-bank layout described in the
-[carrier-free validation record](docs/validation.md#single-reach-free-outflow-lateral-weir).
+outlet also qualifies, as does the single-reach layout with one broad-crested
+gated inline weir. See the [carrier-free validation record](docs/validation.md#carrier-free-geometry-hdf)
+for the authored geometry requirements.
 
 ```text
 ras-preprocess build-hdf --prj Project.prj --geom Project.g01 --out-hdf Project.g01.hdf

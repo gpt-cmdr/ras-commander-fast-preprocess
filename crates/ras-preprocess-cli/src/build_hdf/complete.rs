@@ -59,6 +59,10 @@ fn build(args: &Args, common: &Common, zone: &TimeZone) -> Result<File> {
             return one_d::compile_free_lateral(args, &text, &timestamp)
                 .map_err(|error| refusal(format!("{error:#}")));
         }
+        Scope::InlineRiver => {
+            return one_d::compile_inline(args, &text, &timestamp)
+                .map_err(|error| refusal(format!("{error:#}")));
+        }
         Scope::Mesh | Scope::Storage2d => {}
     }
     let assemble = || {
@@ -91,6 +95,7 @@ fn build(args: &Args, common: &Common, zone: &TimeZone) -> Result<File> {
 enum Scope {
     River,
     FreeLateralRiver,
+    InlineRiver,
     Mesh,
     Storage2d,
 }
@@ -119,6 +124,9 @@ fn authored_scope(text: &str) -> Result<Scope> {
             }
             if counts.len() == 3 && counts.get(&Component::LateralStructures) == Some(&1) {
                 return Ok(Scope::FreeLateralRiver);
+            }
+            if counts.len() == 3 && counts.get(&Component::InlineStructures) == Some(&1) {
+                return Ok(Scope::InlineRiver);
             }
         }
         return Err(refusal(format!(

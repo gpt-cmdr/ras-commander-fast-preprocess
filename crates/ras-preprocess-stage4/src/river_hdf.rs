@@ -70,6 +70,10 @@ pub fn append(file: &mut File, river: &River) -> io::Result<()> {
     )?;
     let mut rows = Vec::new();
     let has_levees = sections.iter().any(|xs| xs.levees.is_some());
+    let has_unsteady = sections
+        .iter()
+        .any(|xs| xs.unsteady_expansion_contraction.is_some());
+    let has_minor_loss = sections.iter().any(|xs| xs.minor_loss.is_some());
     for xs in sections {
         for (value, width) in [
             (&river.names[0][..], 16),
@@ -93,6 +97,15 @@ pub fn append(file: &mut File, river: &River) -> io::Result<()> {
                 .rev()
                 .flat_map(f32::to_le_bytes),
         );
+        if has_unsteady {
+            rows.extend(
+                xs.unsteady_expansion_contraction
+                    .unwrap_or(xs.expansion_contraction)
+                    .into_iter()
+                    .rev()
+                    .flat_map(f32::to_le_bytes),
+            );
+        }
         if has_levees {
             rows.extend(
                 xs.levees
@@ -105,6 +118,9 @@ pub fn append(file: &mut File, river: &River) -> io::Result<()> {
         rows.extend(xs.elevation_start.to_le_bytes());
         rows.extend(xs.elevation_step.to_le_bytes());
         rows.extend(xs.slices.into_iter().flat_map(i32::to_le_bytes));
+        if has_minor_loss {
+            rows.extend(xs.minor_loss.unwrap_or(MISSING).to_le_bytes());
+        }
         rows.extend([u8::from(xs.ineffective_block_mode), 0, 0]);
         text_field(&mut rows, &xs.edited, 18)?;
     }
@@ -123,6 +139,9 @@ pub fn append(file: &mut File, river: &River) -> io::Result<()> {
         ("Contr", 4, F32),
         ("Expan", 4, F32),
     ];
+    if has_unsteady {
+        fields.extend([("Contr (USF)", 4, F32), ("Expan (USF)", 4, F32)]);
+    }
     if has_levees {
         fields.extend([
             ("Left Levee Sta", 4, F32),
@@ -138,6 +157,11 @@ pub fn append(file: &mut File, river: &River) -> io::Result<()> {
         ("HP LOB Slices", 4, I32),
         ("HP Chan Slices", 4, I32),
         ("HP ROB Slices", 4, I32),
+    ]);
+    if has_minor_loss {
+        fields.push(("Minor Loss", 4, F32));
+    }
+    fields.extend([
         ("Ineff Block Mode", 1, U8),
         ("Obstr Block Mode", 1, U8),
         ("Default Centerline", 1, U8),
@@ -393,6 +417,8 @@ mod tests {
             ineffective_block_mode: false,
             levees: None,
             expansion_contraction: [0.3, 0.1],
+            unsteady_expansion_contraction: None,
+            minor_loss: None,
             elevation_start: 0.0,
             elevation_step: 1.0,
             elevation_count: 10,
