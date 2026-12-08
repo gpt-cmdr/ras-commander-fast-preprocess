@@ -13,10 +13,11 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from hdf_writeback import (
     LAND_COVER_GROUP,
-    STORAGE_ASSOCIATION_COLUMNS,
+    STORAGE_INFILTRATION_COLUMNS,
     STORAGE_POLYGON_AREA,
     ValidationError,
     sha256,
+    storage_polygon_inputs_sha256,
     validate_storage_associations,
     write_back,
 )
@@ -122,6 +123,7 @@ class StorageAssociationWritebackTest(unittest.TestCase):
         self.layer = fallback / "infiltration.hdf"
         self.soil = fallback / "soils.hdf"
         with h5py.File(self.layer, "w") as f:
+            f.attrs["LC Type"] = "InfiltrationDeficitConstantLoss"
             f.attrs["Virtual Dependencies"] = [np.bytes_("soils.hdf")]
         with h5py.File(self.soil, "w"):
             pass
@@ -150,7 +152,7 @@ class StorageAssociationWritebackTest(unittest.TestCase):
             f"{self.group}/Classification Value IDs": np.array([1], dtype="<i4"),
             f"{self.group}/Classification Value Fractions": np.array([1.0], dtype="<f4"),
             **{f"{self.group}/{name}": np.array([1.0], dtype="<f4")
-               for name in STORAGE_ASSOCIATION_COLUMNS[self.family]},
+               for name in STORAGE_INFILTRATION_COLUMNS["InfiltrationDeficitConstantLoss"]},
         }
         with h5py.File(self.target, "w") as f:
             group = f.create_group(self.group)
@@ -192,6 +194,76 @@ class StorageAssociationWritebackTest(unittest.TestCase):
         self.soil.symlink_to(other)
         with self.assertRaisesRegex(ValidationError, "dependency source binding changed"):
             self.validate()
+
+    def test_two_dependency_curve_number_requires_both_ordered_sources(self):
+        cover = self.soil.with_name("cover.hdf")
+        raster = cover.with_suffix(".tif")
+        aux = raster.with_name(raster.name + ".aux.xml")
+        with h5py.File(cover, "w"):
+            pass
+        raster.write_bytes(b"cover raster")
+        aux.write_bytes(b"aux")
+        with h5py.File(self.layer, "r+") as f:
+            f.attrs["LC Type"] = "InfiltrationSCSCurveNumber"
+            f.attrs["Virtual Dependencies"] = [np.bytes_("soils.hdf"), np.bytes_("cover.hdf")]
+        self.graph["layer"] = self.record(self.layer)
+        self.graph["second_dependency"] = {
+            "layer": self.record(cover), "raster": self.record(raster), "raster_aux": self.record(aux),
+        }
+        with h5py.File(self.target, "r+") as f:
+            for column in STORAGE_INFILTRATION_COLUMNS["InfiltrationDeficitConstantLoss"]:
+                path = f"{self.group}/{column}"
+                del f[path]
+                del self.arrays[path]
+            for column in STORAGE_INFILTRATION_COLUMNS["InfiltrationSCSCurveNumber"]:
+                path = f"{self.group}/{column}"
+                self.arrays[path] = np.array([1.0], dtype="<f4")
+                f[path] = self.arrays[path]
+        self.assertTrue(self.validate())
+        raster.write_bytes(b"changed second source")
+        with self.assertRaisesRegex(ValidationError, "second raster storage-area association source changed"):
+            self.validate()
+
+    def test_green_ampt_bundle_round_trips_all_association_datasets(self):
+        kind = "InfiltrationGreenAmpt"
+        with h5py.File(self.layer, "r+") as f:
+            f.attrs["LC Type"] = kind
+        self.graph["layer"] = self.record(self.layer)
+        with h5py.File(self.target, "r+") as f:
+            f.attrs["File Version"] = np.bytes_("HEC-RAS 7.0.2 October 2026")
+            f.attrs["Units System"] = np.bytes_("US Customary")
+            f["Geometry"].attrs["Complete Geometry"] = np.bytes_("True")
+            storage = f["Geometry/Storage Areas"]
+            storage["Polygon Info"] = np.array([[0, 4, 0, 1]], dtype="<i4")
+            storage["Polygon Parts"] = np.array([[0, 4]], dtype="<i4")
+            storage["Polygon Points"] = np.array([[0, 0], [0, 1], [1, 0], [0, 0]], dtype="<f8")
+            for column in STORAGE_INFILTRATION_COLUMNS["InfiltrationDeficitConstantLoss"]:
+                path = f"{self.group}/{column}"
+                del f[path]
+                del self.arrays[path]
+            for column in STORAGE_INFILTRATION_COLUMNS[kind]:
+                path = f"{self.group}/{column}"
+                self.arrays[path] = np.array([1.0], dtype="<f4")
+                f[path] = np.array([0.0], dtype="<f4")
+            polygon_sha = storage_polygon_inputs_sha256(f)
+        self.manifest.update(areas=[], datasets=[], geometry_datasets=[])
+        bundle = self.root / "bundle"
+        bundle.mkdir()
+        for ix, (path, values) in enumerate(self.arrays.items()):
+            file = f"{ix}.bin"
+            values.tofile(bundle / file)
+            self.manifest["geometry_datasets"].append({
+                "dataset": path, "dtype": values.dtype.str, "shape": values.shape, "file": file,
+                "source_inputs_sha256": polygon_sha,
+            })
+        (bundle / "manifest.json").write_text(json.dumps(self.manifest), encoding="utf-8")
+        result = write_back(self.target, bundle)
+        self.assertEqual(result["datasets_written"], len(self.arrays))
+        self.assertEqual(result["untouched_datasets_changed"], [])
+        self.assertEqual(len(result["datasets_changed"]), len(STORAGE_INFILTRATION_COLUMNS[kind]))
+        with h5py.File(self.target) as f:
+            for path, values in self.arrays.items():
+                self.assertEqual(f[path][()].tobytes(), values.tobytes(), path)
 
     def test_qualification_replay_is_comparison_only(self):
         self.manifest["storage_area_association_inputs"]["qualification_replay"] = True

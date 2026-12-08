@@ -146,7 +146,7 @@ pub struct Args {
     /// Compare every stage with the native tables stored in the input.
     #[arg(long)]
     compare: bool,
-    /// Compare unqualified storage-area association layouts. Bundles are comparison-only.
+    /// Compare additional storage-area association layouts. Bundles are comparison-only.
     #[arg(long, requires = "compare")]
     storage_association_replay: bool,
     /// Compare mixed river, mesh and storage products beside retained 1D bridges (7.0.2 only).
@@ -444,7 +444,7 @@ fn run_impl(
                 args.text_geometry.clone(),
                 args.power_body,
                 &ungaged_gages,
-                args.storage_association_replay && !scope.storage_associations.datasets.is_empty(),
+                !scope.storage_associations.datasets.is_empty(),
             )
         };
         match computed {

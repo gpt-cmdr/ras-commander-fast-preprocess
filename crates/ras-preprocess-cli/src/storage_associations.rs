@@ -48,17 +48,32 @@ const GREEN_AMPT: &[&str] = &[
 ];
 const PERCENT_IMPERVIOUS_COLUMNS: &[&str] = &["ManningsN", "Percent Impervious"];
 
-fn parameter_schema(
-    family: &str,
-    layer_type: &str,
-    replay: bool,
-) -> Option<&'static [&'static str]> {
+fn parameter_schema(family: &str, layer_type: &str) -> Option<&'static [&'static str]> {
     match (family, LayerType::from_lc_type(layer_type)) {
         (INFILTRATION, LayerType::DeficitConstant) => Some(DEFICIT_CONSTANT),
-        (INFILTRATION, LayerType::ScsCurveNumber) if replay => Some(CURVE_NUMBER),
-        (INFILTRATION, LayerType::GreenAmpt) if replay => Some(GREEN_AMPT),
+        (INFILTRATION, LayerType::ScsCurveNumber) => Some(CURVE_NUMBER),
+        (INFILTRATION, LayerType::GreenAmpt) => Some(GREEN_AMPT),
         (IMPERVIOUS, _) if layer_type == "LandCover" => Some(PERCENT_IMPERVIOUS_COLUMNS),
         _ => None,
+    }
+}
+
+fn qualified_layer(layer: &AssociationLayer, family: &str, schema: &[&str]) -> bool {
+    match (layer, family) {
+        (AssociationLayer::Merged { a, b: None, .. }, INFILTRATION) => {
+            (schema == DEFICIT_CONSTANT || schema == GREEN_AMPT)
+                && a.file.lc_type == "Soils"
+                && a.file.classification_polygons.is_empty()
+        }
+        (AssociationLayer::Merged { a, b: Some(b), .. }, INFILTRATION) => {
+            schema == CURVE_NUMBER
+                && a.file.lc_type == "LandCover"
+                && b.file.lc_type == "Soils"
+                && a.file.classification_polygons.is_empty()
+                && b.file.classification_polygons.is_empty()
+        }
+        (AssociationLayer::Plain(_), IMPERVIOUS) => true,
+        _ => false,
     }
 }
 
@@ -143,12 +158,7 @@ impl Source {
 }
 
 impl SourceGraph {
-    fn read(
-        dir: &Path,
-        canonical_dir: &Path,
-        reference: &str,
-        qualification_replay: bool,
-    ) -> Result<(PathBuf, Self)> {
+    fn read(dir: &Path, canonical_dir: &Path, reference: &str) -> Result<(PathBuf, Self)> {
         let referenced = resolve_association(dir, reference);
         let path = layer_hdf_of(referenced.clone());
         let read = |path: &Path| Source::read(path, dir, canonical_dir);
@@ -159,7 +169,7 @@ impl SourceGraph {
         let file = ClassificationLayerFile::open(&path)?;
         let dependencies = file.virtual_dependencies.as_slice();
         ensure!(
-            dependencies.len() <= if qualification_replay { 2 } else { 1 },
+            dependencies.len() <= 2,
             "unsupported storage-area classification dependencies"
         );
         let read_raster = |raster: &Path| -> Result<(Source, Option<Source>)> {
@@ -261,8 +271,8 @@ pub(crate) fn compute(
         check_calibration_groups(&configured, &geom.member_names()?.0)?;
     }
     ensure!(
-        qualified_layout || (qualification_replay && qualified_one_d),
-        "storage-area associations require 2D flow areas and no 1D river components"
+        qualified_layout || qualified_one_d,
+        "storage-area associations require a qualified storage-area and 2D or 1D layout"
     );
     ensure!(
         groups.len() == configured.len()
@@ -276,9 +286,9 @@ pub(crate) fn compute(
         projected_sampling_units(
             root.units_system.as_deref(),
             root.projection.as_deref(),
-            qualification_replay,
+            qualification_replay || qualified_one_d,
         ),
-        "storage-area associations require a projected US survey foot geometry"
+        "storage-area associations require US survey feet and a supported coordinate system"
     );
 
     let storage = storage.context("missing storage-area association output groups")?;
@@ -295,7 +305,7 @@ pub(crate) fn compute(
     );
     let polygons = polygons
         .into_iter()
-        .map(|parts| sampling_polygon(parts, qualification_replay))
+        .map(|parts| sampling_polygon(parts, qualification_replay || qualified_one_d))
         .collect::<Result<Vec<_>>>()?;
 
     let dir = geometry
@@ -317,22 +327,50 @@ pub(crate) fn compute(
                 == Some(reference),
             "{name}: stored association reference differs from the geometry reference"
         );
-        let (path, sources) =
-            SourceGraph::read(&dir, &canonical_dir, reference, qualification_replay)
-                .with_context(|| format!("reading storage-area {name} sources"))?;
+        let (path, sources) = SourceGraph::read(&dir, &canonical_dir, reference)
+            .with_context(|| format!("reading storage-area {name} sources"))?;
         let layer = AssociationLayer::open(&path)
             .with_context(|| format!("opening storage-area {name} layer {}", path.display()))?;
         let layer_file = layer.file();
-        let expected = parameter_schema(name, &layer_file.lc_type, qualification_replay)
+        let expected = parameter_schema(name, &layer_file.lc_type)
             .with_context(|| format!("{name}: unsupported storage-area classification layer"))?;
-        match (&layer, name) {
-            (AssociationLayer::Merged { a, b, .. }, INFILTRATION)
-                if qualification_replay
-                    || (b.is_none()
-                        && a.file.lc_type == "Soils"
-                        && a.file.classification_polygons.is_empty()) => {}
-            (AssociationLayer::Plain(_), IMPERVIOUS) => {}
-            _ => anyhow::bail!("{name}: unsupported storage-area classification layer"),
+        let additional_method = expected == GREEN_AMPT || expected == CURVE_NUMBER;
+        if !qualification_replay {
+            ensure!(
+                qualified_layer(&layer, name, expected),
+                "{name}: unsupported storage-area classification layer"
+            );
+            if qualified_one_d || additional_method {
+                ensure!(
+                    root.file_version.as_deref() == Some(crate::scope::XS_FILE_VERSION)
+                        && attrs
+                            .get("Complete Geometry")
+                            .and_then(AttrValue::as_str)
+                            .is_some_and(|value| value.trim().eq_ignore_ascii_case("true")),
+                    "{name}: storage-area associations require a completed HEC-RAS 7.0.2 geometry"
+                );
+                ensure!(
+                    !qualified_one_d || !additional_method,
+                    "{name}: this infiltration method requires the qualified storage-area and 2D layout"
+                );
+            }
+        } else {
+            ensure!(
+                matches!(
+                    (&layer, name),
+                    (AssociationLayer::Merged { .. }, INFILTRATION)
+                        | (AssociationLayer::Plain(_), IMPERVIOUS)
+                ),
+                "{name}: unsupported storage-area classification layer"
+            );
+        }
+        if additional_method && !qualification_replay {
+            for polygon in &polygons {
+                ensure!(
+                    polygon.area().is_finite() && polygon.area() > 0.0,
+                    "storage-area associations require already normalized polygon orientation"
+                );
+            }
         }
         let combined = merged_sampling_classes(&layer)?;
         let class = combined.as_ref().unwrap_or_else(|| layer.classification());
@@ -368,7 +406,7 @@ pub(crate) fn compute(
         let (child_groups, names) = group.member_names()?;
         products.extend(implicit_spiral_factor(
             name,
-            qualification_replay && qualified_one_d,
+            qualified_one_d,
             &params.names,
             &names,
             samples.len(),
@@ -396,8 +434,7 @@ pub(crate) fn compute(
                 target.shape()
             );
         }
-        let (_, current_sources) =
-            SourceGraph::read(&dir, &canonical_dir, reference, qualification_replay)?;
+        let (_, current_sources) = SourceGraph::read(&dir, &canonical_dir, reference)?;
         ensure!(
             sources == current_sources,
             "{name}: storage-area association sources changed during computation"
@@ -412,17 +449,16 @@ pub(crate) fn compute(
 }
 
 // Some 1D carriers store the land-cover default even when there is no source column.
-// Replay compares against the stored table schema and computes the default without
-// reading the table's values.
+// The default is computed from the established schema without reading the table's values.
 fn implicit_spiral_factor(
     family: &str,
-    replay_one_d: bool,
+    qualified_one_d: bool,
     source_names: &[String],
     output_names: &[String],
     count: usize,
 ) -> Option<Dataset> {
     if family != IMPERVIOUS
-        || !replay_one_d
+        || !qualified_one_d
         || source_names.iter().any(|name| name == SPIRAL_FACTOR)
         || !output_names.iter().any(|name| name == SPIRAL_FACTOR)
     {
@@ -439,7 +475,7 @@ fn implicit_spiral_factor(
 pub(crate) fn projected_sampling_units(
     units: Option<&str>,
     projection: Option<&str>,
-    replay: bool,
+    allow_local: bool,
 ) -> bool {
     let (Some(units), Some(wkt)) = (units, projection) else {
         return false;
@@ -447,7 +483,7 @@ pub(crate) fn projected_sampling_units(
     let wkt = wkt.trim();
     let body = wkt
         .strip_prefix("PROJCS[")
-        .or_else(|| replay.then(|| wkt.strip_prefix("LOCAL_CS[")).flatten())
+        .or_else(|| allow_local.then(|| wkt.strip_prefix("LOCAL_CS[")).flatten())
         .and_then(|wkt| wkt.strip_suffix(']'));
     units.trim().eq_ignore_ascii_case("US Customary")
         && body.and_then(projected_foot_scale).is_some_and(|scale| {
@@ -486,7 +522,7 @@ fn projected_foot_scale(body: &str) -> Option<f64> {
     if quoted || depth != 0 { None } else { scale }
 }
 
-fn sampling_polygon(parts: Vec<Vec<[f64; 2]>>, replay: bool) -> Result<Polygon> {
+fn sampling_polygon(parts: Vec<Vec<[f64; 2]>>, require_normalized: bool) -> Result<Polygon> {
     let [ring]: [Vec<[f64; 2]>; 1] = parts
         .try_into()
         .map_err(|_| anyhow::anyhow!("storage-area associations require single-ring polygons"))?;
@@ -497,11 +533,11 @@ fn sampling_polygon(parts: Vec<Vec<[f64; 2]>>, replay: bool) -> Result<Polygon> 
         "storage-area associations require finite closed polygons"
     );
     let polygon = Polygon::new(ring);
-    if replay {
+    if require_normalized {
         let area = polygon.area();
         ensure!(
             area.is_finite() && area > 0.0,
-            "storage-area replay requires already normalized polygon orientation"
+            "storage-area associations require already normalized polygon orientation"
         );
     }
     Ok(polygon)
@@ -735,8 +771,7 @@ mod tests {
             ("InfiltrationGreenAmpt", GREEN_AMPT),
             ("InfiltrationSCSCurveNumber", CURVE_NUMBER),
         ] {
-            assert!(parameter_schema(INFILTRATION, kind, false).is_none());
-            assert_eq!(parameter_schema(INFILTRATION, kind, true), Some(columns));
+            assert_eq!(parameter_schema(INFILTRATION, kind), Some(columns));
             let names: Vec<_> = columns.iter().map(|name| (*name).to_owned()).collect();
             let tables = products(
                 INFILTRATION,
@@ -784,7 +819,7 @@ mod tests {
     }
 
     #[test]
-    fn implicit_spiral_factor_requires_a_one_d_replay_output_without_a_source_column() {
+    fn implicit_spiral_factor_requires_a_one_d_output_without_a_source_column() {
         let source = [IMPERVIOUS.into()];
         let output = [IMPERVIOUS.into(), SPIRAL_FACTOR.into()];
         let generated = implicit_spiral_factor(IMPERVIOUS, true, &source, &output, 2).unwrap();

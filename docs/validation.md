@@ -1611,10 +1611,15 @@ authored section identities and verifies the target's auxiliary layout before wr
 
 ## Storage-area association comparison replay
 
-Use `all --compare --storage-association-replay` to compare storage-area
-variants on geometries with existing native association tables. The replay
-requires `--compare`, and the write-back script refuses its bundles. Normal
-operation keeps the qualified Deficit & Constant and Percent Impervious scope.
+Use normal `all --compare --out <bundle>` on a completed geometry with the
+qualified association tables. Apply the enclosing bundle to a disposable copy
+with `scripts/hdf_writeback.py`. The HEC-RAS 7.0.2 scope includes single-soils
+Green-Ampt and land-cover/soils SCS Curve Number in projected storage-area plus
+2D geometries. Qualified 1D geometries support Deficit & Constant and Percent
+Impervious with projected or local US survey foot coordinates.
+
+Use `all --compare --storage-association-replay` to inspect additional layouts.
+Its bundles are comparison-only.
 
 The following controlled derivatives of public HEC examples matched retained
 Windows HEC-RAS 7.0.2 outputs in dataset type, shape, and bytes.
@@ -1626,7 +1631,7 @@ Windows HEC-RAS 7.0.2 outputs in dataset type, shape, and bytes.
 | Beaver g01 with Deficit & Constant and Percent Impervious | 81/81 | 13/13 | All 21 ordered 1D arrays preserved and no 2D mesh |
 
 The Beaver Percent Impervious output includes `Spiral Intensity Source
-Factor`. Comparison replay supplies the float32 zero default for the witnessed
+Factor`. The engine supplies the float32 zero default for the qualified
 1D output schema when the source has no such column.
 
 SI geometry, multipart storage-area polygons, and base or regional calibration
