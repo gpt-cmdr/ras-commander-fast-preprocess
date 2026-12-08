@@ -1,4 +1,4 @@
-//! Offset generation for the single-reach 1D qualification tests.
+//! Bank and edge offsets for a single river reach.
 
 use std::cmp::Ordering;
 
@@ -385,6 +385,7 @@ pub(super) fn compile(reach: &Reach) -> Result<[Vec<XY>; 2]> {
     Ok(sides)
 }
 
+#[cfg(test)]
 pub(super) fn edges_at_cut(bank: &[XY], reach: &Reach) -> Result<Vec<XY>> {
     let mut edge = vec![bank[0]];
     for (segment, cut) in bank.windows(2).zip(&reach.sections[1..]) {

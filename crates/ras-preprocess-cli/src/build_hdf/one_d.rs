@@ -1,0 +1,126 @@
+//! Standalone geometry assembly for a structure-free, single-reach 1D river.
+
+use super::{
+    Args, complete, dates::RasterDates, mapper_geometry, placeholder, products, project_geometry,
+    river_mapper, storage,
+};
+use anyhow::{Result, ensure};
+use ras_commander_fast_preprocess_hdf::{
+    Component, GeometryHdf,
+    authored_geometry::{Geometry, Project, Units, river::River},
+    mapper::MapperProject,
+    one_d_writeback::FILE_VERSION,
+};
+use ras_commander_fast_preprocess_stage4::{
+    h5write::{self, Attr, File, H5Type},
+    river_hdf,
+};
+use ras_commander_fast_preprocess_xs as xs;
+
+pub(super) fn compile(args: &Args, authored: &str, timestamp: &str) -> Result<File> {
+    ensure!(
+        args.mesh_hdf.is_none(),
+        "a pure 1D geometry does not accept a 2D mesh handoff"
+    );
+    ensure!(
+        [
+            &args.terrain,
+            &args.land_cover,
+            &args.infiltration,
+            &args.percent_impervious,
+            &args.sediment_bed,
+            &args.soil,
+        ]
+        .into_iter()
+        .all(Option::is_none),
+        "raster bindings are unqualified for a standalone 1D geometry"
+    );
+    let project = Project::read(&args.prj)?;
+    ensure!(
+        project.units == Units::UsCustomary,
+        "standalone 1D geometry requires English units"
+    );
+    project_geometry(&project, &args.geom)?;
+    let header = Geometry::parse(authored, project.units)?;
+    ensure!(
+        header.areas.is_empty()
+            && header.breaklines.is_empty()
+            && header.boundary_lines.is_empty()
+            && header.connections.is_empty()
+            && header.components.iter().all(|component| matches!(
+                component,
+                Component::RiverReaches | Component::CrossSections
+            )),
+        "standalone 1D geometry requires one structure-free reach"
+    );
+    ensure!(
+        header.land_cover.base.is_empty() && header.land_cover.regions.is_empty(),
+        "land-cover overrides are unqualified for standalone 1D geometry"
+    );
+    let river = River::parse_legacy_1d(authored)?;
+    let mut file = File {
+        attrs: vec![
+            Attr::text("File Type", "HEC-RAS Results"),
+            Attr::text("File Version", FILE_VERSION),
+            Attr::text("Units System", project.units.hdf_name()),
+        ],
+        group_attrs: vec![(
+            "Geometry".into(),
+            vec![
+                Attr::text("Title", &header.title),
+                Attr::text("Version", "1.0.22 (07Apr2026)"),
+                Attr::numbers(
+                    "Extents",
+                    H5Type::Float { size: 8 },
+                    4,
+                    header
+                        .viewing_extents
+                        .iter()
+                        .flat_map(|v| v.to_le_bytes())
+                        .collect(),
+                ),
+            ],
+        )],
+        ..File::default()
+    };
+    let sibling = args.prj.with_extension("rasmap");
+    if let Some(path) = args
+        .rasmap
+        .as_deref()
+        .or_else(|| sibling.is_file().then_some(sibling.as_path()))
+    {
+        let mapper = MapperProject::read_raster_free_river(path)?;
+        mapper_geometry(&mapper, &args.geom)?;
+        if let Some(wkt) = mapper.projection {
+            ensure!(
+                crate::storage_associations::projected_sampling_units(
+                    Some(project.units.hdf_name()),
+                    Some(&wkt),
+                    false,
+                ),
+                "standalone 1D Mapper projection must use US survey feet"
+            );
+            file.attrs.push(Attr::text("Projection", &wkt));
+        }
+    }
+    river_hdf::append(&mut file, &river)?;
+    river_hdf::append_interpolation_index(&mut file, &river, [0, 1], [0, 1])?;
+    let scaffold = GeometryHdf::from_bytes(&args.out_hdf, &h5write::encode(&file))?;
+    let input = xs::read_topology_input(&scaffold, Some(authored))?;
+    let topology = xs::compile_topology(&input, &[])?;
+    let tables = xs::tables(&xs::read_geometry(&scaffold)?, None)?;
+    file.group_attrs.push((
+        xs::XSEC_PROPERTIES.to_owned(),
+        vec![placeholder::i32_attr(
+            "ICS",
+            i32::try_from(tables.sections)?,
+        )],
+    ));
+    placeholder::append_xs_tables(&mut file, tables, project.units == Units::Si);
+    placeholder::append_topology(&mut file, topology)?;
+    products::add_base_calibration(&mut file, &[], &[String::new()])?;
+    river_mapper::append(&mut file, &river)?;
+    complete::append_metadata(&mut file, &[], 0, &[], timestamp, &RasterDates::default())?;
+    storage::apply(&mut file)?;
+    Ok(file)
+}

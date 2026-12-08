@@ -1,25 +1,29 @@
-//! Test-only compilation of single-reach Mapper geometry.
+//! River banks, edges, and cross-section interpolation surfaces from authored cuts.
 
+#[cfg(test)]
 use std::{env, fs, path::PathBuf};
 
 use anyhow::{Context, Result, ensure};
+#[cfg(test)]
 use ras_commander_fast_preprocess_hdf::authored_geometry::authored_text;
-use ras_commander_fast_preprocess_stage4::h5write::{self, Attr, Dataset, File, H5Type, Storage};
+use ras_commander_fast_preprocess_hdf::authored_geometry::river::River;
+#[cfg(test)]
+use ras_commander_fast_preprocess_stage4::h5write;
+use ras_commander_fast_preprocess_stage4::h5write::{Attr, Dataset, File, H5Type, Storage};
 
-use super::{lc_hash::NativeHash, products::column, storage};
+#[cfg(test)]
+use super::storage;
+use super::{lc_hash::NativeHash, products::column};
 
-#[path = "ribbon_witness/banks.rs"]
 mod banks;
-#[path = "ribbon_witness/curved.rs"]
 mod curved;
-#[path = "ribbon_witness/laplace.rs"]
 mod laplace;
-#[path = "ribbon_witness/triangulation.rs"]
 mod triangulation;
 
 use triangulation::{Strip, xy};
 
 type XY = [f64; 2];
+#[cfg(test)]
 type Section = [XY; 3];
 
 struct Reach {
@@ -34,10 +38,35 @@ struct Cut {
 }
 
 impl Reach {
+    fn from_river(river: &River) -> Self {
+        let sections = river
+            .sections
+            .iter()
+            .map(|section| {
+                let [left, right] = section.banks;
+                Cut {
+                    line: section.cut_line.clone(),
+                    stations: [
+                        left,
+                        right,
+                        section.profile[0][0],
+                        section.profile[section.profile.len() - 1][0],
+                    ],
+                }
+            })
+            .collect();
+        Self {
+            centerline: river.centerline.clone(),
+            sections,
+        }
+    }
+
+    #[cfg(test)]
     fn parse(text: &str) -> Result<Self> {
         Self::parse_sections(text, false)
     }
 
+    #[cfg(test)]
     fn parse_sections(text: &str, lines_only: bool) -> Result<Self> {
         let lines = text.lines().collect::<Vec<_>>();
         ensure!(
@@ -94,6 +123,7 @@ impl Reach {
     }
 }
 
+#[cfg(test)]
 fn points(lines: &[&str], key: &str) -> Result<Vec<XY>> {
     let points = pairs::<16, f64>(lines, key)?;
     ensure!(
@@ -103,6 +133,7 @@ fn points(lines: &[&str], key: &str) -> Result<Vec<XY>> {
     Ok(points)
 }
 
+#[cfg(test)]
 fn pairs<const WIDTH: usize, T: std::str::FromStr>(lines: &[&str], key: &str) -> Result<Vec<[T; 2]>>
 where
     T::Err: std::error::Error + Send + Sync + 'static,
@@ -159,6 +190,7 @@ fn distance(a: XY, b: XY) -> f64 {
     (dx * dx + dy * dy).sqrt()
 }
 
+#[cfg(test)]
 fn intersect(a: XY, b: XY, c: XY, d: XY) -> Option<(f64, XY)> {
     let stream = delta(b, a);
     let cut = delta(d, c);
@@ -175,6 +207,7 @@ fn intersect(a: XY, b: XY, c: XY, d: XY) -> Option<(f64, XY)> {
     Some((t, [a[0] + t * stream[0], a[1] + t * stream[1]]))
 }
 
+#[cfg(test)]
 fn ribbons(river: &Reach) -> Result<Vec<Section>> {
     let [a, b] = *river.centerline.as_slice() else {
         anyhow::bail!("ribbon witness requires a two-vertex centerline");
@@ -212,6 +245,7 @@ fn ribbons(river: &Reach) -> Result<Vec<Section>> {
     Ok(sections)
 }
 
+#[cfg(test)]
 fn triangles(up: &Section, down: &Section) -> [[i32; 3]; 4] {
     let (mut i, mut j) = (0, 0);
     std::array::from_fn(|_| {
@@ -311,6 +345,7 @@ fn line_layers(path: &str, sides: &[Vec<XY>; 2]) -> Result<[Dataset; 3]> {
     ])
 }
 
+#[cfg(test)]
 fn tin_tables(sections: &[Section]) -> Result<[Dataset; 4]> {
     let strips = sections
         .windows(2)
@@ -460,6 +495,7 @@ fn source_hashes(river: &Reach, banks: &[Vec<XY>; 2], edges: &[Vec<XY>; 2]) -> [
     [edge.finish(), surface.finish()]
 }
 
+#[cfg(test)]
 fn compile(river: &Reach) -> Result<File> {
     let sections = ribbons(river)?;
     let sides: [Vec<XY>; 2] = [
@@ -517,16 +553,36 @@ fn ribbon_triangle_order_and_area() -> Result<()> {
     Ok(())
 }
 
-pub(super) fn append_authored_mapper(
-    file: &mut File,
-    text: &str,
-    include_edges: bool,
-    include_tin: bool,
-) -> Result<()> {
-    append_banks(file, &Reach::parse(text)?, include_edges, include_tin)
+/// The English-unit geometry needs the fixed Mapper filter tolerance used
+/// by the qualified kernels. Native uses the extent's diagonal.
+fn check_extent(reach: &Reach) -> Result<()> {
+    let mut min = [f64::INFINITY; 2];
+    let mut max = [f64::NEG_INFINITY; 2];
+    for p in reach
+        .centerline
+        .iter()
+        .chain(reach.sections.iter().flat_map(|xs| &xs.line))
+    {
+        for axis in 0..2 {
+            min[axis] = min[axis].min(p[axis]);
+            max[axis] = max[axis].max(p[axis]);
+        }
+    }
+    let nominal_length = distance(max, min);
+    ensure!(
+        nominal_length.is_finite() && nominal_length * 0.0001 >= 0.1,
+        "authored cut and reach extents are below the qualified Mapper tolerance"
+    );
+    Ok(())
 }
 
-fn append_banks(
+pub(super) fn append(file: &mut File, river: &River) -> Result<()> {
+    let reach = Reach::from_river(river);
+    check_extent(&reach)?;
+    append_layers(file, &reach, true, true)
+}
+
+fn append_layers(
     file: &mut File,
     reach: &Reach,
     include_edges: bool,
@@ -569,7 +625,7 @@ fn write_authored_ribbon_witness() -> Result<()> {
     let river = Reach::parse_sections(&authored_text(&geom)?, lines_only)?;
     let candidate = if lines_only {
         let mut candidate = File::default();
-        append_banks(
+        append_layers(
             &mut candidate,
             &river,
             env::var_os("RAS_PREPROCESS_C3_WITH_EDGES").is_some(),

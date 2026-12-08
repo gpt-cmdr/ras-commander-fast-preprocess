@@ -15,7 +15,9 @@ use ras_commander_fast_preprocess_stage4::h5write::{self, Attr, File, H5Type, Va
 use ras_commander_fast_preprocess_xs::PROPERTY_TABLES;
 
 use super::dates::{DATE_FORMAT, RasterDates, local_zone};
-use super::{Args, directory, placeholder, prepare_geometry, products, refusal, stages, storage};
+use super::{
+    Args, directory, one_d, placeholder, prepare_geometry, products, refusal, stages, storage,
+};
 use crate::Common;
 
 pub(super) fn run(args: &Args, common: &Common) -> Result<()> {
@@ -44,11 +46,16 @@ fn success_receipt(path: &Path, zone: &TimeZone) -> serde_json::Value {
 fn build(args: &Args, common: &Common, zone: &TimeZone) -> Result<File> {
     // Classify the exact authored text that will be compiled.
     let text = authored_text(&args.geom)?;
-    let uses_storage = authored_scope(&text)?;
+    let scope = authored_scope(&text)?;
     let now = Timestamp::now();
+    let timestamp = completion_time(args.timestamp.as_deref(), now)
+        .map_err(|error| refusal(format!("{error:#}")))?;
+    if scope == Scope::River {
+        return one_d::compile(args, &text, &timestamp)
+            .map_err(|error| refusal(format!("{error:#}")));
+    }
     let assemble = || {
-        let timestamp = completion_time(args.timestamp.as_deref(), now)?;
-        let (input, storage_name) = if uses_storage {
+        let (input, storage_name) = if scope == Scope::Storage2d {
             let area = StorageArea::parse(&text, Project::read(&args.prj)?.units)?;
             let name = area.name.clone();
             (
@@ -58,10 +65,9 @@ fn build(args: &Args, common: &Common, zone: &TimeZone) -> Result<File> {
         } else {
             (prepare_geometry(args, &text, None, zone, now)?, None)
         };
-        Ok::<_, anyhow::Error>((input, storage_name, timestamp))
+        Ok::<_, anyhow::Error>((input, storage_name))
     };
-    let (input, storage_name, timestamp) =
-        assemble().map_err(|error| refusal(format!("{error:#}")))?;
+    let (input, storage_name) = assemble().map_err(|error| refusal(format!("{error:#}")))?;
     let raster_dates = RasterDates::read(&input.hdf, &args.out_hdf, zone, args.timestamp.is_some())
         .map_err(|error| refusal(format!("{error:#}")))?;
     finish(
@@ -74,13 +80,44 @@ fn build(args: &Args, common: &Common, zone: &TimeZone) -> Result<File> {
     )
 }
 
-fn authored_scope(text: &str) -> Result<bool> {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Scope {
+    River,
+    Mesh,
+    Storage2d,
+}
+
+fn authored_scope(text: &str) -> Result<Scope> {
     let counts = features::parse_text(text, &Default::default()).counts;
-    let storage_pair = counts.len() == 2
+    let has_river = counts.contains_key(&Component::RiverReaches)
+        || counts.contains_key(&Component::CrossSections);
+    if has_river {
+        let has_2d = text
+            .lines()
+            .filter_map(|line| line.split_once('='))
+            .any(|(key, val)| key.trim() == "Storage Area Is2D" && val.trim() == "-1");
+        if has_2d {
+            return Err(refusal(
+                "mixed 1D river and 2D flow areas are unqualified".into(),
+            ));
+        }
+        if counts.get(&Component::RiverReaches) == Some(&1)
+            && counts
+                .get(&Component::CrossSections)
+                .is_some_and(|&n| n >= 2)
+            && counts.len() == 2
+        {
+            return Ok(Scope::River);
+        }
+        return Err(refusal(format!(
+            "standalone 1D geometry requires one reach with cross sections and no other components: {counts:?}"
+        )));
+    }
+    if counts.len() == 2
         && counts.get(&Component::StorageAreas) == Some(&1)
-        && counts.get(&Component::StorageAreaConnections) == Some(&1);
-    if storage_pair {
-        return Ok(true);
+        && counts.get(&Component::StorageAreaConnections) == Some(&1)
+    {
+        return Ok(Scope::Storage2d);
     }
     let unsupported = counts
         .keys()
@@ -91,7 +128,7 @@ fn authored_scope(text: &str) -> Result<bool> {
             "unsupported authored geometry components {unsupported:?}"
         )));
     }
-    Ok(false)
+    Ok(Scope::Mesh)
 }
 
 fn finish(
@@ -455,7 +492,7 @@ mod tests {
         let flow_area = "Storage Area=Floodplain,0,0\nStorage Area Is2D=-1\n";
         let gated = "Connection=Dam,0,0\nConnection Up SA=Pond\nConnection Dn SA=Floodplain\n";
         let qualified = format!("{storage}{flow_area}{gated}");
-        assert!(authored_scope(&qualified)?);
+        assert_eq!(authored_scope(&qualified)?, Scope::Storage2d);
         for unqualified in [
             format!("{storage}{flow_area}"),
             format!("{qualified}{gated}"),
@@ -468,7 +505,29 @@ mod tests {
                     .is_some()
             );
         }
-        assert!(!authored_scope(flow_area)?);
+        assert_eq!(authored_scope(flow_area)?, Scope::Mesh);
+        Ok(())
+    }
+
+    #[test]
+    fn river_scope_requires_a_single_reach_with_only_cross_sections() -> Result<()> {
+        let reach = "River Reach=River,Reach\n";
+        let cuts = "Type RM Length L Ch R =1,100,10,10,10\nType RM Length L Ch R =1,0,0,0,0\n";
+        let qualified = format!("{reach}{cuts}");
+        assert_eq!(authored_scope(&qualified)?, Scope::River);
+        for extra in [
+            reach,
+            "Junct Name=Junction\n",
+            "Storage Area=Floodplain\nStorage Area Is2D=-1\n",
+            "Type RM Length L Ch R =3,50,0,0,0\n",
+            "Type RM Length L Ch R =4,50,0,0,0\n",
+        ] {
+            let error = authored_scope(&format!("{qualified}{extra}")).unwrap_err();
+            assert!(
+                error.downcast_ref::<crate::scope::Refused>().is_some(),
+                "{extra}"
+            );
+        }
         Ok(())
     }
 

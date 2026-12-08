@@ -205,7 +205,6 @@ pub(super) fn append(
     Ok(())
 }
 
-#[cfg(test)]
 pub(super) fn append_topology(file: &mut File, topology: xs::Topology) -> Result<()> {
     for product in topology.products {
         let dtype = match product.element {

@@ -59,6 +59,9 @@ fn compile_mixed_geometry_scaffold_and_solver() -> Result<()> {
     river_hdf::append_interpolation_index(&mut input.hdf, &river, [0, 1], [0, 1])?;
     let geometry = GeometryHdf::from_bytes(&args.out_hdf, &h5write::encode(&input.hdf))?;
     break_precision::preserve(&mut input.hdf, &geometry, &area_names)?;
+    if std::env::var_os("RAS_PREPROCESS_C3_MIXED_MAPPER_WITNESS").is_some() {
+        super::super::river_mapper::append(&mut input.hdf, &river)?;
+    }
     let lateral =
         ras_commander_fast_preprocess_structures::compile_lateral_weir_map(geometry.file())?;
     input.hdf.datasets.push(placeholder::raw(

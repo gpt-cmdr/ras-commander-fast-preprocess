@@ -98,14 +98,25 @@ reproduces by default and the opt-in corrections.
 
 ## Carrier-free geometry HDF scope
 
-`build-hdf` is qualified against the Windows 7.0.2 pure 2D example
-layouts and one US survey foot storage area with an authored elevation-volume
-curve and one gated weir from the storage area to a single 2D area. Authored
-1D geometry, SI and multipart storage areas, storage-area calibration
-overrides, pipe networks, mesh refinement regions, multipart mesh perimeters
-and other connection layouts are refused. `build-hdf`
-applies its scope checks even when an existing-HDF command supports the
-component.
+The Windows 7.0.2 carrier-free cases cover pure 2D, one US survey foot
+storage area with an authored elevation-volume curve and one gated weir
+to a 2D area, and one structure-free 1D reach in English units.
+
+The 1D writer requires authored GIS cut lines for every cross section,
+explicit hydraulic table grids, a viewing rectangle, and reach and cut
+coordinates within the qualified Mapper tolerance range. The banks, edges
+and interpolation surfaces are generated from the authored reach and cuts.
+Custom Mapper line features, raster associations, SI 1D layouts, multiple
+reaches, junctions, inline or lateral structures, bridges, culverts and
+multiple openings are outside this scope. The original mixed Muncie g02
+and g04 inputs are refused.
+
+The 2D writer requires both a Mapper project and a mesh handoff. It refuses
+SI and multipart storage areas, storage-area calibration overrides, pipe
+networks, mesh refinement regions, multipart mesh perimeters and
+unqualified connection layouts. `build-hdf` applies its scope checks
+even when an existing-HDF command supports the component. Scope refusals
+exit with code 3 and create no file.
 
 For the qualified two-area configuration, one gated weir joins two areas
 sharing the land-cover association with scalar Manning's n and no calibration

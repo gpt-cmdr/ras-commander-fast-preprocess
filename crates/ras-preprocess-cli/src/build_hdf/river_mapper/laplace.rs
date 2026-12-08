@@ -1,6 +1,8 @@
 //! Ordered sparse interpolation for 1D strip qualification.
 
-use std::{collections::BTreeMap, io, path::Path};
+#[cfg(test)]
+use std::path::Path;
+use std::{collections::BTreeMap, io};
 
 fn invalid(message: &'static str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message)
@@ -12,6 +14,7 @@ type Neighbors = Vec<(usize, f64)>;
 
 pub(super) struct Stiffness {
     neighbors: Vec<Neighbors>,
+    #[cfg(test)]
     perimeter: Vec<bool>,
 }
 
@@ -54,15 +57,20 @@ impl Stiffness {
                 "triangle edge has more than two incident triangles",
             ));
         }
-        let mut perimeter = vec![false; points.len()];
-        for ([i, j], count) in edge_counts {
-            if count == 1 {
-                perimeter[i] = true;
-                perimeter[j] = true;
+        #[cfg(test)]
+        let perimeter = {
+            let mut perimeter = vec![false; points.len()];
+            for ([i, j], count) in edge_counts {
+                if count == 1 {
+                    perimeter[i] = true;
+                    perimeter[j] = true;
+                }
             }
-        }
+            perimeter
+        };
         Ok(Self {
             neighbors,
+            #[cfg(test)]
             perimeter,
         })
     }
