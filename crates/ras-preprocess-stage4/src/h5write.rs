@@ -13,7 +13,7 @@
 //! for chunks), so that the netCDF-C library and h5py read them.
 //!
 //! - groups (the root, and those of datasets named by a path such as `group/sub/var`) holding
-//!   datasets and subgroups, with link and attribute creation order tracked;
+//!   datasets and subgroups, with links in name order and attribute creation order tracked;
 //! - datasets of fixed-point, floating-point and fixed-length string types, contiguous or
 //!   chunked, optionally with the shuffle and deflate filters;
 //! - attributes of those types, plus object references for dimension scales: variable-length
@@ -286,7 +286,7 @@ const MSG_ATTRIBUTE_INFO: u8 = 0x15;
 const MSG_OBJECT_REFERENCE_COUNT: u8 = 0x16;
 
 impl Header {
-    /// Encodes the header with attribute (and link) creation order tracked.
+    /// Encodes the header with attribute creation order tracked.
     fn encode(&self) -> Vec<u8> {
         let mut body = Vec::new();
         let mut attr_index = 0u16;
@@ -649,8 +649,7 @@ fn encode_file(f: &File, groups: &[String], link: Option<GroupLink<'_>>) -> Vec<
 
     // Headers depend on addresses only through fixed-size fields: lay them out with placeholder
     // addresses, then encode them again with the real ones.
-    // A group's header: hard links (with their creation order) to its datasets and subgroups,
-    // in the order they appear, then its attributes.
+    // Match native geometry groups: name-ordered hard links without creation-order tracking.
     let group_header = |path: &str, attrs: &[Attr], addr: &Addresses| -> Vec<u8> {
         let mut links: Vec<(&str, u64)> = Vec::new();
         for (gi, g) in groups.iter().enumerate() {
@@ -679,15 +678,14 @@ fn encode_file(f: &File, groups: &[String], link: Option<GroupLink<'_>>) -> Vec<
                 h.messages.push((MSG_OBJECT_REFERENCE_COUNT, count));
             }
         }
-        let mut li = vec![0, 0x01];
-        li.extend_from_slice(&(links.len() as u64).to_le_bytes());
+        links.sort_unstable_by(|a, b| a.0.cmp(b.0));
+        let mut li = vec![0, 0];
         li.extend_from_slice(&UNDEF.to_le_bytes());
         li.extend_from_slice(&UNDEF.to_le_bytes());
         h.messages.push((MSG_LINK_INFO, li));
         h.messages.push((MSG_GROUP_INFO, vec![0, 0]));
-        for (order, (name, target)) in links.iter().enumerate() {
-            let mut l = vec![1, 0x04];
-            l.extend_from_slice(&(order as u64).to_le_bytes());
+        for (name, target) in links {
+            let mut l = vec![1, 0];
             l.push(name.len() as u8);
             l.extend_from_slice(name.as_bytes());
             l.extend_from_slice(&target.to_le_bytes());
@@ -956,6 +954,71 @@ mod tests {
         assert!(encode_with_group_link(&file, "Tables/v", "Geometry").is_none());
         assert!(encode_with_group_link(&file, "Tables/Cycle", "Tables").is_none());
         assert!(encode_with_group_link(&file, "Geometry/.", "Tables").is_none());
+    }
+
+    #[test]
+    fn group_links_use_native_name_order_without_creation_indices() {
+        let mut file = sample(Storage::default());
+        let tables = "/Geometry/Cross Sections/Property Tables";
+        let alias = "/Geometry/GeomPreprocess/Property Tables";
+        file.group_attrs
+            .push(("Geometry/GeomPreprocess".into(), Vec::new()));
+        file.datasets[1].name = format!("{}/v", tables.trim_start_matches('/'));
+        let bytes = encode_with_group_link(
+            &file,
+            alias.trim_start_matches('/'),
+            tables.trim_start_matches('/'),
+        )
+        .unwrap();
+        let reader = hdf5_reader::Hdf5File::from_vec(bytes.clone()).unwrap();
+
+        let mut visited = Vec::new();
+        let mut seen = std::collections::HashSet::new();
+        let mut pending = vec![String::from("/")];
+        while let Some(path) = pending.pop() {
+            let address = reader.group(&path).unwrap().address();
+            if !seen.insert(address) {
+                continue;
+            }
+            visited.push(path.clone());
+            // Version-2 header produced by Header::encode: signature, version,
+            // flags, four phase-change bytes, and a four-byte chunk length.
+            let start = address as usize;
+            let length =
+                u32::from_le_bytes(bytes[start + 10..start + 14].try_into().unwrap()) as usize;
+            let mut chunk = &bytes[start + 14..start + 14 + length];
+            let mut names = Vec::new();
+            let mut link_info_seen = false;
+            while !chunk.is_empty() {
+                let kind = chunk[0];
+                let size = u16::from_le_bytes(chunk[1..3].try_into().unwrap()) as usize;
+                let data = &chunk[6..6 + size];
+                match kind {
+                    MSG_LINK_INFO => {
+                        assert_eq!(data[..2], [0, 0], "{path}");
+                        assert_eq!(data.len(), 18, "{path}");
+                        link_info_seen = true;
+                    }
+                    MSG_LINK => {
+                        assert_eq!(data[..2], [1, 0], "{path}");
+                        let limit = 3 + usize::from(data[2]);
+                        names.push(std::str::from_utf8(&data[3..limit]).unwrap());
+                    }
+                    _ => {}
+                }
+                chunk = &chunk[6 + size..];
+            }
+            assert!(link_info_seen, "{path}");
+            assert!(names.windows(2).all(|pair| pair[0] < pair[1]), "{path}");
+            for name in names.into_iter().rev() {
+                let child = format!("{}/{name}", path.trim_end_matches('/'));
+                if reader.group(&child).is_ok() {
+                    pending.push(child);
+                }
+            }
+        }
+        assert!(visited.iter().any(|path| path == tables));
+        assert!(!visited.iter().any(|path| path == alias));
     }
 
     #[test]

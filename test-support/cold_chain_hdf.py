@@ -195,6 +195,35 @@ def hard_link_aliases(objects, paths):
     return aliases
 
 
+def group_link_order(group):
+    indexed = []
+    group.id.links.iterate(indexed.append, idx_type=h5py.h5.INDEX_NAME,
+                           order=h5py.h5.ITER_NATIVE)
+    return {
+        "creation_flags": group.id.get_create_plist().get_link_creation_order(),
+        "keys": list(group.keys()),
+        "native_name_iteration": [name.decode("utf-8", "surrogateescape") for name in indexed],
+    }
+
+
+def canonical_visits(file, scope, objects, aliases):
+    # Observe the first path per alias class in name and group-key traversal.
+    names = []
+    start = file if scope is None else objects[scope]
+    if isinstance(start, h5py.Group):
+        start.visititems(lambda name, _: names.append(f"{scope}/{name}" if scope else name))
+    classes = {target: target for target in aliases.values()} | aliases
+
+    def first_paths(paths):
+        visited = {}
+        for path in paths:
+            if path in classes:
+                visited.setdefault(classes[path], path)
+        return visited
+
+    return {"visititems": first_paths(names), "group_keys": first_paths(objects)}
+
+
 def fill_value(dataset):
     props = dataset.id.get_create_plist()
     try:
@@ -260,6 +289,9 @@ def compare(reference, product, allow_observational=False, scope=None):
     fill_differences = 0
     datasets = 0
     attributes = 0
+    group_pairs = 0
+    group_differences = 0
+    canonical_differences = 0
     with stable_hdf(reference) as (oracle, reference_sha), stable_hdf(product) as (generated, product_sha):
         expected, expected_edges = hdf_graph(oracle)
         actual, actual_edges = hdf_graph(generated)
@@ -302,6 +334,24 @@ def compare(reference, product, allow_observational=False, scope=None):
         hard_product = hard_link_aliases(actual, hard_only)
         hard_paths = hard_reference.keys() | hard_product.keys()
         hard_differences = sum(hard_reference.get(p) != hard_product.get(p) for p in hard_paths)
+        matched_aliases = {
+            path: target for path, target in hard_reference.items()
+            if hard_product.get(path) == target
+        }
+        reference_visits = canonical_visits(oracle, scope, expected, matched_aliases)
+        product_visits = canonical_visits(generated, scope, actual, matched_aliases)
+        for traversal, visits in reference_visits.items():
+            for target, left in visits.items():
+                right = product_visits[traversal].get(target)
+                if left != right:
+                    canonical_differences += 1
+                    differences.append({
+                        "object": target,
+                        "reason": "canonical hard-link first visit",
+                        "traversal": traversal,
+                        "reference": left,
+                        "product": right,
+                    })
         alias_differences = 0
         for path in alias_paths:
             left, right = reference_links.get(path), product_links.get(path)
@@ -345,6 +395,17 @@ def compare(reference, product, allow_observational=False, scope=None):
                             "reference": af,
                             "product": bf,
                         })
+            if isinstance(a, h5py.Group):
+                group_pairs += 1
+                left, right = group_link_order(a), group_link_order(b)
+                if left != right:
+                    group_differences += 1
+                    differences.append({
+                        "object": name,
+                        "reason": "group creation flags or link order",
+                        "reference": left,
+                        "product": right,
+                    })
             for key in sorted(set(a.attrs) | set(b.attrs)):
                 attributes += 1
                 attr = f"{name}@{key}"
@@ -401,6 +462,15 @@ def compare(reference, product, allow_observational=False, scope=None):
                 path: actual_edges[path]["target"] for path in edge_paths
                 if path in actual_edges and actual_edges[path]["kind"] == "soft"
             },
+        },
+        "group_link_order": {
+            "pairs": group_pairs,
+            "differences": group_differences,
+        },
+        "canonical_visits": {
+            "differences": canonical_differences,
+            "reference": reference_visits,
+            "product": product_visits,
         },
         "attribute_pairs": attributes,
         "differences": differences,

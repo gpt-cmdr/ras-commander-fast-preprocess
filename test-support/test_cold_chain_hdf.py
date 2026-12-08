@@ -44,6 +44,31 @@ class ExtractTests(unittest.TestCase):
 
 
 class CompareTests(unittest.TestCase):
+    def test_group_creation_flags_and_raw_alias_visit_order(self):
+        with tempfile.TemporaryDirectory() as temp:
+            reference = Path(temp) / "reference.h5"
+            product = Path(temp) / "product.h5"
+            for path, track in ((reference, False), (product, True)):
+                with h5py.File(path, "w") as file:
+                    geom = file.create_group("Geometry", track_order=track)
+                    preprocess = geom.create_group("GeomPreprocess")
+                    tables = geom.create_group("Cross Sections").create_group("Property Tables")
+                    tables.create_dataset("Cell Info", data=[1])
+                    preprocess["Property Tables"] = tables
+
+            report = mesh.compare(reference, product)
+            self.assertFalse(report["identical"])
+            self.assertEqual(report["group_link_order"]["differences"], 1)
+            self.assertEqual(report["hard_link_alias_differences"], 0)
+            visits = report["canonical_visits"]
+            self.assertEqual(visits["differences"], 2)
+            canonical = "Geometry/Cross Sections/Property Tables"
+            alias = "Geometry/GeomPreprocess/Property Tables"
+            self.assertEqual(visits["reference"]["visititems"][canonical], canonical)
+            self.assertEqual(visits["product"]["visititems"][canonical], canonical)
+            self.assertEqual(visits["reference"]["group_keys"][canonical], canonical)
+            self.assertEqual(visits["product"]["group_keys"][canonical], alias)
+
     def test_only_shared_property_table_objects_match_native_links_and_fills(self):
         with tempfile.TemporaryDirectory() as tmp:
             reference, product = (Path(tmp) / name for name in ("reference.hdf", "product.hdf"))
