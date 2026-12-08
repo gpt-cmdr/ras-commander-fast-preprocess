@@ -714,6 +714,14 @@ fn structure_refusals(
     Ok((reasons, storage_ratings))
 }
 
+pub(crate) fn verify_mixed_structure_scope(hdf: &GeometryHdf) -> Result<()> {
+    let (reasons, _) = structure_refusals(hdf, Some(MixedMode::Qualified), false)?;
+    if !reasons.is_empty() {
+        return Err(ras_commander_fast_preprocess_xs::Refused { reasons }.into());
+    }
+    Ok(())
+}
+
 /// Compute every 1D dataset of a geometry. Refuses ([`ras_commander_fast_preprocess_xs::Refused`]) when
 /// any section, cell, junction or slice section is refused, or a structure or storage-area
 /// product is outside the engine. Selects `power_body` first.

@@ -1,6 +1,7 @@
 mod complete;
 mod dates;
 mod lc_hash;
+mod mixed;
 mod placeholder;
 mod products;
 mod sa_scaffold;
@@ -141,6 +142,7 @@ fn prepare_geometry(
     args: &Args,
     authored: &str,
     storage_area: Option<StorageArea>,
+    mixed_river: bool,
     zone: &TimeZone,
     now: Timestamp,
 ) -> Result<Input> {
@@ -157,7 +159,25 @@ fn prepare_geometry(
     let storage_name = storage_area.as_ref().map(|area| area.name.as_str());
     let mut geometry = Geometry::parse_with_storage(authored, project.units, storage_name)
         .with_context(|| format!("parsing {}", args.geom.display()))?;
-    let mapper = MapperProject::read(rasmap)?;
+    let mapper = if mixed_river {
+        MapperProject::read_mixed_river(rasmap)?
+    } else {
+        MapperProject::read(rasmap)?
+    };
+    if mixed_river {
+        ensure!(
+            geometry.areas.len() == 1 && geometry.connections.is_empty(),
+            "mixed geometry requires exactly one 2D area and no SA/2D connections"
+        );
+        ensure!(
+            crate::storage_associations::projected_sampling_units(
+                Some(project.units.hdf_name()),
+                mapper.projection.as_deref(),
+                false,
+            ),
+            "mixed geometry requires a projected US survey foot coordinate system"
+        );
+    }
     if storage_area.is_some() {
         ensure!(
             crate::storage_associations::projected_sampling_units(
@@ -203,7 +223,7 @@ fn prepare_geometry(
 
         let modified = dates::file_mtime(&args.geom)?;
         for connection in &mut geometry.connections {
-            dates::clamp_connection_edit(&mut connection.edited, modified, zone, now)?;
+            dates::clamp_structure_edit(&mut connection.edited, modified, zone, now)?;
             ensure!(
                 area_names.contains(&connection.downstream)
                     && (primary_storage.as_ref() == Some(&connection.upstream)
@@ -501,7 +521,6 @@ pub fn run(args: &Args, common: &Common) -> Result<()> {
 }
 
 fn add_weir_connectivity(file: &mut File, geometry: &Path) -> Result<()> {
-    use ras_commander_fast_preprocess_stage4::h5write::{Field, H5Type};
     use ras_commander_fast_preprocess_structures as structures;
     let snapshot = GeometryHdf::from_bytes(geometry, &h5write::encode(file))?;
     let input =
@@ -517,6 +536,15 @@ fn add_weir_connectivity(file: &mut File, geometry: &Path) -> Result<()> {
     }
     let product =
         structures::output::weir_product(&rows).context("no default weir connectivity")?;
+    append_weir_product(file, product);
+    Ok(())
+}
+
+fn append_weir_product(
+    file: &mut File,
+    product: ras_commander_fast_preprocess_structures::output::Dataset,
+) {
+    use ras_commander_fast_preprocess_stage4::h5write::{Field, H5Type};
     let fields = [
         (
             "SID",
@@ -543,7 +571,6 @@ fn add_weir_connectivity(file: &mut File, geometry: &Path) -> Result<()> {
         product.shape.into_iter().map(|n| n as u64).collect(),
         product.bytes,
     ));
-    Ok(())
 }
 
 #[cfg(test)]
@@ -584,7 +611,8 @@ mod tests {
         assert_eq!(text, "Geom Title=Captured\n");
         fs::remove_file(&geom)?;
 
-        let Err(error) = prepare_geometry(&args, &text, None, &TimeZone::UTC, Timestamp::now())
+        let Err(error) =
+            prepare_geometry(&args, &text, None, false, &TimeZone::UTC, Timestamp::now())
         else {
             panic!("accepted incomplete geometry");
         };

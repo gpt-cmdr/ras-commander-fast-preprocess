@@ -30,14 +30,14 @@ pub(super) fn file_mtime(path: &Path) -> Result<Timestamp> {
         .with_context(|| format!("converting last modification time of {}", path.display()))
 }
 
-pub(super) fn clamp_connection_edit(
+pub(super) fn clamp_structure_edit(
     edited: &mut String,
     modified: Timestamp,
     zone: &TimeZone,
     now: Timestamp,
 ) -> Result<()> {
     let authored = DateTime::strptime(DATE_FORMAT, edited.as_bytes())
-        .context("parsing the authored connection edit timestamp")?;
+        .context("parsing the authored structure edit timestamp")?;
     // The Windows geometry text reader applies the current bias to the file
     // time before comparing it to the authored wall-clock timestamp.
     let local_mtime = zone.to_offset(now).to_datetime(modified);
@@ -114,6 +114,23 @@ mod tests {
     use super::*;
 
     #[test]
+    fn archived_lateral_edit_times_clamp_in_chicago() -> Result<()> {
+        let zone = local_zone(Some("America/Chicago"))?;
+        let now: Timestamp = "2026-12-01T12:00:00Z".parse()?;
+        let archived: Timestamp = "2019-12-26T14:53:42Z".parse()?;
+        let staged: Timestamp = "2020-01-01T12:00:00Z".parse()?;
+        for authored in ["26Dec2019 14:42:56", "26Dec2019 14:44:23"] {
+            let mut edited = authored.to_owned();
+            clamp_structure_edit(&mut edited, archived, &zone, now)?;
+            assert_eq!(edited.as_bytes(), b"26Dec2019 08:53:42");
+            edited = authored.to_owned();
+            clamp_structure_edit(&mut edited, staged, &zone, now)?;
+            assert_eq!(edited, authored);
+        }
+        Ok(())
+    }
+
+    #[test]
     fn connection_edit_uses_the_earlier_wall_clock_and_current_bias() -> Result<()> {
         let modified_utc = DateTime::new(2024, 9, 20, 14, 37, 10, 0)?;
         let winter_date = DateTime::new(2024, 12, 1, 12, 0, 0, 0)?;
@@ -126,7 +143,7 @@ mod tests {
             let zone = local_zone(Some(zone))?;
             let authored_later = modified_utc.strftime(DATE_FORMAT).to_string();
             let mut edited = authored_later;
-            clamp_connection_edit(&mut edited, mtime, &zone, winter)?;
+            clamp_structure_edit(&mut edited, mtime, &zone, winter)?;
             let expected = modified_utc.with().hour(current_hour).build()?;
             assert_eq!(edited, expected.strftime(DATE_FORMAT).to_string());
 
@@ -137,7 +154,7 @@ mod tests {
                 .strftime(DATE_FORMAT)
                 .to_string();
             let mut edited = authored_earlier.clone();
-            clamp_connection_edit(&mut edited, mtime, &zone, winter)?;
+            clamp_structure_edit(&mut edited, mtime, &zone, winter)?;
             assert_eq!(edited, authored_earlier);
         }
         Ok(())

@@ -61,6 +61,7 @@ impl Column<'_> {
 #[derive(Default)]
 struct Synthetic {
     units: Option<&'static str>,
+    group_attrs: Vec<(String, Vec<Attr>)>,
     datasets: Vec<Dataset>,
     compounds: Vec<(u8, Vec<u8>)>,
 }
@@ -147,7 +148,11 @@ impl Synthetic {
         );
     }
 
-    fn write(self, path: &Path) {
+    fn write(mut self, path: &Path) {
+        self.group_attrs.push((
+            "Geometry/2D Flow Areas".into(),
+            vec![Attr::text("Note", "empty")],
+        ));
         let mut bytes = encode(&File {
             attrs: vec![
                 Attr::text("File Type", "HEC-RAS Geometry"),
@@ -155,10 +160,7 @@ impl Synthetic {
                 Attr::text("Units System", self.units.unwrap_or("US Customary")),
             ],
             datasets: self.datasets,
-            group_attrs: vec![(
-                "Geometry/2D Flow Areas".into(),
-                vec![Attr::text("Note", "empty")],
-            )],
+            group_attrs: self.group_attrs,
         });
         for (marker, datatype) in self.compounds {
             replace_header(&mut bytes, marker, &datatype);
@@ -258,6 +260,65 @@ fn assert_refusal(geometry: Synthetic, item: &str) {
         json!({"exit": out.status.code(), "wrote": cli_report["wrote"], "report": cli_report})
     );
     assert_eq!(std::fs::read_dir(temp.path()).unwrap().count(), 2);
+}
+
+#[test]
+fn inspect_reports_an_unqualified_mixed_lateral_rating_family() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("Mixed.g01.hdf");
+    let mut g = Synthetic::default();
+    g.group_attrs.push((
+        "Geometry".into(),
+        vec![Attr::text("Complete Geometry", "True")],
+    ));
+    // One area record selects mixed scope without loading mesh arrays.
+    g.compound(
+        "Geometry/2D Flow Areas/Attributes",
+        &[("Name", Text(&["Floodplain"]))],
+    );
+    g.compound(
+        "Geometry/River Centerlines/Attributes",
+        &[("River Name", Text(&["River"]))],
+    );
+    g.compound(&format!("{XS}/Attributes"), &[("RS", Text(&["30", "10"]))]);
+    g.compound(
+        &format!("{STRUCTURES}/Attributes"),
+        &[
+            ("Type", Text(&["Lateral"])),
+            ("Mode", Text(&["Weir/Gate/Culverts"])),
+            ("RS", Text(&["20"])),
+            ("US Type", Text(&["XS"])),
+            ("DS Type", Text(&["2D"])),
+            ("Culvert Groups", Int(&[0])),
+            ("Gate Groups", Int(&[0])),
+            ("Use RC Family", Int(&[1])),
+        ],
+    );
+    g.write(&path);
+
+    let out = Command::new(env!("CARGO_BIN_EXE_ras-preprocess"))
+        .env_remove("RAS_PREPROCESS_ALLOW_UNQUALIFIED_COMPONENTS")
+        .arg("inspect")
+        .arg(&path)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(
+        report["refused"]["reason"], "mixed-river-refused",
+        "{report}"
+    );
+    assert!(
+        report["refused"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("mixed lateral 20: qualification covers weir-only links"),
+        "{report}"
+    );
 }
 
 #[test]

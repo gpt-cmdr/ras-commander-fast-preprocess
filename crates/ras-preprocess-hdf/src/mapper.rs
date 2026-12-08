@@ -29,19 +29,24 @@ pub struct MapperProject {
 
 impl MapperProject {
     pub fn read(path: &Path) -> Result<Self> {
-        Self::read_with_scope(path, false)
+        Self::read_with_scope(path, Scope::General)
     }
 
     /// Read a Mapper project with projection and geometry declarations only
     /// for the standalone pure-1D writer.
     pub fn read_raster_free_river(path: &Path) -> Result<Self> {
-        Self::read_with_scope(path, true)
+        Self::read_with_scope(path, Scope::RasterFreeRiver)
     }
 
-    fn read_with_scope(path: &Path, raster_free_river: bool) -> Result<Self> {
+    /// Read the mixed writer's project with rasters and generated river layers.
+    pub fn read_mixed_river(path: &Path) -> Result<Self> {
+        Self::read_with_scope(path, Scope::MixedRiver)
+    }
+
+    fn read_with_scope(path: &Path, scope: Scope) -> Result<Self> {
         let raw =
             fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
-        let (projection_file, layers, geometry_files) = parse(&raw, raster_free_river)?;
+        let (projection_file, layers, geometry_files) = parse(&raw, scope)?;
         let base = path.parent().unwrap_or_else(|| Path::new("."));
         let projection = projection_file
             .map(|reference| {
@@ -61,7 +66,14 @@ impl MapperProject {
     }
 }
 
-fn parse(raw: &str, raster_free_river: bool) -> Result<(Option<String>, Vec<Layer>, Vec<String>)> {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Scope {
+    General,
+    RasterFreeRiver,
+    MixedRiver,
+}
+
+fn parse(raw: &str, scope: Scope) -> Result<(Option<String>, Vec<Layer>, Vec<String>)> {
     let mut reader = Reader::from_str(raw);
     let mut ancestors = Vec::<String>::new();
     let mut projection_file = None;
@@ -96,7 +108,9 @@ fn parse(raw: &str, raster_free_river: bool) -> Result<(Option<String>, Vec<Laye
                     };
                     let under = ancestors.last().map(String::as_str);
                     match (name.as_ref(), under, value("Type")) {
-                        ("Layer", Some("Terrains" | "MapLayers"), _) if raster_free_river => {
+                        ("Layer", Some("Terrains" | "MapLayers"), _)
+                            if scope == Scope::RasterFreeRiver =>
+                        {
                             anyhow::bail!(
                                 "standalone 1D geometry requires a raster-free RAS Mapper project"
                             );
@@ -105,9 +119,14 @@ fn parse(raw: &str, raster_free_river: bool) -> Result<(Option<String>, Vec<Laye
                             "Layer",
                             _,
                             Some("RASBankLines" | "RASEdgeLines" | "RASXSInterpolationSurface"),
-                        ) if raster_free_river => {
-                            anyhow::bail!(
-                                "standalone 1D geometry requires banks, edges and TINs generated from the authored cuts"
+                        ) if scope != Scope::General => {
+                            ensure!(
+                                scope == Scope::MixedRiver
+                                    && attributes.keys().all(|key| matches!(
+                                        key.as_ref(),
+                                        "Type" | "Name" | "Checked"
+                                    )),
+                                "standalone river geometry requires banks, edges and TINs generated from the authored cuts"
                             );
                         }
                         ("RASProjectionFilename", Some("RASMapper"), _) => {
@@ -156,4 +175,28 @@ fn parse(raw: &str, raster_free_river: bool) -> Result<(Option<String>, Vec<Laye
         "missing or incomplete RAS Mapper Geometries"
     );
     Ok((projection_file, layers, geometry_files))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mixed_mapper_allows_rasters_and_generated_layers_only() {
+        let project = |layer: &str| {
+            format!(
+                r#"<RASMapper><Geometries><Layer Type="RASGeometry" Filename="Test.g01.hdf">{layer}</Layer></Geometries><Terrains><Layer Type="TerrainLayer" Name="Terrain" Filename="Terrain.hdf"/></Terrains></RASMapper>"#
+            )
+        };
+        let allowed = project(
+            r#"<Layer Type="RASBankLines" Checked="True"/><Layer Type="RASEdgeLines" Checked="False"/>"#,
+        );
+        let (_, layers, geometries) = parse(&allowed, Scope::MixedRiver).unwrap();
+        assert_eq!(layers.len(), 1);
+        assert_eq!(geometries, ["Test.g01.hdf"]);
+        for kind in ["RASBankLines", "RASEdgeLines", "RASXSInterpolationSurface"] {
+            let custom = project(&format!(r#"<Layer Type="{kind}" Filename="custom.shp"/>"#));
+            assert!(parse(&custom, Scope::MixedRiver).is_err());
+        }
+    }
 }
