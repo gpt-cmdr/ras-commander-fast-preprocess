@@ -919,11 +919,47 @@ pub fn default_submerged_tailwaters(
         "invalid submerged grid request"
     );
     let critical = downstream.critical(first_discharge, 0.01).stage;
-    let bed = downstream.section().invert() + 0.01;
-    let lower = 0.5 * (critical - bed) + bed;
+    submerged_tailwater_requests(
+        downstream.section().invert(),
+        critical,
+        last_headwater,
+        count,
+    )
+}
+
+/// Stored zero-flow stages for the submerged curves, using the receiving stage
+/// from the first nonzero free-flow solve. The hydraulic solves use the uniform
+/// tailwater requests. The table raises the zero-flow stages to the crossing's
+/// minimum headwater and keeps adjacent labels at least 0.01 ft apart.
+pub fn submerged_tailwater_labels(
+    downstream_bed: f32,
+    first_receiving_stage: f32,
+    minimum_headwater: f32,
+    last_headwater: f32,
+    count: u32,
+) -> Result<Vec<f32>> {
+    ensure!(minimum_headwater.is_finite(), "invalid minimum headwater");
+    let mut stages =
+        submerged_tailwater_requests(downstream_bed, first_receiving_stage, last_headwater, count)?;
+    let mut previous = f32::NEG_INFINITY;
+    for stage in &mut stages {
+        *stage = stage.max(minimum_headwater).max(previous + 0.01);
+        previous = *stage;
+    }
+    Ok(stages)
+}
+
+fn submerged_tailwater_requests(
+    downstream_bed: f32,
+    first_receiving_stage: f32,
+    last_headwater: f32,
+    count: u32,
+) -> Result<Vec<f32>> {
+    let bed = downstream_bed + 0.01;
+    let lower = 0.5 * (first_receiving_stage - bed) + bed;
     let upper = last_headwater - 0.5;
     ensure!(
-        lower.is_finite() && upper.is_finite() && upper > lower,
+        count > 0 && lower.is_finite() && upper.is_finite() && upper > lower,
         "invalid submerged tailwater range"
     );
     Ok(tailwaters(lower, upper, count))
@@ -950,6 +986,21 @@ mod tests {
                 .map(|(q, z)| [q, z])
                 .collect::<Vec<_>>(),
         );
+        Ok(())
+    }
+
+    #[test]
+    fn submerged_labels_floor_only_the_stored_zero_flow_points() -> Result<()> {
+        let requests = submerged_tailwater_requests(10.0, 10.99, 14.5, 7)?;
+        assert_eq!(requests, [11.0, 11.5, 12.0, 12.5, 13.0, 13.5, 14.0]);
+        let labels = submerged_tailwater_labels(10.0, 10.99, 12.0, 14.5, 7)?;
+        let next = 12.0f32 + 0.01;
+        assert_eq!(labels, [12.0, next, next + 0.01, 12.5, 13.0, 13.5, 14.0]);
+        assert_eq!(
+            submerged_tailwater_labels(10.0, 10.99, 10.75, 14.5, 7)?,
+            requests
+        );
+        assert!(submerged_tailwater_labels(10.0, 10.99, 12.0, 14.5, 0).is_err());
         Ok(())
     }
 
