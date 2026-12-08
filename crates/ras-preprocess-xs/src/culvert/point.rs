@@ -22,13 +22,12 @@ pub struct PointSolve {
     pub headwater: f32,
 }
 
-/// Downstream boundary: critical, or the prescribed tailwater when it is
-/// above the critical stage.
-pub fn downstream_boundary(
+/// Return the receiving boundary and retain its critical point for the approach solve.
+fn downstream_boundary_with_critical(
     downstream: &SectionHydraulics<'_>,
     flow: f32,
     tailwater: Option<f32>,
-) -> Result<Boundary> {
+) -> Result<(Boundary, (f32, f32))> {
     let critical = super::approach::critical_stage_energy(downstream, flow, CRITICAL_TOLERANCE);
     let (stage, energy) = match tailwater {
         Some(tw) if tw > critical.0 => (tw, downstream.energy(tw, flow)?),
@@ -36,7 +35,19 @@ pub fn downstream_boundary(
     };
     // The exit loss uses the section velocity head at the stage itself, not
     // the rounded difference `energy - stage`.
-    Boundary::from_section(downstream, stage, energy, flow)
+    Ok((
+        Boundary::from_section(downstream, stage, energy, flow)?,
+        critical,
+    ))
+}
+
+/// Downstream boundary at critical stage or at a prescribed tailwater above critical.
+pub fn downstream_boundary(
+    downstream: &SectionHydraulics<'_>,
+    flow: f32,
+    tailwater: Option<f32>,
+) -> Result<Boundary> {
+    Ok(downstream_boundary_with_critical(downstream, flow, tailwater)?.0)
 }
 
 /// The stored headwater: the upstream stage whose energy equals `energy`
@@ -75,13 +86,11 @@ pub fn solve_point(
     flow: f32,
     tailwater: Option<f32>,
 ) -> Result<PointSolve> {
-    let boundary = downstream_boundary(downstream, flow, tailwater)?;
+    let (boundary, receiving_critical) =
+        downstream_boundary_with_critical(downstream, flow, tailwater)?;
     let energy = balance(groups, flow, boundary)?.energy;
-    let receiving_critical = tailwater
-        .is_none()
-        .then_some((boundary.stage, boundary.energy));
     let (headwater, _) =
-        upstream_stage_with_receiving_critical(upstream, energy, flow, receiving_critical)?;
+        upstream_stage_with_receiving_critical(upstream, energy, flow, Some(receiving_critical))?;
     Ok(PointSolve {
         flow,
         boundary,
@@ -109,7 +118,8 @@ pub fn solve_crossing(
         // Probe aid: the barrel checks of this point only.
         super::set_gated(true);
     }
-    let boundary = downstream_boundary(downstream, flow, tailwater)?;
+    let (boundary, receiving_critical) =
+        downstream_boundary_with_critical(downstream, flow, tailwater)?;
     let count_barrels = culvert
         .corrections
         .contains(&super::Correction::GroupSplitBarrelCount);
@@ -163,11 +173,8 @@ pub fn solve_crossing(
             };
         }
     }
-    let receiving_critical = tailwater
-        .is_none()
-        .then_some((boundary.stage, boundary.energy));
     let (headwater, trials) =
-        upstream_stage_with_receiving_critical(upstream, energy, flow, receiving_critical)?;
+        upstream_stage_with_receiving_critical(upstream, energy, flow, Some(receiving_critical))?;
     if gated {
         super::set_gated(false);
         let hv = upstream.energy(energy, flow).map(|e| e - energy);

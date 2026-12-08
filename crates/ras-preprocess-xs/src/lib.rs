@@ -37,6 +37,8 @@ pub use junctions::{JunctionLayout, downstream_cell_values, junction_cell_rows, 
 pub use slices::{SliceEvaluator, SliceRow};
 mod native_trig;
 pub use native_trig::{native_acosf, native_asinf, native_cosf, native_sinf};
+mod placeholder;
+pub use placeholder::pure_2d_tables;
 mod power;
 pub use power::{PowerBody, native_powf, power_body, powf_l9, powf_legacy, set_power_body};
 mod properties;
@@ -51,7 +53,7 @@ pub use tables::{
 
 pub use geometry::{Geometry, Reach, htab_sections, read_geometry};
 pub use hydraulic::{ElevationGrid, VALUE_COLUMNS};
-pub use storage::{STORAGE_AREAS, polygon_areas, polygon_inputs_sha256};
+pub use storage::{STORAGE_AREAS, polygon_area, polygon_areas, polygon_inputs_sha256};
 pub use topology::{
     Element, GEOM_PREPROCESS, GroupAttribute, Product, TOPOLOGY_GROUPS, Topology, TopologyInput,
     apply_ungaged_inflows, compare as compare_topology, compile as compile_topology,

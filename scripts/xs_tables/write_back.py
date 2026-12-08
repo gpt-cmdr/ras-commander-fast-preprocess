@@ -207,6 +207,8 @@ def load_bundle(bundle: Path) -> tuple[dict, dict[str, np.ndarray]]:
     manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
     if manifest.get("kind") != "ras-preprocess 1D cross-section tables":
         raise ValueError("not a 1D cross-section bundle")
+    if manifest.get("qualification_replay", False) is not False:
+        raise ValueError("storage-area qualification replay is comparison-only")
     if manifest.get("file_version") != FILE_VERSION:
         raise ValueError(f"bundle file version {manifest.get('file_version')!r} != {FILE_VERSION!r}")
     inventory = expected_inventory(manifest)
@@ -698,8 +700,11 @@ def write_back(target: Path, bundle: Path, output: Path, check_source: bool = Tr
     rec["connectivity_groups_replaced"] = conn.get("groups", [])
     rec["datasets_changed_values"] = changed
     rec["datasets_tracked"] = len(after)
-    with open(output, "rb") as s:
-        rec["output_sha256"] = hashlib.file_digest(s, "sha256").hexdigest()
+    digest = hashlib.sha256()
+    with open(output, "rb") as stream:
+        for chunk in iter(lambda: stream.read(1 << 20), b""):
+            digest.update(chunk)
+    rec["output_sha256"] = digest.hexdigest()
     return rec
 
 

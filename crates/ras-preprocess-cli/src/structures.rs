@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Result, ensure};
 use clap::Parser;
 use ras_commander_fast_preprocess_hdf::GeometryHdf;
-use ras_commander_fast_preprocess_structures::{QUALIFIED_BRIDGE_TABLES, output};
+use ras_commander_fast_preprocess_structures::{QUALIFIED_BRIDGE_TABLES, culvert, output};
 use serde_json::{Value, json};
 
 #[derive(Debug, Parser)]
@@ -32,12 +32,17 @@ pub struct Args {
     /// Also write the 2DBR tables that are not bitwise on every native fixture (validation only).
     #[arg(long)]
     include_unqualified: bool,
+    /// Regenerate only the barrel-cell tables for qualified 7.0.2 2D-to-2D culverts.
+    #[arg(long, conflicts_with = "include_unqualified")]
+    culvert_cells: bool,
 }
 
 pub fn run(args: &Args, common: &crate::Common) -> Result<()> {
     let geom = GeometryHdf::open(&args.geometry)?;
-    let version = crate::version::check(&geom, common.require_supported_version)?;
-    let scope = crate::scope::Scope::of(&geom, &common.allow_unqualified)?;
+    let version = crate::version::check(
+        &geom,
+        common.require_supported_version && !args.culvert_cells,
+    )?;
     let oracle = args
         .compare_to
         .as_ref()
@@ -50,6 +55,10 @@ pub fn run(args: &Args, common: &crate::Common) -> Result<()> {
         "compare_to": args.compare_to,
     });
     version.record(&mut report);
+    if args.culvert_cells {
+        return run_culvert_cells(args, &geom, native, version.file_version.as_deref(), report);
+    }
+    let scope = crate::scope::Scope::of(&geom, &common.allow_unqualified)?;
     scope.record(&args.geometry, &mut report);
     let Some(outcome) = ras_commander_fast_preprocess_structures::run(geom.file(), native.file())?
     else {
@@ -80,6 +89,56 @@ pub fn run(args: &Args, common: &crate::Common) -> Result<()> {
     Ok(())
 }
 
+fn run_culvert_cells(
+    args: &Args,
+    geom: &GeometryHdf,
+    native: &GeometryHdf,
+    version: Option<&str>,
+    mut report: Value,
+) -> Result<()> {
+    let products = (|| {
+        ensure!(
+            version == Some(crate::version::SUPPORTED_FILE_VERSIONS[1]),
+            "culvert cells require HEC-RAS 7.0.2"
+        );
+        culvert::explicit_barrel_cells(geom.file())
+    })()
+    .map_err(|error| culvert_refusal(report.clone(), format!("{error:#}")))?;
+    let comparison = culvert::compare_explicit_barrel_cells(native.file(), &products)?;
+    let bitwise = ["upstream", "downstream"]
+        .iter()
+        .all(|side| comparison[side]["bitwise"] == true);
+    report["structures"]["culvert_barrel_cells"] = comparison;
+    if args.out.is_some() && args.compare_to.is_some() && !bitwise {
+        return Err(culvert_refusal(
+            report,
+            "barrel-cell tables differ from the comparison geometry".into(),
+        )
+        .into());
+    }
+    report["wrote"] = json!(false);
+    if let Some(dir) = &args.out {
+        let entries = products
+            .iter()
+            .map(|(&name, product)| (name, product, true));
+        report["bundle"] = emit_bundle(dir, &args.geometry, culvert::BARREL_GROUP, entries, &[])?;
+        report["wrote"] = json!(true);
+    }
+    println!("{}", serde_json::to_string_pretty(&report)?);
+    Ok(())
+}
+
+fn culvert_refusal(mut report: Value, reason: String) -> crate::scope::Refused {
+    report["status"] = json!("refused");
+    report["wrote"] = json!(false);
+    report["structures"]["culvert_barrel_cells"]["status"] = json!("refused");
+    report["structures"]["culvert_barrel_cells"]["reason"] = json!(reason);
+    crate::scope::Refused {
+        report,
+        message: format!("refused: {reason}"),
+    }
+}
+
 pub(crate) fn write_bundle(
     dir: &Path,
     geometry: &Path,
@@ -91,10 +150,42 @@ pub(crate) fn write_bundle(
         bridges.is_some() || weir.is_some(),
         "nothing to write: no unrefused 2D bridge and no complete weir map (see the report)"
     );
+    let mut entries = Vec::new();
+    let mut skipped = Vec::new();
+    if let Some(products) = bridges {
+        for (&name, product) in products {
+            let qualified = QUALIFIED_BRIDGE_TABLES.contains(&name);
+            if qualified || include_unqualified {
+                entries.push((name, product, qualified));
+            } else {
+                skipped
+                    .push(json!({"name": name, "reason": "not bitwise on every native fixture"}));
+            }
+        }
+    }
+    if let Some(product) = weir {
+        entries.push((output::WEIR_CONNECTIVITY, product, true));
+    }
+    emit_bundle(
+        dir,
+        geometry,
+        ras_commander_fast_preprocess_structures::input::STRUCTURES,
+        entries,
+        &skipped,
+    )
+}
+
+fn emit_bundle<'a>(
+    dir: &Path,
+    geometry: &Path,
+    group: &str,
+    entries: impl IntoIterator<Item = (&'a str, &'a output::Dataset, bool)>,
+    skipped: &[Value],
+) -> Result<Value> {
+    let geometry = std::path::absolute(geometry)?;
     std::fs::create_dir(dir)?;
     let mut datasets = Vec::new();
-    let mut skipped = Vec::new();
-    let mut emit = |name: &str, product: &output::Dataset, qualified: bool| -> Result<()> {
+    for (name, product, qualified) in entries {
         let file = format!("dataset-{}.bin", datasets.len());
         std::fs::write(dir.join(&file), &product.bytes)?;
         datasets.push(json!({
@@ -104,26 +195,11 @@ pub(crate) fn write_bundle(
             "shape": product.shape,
             "qualified": qualified,
         }));
-        Ok(())
-    };
-    if let Some(products) = bridges {
-        for (&name, product) in products {
-            let qualified = QUALIFIED_BRIDGE_TABLES.contains(&name);
-            if qualified || include_unqualified {
-                emit(name, product, qualified)?;
-            } else {
-                skipped
-                    .push(json!({"name": name, "reason": "not bitwise on every native fixture"}));
-            }
-        }
-    }
-    if let Some(product) = weir {
-        emit(output::WEIR_CONNECTIVITY, product, true)?;
     }
     let manifest = json!({
-        "geometry": std::path::absolute(geometry)?,
-        "group": ras_commander_fast_preprocess_structures::input::STRUCTURES,
-        "file_version": "HEC-RAS 7.0.2 October 2026",
+        "geometry": geometry,
+        "group": group,
+        "file_version": crate::version::SUPPORTED_FILE_VERSIONS[1],
         "datasets": datasets,
         "skipped": skipped,
         "family_of_curves": {"status": "refused", "reason": ras_commander_fast_preprocess_structures::HTAB_REFUSAL},
