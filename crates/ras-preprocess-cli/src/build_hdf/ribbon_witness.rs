@@ -1,0 +1,513 @@
+//! Test-only compilation of the straight, single-reach interpolation layout.
+
+use std::{env, fs, path::PathBuf};
+
+use anyhow::{Context, Result, ensure};
+use ras_commander_fast_preprocess_hdf::authored_geometry::authored_text;
+use ras_commander_fast_preprocess_stage4::h5write::{self, Attr, Dataset, File, H5Type, Storage};
+
+use super::{lc_hash::NativeHash, products::column, storage};
+
+#[path = "ribbon_witness/banks.rs"]
+mod banks;
+
+type XY = [f64; 2];
+type Section = [XY; 3];
+
+struct Reach {
+    centerline: Vec<XY>,
+    sections: Vec<Cut>,
+}
+
+struct Cut {
+    line: Vec<XY>,
+    // Left bank, right bank, first profile station, last profile station.
+    stations: [f32; 4],
+}
+
+impl Reach {
+    fn parse(text: &str) -> Result<Self> {
+        let lines = text.lines().collect::<Vec<_>>();
+        ensure!(
+            lines
+                .iter()
+                .filter(|line| line.starts_with("River Reach="))
+                .count()
+                == 1
+                && lines.iter().all(|line| !line.starts_with("Junct Name=")),
+            "ribbon witness requires one reach without junctions"
+        );
+        let centerline = points(&lines, "Reach XY=")?;
+        let mut nodes = lines
+            .iter()
+            .enumerate()
+            .filter_map(|(i, line)| {
+                let (key, data) = line.split_once('=')?;
+                (key.trim_end() == "Type RM Length L Ch R").then_some((i, data))
+            })
+            .peekable();
+        let mut sections = Vec::new();
+        while let Some((begin, header)) = nodes.next() {
+            ensure!(
+                header.split(',').next().map(str::trim) == Some("1"),
+                "ribbon witness accepts only cut records"
+            );
+            let end = nodes.peek().map_or(lines.len(), |item| item.0);
+            let block = &lines[begin + 1..end];
+            let line = points(block, "XS GIS Cut Line=")?;
+            let profile = pairs::<8, f32>(block, "#Sta/Elev=")?;
+            let [left, right] = block
+                .iter()
+                .find_map(|line| line.strip_prefix("Bank Sta="))
+                .context("missing bank stations")?
+                .split(',')
+                .map(|value| value.trim().parse())
+                .collect::<Result<Vec<f32>, _>>()?
+                .try_into()
+                .map_err(|_| anyhow::anyhow!("expected two bank stations"))?;
+            sections.push(Cut {
+                line,
+                stations: [
+                    left,
+                    right,
+                    profile.first().context("empty profile")?[0],
+                    profile.last().context("empty profile")?[0],
+                ],
+            });
+        }
+        Ok(Self {
+            centerline,
+            sections,
+        })
+    }
+}
+
+fn points(lines: &[&str], key: &str) -> Result<Vec<XY>> {
+    let points = pairs::<16, f64>(lines, key)?;
+    ensure!(
+        points.iter().flatten().all(|x| x.is_finite()),
+        "nonfinite {key} coordinate"
+    );
+    Ok(points)
+}
+
+fn pairs<const WIDTH: usize, T: std::str::FromStr>(lines: &[&str], key: &str) -> Result<Vec<[T; 2]>>
+where
+    T::Err: std::error::Error + Send + Sync + 'static,
+{
+    let (index, count) = lines
+        .iter()
+        .enumerate()
+        .find_map(|(i, line)| line.strip_prefix(key).map(|s| (i, s)))
+        .with_context(|| format!("missing {key}"))?;
+    let count: usize = count.trim().parse()?;
+    let mut out = Vec::new();
+    for line in &lines[index + 1..] {
+        if out.len() == count {
+            break;
+        }
+        let data = line.trim_end().as_bytes();
+        ensure!(
+            data.len() % (2 * WIDTH) == 0,
+            "invalid fixed-width {key} row"
+        );
+        for row in data.chunks_exact(2 * WIDTH) {
+            let (a, b) = row.split_at(WIDTH);
+            out.push([
+                str::from_utf8(a)?.trim().parse()?,
+                str::from_utf8(b)?.trim().parse()?,
+            ]);
+        }
+    }
+    ensure!(out.len() == count && count >= 2, "wrong {key} pair count");
+    Ok(out)
+}
+
+const BANK: &str = "Geometry/River Bank Lines";
+const EDGE: &str = "Geometry/River Edge Lines";
+const SURFACE: &str = "Geometry/Cross Section Interpolation Surfaces";
+const I32: H5Type = H5Type::Int {
+    size: 4,
+    signed: true,
+};
+const F32: H5Type = H5Type::Float { size: 4 };
+const F64: H5Type = H5Type::Float { size: 8 };
+const MISSING: [u8; 8] = 0xfff8_0000_0000_0000_u64.to_le_bytes();
+
+fn delta(a: XY, b: XY) -> XY {
+    [a[0] - b[0], a[1] - b[1]]
+}
+
+fn cross(a: XY, b: XY) -> f64 {
+    a[0] * b[1] - a[1] * b[0]
+}
+
+fn distance(a: XY, b: XY) -> f64 {
+    let [dx, dy] = delta(a, b);
+    (dx * dx + dy * dy).sqrt()
+}
+
+fn intersect(a: XY, b: XY, c: XY, d: XY) -> Option<(f64, XY)> {
+    let stream = delta(b, a);
+    let cut = delta(d, c);
+    let det = cross(stream, cut);
+    if det == 0.0 {
+        return None;
+    }
+    let from_stream = delta(c, a);
+    let t = cross(from_stream, cut) / det;
+    let u = cross(from_stream, stream) / det;
+    if !(0.0..=1.0).contains(&t) || !(-1.0e-6..1.0 + 1.0e-6).contains(&u) {
+        return None;
+    }
+    Some((t, [a[0] + t * stream[0], a[1] + t * stream[1]]))
+}
+
+fn ribbons(river: &Reach) -> Result<Vec<Section>> {
+    let [a, b] = *river.centerline.as_slice() else {
+        anyhow::bail!("ribbon witness requires a two-vertex centerline");
+    };
+    let mut last_t = -1.0;
+    let mut sections = Vec::new();
+    for xs in &river.sections {
+        let [left_bank, right_bank, low, high] = xs.stations;
+        ensure!(
+            low < high && left_bank == low && right_bank == high,
+            "ribbon witness requires banks at the cut-line ends"
+        );
+        let mut cut = xs.line.clone();
+        cut.dedup();
+        let [left, middle, right] = *cut.as_slice() else {
+            anyhow::bail!("ribbon witness requires one interior cut vertex");
+        };
+        let (t, center) = intersect(a, b, left, middle)
+            .or_else(|| intersect(a, b, middle, right))
+            .context("missing cut intersection")?;
+        let width = distance(left, right);
+        ensure!(
+            width.is_finite()
+                && width > 0.0
+                && t > last_t
+                && distance(center, middle) <= width * 1.0e-6
+                && distance(left, center) > width * 1.0e-6
+                && distance(right, center) > width * 1.0e-6,
+            "ribbon witness requires ordered cuts with a middle vertex on the centerline"
+        );
+        last_t = t;
+        sections.push([left, center, right]);
+    }
+    ensure!(sections.len() >= 2, "ribbon witness requires adjacent cuts");
+    Ok(sections)
+}
+
+fn triangles(up: &Section, down: &Section) -> [[i32; 3]; 4] {
+    let (mut i, mut j) = (0, 0);
+    std::array::from_fn(|_| {
+        let edge = [i as i32, 3 + j as i32];
+        let third =
+            if j == 2 || (i < 2 && distance(up[i], down[j + 1]) > distance(down[j], up[i + 1])) {
+                i += 1;
+                i as i32
+            } else {
+                j += 1;
+                3 + j as i32
+            };
+        [edge[0], edge[1], third]
+    })
+}
+
+fn table(
+    path: &str,
+    name: &str,
+    dtype: H5Type,
+    shape: Vec<u64>,
+    data: Vec<u8>,
+    attrs: Vec<Attr>,
+) -> Dataset {
+    let fill = match dtype {
+        I32 => i32::MIN.to_le_bytes().to_vec(),
+        F64 => MISSING.to_vec(),
+        _ => Vec::new(),
+    };
+    Dataset {
+        name: format!("{path}/{name}"),
+        dtype,
+        shape: Some(shape),
+        max_shape: None,
+        data,
+        fill,
+        storage: Storage::default(),
+        attrs,
+    }
+}
+
+fn line_layers(path: &str, sides: &[Vec<XY>; 2]) -> Result<[Dataset; 3]> {
+    let [left, right] = sides;
+    let (nl, nr) = (i32::try_from(left.len())?, i32::try_from(right.len())?);
+    let data = sides
+        .iter()
+        .flatten()
+        .flatten()
+        .flat_map(|x| x.to_le_bytes())
+        .collect();
+    Ok([
+        table(
+            path,
+            "Polyline Info",
+            I32,
+            vec![2, 4],
+            [0, nl, 0, 1, nl, nr, 1, 1]
+                .into_iter()
+                .flat_map(i32::to_le_bytes)
+                .collect(),
+            vec![
+                column(
+                    "Column",
+                    &[
+                        "Point Starting Index",
+                        "Point Count",
+                        "Part Starting Index",
+                        "Part Count",
+                    ],
+                ),
+                Attr::text("Feature Type", "Polyline"),
+                Attr::text("Row", "Feature"),
+            ],
+        ),
+        table(
+            path,
+            "Polyline Parts",
+            I32,
+            vec![2, 2],
+            [0, nl, 0, nr]
+                .into_iter()
+                .flat_map(i32::to_le_bytes)
+                .collect(),
+            vec![
+                column("Column", &["Point Starting Index", "Point Count"]),
+                Attr::text("Row", "Part"),
+            ],
+        ),
+        table(
+            path,
+            "Polyline Points",
+            F64,
+            vec![left.len() as u64 + right.len() as u64, 2],
+            data,
+            vec![column("Column", &["X", "Y"]), Attr::text("Row", "Points")],
+        ),
+    ])
+}
+
+fn tin_tables(sections: &[Section]) -> Result<[Dataset; 4]> {
+    let (mut info, mut points, mut indices, mut areas) =
+        (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    for (n, pair) in sections.windows(2).enumerate() {
+        let [up, down] = [&pair[0], &pair[1]];
+        let triangles = triangles(up, down);
+        let vertices = [up[0], up[1], up[2], down[0], down[1], down[2]];
+        let area: f64 = triangles
+            .iter()
+            .map(|&[a, b, c]| {
+                let [a, b, c] = [
+                    vertices[a as usize],
+                    vertices[b as usize],
+                    vertices[c as usize],
+                ];
+                cross(delta(b, a), delta(c, a)).abs() * 0.5
+            })
+            .sum();
+        let area = area as f32;
+        ensure!(
+            area.is_finite() && area > 0.0,
+            "invalid interpolation ribbon area"
+        );
+        info.extend(
+            [i32::try_from(n * 6)?, 6, i32::try_from(n * 4)?, 4]
+                .into_iter()
+                .flat_map(i32::to_le_bytes),
+        );
+        points.extend(vertices.into_iter().enumerate().flat_map(|(i, [x, y])| {
+            [x, y, if i < 3 { 1.0 } else { 0.0 }, (i % 3) as f64 - 1.0]
+                .into_iter()
+                .flat_map(f64::to_le_bytes)
+        }));
+        indices.extend(triangles.into_iter().flatten().flat_map(i32::to_le_bytes));
+        areas.extend(area.to_le_bytes());
+    }
+    let rows = (sections.len() - 1) as u64;
+    Ok([
+        table(
+            SURFACE,
+            "TIN Info",
+            I32,
+            vec![rows, 4],
+            info,
+            vec![
+                column(
+                    "Column",
+                    &[
+                        "Point Starting Index",
+                        "Point Count",
+                        "Triangle Starting Index",
+                        "Triangle Count",
+                    ],
+                ),
+                Attr::text("Feature Type", "TIN"),
+                Attr::text("Row", "Feature"),
+            ],
+        ),
+        table(
+            SURFACE,
+            "TIN Points",
+            F64,
+            vec![rows * 6, 4],
+            points,
+            vec![
+                column("Column", &["X", "Y", "Z", "M"]),
+                Attr::text("Row", "Points"),
+            ],
+        ),
+        table(
+            SURFACE,
+            "TIN Triangles",
+            I32,
+            vec![rows * 4, 3],
+            indices,
+            vec![
+                column("Column", &["Index0", "Index1", "Index2"]),
+                Attr::text("Row", "Row"),
+            ],
+        ),
+        table(SURFACE, "Areas", F32, vec![rows], areas, vec![]),
+    ])
+}
+
+fn append_xy_hash(hash: &mut NativeHash, points: &[XY]) {
+    let bytes = points
+        .iter()
+        .flat_map(|[x, y]| {
+            x.to_le_bytes()
+                .into_iter()
+                .chain(y.to_le_bytes())
+                .chain(MISSING)
+                .chain(MISSING)
+        })
+        .collect::<Vec<_>>();
+    hash.append(&bytes);
+}
+
+fn append_sections_hash(hash: &mut NativeHash, river: &Reach) {
+    for section in &river.sections {
+        append_xy_hash(hash, &section.line);
+    }
+    for field in 0..4 {
+        let bytes = river
+            .sections
+            .iter()
+            .flat_map(|section| section.stations[field].to_le_bytes())
+            .collect::<Vec<_>>();
+        hash.append(&bytes);
+    }
+}
+
+fn source_hashes(river: &Reach, banks: &[Vec<XY>; 2], edges: &[Vec<XY>; 2]) -> [[u8; 32]; 2] {
+    let mut edge = NativeHash::default();
+    let mut surface = NativeHash::default();
+    append_sections_hash(&mut edge, river);
+    append_xy_hash(&mut surface, &river.centerline);
+    for line in banks.iter().chain(edges) {
+        append_xy_hash(&mut surface, line);
+    }
+    append_sections_hash(&mut surface, river);
+    surface.append(b"1.2");
+    [edge.finish(), surface.finish()]
+}
+
+fn compile(river: &Reach) -> Result<File> {
+    let sections = ribbons(river)?;
+    let sides: [Vec<XY>; 2] = [
+        sections.iter().map(|p| p[0]).collect(),
+        sections.iter().map(|p| p[2]).collect(),
+    ];
+    // In the endpoint-bank layout the edge follows the bank. Use the
+    // incoming bank segment's intersection with the cut rather than copying
+    // its endpoint. That operation can change the last coordinate bit.
+    let edges = [
+        banks::edges_at_cut(&sides[0], river)?,
+        banks::edges_at_cut(&sides[1], river)?,
+    ];
+    let [edge_hash, surface_hash] = source_hashes(river, &sides, &edges);
+    let attrs = |hash: [u8; 32]| {
+        vec![Attr::numbers(
+            "Source Data Hash",
+            H5Type::Bitfield8,
+            hash.len(),
+            hash.to_vec(),
+        )]
+    };
+    let mut out = File {
+        group_attrs: vec![
+            (EDGE.into(), attrs(edge_hash)),
+            (SURFACE.into(), attrs(surface_hash)),
+        ],
+        ..File::default()
+    };
+    out.datasets.extend(line_layers(BANK, &sides)?);
+    out.datasets.extend(line_layers(EDGE, &edges)?);
+    out.datasets.extend(tin_tables(&sections)?);
+    storage::apply(&mut out)?;
+    Ok(out)
+}
+
+#[test]
+fn ribbon_triangle_order_and_area() -> Result<()> {
+    let up = [[0.0, 1.0], [1.0, 1.0], [2.0, 1.0]];
+    let down = [[0.0, 0.0], [1.0, 0.0], [2.0, 0.0]];
+    assert_eq!(
+        triangles(&up, &down),
+        [[0, 3, 4], [0, 4, 1], [1, 4, 5], [1, 5, 2]]
+    );
+    let [info, points, indices, areas] = tin_tables(&[up, down])?;
+    assert_eq!(info.shape, Some(vec![1, 4]));
+    assert_eq!(points.shape, Some(vec![6, 4]));
+    assert_eq!(indices.shape, Some(vec![4, 3]));
+    assert_eq!(areas.data, 2.0_f32.to_le_bytes());
+    assert_eq!(
+        intersect([1.0, 2.0], [1.0, -1.0], up[0], up[1]),
+        Some((1.0 / 3.0, up[1]))
+    );
+    assert!(intersect([1.0, 2.0], [1.0, -1.0], [0.0, 1.0], [0.0, 0.0]).is_none());
+    Ok(())
+}
+
+pub(super) fn append_authored_banks(file: &mut File, text: &str) -> Result<()> {
+    let sides = banks::compile(&Reach::parse(text)?)?;
+    file.datasets.extend(line_layers(BANK, &sides)?);
+    Ok(())
+}
+
+#[test]
+fn write_authored_ribbon_witness() -> Result<()> {
+    let Some(geom) = env::var_os("RAS_PREPROCESS_C3_RIBBON_GEOMETRY").map(PathBuf::from) else {
+        return Ok(());
+    };
+    let out = PathBuf::from(
+        env::var_os("RAS_PREPROCESS_C3_RIBBON_OUTPUT").context("missing ribbon output path")?,
+    );
+    let river = Reach::parse(&authored_text(&geom)?)?;
+    let candidate = if env::var_os("RAS_PREPROCESS_C3_BANKS_ONLY").is_some() {
+        let mut candidate = File::default();
+        candidate
+            .datasets
+            .extend(line_layers(BANK, &banks::compile(&river)?)?);
+        storage::apply(&mut candidate)?;
+        candidate
+    } else {
+        compile(&river)?
+    };
+    let data = h5write::encode_native_geometry(&candidate)?;
+    use std::io::Write as _;
+    fs::File::create_new(out)?.write_all(&data)?;
+    Ok(())
+}

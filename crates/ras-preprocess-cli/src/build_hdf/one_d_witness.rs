@@ -111,6 +111,9 @@ fn build_authored_one_d_witness() -> Result<()> {
         .iter_mut()
         .filter(|(path, _)| path == "Geometry")
         .for_each(|(_, attrs)| attrs.retain(|attr| attr.name != "Complete Geometry"));
+    if env::var_os("RAS_PREPROCESS_C3_WITH_BANKS").is_some() {
+        super::ribbon_witness::append_authored_banks(&mut file, &authored)?;
+    }
     storage::apply(&mut file)?;
     complete::write_new(&out, &file)
 }
