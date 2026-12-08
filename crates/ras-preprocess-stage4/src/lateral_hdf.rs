@@ -24,6 +24,16 @@ pub fn append(file: &mut File, river: &River) -> io::Result<()> {
     if river.laterals.is_empty() {
         return Ok(());
     }
+    if file.datasets.iter().any(|dataset| {
+        let path = dataset.name.trim_matches('/');
+        path == STRUCTURES
+            || path
+                .strip_prefix(STRUCTURES)
+                .is_some_and(|suffix| suffix.starts_with('/'))
+    }) {
+        return Err(invalid("existing geometry structure inventory"));
+    }
+    let mut scaffold = File::default();
     let names: Vec<_> = river
         .laterals
         .iter()
@@ -146,7 +156,7 @@ pub fn append(file: &mut File, river: &River) -> io::Result<()> {
             ]
         })
         .collect();
-    file.datasets.push(records(
+    scaffold.datasets.push(records(
         &format!("{STRUCTURES}/Attributes"),
         &attributes
             .iter()
@@ -154,7 +164,7 @@ pub fn append(file: &mut File, river: &River) -> io::Result<()> {
             .collect::<Vec<_>>(),
     )?);
     lines(
-        file,
+        &mut scaffold,
         STRUCTURES,
         "Centerline",
         river.laterals.iter().map(|l| l.centerline.as_slice()),
@@ -208,13 +218,13 @@ pub fn append(file: &mut File, river: &River) -> io::Result<()> {
             }
         }
     }
-    file.datasets.push(compound(
+    scaffold.datasets.push(compound(
         &format!("{STRUCTURES}/Table Info"),
         &fields,
         river.laterals.len(),
         table,
     ));
-    file.datasets.push(dataset(
+    scaffold.datasets.push(dataset(
         &format!("{STRUCTURES}/Profile Data"),
         F32,
         vec![start as u64, 2],
@@ -222,7 +232,7 @@ pub fn append(file: &mut File, river: &River) -> io::Result<()> {
         Vec::new(),
     ));
     if !user_connectivity.is_empty() {
-        file.datasets.push(compound(
+        scaffold.datasets.push(compound(
             &format!("{STRUCTURES}/User Defined Weir Connectivity"),
             &[
                 ("SID", 4, I32),
@@ -234,5 +244,103 @@ pub fn append(file: &mut File, river: &River) -> io::Result<()> {
             user_connectivity,
         ));
     }
+    file.datasets.extend(scaffold.datasets);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::h5write::{Attr, encode};
+    use ras_commander_fast_preprocess_hdf::authored_geometry::river::Lateral;
+
+    fn with_lateral() -> River {
+        River {
+            names: ["River".into(), "Reach".into()],
+            centerline: vec![],
+            sections: vec![],
+            laterals: vec![Lateral {
+                station: "90".into(),
+                upstream: "100".into(),
+                area: "Floodplain".into(),
+                edited: "01Dec2026 12:00:00".into(),
+                centerline: vec![[0.0, 0.0], [0.0, 10.0]],
+                profile: vec![[0.0, 20.0], [10.0, 20.0]],
+                width: 2.0,
+                coefficient: 3.0,
+                upstream_position: 0,
+                downstream_position: 0,
+                upstream_distance: 0.0,
+                downstream_distance: None,
+                linear_coefficients: [0.0; 2],
+                linear_elevation: None,
+                water_surface: false,
+                default_node: 2,
+                overrides: [true, false],
+                stations: [vec![("100".into(), 0.0)], vec![]],
+            }],
+        }
+    }
+
+    #[test]
+    fn existing_structure_datasets_refuse_laterals_but_allow_the_empty_noop() {
+        for path in [
+            "Geometry/Structures/Attributes",
+            "Geometry/Structures/Gate Groups/Attributes",
+        ] {
+            let mut file = File {
+                datasets: vec![dataset(path, I32, vec![1], vec![0; 4], vec![])],
+                ..File::default()
+            };
+            let before = encode(&file);
+            let mut river = with_lateral();
+            let error = append(&mut file, &river).unwrap_err();
+            assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+            assert!(
+                error
+                    .to_string()
+                    .contains("existing geometry structure inventory")
+            );
+            assert_eq!(file.datasets.len(), 1);
+            assert_eq!(encode(&file), before);
+
+            river.laterals.clear();
+            append(&mut file, &river).unwrap();
+            assert_eq!(file.datasets.len(), 1);
+            assert_eq!(encode(&file), before);
+        }
+    }
+
+    #[test]
+    fn overlong_lateral_station_reference_leaves_file_unchanged_and_can_be_retried() {
+        let mut file = File {
+            attrs: vec![Attr::text("Title", "Keep")],
+            datasets: vec![dataset("Geometry/Other", I32, vec![1], vec![0; 4], vec![])],
+            ..File::default()
+        };
+        let before = encode(&file);
+        let mut river = with_lateral();
+        river.laterals[0].stations[0][0].0 = "12345678901".into();
+        let error = append(&mut file, &river).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+        assert!(error.to_string().contains("field width 10"));
+        assert_eq!(file.datasets.len(), 1);
+        assert_eq!(encode(&file), before);
+
+        river.laterals[0].stations[0][0].0 = "1234567890".into();
+        append(&mut file, &river).unwrap();
+        assert_eq!(
+            file.datasets
+                .iter()
+                .filter(|d| d.name == "Geometry/Structures/Attributes")
+                .count(),
+            1
+        );
+        let chart = file.datasets.last().unwrap();
+        assert_eq!(
+            chart.name,
+            "Geometry/Structures/User Defined Weir Connectivity"
+        );
+        assert_eq!(&chart.data[6..16], b"1234567890");
+    }
 }

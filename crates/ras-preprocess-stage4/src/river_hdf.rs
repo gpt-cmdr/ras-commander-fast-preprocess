@@ -22,6 +22,8 @@ const MISSING: f32 = f32::from_bits(0xffc0_0000);
 
 /// Emit only the authored scaffold. The solver tables are generated separately.
 pub fn append(file: &mut File, river: &River) -> io::Result<()> {
+    let normals = bank_normals(river)?;
+    let mut scaffold = File::default();
     let mut reach = Vec::new();
     for (value, width) in [
         (&river.names[0][..], 16),
@@ -34,7 +36,7 @@ pub fn append(file: &mut File, river: &River) -> io::Result<()> {
         text_field(&mut reach, value, width)?;
     }
     reach.extend([MISSING; 2].into_iter().flat_map(f32::to_le_bytes));
-    file.datasets.push(compound(
+    scaffold.datasets.push(compound(
         &format!("{REACH}/Attributes"),
         &[
             text("River Name", 16),
@@ -50,14 +52,14 @@ pub fn append(file: &mut File, river: &River) -> io::Result<()> {
         reach,
     ));
     lines(
-        file,
+        &mut scaffold,
         REACH,
         "Polyline",
         std::iter::once(river.centerline.as_slice()),
     )?;
     let sections = &river.sections;
     lines(
-        file,
+        &mut scaffold,
         XS,
         "Polyline",
         sections.iter().map(|xs| xs.cut_line.as_slice()),
@@ -93,7 +95,7 @@ pub fn append(file: &mut File, river: &River) -> io::Result<()> {
         rows.extend([u8::from(!xs.ineffective.is_empty()), 0, 0]);
         text_field(&mut rows, &xs.edited, 18)?;
     }
-    file.datasets.push(compound(
+    scaffold.datasets.push(compound(
         &format!("{XS}/Attributes"),
         &[
             text("River", 16),
@@ -124,22 +126,21 @@ pub fn append(file: &mut File, river: &River) -> io::Result<()> {
         rows,
     ));
     profile(
-        file,
+        &mut scaffold,
         "Station Elevation",
         sections.iter().map(|xs| xs.profile.as_slice()),
         "Elevation",
         "Points",
     )?;
     profile(
-        file,
+        &mut scaffold,
         "Manning's n",
         sections.iter().map(|xs| xs.roughness.as_slice()),
         "Mann n",
         "Values",
     )?;
 
-    let normals = bank_normals(river)?;
-    file.datasets.push(dataset(
+    scaffold.datasets.push(dataset(
         &format!("{XS}/Orthogonal Vectors"),
         F32,
         vec![sections.len() as u64, 2],
@@ -170,9 +171,10 @@ pub fn append(file: &mut File, river: &River) -> io::Result<()> {
             .ok_or_else(|| invalid("too many ineffective blocks"))?;
     }
     if start != 0 {
-        file.datasets
+        scaffold
+            .datasets
             .push(info("Ineffective", sections.len(), index));
-        file.datasets.push(compound(
+        scaffold.datasets.push(compound(
             &format!("{XS}/Ineffective Blocks"),
             &[
                 ("Left Sta", 4, F32),
@@ -184,6 +186,7 @@ pub fn append(file: &mut File, river: &River) -> io::Result<()> {
             values,
         ));
     }
+    file.datasets.extend(scaffold.datasets);
     Ok(())
 }
 
@@ -192,6 +195,12 @@ fn bank_normals(river: &River) -> io::Result<Vec<[f64; 2]>> {
         .sections
         .iter()
         .map(|xs| {
+            if xs.cut_line.len() < 2 {
+                return Err(invalid(format!(
+                    "{}: cut line requires at least two points",
+                    xs.station
+                )));
+            }
             let left = at_distance(&xs.cut_line, f64::from(xs.banks[0]));
             let right = at_distance(&xs.cut_line, f64::from(xs.banks[1]));
             let [dx, dy] = [right[0] - left[0], right[1] - left[1]];
@@ -343,6 +352,102 @@ fn profile<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    use ras_commander_fast_preprocess_hdf::authored_geometry::river::CrossSection;
+
+    fn with_sections() -> River {
+        let section = |station: &str, y: f64| CrossSection {
+            station: station.into(),
+            edited: "01Dec2026 12:00:00".into(),
+            lengths: [10.0; 3],
+            banks: [2.0, 8.0],
+            cut_line: vec![[0.0, y], [10.0, y]],
+            profile: vec![[0.0, 0.0], [10.0, 0.0]],
+            roughness: vec![[0.0, 0.03]],
+            ineffective: vec![],
+            expansion_contraction: [0.3, 0.1],
+            elevation_start: 0.0,
+            elevation_step: 1.0,
+            elevation_count: 10,
+            slices: [1; 3],
+        };
+        River {
+            names: ["River".into(), "Reach".into()],
+            centerline: vec![[5.0, 10.0], [5.0, 0.0]],
+            sections: vec![section("120*", 10.0), section("90", 0.0)],
+            laterals: vec![],
+        }
+    }
+
+    #[test]
+    fn overlong_cross_section_station_rolls_back_and_retry_preserves_star_in_rs() {
+        let mut file = File {
+            group_attrs: vec![("Geometry".into(), vec![Attr::text("Title", "Keep")])],
+            datasets: vec![dataset("Geometry/Other", I32, vec![1], vec![0; 4], vec![])],
+            ..File::default()
+        };
+        let before = crate::h5write::encode(&file);
+        let mut river = with_sections();
+        river.sections[0].station = "123456789".into();
+        let error = append(&mut file, &river).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+        assert!(error.to_string().contains("field width 8"));
+        assert_eq!(file.datasets.len(), 1);
+        assert_eq!(crate::h5write::encode(&file), before);
+
+        river.sections[0].station = "120*".into();
+        append(&mut file, &river).unwrap();
+        assert_eq!(
+            file.datasets
+                .iter()
+                .filter(|d| d.name == "Geometry/River Centerlines/Attributes")
+                .count(),
+            1
+        );
+        let table = file
+            .datasets
+            .iter()
+            .find(|d| d.name == "Geometry/Cross Sections/Attributes")
+            .unwrap();
+        let H5Type::Compound { size, fields } = &table.dtype else {
+            panic!("expected the cross-section compound table");
+        };
+        let offset = fields
+            .iter()
+            .find(|field| field.name == "RS")
+            .unwrap()
+            .offset as usize;
+        assert_eq!(&table.data[offset..offset + 8], b"120*\0\0\0\0");
+        let offset = offset + *size as usize;
+        assert_eq!(&table.data[offset..offset + 8], b"90\0\0\0\0\0\0");
+    }
+
+    #[test]
+    fn both_river_writers_refuse_empty_or_single_point_cut_lines() {
+        for points in [0, 1] {
+            let mut river = with_sections();
+            river.sections[1].cut_line.truncate(points);
+            let mut file = File {
+                attrs: vec![Attr::text("Title", "Keep")],
+                ..File::default()
+            };
+            let before = crate::h5write::encode(&file);
+            for result in [
+                append(&mut file, &river),
+                append_interpolation_index(&mut file, &river, [0, 1], [0, 1]),
+            ] {
+                let error = result.unwrap_err();
+                assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+                assert!(
+                    error
+                        .to_string()
+                        .contains("cut line requires at least two points")
+                );
+            }
+            assert!(file.datasets.is_empty());
+            assert_eq!(crate::h5write::encode(&file), before);
+        }
+    }
 
     #[test]
     fn cross_section_scaffold_can_be_qualified_from_authored_text()

@@ -94,6 +94,7 @@ impl River {
             .peekable();
         let mut sections: Vec<CrossSection> = Vec::new();
         let mut laterals = Vec::new();
+        let mut previous_station = f64::INFINITY;
         let mut node = 2i32;
         while let Some((row, header)) = nodes.next() {
             let stop = nodes.peek().map_or(reach.len(), |(index, _)| *index);
@@ -104,10 +105,28 @@ impl River {
                 .unwrap_or(block.len());
             let [kind, station, left, channel, right] = fields(header)?;
             match kind {
-                "1" => sections.push(
-                    CrossSection::parse(&block[..end], station, [left, channel, right])
-                        .with_context(|| format!("cross section {station}"))?,
-                ),
+                "1" => {
+                    let numeric = station
+                        .trim_end_matches('*')
+                        .trim()
+                        .parse::<f64>()
+                        .with_context(|| {
+                            format!("invalid cross-section river station {station:?}")
+                        })?;
+                    ensure!(
+                        numeric.is_finite(),
+                        "invalid cross-section river station {station:?}"
+                    );
+                    ensure!(
+                        numeric < previous_station,
+                        "cross-section river stations must be strictly descending"
+                    );
+                    previous_station = numeric;
+                    sections.push(
+                        CrossSection::parse(&block[..end], station, [left, channel, right])
+                            .with_context(|| format!("cross section {station}"))?,
+                    );
+                }
                 "6" => {
                     let upstream = sections.last().context("lateral has no upstream section")?;
                     laterals.push(
@@ -120,12 +139,6 @@ impl River {
             node += 1;
         }
         ensure!(sections.len() >= 2, "expected at least two cross sections");
-        ensure!(
-            sections.windows(2).all(
-                |p| p[0].station.parse::<f64>().unwrap() > p[1].station.parse::<f64>().unwrap()
-            ),
-            "cross-section river stations must be strictly descending"
-        );
         Ok(Self {
             names,
             centerline,
@@ -254,13 +267,12 @@ impl Lateral {
 impl CrossSection {
     fn parse(lines: &[&str], station: &str, lengths: [&str; 3]) -> Result<Self> {
         ensure!(
-            station.parse::<f64>().is_ok_and(f64::is_finite)
-                && !lines.iter().any(|line| {
-                    ["#XS Levee=", "#XS Block=", "XS Lid=", "Pilot Channel="]
-                        .iter()
-                        .any(|key| line.starts_with(key))
-                }),
-            "invalid river station or unqualified cross-section controls"
+            !lines.iter().any(|line| {
+                ["#XS Levee=", "#XS Block=", "XS Lid=", "Pilot Channel="]
+                    .iter()
+                    .any(|key| line.starts_with(key))
+            }),
+            "unqualified cross-section controls"
         );
         let lengths = [
             number(lengths[0])?,
@@ -398,6 +410,69 @@ fn parse_ineffective(lines: &[&str]) -> Result<Vec<Ineffective>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn two_sections(first: &str, second: &str) -> String {
+        let xy = |x, y| format!("{:>16}{:>16}{x:>16}{y:>16}", 0, 0);
+        let section = |station: &str| {
+            format!(
+                "Type RM Length L Ch R=1,{station},0,0,0\n\
+             XS GIS Cut Line=2\n{}\n\
+             #Sta/Elev=2\n{:>8}{:>8}{:>8}{:>8}\n\
+             XS Rating Curve=0\n\
+             #Mann=1,0,0\n{:>8}{:>8}{:>8}\n\
+             Bank Sta=2,8\n\
+             XS HTab Starting El and Incr=0,1,10\n\
+             XS HTab Horizontal Distribution=1,1,1\n\
+             Exp/Cntr=0.3,0.1\n\
+             Node Last Edited Time=Dec/01/2026 12:00:00\n",
+                xy(10, 0),
+                0,
+                0,
+                10,
+                0,
+                0,
+                "0.03",
+                0
+            )
+        };
+        format!(
+            "River Reach=River,Reach\nReach XY=2\n{}\n{}{}",
+            xy(0, 10),
+            section(first),
+            section(second)
+        )
+    }
+
+    #[test]
+    fn interpolated_stations_are_ordered_numerically_and_kept_verbatim() {
+        for stations in [["120*", "90"], ["120", "90*"], ["120", "90"]] {
+            let river = River::parse(&two_sections(stations[0], stations[1])).unwrap();
+            assert_eq!(
+                river
+                    .sections
+                    .iter()
+                    .map(|xs| xs.station.as_str())
+                    .collect::<Vec<_>>(),
+                stations
+            );
+        }
+        for stations in [["90*", "120"], ["120*", "120"]] {
+            let error = River::parse(&two_sections(stations[0], stations[1])).unwrap_err();
+            assert!(
+                error.to_string().contains("strictly descending"),
+                "{error:#}"
+            );
+        }
+        for station in ["*120", "NaN*", "inf*", "*"] {
+            let error = River::parse(&two_sections(station, "90")).unwrap_err();
+            assert!(
+                error
+                    .to_string()
+                    .contains("invalid cross-section river station"),
+                "{error:#}"
+            );
+        }
+    }
 
     #[test]
     fn basic_mannings_table_obeys_count_and_width() {

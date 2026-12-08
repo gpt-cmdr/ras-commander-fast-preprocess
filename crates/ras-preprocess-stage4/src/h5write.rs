@@ -21,7 +21,7 @@
 //!
 //! The format is described at <https://docs.hdfgroup.org/hdf5/develop/_f_m_t3.html>.
 
-use std::io::Write as _;
+use std::io::{self, Write as _};
 
 mod native;
 
@@ -638,16 +638,45 @@ pub fn encode_with_group_link(f: &File, alias: &str, target: &str) -> Option<Vec
 }
 
 /// Encode a geometry fragment with native dataset storage messages.
-pub fn encode_native_geometry(f: &File) -> Vec<u8> {
-    encode_file(f, &group_paths(f), None, true)
+///
+/// Only inline attribute bytes are supported. Reference-list attributes
+/// return an error; use [encode] for dimension scales.
+pub fn encode_native_geometry(f: &File) -> io::Result<Vec<u8>> {
+    validate_inline_attributes(f)?;
+    Ok(encode_file(f, &group_paths(f), None, true))
 }
 
+/// Encode native geometry with a group hard link and inline attributes only.
+///
+/// Returns None if there is a non-inline attribute or the link does not meet
+/// the rules of [encode_with_group_link].
 pub fn encode_native_geometry_with_group_link(
     f: &File,
     alias: &str,
     target: &str,
 ) -> Option<Vec<u8>> {
+    validate_inline_attributes(f).ok()?;
     encode_linked(f, alias, target, true)
+}
+
+fn validate_inline_attributes(f: &File) -> io::Result<()> {
+    let attrs = f
+        .attrs
+        .iter()
+        .chain(f.group_attrs.iter().flat_map(|(_, attrs)| attrs))
+        .chain(f.datasets.iter().flat_map(|dataset| &dataset.attrs));
+    for attr in attrs {
+        if !matches!(attr.values, Values::Bytes(_)) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!(
+                    "native geometry attribute {:?} must contain inline bytes",
+                    attr.name
+                ),
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn encode_linked(f: &File, alias: &str, target: &str, legacy: bool) -> Option<Vec<u8>> {
@@ -932,6 +961,62 @@ fn encode_file(f: &File, groups: &[String], link: Option<GroupLink<'_>>, legacy:
 mod tests {
     use super::*;
 
+    #[test]
+    fn native_geometry_refuses_non_inline_attributes_at_every_object_level() {
+        for (name, dtype, values) in [
+            (
+                "DIMENSION_LIST",
+                H5Type::RefVlen,
+                Values::DimensionList(vec![0]),
+            ),
+            (
+                "REFERENCE_LIST",
+                H5Type::RefList,
+                Values::ReferenceList(vec![(0, 0)]),
+            ),
+        ] {
+            let attribute = Attr {
+                name: name.into(),
+                dtype,
+                shape: Some(vec![1]),
+                values,
+            };
+            let inline = File {
+                attrs: vec![Attr::text("File Type", "Geometry")],
+                group_attrs: vec![("Geometry".into(), vec![Attr::text("Title", "Test")])],
+                datasets: vec![Dataset {
+                    name: "Geometry/Values".into(),
+                    dtype: H5Type::Int {
+                        size: 4,
+                        signed: true,
+                    },
+                    shape: Some(vec![1]),
+                    max_shape: None,
+                    data: 1i32.to_le_bytes().to_vec(),
+                    fill: vec![],
+                    storage: Storage::default(),
+                    attrs: vec![Attr::text("Row", "Feature")],
+                }],
+            };
+            assert!(encode_native_geometry(&inline).is_ok());
+            assert!(encode_native_geometry_with_group_link(&inline, "Alias", "Geometry").is_some());
+            for location in 0..3 {
+                let mut file = inline.clone();
+                match location {
+                    0 => file.attrs.push(attribute.clone()),
+                    1 => file.group_attrs[0].1.push(attribute.clone()),
+                    _ => file.datasets[0].attrs.push(attribute.clone()),
+                }
+                let error = encode_native_geometry(&file).unwrap_err();
+                assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
+                assert!(error.to_string().contains(name));
+                assert!(
+                    encode_native_geometry_with_group_link(&file, "Alias", "Geometry").is_none()
+                );
+            }
+        }
+    }
+
     fn sample(storage: Storage) -> File {
         let data: Vec<u8> = (0..(130 * 7))
             .flat_map(|i| (i as i16 - 300).to_le_bytes())
@@ -1107,7 +1192,8 @@ mod tests {
             attrs: vec![],
         });
 
-        let reader = hdf5_reader::Hdf5File::from_vec(encode_native_geometry(&file)).unwrap();
+        let reader =
+            hdf5_reader::Hdf5File::from_vec(encode_native_geometry(&file).unwrap()).unwrap();
         let x = reader.dataset("/x").unwrap();
         assert_eq!(
             x.raw_datatype().unwrap(),

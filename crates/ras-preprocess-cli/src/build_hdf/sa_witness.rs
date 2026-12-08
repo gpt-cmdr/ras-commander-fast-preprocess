@@ -29,6 +29,6 @@ fn qualify_authored_storage_scaffold() -> Result<()> {
         .write(true)
         .create_new(true)
         .open(output)?
-        .write_all(&h5write::encode_native_geometry(&file))?;
+        .write_all(&h5write::encode_native_geometry(&file)?)?;
     Ok(())
 }

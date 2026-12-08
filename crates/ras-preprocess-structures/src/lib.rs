@@ -165,8 +165,6 @@ fn side_parity(ours: &[NativeRow], theirs: &[NativeRow]) -> Value {
     Value::Object(out)
 }
 
-/// Regenerate and compare. `native` is the completed geometry to compare against (often the
-/// input itself).
 /// Return the default weir connectivity for an authored single-reach,
 /// weir-only lateral layout. This path has no native comparison input.
 pub fn compile_lateral_weir_map(file: &Hdf5File) -> Result<Dataset> {
@@ -224,6 +222,8 @@ pub fn compile_lateral_weir_map(file: &Hdf5File) -> Result<Dataset> {
     output::weir_product_records(rows).context("could not serialize lateral weir map")
 }
 
+/// Regenerate and compare. `native` is the completed geometry to compare against (often the
+/// input itself).
 pub fn run(file: &Hdf5File, native: &Hdf5File) -> Result<Option<Outcome>> {
     let Some(input) = Input::read(file)? else {
         return Ok(None);
