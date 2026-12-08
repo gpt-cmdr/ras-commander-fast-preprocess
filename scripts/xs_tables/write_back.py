@@ -700,8 +700,11 @@ def write_back(target: Path, bundle: Path, output: Path, check_source: bool = Tr
     rec["connectivity_groups_replaced"] = conn.get("groups", [])
     rec["datasets_changed_values"] = changed
     rec["datasets_tracked"] = len(after)
-    with open(output, "rb") as s:
-        rec["output_sha256"] = hashlib.file_digest(s, "sha256").hexdigest()
+    digest = hashlib.sha256()
+    with open(output, "rb") as stream:
+        for chunk in iter(lambda: stream.read(1 << 20), b""):
+            digest.update(chunk)
+    rec["output_sha256"] = digest.hexdigest()
     return rec
 
 

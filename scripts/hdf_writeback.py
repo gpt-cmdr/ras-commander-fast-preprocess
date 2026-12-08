@@ -123,8 +123,11 @@ def _dtype_compatible(actual: np.dtype, expected: np.dtype) -> bool:
 
 
 def sha256(path: Path) -> str:
-    with path.open("rb") as s:
-        return hashlib.file_digest(s, "sha256").hexdigest()
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def dataset_hashes(path: Path) -> dict[str, str]:
