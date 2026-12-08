@@ -1,5 +1,9 @@
 //! Compile the authored reach and cross-section scaffold used by the 1D kernels.
 
+#[cfg(test)]
+#[path = "river_tin_qualification.rs"]
+mod tin_qualification;
+
 use std::io;
 
 use ras_commander_fast_preprocess_hdf::authored_geometry::river::River;
