@@ -637,8 +637,8 @@ pub fn encode_with_group_link(f: &File, alias: &str, target: &str) -> Option<Vec
     encode_linked(f, alias, target, false)
 }
 
-#[cfg(test)]
-fn encode_native_geometry(f: &File) -> Vec<u8> {
+/// Encode a geometry fragment with native dataset storage messages.
+pub fn encode_native_geometry(f: &File) -> Vec<u8> {
     encode_file(f, &group_paths(f), None, true)
 }
 

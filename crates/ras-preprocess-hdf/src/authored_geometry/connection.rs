@@ -46,7 +46,16 @@ pub struct GateGroup {
 }
 
 impl Connection {
+    #[cfg(test)]
     pub(super) fn parse(lines: &[&str], heading: &str) -> Result<Self> {
+        Self::parse_with_storage(lines, heading, None)
+    }
+
+    pub(super) fn parse_with_storage(
+        lines: &[&str],
+        heading: &str,
+        storage: Option<&str>,
+    ) -> Result<Self> {
         let name = heading
             .split(',')
             .next()
@@ -56,9 +65,16 @@ impl Connection {
         let upstream = required(lines, "Connection Up SA=")?.to_string();
         let downstream = required(lines, "Connection Dn SA=")?.to_string();
         let routing: i32 = required(lines, "Conn Routing Type=")?.parse()?;
+        let eligible_routing = if let Some(storage) = storage {
+            upstream == storage
+                && downstream != storage
+                && routing == 1
+                && !flag(lines, "Conn Use RC Family=")?
+        } else {
+            (upstream != downstream && routing == 2) || (upstream == downstream && routing == 1)
+        };
         ensure!(
-            ((!upstream.eq(&downstream) && routing == 2)
-                || (upstream == downstream && routing == 1))
+            eligible_routing
                 && !lines
                     .iter()
                     .any(|line| is_connection_culvert_record(line) || line.starts_with("Conn Pump")),

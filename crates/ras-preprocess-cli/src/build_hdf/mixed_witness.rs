@@ -162,5 +162,6 @@ fn compile_mixed_geometry_scaffold_and_solver() -> Result<()> {
             );
         }
     }
+    storage::apply(&mut input.hdf)?;
     write_new(&args.out_hdf, &input.hdf)
 }

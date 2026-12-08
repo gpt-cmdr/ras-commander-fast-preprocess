@@ -66,6 +66,21 @@ pub(super) fn append(
             "invalid intermediate dataset filename"
         );
         let data = fs::read(directory.join(bytes_file))?;
+        if area.is_none() && dataset == "Geometry/Storage Areas/Polygon Area" {
+            let authored = file
+                .datasets
+                .iter()
+                .find(|value| value.name == dataset)
+                .context("storage polygon area is absent from the authored scaffold")?;
+            ensure!(
+                dtype == "<f8"
+                    && authored.dtype == F64
+                    && authored.shape.as_deref() == Some(&shape)
+                    && authored.data == data,
+                "storage polygon area differs from the authored scaffold"
+            );
+            continue;
+        }
         let (path, attrs) = if let Some(area) = area {
             (
                 format!("{FLOW_AREAS_GROUP}/{area}/{dataset}"),

@@ -4,13 +4,19 @@ use std::{io::Write, path::Path};
 
 use anyhow::{Context, Result, ensure};
 use ras_commander_fast_preprocess_hdf::{
-    FLOW_AREAS_GROUP,
-    authored_geometry::{Units, authored_text, month_days, native_timestamp_month},
+    Component, FLOW_AREAS_GROUP,
+    authored_geometry::{
+        Project, Units, authored_text, month_days, native_timestamp_month,
+        storage_area::StorageArea,
+    },
+    features,
 };
 use ras_commander_fast_preprocess_stage4::h5write::{self, Attr, File, H5Type, Values};
 use ras_commander_fast_preprocess_xs::PROPERTY_TABLES;
 
-use super::{Args, directory, placeholder, prepare, products, refusal, stages, storage};
+use super::{
+    Args, directory, placeholder, prepare, prepare_geometry, products, refusal, stages, storage,
+};
 use crate::Common;
 
 pub(super) fn run(args: &Args, common: &Common) -> Result<()> {
@@ -29,23 +35,52 @@ pub(super) fn run(args: &Args, common: &Common) -> Result<()> {
 }
 
 fn build(args: &Args, common: &Common) -> Result<File> {
-    // Reject authored reaches/connections before allocating any temporary files.
+    // Classify the exact authored text that will be compiled.
     let text = authored_text(&args.geom)?;
-    let counts =
-        ras_commander_fast_preprocess_hdf::features::parse_text(&text, &Default::default());
+    let uses_storage = authored_scope(&text)?;
+    let assemble = || {
+        let timestamp = completion_time(args.timestamp.as_deref())?;
+        let (input, storage_name) = if uses_storage {
+            let area = StorageArea::parse(&text, Project::read(&args.prj)?.units)?;
+            let name = area.name.clone();
+            (prepare_geometry(args, &text, Some(area))?, Some(name))
+        } else {
+            (prepare(args, &text)?, None)
+        };
+        Ok::<_, anyhow::Error>((input, storage_name, timestamp))
+    };
+    let (input, storage_name, timestamp) =
+        assemble().map_err(|error| refusal(format!("{error:#}")))?;
+    finish(args, common, input, storage_name.as_deref(), &timestamp)
+}
+
+fn authored_scope(text: &str) -> Result<bool> {
+    let counts = features::parse_text(text, &Default::default()).counts;
+    let storage_pair = counts.len() == 2
+        && counts.get(&Component::StorageAreas) == Some(&1)
+        && counts.get(&Component::StorageAreaConnections) == Some(&1);
+    if storage_pair {
+        return Ok(true);
+    }
     let unsupported = counts
-        .counts
         .keys()
-        .filter(|c| **c != ras_commander_fast_preprocess_hdf::Component::TwoDConnections)
+        .filter(|&&component| component != Component::TwoDConnections)
         .collect::<Vec<_>>();
     if !unsupported.is_empty() {
         return Err(refusal(format!(
             "unsupported authored geometry components {unsupported:?}"
         )));
     }
-    let timestamp = completion_time(args.timestamp.as_deref())
-        .map_err(|error| refusal(format!("{error:#}")))?;
-    let mut input = prepare(args, &text).map_err(|error| refusal(format!("{error:#}")))?;
+    Ok(false)
+}
+
+fn finish(
+    args: &Args,
+    common: &Common,
+    mut input: super::Input,
+    storage_name: Option<&str>,
+    timestamp: &str,
+) -> Result<File> {
     let scratch = tempfile::Builder::new()
         .prefix(".ras-preprocess-")
         .tempdir_in(directory(&args.out_hdf))?;
@@ -73,13 +108,19 @@ fn build(args: &Args, common: &Common) -> Result<File> {
         .map(|r| r.name.clone())
         .collect::<Vec<_>>();
     products::append(&mut input.hdf, &bundle, metric, &regions)?;
-    placeholder::append(&mut input.hdf, &areas, &input.geometry.connections, metric)?;
+    placeholder::append(
+        &mut input.hdf,
+        &areas,
+        &input.geometry.connections,
+        metric,
+        storage_name,
+    )?;
     append_metadata(
         &mut input.hdf,
         &areas,
         input.geometry.connections.len(),
         &input.calibration_hashes,
-        &timestamp,
+        timestamp,
     )?;
     storage::apply(&mut input.hdf).map_err(|error| refusal(format!("{error:#}")))?;
     Ok(input.hdf)
@@ -329,6 +370,29 @@ mod tests {
         assert!(error.downcast_ref::<crate::scope::Refused>().is_some());
         assert!(error.to_string().contains("RiverReaches"));
         assert_eq!(std::fs::read_dir(dir.path())?.count(), 1);
+        Ok(())
+    }
+
+    #[test]
+    fn storage_component_gate_requires_exactly_one_sa_connection() -> Result<()> {
+        let storage = "Storage Area=Pond,0,0\nStorage Area Is2D=0\n";
+        let flow_area = "Storage Area=Floodplain,0,0\nStorage Area Is2D=-1\n";
+        let gated = "Connection=Dam,0,0\nConnection Up SA=Pond\nConnection Dn SA=Floodplain\n";
+        let qualified = format!("{storage}{flow_area}{gated}");
+        assert!(authored_scope(&qualified)?);
+        for unqualified in [
+            format!("{storage}{flow_area}"),
+            format!("{qualified}{gated}"),
+            format!("{qualified}River Reach=River,Reach\n"),
+        ] {
+            assert!(
+                authored_scope(&unqualified)
+                    .unwrap_err()
+                    .downcast_ref::<crate::scope::Refused>()
+                    .is_some()
+            );
+        }
+        assert!(!authored_scope(flow_area)?);
         Ok(())
     }
 

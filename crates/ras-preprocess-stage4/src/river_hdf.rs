@@ -235,7 +235,7 @@ pub fn append_interpolation_index(
         })
         .flat_map(f32::to_le_bytes)
         .collect();
-    file.datasets.extend([
+    let mut tables = [
         dataset(
             &format!("{path}/XSIDs"),
             I32,
@@ -265,7 +265,11 @@ pub fn append_interpolation_index(
             vectors,
             Vec::new(),
         ),
-    ]);
+    ];
+    for table in &mut tables[..2] {
+        table.fill = i32::MIN.to_le_bytes().to_vec();
+    }
+    file.datasets.extend(tables);
     Ok(())
 }
 

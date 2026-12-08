@@ -2,6 +2,7 @@
 
 mod connection;
 pub mod river;
+pub mod storage_area;
 pub use connection::{Connection, GateGroup};
 
 use std::{collections::BTreeSet, fs, path::Path};
@@ -124,6 +125,11 @@ impl Geometry {
     }
 
     pub fn parse(text: &str, units: Units) -> Result<Self> {
+        Self::parse_with_storage(text, units, None)
+    }
+
+    /// Parse a geometry with one separately validated storage area.
+    pub fn parse_with_storage(text: &str, units: Units, storage: Option<&str>) -> Result<Self> {
         let lines: Vec<_> = text.lines().collect();
         let title = required(&lines, "Geom Title=")?.to_string();
         let [xmin, xmax, ymax, ymin] = csv::<f64, 4>(required(&lines, "Viewing Rectangle=")?)?;
@@ -154,7 +160,11 @@ impl Geometry {
             } else if let Some(name) = line.strip_prefix("BreakLine Name=") {
                 breaklines.push(Breakline::parse(&section(&lines, i), name)?);
             } else if let Some(name) = line.strip_prefix("Connection=") {
-                connections.push(Connection::parse(&section(&lines, i), name)?);
+                connections.push(Connection::parse_with_storage(
+                    &section(&lines, i),
+                    name,
+                    storage,
+                )?);
             } else if let Some(name) = line.strip_prefix("BC Line Name=") {
                 boundary_lines.push(BoundaryLine::parse(&section(&lines, i), name)?);
             }

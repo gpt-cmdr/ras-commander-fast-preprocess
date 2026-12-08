@@ -1671,6 +1671,21 @@ The root unit system follows the project. The 7.0.2 geometry header writes
 `SI Units = "False"` for the SI example as well.
 
 
+### Storage area with one gated weir to a 2D area
+
+BaldEagle g12 matched all 130 dataset paths and 207 attribute pairs under
+the observational timestamp allowlist. This covers the authored polygon and
+elevation-volume curve, the connection and gate centerlines, and the
+storage equation in the solver mappings. The comparison includes the raw
+HDF5 datatypes, creation properties, fills and hard links. The geometry
+uses projected US survey feet and a single-ring storage area without
+calibration overrides.
+
+The seven storage-area datasets also match for BaldEagle g01 and g13.
+Those two geometries have additional connections with rating-curve
+families. The public writer refuses them, along with the RM-03 bridge
+openings and multiple storage areas.
+
 ### Mixed single-reach qualification witness
 
 A test-only carrier-free witness compiles the authored reach, cross sections,
@@ -1684,9 +1699,9 @@ stripped mesh. The comparison reads the pinned HDF after generation.
 | Muncie g02 | 134 | 144 |
 | Muncie g04 | 141 | 151 |
 
-The remaining paths are the generated bank and edge polylines and the
-interpolation surface TIN and areas. Their source hashes also require
-qualification. The right bound in `Geometry@Extents` differs by one binary64 ULP from the value parsed from the authored viewing rectangle.
+The remaining paths contain Mapper bank and edge polylines and the
+interpolation surface TIN and areas. The retained authored inputs lack
+the independent Mapper line features and their source hashes. The right bound in `Geometry@Extents` differs by one binary64 ULP from the value parsed from the authored viewing rectangle.
 The two binary64 values have the same stored decimal representation.
 The test-only artifact omits the completion flag. The public mixed
 `build-hdf` refusal remains in effect.

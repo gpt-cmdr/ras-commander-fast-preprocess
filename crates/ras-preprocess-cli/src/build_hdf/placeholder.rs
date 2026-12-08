@@ -19,16 +19,20 @@ pub(super) fn append(
     names: &[String],
     connections: &[ras_commander_fast_preprocess_hdf::authored_geometry::Connection],
     metric: bool,
+    storage_name: Option<&str>,
 ) -> Result<()> {
     append_xs_tables(file, xs::pure_2d_tables(metric)?, metric);
-    let n = names.len() + connections.len() + 2;
+    let has_storage = storage_name.is_some();
+    let basins = names.len() + usize::from(has_storage);
+    let rows = 4 + i32::from(has_storage);
+    let n = basins + connections.len() + 2;
     let internal = connections.first().filter(|c| c.upstream != c.downstream);
     let weir_count = i32::from(internal.is_some());
     file.group_attrs.extend([
         group_attr("IBC_CON", &[("MSP", weir_count), ("NIBC", weir_count)]),
         group_attr("NODE2ICS", &[("NUM", i32::try_from(n)?)]),
-        group_attr("Reach Connections", &[("NRCH", 1), ("NROW", 4)]),
-        group_attr("Skyline", &[("NROW", 4)]),
+        group_attr("Reach Connections", &[("NRCH", 1), ("NROW", rows)]),
+        group_attr("Skyline", &[("NROW", rows)]),
         (XSEC_PROPERTIES.to_string(), vec![i32_attr("ICS", 2)]),
     ]);
     let mut node_to_xs = vec![0; n];
@@ -37,8 +41,11 @@ pub(super) fn append(
     xs_to_node[..2].copy_from_slice(&[i32::try_from(n - 1)?, i32::try_from(n)?]);
     let mut node_to_ibc = vec![0; n];
     if let Some(connection) = internal {
-        node_to_ibc[names.len()] = 1;
+        node_to_ibc[basins] = 1;
         let position = |name: &str| -> Result<i32> {
+            if Some(name) == storage_name {
+                return Ok(i32::try_from(basins)?);
+            }
             let index = names
                 .iter()
                 .position(|value| name == value)
@@ -53,7 +60,7 @@ pub(super) fn append(
             ("N2IBC", 0),
             ("NLSCON", -position(&connection.downstream)?),
             ("snet_hc_pt", 0),
-            ("snet_node_pt", i32::try_from(names.len() + 1)?),
+            ("snet_node_pt", i32::try_from(basins + 1)?),
             ("snet_node_type", 6),
             ("snet_type_pt", 1),
         ] {
@@ -95,6 +102,14 @@ pub(super) fn append(
     for name in names {
         node(&mut bytes, &["", "", "", name, "2D Area"], &node_fields, 8)?;
     }
+    if let Some(name) = storage_name {
+        node(
+            &mut bytes,
+            &["", "", "", name, "Storage Area"],
+            &node_fields,
+            8,
+        )?;
+    }
     for connection in connections {
         node(
             &mut bytes,
@@ -118,35 +133,40 @@ pub(super) fn append(
         bytes,
     ));
 
-    // A single reach with two external sections has no junction or storage
-    // equations. These four matrix rows are independent of the 2D mesh sizes.
-    for (key, values) in [
-        ("ICIDX", &[1, 3, 3][..]),
-        ("ICSP", &[3, 4, 0]),
-        ("ICSPRW", &[1, 2, 2, 2]),
-        ("IDIA", &[1, 3, 7, 13]),
-        ("IHIGH", &[0, 1, 2, 3]),
-        ("ILEFT", &[0, 1, 2, 1]),
-        ("IRIGHT", &[1, 2, 1, 0]),
-        ("IROWZ", &[2, 4]),
+    // The fake reach occupies four rows. A lumped reservoir contributes an
+    // uncoupled diagonal row, while the downstream 2D area uses no skyline row.
+    for (key, values, storage_value) in [
+        ("ICIDX", &[1, 3, 3][..], None),
+        ("ICSP", &[3, 4, 0], None),
+        ("ICSPRW", &[1, 2, 2, 2], Some(2)),
+        ("IDIA", &[1, 3, 7, 13], Some(15)),
+        ("IHIGH", &[0, 1, 2, 3], Some(0)),
+        ("ILEFT", &[0, 1, 2, 1], Some(0)),
+        ("IRIGHT", &[1, 2, 1, 0], Some(0)),
+        ("IROWZ", &[2, 4], None),
     ] {
+        let mut values = values.to_vec();
+        values.extend(storage_value.filter(|_| has_storage));
         put_i32(
             file,
             &format!("Skyline/{key}"),
             vec![values.len() as u64],
-            values,
+            &values,
         );
     }
-    let storage = vec![0; names.len()];
-    put_i32(
-        file,
-        "Skyline/IROWZSA",
-        vec![storage.len() as u64],
-        &storage,
-    );
+    let mut storage = vec![0; basins];
     put_i32(
         file,
         "Storage Areas/NSAC",
+        vec![storage.len() as u64],
+        &storage,
+    );
+    if has_storage {
+        storage[basins - 1] = rows;
+    }
+    put_i32(
+        file,
+        "Skyline/IROWZSA",
         vec![storage.len() as u64],
         &storage,
     );

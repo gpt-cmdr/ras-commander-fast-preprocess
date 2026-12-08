@@ -53,7 +53,7 @@ pub use tables::{
 
 pub use geometry::{Geometry, Reach, htab_sections, read_geometry};
 pub use hydraulic::{ElevationGrid, VALUE_COLUMNS};
-pub use storage::{STORAGE_AREAS, polygon_areas, polygon_inputs_sha256};
+pub use storage::{STORAGE_AREAS, polygon_area, polygon_areas, polygon_inputs_sha256};
 pub use topology::{
     Element, GEOM_PREPROCESS, GroupAttribute, Product, TOPOLOGY_GROUPS, Topology, TopologyInput,
     apply_ungaged_inflows, compare as compare_topology, compile as compile_topology,
