@@ -638,15 +638,18 @@ impl<'a> EnergyBridge<'a> {
         self.losses.map(|loss| loss.lengths[1])
     }
 
-    /// The downstream stage: the given tailwater raised to the critical
-    /// candidate, or the critical candidate. A submerged-curve tailwater
+    /// The downstream stage: the supplied tailwater raised to the critical
+    /// candidate, or the minimum-energy critical stage for an automatic boundary. A submerged-curve tailwater
     /// below critical starts from critical (`beaver-slope-2` curve 1: points
     /// 10 to 14, tailwater 203.486908 below critical 203.4892 at 63.15 cfs,
     /// are bitwise only from critical; points 2 to 9 have tailwater above
     /// critical).
     pub fn start_stage(&mut self, flow: f32, tailwater: Option<f32>) -> Result<f32> {
         ensure!(flow.is_finite() && flow > 0.0, "invalid bridge discharge");
+        let previous = self.critical[0].lowest_energy;
+        self.critical[0].lowest_energy = previous || tailwater.is_none();
         let critical = self.critical_stage(0, flow);
+        self.critical[0].lowest_energy = previous;
         match tailwater {
             Some(stage) => match critical {
                 Ok(c) if stage < c => Ok(c),
@@ -659,6 +662,15 @@ impl<'a> EnergyBridge<'a> {
     /// Calculate the standard-step candidate for a specified flow and optional
     /// downstream stage. An absent tailwater starts at the critical candidate.
     pub fn solve(&mut self, flow: f32, tailwater: Option<f32>) -> Result<EnergyProfile> {
+        self.solve_profile(flow, tailwater, false)
+    }
+
+    pub(super) fn solve_profile(
+        &mut self,
+        flow: f32,
+        tailwater: Option<f32>,
+        automatic_boundary: bool,
+    ) -> Result<EnergyProfile> {
         ensure!(flow.is_finite() && flow > 0.0, "invalid bridge discharge");
         let downstream = match tailwater {
             Some(stage) => stage,
@@ -798,7 +810,13 @@ impl<'a> EnergyBridge<'a> {
                     // step 2, is bitwise only with Q on the known side there;
                     // round 12, Q3). `B1_SF_COPY_TABLE` keeps (Q K) / K.
                     if !env_flag!("B1_SF_COPY_TABLE") {
-                        step.point = step.point.with_exact_flow_word();
+                        step.point = if automatic_boundary && face == 2 {
+                            // The approach step takes the upstream face's
+                            // accepted discharge and its corresponding velocity head.
+                            step.point.with_exact_discharge()
+                        } else {
+                            step.point.with_exact_flow_word()
+                        };
                     }
                     step
                 }

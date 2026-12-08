@@ -140,6 +140,16 @@ impl HydraulicPoint {
         self
     }
 
+    /// Make velocity and velocity head consistent with the accepted discharge.
+    pub(super) fn with_exact_discharge(mut self) -> Self {
+        if self.flow_word != self.flow {
+            let area = (self.area[1] + self.area[0]) + self.area[2];
+            self.velocity = self.flow / area;
+            self.velocity_head = ((self.velocity * self.velocity) * self.alpha) / TWICE_GRAVITY;
+        }
+        self.with_exact_flow_word()
+    }
+
     /// Froude number V / sqrt(g A / T) (the round-4 reading).
     pub(super) fn froude_simple(self) -> f32 {
         let area = self.total_area();
@@ -1101,6 +1111,27 @@ fn native_next(t: NativeTrial) -> (f32, bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn exact_discharge_refreshes_table_velocity_and_head() -> Result<()> {
+        let discharge = 123.45_f32;
+        let area = 125.0_f32;
+        let point =
+            HydraulicPoint::from_table([0.0, area, 0.0], [0.0, 1500.1, 0.0], 20.0, 4.0, discharge)?;
+        assert_ne!(point.flow_word.to_bits(), discharge.to_bits());
+
+        let updated = point.with_exact_discharge();
+        let velocity = discharge / area;
+        let velocity_head = ((velocity * velocity) * point.alpha) / TWICE_GRAVITY;
+        assert_eq!(updated.flow_word.to_bits(), discharge.to_bits());
+        assert_eq!(updated.velocity.to_bits(), velocity.to_bits());
+        assert_eq!(updated.velocity_head.to_bits(), velocity_head.to_bits());
+        assert_ne!(
+            updated.velocity_head.to_bits(),
+            point.velocity_head.to_bits()
+        );
+        Ok(())
+    }
 
     #[test]
     fn interval_ranking_uses_channel_velocity_head_when_both_sections_have_flow() -> Result<()> {

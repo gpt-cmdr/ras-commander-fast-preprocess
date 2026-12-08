@@ -573,8 +573,11 @@ impl<'a> BridgeSolver<'a> {
     /// Headwater for a flow and optional tailwater (absent: critical start).
     pub fn solve(&mut self, flow: f32, tailwater: Option<f32>) -> Result<Headwater> {
         let methods = self.geometry.methods;
+        let automatic_boundary = tailwater.is_none();
         let tailwater = self.energy.start_stage(flow, tailwater)?;
-        let energy = self.energy.solve(flow, Some(tailwater));
+        let energy = self
+            .energy
+            .solve_profile(flow, Some(tailwater), automatic_boundary);
         let energy_profile = energy.as_ref().ok().map(|p| p.stages);
         let mut result = Headwater {
             stage: f32::NAN,
