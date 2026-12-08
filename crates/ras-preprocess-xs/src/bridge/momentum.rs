@@ -702,6 +702,12 @@ pub(super) fn momentum_profile_with_control(
             }
             best = (r.abs(), z);
             if r.abs() < 0.001 {
+                // The upstream approach does not supply another reach.
+                // Keep its guide when it already satisfies the force tolerance.
+                if trial == 3 {
+                    stages[trial] = z;
+                    break;
+                }
                 // The 1 ft bracket about the accepted start.
                 if r > 0.0 {
                     lo = (z - 1.0).max(lower);
