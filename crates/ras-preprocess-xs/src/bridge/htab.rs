@@ -622,7 +622,9 @@ impl BridgeSolver<'_> {
         curves: &[SubmergedCurve],
         capacity: usize,
     ) -> Vec<super::finalize::Curve> {
-        use super::finalize::{Curve, extend_short_curves, finalize, separate_pressure_curves};
+        use super::finalize::{
+            Curve, extend_short_curves, finalize_with_methods, separate_pressure_curves,
+        };
         let mut solved: Vec<Curve> = curves
             .iter()
             .map(|c| Curve::new(c.flow.clone(), c.headwater.clone()))
@@ -632,7 +634,14 @@ impl BridgeSolver<'_> {
         extend_short_curves(&mut solved, capacity);
         let reference = Curve::new(free.flow.clone(), free.headwater.clone());
         let seed = free.flow[1] / 4.0;
-        finalize(&solved, &reference, self.geometry().hw_max, seed, capacity)
+        finalize_with_methods(
+            &solved,
+            &reference,
+            self.geometry().hw_max,
+            seed,
+            capacity,
+            &methods,
+        )
     }
 
     /// The submerged curves:

@@ -641,17 +641,19 @@ pub(super) fn momentum_profile_with_control(
             });
             let p6 = prismatic_weight_force(known_point.area, p.area, bed_rise);
             let (mut p7, p8, mut p9, mut p10) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
-            // p11: field C of the downstream section
-            // (table) minus that of the bridge-internal section (exact) at
-            // min(known, trial), clipped at 0. The internal section is not
-            // identified, so the term is left at 0.
-            let p11 = 0.0f32;
+            let mut embankment_pressure = 0.0f32;
             match trial {
                 // Downstream face (native pair (3, 4)): the pier hydrostatic
                 // term p9 at the trial stage.
                 1 => {
                     let s = stage;
                     p9 = pier_moment(0, s);
+                    // Compare the active downstream section with the
+                    // pier-free opening at the same water level. The pier
+                    // moment already accounts for the wetted piers.
+                    embankment_pressure = (effective_hydrostatic_moment(&sections[0], s)
+                        - effective_hydrostatic_moment(&bridge.open_faces()[0], s))
+                    .max(0.0);
                 }
                 // Upstream approach (native current index 1): drag p7 and
                 // the upstream pier hydrostatic term p10, both flipped.
@@ -674,7 +676,7 @@ pub(super) fn momentum_profile_with_control(
                 _ => {}
             }
             // the native summation order.
-            ((((((p5 + p12) + p6) + p7) + p8) + p9) + p10) + p11
+            ((((((p5 + p12) + p6) + p7) + p8) + p9) + p10) + embankment_pressure
         };
         let _ = known_index;
         let lower = critical[trial];

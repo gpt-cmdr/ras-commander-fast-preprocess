@@ -7,6 +7,7 @@
 //! curves 31 to 37 only.
 
 use super::quad::segment_crossing;
+use super::solver::MethodCode;
 use super::table::ip;
 
 /// The undefined value of past the last knot.
@@ -175,7 +176,7 @@ pub fn extend_short_curves(curves: &mut [Curve], capacity: usize) {
 
 /// K1 (tol 0.01). `flag` is the curve flag (-1 as true); the
 /// flag-0 branches are not exercised on Beaver.
-fn k1(c: &mut Curve, reference: &Curve, flag: bool, hmax: f32) {
+fn k1(c: &mut Curve, reference: &Curve, flag: bool, hmax: f32, methods: &[u8]) {
     let n = c.len();
     if n == 1 {
         return;
@@ -282,7 +283,24 @@ fn k1(c: &mut Curve, reference: &Curve, flag: bool, hmax: f32) {
         match (j + 1..big_n).find(|&k| cc < hh(k) - TOL) {
             Some(k) => {
                 if cc < hh(k) - 2.0 * TOL {
-                    out.push(qq(k - 1), hh(k - 1) + TOL);
+                    let (previous_flow, previous_stage) = out.last();
+                    let plateau_flow = qq(k - 1);
+                    let plateau_stage = hh(k - 1);
+                    // At the first switch from momentum to standard step,
+                    // omit the raised plateau knot if the segment between
+                    // the retained points already represents it within tolerance.
+                    let resolved_transition = previous_flow == c.q[0]
+                        && previous_flow < plateau_flow
+                        && plateau_flow < qq(k)
+                        && methods.get(k - 2) == Some(&(MethodCode::Momentum as u8))
+                        && methods.get(k - 1) == Some(&(MethodCode::StandardStep as u8))
+                        && (ip(previous_flow, previous_stage, qq(k), hh(k), plateau_flow)
+                            - plateau_stage)
+                            .abs()
+                            <= TOL;
+                    if !resolved_transition {
+                        out.push(plateau_flow, plateau_stage + TOL);
+                    }
                 }
                 out.push(qq(k), hh(k));
                 j = k + 1;
@@ -475,6 +493,17 @@ pub fn finalize(
     seed: f32,
     capacity: usize,
 ) -> Vec<Curve> {
+    finalize_with_methods(curves, reference, hmax, seed, capacity, &[])
+}
+
+pub(super) fn finalize_with_methods(
+    curves: &[Curve],
+    reference: &Curve,
+    hmax: f32,
+    seed: f32,
+    capacity: usize,
+    methods: &[Vec<u8>],
+) -> Vec<Curve> {
     let mut prev = reference.clone();
     let mut prev_flag = true;
     let mut out = Vec::with_capacity(curves.len());
@@ -496,7 +525,13 @@ pub fn finalize(
         if debug {
             eprintln!("curve {} entry+prelude {:?}\n  prev {:?}", i + 1, c, prev);
         }
-        k1(&mut c, reference, flag, hmax);
+        k1(
+            &mut c,
+            reference,
+            flag,
+            hmax,
+            methods.get(i).map_or(&[], Vec::as_slice),
+        );
         if debug {
             eprintln!("  k1 {:?}", c);
         }
@@ -556,7 +591,7 @@ mod tests {
         let mut curve = Curve::new(vec![0.0, 4.0, 100.0], vec![19.0, 19.000004, 19.2]);
         let free = Curve::new(vec![0.0, 100.0], vec![12.0, 20.0]);
 
-        k1(&mut curve, &free, false, 19.0);
+        k1(&mut curve, &free, false, 19.0, &[]);
         assert_eq!(curve.q, [0.0, 4.0]);
         assert_eq!(curve.h, [19.0, 19.01]);
 
@@ -564,5 +599,44 @@ mod tests {
         assert_eq!(curve.len(), 5);
         assert_eq!(curve.q[1], 2.0);
         assert_eq!(curve.last(), (4.0, 19.01));
+    }
+}
+
+#[cfg(test)]
+mod transition_tests {
+    use super::{Curve, MethodCode, k1};
+
+    #[test]
+    fn initial_momentum_transition_does_not_need_a_raised_knot_within_tolerance() {
+        let curve = Curve::new(
+            vec![0.0, 1.0, 2.0, 3.0, 4.0, 5.0],
+            vec![10.0, 10.004, 10.016, 10.037, 10.066, 10.1],
+        );
+        let reference = Curve::new(
+            vec![0.0, 1.0, 2.0, 3.0, 4.0, 5.0],
+            vec![9.0, 9.1, 9.2, 9.3, 9.4, 9.5],
+        );
+        let momentum = MethodCode::Momentum as u8;
+        let energy = MethodCode::StandardStep as u8;
+        let mut mixed = curve.clone();
+        k1(
+            &mut mixed,
+            &reference,
+            true,
+            20.0,
+            &[0, momentum, momentum, energy, energy, energy],
+        );
+        assert_eq!(mixed.q, vec![0.0, 3.0, 4.0, 5.0]);
+        assert_eq!(mixed.h, vec![10.0, 10.037, 10.066, 10.1]);
+
+        let mut energy_only = curve;
+        k1(
+            &mut energy_only,
+            &reference,
+            true,
+            20.0,
+            &[0, energy, energy, energy, energy, energy],
+        );
+        assert_eq!(energy_only.q, vec![0.0, 2.0, 3.0, 4.0, 5.0]);
     }
 }
