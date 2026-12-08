@@ -1773,9 +1773,9 @@ are outside this validation.
 The implementation follows the MIT-licensed
 [CoreCLR 2.2 x86 NumberToDouble routine](https://github.com/dotnet/coreclr/blob/v2.2.0/src/vm/i386/fptext.asm).
 It uses integer arithmetic to model 64-bit significand arithmetic and
-rounding to binary64. The Windows x86 .NET Framework 4.8 oracle matched all
-1,000,000 deterministic decimal inputs, including 989,587 binary64 results.
-The audit of all 69 retained stock pin pairs matched the oracle on 508,880
+rounding to binary64. The Windows x86 .NET Framework 4.8.1 oracle matched all
+1,050,000 deterministic decimal inputs, including 1,039,037 binary64 results.
+The audit of all 69 retained stock pin pairs matched the oracle on 508,992
 authored decimal tokens. The table records the numeric changes that
 recovered a corresponding value in the retained geometry HDFs.
 
