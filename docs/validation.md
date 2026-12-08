@@ -1019,6 +1019,15 @@ A levee can raise the section table's invert above that ground without raising t
 reach-cell floor. A levee that truncates the evaluated profile also ends the wet run
 below its crest, even when the next authored point beyond the levee is lower.
 
+For an experimental frozen partition, call `reconcile_opening_activation` after
+the opening balance to check whether any opening can start to flow at the
+combined upstream energy. It probes each opening at the smallest flow
+supported by the balance evaluator and uses the supplied invert energy when
+that probe is unavailable. It returns a replacement allocation only when the
+set of flowing openings changes, total discharge is conserved, and the
+opening energies balance. The evaluator supplies the receiving state and
+keeps the masks and roadway geometry fixed during the check.
+
 The initial opening-flow calculation uses wetted areas at the projected stage.
 Kentwood's main bridge receives all the initial flow at 207 ft, and all three
 openings receive flow at 214 ft. The headwater calculation uses the full upstream

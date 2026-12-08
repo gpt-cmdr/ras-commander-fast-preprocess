@@ -420,9 +420,266 @@ fn fast_update(
         .then_some(next)
 }
 
+/// Result of probing the flow-initiation energies of a frozen crossing.
+///
+/// When the active set needs to change and a new allocation converges,
+/// `rebalanced` contains that allocation. Otherwise the caller can keep the
+/// original balance, including its convergence status.
+#[derive(Debug)]
+pub struct OpeningActivation {
+    /// Converged allocation with a different set of flowing openings.
+    pub rebalanced: Option<OpeningBalance>,
+    /// Effective initiation energies in authored opening order.
+    pub initiation_energies: Vec<f32>,
+    /// Energies evaluated at the first supported positive flow, when available.
+    pub probe_energies: Vec<Option<f32>>,
+}
+
+/// Reconcile opening activation using a frozen-geometry hydraulic evaluator.
+///
+/// The evaluator must keep the receiving state and section partition fixed
+/// across calls. It must return one energy per opening in authored order, with
+/// `None` for a dry opening. A failed near-zero-flow probe retains the supplied
+/// invert energy. A successful probe raises that lower bound as needed.
+///
+/// The routine preserves the original result when its flowing openings agree
+/// with the measured activation thresholds. It only returns a new allocation
+/// that changes the active set, conserves discharge, and balances energy.
+pub fn reconcile_opening_activation(
+    original: &OpeningBalance,
+    limits: &[OpeningBalanceLimits],
+    total: f32,
+    max_iterations: u32,
+    mut evaluate: impl FnMut(&[f32]) -> Result<Vec<Option<f32>>>,
+) -> Result<OpeningActivation> {
+    let count = limits.len();
+    ensure!(
+        (1..=7).contains(&count)
+            && original.discharges.len() == count
+            && original.energies.len() == count
+            && total.is_finite()
+            && total > MIN_ACTIVE_FLOW
+            && max_iterations > 0
+            && limits.iter().all(|limit| limit.dry_energy.is_finite())
+            && original
+                .discharges
+                .iter()
+                .all(|flow| (0.0..=total).contains(flow))
+            && original
+                .energies
+                .iter()
+                .flatten()
+                .all(|energy| energy.is_finite()),
+        "invalid opening activation inputs"
+    );
+    let probe_flow = MIN_ACTIVE_FLOW.next_up();
+    let mut activation = OpeningActivation {
+        rebalanced: None,
+        initiation_energies: Vec::with_capacity(count),
+        probe_energies: Vec::with_capacity(count),
+    };
+    for (opening, limit) in limits.iter().enumerate() {
+        let mut flows = vec![0.0; count];
+        flows[opening] = probe_flow;
+        let donor = (0..count)
+            .filter(|&index| index != opening)
+            .max_by(|&a, &b| original.discharges[a].total_cmp(&original.discharges[b]));
+
+        let mut probe = |flows: &[f32]| {
+            evaluate(flows)
+                .ok()
+                .and_then(|energies| energies.get(opening).copied().flatten())
+                .filter(|energy| energy.is_finite())
+        };
+        let paired = donor
+            .filter(|_| total > 2.0 * probe_flow)
+            .and_then(|index| {
+                flows[index] = total - probe_flow;
+                probe(&flows)
+            });
+        let energy = paired.or_else(|| {
+            flows.fill(0.0);
+            flows[opening] = probe_flow;
+            probe(&flows)
+        });
+        activation.probe_energies.push(energy);
+        activation
+            .initiation_energies
+            .push(energy.map_or(limit.dry_energy, |energy| energy.max(limit.dry_energy)));
+    }
+
+    let original_active: Vec<_> = original
+        .discharges
+        .iter()
+        .map(|&flow| flow > MIN_ACTIVE_FLOW)
+        .collect();
+    let mut previous_active = original_active.clone();
+    let mut previous_flows = original.discharges.clone();
+    let mut head = original.projection_energy()?;
+    let mut visited = Vec::new();
+
+    loop {
+        let active: Vec<_> = activation
+            .initiation_energies
+            .iter()
+            .map(|&energy| head > energy)
+            .collect();
+        if active == previous_active
+            || !active.iter().any(|&open| open)
+            || visited.contains(&active)
+        {
+            break;
+        }
+        visited.push(active.clone());
+
+        let mut initial: Vec<_> = previous_flows
+            .iter()
+            .zip(&active)
+            .map(|(&flow, &open)| if open { flow.max(probe_flow) } else { 0.0 })
+            .collect();
+        let scale = total / initial.iter().copied().sum::<f32>();
+        for (flow, &open) in initial.iter_mut().zip(&active) {
+            if open {
+                *flow = (scale * *flow).min(total).max(probe_flow);
+            }
+        }
+        let reference = (0..count)
+            .filter(|&index| active[index])
+            .max_by(|&a, &b| initial[a].total_cmp(&initial[b]))
+            .expect("nonempty active opening set");
+        initial[reference] = total
+            - initial
+                .iter()
+                .enumerate()
+                .filter_map(|(index, &flow)| (index != reference).then_some(flow))
+                .sum::<f32>();
+        if initial[reference] <= MIN_ACTIVE_FLOW {
+            break;
+        }
+
+        let pinned: Vec<_> = activation
+            .initiation_energies
+            .iter()
+            .zip(&active)
+            .map(|(&energy, &open)| OpeningBalanceLimits {
+                dry_energy: if open { energy } else { INACTIVE },
+            })
+            .collect();
+        let result = if active.iter().filter(|&&open| open).count() == 1 {
+            evaluate(&initial).map(|energies| OpeningBalance {
+                discharges: initial,
+                energies,
+                converged: true,
+            })
+        } else {
+            balance_opening_flows_from_trials(
+                &pinned,
+                total,
+                &[&initial],
+                max_iterations,
+                &mut evaluate,
+            )
+        };
+        let Ok(result) = result else { break };
+        if result.energies.len() != count
+            || !result
+                .discharges
+                .iter()
+                .zip(&result.energies)
+                .all(|(&flow, &energy)| {
+                    energy.is_some() == (flow > MIN_ACTIVE_FLOW)
+                        && energy.is_none_or(f32::is_finite)
+                })
+        {
+            break;
+        }
+        let Ok(candidate_head) = result.projection_energy() else {
+            break;
+        };
+        let compatible = activation
+            .initiation_energies
+            .iter()
+            .zip(&result.energies)
+            .all(|(&energy, solved)| (candidate_head > energy) == solved.is_some());
+        let candidate_active: Vec<_> = result.energies.iter().map(Option::is_some).collect();
+        if result.converged && compatible && candidate_active != original_active {
+            activation.rebalanced = Some(result);
+            break;
+        }
+        head = candidate_head;
+        previous_active = candidate_active;
+        previous_flows = result.discharges;
+    }
+    Ok(activation)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn initiation_energy_can_keep_an_opening_dry_above_its_invert() -> Result<()> {
+        let limits = [OpeningBalanceLimits { dry_energy: 100.0 }; 2];
+        let initial = OpeningBalance {
+            discharges: vec![8.0, 2.0],
+            energies: vec![Some(100.8), Some(102.1)],
+            converged: false,
+        };
+        let evaluate = |flows: &[f32]| {
+            Ok(flows
+                .iter()
+                .enumerate()
+                .map(|(i, &flow)| {
+                    (flow > MIN_ACTIVE_FLOW).then_some(if i == 0 {
+                        100.0 + flow * 0.1
+                    } else {
+                        102.0 + flow * 0.05
+                    })
+                })
+                .collect())
+        };
+        let activation = reconcile_opening_activation(&initial, &limits, 10.0, 20, evaluate)?;
+        assert!(activation.initiation_energies[1] > 102.0);
+        let solved = activation
+            .rebalanced
+            .context("expected dry opening removal")?;
+        assert_eq!(solved.discharges, [10.0, 0.0]);
+        assert_eq!(solved.energies, [Some(101.0), None]);
+        assert!(solved.converged);
+        let repeated = reconcile_opening_activation(&solved, &limits, 10.0, 20, evaluate)?;
+        assert!(repeated.rebalanced.is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn measured_initiation_energy_can_reactivate_an_opening() -> Result<()> {
+        let limits = [OpeningBalanceLimits { dry_energy: 100.0 }; 2];
+        let initial = OpeningBalance {
+            discharges: vec![30.0, 0.0],
+            energies: vec![Some(103.0), None],
+            converged: false,
+        };
+        let activation = reconcile_opening_activation(&initial, &limits, 30.0, 20, |flows| {
+            Ok(flows
+                .iter()
+                .enumerate()
+                .map(|(i, &flow)| {
+                    (flow > MIN_ACTIVE_FLOW).then_some(if i == 0 {
+                        100.0 + flow * 0.1
+                    } else {
+                        102.0 + flow * 0.05
+                    })
+                })
+                .collect())
+        })?;
+        let solved = activation
+            .rebalanced
+            .context("expected dry opening activation")?;
+        assert!(solved.discharges.iter().all(|&flow| flow > MIN_ACTIVE_FLOW));
+        assert_eq!(solved.discharges.iter().sum::<f32>(), 30.0);
+        assert!((solved.energies[0].unwrap() - solved.energies[1].unwrap()).abs() < ENERGY_SPREAD);
+        Ok(())
+    }
 
     #[test]
     fn projection_energy_reduces_only_eligible_openings_in_authored_order() -> Result<()> {

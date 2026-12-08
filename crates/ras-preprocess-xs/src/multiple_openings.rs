@@ -26,8 +26,8 @@ mod balance;
 mod culvert;
 
 pub use balance::{
-    OpeningBalance, OpeningBalanceLimits, balance_opening_flows, balance_opening_flows_from_trials,
-    opening_wetting_stages,
+    OpeningActivation, OpeningBalance, OpeningBalanceLimits, balance_opening_flows,
+    balance_opening_flows_from_trials, opening_wetting_stages, reconcile_opening_activation,
 };
 pub use culvert::{CulvertOpeningRoadway, solve_culvert_opening};
 
