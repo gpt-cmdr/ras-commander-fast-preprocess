@@ -193,6 +193,11 @@ class StorageAssociationWritebackTest(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "dependency source binding changed"):
             self.validate()
 
+    def test_qualification_replay_is_comparison_only(self):
+        self.manifest["storage_area_association_inputs"]["qualification_replay"] = True
+        with self.assertRaisesRegex(ValidationError, "qualification replay is comparison-only"):
+            self.validate()
+
     def test_target_calibration_is_refused(self):
         with h5py.File(self.target, "r+") as f:
             f.create_group(f"Geometry/{self.family}")

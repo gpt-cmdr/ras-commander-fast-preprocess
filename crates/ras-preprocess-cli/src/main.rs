@@ -87,7 +87,9 @@ struct Cli {
 }
 
 /// Options shared by every subcommand.
+#[derive(Clone)]
 pub struct Common {
+    pub(crate) storage_association_replay: bool,
     pub require_supported_version: bool,
     /// Unqualified components processed anyway (`--allow-unqualified-component`).
     pub allow_unqualified: Vec<ras_commander_fast_preprocess_hdf::Component>,
@@ -164,6 +166,7 @@ fn main() -> ExitCode {
         }
     };
     let common = Common {
+        storage_association_replay: false,
         require_supported_version: cli.require_supported_version,
         allow_unqualified,
     };

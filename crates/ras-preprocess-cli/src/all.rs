@@ -146,6 +146,9 @@ pub struct Args {
     /// Compare every stage with the native tables stored in the input.
     #[arg(long)]
     compare: bool,
+    /// Compare unqualified storage-area association layouts. Bundles are comparison-only.
+    #[arg(long, requires = "compare")]
+    storage_association_replay: bool,
     /// Release that produced the stored region tables (defaults to the HDF File Version).
     #[arg(long, requires = "compare", value_enum)]
     region_oracle_version: Option<RegionOracleVersion>,
@@ -241,6 +244,10 @@ mod region_comparison_tests {
 }
 
 pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
+    let common = &crate::Common {
+        storage_association_replay: args.storage_association_replay,
+        ..common.clone()
+    };
     if args.out.is_none() && !args.compare {
         bail!("nothing to do: give --out and/or --compare");
     }
@@ -344,6 +351,7 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
                 args.text_geometry.clone(),
                 args.power_body,
                 &ungaged_gages,
+                args.storage_association_replay && !scope.storage_associations.datasets.is_empty(),
             )
         };
         match computed {
@@ -380,10 +388,13 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
     let sa_count = scope
         .features
         .count(ras_commander_fast_preprocess_hdf::Component::StorageAreas);
-    let storage_polygon_area = if one_d.is_none() && scope.sa_2d_qualified() && sa_count > 0 {
+    let storage_polygon_area = if sa_count > 0
+        && ((one_d.is_none() && scope.sa_2d_qualified())
+            || !scope.storage_associations.datasets.is_empty())
+    {
         let product = ras_commander_fast_preprocess_xs::polygon_areas(&g)?.ok_or_else(|| {
             anyhow::anyhow!(
-                "qualified mixed Storage Area + 2D geometry has {sa_count} storage area(s) but \
+                "geometry has {sa_count} storage area(s) but \
                  Geometry/Storage Areas/Attributes is absent or empty in {}",
                 args.g_hdf.display()
             )
@@ -965,6 +976,9 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
                 "references": scope.storage_associations.references,
                 "sources": scope.storage_associations.sources,
             });
+            if args.storage_association_replay {
+                report["storage_area_association_inputs"]["qualification_replay"] = json!(true);
+            }
         }
     }
     version.record(&mut report);
@@ -978,7 +992,8 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
     if let Some(t) = &one_d {
         report["one_d"] = match &bundle {
             Some(b) => {
-                let mut summary = t.write(&b.dir.join(ONE_D_BUNDLE))?;
+                let mut summary =
+                    t.write(&b.dir.join(ONE_D_BUNDLE), args.storage_association_replay)?;
                 summary["bundle"] = json!(ONE_D_BUNDLE);
                 summary
             }
@@ -1530,6 +1545,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let (_, _, qualified) = culvert_inputs(dir.path());
         let mut common = crate::Common {
+            storage_association_replay: false,
             require_supported_version: true,
             allow_unqualified: vec![Component::Bridges],
         };

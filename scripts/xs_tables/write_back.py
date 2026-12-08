@@ -207,6 +207,8 @@ def load_bundle(bundle: Path) -> tuple[dict, dict[str, np.ndarray]]:
     manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
     if manifest.get("kind") != "ras-preprocess 1D cross-section tables":
         raise ValueError("not a 1D cross-section bundle")
+    if manifest.get("qualification_replay", False) is not False:
+        raise ValueError("storage-area qualification replay is comparison-only")
     if manifest.get("file_version") != FILE_VERSION:
         raise ValueError(f"bundle file version {manifest.get('file_version')!r} != {FILE_VERSION!r}")
     inventory = expected_inventory(manifest)

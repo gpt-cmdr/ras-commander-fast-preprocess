@@ -369,6 +369,7 @@ def validate_storage_associations(
         return False
 
     inputs = manifest.get("storage_area_association_inputs") or {}
+    _check(not inputs.get("qualification_replay"), "storage-area qualification replay is comparison-only")
     references = inputs.get("references") or {}
     sources = inputs.get("sources") or {}
     families = {path.split("/")[2] for path in paths}

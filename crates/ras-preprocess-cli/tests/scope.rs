@@ -1197,6 +1197,134 @@ fn mixed_sa_2d_is_qualified_in_701_and_702() {
 }
 
 #[test]
+fn storage_association_replay_requires_compare_before_opening_a_geometry() {
+    let dir = temp_dir("sa-replay-without-compare");
+    let bundle = dir.join("bundle");
+    let output = bin()
+        .arg("all")
+        .arg(dir.join("unopened.g01.hdf"))
+        .args(["--storage-association-replay", "--out"])
+        .arg(&bundle)
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert!(!bundle.exists());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("--compare"));
+    let _ = std::fs::remove_dir(&dir);
+}
+
+#[test]
+fn multipart_storage_areas_are_refused_before_writing_in_normal_and_replay_modes() {
+    use ras_commander_fast_preprocess_stage4::h5write::{
+        Attr, Dataset, File, H5Type, Storage, encode,
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("Synthetic.g01.hdf");
+    let dataset = |name: &str, shape, values: &[i32]| Dataset {
+        name: name.into(),
+        dtype: H5Type::Int {
+            size: 4,
+            signed: true,
+        },
+        shape: Some(shape),
+        max_shape: None,
+        data: values
+            .iter()
+            .flat_map(|value| value.to_le_bytes())
+            .collect(),
+        fill: vec![0; 4],
+        storage: Storage::default(),
+        attrs: Vec::new(),
+    };
+    let file = File {
+        attrs: vec![
+            Attr::text("File Type", "HEC-RAS Geometry"),
+            Attr::text("File Version", "HEC-RAS 7.0.2 October 2026"),
+            Attr::text("Units System", "US Customary"),
+        ],
+        datasets: vec![
+            dataset("Geometry/Cross Sections/Attributes", vec![1], &[0]),
+            dataset("Geometry/Storage Areas/Attributes", vec![1], &[0]),
+            dataset(
+                "Geometry/Storage Areas/Polygon Info",
+                vec![1, 4],
+                &[0, 10, 0, 2],
+            ),
+        ],
+        group_attrs: Vec::new(),
+    };
+    std::fs::write(&path, encode(&file)).unwrap();
+    let bundle = dir.path().join("bundle");
+    for args in [&[][..], &["--compare", "--storage-association-replay"][..]] {
+        let output = bin()
+            .arg("all")
+            .arg(&path)
+            .args(args)
+            .arg("--out")
+            .arg(&bundle)
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(EXIT_REFUSED), "{output:?}");
+        assert!(!bundle.exists());
+        let report = json(&output);
+        assert!(
+            report["refused"]["message"]
+                .as_str()
+                .unwrap()
+                .contains("multipart storage-area polygons require native preprocessing")
+        );
+        assert_eq!(refused_ids(&report), vec![("storage-areas".into(), 1)]);
+    }
+}
+
+#[test]
+fn storage_area_base_and_region_calibration_are_refused_in_normal_and_replay_modes() {
+    use ras_commander_fast_preprocess_stage4::h5write::Attr;
+
+    for family in ["Infiltration", "Percent Impervious"] {
+        for override_table in ["Base Overrides", "Variables/Parameter"] {
+            let dir = tempfile::tempdir().unwrap();
+            let calibration = format!("Geometry/{family}/{override_table}");
+            let geometry = synthetic_labelled_with_attrs(
+                dir.path(),
+                &[
+                    ("Geometry/Cross Sections/Attributes", 1),
+                    ("Geometry/Storage Areas/Attributes", 1),
+                    (&calibration, 1),
+                ],
+                "HEC-RAS 7.0.2 October 2026",
+                vec![(
+                    "Geometry".into(),
+                    vec![Attr::text(
+                        &format!("{family} Filename"),
+                        "classification.hdf",
+                    )],
+                )],
+            );
+            let bundle = dir.path().join("bundle");
+            for args in [&[][..], &["--compare", "--storage-association-replay"][..]] {
+                let output = bin()
+                    .arg("all")
+                    .arg(&geometry)
+                    .args(args)
+                    .arg("--out")
+                    .arg(&bundle)
+                    .output()
+                    .unwrap();
+                assert_eq!(output.status.code(), Some(EXIT_REFUSED), "{output:?}");
+                assert!(!bundle.exists());
+                let report = json(&output);
+                assert_eq!(report["wrote"], false);
+                assert_eq!(refused_ids(&report), vec![("storage-areas".into(), 1)]);
+                assert!(report["refused"]["message"].as_str().unwrap().contains(
+                    &format!("{family}: storage-area calibration overrides require native preprocessing")
+                ));
+            }
+        }
+    }
+}
+
+#[test]
 fn one_d_storage_area_association_tables_are_refused() {
     use ras_commander_fast_preprocess_stage4::h5write::Attr;
 

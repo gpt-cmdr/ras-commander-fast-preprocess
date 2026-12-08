@@ -888,7 +888,7 @@ pub struct Scope {
 impl Scope {
     /// Count the components of an open geometry and classify them.
     pub fn of(g: &GeometryHdf, allow: &[Component]) -> anyhow::Result<Self> {
-        Self::classify(g, allow, false, false)
+        Self::classify(g, allow, false, false, false)
     }
 
     fn classify(
@@ -896,6 +896,7 @@ impl Scope {
         allow: &[Component],
         accept_mixed: bool,
         qualified_culverts: bool,
+        storage_association_replay: bool,
     ) -> anyhow::Result<Self> {
         let features = features::scan(g)?;
         let file_version = g.root_attributes()?.file_version;
@@ -920,7 +921,15 @@ impl Scope {
         };
         let mut storage_associations = crate::storage_associations::Products::default();
         if features.count(Component::StorageAreas) > 0 {
-            match crate::storage_associations::compute(g, mixed_sa_2d) {
+            let one_d_sa = !has_2d_areas
+                && one_d_note.is_none()
+                && features.count(Component::CrossSections) > 0;
+            match crate::storage_associations::compute(
+                g,
+                mixed_sa_2d,
+                one_d_sa,
+                storage_association_replay,
+            ) {
                 Ok(products) => storage_associations = products,
                 Err(error) => all_sa_2d_refusals.push(Sa2dRefusalItem {
                     component: Component::StorageAreas,
@@ -1141,6 +1150,7 @@ pub fn enforce(
         &common.allow_unqualified,
         command == "all",
         qualified_culverts,
+        common.storage_association_replay && command == "all",
     )?;
     if let Some(message) =
         pipe_version_refusal(g_hdf, &scope.features, version.file_version.as_deref())

@@ -7,25 +7,81 @@ use std::{
 
 use anyhow::{Context, Result, ensure};
 use ras_commander_fast_preprocess_core::{
-    classification::PaintScratch,
+    classification::{LayerType, PaintScratch},
     landcover::{Classification, ParameterTable, is_valid_value},
     polygon_raster::{Polygon, RasterGrid, RasterizeScratch},
 };
 use ras_commander_fast_preprocess_hdf::{
     GeometryHdf,
-    attrs::{AttrValue, decode_attributes},
+    attrs::{AttrValue, decode_attributes, dtype_name},
     digest::file_sha256,
     landcover::{ClassificationLayerFile, read_polygons},
 };
 use ras_commander_fast_preprocess_terrain::stage2::{
-    AssociationLayer, TiffTileRule, layer_hdf_of, resolve_association,
+    AssociationLayer, PlainLayer, TiffTileRule, layer_hdf_of, resolve_association,
 };
 use ras_commander_fast_preprocess_xs::STORAGE_AREAS;
 use serde::Serialize;
 
 const INFILTRATION: &str = "Infiltration";
 const IMPERVIOUS: &str = "Percent Impervious";
+const SPIRAL_FACTOR: &str = "Spiral Intensity Source Factor";
 const FAMILIES: [&str; 2] = [INFILTRATION, IMPERVIOUS];
+
+const DEFICIT_CONSTANT: &[&str] = &[
+    "Maximum Deficit",
+    "Initial Deficit",
+    "Potential Percolation Rate",
+];
+const CURVE_NUMBER: &[&str] = &[
+    "Curve Number",
+    "Abstraction Ratio",
+    "Minimum Infiltration Rate",
+];
+const GREEN_AMPT: &[&str] = &[
+    "Wetting Front Suction",
+    "Saturated Hydraulic Conductivity",
+    "Initial Soil Water Content",
+    "Saturated Soil Water Content",
+    "Residual Soil Water Content",
+    "Pore Size Distribution Index",
+];
+const PERCENT_IMPERVIOUS_COLUMNS: &[&str] = &["ManningsN", "Percent Impervious"];
+
+fn parameter_schema(
+    family: &str,
+    layer_type: &str,
+    replay: bool,
+) -> Option<&'static [&'static str]> {
+    match (family, LayerType::from_lc_type(layer_type)) {
+        (INFILTRATION, LayerType::DeficitConstant) => Some(DEFICIT_CONSTANT),
+        (INFILTRATION, LayerType::ScsCurveNumber) if replay => Some(CURVE_NUMBER),
+        (INFILTRATION, LayerType::GreenAmpt) if replay => Some(GREEN_AMPT),
+        (IMPERVIOUS, _) if layer_type == "LandCover" => Some(PERCENT_IMPERVIOUS_COLUMNS),
+        _ => None,
+    }
+}
+
+fn profile_columns_match(expected: &[&str], authored: &[String], replay: bool) -> bool {
+    let required = match expected {
+        _ if !replay => expected,
+        _ if expected == CURVE_NUMBER => &CURVE_NUMBER[..2],
+        _ if expected == GREEN_AMPT => &GREEN_AMPT[..4],
+        _ if expected == PERCENT_IMPERVIOUS_COLUMNS => &PERCENT_IMPERVIOUS_COLUMNS[1..],
+        _ => expected,
+    };
+    required
+        .iter()
+        .all(|name| authored.iter().any(|column| column == name))
+        && authored.iter().all(|name| {
+            expected.contains(&name.as_str())
+                || (replay && expected == PERCENT_IMPERVIOUS_COLUMNS && name == SPIRAL_FACTOR)
+        })
+        && authored
+            .iter()
+            .enumerate()
+            .all(|(index, name)| !authored[..index].contains(name))
+}
 
 #[derive(Debug, Clone)]
 pub(crate) struct Dataset {
@@ -47,6 +103,15 @@ pub(crate) struct SourceGraph {
     reference_file: Option<Source>,
     layer: Source,
     dependency: Option<Source>,
+    raster: Source,
+    raster_aux: Option<Source>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    second_dependency: Option<Dependency>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+struct Dependency {
+    layer: Source,
     raster: Source,
     raster_aux: Option<Source>,
 }
@@ -78,7 +143,12 @@ impl Source {
 }
 
 impl SourceGraph {
-    fn read(dir: &Path, canonical_dir: &Path, reference: &str) -> Result<(PathBuf, Self)> {
+    fn read(
+        dir: &Path,
+        canonical_dir: &Path,
+        reference: &str,
+        qualification_replay: bool,
+    ) -> Result<(PathBuf, Self)> {
         let referenced = resolve_association(dir, reference);
         let path = layer_hdf_of(referenced.clone());
         let read = |path: &Path| Source::read(path, dir, canonical_dir);
@@ -87,20 +157,40 @@ impl SourceGraph {
             .then(|| read(&referenced))
             .transpose()?;
         let file = ClassificationLayerFile::open(&path)?;
-        let (dependency, raster) = match file.virtual_dependencies.as_slice() {
-            [] => (None, file.tiff_path()),
-            [(dependency, _)] => (Some(read(dependency)?), dependency.with_extension("tif")),
-            _ => anyhow::bail!("unsupported storage-area classification dependencies"),
+        let dependencies = file.virtual_dependencies.as_slice();
+        ensure!(
+            dependencies.len() <= if qualification_replay { 2 } else { 1 },
+            "unsupported storage-area classification dependencies"
+        );
+        let read_raster = |raster: &Path| -> Result<(Source, Option<Source>)> {
+            let mut aux = raster.as_os_str().to_owned();
+            aux.push(".aux.xml");
+            let aux = Path::new(&aux);
+            Ok((read(raster)?, aux.is_file().then(|| read(aux)).transpose()?))
         };
-        let mut aux = raster.as_os_str().to_owned();
-        aux.push(".aux.xml");
-        let aux = Path::new(&aux);
+        let (dependency, raster_path) = match dependencies.first() {
+            Some((dependency, _)) => (Some(read(dependency)?), dependency.with_extension("tif")),
+            None => (None, file.tiff_path()),
+        };
+        let second_dependency = dependencies
+            .get(1)
+            .map(|(path, _)| -> Result<Dependency> {
+                let (raster, raster_aux) = read_raster(&path.with_extension("tif"))?;
+                Ok(Dependency {
+                    layer: read(path)?,
+                    raster,
+                    raster_aux,
+                })
+            })
+            .transpose()?;
+        let (raster, raster_aux) = read_raster(&raster_path)?;
         let graph = Self {
             reference_file,
             layer,
             dependency,
-            raster: read(&raster)?,
-            raster_aux: aux.is_file().then(|| read(aux)).transpose()?,
+            raster,
+            raster_aux,
+            second_dependency,
         };
         Ok((path, graph))
     }
@@ -113,12 +203,31 @@ struct Sample {
 
 /// Compute from the stored polygons and the associated source layers. The current writer
 /// requires the output datasets and association metadata to exist in the target geometry.
-pub(crate) fn compute(geometry: &GeometryHdf, qualified_layout: bool) -> Result<Products> {
+pub(crate) fn compute(
+    geometry: &GeometryHdf,
+    qualified_layout: bool,
+    qualified_one_d: bool,
+    qualification_replay: bool,
+) -> Result<Products> {
     let file = geometry.file();
     let Ok(geom) = file.group("Geometry") else {
         return Ok(Products::default());
     };
     let storage = file.group(STORAGE_AREAS);
+    if let Ok(info) = file.dataset(&format!("{STORAGE_AREAS}/Polygon Info")) {
+        ensure!(
+            matches!(info.shape(), [_, 4]),
+            "storage-area Polygon Info requires four columns"
+        );
+        ensure!(
+            info.read_array::<i32>()?
+                .iter()
+                .skip(3)
+                .step_by(4)
+                .all(|count| *count <= 1),
+            "multipart storage-area polygons require native preprocessing"
+        );
+    }
     let groups = match &storage {
         Ok(group) => group.member_names()?.0,
         Err(_) => Vec::new(),
@@ -148,8 +257,11 @@ pub(crate) fn compute(geometry: &GeometryHdf, qualified_layout: bool) -> Result<
     if configured.is_empty() && groups.is_empty() {
         return Ok(Products::default());
     }
+    if !configured.is_empty() {
+        check_calibration_groups(&configured, &geom.member_names()?.0)?;
+    }
     ensure!(
-        qualified_layout,
+        qualified_layout || (qualification_replay && qualified_one_d),
         "storage-area associations require 2D flow areas and no 1D river components"
     );
     ensure!(
@@ -161,10 +273,11 @@ pub(crate) fn compute(geometry: &GeometryHdf, qualified_layout: bool) -> Result<
     );
     let root = geometry.root_attributes()?;
     ensure!(
-        root.is_us_customary() == Some(true)
-            && root.projection.as_deref().is_some_and(|wkt| {
-                wkt.trim_start().starts_with("PROJCS[") && wkt.contains(r#"UNIT["Foot_US","#)
-            }),
+        projected_sampling_units(
+            root.units_system.as_deref(),
+            root.projection.as_deref(),
+            qualification_replay,
+        ),
         "storage-area associations require a projected US survey foot geometry"
     );
 
@@ -182,20 +295,7 @@ pub(crate) fn compute(geometry: &GeometryHdf, qualified_layout: bool) -> Result<
     );
     let polygons = polygons
         .into_iter()
-        .map(|mut parts| {
-            ensure!(
-                parts.len() == 1,
-                "storage-area associations require single-ring polygons"
-            );
-            let ring = parts.remove(0);
-            ensure!(
-                ring.len() >= 4
-                    && ring.first() == ring.last()
-                    && ring.iter().flatten().all(|v| v.is_finite()),
-                "storage-area associations require finite closed polygons"
-            );
-            Ok(Polygon::new(ring))
-        })
+        .map(|parts| sampling_polygon(parts, qualification_replay))
         .collect::<Result<Vec<_>>>()?;
 
     let dir = geometry
@@ -207,10 +307,6 @@ pub(crate) fn compute(geometry: &GeometryHdf, qualified_layout: bool) -> Result<
     let canonical_dir = dir.canonicalize()?;
     let mut result = Products::default();
     for (name, reference) in configured {
-        ensure!(
-            file.group(&format!("Geometry/{name}")).is_err(),
-            "{name}: storage-area parameter calibration is unsupported"
-        );
         let group_path = format!("{STORAGE_AREAS}/{name}");
         let group = file.group(&group_path)?;
         let group_attrs = decode_attributes(&group.attributes()?);
@@ -221,54 +317,34 @@ pub(crate) fn compute(geometry: &GeometryHdf, qualified_layout: bool) -> Result<
                 == Some(reference),
             "{name}: stored association reference differs from the geometry reference"
         );
-        let (path, sources) = SourceGraph::read(&dir, &canonical_dir, reference)
-            .with_context(|| format!("reading storage-area {name} sources"))?;
+        let (path, sources) =
+            SourceGraph::read(&dir, &canonical_dir, reference, qualification_replay)
+                .with_context(|| format!("reading storage-area {name} sources"))?;
         let layer = AssociationLayer::open(&path)
             .with_context(|| format!("opening storage-area {name} layer {}", path.display()))?;
-        let source = match (&layer, name) {
-            (
-                AssociationLayer::Merged {
-                    a, b: None, file, ..
-                },
-                INFILTRATION,
-            ) if file.lc_type == "InfiltrationDeficitConstantLoss"
-                && a.file.lc_type == "Soils"
-                && a.file.classification_polygons.is_empty() =>
-            {
-                a
-            }
-            (AssociationLayer::Plain(plain), IMPERVIOUS) if plain.file.lc_type == "LandCover" => {
-                plain
-            }
-            _ => anyhow::bail!("{name}: unsupported storage-area classification layer"),
-        };
-        ensure!(
-            source.raster.is_some(),
-            "{name}: missing classification raster"
-        );
-
-        let class = layer.classification();
         let layer_file = layer.file();
+        let expected = parameter_schema(name, &layer_file.lc_type, qualification_replay)
+            .with_context(|| format!("{name}: unsupported storage-area classification layer"))?;
+        match (&layer, name) {
+            (AssociationLayer::Merged { a, b, .. }, INFILTRATION)
+                if qualification_replay
+                    || (b.is_none()
+                        && a.file.lc_type == "Soils"
+                        && a.file.classification_polygons.is_empty()) => {}
+            (AssociationLayer::Plain(_), IMPERVIOUS) => {}
+            _ => anyhow::bail!("{name}: unsupported storage-area classification layer"),
+        }
+        let combined = merged_sampling_classes(&layer)?;
+        let class = combined.as_ref().unwrap_or_else(|| layer.classification());
         let params = ParameterTable::from_rows(
             class,
             layer_file.parameter_names.clone(),
             &layer_file.variables,
         );
-        let expected: &[&str] = match name {
-            INFILTRATION => &[
-                "Maximum Deficit",
-                "Initial Deficit",
-                "Potential Percolation Rate",
-            ],
-            IMPERVIOUS => &["ManningsN", "Percent Impervious"],
-            _ => unreachable!(),
-        };
         ensure!(
-            params.names.len() == expected.len()
-                && expected.iter().all(|p| params.index_of(p).is_some()),
+            profile_columns_match(expected, &params.names, qualification_replay),
             "{name}: unsupported parameter columns"
         );
-
         let samples = polygons
             .iter()
             .map(|polygon| -> Result<Sample> {
@@ -284,28 +360,30 @@ pub(crate) fn compute(geometry: &GeometryHdf, qualified_layout: bool) -> Result<
                     polygon.rasterize(&grid, &mut mask, &mut RasterizeScratch::default()),
                     "{name}: storage-area polygon covers no sample centers"
                 );
-                let mut ids = Vec::new();
-                source.resample(
-                    &grid,
-                    &mut Vec::new(),
-                    &mut PaintScratch::default(),
-                    &mut ids,
-                    TiffTileRule::Native,
-                )?;
-                if let AssociationLayer::Merged { merged, .. } = &layer {
-                    ids.iter_mut().for_each(|id| *id = merged.merge(*id, 0));
-                }
+                let ids = classification_pixels(&layer, &grid)?;
                 sample_polygon(&ids, &mask, class, &params)
             })
             .collect::<Result<Vec<_>>>()?;
-        let products = products(&group_path, &params.names, &samples, &layer_file.properties)?;
+        let mut products = products(&group_path, &params.names, &samples, &layer_file.properties)?;
         let (child_groups, names) = group.member_names()?;
+        products.extend(implicit_spiral_factor(
+            name,
+            qualification_replay && qualified_one_d,
+            &params.names,
+            &names,
+            samples.len(),
+        ));
         ensure!(
             child_groups.is_empty() && names.len() == products.len(),
             "{name}: unsupported storage-area output schema"
         );
         for item in &products {
             let target = file.dataset(&item.path)?;
+            ensure!(
+                !item.path.ends_with(SPIRAL_FACTOR) || dtype_name(target.dtype()) == item.dtype,
+                "{}: expected a little-endian float32 output",
+                item.path
+            );
             ensure!(
                 target
                     .shape()
@@ -318,7 +396,8 @@ pub(crate) fn compute(geometry: &GeometryHdf, qualified_layout: bool) -> Result<
                 target.shape()
             );
         }
-        let (_, current_sources) = SourceGraph::read(&dir, &canonical_dir, reference)?;
+        let (_, current_sources) =
+            SourceGraph::read(&dir, &canonical_dir, reference, qualification_replay)?;
         ensure!(
             sources == current_sources,
             "{name}: storage-area association sources changed during computation"
@@ -330,6 +409,161 @@ pub(crate) fn compute(geometry: &GeometryHdf, qualified_layout: bool) -> Result<
         result.datasets.extend(products);
     }
     Ok(result)
+}
+
+// Some 1D carriers store the land-cover default even when there is no source column.
+// Replay compares against the stored table schema and computes the default without
+// reading the table's values.
+fn implicit_spiral_factor(
+    family: &str,
+    replay_one_d: bool,
+    source_names: &[String],
+    output_names: &[String],
+    count: usize,
+) -> Option<Dataset> {
+    if family != IMPERVIOUS
+        || !replay_one_d
+        || source_names.iter().any(|name| name == SPIRAL_FACTOR)
+        || !output_names.iter().any(|name| name == SPIRAL_FACTOR)
+    {
+        return None;
+    }
+    Some(Dataset {
+        path: format!("{STORAGE_AREAS}/{family}/{SPIRAL_FACTOR}"),
+        dtype: "<f4".into(),
+        shape: vec![count],
+        bytes: 0.0_f32.to_le_bytes().repeat(count),
+    })
+}
+
+fn projected_sampling_units(units: Option<&str>, projection: Option<&str>, replay: bool) -> bool {
+    let (Some(units), Some(wkt)) = (units, projection) else {
+        return false;
+    };
+    let wkt = wkt.trim_start();
+    units.trim().eq_ignore_ascii_case("US Customary")
+        && (wkt.starts_with("PROJCS[") || (replay && wkt.starts_with("LOCAL_CS[")))
+        && wkt.contains(r#"UNIT["Foot_US","#)
+}
+
+fn sampling_polygon(parts: Vec<Vec<[f64; 2]>>, replay: bool) -> Result<Polygon> {
+    let [ring]: [Vec<[f64; 2]>; 1] = parts
+        .try_into()
+        .map_err(|_| anyhow::anyhow!("storage-area associations require single-ring polygons"))?;
+    ensure!(
+        ring.len() >= 4
+            && ring.first() == ring.last()
+            && ring.iter().flatten().all(|v| v.is_finite()),
+        "storage-area associations require finite closed polygons"
+    );
+    let polygon = Polygon::new(ring);
+    if replay {
+        let area = polygon.area();
+        ensure!(
+            area.is_finite() && area > 0.0,
+            "storage-area replay requires already normalized polygon orientation"
+        );
+    }
+    Ok(polygon)
+}
+
+fn classification_pixels(layer: &AssociationLayer, grid: &RasterGrid) -> Result<Vec<i32>> {
+    let resample = |source: &PlainLayer| -> Result<Vec<i32>> {
+        ensure!(source.raster.is_some(), "missing classification raster");
+        let mut ids = Vec::new();
+        source.resample(
+            grid,
+            &mut Vec::new(),
+            &mut PaintScratch::default(),
+            &mut ids,
+            TiffTileRule::Native,
+        )?;
+        Ok(ids)
+    };
+    match layer {
+        AssociationLayer::Plain(source) => resample(source),
+        AssociationLayer::Merged { a, b, merged, .. } => {
+            let mut ids = resample(a)?;
+            if let Some(b) = b {
+                let second = resample(b)?;
+                ensure!(ids.len() == second.len(), "classification grids differ");
+                for (first, second) in ids.iter_mut().zip(second) {
+                    *first = if *first == -1 || second == -1 {
+                        -1
+                    } else {
+                        ensure!(
+                            merged.a_index.contains_key(first)
+                                && merged.b_index.contains_key(&second),
+                            "raster class is missing from a merged dependency"
+                        );
+                        merged.merge(*first, second)
+                    };
+                }
+            } else {
+                ids.iter_mut().for_each(|id| *id = merged.merge(*id, 0));
+            }
+            Ok(ids)
+        }
+    }
+}
+
+fn merged_sampling_classes(layer: &AssociationLayer) -> Result<Option<Classification>> {
+    let AssociationLayer::Merged {
+        a,
+        b: Some(b),
+        merged,
+        ..
+    } = layer
+    else {
+        return Ok(None);
+    };
+    Ok(Some(merge_class_names(
+        &a.layer.classification,
+        &b.layer.classification,
+        merged,
+    )?))
+}
+
+fn merge_class_names(
+    a: &Classification,
+    b: &Classification,
+    merged: &ras_commander_fast_preprocess_core::landcover::MergedClassifier,
+) -> Result<Classification> {
+    // The layer lists must agree with the stored classes and their raster ID order.
+    for (classification, map) in [(a, &merged.a_index), (b, &merged.b_index)] {
+        let ordered =
+            std::iter::once(0).chain(classification.ids.iter().copied().filter(|&id| id != 0));
+        ensure!(
+            ordered
+                .enumerate()
+                .all(|(index, id)| map.get(&id) == Some(&(index as i32))),
+            "merged dependency lists do not match the input class order"
+        );
+    }
+    ensure!(
+        merged.b_count as usize == b.len(),
+        "invalid second dependency class count"
+    );
+    let mut names = vec![(0, "NoData".to_owned())];
+    for (&aid, a_name) in a.ids.iter().zip(&a.names) {
+        for (&bid, b_name) in b.ids.iter().zip(&b.names) {
+            let id = merged.merge(aid, bid);
+            if id > 0 {
+                names.push((id, format!("{a_name} : {b_name}")));
+            }
+        }
+    }
+    Ok(Classification::new(names))
+}
+
+fn check_calibration_groups(configured: &[(&str, &str)], groups: &[String]) -> Result<()> {
+    for (family, _) in configured {
+        ensure!(
+            !groups.iter().any(|group| group == family),
+            "{family}: storage-area calibration overrides require native preprocessing"
+        );
+    }
+    Ok(())
 }
 
 /// Escape terminal control characters from untrusted HDF group/object names while leaving
@@ -357,6 +591,10 @@ fn sample_polygon(
     let pixel_weight = 1.0 / count as f64;
     let mut totals = vec![0.0; params.names.len()];
     let mut counts: Vec<(i32, usize)> = Vec::new();
+    ensure!(
+        ids.len() == mask.len(),
+        "classification and polygon grids differ"
+    );
     for (&id, &inside) in ids.iter().zip(mask) {
         if !inside {
             continue;
@@ -450,6 +688,157 @@ fn products(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn additional_methods_keep_their_columns_and_shared_table_types() {
+        for (kind, columns) in [
+            ("InfiltrationGreenAmpt", GREEN_AMPT),
+            ("InfiltrationSCSCurveNumber", CURVE_NUMBER),
+        ] {
+            assert!(parameter_schema(INFILTRATION, kind, false).is_none());
+            assert_eq!(parameter_schema(INFILTRATION, kind, true), Some(columns));
+            let names: Vec<_> = columns.iter().map(|name| (*name).to_owned()).collect();
+            let tables = products(
+                INFILTRATION,
+                &names,
+                &[Sample {
+                    fractions: vec![(8, 1.0)],
+                    values: vec![0.0; names.len()],
+                }],
+                &[("Reset Time".into(), 4.0)],
+            )
+            .unwrap();
+            assert_eq!(tables.len(), names.len() + 4);
+            assert_eq!(
+                (tables[0].dtype.as_str(), tables[0].shape.as_slice()),
+                ("<i4", &[1_usize, 2][..])
+            );
+            assert_eq!(tables[1].dtype, "<i4");
+            assert_eq!(tables[2].dtype, "<f4");
+            for (table, name) in tables[3..].iter().zip(names) {
+                assert_eq!(table.path, format!("{INFILTRATION}/{name}"));
+                assert_eq!(table.dtype, "<f4");
+                assert_eq!(table.shape, vec![1]);
+            }
+            assert_eq!(
+                tables.last().unwrap().dtype,
+                "[('Name','S10'),('Value','<f4')]"
+            );
+        }
+    }
+
+    #[test]
+    fn replay_profiles_distinguish_optional_columns_from_missing_values() {
+        let core = CURVE_NUMBER[..2]
+            .iter()
+            .map(|name| (*name).to_owned())
+            .collect::<Vec<_>>();
+        assert!(profile_columns_match(CURVE_NUMBER, &core, true));
+        assert!(!profile_columns_match(CURVE_NUMBER, &core[..1], true));
+        let full = GREEN_AMPT
+            .iter()
+            .map(|name| (*name).to_owned())
+            .collect::<Vec<_>>();
+        assert!(profile_columns_match(GREEN_AMPT, &full[..4], true));
+        assert!(!profile_columns_match(GREEN_AMPT, &full[..3], true));
+    }
+
+    #[test]
+    fn implicit_spiral_factor_requires_a_one_d_replay_output_without_a_source_column() {
+        let source = [IMPERVIOUS.into()];
+        let output = [IMPERVIOUS.into(), SPIRAL_FACTOR.into()];
+        let generated = implicit_spiral_factor(IMPERVIOUS, true, &source, &output, 2).unwrap();
+        assert_eq!(
+            generated.path,
+            format!("{STORAGE_AREAS}/{IMPERVIOUS}/{SPIRAL_FACTOR}")
+        );
+        assert_eq!(generated.dtype, "<f4");
+        assert_eq!(generated.shape, [2]);
+        assert_eq!(generated.bytes, [0; 8]);
+        assert!(implicit_spiral_factor(IMPERVIOUS, false, &source, &output, 2).is_none());
+        assert!(implicit_spiral_factor(IMPERVIOUS, true, &source, &source, 2).is_none());
+        assert!(implicit_spiral_factor(IMPERVIOUS, true, &output, &output, 2).is_none());
+        assert!(implicit_spiral_factor(INFILTRATION, true, &source, &output, 2).is_none());
+    }
+
+    #[test]
+    fn calibration_refusal_is_limited_to_configured_storage_area_families() {
+        for family in FAMILIES {
+            let configured = [(family, "classification.hdf")];
+            assert!(check_calibration_groups(&configured, &[]).is_ok());
+            let error = check_calibration_groups(&configured, &[family.into()]).unwrap_err();
+            assert_eq!(
+                error.to_string(),
+                format!(
+                    "{family}: storage-area calibration overrides require native preprocessing"
+                )
+            );
+            assert!(check_calibration_groups(&[], &[family.into()]).is_ok());
+        }
+    }
+
+    #[test]
+    fn multipart_storage_area_sampling_is_refused_in_normal_and_replay_modes() {
+        let outer = vec![
+            [0.0, 0.0],
+            [0.0, 10.0],
+            [10.0, 10.0],
+            [10.0, 0.0],
+            [0.0, 0.0],
+        ];
+        let hole = vec![[3.0, 3.0], [7.0, 3.0], [7.0, 7.0], [3.0, 7.0], [3.0, 3.0]];
+        for replay in [false, true] {
+            assert!(sampling_polygon(vec![outer.clone()], replay).is_ok());
+            let error = sampling_polygon(vec![outer.clone(), hole.clone()], replay).unwrap_err();
+            assert!(error.to_string().contains("single-ring polygons"));
+        }
+    }
+
+    #[test]
+    fn storage_area_associations_refuse_si_even_in_comparison_replay() {
+        let metres = Some(r#"PROJCS["Example",UNIT["metre",1.0]]"#);
+        let feet = Some(r#"PROJCS["Example",UNIT["Foot_US",0.3048006096012192]]"#);
+        let local_feet = Some(r#"LOCAL_CS["Example",UNIT["Foot_US",0.3048006096012192]]"#);
+        for replay in [false, true] {
+            assert!(!projected_sampling_units(Some("SI Units"), metres, replay));
+            assert!(!projected_sampling_units(Some("SI"), feet, replay));
+            assert!(!projected_sampling_units(
+                Some("US Customary"),
+                metres,
+                replay
+            ));
+            assert!(projected_sampling_units(Some("US Customary"), feet, replay));
+        }
+        assert!(!projected_sampling_units(
+            Some("US Customary"),
+            local_feet,
+            false
+        ));
+        assert!(projected_sampling_units(
+            Some("US Customary"),
+            local_feet,
+            true
+        ));
+    }
+
+    #[test]
+    fn merged_classes_use_dependency_ids_and_axis_order() {
+        use ras_commander_fast_preprocess_core::landcover::MergedClassifier;
+        let a = Classification::new([
+            (0, "NoData".into()),
+            (18, "Grass".into()),
+            (7, "Forest".into()),
+        ]);
+        let b = Classification::new([(0, "NoData".into()), (9, "A".into()), (17, "B".into())]);
+        let merged = MergedClassifier::new(&a, &b, &a.names, &b.names);
+        let combined = merge_class_names(&a, &b, &merged).unwrap();
+        assert_eq!(merged.merge(18, 17), 5);
+        assert_eq!(combined.id_of_name("Grass : B"), Some(5));
+        assert_eq!(combined.id_of_name("Forest : A"), Some(7));
+        let alternate =
+            MergedClassifier::new(&a, &b, &a.names, &["NoData".into(), "B".into(), "A".into()]);
+        assert!(merge_class_names(&a, &b, &alternate).is_err());
+    }
 
     #[test]
     fn polygon_sampling_keeps_first_seen_classes_and_weights_all_covered_pixels() {

@@ -1603,3 +1603,27 @@ match when the generated property and connectivity tables are removed from the c
 The 14 previously bitwise stock witnesses remain bitwise. Writing both bundles back to
 copies of their native HDFs preserved every dataset's bytes. The ungaged bundle retains the
 authored section identities and verifies the target's auxiliary layout before writing.
+
+## Storage-area association comparison replay
+
+Use `all --compare --storage-association-replay` to compare storage-area
+variants on geometries with existing native association tables. The replay
+requires `--compare`, and the write-back script refuses its bundles. Normal
+operation keeps the qualified Deficit & Constant and Percent Impervious scope.
+
+The following controlled derivatives of public HEC examples matched retained
+Windows HEC-RAS 7.0.2 outputs in dataset type, shape, and bytes.
+
+| Derivative | All emitted datasets | Storage-area datasets including Polygon Area | Topology gate |
+|---|---:|---:|---|
+| Bald Eagle g01 with Green-Ampt | 38/38 | 10/10 | All seven ordered 2D arrays and the mesh date preserved |
+| Bald Eagle g01 with SCS Curve Number and two ordered classification dependencies | 33/33 | 8/8 | All seven ordered 2D arrays and the mesh date preserved |
+| Beaver g01 with Deficit & Constant and Percent Impervious | 81/81 | 13/13 | All 21 ordered 1D arrays preserved and no 2D mesh |
+
+The Beaver Percent Impervious output includes `Spiral Intensity Source
+Factor`. Comparison replay supplies the float32 zero default for the witnessed
+1D output schema when the source has no such column.
+
+SI geometry, multipart storage-area polygons, and base or regional calibration
+overrides on either association family are refused before a bundle is written.
+[Known gaps](known-gaps.md#refusals-inside-qualified-classes).

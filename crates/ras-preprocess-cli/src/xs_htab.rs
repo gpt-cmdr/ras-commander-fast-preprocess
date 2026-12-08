@@ -168,8 +168,9 @@ pub fn run(args: &Args) -> Result<()> {
             args.text_geometry.clone(),
             args.power_body,
             &ungaged_gages,
+            false,
         )?
-        .write(out)?;
+        .write(out, false)?;
         if !args.compare {
             return Ok(());
         }
@@ -586,6 +587,7 @@ pub(crate) fn inline_refusals(
 fn structure_refusals(
     hdf: &GeometryHdf,
     mixed: bool,
+    storage_associations_computed: bool,
 ) -> Result<(
     Vec<String>,
     Vec<ras_commander_fast_preprocess_xs::culvert::StorageRatingRequest>,
@@ -630,7 +632,9 @@ fn structure_refusals(
             }
         }
     }
-    if let Ok(group) = file.group(ras_commander_fast_preprocess_xs::STORAGE_AREAS) {
+    if !storage_associations_computed
+        && let Ok(group) = file.group(ras_commander_fast_preprocess_xs::STORAGE_AREAS)
+    {
         let (groups, _) = group.member_names()?;
         if !groups.is_empty() {
             reasons.push(format!(
@@ -651,8 +655,17 @@ pub fn compute(
     text_geometry: Option<PathBuf>,
     power_body: ras_commander_fast_preprocess_xs::PowerBody,
     ungaged_gages: &[[String; 3]],
+    storage_associations_computed: bool,
 ) -> Result<OneD> {
-    compute_with_scope(hdf, g_hdf, text_geometry, power_body, false, ungaged_gages)
+    compute_with_scope(
+        hdf,
+        g_hdf,
+        text_geometry,
+        power_body,
+        false,
+        ungaged_gages,
+        storage_associations_computed,
+    )
 }
 
 pub fn compute_mixed(
@@ -661,7 +674,7 @@ pub fn compute_mixed(
     text_geometry: Option<PathBuf>,
     power_body: ras_commander_fast_preprocess_xs::PowerBody,
 ) -> Result<OneD> {
-    compute_with_scope(hdf, g_hdf, text_geometry, power_body, true, &[])
+    compute_with_scope(hdf, g_hdf, text_geometry, power_body, true, &[], false)
 }
 
 fn compute_with_scope(
@@ -671,10 +684,11 @@ fn compute_with_scope(
     power_body: ras_commander_fast_preprocess_xs::PowerBody,
     mixed: bool,
     ungaged_gages: &[[String; 3]],
+    storage_associations_computed: bool,
 ) -> Result<OneD> {
     use ras_commander_fast_preprocess_xs as xs;
     let source_inputs = SourceInputs::capture(hdf)?;
-    let (reasons, storage_request) = structure_refusals(hdf, mixed)?;
+    let (reasons, storage_request) = structure_refusals(hdf, mixed, storage_associations_computed)?;
     if !reasons.is_empty() {
         return Err(ras_commander_fast_preprocess_xs::Refused { reasons }.into());
     }
@@ -807,7 +821,7 @@ fn compute_with_scope(
 impl OneD {
     /// Write the bundle (`manifest.json` plus one raw little-endian file per dataset) for
     /// `scripts/xs_tables/write_back.py`, and return a summary for reports.
-    pub fn write(&self, out: &std::path::Path) -> Result<Value> {
+    pub fn write(&self, out: &std::path::Path, qualification_replay: bool) -> Result<Value> {
         std::fs::create_dir_all(out).with_context(|| format!("creating {}", out.display()))?;
         let mut entries = Vec::new();
         for table in &self.tables.datasets {
@@ -868,7 +882,7 @@ impl OneD {
             "internal_boundaries": self.topology.internal_boundaries,
             "rows": self.topology.rows,
         });
-        let manifest = json!({
+        let mut manifest = json!({
             "kind": "ras-preprocess 1D cross-section tables",
             "connectivity": connectivity,
             "engine_version": env!("CARGO_PKG_VERSION"),
@@ -892,6 +906,9 @@ impl OneD {
             "timing_seconds": self.timing(),
             "datasets": entries,
         });
+        if qualification_replay {
+            manifest["qualification_replay"] = json!(true);
+        }
         std::fs::write(
             out.join("manifest.json"),
             serde_json::to_string_pretty(&manifest)?,
@@ -1343,6 +1360,59 @@ fn compare_junction_cells(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn one_d_bundle_records_qualification_replay_only_when_requested() -> Result<()> {
+        use ras_commander_fast_preprocess_stage4::h5write::{Attr, File, encode};
+        use ras_commander_fast_preprocess_xs::{Tables, Topology};
+
+        let dir = tempfile::tempdir()?;
+        let geometry_hdf = dir.path().join("synthetic.g01.hdf");
+        let geometry = File {
+            attrs: vec![Attr::text("Units System", "US Customary")],
+            datasets: Vec::new(),
+            group_attrs: Vec::new(),
+        };
+        std::fs::write(&geometry_hdf, encode(&geometry))?;
+        let source_inputs = SourceInputs::capture(&GeometryHdf::open(&geometry_hdf)?)?;
+        let one_d = OneD {
+            geometry_hdf,
+            text_geometry: None,
+            power_body: ras_commander_fast_preprocess_xs::PowerBody::L9,
+            authored_section_ids: Vec::new(),
+            junctions: Vec::new(),
+            inline_count: 0,
+            tables: Tables {
+                sections: 0,
+                slice_width: 0,
+                datasets: Vec::new(),
+            },
+            topology: Topology::default(),
+            polygon_area: None,
+            storage_ratings: Vec::new(),
+            read_seconds: 0.0,
+            compute_seconds: 0.0,
+            source_inputs,
+        };
+
+        let ordinary = dir.path().join("ordinary").join("1d");
+        one_d.write(&ordinary, false)?;
+        let replay = dir.path().join("replay").join("1d");
+        one_d.write(&replay, true)?;
+        let ordinary: Value =
+            serde_json::from_slice(&std::fs::read(ordinary.join("manifest.json"))?)?;
+        let mut replay: Value =
+            serde_json::from_slice(&std::fs::read(replay.join("manifest.json"))?)?;
+        assert_eq!(
+            replay
+                .as_object_mut()
+                .unwrap()
+                .remove("qualification_replay"),
+            Some(json!(true))
+        );
+        assert_eq!(replay, ordinary);
+        Ok(())
+    }
 
     #[test]
     fn xsec_value_requires_exact_row_counts_even_when_the_overlap_matches() {

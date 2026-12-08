@@ -48,3 +48,32 @@ Workstream I (`docs/status/workstream-i.md`) established that roughly 70% of Cum
 **Mandatory qualification constraints for E1 and E2:**
 - **Timing discipline:** No timing claims from virtual machines. All benchmarks must run on physical hosts and record the exact hardware identity.
 - **Review gate:** Any numerics or default-behavior changes require a formal review package and Coordinator approval before merge.
+
+## SI storage-area associations
+
+Contributions are welcome through a pull request to this library. The HEC-RAS
+6.6 and 7.0 example archives contain no SI 1D geometry with storage areas.
+Provide a native Windows 7.0.2 SI witness based on HEC example data. The witness
+must preserve the pinned topology with zero mesh regeneration, match every
+emitted storage-area association dataset bitwise, and introduce zero
+regressions on the stock geometry ledger.
+
+## Multipart or hole-bearing storage areas
+
+Storage areas with more than one polygon part remain refused in normal
+operation and comparison replay. HEC-RAS 7.0.2 geometry text stores one XY
+list per storage area. The HEC examples and stock corpus supplied no multipart
+or hole-bearing storage areas.
+
+Contributions are welcome through a pull request to this library. Provide a
+native Windows HEC-RAS 7.0.2 witness based on HEC example data that preserves
+the pinned topology with zero mesh regeneration. The contribution must match
+every emitted storage-area association dataset bitwise and introduce zero
+regressions on the stock geometry ledger.
+
+## Storage-area calibration overrides
+
+Base and regional overrides for storage-area Infiltration and Percent
+Impervious are refused before writing in normal operation and comparison
+replay. Qualification requires a native Windows HEC-RAS 7.0.2 witness for both
+override forms in each family.
