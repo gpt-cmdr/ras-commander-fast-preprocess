@@ -1,13 +1,31 @@
 //! File timestamps for a newly built carrier-free geometry.
 //!
-//! Fresh HEC-RAS 7.0.2 builds write each bound raster layer's modification time
+//! Carrier-free `build-hdf` writes each bound raster layer's modification time
 //! in compiling-host local time (using the IANA time-zone rule in force on the
 //! file's modification date, with DST, truncated to whole seconds) identically
-//! to both `/Geometry` and each 2D flow area. When native HEC-RAS runs against
-//! a pre-existing carrier `.g##.hdf` that already holds `/Geometry` raster file
-//! dates, native carries those prior `/Geometry` strings forward verbatim while
-//! rewriting area stamps to local time; that in-place carry-forward path is
-//! separate from carrier-free `build-hdf`.
+//! to `/Geometry` and each 2D flow area. Unbound layers emit no binding or
+//! timestamp attributes.
+//!
+//! Evidence classes per attribute family (see `docs/validation.md` and
+//! `docs/known-gaps.md`):
+//! - `Terrain File Date`: native-proven fresh (`BaldEagleDamBrk.g12.hdf`,
+//!   receipt-proven; Muncie `g02` is fresh-form, not receipt-proven).
+//! - `Land Cover` (`File Date`, `Date Last Modified`): native-proven when bound
+//!   on shipped HEC outputs (`ArkansasPool2`, `FixedBedSed`, `KLW_2D`; not
+//!   fresh carrier-free builds, because headless fresh builds drop the land
+//!   cover association altogether).
+//! - `Sediment Bed Material` (all 3 levels): native-proven when bound on
+//!   shipped HEC outputs (`ArkansasPool2`, `FixedBedSed`), same caveat.
+//! - `Infiltration`, `Percent Impervious`, `Soil`: native-attested at `<Area>`
+//!   and `<Area>/<Layer>` only (`BaldEagleDamBrk.g09.hdf`); the `/Geometry`
+//!   level is inferred by analogy and not yet attested by a receipt-proven
+//!   7.0.2 build.
+//!
+//! When native HEC-RAS runs against a pre-existing carrier `.g##.hdf` that
+//! already holds `/Geometry` raster file dates, native carries those prior
+//! `/Geometry` strings forward verbatim while rewriting area stamps to local
+//! time; that in-place carry-forward path is separate from carrier-free
+//! `build-hdf`.
 
 use std::collections::BTreeMap;
 use std::path::Path;

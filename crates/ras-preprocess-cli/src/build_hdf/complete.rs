@@ -662,9 +662,125 @@ mod tests {
                     Some(expected),
                     "{geom_name} fresh area TFD in {tz_name}"
                 );
-                // Unbound Land Cover emits no LCFD at either level.
-                assert_eq!(text_attr(&file, "Geometry", "Land Cover File Date"), None);
-                assert_eq!(text_attr(&file, &area_path, "Land Cover File Date"), None);
+                // Unbound Land Cover emits none of the four LC attributes at either level.
+                for attr in [
+                    "Land Cover Filename",
+                    "Land Cover Layername",
+                    "Land Cover File Date",
+                    "Land Cover Date Last Modified",
+                ] {
+                    assert_eq!(text_attr(&file, "Geometry", attr), None);
+                    assert_eq!(text_attr(&file, &area_path, attr), None);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn bound_land_cover_emits_all_four_attributes_with_geometry_equal_to_area_and_unbound_emits_none()
+    -> Result<()> {
+        use std::fs::{File as FsFile, FileTimes};
+
+        let directory = tempfile::tempdir()?;
+        let area = "BaldEagleCr";
+        let area_path = format!("{FLOW_AREAS_GROUP}/{area}");
+        let output = directory.path().join("bound_lc.g01.hdf");
+        let terrain_mtime: Timestamp = "2015-02-09T08:26:58Z".parse()?;
+        let lc_mtime: Timestamp = "2022-03-11T13:45:08Z".parse()?;
+        FsFile::create(directory.path().join("Terrain.hdf"))?
+            .set_times(FileTimes::new().set_modified(terrain_mtime.try_into()?))?;
+        FsFile::create(directory.path().join("LandCover.hdf"))?
+            .set_times(FileTimes::new().set_modified(lc_mtime.try_into()?))?;
+
+        let lc_attrs = [
+            "Land Cover Filename",
+            "Land Cover Layername",
+            "Land Cover File Date",
+            "Land Cover Date Last Modified",
+        ];
+
+        for (tz_name, expected_lc_date) in [
+            ("America/New_York", "11MAR2022 08:45:08"),
+            ("America/Chicago", "11MAR2022 07:45:08"),
+        ] {
+            let zone = local_zone(Some(tz_name))?;
+
+            // Bound Land Cover: all four LC attributes appear together with /Geometry == <Area>.
+            let mut bound = File {
+                group_attrs: vec![
+                    (
+                        "Geometry".into(),
+                        vec![
+                            Attr::text("Terrain Filename", "Terrain.hdf"),
+                            Attr::text("Land Cover Filename", "LandCover.hdf"),
+                            Attr::text("Land Cover Layername", "LandCover"),
+                        ],
+                    ),
+                    (
+                        area_path.clone(),
+                        vec![
+                            Attr::text("Terrain Filename", "Terrain.hdf"),
+                            Attr::text("Land Cover Filename", "LandCover.hdf"),
+                            Attr::text("Land Cover Layername", "LandCover"),
+                        ],
+                    ),
+                ],
+                ..File::default()
+            };
+            let dates = RasterDates::read(&bound, &output, &zone, false)?;
+            append_metadata(
+                &mut bound,
+                &[area.into()],
+                0,
+                0,
+                &[],
+                "08Dec2026 12:00:00",
+                &dates,
+            )?;
+            for attr in lc_attrs {
+                let geom_val = text_attr(&bound, "Geometry", attr)
+                    .unwrap_or_else(|| panic!("{tz_name} missing /Geometry@{attr}"));
+                let area_val = text_attr(&bound, &area_path, attr)
+                    .unwrap_or_else(|| panic!("{tz_name} missing {area_path}@{attr}"));
+                assert_eq!(geom_val, area_val, "{tz_name} {attr} must match G == A");
+            }
+            assert_eq!(
+                text_attr(&bound, "Geometry", "Land Cover File Date"),
+                Some(expected_lc_date)
+            );
+            assert_eq!(
+                text_attr(&bound, "Geometry", "Land Cover Date Last Modified"),
+                Some(expected_lc_date)
+            );
+
+            // Unbound Land Cover: none of the four LC attributes appear at either level.
+            let mut unbound = File {
+                group_attrs: vec![
+                    (
+                        "Geometry".into(),
+                        vec![Attr::text("Terrain Filename", "Terrain.hdf")],
+                    ),
+                    (
+                        area_path.clone(),
+                        vec![Attr::text("Terrain Filename", "Terrain.hdf")],
+                    ),
+                ],
+                ..File::default()
+            };
+            let dates = RasterDates::read(&unbound, &output, &zone, false)?;
+            append_metadata(
+                &mut unbound,
+                &[area.into()],
+                0,
+                0,
+                &[],
+                "08Dec2026 12:00:00",
+                &dates,
+            )?;
+            for attr in lc_attrs {
+                assert_eq!(text_attr(&unbound, "Geometry", attr), None);
+                assert_eq!(text_attr(&unbound, &area_path, attr), None);
             }
         }
         Ok(())
