@@ -1760,3 +1760,38 @@ CLI regression tests exercise the packed schema and the no-write refusal
 for storage-area endpoints, unsupported layouts, rating curves, missing
 explicit centerlines, multi-barrel groups and endpoints on or outside a
 mesh boundary.
+
+### HEC-RAS 7.0.2 authored double conversion
+
+The standalone 7.0.2 writer uses the Windows x86 decimal conversion for
+view extents, river stations, and the fixed-width geometry coordinates it
+reads from authored text. Existing-HDF land-cover comparison selects this
+conversion by the 7.0.2 File Version. Earlier HEC-RAS profiles retain their
+existing conversion path. Binary32 hydraulic fields and projection WKT
+are outside this validation.
+
+The implementation follows the MIT-licensed
+[CoreCLR 2.2 x86 NumberToDouble routine](https://github.com/dotnet/coreclr/blob/v2.2.0/src/vm/i386/fptext.asm).
+It uses integer arithmetic to model 64-bit significand arithmetic and
+rounding to binary64. The Windows x86 .NET Framework 4.8 oracle matched all
+1,000,000 deterministic decimal inputs, including 989,587 binary64 results.
+The audit of all 69 retained stock pin pairs matched the oracle on 508,880
+authored decimal tokens. The table records the numeric changes that
+recovered a corresponding value in the retained geometry HDFs.
+
+| HEC example | Authored field | Decimal | Previous bits | Parser and reference bits |
+|---|---|---|---|---|
+| Muncie g01, g02, g04 | Viewing Rectangle right | 413818.78591839 | 411941eb24c7ca59 | 411941eb24c7ca5a |
+| Muncie g02, g04 | BreakLine Polyline X | 410015.654951687 | 4119067e9eaba7b1 | 4119067e9eaba7b0 |
+| Beav_Culvert g01 | XS GIS Cut Line Y | 0.89408099929182 | 3fec9c4fc17dde23 | 3fec9c4fc17dde22 |
+| Beav_Culvert g01 | XS GIS Cut Line X | 0.02537302499821 | 3f99fb62e2458835 | 3f99fb62e2458836 |
+| Manning's n Calibration g01 | XS GIS Cut Line X | 1925924.83198386 | 413d6324d4fce4ed | 413d6324d4fce4ee |
+| L40_Levee_Outflow_H g02 | Reach XY X | 5192734.72210585 | 4153cf07ae36fb75 | 4153cf07ae36fb74 |
+| L40_Levee_Outflow_H g02 | Reach XY Y | 1732819.72981592 | 413a70d3bad53755 | 413a70d3bad53754 |
+| L40_Levee_Outflow_H g02 | Reach XY Y | 1695743.32168542 | 4139dfff5259f9c7 | 4139dfff5259f9c6 |
+| L40_Levee_Outflow_H g02 | Reach XY Y | 1609509.30714592 | 41388f254ea11d71 | 41388f254ea11d72 |
+
+The retained Bald Eagle g06 perimeter contains a value one ULP from the
+oracle's parse of the corresponding authored decimal. The geometry remains
+outside the standalone writer scope. The audit distinguishes this stored
+coordinate from the decimal conversion result.

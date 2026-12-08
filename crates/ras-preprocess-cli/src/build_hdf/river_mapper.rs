@@ -96,7 +96,7 @@ impl Reach {
             let end = nodes.peek().map_or(lines.len(), |item| item.0);
             let block = &lines[begin + 1..end];
             let line = points(block, "XS GIS Cut Line=")?;
-            let profile = pairs::<8, f32>(block, "#Sta/Elev=")?;
+            let profile = pairs::<8, f32>(block, "#Sta/Elev=", |token| Ok(token.parse()?))?;
             let [left, right] = block
                 .iter()
                 .find_map(|line| line.strip_prefix("Bank Sta="))
@@ -125,7 +125,9 @@ impl Reach {
 
 #[cfg(test)]
 fn points(lines: &[&str], key: &str) -> Result<Vec<XY>> {
-    let points = pairs::<16, f64>(lines, key)?;
+    let points = pairs::<16, f64>(lines, key, |token| {
+        Ok(ras_commander_fast_preprocess_hdf::hec702_text_double::parse_hec702_f64(token)?)
+    })?;
     ensure!(
         points.iter().flatten().all(|x| x.is_finite()),
         "nonfinite {key} coordinate"
@@ -134,10 +136,11 @@ fn points(lines: &[&str], key: &str) -> Result<Vec<XY>> {
 }
 
 #[cfg(test)]
-fn pairs<const WIDTH: usize, T: std::str::FromStr>(lines: &[&str], key: &str) -> Result<Vec<[T; 2]>>
-where
-    T::Err: std::error::Error + Send + Sync + 'static,
-{
+fn pairs<const WIDTH: usize, T>(
+    lines: &[&str],
+    key: &str,
+    parse: impl Fn(&str) -> Result<T>,
+) -> Result<Vec<[T; 2]>> {
     let (index, count) = lines
         .iter()
         .enumerate()
@@ -157,8 +160,8 @@ where
         for row in data.chunks_exact(2 * WIDTH) {
             let (a, b) = row.split_at(WIDTH);
             out.push([
-                str::from_utf8(a)?.trim().parse()?,
-                str::from_utf8(b)?.trim().parse()?,
+                parse(str::from_utf8(a)?.trim())?,
+                parse(str::from_utf8(b)?.trim())?,
             ]);
         }
     }

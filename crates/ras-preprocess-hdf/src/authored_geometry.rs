@@ -12,6 +12,7 @@ use anyhow::{Context, Result, ensure};
 use crate::{
     Component,
     features::parse_text,
+    hec702_text_double::parse_hec702_f64,
     regions::{TextLandCover, parse_land_cover_text_strict},
 };
 
@@ -132,7 +133,9 @@ impl Geometry {
     pub fn parse_with_storage(text: &str, units: Units, storage: Option<&str>) -> Result<Self> {
         let lines: Vec<_> = text.lines().collect();
         let title = required(&lines, "Geom Title=")?.to_string();
-        let [xmin, xmax, ymax, ymin] = csv::<f64, 4>(required(&lines, "Viewing Rectangle=")?)?;
+        let [xmin, xmax, ymax, ymin] =
+            fields::<4>(required(&lines, "Viewing Rectangle=")?)?.map(parse_hec702_f64);
+        let [xmin, xmax, ymax, ymin] = [xmin?, xmax?, ymax?, ymin?];
         ensure!(
             [xmin, xmax, ymin, ymax].iter().all(|x| x.is_finite()) && xmin <= xmax && ymin <= ymax,
             "invalid Viewing Rectangle"
@@ -448,7 +451,7 @@ fn coords(lines: &[&str], key: &str, minimum: usize) -> Result<Vec<[f64; 2]>> {
             .chunks(16)
             .map(|chunk| std::str::from_utf8(chunk).unwrap_or_default().trim())
             .filter(|s| !s.is_empty())
-            .map(str::parse)
+            .map(parse_hec702_f64)
             .collect::<Result<_, _>>()
             .with_context(|| format!("{key}: invalid fixed-width coordinate"))?;
         ensure!(

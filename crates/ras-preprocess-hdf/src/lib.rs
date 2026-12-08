@@ -19,6 +19,7 @@ pub mod bundle_inputs;
 pub mod digest;
 pub mod error;
 pub mod features;
+pub mod hec702_text_double;
 pub mod landcover;
 pub mod mapper;
 pub mod mesh_handoff;

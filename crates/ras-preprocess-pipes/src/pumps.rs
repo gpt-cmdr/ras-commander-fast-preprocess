@@ -157,12 +157,10 @@ pub(crate) fn refuse_inlet_below_inline_structure(
         return Ok(());
     };
     let numeric = |rs: &str| -> Result<f64> {
-        rs.trim()
-            .trim_end_matches('*')
-            .parse::<f64>()
-            .with_context(|| {
-                format!("river station {rs:?} of pump station {name:?} is not numeric")
-            })
+        ras_commander_fast_preprocess_hdf::hec702_text_double::parse_hec702_f64(
+            rs.trim().trim_end_matches('*'),
+        )
+        .with_context(|| format!("river station {rs:?} of pump station {name:?} is not numeric"))
     };
     let same_reach = |record: &Record| {
         text(record, "River").is_ok_and(|r| r.trim().eq_ignore_ascii_case(&river))

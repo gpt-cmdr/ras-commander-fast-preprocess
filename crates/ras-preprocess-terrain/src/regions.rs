@@ -27,7 +27,7 @@ use ras_commander_fast_preprocess_core::cell_polygon::MeshTopology;
 use ras_commander_fast_preprocess_core::landcover::RegionPolygon;
 use ras_commander_fast_preprocess_core::polygon_raster::RasterGrid;
 use ras_commander_fast_preprocess_hdf::landcover::LAND_COVER_GROUP;
-use ras_commander_fast_preprocess_hdf::regions::read_land_cover_text;
+use ras_commander_fast_preprocess_hdf::regions::read_land_cover_text_for_profile;
 use ras_commander_fast_preprocess_hdf::{AreaParts, GeometryHdf};
 
 use crate::stage2::{PlainLayer, Stage2Error, Stage2Result, layer_hdf_of, resolve_association};
@@ -113,7 +113,8 @@ fn layer_classes(g: &GeometryHdf) -> Stage2Result<Option<Vec<String>>> {
 /// Compute `Geometry/Land Cover (Manning's n)` for geometry `g`; `None` when the geometry has no
 /// calibration region (neither in the plain text beside it nor in the HDF).
 pub fn compute_land_cover_regions(g: &GeometryHdf) -> Stage2Result<Option<LandCoverRegions>> {
-    let text = read_land_cover_text(g.path()).map_err(err)?;
+    let version = g.root_attributes().map_err(err)?.file_version;
+    let text = read_land_cover_text_for_profile(g.path(), version.as_deref()).map_err(err)?;
     compute_regions(g, text.as_ref())
 }
 
