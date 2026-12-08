@@ -1258,6 +1258,12 @@ mod tests {
     }
 
     #[test]
+    fn sluice_update_weights_the_trial_depth_before_the_discharge_correction() {
+        let stage = next_sluice_stage(20.0, 10.0, 0.653, 1.2);
+        assert_eq!(stage.to_bits(), 0x41d7_1092);
+    }
+
+    #[test]
     fn automatic_sluice_coefficient_uses_the_stage_ratio() {
         let s = Sluice {
             coefficient_area: f32::NAN,
@@ -1450,6 +1456,12 @@ pub fn sluice_stage(
     sluice_stage_with_area(s, flow, start, ineffective, tol, flow_tol, cap, None, hv)
 }
 
+// Weight the trial depth before applying the discharge correction.
+fn next_sluice_stage(stage: f32, bed: f32, discharge_ratio: f32, weight: f32) -> f32 {
+    let weighted_depth = (stage - bed) * weight;
+    (1.0 - discharge_ratio * discharge_ratio) * weighted_depth + stage
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn sluice_stage_with_area(
     s: &Sluice,
@@ -1519,7 +1531,7 @@ pub(super) fn sluice_stage_with_area(
         let mut next = match skip {
             Some(v) => v,
             None => {
-                let v = ((1.0 - r * r) * (z - bed)) * weight + z;
+                let v = next_sluice_stage(z, bed, r, weight);
                 weight += 0.1;
                 v
             }
