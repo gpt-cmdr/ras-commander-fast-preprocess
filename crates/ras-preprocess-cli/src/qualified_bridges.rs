@@ -127,7 +127,7 @@ pub fn qualify(
                 hdf.path().display()
             );
             let report = json!({
-                "status": "refused", "command": "all", "geometry": hdf.path(),
+                "status": "refused", "wrote": false, "command": "all", "geometry": hdf.path(),
                 "refused": {"reason": "1d-bridges-refused", "message": message,
                             "components": features.features.iter().filter(|f| f.component == Component::Bridges).collect::<Vec<_>>()},
             });
