@@ -868,13 +868,13 @@ pub fn line_point(a0: Pm, a1: Pm, b0: Pm, b1: Pm) -> (f64, f64) {
 /// A trapezoidal control cross section of a system.
 #[derive(Clone, Copy, Debug)]
 pub struct ControlXs {
-    station: f32,
-    elevation: f32,
-    width: f32,
-    left_slope: f32,
-    right_slope: f32,
-    reach: f32,
-    transition: f32,
+    pub(super) station: f32,
+    pub(super) elevation: f32,
+    pub(super) width: f32,
+    pub(super) left_slope: f32,
+    pub(super) right_slope: f32,
+    pub(super) reach: f32,
+    pub(super) transition: f32,
 }
 
 /// Cross-section line across `center` at `station`: perpendicular to the
@@ -1456,6 +1456,16 @@ pub fn system_ribbons(
     subtype: GroundLineSubtype,
     units: LengthUnits,
 ) -> Option<[Vec<Pm>; 5]> {
+    section_ribbons(sys, subtype, units, None)
+}
+
+fn section_ribbons(
+    sys: &System,
+    subtype: GroundLineSubtype,
+    units: LengthUnits,
+    authored_sections: Option<&[[[f64; 2]; 2]]>,
+) -> Option<[Vec<Pm>; 5]> {
+    let legacy = authored_sections.is_some();
     let line = &sys.line;
     if line.len() < 2 {
         return None;
@@ -1471,8 +1481,11 @@ pub fn system_ribbons(
     let mut xs: Vec<(ControlXs, Vec<Pm>)> = sys
         .xs
         .iter()
-        .map(|x| {
-            let l = if x.reach > 0.0 {
+        .enumerate()
+        .map(|(i, x)| {
+            let l = if let Some(sections) = authored_sections {
+                sections[i].iter().map(|&[x, y]| Pm::xy(x, y)).collect()
+            } else if x.reach > 0.0 {
                 xs_line(line, x.station, x.width, x.reach)
             } else {
                 Vec::new()
@@ -1538,7 +1551,9 @@ pub fn system_ribbons(
     }
     // Transition stations: a cross section that changes the template ends
     // its section Top Width x Transition Percent before the next one.
-    if n >= 2 {
+    // Modern systems add a station for the width-based transition. Legacy sections
+    // with a positive transition connect their respective templates directly.
+    if !legacy && n >= 2 {
         for k in 0..=(n - 2).min(p2.len() - 2) {
             if !(tp[k] <= 0.0) && (tw[k] != tw[k + 1] || mr[k] != mr[k + 1]) {
                 let (x, x2) = (p2[k].0, p2[k + 1].0);
@@ -1581,11 +1596,16 @@ pub fn system_ribbons(
         let us = set_m(with_z(&sel[m].1, &xprof[m])?, x as f64 / total);
         let x2 = p2[m + 1].0;
         let mut s2 = x2;
-        if tp[m] > 0.0 && (tw[m] != tw[m + 1] || mr[m] != mr[m + 1]) {
+        let downstream = if legacy && tp[m] > 0.0 { m + 1 } else { m };
+        if !legacy && tp[m] > 0.0 && (tw[m] != tw[m + 1] || mr[m] != mr[m + 1]) {
             s2 = f32_max(x, x2 - tw[m] * tp[m]);
         }
-        let ds_line = xs_line(&mm, s2, tw[m], mr[m]);
-        let ds = set_m(with_z(&ds_line, &xprof[m])?, s2 as f64 / total);
+        let ds_line = if legacy && downstream != m {
+            sel[downstream].1.clone()
+        } else {
+            xs_line(&mm, s2, tw[downstream], mr[downstream])
+        };
+        let ds = set_m(with_z(&ds_line, &xprof[downstream])?, s2 as f64 / total);
         let at = |hit: (f64, f64, usize, f64, usize, f64), st: f32| {
             let p = Pm {
                 x: hit.0,
@@ -1627,15 +1647,19 @@ pub fn system_ribbons(
             (last_pop(&us), last_pop(&ds)),
             (
                 pop_at_distance(&us, us_tot, xprof[m][1].0 as f64),
-                pop_at_distance(&ds, ds_tot, xprof[m][1].0 as f64),
+                pop_at_distance(&ds, ds_tot, xprof[downstream][1].0 as f64),
             ),
             (
                 pop_at_distance(&us, us_tot, xprof[m][2].0 as f64),
-                pop_at_distance(&ds, ds_tot, xprof[m][2].0 as f64),
+                pop_at_distance(&ds, ds_tot, xprof[downstream][2].0 as f64),
             ),
         ];
         for (k, (up, dn)) in targets.iter().enumerate() {
-            let o = section_offset(&stream, &b0, &b1, &us, up, &ds, dn);
+            let o = if legacy && tp[m] > 0.0 {
+                vec![up.p, dn.p]
+            } else {
+                section_offset(&stream, &b0, &b1, &us, up, &ds, dn)
+            };
             if o.len() > 1 {
                 out[k].extend(o);
             }
@@ -1662,6 +1686,17 @@ pub fn system_ribbons(
             .collect()
     };
     let along = |vals: &[f32]| -> Profile { p2.iter().zip(vals).map(|(a, &v)| (a.0, v)).collect() };
+    let slope_at = |slopes: &Profile, s: f32| -> f64 {
+        if !legacy {
+            return query(slopes, s) as f64;
+        }
+        let i = slopes.partition_point(|p| p.0 <= s);
+        if i == 0 || i == slopes.len() {
+            return f64::from(slopes[i.saturating_sub(1)].1);
+        }
+        let (a, b) = (slopes[i - 1], slopes[i]);
+        f64::from(a.1) + f64::from(b.1 - a.1) / f64::from(b.0 - a.0) * f64::from(s - a.0)
+    };
     let (pmr, ptw, pls, prs) = (along(&mr), along(&tw), along(&ls), along(&rs));
     let toe = |v: &[Pm], slopes: &Profile, side: f64| -> Vec<Pm> {
         inject_fractions(v, &fr)
@@ -1671,7 +1706,7 @@ pub fn system_ribbons(
                 let q = query(&cp, s);
                 let run = query(&pmr, s) / 2.0 - query(&ptw, s) / 2.0;
                 Pm {
-                    z: q as f64 + side * (run as f64 * (1.0 / query(slopes, s) as f64)),
+                    z: q as f64 + side * (run as f64 * (1.0 / slope_at(slopes, s))),
                     ..p
                 }
             })
@@ -1747,6 +1782,41 @@ pub fn ground_line_systems(features: &[GroundLine]) -> (Vec<Option<usize>>, Vec<
         systems.push(chain.into_iter().collect());
     }
     (of, systems)
+}
+
+/// Build the five ribbons of a legacy levee from its authored cross sections.
+pub(super) fn legacy_levee_tin(
+    points: &[[f64; 2]],
+    profile: Profile,
+    sections: Vec<ControlXs>,
+    section_lines: &[[[f64; 2]; 2]],
+    units: LengthUnits,
+) -> Option<CleanTin> {
+    let system = System {
+        line: points.iter().map(|&[x, y]| Pm::xy(x, y)).collect(),
+        profile,
+        xs: sections,
+    };
+    let ribbons = section_ribbons(
+        &system,
+        GroundLineSubtype::Levee,
+        units,
+        Some(section_lines),
+    )?;
+    if ribbons.iter().any(|line| line.len() < 2) {
+        return None;
+    }
+    let mut tin = ribbon_tin(&ribbons, 0.01);
+    // At an abrupt template change the ribbons can turn back on themselves.
+    // Keep the diagonal and normalize the winding for TIN evaluation.
+    for triangle in &mut tin.triangles {
+        let [a, b, c] = triangle.map(|i| tin.points[i as usize]);
+        let area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+        if area < 0.0 {
+            triangle.swap(1, 2);
+        }
+    }
+    Some(tin)
 }
 
 /// The ribbon TIN of one system.
@@ -2371,5 +2441,55 @@ mod profile_filter_tests {
             (1353.357, 1654.0145),
         ];
         assert_eq!(profile_filter(&p, 0.01), p);
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn legacy_levee_uses_authored_sections_and_ribbon_winding() {
+    let start = ControlXs {
+        station: 20.0,
+        elevation: 100.0,
+        width: 8.0,
+        left_slope: 3.0,
+        right_slope: 2.0,
+        reach: 20.0,
+        transition: 20.0,
+    };
+    let downstream = ControlXs {
+        station: 60.0,
+        elevation: 104.0,
+        width: 12.0,
+        reach: 24.0,
+        ..start
+    };
+    let tin = legacy_levee_tin(
+        &[[0.0, 0.0], [80.0, 0.0]],
+        vec![(0.0, 98.0), (40.0, 102.0), (80.0, 106.0)],
+        vec![start, downstream],
+        &[[[20.0, 10.0], [20.0, -10.0]], [[60.0, 12.0], [60.0, -12.0]]],
+        LengthUnits::Feet,
+    )
+    .unwrap();
+    // The crest extends to the ends, while the side ribbons start at the
+    // first cross section and transition to the next template.
+    for p in [
+        [0.0, 0.0, 98.0],
+        [20.0, 10.0, 96.0],
+        [40.0, 11.0, 100.0],
+        [80.0, 0.0, 106.0],
+    ] {
+        assert!(
+            tin.points.iter().any(|v| {
+                (v[0] - p[0]).abs() < 1e-5 && (v[1] - p[1]).abs() < 1e-5 && v[2] == p[2]
+            }),
+            "missing {p:?}: {:?}",
+            tin.points
+        );
+    }
+    assert!(!tin.triangles.is_empty());
+    for triangle in tin.triangles {
+        let [a, b, c] = triangle.map(|i| tin.points[i as usize]);
+        assert!((b[0] - a[0]) * (c[1] - a[1]) > (b[1] - a[1]) * (c[0] - a[0]));
     }
 }

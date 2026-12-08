@@ -16,7 +16,7 @@ use ras_commander_fast_preprocess_core::face_profile::SortAlgorithm;
 use ras_commander_fast_preprocess_core::polygon_raster::RasterGrid;
 use ras_commander_fast_preprocess_core::profile::Point;
 use ras_commander_fast_preprocess_hdf::attrs::{AttrValue, decode_attributes};
-use ras_commander_fast_preprocess_hdf::landcover::read_compound;
+use ras_commander_fast_preprocess_hdf::landcover::{CompoundTable, read_compound};
 
 use super::affine::{
     PierCap, PierShape, RectangleShape, TreeShape, TriangleShape, extent_contains_point,
@@ -246,7 +246,7 @@ enum RawKind {
         cps: Vec<ControlPoint>,
     },
     CachedEncroachment(PolygonFeature),
-    PreparedLevee1(GroundLineFeature),
+    LegacyLevee(GroundLineFeature),
     Ellipses(Vec<EllipseFeature>),
     Rectangles(Vec<RectangleFeature>),
     Triangles(Vec<TriangleFeature>),
@@ -448,9 +448,10 @@ impl RawModifications {
             })
             .collect();
         let mut layers = Vec::new();
+        let units = units.unwrap_or_else(|| terrain_units(file));
         for name in &groups {
             let phase3_path = terrain_path.filter(|_| groups.len() == 1 && datasets.is_empty());
-            match Self::read_layer(file, name, phase3_path) {
+            match Self::read_layer(file, name, phase3_path, units) {
                 Ok(Some(l)) => layers.push(l),
                 Ok(None) => {}
                 Err(r) => refused.push(r),
@@ -473,16 +474,14 @@ impl RawModifications {
         // applied in reverse.
         layers.sort_by_key(|l| l.priority.unwrap_or(i32::MAX as i64));
         layers.reverse();
-        Ok(Some(Self {
-            layers,
-            units: units.unwrap_or_else(|| terrain_units(file)),
-        }))
+        Ok(Some(Self { layers, units }))
     }
 
     fn read_layer(
         file: &Hdf5File,
         name: &str,
         phase3_path: Option<&Path>,
+        units: LengthUnits,
     ) -> Result<Option<RawLayer>, Refusal> {
         let refuse = |form: String| Refusal {
             layer: name.to_string(),
@@ -555,7 +554,7 @@ impl RawModifications {
                             form()
                         ))
                     })?;
-                    Self::read_prepared_levee1(file, &base, path, name)
+                    Self::read_levee1(file, &base, path, name, units)
                         .map_err(|why| refuse(format!("{}: {why}", form())))?
                 }
                 _ => return Err(refuse(format!("{}: form not supported", form()))),
@@ -878,11 +877,12 @@ impl RawModifications {
         }))
     }
 
-    fn read_prepared_levee1(
+    fn read_levee1(
         file: &Hdf5File,
         base: &str,
         terrain_path: &Path,
         name: &str,
+        units: LengthUnits,
     ) -> Result<RawKind, String> {
         let attrs = read_compound(file, &format!("{base}/Attributes"))
             .map_err(|error| error.to_string())?
@@ -938,30 +938,142 @@ impl RawModifications {
         let mut sidecar = terrain_path.as_os_str().to_os_string();
         sidecar.push(".levee1.json");
         let sidecar = Path::new(&sidecar);
-        let bytes = std::fs::read(sidecar).map_err(|error| {
-            format!(
-                "cannot read 7.0.2 prepared Levee1 TIN at {}: {error}",
-                sidecar.display()
-            )
-        })?;
-        let prepared: PreparedLevee1 = serde_json::from_slice(&bytes)
-            .map_err(|error| format!("invalid prepared Levee1 TIN: {error}"))?;
-        if prepared.release != "7.0.2" || prepared.layer != name {
-            return Err("prepared Levee1 TIN must identify this layer and release 7.0.2".into());
-        }
-        let actual_hash = ras_commander_fast_preprocess_hdf::digest::file_sha256(terrain_path)
-            .map_err(|error| format!("cannot hash source terrain HDF: {error}"))?;
-        if !prepared.terrain_sha256.eq_ignore_ascii_case(&actual_hash) {
-            return Err("prepared Levee1 TIN source terrain SHA-256 differs".into());
-        }
-        let tin = checked_prepared_tin(prepared.points, prepared.triangles)?;
-        Ok(RawKind::PreparedLevee1(GroundLineFeature {
+        let tin = match std::fs::read(sidecar) {
+            Ok(bytes) => {
+                let prepared: PreparedLevee1 = serde_json::from_slice(&bytes)
+                    .map_err(|error| format!("invalid prepared Levee1 TIN: {error}"))?;
+                if prepared.release != "7.0.2" || prepared.layer != name {
+                    return Err(
+                        "prepared Levee1 TIN must identify this layer and release 7.0.2".into(),
+                    );
+                }
+                let actual_hash =
+                    ras_commander_fast_preprocess_hdf::digest::file_sha256(terrain_path)
+                        .map_err(|error| format!("cannot hash source terrain HDF: {error}"))?;
+                if !prepared.terrain_sha256.eq_ignore_ascii_case(&actual_hash) {
+                    return Err("prepared Levee1 TIN source terrain SHA-256 differs".into());
+                }
+                checked_prepared_tin(prepared.points, prepared.triangles)?
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                Self::build_levee1(file, base, &points, &sections, &templates, units)?
+            }
+            Err(error) => return Err(format!("cannot read prepared Levee1 TIN: {error}")),
+        };
+        Ok(RawKind::LegacyLevee(GroundLineFeature {
             index: 0,
             et: ElevationType::SetIfHigher,
             window: footprint.bbox,
             tin,
             footprint: Some(footprint),
         }))
+    }
+
+    fn build_levee1(
+        file: &Hdf5File,
+        base: &str,
+        points: &[[f64; 2]],
+        sections: &CompoundTable,
+        templates: &CompoundTable,
+        units: LengthUnits,
+    ) -> Result<TinCut, String> {
+        if units != LengthUnits::Feet || !read_control_points(file, base)?.is_empty() {
+            return Err(
+                "authored Levee1 construction requires feet and no elevation control points".into(),
+            );
+        }
+        let total = fm::centerline_length(points);
+        if !total.is_finite() || points.windows(2).any(|pair| pair[0] == pair[1]) {
+            return Err("invalid Levee1 centerline stations".into());
+        }
+        let info = read_i32_n(file, &format!("{base}/Profile Info"), 2)?;
+        let (values, cols) = read_float_rows(file, &format!("{base}/Profile Values"))?;
+        let profile: Vec<(f32, f32)> = values
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|&[station, elevation]| (station as f32, elevation as f32))
+            .collect();
+        if cols != 2
+            || info.len() != 1
+            || info[0].as_slice() != [0, i32::try_from(profile.len()).map_err(|e| e.to_string())?]
+            || !profile.first().is_some_and(|p| p.0 == 0.0)
+            || !profile
+                .last()
+                .is_some_and(|p| (f64::from(p.0) - total).abs() <= 0.01)
+            || profile
+                .iter()
+                .any(|&(s, z)| !s.is_finite() || !z.is_finite() || z == fm::NODATA)
+            || profile.windows(2).any(|p| p[0].0 >= p[1].0)
+        {
+            return Err(
+                "authored Levee1 construction requires a complete, finite centerline profile"
+                    .into(),
+            );
+        }
+        let xs = format!("{base}/Control Cross Sections");
+        let info = read_i32_n(file, &format!("{xs}/Polyline Info"), 4)?;
+        let parts = read_i32_n(file, &format!("{xs}/Polyline Parts"), 2)?;
+        let lines = read_f64_2(file, &format!("{xs}/Polyline Points"))?;
+        let profile_info = read_i32_n(file, &format!("{xs}/Profile Info"), 2)?;
+        if info.len() != sections.rows.len()
+            || parts.len() != info.len()
+            || lines.len() != 2 * info.len()
+            || profile_info.len() != info.len()
+            || profile_info.iter().any(|row| row.as_slice() != [0, 0])
+        {
+            return Err("expected one two-point line per trapezoidal control section".into());
+        }
+
+        let mut cross_sections = Vec::with_capacity(info.len());
+        let mut section_lines = Vec::with_capacity(info.len());
+        let mut previous = 0.0;
+        for (i, line) in lines.as_chunks::<2>().0.iter().enumerate() {
+            let index = i32::try_from(i).map_err(|e| e.to_string())?;
+            let section = fm::ControlXs {
+                station: sections.f32(i, "Station"),
+                elevation: sections.f32(i, "Elevation"),
+                width: templates.f32(i, "Width"),
+                left_slope: templates.f32(i, "LeftSideSlope"),
+                right_slope: templates.f32(i, "RightSideSlope"),
+                reach: templates.f32(i, "MaxReach"),
+                transition: templates.f32(i, "TransitionPercent"),
+            };
+            if info[i].as_slice()
+                != [
+                    index
+                        .checked_mul(2)
+                        .ok_or("too many Levee1 control sections")?,
+                    2,
+                    index,
+                    1,
+                ]
+                || parts[i].as_slice() != [0, 2]
+                || !line.iter().flatten().all(|v| v.is_finite())
+                || (fm::centerline_length(line) - f64::from(section.reach)).abs() > 0.01
+                || !section.station.is_finite()
+                || section.station <= previous
+                || f64::from(section.station) >= total
+                || !section.elevation.is_finite()
+                || section.elevation == fm::NODATA
+                || !section.width.is_finite()
+                || section.width <= 0.0
+                || section.width >= section.reach
+                || !section.left_slope.is_finite()
+                || section.left_slope <= 0.0
+                || !section.right_slope.is_finite()
+                || section.right_slope <= 0.0
+                || !(0.0..=100.0).contains(&section.transition)
+            {
+                return Err(format!("unsupported authored Levee1 control section {i}"));
+            }
+            previous = section.station;
+            cross_sections.push(section);
+            section_lines.push(*line);
+        }
+        let tin = fm::legacy_levee_tin(points, profile, cross_sections, &section_lines, units)
+            .ok_or("could not construct authored Levee1 ribbons")?;
+        checked_prepared_tin(tin.points, tin.triangles)
     }
 
     fn read_trees(file: &Hdf5File, base: &str) -> Result<RawKind, String> {
@@ -1220,7 +1332,7 @@ impl RawModifications {
             | RawKind::Triangles(_)
             | RawKind::Piers(_)
             | RawKind::CachedEncroachment(_)
-            | RawKind::PreparedLevee1(_)
+            | RawKind::LegacyLevee(_)
             | RawKind::Trees(_) => false,
         })
     }
@@ -1333,7 +1445,7 @@ impl RawModifications {
                     features: vec![feature.clone()],
                     index: None,
                 }),
-                RawKind::PreparedLevee1(feature) => LayerKind::GroundLines(vec![feature.clone()]),
+                RawKind::LegacyLevee(feature) => LayerKind::GroundLines(vec![feature.clone()]),
                 RawKind::GroundLines {
                     subtype,
                     features,

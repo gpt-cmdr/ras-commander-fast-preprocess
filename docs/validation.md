@@ -902,30 +902,25 @@ What has **not** been validated against native output:
 
 #### Phase 3 encroachment and legacy levee
 
-Phase 3 admission is singleton-only (one modification layer and one
-feature) and is qualified on one model per form (`Example2DFloodway`).
-The qualified forms are one cached `Encroachment Polygon` feature with
-unavailable results references and one `Levee1` feature with trapezoidal
-control sections and a release-matched development TIN. Both use
-`SetIfHigher`. The cached polygon uses its stored TIN with the existing
-Stage 1 polygon crossings and Stage 4 TIN evaluation. `Levee1` uses the
-maximum stored control-section reach for the Stage 1 ground-line
-footprint and the prepared TIN for profile and raster elevations.
-[Fast-Map terrain qualification](https://github.com/gpt-cmdr/ras-commander-fast-map/blob/e862e7ee39a034bcd8cc9cf6bd59909151b7a086/docs/terrain-qualification.md)
+Phase 3 admission covers one modification layer and one feature. The
+`Example2DFloodway` references cover a cached `Encroachment Polygon` with
+unavailable results references and a legacy `Levee1` with trapezoidal
+control sections. Both use `SetIfHigher`. The cached polygon uses its
+stored TIN for Stage 1 crossings and Stage 4 terrain evaluation.
 
-Prepare the legacy levee TIN with HEC-RAS 7.0.2 and a RAS Commander
-source revision that provides `prepare_modification_tin` (with no
-default timeout; pass `--timeout` only to opt into a wall-clock limit).
-Because `Levee1` requires this HEC-RAS 7.0.2 prepared companion JSON
-before preprocessing, the `Levee1` path is not native-free. The
-companion JSON is written beside the terrain HDF. The engine verifies
-its release, layer name and source terrain SHA-256.
-[RAS Commander preparation API](https://github.com/gpt-cmdr/ras-commander/blob/7d1f29e0321f4146b96d3153cc41a97357052355/ras_commander/native/terrain_export_host.py#L1629)
+For the qualified legacy levee, the engine reads the stored centerline
+profile and control-section lines and trapezoids from the terrain HDF.
+It builds five ribbons, adds vertices at profile stations, and triangulates
+the strips between ribbons. Stage 1 uses a footprint based on the maximum
+control-section reach. The TIN supplies the modification elevations to
+the Stage 1 profile and Stage 4 raster evaluation over the source terrain.
+See the [HEC-RAS 7.0 Mapper terrain-modification manual](https://www.hec.usace.army.mil/confluence/rasdocs/rmum/7.0/terrain-modification).
 
-```text
-python scripts/prepare_levee1_terrain.py PROJECT.rasmap TERRAIN.hdf
-ras-preprocess all GEOMETRY.g01.hdf --compare --out bundle
-```
+The authored path applies to a US-customary single-part feature with a
+complete finite crest profile, interior trapezoidal sections, and no
+elevation control points. An existing `*.levee1.json` retains precedence
+and is checked against the terrain SHA-256, layer and release. The authored
+case requires only the terrain, rasmap, and geometry inputs.
 
 RAS Commander accepted the native 7.0.2 unsteady captures for the
 `Example2DFloodway.g01` / `p02` baseline and both modified copies. The
@@ -945,14 +940,19 @@ The accepted native captures preserved the bound perimeter bitwise.
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Baseline | 12 / 12 | 26,654 / 26,654 | 13,093 / 13,093 | 26,654 / 26,654 | 13,093 / 13,093 | 14,378 / 14,378 |
 | Cached `Encroachment Polygon` | 12 / 12 | 26,654 / 26,654 | 13,093 / 13,093 | 26,654 / 26,654 | 13,093 / 13,093 | 14,378 / 14,378 |
-| `Levee1` with 7.0.2 development TIN | 12 / 12 | 26,654 / 26,654 | 13,093 / 13,093 | 26,654 / 26,654 | 13,093 / 13,093 | 14,378 / 14,378 |
+| `Levee1`, built from authored HDF without a companion | 12 / 12 | 26,654 / 26,654 | 13,093 / 13,093 | 26,654 / 26,654 | 13,093 / 13,093 | 14,378 / 14,378 |
 
 The stored encroachment TIN has 106 vertices and 143 triangles. The
-release-matched levee TIN has 46 vertices and 66 triangles. Its maximum
-control-section reach is 64 ft.
+authored levee TIN matches all 46 ordered XYZ vertices and all 66 ordered
+triangles of the retained 7.0.2 TIN bitwise. Its maximum control-section
+reach is 64 ft. Stage 1 obstructs 18 faces. Run the CLI regression with
+`RAS_PREPROCESS_LEVEE1_FIXTURE` set to the retained native-geometry project
+directory staged without the companion JSON. The [terrain gap audit](known-gaps.md#deferred-terrain-modification-qualification)
+lists remaining crossing witnesses and refused forms.
 
-The paired native-geometry and engine-geometry solver runs each covered
-the first hour of unsteady plan `p02` using HEC-RAS 7.0.2. All 12 engine
+The earlier paired native-geometry and engine-geometry solver runs used
+the prepared levee TIN and covered the first hour of unsteady plan `p02`
+using HEC-RAS 7.0.2. All 12 engine
 geometry products reached each solver unchanged. For each modification,
 107 of 107 unsteady result datasets matched bitwise. The full-duration
 native encroachment control reached its runtime limit.
