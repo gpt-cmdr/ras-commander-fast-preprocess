@@ -113,10 +113,17 @@ fn authored_scope(text: &str) -> Result<Scope> {
             "standalone 1D geometry requires one reach with cross sections and no other components: {counts:?}"
         )));
     }
-    if counts.len() == 2
-        && counts.get(&Component::StorageAreas) == Some(&1)
+    let storage_pair = counts.get(&Component::StorageAreas) == Some(&1)
         && counts.get(&Component::StorageAreaConnections) == Some(&1)
-    {
+        && counts.keys().all(|component| {
+            matches!(
+                component,
+                Component::StorageAreas
+                    | Component::StorageAreaConnections
+                    | Component::TwoDConnections
+            )
+        });
+    if storage_pair {
         return Ok(Scope::Storage2d);
     }
     let unsupported = counts
@@ -493,9 +500,16 @@ mod tests {
         let gated = "Connection=Dam,0,0\nConnection Up SA=Pond\nConnection Dn SA=Floodplain\n";
         let qualified = format!("{storage}{flow_area}{gated}");
         assert_eq!(authored_scope(&qualified)?, Scope::Storage2d);
+        let internal =
+            "Connection=Levee,0,0\nConnection Up SA=Floodplain\nConnection Dn SA=Floodplain\n";
+        assert_eq!(
+            authored_scope(&format!("{qualified}{internal}"))?,
+            Scope::Storage2d
+        );
         for unqualified in [
             format!("{storage}{flow_area}"),
             format!("{qualified}{gated}"),
+            format!("{qualified}{internal}{storage}"),
             format!("{qualified}River Reach=River,Reach\n"),
         ] {
             assert!(
