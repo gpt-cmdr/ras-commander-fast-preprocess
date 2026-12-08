@@ -17,9 +17,29 @@ const MAX_ACTIVE_FLOW: f32 = 3.0e38;
 pub struct OpeningBalanceLimits {
     /// The energy at which the opening first becomes eligible to carry flow.
     pub dry_energy: f32,
-    /// If set, the opening uses proportional-head updates when both the
-    /// evaluated and the proposed energy are above this transition.
-    pub proportional_above: Option<f32>,
+}
+
+struct FastBounds {
+    flows: Vec<[f32; 2]>,
+    energy: [f32; 2],
+}
+
+impl FastBounds {
+    fn new(floors: &[f32], total: f32) -> Self {
+        Self {
+            flows: vec![[0.0, total]; floors.len()],
+            energy: [floors.iter().copied().fold(INACTIVE, f32::min), INACTIVE],
+        }
+    }
+
+    fn history_start(&self, target: f32) -> f32 {
+        let [lower, upper] = self.energy;
+        if target < lower || target > upper {
+            (lower + upper) / 2.0
+        } else {
+            target
+        }
+    }
 }
 
 /// The last accepted discharge split and the corresponding evaluated energies.
@@ -142,18 +162,12 @@ pub fn balance_opening_flows(
     max_iterations: u32,
     evaluate: impl FnMut(&[f32]) -> Result<Vec<Option<f32>>>,
 ) -> Result<OpeningBalance> {
-    balance_trials(
-        limits,
-        total,
-        &[initial],
-        max_iterations,
-        FAST_UPDATES,
-        evaluate,
-    )
+    balance_opening_flows_from_trials(limits, total, &[initial], max_iterations, evaluate)
 }
 
 /// Evaluate the wetting trials in order before starting the discharge updates.
 /// Earlier trials seed the flow–energy history used to activate dry openings.
+/// The first balance pass uses the fixed-stagnation energy tolerance.
 pub fn balance_opening_flows_from_trials(
     limits: &[OpeningBalanceLimits],
     total: f32,
@@ -161,7 +175,14 @@ pub fn balance_opening_flows_from_trials(
     max_iterations: u32,
     evaluate: impl FnMut(&[f32]) -> Result<Vec<Option<f32>>>,
 ) -> Result<OpeningBalance> {
-    balance_trials(limits, total, initial, max_iterations, 0, evaluate)
+    balance_trials(
+        limits,
+        total,
+        initial,
+        max_iterations,
+        FAST_UPDATES,
+        evaluate,
+    )
 }
 
 fn balance_trials(
@@ -182,18 +203,13 @@ fn balance_trials(
             && initial.iter().all(|flows| {
                 flows.len() == limits.len() && flows.iter().all(|flow| (0.0..=total).contains(flow))
             })
-            && limits.iter().all(|opening| {
-                opening.dry_energy.is_finite()
-                    && opening
-                        .proportional_above
-                        .is_none_or(|energy| energy.is_finite() && energy >= opening.dry_energy)
-            }),
+            && limits.iter().all(|opening| opening.dry_energy.is_finite()),
         "invalid multiple-opening balance inputs"
     );
 
     let floors: Vec<_> = limits.iter().map(|opening| opening.dry_energy).collect();
     let mut histories: Vec<_> = floors.iter().copied().map(FlowEnergyHistory::new).collect();
-    let mut bounds = vec![[0.0, total]; limits.len()];
+    let mut bounds = FastBounds::new(&floors, total);
     let mut discharges = current.to_vec();
     let mut best: Option<(f32, Vec<f32>)> = None;
     let mut history_pass = false;
@@ -243,7 +259,7 @@ fn balance_trials(
         let mean = stats.weighted_energy / stats.participating_discharge;
         if iteration < fast_updates && !history_pass {
             let next = fast_update(
-                limits,
+                &floors,
                 total,
                 &discharges,
                 &energies,
@@ -251,24 +267,22 @@ fn balance_trials(
                 &mut histories,
                 &mut bounds,
                 iteration,
+                fast_updates - iteration,
             );
             if let Some(next) = next {
                 discharges = next;
                 continue;
             }
         }
-        // The fresh-point controller counts the settled wetting trial as
-        // iteration one before proposing the first history allocation.
-        let history_iteration = iteration + usize::from(fast_updates == 0);
-        // Start from the evaluated energies of the current split. The
-        // interpolated target only applies to the trial it produced.
+        // The settled wetting trial is iteration one. The history pass starts
+        // within the fast pass's energy bounds and keeps the sampled openings.
         let (_, trial) = history_flow_balance(
             &mut histories,
             &floors,
             &discharges,
             total,
-            mean,
-            history_iteration,
+            bounds.history_start(mean),
+            iteration + 1,
         );
         history_pass = true;
         ensure!(
@@ -320,61 +334,75 @@ fn remember_trials(histories: &mut [FlowEnergyHistory], flows: &[f32], energies:
 
 #[allow(clippy::too_many_arguments)]
 fn fast_update(
-    limits: &[OpeningBalanceLimits],
+    floors: &[f32],
     total: f32,
     flows: &[f32],
     energies: &[Option<f32>],
     stats: EnergyStats,
     histories: &mut [FlowEnergyHistory],
-    bounds: &mut [[f32; 2]],
+    bounds: &mut FastBounds,
     iteration: usize,
+    remaining_updates: usize,
 ) -> Option<Vec<f32>> {
-    let earliest_dry = limits
+    let earliest_dry = floors
         .iter()
         .zip(energies)
         .zip(flows)
         .filter(|((_, e), q)| e.is_none() && **q < MIN_ACTIVE_FLOW)
-        .map(|((limit, _), _)| limit.dry_energy)
+        .map(|((&floor, _), _)| floor)
         .fold(INACTIVE, f32::min);
     let highest = stats.highest;
-    bounds[highest][1] = bounds[highest][1].min(flows[highest]);
+    bounds.flows[highest][1] = bounds.flows[highest][1].min(flows[highest]);
+    bounds.energy[1] = bounds.energy[1].min(stats.max);
     let lowest = stats.lowest;
     if stats.min < earliest_dry {
-        bounds[lowest][0] = bounds[lowest][0].max(flows[lowest]);
+        bounds.flows[lowest][0] = bounds.flows[lowest][0].max(flows[lowest]);
+        bounds.energy[0] = bounds.energy[0].max(stats.min);
     }
 
     // The fast update uses the requested total. The history pass divides
     // by participating flow, which can differ when an evaluated opening dries.
-    let target = stats.weighted_energy / total;
-    let eligible: Vec<_> = (0..limits.len())
-        .filter(|&i| limits[i].dry_energy < target)
-        .collect();
+    let mut target = stats.weighted_energy / total;
+    // Allow one trial to establish the head at an opening whose history still
+    // consists of its zero-flow point before the fast pass ends.
+    if remaining_updates == 2 {
+        for ((&floor, history), &flow) in floors.iter().zip(histories.iter()).zip(flows) {
+            if flow < 1.0e38 && !history.has_flowing_sample() {
+                target = target.max(floor + 1.0);
+            }
+        }
+    }
+    let eligible: Vec<_> = (0..floors.len()).filter(|&i| floors[i] < target).collect();
+    let mut next = vec![0.0; flows.len()];
     if eligible.len() == 1 {
-        let mut next = vec![0.0; flows.len()];
         next[eligible[0]] = total;
         return Some(next);
     }
     if !eligible.contains(&stats.reference) {
         return None;
     }
+    // When the reference already carries the total on the final fast
+    // update, retain its single-opening trial before the history pass.
+    if remaining_updates == 1 && flows[stats.reference] == total {
+        next[stats.reference] = total;
+        return Some(next);
+    }
 
-    let mut next = vec![0.0; flows.len()];
     let mut other_flow = 0.0f32;
     for &i in eligible.iter().filter(|&&i| i != stats.reference) {
-        let limit = limits[i];
-        let proposal = match (energies[i], limit.proportional_above) {
-            (Some(old), Some(transition)) if old > transition && target >= transition => {
-                (flows[i] * (target - limit.dry_energy)) / (old - limit.dry_energy)
-            }
-            _ => histories[i].at(target).0,
+        // Previously flowing openings already have a measured head above
+        // their dry floor. A newly enabled opening must use its history.
+        let proposal = match energies[i] {
+            Some(old) => (flows[i] * (target - floors[i])) / (old - floors[i]),
+            None => histories[i].at(target).0,
         };
-        next[i] = proposal.min(bounds[i][1]).max(bounds[i][0]);
+        next[i] = proposal.min(bounds.flows[i][1]).max(bounds.flows[i][0]);
         other_flow += next[i];
     }
     let reference_bounds = reference_discharge_bounds(
         flows[stats.reference],
-        iteration,
-        bounds[stats.reference],
+        iteration + 1,
+        bounds.flows[stats.reference],
         eligible.len() != stats.active,
     );
     assign_reference_discharge(
@@ -439,10 +467,7 @@ mod tests {
 
     #[test]
     fn evaluates_the_higher_wetting_allocation_before_the_lower_trial() -> Result<()> {
-        let limits = [0.0, 10.0].map(|dry_energy| OpeningBalanceLimits {
-            dry_energy,
-            proportional_above: None,
-        });
+        let limits = [0.0, 10.0].map(|dry_energy| OpeningBalanceLimits { dry_energy });
         let mut tried = Vec::new();
         let result = balance_opening_flows_from_trials(
             &limits,
@@ -463,14 +488,8 @@ mod tests {
     #[test]
     fn dry_opening_below_the_highest_energy_requires_another_trial() -> Result<()> {
         let limits = [
-            OpeningBalanceLimits {
-                dry_energy: 0.0,
-                proportional_above: None,
-            },
-            OpeningBalanceLimits {
-                dry_energy: 5.0,
-                proportional_above: None,
-            },
+            OpeningBalanceLimits { dry_energy: 0.0 },
+            OpeningBalanceLimits { dry_energy: 5.0 },
         ];
         let mut trials = 0;
         let result = balance_opening_flows(&limits, 12.0, &[12.0, 0.0], 1, |q| {
@@ -485,10 +504,8 @@ mod tests {
 
     #[test]
     fn accepts_the_energy_spread_limit_when_a_dry_opening_is_ineligible() -> Result<()> {
-        let limits = [0.0, 0.0, ENERGY_SPREAD].map(|dry_energy| OpeningBalanceLimits {
-            dry_energy,
-            proportional_above: None,
-        });
+        let limits =
+            [0.0, 0.0, ENERGY_SPREAD].map(|dry_energy| OpeningBalanceLimits { dry_energy });
         let mut trials = 0;
         let result = balance_opening_flows(&limits, 12.0, &[8.0, 4.0, 0.0], 1, |_| {
             trials += 1;
@@ -500,11 +517,8 @@ mod tests {
     }
 
     #[test]
-    fn fresh_wetting_split_uses_history_for_its_first_update() -> Result<()> {
-        let limits = [OpeningBalanceLimits {
-            dry_energy: 0.0,
-            proportional_above: Some(5.0),
-        }; 2];
+    fn wetting_trial_scales_each_flowing_opening_by_the_head_ratio() -> Result<()> {
+        let limits = [0.0, 5.0].map(|dry_energy| OpeningBalanceLimits { dry_energy });
         let mut tried = Vec::new();
         let result = balance_opening_flows_from_trials(&limits, 12.0, &[&[8.0, 4.0]], 2, |q| {
             tried.push(q.to_vec());
@@ -516,25 +530,63 @@ mod tests {
         })?;
         assert!(result.converged);
         assert_eq!(tried.len(), 2);
-        let mut histories = [FlowEnergyHistory::new(0.0), FlowEnergyHistory::new(0.0)];
-        histories[0].push(8.0, 8.0);
-        histories[1].push(4.0, 16.0);
-        let target = (8.0 * 8.0 + 4.0 * 16.0) / 12.0;
-        let (_, expected) =
-            history_flow_balance(&mut histories, &[0.0, 0.0], &[8.0, 4.0], 12.0, target, 1);
-        assert_eq!(tried[1], expected);
-        assert_ne!(tried[1][1], (4.0 * target) / 16.0);
+        let target = (8.0f32 * 8.0 + 4.0 * 16.0) / 12.0;
+        let scaled = (4.0 * (target - 5.0)) / (16.0 - 5.0);
+        assert_eq!(tried[1], [12.0 - scaled, scaled]);
         Ok(())
+    }
+
+    #[test]
+    fn final_fast_update_keeps_an_all_flowing_reference_for_the_history_pass() {
+        let floors = [0.0, 5.0];
+        let flows = [12.0, 0.0];
+        let energies = [Some(9.0), None];
+        let stats = statistics(&flows, &energies).unwrap();
+        let mut histories = floors.map(FlowEnergyHistory::new);
+        histories[1].push(4.0, 16.0);
+        let mut bounds = FastBounds::new(&floors, 12.0);
+
+        let early = fast_update(
+            &floors,
+            12.0,
+            &flows,
+            &energies,
+            stats,
+            &mut histories,
+            &mut bounds,
+            0,
+            4,
+        );
+        assert_eq!(early.as_deref(), Some([10.0, 2.0].as_slice()));
+
+        let final_trial = fast_update(
+            &floors,
+            12.0,
+            &flows,
+            &energies,
+            stats,
+            &mut histories,
+            &mut bounds,
+            3,
+            1,
+        );
+        assert_eq!(final_trial.as_deref(), Some(flows.as_slice()));
+    }
+
+    #[test]
+    fn history_starts_inside_the_fast_energy_bracket() {
+        let mut bounds = FastBounds::new(&[10.0, 12.0], 5.0);
+        bounds.energy = [14.0, 18.0];
+        assert_eq!(bounds.history_start(13.0), 16.0);
+        assert_eq!(bounds.history_start(19.0), 16.0);
+        assert_eq!(bounds.history_start(17.0), 17.0);
     }
 
     #[test]
     fn history_updates_recenter_on_the_evaluated_opening_energies() -> Result<()> {
         let total = 30.0;
         let floors = [0.0, 4.0];
-        let limits = floors.map(|dry_energy| OpeningBalanceLimits {
-            dry_energy,
-            proportional_above: None,
-        });
+        let limits = floors.map(|dry_energy| OpeningBalanceLimits { dry_energy });
         let wet = [27.0, 3.0];
         let dry = [total, 0.0];
         let wet_energies = [Some(3.727), Some(4.6)];
@@ -560,7 +612,7 @@ mod tests {
         assert_ne!(expected, carried);
 
         let mut tried = Vec::new();
-        let result = balance_opening_flows_from_trials(&limits, total, &[&wet, &dry], 4, |q| {
+        let result = balance_trials(&limits, total, &[&wet, &dry], 4, 0, |q| {
             tried.push(q.to_vec());
             Ok(match tried.len() {
                 1 => wet_energies.to_vec(),
@@ -585,10 +637,7 @@ mod tests {
 
     #[test]
     fn fast_update_uses_requested_discharge_with_a_nonparticipating_opening() -> Result<()> {
-        let limits = [0.0, 0.0, 500.0].map(|dry_energy| OpeningBalanceLimits {
-            dry_energy,
-            proportional_above: Some(dry_energy),
-        });
+        let limits = [0.0, 0.0, 500.0].map(|dry_energy| OpeningBalanceLimits { dry_energy });
         let mut tried = Vec::new();
         balance_opening_flows(&limits, 12.0, &[7.0, 4.0, 1.0], 1, |q| {
             tried.push(q.to_vec());
@@ -605,10 +654,7 @@ mod tests {
 
     #[test]
     fn fast_update_balances_the_reference_residual_in_authored_order() -> Result<()> {
-        let limit = OpeningBalanceLimits {
-            dry_energy: 0.0,
-            proportional_above: Some(5.0),
-        };
+        let limit = OpeningBalanceLimits { dry_energy: 0.0 };
         let mut trials = 0;
         let result = balance_opening_flows(&[limit; 2], 12.0, &[8.0, 4.0], 1, |q| {
             trials += 1;

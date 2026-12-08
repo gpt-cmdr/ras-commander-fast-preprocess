@@ -103,6 +103,10 @@ impl FlowEnergyHistory {
         }
     }
 
+    pub(crate) fn has_flowing_sample(&self) -> bool {
+        self.points.len() > 1
+    }
+
     pub(crate) fn push(&mut self, q: f32, e: f32) {
         if self.points.len() >= HISTORY {
             return;
