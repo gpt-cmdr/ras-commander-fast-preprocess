@@ -66,7 +66,8 @@ pub fn run(
     version.record(&mut out);
     scope.record(g_hdf, &mut out);
     if scope.mixed_river
-        && let Err(error) = crate::all::verified_mixed_weir(&g)
+        && let Err(error) = crate::xs_htab::verify_mixed_structure_scope(&g)
+            .and_then(|()| crate::all::verified_mixed_weir(&g))
     {
         out["refused"] = json!({
             "reason": "mixed-river-refused",

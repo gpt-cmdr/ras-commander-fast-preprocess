@@ -197,6 +197,26 @@ fn mixed_admission_requires_explicit_mesh_and_mapper() {
 }
 
 #[test]
+fn mixed_geometry_refuses_unserialized_cross_section_cards_before_write() {
+    let geometry = authored_mixed_layout();
+    for (key, value) in [
+        ("Exp/Cntr(USF)", "0.7,0.2"),
+        ("Minor Loss Coefficient", "0.5"),
+    ] {
+        let text = geometry.replacen(
+            "Exp/Cntr=0.3,0.1",
+            &format!("Exp/Cntr=0.3,0.1\n{key}={value}"),
+            1,
+        );
+        let input = Inputs::new(&text);
+        input.assert_refused(
+            input.build().output().unwrap(),
+            &format!("mixed river cross sections do not support {key}"),
+        );
+    }
+}
+
+#[test]
 fn mixed_geometry_refuses_unqualified_components_before_write() {
     let geometry = authored_mixed_layout();
     for (text, units, reason) in [

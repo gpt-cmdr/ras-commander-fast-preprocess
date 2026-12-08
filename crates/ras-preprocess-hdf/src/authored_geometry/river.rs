@@ -659,11 +659,16 @@ impl CrossSection {
         let legacy_1d = layout != Layout::Mixed;
         let free_lateral = layout == Layout::FreeLateral;
         let inline = layout == Layout::Inline;
-        if free_lateral {
+        let restricted_layout = match layout {
+            Layout::Mixed => Some("mixed river"),
+            Layout::FreeLateral => Some("free-outflow lateral"),
+            _ => None,
+        };
+        if let Some(name) = restricted_layout {
             for (key, _) in lines.iter().filter_map(|line| line.split_once('=')) {
                 ensure!(
                     !matches!(key.trim(), "Minor Loss Coefficient" | "Exp/Cntr(USF)"),
-                    "free-outflow lateral cross sections do not support {}",
+                    "{name} cross sections do not support {}",
                     key.trim()
                 );
             }
