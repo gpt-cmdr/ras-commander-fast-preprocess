@@ -1,7 +1,6 @@
-//! Vendored, unmodified apart from visibility, from terrio
+//! Adapted from terrio
 //! (`crates/terrio/src/drivers/hdf5_write.rs`, MIT, Copyright (c) 2026 Qiusheng Wu and Terrio
-//! contributors; see THIRD_PARTY_NOTICES) until terrio exposes an HDF5 writer publicly. Used only to write the
-//! separate Stage 4 result file.
+//! contributors; see THIRD_PARTY_NOTICES) for Stage 4 output and carrier-free geometry.
 #![allow(dead_code, clippy::all)]
 // Written to match the behavior of:
 //   HDF5 1.8 file format:
@@ -23,6 +22,8 @@
 //! The format is described at <https://docs.hdfgroup.org/hdf5/develop/_f_m_t3.html>.
 
 use std::io::Write as _;
+
+mod native;
 
 /// The undefined address.
 const UNDEF: u64 = u64::MAX;
@@ -69,7 +70,7 @@ pub struct Field {
 }
 
 impl H5Type {
-    fn size(&self) -> u32 {
+    pub fn size(&self) -> u32 {
         match self {
             Self::Int { size, .. } | Self::Float { size } => *size as u32,
             Self::Str { len } | Self::FixedAscii { len, .. } => (*len).max(1),
@@ -81,7 +82,7 @@ impl H5Type {
         }
     }
 
-    fn encode(&self, out: &mut Vec<u8>) {
+    fn encode(&self, out: &mut Vec<u8>, legacy: bool) {
         let header = |out: &mut Vec<u8>, class: u8, version: u8, flags: u32, size: u32| {
             out.push(class | (version << 4));
             out.extend_from_slice(&flags.to_le_bytes()[..3]);
@@ -109,13 +110,27 @@ impl H5Type {
             Self::Str { .. } => header(out, 3, 1, 0, self.size()),
             Self::FixedAscii { padding, .. } => header(out, 3, 1, *padding as u32, self.size()),
             Self::Compound { size, fields } => {
-                header(out, 6, 3, fields.len() as u32, *size);
+                header(
+                    out,
+                    6,
+                    if legacy { 1 } else { 3 },
+                    fields.len() as u32,
+                    *size,
+                );
                 let offset_bytes = (32 - size.leading_zeros()).div_ceil(8).max(1) as usize;
                 for field in fields {
+                    let start = out.len();
                     out.extend_from_slice(field.name.as_bytes());
                     out.push(0);
-                    out.extend_from_slice(&field.offset.to_le_bytes()[..offset_bytes]);
-                    field.dtype.encode(out);
+                    if legacy {
+                        out.resize(start + (out.len() - start).next_multiple_of(8), 0);
+                        out.extend_from_slice(&field.offset.to_le_bytes());
+                        // Version 1 reserves an array descriptor for every scalar member.
+                        out.extend_from_slice(&[0; 28]);
+                    } else {
+                        out.extend_from_slice(&field.offset.to_le_bytes()[..offset_bytes]);
+                    }
+                    field.dtype.encode(out, legacy);
                 }
             }
             Self::Bitfield8 => {
@@ -126,20 +141,20 @@ impl H5Type {
             Self::Ref => header(out, 7, 1, 0, 8),
             Self::RefVlen => {
                 header(out, 9, 1, 0, 16);
-                Self::Ref.encode(out);
+                Self::Ref.encode(out, legacy);
             }
             Self::RefList => {
                 header(out, 6, 3, 2, 12);
                 out.extend_from_slice(b"dataset\0");
                 out.push(0);
-                Self::Ref.encode(out);
+                Self::Ref.encode(out, legacy);
                 out.extend_from_slice(b"dimension\0");
                 out.push(8);
                 Self::Int {
                     size: 4,
                     signed: false,
                 }
-                .encode(out);
+                .encode(out, legacy);
             }
         }
     }
@@ -195,7 +210,7 @@ impl Attr {
 pub struct Storage {
     /// Chunk dimensions; contiguous when `None`.
     pub chunks: Option<Vec<u64>>,
-    /// The deflate level (with the shuffle filter before it), when compressed.
+    /// The deflate level, when compressed.
     pub deflate: Option<u32>,
 }
 
@@ -340,9 +355,35 @@ fn dataspace_with_max(shape: Option<&[u64]>, maximum: Option<&[u64]>) -> Vec<u8>
     }
 }
 
+fn dataset_layout(dataset: &Dataset, address: u64, chunked: bool) -> Vec<u8> {
+    let mut layout = vec![3];
+    if let Some(dims) = dataset.storage.chunks.as_deref().filter(|_| chunked) {
+        layout.extend_from_slice(&[2, dims.len() as u8 + 1]);
+        layout.extend_from_slice(&address.to_le_bytes());
+        for dim in dims {
+            layout.extend_from_slice(&(*dim as u32).to_le_bytes());
+        }
+        layout.extend_from_slice(&dataset.dtype.size().to_le_bytes());
+    } else {
+        layout.push(1);
+        let address = if dataset.data.is_empty() {
+            UNDEF
+        } else {
+            address
+        };
+        let size: u64 = dataset
+            .shape
+            .as_ref()
+            .map_or(1, |dims| dims.iter().product());
+        layout.extend_from_slice(&address.to_le_bytes());
+        layout.extend_from_slice(&(size * u64::from(dataset.dtype.size())).to_le_bytes());
+    }
+    layout
+}
+
 fn datatype(t: &H5Type) -> Vec<u8> {
     let mut v = Vec::new();
-    t.encode(&mut v);
+    t.encode(&mut v, false);
     v
 }
 
@@ -410,21 +451,22 @@ fn attribute(a: &Attr, addr: &Addresses, heap_ids: &[(usize, u32)]) -> Vec<u8> {
 }
 
 /// Shuffles (by byte position within elements) then deflates a chunk, as HDF5's filters do.
-fn compress(chunk: &[u8], element: usize, level: u32) -> Vec<u8> {
+fn compress(chunk: &[u8], element: usize, level: u32, shuffle: bool) -> Vec<u8> {
     let n = chunk.len() / element.max(1);
-    let mut shuffled = vec![0u8; chunk.len()];
-    if element > 1 {
+    let mut shuffled = vec![0u8; if shuffle { chunk.len() } else { 0 }];
+    if shuffle && element > 1 {
         for i in 0..n {
             for k in 0..element {
                 shuffled[k * n + i] = chunk[i * element + k];
             }
         }
         shuffled[n * element..].copy_from_slice(&chunk[n * element..]);
-    } else {
+    } else if shuffle {
         shuffled.copy_from_slice(chunk);
     }
+    let input = if shuffle { &shuffled[..] } else { chunk };
     let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::new(level.min(9)));
-    let _ = z.write_all(&shuffled);
+    let _ = z.write_all(input);
     z.finish().unwrap_or_default()
 }
 
@@ -432,8 +474,11 @@ fn compress(chunk: &[u8], element: usize, level: u32) -> Vec<u8> {
 type Chunk = (Vec<u64>, Vec<u8>);
 
 /// A dataset's chunks, in row-major chunk order.
-fn chunks(d: &Dataset, chunk: &[u64]) -> Vec<Chunk> {
+fn chunks(d: &Dataset, chunk: &[u64], shuffle: bool) -> Vec<Chunk> {
     let shape = d.shape.clone().unwrap_or_default();
+    if d.data.is_empty() {
+        return Vec::new();
+    }
     let esize = d.dtype.size() as usize;
     let counts: Vec<u64> = shape
         .iter()
@@ -482,7 +527,7 @@ fn chunks(d: &Dataset, chunk: &[u64]) -> Vec<Chunk> {
                 .copy_from_slice(&d.data[start * esize..(start + n) * esize]);
         }
         let stored = match d.storage.deflate {
-            Some(level) => compress(&buf, esize, level),
+            Some(level) => compress(&buf, esize, level, shuffle),
             None => buf,
         };
         out.push((origin, stored));
@@ -580,7 +625,7 @@ struct GroupLink<'a> {
 
 /// Encodes a file.
 pub fn encode(f: &File) -> Vec<u8> {
-    encode_file(f, &group_paths(f), None)
+    encode_file(f, &group_paths(f), None, false)
 }
 
 /// Encodes a file with a second hard link to an existing, non-root group.
@@ -589,6 +634,23 @@ pub fn encode(f: &File) -> Vec<u8> {
 /// parent does not exist, the alias path is already occupied, or the link
 /// would create a cycle.
 pub fn encode_with_group_link(f: &File, alias: &str, target: &str) -> Option<Vec<u8>> {
+    encode_linked(f, alias, target, false)
+}
+
+#[cfg(test)]
+fn encode_native_geometry(f: &File) -> Vec<u8> {
+    encode_file(f, &group_paths(f), None, true)
+}
+
+pub fn encode_native_geometry_with_group_link(
+    f: &File,
+    alias: &str,
+    target: &str,
+) -> Option<Vec<u8>> {
+    encode_linked(f, alias, target, true)
+}
+
+fn encode_linked(f: &File, alias: &str, target: &str, legacy: bool) -> Option<Vec<u8>> {
     let groups = group_paths(f);
     let (parent, name) = split_path(alias);
     if name.is_empty()
@@ -610,10 +672,10 @@ pub fn encode_with_group_link(f: &File, alias: &str, target: &str) -> Option<Vec
         name,
         target,
     };
-    Some(encode_file(f, &groups, Some(link)))
+    Some(encode_file(f, &groups, Some(link), legacy))
 }
 
-fn encode_file(f: &File, groups: &[String], link: Option<GroupLink<'_>>) -> Vec<u8> {
+fn encode_file(f: &File, groups: &[String], link: Option<GroupLink<'_>>, legacy: bool) -> Vec<u8> {
     // Global heap objects: one per DIMENSION_LIST element, holding a reference.
     let mut heap_objects: Vec<(usize, usize, usize)> = Vec::new(); // (dataset, attribute, element)
     for (di, d) in f.datasets.iter().enumerate() {
@@ -643,7 +705,7 @@ fn encode_file(f: &File, groups: &[String], link: Option<GroupLink<'_>>) -> Vec<
                 .chunks
                 .as_ref()
                 .filter(|_| d.shape.is_some())
-                .map(|c| chunks(d, c))
+                .map(|c| chunks(d, c, !legacy))
         })
         .collect();
 
@@ -712,6 +774,10 @@ fn encode_file(f: &File, groups: &[String], link: Option<GroupLink<'_>>) -> Vec<
             .collect();
         let mut headers = Vec::new();
         for (i, d) in f.datasets.iter().enumerate() {
+            if legacy {
+                headers.push(native::dataset_header(d, addr.data[i]));
+                continue;
+            }
             let mut h = Header {
                 messages: Vec::new(),
             };
@@ -729,30 +795,8 @@ fn encode_file(f: &File, groups: &[String], link: Option<GroupLink<'_>>) -> Vec<
                 fv.extend_from_slice(&d.fill);
             }
             h.messages.push((MSG_FILL_VALUE, fv));
-            let mut layout = vec![3];
-            match (&d.storage.chunks, chunked) {
-                (Some(c), true) => {
-                    layout.push(2);
-                    layout.push(c.len() as u8 + 1);
-                    layout.extend_from_slice(&addr.data[i].to_le_bytes());
-                    for x in c {
-                        layout.extend_from_slice(&(*x as u32).to_le_bytes());
-                    }
-                    layout.extend_from_slice(&d.dtype.size().to_le_bytes());
-                }
-                _ => {
-                    layout.push(1);
-                    let n: u64 = d.shape.as_ref().map_or(1, |s| s.iter().product());
-                    let address = if d.data.is_empty() {
-                        UNDEF
-                    } else {
-                        addr.data[i]
-                    };
-                    layout.extend_from_slice(&address.to_le_bytes());
-                    layout.extend_from_slice(&(n * d.dtype.size() as u64).to_le_bytes());
-                }
-            }
-            h.messages.push((MSG_LAYOUT, layout));
+            h.messages
+                .push((MSG_LAYOUT, dataset_layout(d, addr.data[i], chunked)));
             if chunked && let Some(level) = d.storage.deflate {
                 // Shuffle (its parameter: the element size), then deflate; both optional.
                 let mut p = vec![2, 2];
@@ -803,7 +847,7 @@ fn encode_file(f: &File, groups: &[String], link: Option<GroupLink<'_>>) -> Vec<
     let mut raw: Vec<(u64, Vec<u8>)> = Vec::new();
     for (i, d) in f.datasets.iter().enumerate() {
         match &stored[i] {
-            Some(chunks) => {
+            Some(chunks) if !chunks.is_empty() => {
                 let mut index = Vec::with_capacity(chunks.len());
                 for (offsets, bytes) in chunks {
                     index.push((offsets.clone(), bytes.len() as u32, at));
@@ -823,7 +867,7 @@ fn encode_file(f: &File, groups: &[String], link: Option<GroupLink<'_>>) -> Vec<
                 raw.push((at, d.data.clone()));
                 at += d.data.len() as u64;
             }
-            None => {}
+            Some(_) | None => {}
         }
     }
     let addr = Addresses {
@@ -1019,6 +1063,96 @@ mod tests {
         }
         assert!(visited.iter().any(|path| path == tables));
         assert!(!visited.iter().any(|path| path == alias));
+    }
+
+    #[test]
+    fn native_dataset_headers_preserve_padded_types_and_deflate_layout() {
+        use hdf5_reader::{messages::HdfMessage, object_header::ObjectHeader};
+
+        let mut file = sample(Storage::default());
+        let x = &mut file.datasets[0];
+        x.max_shape = Some(vec![u64::MAX]);
+        x.storage = Storage {
+            chunks: Some(vec![3]),
+            deflate: Some(1),
+        };
+        file.datasets.push(Dataset {
+            name: "Table".into(),
+            dtype: H5Type::Compound {
+                size: 5,
+                fields: vec![
+                    Field {
+                        name: "n".into(),
+                        offset: 0,
+                        dtype: H5Type::Int {
+                            size: 4,
+                            signed: true,
+                        },
+                    },
+                    Field {
+                        name: "Flag".into(),
+                        offset: 4,
+                        dtype: H5Type::Int {
+                            size: 1,
+                            signed: false,
+                        },
+                    },
+                ],
+            },
+            shape: Some(vec![1]),
+            max_shape: None,
+            data: vec![9, 0, 0, 0, 1],
+            fill: Vec::new(),
+            storage: Storage::default(),
+            attrs: vec![],
+        });
+
+        let reader = hdf5_reader::Hdf5File::from_vec(encode_native_geometry(&file)).unwrap();
+        let x = reader.dataset("/x").unwrap();
+        assert_eq!(
+            x.raw_datatype().unwrap(),
+            [
+                0x11, 0x20, 63, 0, 8, 0, 0, 0, 0, 0, 64, 0, 52, 11, 0, 52, 255, 3, 0, 0, 0, 0, 0, 0
+            ]
+        );
+        assert_eq!(x.chunks().as_deref(), Some(&[3][..]));
+        assert_eq!(x.max_dims(), Some(&[u64::MAX][..]));
+        assert_eq!(
+            x.read_array::<f64>()
+                .unwrap()
+                .iter()
+                .copied()
+                .collect::<Vec<_>>(),
+            (0..7).map(f64::from).collect::<Vec<_>>()
+        );
+        let superblock = reader.superblock();
+        let header = ObjectHeader::parse_at_storage(
+            reader.storage(),
+            x.address(),
+            superblock.offset_size,
+            superblock.length_size,
+        )
+        .unwrap();
+        let filters = header
+            .messages
+            .iter()
+            .find_map(|m| match m {
+                HdfMessage::FilterPipeline(pipeline) => Some(&pipeline.filters),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(filters.len(), 1);
+        assert_eq!(filters[0].id, 1);
+        assert_eq!(filters[0].client_data, [1]);
+
+        let table = reader.dataset("/Table").unwrap();
+        let raw = table.raw_datatype().unwrap();
+        assert_eq!(raw.len(), 112);
+        assert_eq!(&raw[..8], &[0x16, 2, 0, 0, 5, 0, 0, 0]);
+        assert_eq!(&raw[8..16], b"n\0\0\0\0\0\0\0");
+        assert_eq!(&raw[16..48], &[0; 32]);
+        assert_eq!(&raw[60..72], b"Flag\0\0\0\0\x04\0\0\0");
+        assert_eq!(table.read_raw_bytes().unwrap(), [9, 0, 0, 0, 1]);
     }
 
     #[test]

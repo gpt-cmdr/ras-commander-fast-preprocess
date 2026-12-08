@@ -44,6 +44,60 @@ class ExtractTests(unittest.TestCase):
 
 
 class CompareTests(unittest.TestCase):
+    def test_dataset_creation_property_differences_fail_comparison(self):
+        base = {"chunks": (2,), "maxshape": (None,), "compression": "gzip", "compression_opts": 1}
+        cases = {
+            "chunks": {"chunks": (4,)},
+            "maxshape": {"maxshape": (8,)},
+            "compression": {"compression": None, "compression_opts": None},
+            "compression_opts": {"compression_opts": 2},
+            "shuffle": {"shuffle": True},
+            "fletcher32": {"fletcher32": True},
+        }
+        with tempfile.TemporaryDirectory() as temp:
+            reference = Path(temp) / "reference.hdf"
+            product = Path(temp) / "product.hdf"
+            data = np.arange(8, dtype="<i4")
+            with h5py.File(reference, "w") as f:
+                f.create_dataset("test", data=data, **base)
+            for field, changes in cases.items():
+                with self.subTest(field=field):
+                    with h5py.File(product, "w") as f:
+                        f.create_dataset("test", data=data, **(base | changes))
+                    report = mesh.compare(reference, product)
+                    self.assertFalse(report["identical"])
+                    self.assertEqual(report["dataset_creation"]["differences"], 1)
+                    diff, = report["differences"]
+                    self.assertIn(field, diff["fields"])
+
+    def test_raw_datatype_message_is_part_of_dataset_comparison(self):
+        for dtype in ("<i4", [("stage", "<f4"), ("flag", "u1")]):
+            with self.subTest(dtype=dtype), tempfile.TemporaryDirectory() as temp:
+                reference = Path(temp) / "legacy.hdf"
+                product = Path(temp) / "modern.hdf"
+                data = np.zeros(2, dtype=dtype)
+                for path, libver in ((reference, "earliest"), (product, "latest")):
+                    with h5py.File(path, "w", libver=libver) as f:
+                        f.create_dataset("test", data=data)
+                report = mesh.compare(reference, product)
+                self.assertFalse(report["identical"])
+                self.assertEqual(report["dataset_creation"]["differences"], 1)
+                field = report["differences"][0]["fields"]["datatype_message_hex"]
+                self.assertNotEqual(field["reference"], field["product"])
+
+    def test_raw_attribute_datatype_detects_equivalent_compound_reencoding(self):
+        with tempfile.TemporaryDirectory() as temp:
+            reference = Path(temp) / "legacy.hdf"
+            product = Path(temp) / "modern.hdf"
+            data = np.array([(7,)], dtype=[("Value", "<i4")])
+            for path, libver in ((reference, "earliest"), (product, "latest")):
+                with h5py.File(path, "w", libver=libver) as f:
+                    f.attrs.create("Numbers", data)
+            report = mesh.compare(reference, product)
+            self.assertFalse(report["identical"])
+            self.assertEqual(report["attribute_datatype_differences"], 1)
+            self.assertEqual(report["differences"][0]["reason"], "attribute datatype message")
+
     def test_group_creation_flags_and_raw_alias_visit_order(self):
         with tempfile.TemporaryDirectory() as temp:
             reference = Path(temp) / "reference.h5"

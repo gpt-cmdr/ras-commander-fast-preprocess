@@ -14,6 +14,8 @@ from pathlib import Path
 import h5py
 import numpy as np
 
+from hdf_schema import RawHeaders
+
 AREAS = "Geometry/2D Flow Areas"
 AREA_DATASETS = frozenset({
     "Perimeter",
@@ -224,6 +226,50 @@ def canonical_visits(file, scope, objects, aliases):
     return {"visititems": first_paths(names), "group_keys": first_paths(objects)}
 
 
+def group_first_hard_links(objects, edges, scope):
+    # The downstream exporter traverses child groups before sibling datasets.
+    visited = {}
+    links = []
+
+    def walk(path):
+        obj = objects[path]
+        obj_address = h5py.h5o.get_info(obj.id).addr
+        first = visited.setdefault(obj_address, path)
+        if first != path:
+            links.append(("/" + path, "/" + first))
+            return
+        if isinstance(obj, h5py.Group):
+            prefix = "" if path == "/" else path + "/"
+            children = [prefix + name for name in obj.keys()]
+            hard = [child for child in children if edges[child]["kind"] == "hard"]
+            for child in sorted(hard, key=lambda name: not isinstance(objects[name], h5py.Group)):
+                walk(child)
+
+    walk(scope or "/")
+    return links
+
+
+def dataset_creation(dataset, datatype_message):
+    dcpl = dataset.id.get_create_plist()
+    return {
+        "datatype_message_hex": datatype_message,
+        "encoded_datatype_hex": dataset.id.get_type().encode().hex(),
+        "layout": dcpl.get_layout(),
+        "chunks": dataset.chunks,
+        "maxshape": dataset.maxshape,
+        "compression": dataset.compression,
+        "compression_opts": dataset.compression_opts,
+        "shuffle": dataset.shuffle,
+        "fletcher32": dataset.fletcher32,
+        "alloc_time": dcpl.get_alloc_time(),
+        "fill_time": dcpl.get_fill_time(),
+        "filters": [
+            (code, flags, values, name.decode("ascii"))
+            for code, flags, values, name in (dcpl.get_filter(i) for i in range(dcpl.get_nfilters()))
+        ],
+    }
+
+
 def fill_value(dataset):
     props = dataset.id.get_create_plist()
     try:
@@ -269,7 +315,7 @@ def stable_hdf(path):
         signature = stat_signature(os.fstat(file.fileno()))
         digest = sha256_stream(file)
         with h5py.File(file, "r") as hdf:
-            yield hdf, digest
+            yield hdf, digest, RawHeaders(file, hdf)
         try:
             unchanged = (
                 sha256_stream(file) == digest
@@ -292,7 +338,12 @@ def compare(reference, product, allow_observational=False, scope=None):
     group_pairs = 0
     group_differences = 0
     canonical_differences = 0
-    with stable_hdf(reference) as (oracle, reference_sha), stable_hdf(product) as (generated, product_sha):
+    dataset_creation_differences = 0
+    attribute_datatype_differences = 0
+    with (
+        stable_hdf(reference) as (oracle, reference_sha, oracle_headers),
+        stable_hdf(product) as (generated, product_sha, product_headers),
+    ):
         expected, expected_edges = hdf_graph(oracle)
         actual, actual_edges = hdf_graph(generated)
         scope = (scope.strip("/") or None) if scope is not None else None
@@ -363,6 +414,15 @@ def compare(reference, product, allow_observational=False, scope=None):
                     "reference_target": left,
                     "product_target": right,
                 })
+        reference_group_first = group_first_hard_links(expected, expected_edges, scope)
+        product_group_first = group_first_hard_links(actual, actual_edges, scope)
+        group_first_differs = reference_group_first != product_group_first
+        if group_first_differs and not alias_differences and not edge_differences:
+            differences.append({
+                "reason": "group-first hard-link traversal",
+                "reference": reference_group_first,
+                "product": product_group_first,
+            })
         for name in paths:
             if name not in expected or name not in actual:
                 differences.append({"object": name, "reason": "unexpected" if name in actual else "missing"})
@@ -371,8 +431,24 @@ def compare(reference, product, allow_observational=False, scope=None):
             if isinstance(a, h5py.Dataset) != isinstance(b, h5py.Dataset):
                 differences.append({"object": name, "reason": "object type"})
                 continue
+            raw_a, attr_types_a = oracle_headers.types(a)
+            raw_b, attr_types_b = product_headers.types(b)
             if isinstance(a, h5py.Dataset):
                 datasets += 1
+                left = dataset_creation(a, raw_a)
+                right = dataset_creation(b, raw_b)
+                mismatches = {
+                    key: {"reference": value, "product": right[key]}
+                    for key, value in left.items()
+                    if value != right[key]
+                }
+                if mismatches:
+                    dataset_creation_differences += 1
+                    differences.append({
+                        "object": name,
+                        "reason": "dataset creation properties or datatype message",
+                        "fields": mismatches,
+                    })
                 dtype = a.id.get_type()
                 if a.shape != b.shape or dtype != b.id.get_type():
                     differences.append({"object": name, "reason": "dataset type or shape"})
@@ -412,6 +488,14 @@ def compare(reference, product, allow_observational=False, scope=None):
                 if key not in a.attrs or key not in b.attrs:
                     differences.append({"attribute": attr, "reason": "unexpected" if key in b.attrs else "missing"})
                     continue
+                if attr_types_a[key] != attr_types_b[key]:
+                    attribute_datatype_differences += 1
+                    differences.append({
+                        "attribute": attr,
+                        "reason": "attribute datatype message",
+                        "reference": attr_types_a[key],
+                        "product": attr_types_b[key],
+                    })
                 aa, ba = a.attrs.get_id(key), b.attrs.get_id(key)
                 dtype = aa.get_type()
                 if aa.shape != ba.shape or dtype != ba.get_type():
@@ -454,6 +538,11 @@ def compare(reference, product, allow_observational=False, scope=None):
             "alias_differences": alias_differences,
             "reference_aliases": reference_links,
             "product_aliases": product_links,
+            "group_first": {
+                "matches": not group_first_differs,
+                "reference": reference_group_first,
+                "product": product_group_first,
+            },
             "reference_soft_links": {
                 path: expected_edges[path]["target"] for path in edge_paths
                 if path in expected_edges and expected_edges[path]["kind"] == "soft"
@@ -472,6 +561,11 @@ def compare(reference, product, allow_observational=False, scope=None):
             "reference": reference_visits,
             "product": product_visits,
         },
+        "dataset_creation": {
+            "pairs": datasets,
+            "differences": dataset_creation_differences,
+        },
+        "attribute_datatype_differences": attribute_datatype_differences,
         "attribute_pairs": attributes,
         "differences": differences,
         "observational_timestamp_differences": observational,

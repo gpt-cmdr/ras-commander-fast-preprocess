@@ -10,7 +10,7 @@ use ras_commander_fast_preprocess_hdf::{
 use ras_commander_fast_preprocess_stage4::h5write::{self, Attr, File, H5Type, Values};
 use ras_commander_fast_preprocess_xs::PROPERTY_TABLES;
 
-use super::{Args, directory, placeholder, prepare, products, refusal, stages};
+use super::{Args, directory, placeholder, prepare, products, refusal, stages, storage};
 use crate::Common;
 
 pub(super) fn run(args: &Args, common: &Common) -> Result<()> {
@@ -81,6 +81,7 @@ fn build(args: &Args, common: &Common) -> Result<File> {
         &input.calibration_hashes,
         &timestamp,
     )?;
+    storage::apply(&mut input.hdf).map_err(|error| refusal(format!("{error:#}")))?;
     Ok(input.hdf)
 }
 
@@ -88,8 +89,12 @@ const PROPERTY_TABLES_ALIAS: &str = "Geometry/GeomPreprocess/Property Tables";
 
 fn write_new(path: &Path, file: &File) -> Result<()> {
     // Native exposes the same group and its tables through both paths.
-    let data = h5write::encode_with_group_link(file, PROPERTY_TABLES_ALIAS, PROPERTY_TABLES)
-        .context("linking geometry property tables")?;
+    let data = h5write::encode_native_geometry_with_group_link(
+        file,
+        PROPERTY_TABLES_ALIAS,
+        PROPERTY_TABLES,
+    )
+    .context("linking geometry property tables")?;
     // Check the candidate is readable before a temporary output is created.
     ras_commander_fast_preprocess_hdf::GeometryHdf::from_bytes(path, &data)
         .context("reading reconstructed geometry")?;

@@ -2,6 +2,7 @@ mod complete;
 mod lc_hash;
 mod placeholder;
 mod products;
+mod storage;
 
 // Carrier-free geometry preparation from authored inputs and a validated mesh.
 
