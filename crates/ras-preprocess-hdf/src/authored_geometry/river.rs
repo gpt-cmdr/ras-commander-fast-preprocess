@@ -3,7 +3,7 @@
 use crate::hec702_text_double::parse_hec702_f64;
 use anyhow::{Context, Result, ensure};
 
-use super::connection::{GateGroup, fixed, fixed_data, native_date};
+use super::connection::{GateGroup, fixed, fixed_data, fixed_data_with_end, native_date};
 use super::{coords, fields, flag, number, required};
 
 const NODE: &str = "Type RM Length L Ch R";
@@ -217,20 +217,10 @@ impl River {
             let downstream = sections
                 .get(weir.upstream + 1)
                 .context("inline weir has no downstream section")?;
-            let station = weir.station.parse::<f64>()?;
+            let station = parse_hec702_f64(&weir.station)?;
             ensure!(
-                upstream
-                    .station
-                    .trim_end_matches('*')
-                    .trim()
-                    .parse::<f64>()?
-                    > station
-                    && station
-                        > downstream
-                            .station
-                            .trim_end_matches('*')
-                            .trim()
-                            .parse::<f64>()?,
+                parse_hec702_f64(upstream.station.trim_end_matches('*'))? > station
+                    && station > parse_hec702_f64(downstream.station.trim_end_matches('*'))?,
                 "inline station must lie between its bounding sections"
             );
             weir.set_centerline(upstream, downstream)?;
@@ -326,8 +316,17 @@ impl InlineWeir {
         let gate_width = number(gate_width)?;
         let gate_height = number(gate_height)?;
         ensure!(
-            !name.is_empty() && gate_width > 0.0 && gate_height > 0.0 && count > 0 && count <= 64,
-            "invalid inline gate dimensions or count"
+            !name.is_empty() && gate_width > 0.0 && gate_height > 0.0,
+            "invalid inline gate dimensions"
+        );
+        ensure!(
+            (1..=25).contains(&count),
+            "inline gate opening count must be 1 to 25"
+        );
+        let sluice = number(sluice)?;
+        ensure!(
+            sluice > 0.0,
+            "inline sluice discharge coefficient must be positive"
         );
         let profile = fixed::<8>(lines, "#Inline Weir SE=", 2)?
             .as_chunks::<2>()
@@ -339,7 +338,18 @@ impl InlineWeir {
                 && profile.windows(2).all(|p| p[0][0] <= p[1][0]),
             "invalid inline crest profile"
         );
-        let openings = fixed_data::<8>(&gate_rows[1..], count)?;
+        let rows = &gate_rows[1..];
+        let (openings, used) = fixed_data_with_end::<8>(rows, count)?;
+        let next = rows[used..]
+            .iter()
+            .map(|row| row.trim_start())
+            .find(|row| !row.is_empty());
+        ensure!(
+            !next
+                .is_some_and(|row| row
+                    .starts_with(|c: char| c.is_ascii_digit() || matches!(c, '+' | '-' | '.'))),
+            "extra inline gate station row"
+        );
         ensure!(
             openings.windows(2).all(|v| v[0] < v[1])
                 && openings
@@ -368,7 +378,7 @@ impl InlineWeir {
                 width: gate_width,
                 height: gate_height,
                 invert: number(invert)?,
-                sluice: number(sluice)?,
+                sluice,
                 radial: number(radial)?,
                 orifice: number(orifice)?,
                 trunnion_exponent: number(trunc)?,
@@ -395,8 +405,14 @@ impl InlineWeir {
             |[x, y]: [f64; 2], [a, b]: [f64; 2]| ((x - a) * (x - a) + (y - b) * (y - b)).sqrt();
         let left = length(a, b);
         let right = length(b, c);
-        let ratio = (f64::from(self.distance) + 0.5 * f64::from(self.width))
-            / f64::from(upstream.lengths[1]);
+        let distance = f64::from(self.distance);
+        let width = f64::from(self.width);
+        let channel_length = f64::from(upstream.lengths[1]);
+        ensure!(
+            distance + width <= channel_length,
+            "inline embankment extends past the downstream bounding cross section"
+        );
+        let ratio = (distance + 0.5 * width) / channel_length;
         ensure!(
             left > 0.0 && right > 0.0 && length(d, e) > 0.0 && ratio > 0.0 && ratio < 1.0,
             "invalid inline centerline interpolation"
@@ -423,10 +439,7 @@ impl Lateral {
         default_node: i32,
         free_outflow: bool,
     ) -> Result<Self> {
-        ensure!(
-            parse_hec702_f64(station).is_ok(),
-            "invalid lateral station"
-        );
+        ensure!(parse_hec702_f64(station).is_ok(), "invalid lateral station");
         let ["", "", "", area] = fields(required(lines, "Lateral Weir End=")?)? else {
             anyhow::bail!("lateral tailwater must name a 2D area");
         };
@@ -597,6 +610,15 @@ impl CrossSection {
         let legacy_1d = layout != Layout::Mixed;
         let free_lateral = layout == Layout::FreeLateral;
         let inline = layout == Layout::Inline;
+        if free_lateral {
+            for (key, _) in lines.iter().filter_map(|line| line.split_once('=')) {
+                ensure!(
+                    !matches!(key.trim(), "Minor Loss Coefficient" | "Exp/Cntr(USF)"),
+                    "free-outflow lateral cross sections do not support {}",
+                    key.trim()
+                );
+            }
+        }
         ensure!(
             !lines.iter().any(|line| {
                 ["#XS Levee=", "#XS Block=", "XS Lid=", "Pilot Channel="]
@@ -984,6 +1006,107 @@ mod tests {
                 "{error:#}"
             );
         }
+    }
+
+    fn inline_cards(openings: usize, sluice: f32) -> String {
+        let crest: String = [0, 12, 100, 12]
+            .into_iter()
+            .map(|n| format!("{n:>8}"))
+            .collect();
+        let mut cards = format!(
+            "Node Last Edited Time=Jan/01/2000 00:00:00\n\
+             IW Pilot Flow=0\n\
+             #Inline Weir SE=2\n{crest}\n\
+             IW Dist,WD,Coef,Skew,MaxSub,Min_El,Is_Ogee,SpillHt,DesHd\n\
+             900,25,3.82,0,0.95,3,0,12,20,3,3,\n\
+             IW Gate Name Wd,H,Inv,GCoef,Exp_T,Exp_O,Exp_H,Type,WCoef,Is_Ogee,SpillHt,DesHd,#Openings\n\
+             Gate A,7,15,5,{sluice},0,1,0.5,0,3,0,,,{openings},0,0.8,0,0.65,,0,0,0,0\n"
+        );
+        for station in 1..=openings {
+            cards.push_str(&format!("{station:>8}"));
+            if station % 10 == 0 || station == openings {
+                cards.push('\n');
+            }
+        }
+        cards
+    }
+
+    fn parse_inline(cards: &str) -> Result<InlineWeir> {
+        InlineWeir::parse(&cards.lines().collect::<Vec<_>>(), "1000", 0)
+    }
+
+    #[test]
+    fn inline_gate_opening_count_allows_one_through_twenty_five() {
+        for count in [1, 25] {
+            let weir = parse_inline(&inline_cards(count, 0.65)).unwrap();
+            assert_eq!(weir.gate.openings.len(), count);
+        }
+        for count in [0, 26] {
+            let error = parse_inline(&inline_cards(count, 0.65)).unwrap_err();
+            assert!(error.to_string().contains("inline gate opening count"));
+        }
+    }
+
+    #[test]
+    fn inline_gate_rejects_extra_station_rows_and_allows_a_next_card() {
+        let cards = inline_cards(2, 0.65);
+        assert_eq!(parse_inline(&cards).unwrap().gate.openings.len(), 2);
+        assert_eq!(
+            parse_inline(&format!("{cards}Node Photo=example.gif\n"))
+                .unwrap()
+                .gate
+                .openings
+                .len(),
+            2
+        );
+        for gap in ["", "\n"] {
+            let extra = format!("{cards}{gap}{:>8}\nNode Photo=example.gif\n", 3);
+            let error = parse_inline(&extra).unwrap_err();
+            assert!(error.to_string().contains("extra inline gate station row"));
+        }
+    }
+
+    #[test]
+    fn inline_gate_requires_a_positive_sluice_coefficient() {
+        assert_eq!(
+            parse_inline(&inline_cards(2, 0.65)).unwrap().gate.sluice,
+            0.65
+        );
+        for coefficient in [-0.65, 0.0] {
+            let error = parse_inline(&inline_cards(2, coefficient)).unwrap_err();
+            assert!(
+                error
+                    .to_string()
+                    .contains("sluice discharge coefficient must be positive")
+            );
+        }
+    }
+
+    #[test]
+    fn inline_embankment_fits_within_its_bounding_cross_sections() {
+        let [mut upstream, mut downstream]: [CrossSection; 2] =
+            River::parse(&two_sections("2000", "100"))
+                .unwrap()
+                .sections
+                .try_into()
+                .unwrap();
+        upstream.lengths[1] = 1900.0;
+        upstream.cut_line = vec![[0.0, 0.0], [5.0, 0.0], [10.0, 0.0]];
+        downstream.cut_line = vec![[0.0, -1900.0], [10.0, -1900.0]];
+
+        let mut weir = parse_inline(&inline_cards(2, 0.65)).unwrap();
+        weir.set_centerline(&upstream, &downstream).unwrap();
+        assert!((weir.centerline[1][1] + 912.5).abs() < 1.0e-12);
+        weir.distance = 1885.0;
+        weir.width = 15.0;
+        weir.set_centerline(&upstream, &downstream).unwrap();
+        weir.distance = 1890.0;
+        let error = weir.set_centerline(&upstream, &downstream).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("past the downstream bounding cross section")
+        );
     }
 
     #[test]

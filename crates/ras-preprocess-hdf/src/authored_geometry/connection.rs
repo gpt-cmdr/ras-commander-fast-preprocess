@@ -244,15 +244,21 @@ pub(super) fn fixed<const WIDTH: usize>(
 }
 
 pub(super) fn fixed_data<const WIDTH: usize>(lines: &[&str], count: usize) -> Result<Vec<f32>> {
+    Ok(fixed_data_with_end::<WIDTH>(lines, count)?.0)
+}
+
+pub(super) fn fixed_data_with_end<const WIDTH: usize>(
+    lines: &[&str],
+    count: usize,
+) -> Result<(Vec<f32>, usize)> {
     ensure!(
         count <= lines.len().saturating_mul(10),
         "fixed-width record count exceeds input"
     );
     let mut out = Vec::with_capacity(count);
-    for line in lines {
-        if out.len() == count {
-            break;
-        }
+    let mut rows = lines.iter();
+    while out.len() < count {
+        let line = rows.next().context("truncated fixed-width records")?;
         ensure!(line.is_ascii(), "non-ASCII fixed-width row");
         for chunk in line.as_bytes().chunks(WIDTH) {
             let value = std::str::from_utf8(chunk)?.trim();
@@ -265,8 +271,7 @@ pub(super) fn fixed_data<const WIDTH: usize>(lines: &[&str], count: usize) -> Re
             "fixed-width row contains too many values"
         );
     }
-    ensure!(out.len() == count, "truncated fixed-width records");
-    Ok(out)
+    Ok((out, lines.len() - rows.len()))
 }
 
 pub(super) fn native_date(text: &str) -> Result<String> {

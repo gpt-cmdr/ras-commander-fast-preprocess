@@ -297,6 +297,22 @@ fn free_outflow_lateral_refuses_unqualified_options() {
 }
 
 #[test]
+fn free_outflow_lateral_refuses_unserialized_cross_section_cards() {
+    let geometry = free_lateral_reach();
+    for (key, card) in [
+        ("Minor Loss Coefficient", "Minor Loss Coefficient=0.5"),
+        ("Exp/Cntr(USF)", "Exp/Cntr(USF)=0.7,0.2"),
+    ] {
+        let input = Inputs::new(&geometry.replacen(
+            "Exp/Cntr=0.3,0.1",
+            &format!("Exp/Cntr=0.3,0.1\n{card}"),
+            1,
+        ));
+        input.assert_refused(input.build().output().unwrap(), key);
+    }
+}
+
+#[test]
 fn straight_strip_refuses_banks_on_the_same_side_of_the_center_crossing() {
     let original = authored_reach();
     for banks in ["1250,1500", "500,750"] {
