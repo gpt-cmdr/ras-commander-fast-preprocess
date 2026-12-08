@@ -88,6 +88,7 @@ pub struct EnergyBridge<'a> {
     /// Per-bridge property tables (HTAB path); `None` evaluates exactly, as
     /// the steady bridge solve does.
     tables: Option<Box<[table::PropertyTable; 4]>>,
+    direct_opening_sections: bool,
     /// Pier tables of the downstream and upstream faces.
     pier_tables: Option<Box<[table::PierTable; 2]>>,
     /// Known and computed stage of each step in the previous solve.
@@ -192,6 +193,7 @@ impl<'a> EnergyBridge<'a> {
             pier_ground: Default::default(),
             pier_base_perimeter: false,
             tables: None,
+            direct_opening_sections: false,
             pier_tables: None,
             previous: None,
             carry: false,
@@ -433,7 +435,8 @@ impl<'a> EnergyBridge<'a> {
     }
 
     fn at(&mut self, section: usize, stage: f32, flow: f32) -> Result<HydraulicPoint> {
-        if let Some(tables) = self.tables.as_deref()
+        if !self.direct_opening_sections
+            && let Some(tables) = self.tables.as_deref()
             && let Some(point) = tables[section].point(stage, flow)
         {
             return Ok(point);

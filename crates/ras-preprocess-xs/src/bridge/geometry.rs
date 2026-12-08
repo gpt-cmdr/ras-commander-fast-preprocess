@@ -35,6 +35,7 @@ pub struct BridgeGeometry {
     pub id: String,
     pub methods: Methods,
     sections: [Section; 4],
+    direct_opening_sections: bool,
     /// Downstream and upstream faces without piers.
     open_faces: [Section; 2],
     ceilings: [f32; 4],
@@ -105,6 +106,32 @@ impl Default for TableOptions {
 }
 
 impl BridgeGeometry {
+    /// Use the opening-local approaches and exact low-flow section properties.
+    pub(crate) fn with_direct_opening_approaches(
+        mut self,
+        [upstream, downstream]: [Section; 2],
+    ) -> Result<Self> {
+        for (index, section) in [(0, downstream), (3, upstream)] {
+            let [left, right] = section.banks;
+            self.bank_ground[index] = [
+                ground_at(&section.points, left)?,
+                ground_at(&section.points, right)?,
+            ];
+            self.top_ground[index] = section
+                .points
+                .iter()
+                .map(|point| point[1])
+                .fold(f32::NEG_INFINITY, f32::max);
+            self.sections[index] = section;
+        }
+        self.direct_opening_sections = true;
+        Ok(self)
+    }
+
+    pub(crate) fn uses_direct_opening_sections(&self) -> bool {
+        self.direct_opening_sections
+    }
+
     /// Use another friction-slope averaging for every step.
     pub fn set_friction(&mut self, friction: Friction) {
         for loss in &mut self.losses {
@@ -115,6 +142,7 @@ impl BridgeGeometry {
     pub fn energy_solver(&self, cache: bool) -> Result<EnergyBridge<'_>> {
         let mut bridge =
             EnergyBridge::new(self.sections.each_ref(), self.ceilings, self.losses, cache)?;
+        bridge.direct_opening_sections = self.direct_opening_sections;
         bridge.pier_ground = [
             Vec::new(),
             self.pier_ground[0].clone(),
@@ -536,6 +564,7 @@ pub(crate) fn build_bridge(inputs: BridgeInputs<'_>) -> Result<BridgeGeometry> {
         tables: TableOptions::default(),
         id: text(row, "Groupname")?.to_owned(),
         methods,
+        direct_opening_sections: false,
         sections: [downstream, ds_face.section, us_face.section, upstream],
         open_faces: [ds_face.open, us_face.open],
         ceilings,

@@ -385,14 +385,44 @@ pub fn bridge_candidates_at(
     friction: Friction,
     structure_index: usize,
 ) -> Result<OpeningBridges> {
-    let crossing = read_multiple_openings(hdf)?
-        .into_iter()
-        .find(|crossing| crossing.structure_index == structure_index)
-        .context("structure is not an authored multiple-opening crossing")?;
-    let (_, bridges) = build_opening_bridges(hdf, friction, vec![crossing])?
+    let (_, bridges) =
+        build_opening_bridges(hdf, friction, vec![crossing_at(hdf, structure_index)?])?
+            .pop()
+            .context("bridge candidates for the selected crossing are missing")?;
+    Ok(bridges)
+}
+
+/// Read experimental bridge candidates with opening-local approach masks.
+///
+/// Standard Step and Momentum evaluate the four working sections directly.
+/// The authored masks stay fixed for the replay. The caller still supplies
+/// the receiving state and handles the shared roadway, discharge allocation,
+/// and recovery of the headwater in the whole upstream section.
+pub fn direct_masked_bridge_candidates_at(
+    hdf: &GeometryHdf,
+    friction: Friction,
+    structure_index: usize,
+) -> Result<OpeningBridges> {
+    let crossing = crossing_at(hdf, structure_index)?;
+    let (_, bridges) = build_opening_bridges(hdf, friction, vec![crossing.clone()])?
         .pop()
         .context("bridge candidates for the selected crossing are missing")?;
-    Ok(bridges)
+    bridges
+        .into_iter()
+        .map(|(index, bridge)| {
+            let sections = bridge.sections();
+            let approaches =
+                crossing.single_active_approaches(index, [&sections[3], &sections[0]])?;
+            Ok((index, bridge.with_direct_opening_approaches(approaches)?))
+        })
+        .collect()
+}
+
+fn crossing_at(hdf: &GeometryHdf, structure_index: usize) -> Result<MultipleOpening> {
+    read_multiple_openings(hdf)?
+        .into_iter()
+        .find(|crossing| crossing.structure_index == structure_index)
+        .context("structure is not an authored multiple-opening crossing")
 }
 
 fn build_opening_bridges(

@@ -408,17 +408,18 @@ pub fn momentum_profile(
     // Table mode: the target and each trial's base term come
     // from the section's property table above its row 0. `B1_MOM_EXACT`
     // restores the exact evaluation throughout.
-    let tables: Option<Vec<MomentumTable>> = if env_flag!("B1_MOM_EXACT") {
-        None
-    } else {
-        let specs = bridge.table_specs();
-        sections
-            .iter()
-            .zip(&specs)
-            .map(|(s, spec)| MomentumTable::build(s, spec))
-            .collect::<Result<_>>()
-            .ok()
-    };
+    let tables: Option<Vec<MomentumTable>> =
+        if bridge.uses_direct_opening_sections() || env_flag!("B1_MOM_EXACT") {
+            None
+        } else {
+            let specs = bridge.table_specs();
+            sections
+                .iter()
+                .zip(&specs)
+                .map(|(s, spec)| MomentumTable::build(s, spec))
+                .collect::<Result<_>>()
+                .ok()
+        };
     let point = |k: usize, stage: f32| -> Point {
         if let Some(base) = tables.as_ref().and_then(|t| t[k].base(stage, flow)) {
             return Point {
