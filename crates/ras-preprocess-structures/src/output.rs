@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use anyhow::Result;
+use anyhow::{Context, Result, ensure};
 use hdf5_reader::Hdf5File;
 use serde_json::{Value, json};
 
@@ -105,6 +105,61 @@ pub fn bridge_products(tables: &[BridgeTables]) -> Products {
         (BU_FACES, compound(&range_fields, 20, bu)),
         (BD_FACES, compound(&range_fields, 20, bd)),
     ])
+}
+
+/// Encode the point arrays of one finished bridge rating family for its property-table group.
+///
+/// Each input row is `[discharge, headwater]`. `Info` contains zero-based row offsets
+/// and row counts. `Values` preserves the input words in curve order, beginning
+/// with the free-flow curve. Include any terminal points in the supplied curves.
+///
+/// # Errors
+///
+/// Returns an error for an empty curve or if the cumulative row count cannot be
+/// represented as a signed 32-bit integer.
+pub fn bridge_rating_products(
+    free_flow: &[[f32; 2]],
+    submerged: &[&[[f32; 2]]],
+) -> Result<Products> {
+    let mut offset = 0i32;
+    let mut info = Vec::new();
+    let mut values = Vec::new();
+    for curve in std::iter::once(free_flow).chain(submerged.iter().copied()) {
+        ensure!(
+            !curve.is_empty(),
+            "bridge rating curve must contain a point"
+        );
+        let count =
+            i32::try_from(curve.len()).context("bridge rating curve has too many points")?;
+        let end = offset
+            .checked_add(count)
+            .context("bridge rating family has too many points")?;
+        info.extend_from_slice(&offset.to_le_bytes());
+        info.extend_from_slice(&count.to_le_bytes());
+        for &[discharge, headwater] in curve {
+            values.extend_from_slice(&discharge.to_le_bytes());
+            values.extend_from_slice(&headwater.to_le_bytes());
+        }
+        offset = end;
+    }
+    Ok(BTreeMap::from([
+        (
+            "Info",
+            Dataset {
+                shape: vec![1 + submerged.len(), 2],
+                dtype: json!("<i4"),
+                bytes: info,
+            },
+        ),
+        (
+            "Values",
+            Dataset {
+                shape: vec![offset as usize, 2],
+                dtype: json!("<f4"),
+                bytes: values,
+            },
+        ),
+    ]))
 }
 
 /// `Default Weir Connectivity`: SID int32, `HW/TW` S2, `RS/FP` S10 (left-justified, null
@@ -216,4 +271,43 @@ pub fn compare_group(file: &Hdf5File, group: &str, products: &Products) -> Resul
         );
     }
     Ok(Value::Object(out))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bridge_rating_products_preserve_curve_boundaries_and_terminal_words() {
+        let free_flow = [[0.0, 2.0], [4.0, 4.0]];
+        let low_tailwater = [[0.0, 3.0], [1.0, 3.5], [2.0, 4.0]];
+        let high_tailwater = [[-0.0, 4.0]];
+        let products =
+            bridge_rating_products(&free_flow, &[&low_tailwater, &high_tailwater]).unwrap();
+        let info = &products["Info"];
+        assert_eq!(info.shape, [3, 2]);
+        assert_eq!(info.dtype, "<i4");
+        assert_eq!(
+            info.bytes,
+            [0i32, 2, 2, 3, 5, 1].map(i32::to_le_bytes).concat()
+        );
+
+        let values = &products["Values"];
+        assert_eq!(values.shape, [6, 2]);
+        assert_eq!(values.dtype, "<f4");
+        assert_eq!(
+            values.bytes,
+            [
+                0.0f32, 2.0, 4.0, 4.0, 0.0, 3.0, 1.0, 3.5, 2.0, 4.0, -0.0, 4.0
+            ]
+            .map(f32::to_le_bytes)
+            .concat()
+        );
+    }
+
+    #[test]
+    fn bridge_rating_products_reject_empty_curves() {
+        assert!(bridge_rating_products(&[], &[]).is_err());
+        assert!(bridge_rating_products(&[[0.0, 2.0]], &[&[]]).is_err());
+    }
 }
