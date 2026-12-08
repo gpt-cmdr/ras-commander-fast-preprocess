@@ -146,7 +146,7 @@ pub struct Args {
     /// Compare every stage with the native tables stored in the input.
     #[arg(long)]
     compare: bool,
-    /// Compare unqualified storage-area association layouts. Bundles are comparison-only.
+    /// Compare unqualified storage-area association layouts (including 1D layouts). Bundles are comparison-only.
     #[arg(long, requires = "compare")]
     storage_association_replay: bool,
     /// Compare mixed river, mesh and storage products beside retained 1D bridges (7.0.2 only).

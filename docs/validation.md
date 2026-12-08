@@ -1611,19 +1611,33 @@ authored section identities and verifies the target's auxiliary layout before wr
 
 ## Storage-area association comparison replay
 
-Use `all --compare --storage-association-replay` to compare storage-area
-variants on geometries with existing native association tables. The replay
-requires `--compare`, and the write-back script refuses its bundles. Normal
-operation keeps the qualified Deficit & Constant and Percent Impervious scope.
+Use normal `all --compare --out <bundle>` on a completed projected US survey
+foot (`PROJCS`) storage-area plus 2D (`SA+2D`) geometry with the qualified
+association tables. Apply the enclosing bundle to a disposable copy with
+`scripts/hdf_writeback.py`. The HEC-RAS 7.0.2 production scope covers
+Deficit & Constant, single-soils Green-Ampt, land-cover/soils SCS Curve Number,
+and Percent Impervious in projected `SA+2D` geometries; each newly promoted
+`SA+2D` infiltration variant is qualified on 1 retained Windows HEC-RAS 7.0.2
+fixture per variant (table below).
+
+Use `all --compare --storage-association-replay` to inspect unqualified
+layouts, including 1D storage-area geometries (such as the `LOCAL_CS` Beaver
+derivative; no retained projected 1D storage-area-association 7.0.2 fixture is
+qualified for production). Comparison-replay bundles and 1D storage-area
+association bundles are comparison-only and are refused by
+`scripts/hdf_writeback.py`. Mismatched geometry and association-layer CRS
+families (for example a `LOCAL_CS` geometry paired with a `PROJCS`
+classification layer) are refused fail-closed in both normal and
+comparison-replay modes.
 
 The following controlled derivatives of public HEC examples matched retained
 Windows HEC-RAS 7.0.2 outputs in dataset type, shape, and bytes.
 
-| Derivative | All emitted datasets | Storage-area datasets including Polygon Area | Topology gate |
-|---|---:|---:|---|
-| Bald Eagle g01 with Green-Ampt | 38/38 | 10/10 | All seven ordered 2D arrays and the mesh date preserved |
-| Bald Eagle g01 with SCS Curve Number and two ordered classification dependencies | 33/33 | 8/8 | All seven ordered 2D arrays and the mesh date preserved |
-| Beaver g01 with Deficit & Constant and Percent Impervious | 81/81 | 13/13 | All 21 ordered 1D arrays preserved and no 2D mesh |
+| Derivative | Scope | All emitted datasets | Storage-area datasets including Polygon Area | Topology gate |
+|---|---|---:|---:|---|
+| Bald Eagle g01 with Green-Ampt | Production (`SA+2D`, `PROJCS`) | 38/38 | 10/10 | All seven ordered 2D arrays and the mesh date preserved |
+| Bald Eagle g01 with SCS Curve Number and two ordered classification dependencies | Production (`SA+2D`, `PROJCS`) | 33/33 | 8/8 | All seven ordered 2D arrays and the mesh date preserved |
+| Beaver g01 with Deficit & Constant and Percent Impervious | Comparison-only (1D, `LOCAL_CS`) | 81/81 | 13/13 | All 21 ordered 1D arrays preserved and no 2D mesh |
 
 The Beaver Percent Impervious output includes `Spiral Intensity Source
 Factor`. Comparison replay supplies the float32 zero default for the witnessed
