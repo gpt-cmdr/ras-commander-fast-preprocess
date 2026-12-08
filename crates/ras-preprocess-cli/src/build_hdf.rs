@@ -6,6 +6,9 @@ mod products;
 mod sa_scaffold;
 mod storage;
 
+mod one_d;
+mod river_mapper;
+
 #[cfg(test)]
 mod sa_witness;
 
@@ -40,12 +43,12 @@ pub struct Args {
     /// Authored text geometry file.
     #[arg(long)]
     geom: PathBuf,
-    /// RAS Mapper project and its layer declarations.
+    /// RAS Mapper project and its layer declarations. Required for 2D.
     #[arg(long)]
-    rasmap: PathBuf,
-    /// HEC-RAS 7.0.2 mesh-only handoff.
+    rasmap: Option<PathBuf>,
+    /// HEC-RAS 7.0.2 mesh-only handoff. Required for 2D.
     #[arg(long)]
-    mesh_hdf: PathBuf,
+    mesh_hdf: Option<PathBuf>,
     /// New geometry HDF file.
     #[arg(long)]
     out_hdf: PathBuf,
@@ -102,16 +105,8 @@ fn directory(path: &Path) -> &Path {
         .unwrap_or_else(|| Path::new("."))
 }
 
-fn prepare_geometry(
-    args: &Args,
-    authored: &str,
-    storage_area: Option<StorageArea>,
-    zone: &TimeZone,
-    now: Timestamp,
-) -> Result<Input> {
-    let project = Project::read(&args.prj)?;
-    let geom_ext = args
-        .geom
+fn project_geometry(project: &Project, geom: &Path) -> Result<()> {
+    let geom_ext = geom
         .extension()
         .and_then(|e| e.to_str())
         .context("missing geometry number")?;
@@ -120,12 +115,49 @@ fn prepare_geometry(
             .geometry_files
             .contains(&geom_ext.to_ascii_lowercase()),
         "geometry {} is not listed in the authored project",
-        args.geom.display()
+        geom.display()
     );
+    Ok(())
+}
+
+fn mapper_geometry(mapper: &MapperProject, geom: &Path) -> Result<()> {
+    let expected_hdf = format!(
+        "{}.hdf",
+        geom.file_name()
+            .context("missing geometry filename")?
+            .to_string_lossy()
+    );
+    ensure!(
+        mapper.geometry_files.iter().any(|f| f
+            .rsplit(['/', '\\'])
+            .next()
+            .is_some_and(|filename| filename.eq_ignore_ascii_case(&expected_hdf))),
+        "geometry is not listed in the RAS Mapper project"
+    );
+    Ok(())
+}
+
+fn prepare_geometry(
+    args: &Args,
+    authored: &str,
+    storage_area: Option<StorageArea>,
+    zone: &TimeZone,
+    now: Timestamp,
+) -> Result<Input> {
+    let mesh_hdf = args
+        .mesh_hdf
+        .as_deref()
+        .context("2D build-hdf requires --mesh-hdf")?;
+    let rasmap = args
+        .rasmap
+        .as_deref()
+        .context("2D build-hdf requires --rasmap")?;
+    let project = Project::read(&args.prj)?;
+    project_geometry(&project, &args.geom)?;
     let storage_name = storage_area.as_ref().map(|area| area.name.as_str());
     let mut geometry = Geometry::parse_with_storage(authored, project.units, storage_name)
         .with_context(|| format!("parsing {}", args.geom.display()))?;
-    let mapper = MapperProject::read(&args.rasmap)?;
+    let mapper = MapperProject::read(rasmap)?;
     if storage_area.is_some() {
         ensure!(
             crate::storage_associations::projected_sampling_units(
@@ -144,26 +176,13 @@ fn prepare_geometry(
             "storage-area land-cover calibration overrides are unqualified"
         );
     }
-    let expected_hdf = format!(
-        "{}.hdf",
-        args.geom
-            .file_name()
-            .context("missing geometry filename")?
-            .to_string_lossy()
-    );
-    ensure!(
-        mapper.geometry_files.iter().any(|f| f
-            .rsplit(['/', '\\'])
-            .next()
-            .is_some_and(|filename| filename.eq_ignore_ascii_case(&expected_hdf))),
-        "geometry is not listed in the RAS Mapper project"
-    );
+    mapper_geometry(&mapper, &args.geom)?;
     let area_names = geometry
         .areas
         .iter()
         .map(|a| a.name.clone())
         .collect::<Vec<_>>();
-    let mesh = MeshHdf::open_native_702(&args.mesh_hdf, &area_names)?;
+    let mesh = MeshHdf::open_native_702(mesh_hdf, &area_names)?;
     let mut hdf = scaffold::compile(&project, &geometry, &mesh, mapper.projection.as_deref())?;
     ensure!(
         geometry.connections.len() <= 1,
@@ -332,7 +351,11 @@ fn add_bindings(hdf: &mut File, mapper: &MapperProject, args: &Args) -> Result<(
         },
     };
     let mut bindings = vec![("Terrain", terrain)];
-    let map_dir = fs::canonicalize(directory(&args.rasmap))?;
+    let map_dir = fs::canonicalize(directory(
+        args.rasmap
+            .as_deref()
+            .context("raster bindings require --rasmap")?,
+    ))?;
     let output_dir = fs::canonicalize(directory(&args.out_hdf))?;
     let classification = mapper
         .layers
@@ -530,8 +553,8 @@ mod tests {
         Args {
             prj: dir.join("Model.prj"),
             geom,
-            rasmap: dir.join("Model.rasmap"),
-            mesh_hdf: dir.join("Model.mesh.hdf"),
+            rasmap: Some(dir.join("Model.rasmap")),
+            mesh_hdf: Some(dir.join("Model.mesh.hdf")),
             out_hdf: dir.join("Model.g01.hdf"),
             terrain: None,
             land_cover: None,

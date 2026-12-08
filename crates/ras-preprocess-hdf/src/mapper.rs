@@ -29,9 +29,19 @@ pub struct MapperProject {
 
 impl MapperProject {
     pub fn read(path: &Path) -> Result<Self> {
+        Self::read_with_scope(path, false)
+    }
+
+    /// Read a Mapper project with projection and geometry declarations only
+    /// for the standalone pure-1D writer.
+    pub fn read_raster_free_river(path: &Path) -> Result<Self> {
+        Self::read_with_scope(path, true)
+    }
+
+    fn read_with_scope(path: &Path, raster_free_river: bool) -> Result<Self> {
         let raw =
             fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
-        let (projection_file, layers, geometry_files) = parse(&raw)?;
+        let (projection_file, layers, geometry_files) = parse(&raw, raster_free_river)?;
         let base = path.parent().unwrap_or_else(|| Path::new("."));
         let projection = projection_file
             .map(|reference| {
@@ -51,7 +61,7 @@ impl MapperProject {
     }
 }
 
-fn parse(raw: &str) -> Result<(Option<String>, Vec<Layer>, Vec<String>)> {
+fn parse(raw: &str, raster_free_river: bool) -> Result<(Option<String>, Vec<Layer>, Vec<String>)> {
     let mut reader = Reader::from_str(raw);
     let mut ancestors = Vec::<String>::new();
     let mut projection_file = None;
@@ -86,6 +96,20 @@ fn parse(raw: &str) -> Result<(Option<String>, Vec<Layer>, Vec<String>)> {
                     };
                     let under = ancestors.last().map(String::as_str);
                     match (name.as_ref(), under, value("Type")) {
+                        ("Layer", Some("Terrains" | "MapLayers"), _) if raster_free_river => {
+                            anyhow::bail!(
+                                "standalone 1D geometry requires a raster-free RAS Mapper project"
+                            );
+                        }
+                        (
+                            "Layer",
+                            _,
+                            Some("RASBankLines" | "RASEdgeLines" | "RASXSInterpolationSurface"),
+                        ) if raster_free_river => {
+                            anyhow::bail!(
+                                "standalone 1D geometry requires banks, edges and TINs generated from the authored cuts"
+                            );
+                        }
                         ("RASProjectionFilename", Some("RASMapper"), _) => {
                             ensure!(projection_file.is_none(), "duplicate RAS projection");
                             projection_file = Some(filename()?);

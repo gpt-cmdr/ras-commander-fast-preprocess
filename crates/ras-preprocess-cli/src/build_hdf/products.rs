@@ -260,7 +260,7 @@ fn region_type(
     ))
 }
 
-fn column(name: &str, labels: &[&str]) -> Attr {
+pub(super) fn column(name: &str, labels: &[&str]) -> Attr {
     let width = labels.iter().map(|n| n.len()).max().unwrap_or(1) as u32;
     strings(name, width, &[labels.len() as u64], labels)
 }

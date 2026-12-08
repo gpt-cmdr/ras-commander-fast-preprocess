@@ -444,10 +444,46 @@ pub(crate) fn projected_sampling_units(
     let (Some(units), Some(wkt)) = (units, projection) else {
         return false;
     };
-    let wkt = wkt.trim_start();
+    let wkt = wkt.trim();
+    let body = wkt
+        .strip_prefix("PROJCS[")
+        .or_else(|| replay.then(|| wkt.strip_prefix("LOCAL_CS[")).flatten())
+        .and_then(|wkt| wkt.strip_suffix(']'));
     units.trim().eq_ignore_ascii_case("US Customary")
-        && (wkt.starts_with("PROJCS[") || (replay && wkt.starts_with("LOCAL_CS[")))
-        && wkt.contains(r#"UNIT["Foot_US","#)
+        && body.and_then(projected_foot_scale).is_some_and(|scale| {
+            // Accept the source WKT rounded to ten decimal places.
+            (scale - 1200.0 / 3937.0).abs() <= 5.0e-11
+        })
+}
+
+// GEOGCS and its angular UNIT are nested inside the projected CRS.
+fn projected_foot_scale(body: &str) -> Option<f64> {
+    let mut quoted = false;
+    let mut depth = 0_usize;
+    let mut start = 0;
+    let mut scale = None;
+    for (i, ch) in body.char_indices().chain([(body.len(), ',')]) {
+        match ch {
+            '"' => quoted = !quoted,
+            '[' if !quoted => depth += 1,
+            ']' if !quoted => depth = depth.checked_sub(1)?,
+            ',' if !quoted && depth == 0 => {
+                let field = body[start..i].trim();
+                start = i + 1;
+                if let Some((key, value)) = field.split_once('[')
+                    && key.trim_end() == "UNIT"
+                {
+                    let (name, rest) = value.strip_suffix(']')?.split_once(',')?;
+                    let number = rest.split(',').next()?.trim().parse::<f64>().ok()?;
+                    if name.trim() != r#""Foot_US""# || scale.replace(number).is_some() {
+                        return None;
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    if quoted || depth != 0 { None } else { scale }
 }
 
 fn sampling_polygon(parts: Vec<Vec<[f64; 2]>>, replay: bool) -> Result<Polygon> {
@@ -823,6 +859,24 @@ mod tests {
             local_feet,
             true
         ));
+    }
+
+    #[test]
+    fn projected_sampling_requires_the_root_us_survey_foot_scale() {
+        let accepts = |wkt| projected_sampling_units(Some("US Customary"), Some(wkt), false);
+        assert!(accepts(
+            r#"PROJCS["Example", GEOGCS["G",UNIT["Degree",0.017]],UNIT ["Foot_US",0.3048006096,AUTHORITY["EPSG","9003"]]]"#
+        ));
+        for wkt in [
+            r#"PROJCS["Example",UNIT["Foot_US",1]]"#,
+            r#"PROJCS["Example",UNIT["Foot_US",0.3048]]"#,
+            r#"PROJCS["Example",UNIT["Foot_US",NaN]]"#,
+            r#"PROJCS["Example",GEOGCS["G",UNIT["Foot_US",0.3048006096]],UNIT["metre",1]]"#,
+            r#"PROJCS["Example",GEOGCS["G",UNIT["Foot_US",0.3048006096]]]"#,
+            r#"PROJCS["Example",UNIT["Foot_US",0.3048006096],UNIT["Foot_US",0.3048006096]]"#,
+        ] {
+            assert!(!accepts(wkt), "{wkt}");
+        }
     }
 
     #[test]

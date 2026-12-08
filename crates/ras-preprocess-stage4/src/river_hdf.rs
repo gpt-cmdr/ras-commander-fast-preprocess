@@ -1,5 +1,9 @@
 //! Compile the authored reach and cross-section scaffold used by the 1D kernels.
 
+#[cfg(test)]
+#[path = "river_tin_qualification.rs"]
+mod tin_qualification;
+
 use std::io;
 
 use ras_commander_fast_preprocess_hdf::authored_geometry::river::River;
@@ -65,6 +69,7 @@ pub fn append(file: &mut File, river: &River) -> io::Result<()> {
         sections.iter().map(|xs| xs.cut_line.as_slice()),
     )?;
     let mut rows = Vec::new();
+    let has_levees = sections.iter().any(|xs| xs.levees.is_some());
     for xs in sections {
         for (value, width) in [
             (&river.names[0][..], 16),
@@ -88,40 +93,59 @@ pub fn append(file: &mut File, river: &River) -> io::Result<()> {
                 .rev()
                 .flat_map(f32::to_le_bytes),
         );
+        if has_levees {
+            rows.extend(
+                xs.levees
+                    .unwrap_or([MISSING; 4])
+                    .into_iter()
+                    .flat_map(f32::to_le_bytes),
+            );
+        }
         rows.extend(xs.elevation_count.to_le_bytes());
         rows.extend(xs.elevation_start.to_le_bytes());
         rows.extend(xs.elevation_step.to_le_bytes());
         rows.extend(xs.slices.into_iter().flat_map(i32::to_le_bytes));
-        rows.extend([u8::from(!xs.ineffective.is_empty()), 0, 0]);
+        rows.extend([u8::from(xs.ineffective_block_mode), 0, 0]);
         text_field(&mut rows, &xs.edited, 18)?;
     }
+    let mut fields = vec![
+        text("River", 16),
+        text("Reach", 16),
+        text("RS", 8),
+        text("Name", 16),
+        text("Description", 512),
+        ("Len Left", 4, F32),
+        ("Len Channel", 4, F32),
+        ("Len Right", 4, F32),
+        ("Left Bank", 4, F32),
+        ("Right Bank", 4, F32),
+        text("Friction Mode", 32),
+        ("Contr", 4, F32),
+        ("Expan", 4, F32),
+    ];
+    if has_levees {
+        fields.extend([
+            ("Left Levee Sta", 4, F32),
+            ("Left Levee Elev", 4, F32),
+            ("Right Levee Sta", 4, F32),
+            ("Right Levee Elev", 4, F32),
+        ]);
+    }
+    fields.extend([
+        ("HP Count", 4, I32),
+        ("HP Start Elev", 4, F32),
+        ("HP Vert Incr", 4, F32),
+        ("HP LOB Slices", 4, I32),
+        ("HP Chan Slices", 4, I32),
+        ("HP ROB Slices", 4, I32),
+        ("Ineff Block Mode", 1, U8),
+        ("Obstr Block Mode", 1, U8),
+        ("Default Centerline", 1, U8),
+        text("Last Edited", 18),
+    ]);
     scaffold.datasets.push(compound(
         &format!("{XS}/Attributes"),
-        &[
-            text("River", 16),
-            text("Reach", 16),
-            text("RS", 8),
-            text("Name", 16),
-            text("Description", 512),
-            ("Len Left", 4, F32),
-            ("Len Channel", 4, F32),
-            ("Len Right", 4, F32),
-            ("Left Bank", 4, F32),
-            ("Right Bank", 4, F32),
-            text("Friction Mode", 32),
-            ("Contr", 4, F32),
-            ("Expan", 4, F32),
-            ("HP Count", 4, I32),
-            ("HP Start Elev", 4, F32),
-            ("HP Vert Incr", 4, F32),
-            ("HP LOB Slices", 4, I32),
-            ("HP Chan Slices", 4, I32),
-            ("HP ROB Slices", 4, I32),
-            ("Ineff Block Mode", 1, U8),
-            ("Obstr Block Mode", 1, U8),
-            ("Default Centerline", 1, U8),
-            text("Last Edited", 18),
-        ],
+        &fields,
         sections.len(),
         rows,
     ));
@@ -365,6 +389,8 @@ mod tests {
             profile: vec![[0.0, 0.0], [10.0, 0.0]],
             roughness: vec![[0.0, 0.03]],
             ineffective: vec![],
+            ineffective_block_mode: false,
+            levees: None,
             expansion_contraction: [0.3, 0.1],
             elevation_start: 0.0,
             elevation_step: 1.0,

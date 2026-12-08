@@ -184,6 +184,22 @@ fn chunk_dimensions(
         ] => {
             maximum.fill(UNLIMITED);
         }
+        [
+            "Geometry",
+            "River Bank Lines" | "River Edge Lines",
+            leaf @ ("Polyline Info" | "Polyline Parts" | "Polyline Points"),
+        ]
+        | [
+            "Geometry",
+            "Cross Section Interpolation Surfaces",
+            leaf @ ("TIN Info" | "TIN Points" | "TIN Triangles"),
+        ] => {
+            maximum.fill(UNLIMITED);
+            if !matches!(*leaf, "Polyline Info" | "TIN Info") {
+                chunk[0] = row_capacity(dataset)?;
+            }
+        }
+        ["Geometry", "Cross Section Interpolation Surfaces", "Areas"] => {}
         ["Geometry", "Cross Sections", "Flow Distribution", leaf] => {
             let width = *shape.get(1).context("missing flow distribution width")?;
             ensure!(width > 0, "empty flow distribution width");

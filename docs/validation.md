@@ -1686,6 +1686,30 @@ Those two geometries have additional connections with rating-curve
 families. The public writer refuses them, along with the RM-03 bridge
 openings and multiple storage areas.
 
+### Structure-free 1D reach
+
+The public `build-hdf` command built ModPuls g02 and g03 from their authored
+project and geometry files alone. These examples use English units, one
+reach, authored GIS cut lines, and explicit cross-section hydraulic table
+grids. The writer generates bank and edge polylines, interpolation strip
+TINs, cross-section property tables and solver mappings.
+
+| HEC example | Dataset paths | Unique datasets | Attribute pairs | Link paths |
+|---|---:|---:|---:|---:|
+| ModPuls g02 | 84 | 80 | 88 | 103 |
+| ModPuls g03 | 84 | 80 | 88 | 103 |
+
+Both files passed `inspect` and `all --compare`. The Python full-file
+comparator and raw Rust HDF5 export matched every dataset and link. The
+87 semantic attribute pairs matched byte-for-byte. Only
+`/Geometry@Geometry Time` used the observation timestamp allowance.
+Each output matched all 176 interpolation strips, 8,614 XYZM rows,
+12,765 ordered triangle rows, and 176 areas. The scoped ContExp g02
+edge witness matched 354 of 354 spans. ContExp g02 includes an inline
+structure and remains outside the standalone 1D scope. The other two
+structure-free cases in the 43-pin 1D ledger, Mixed Flow Regime g01 and
+Ungaged Area Inflows g02, lack authored GIS cut lines and were refused.
+
 ### Mixed single-reach qualification witness
 
 A test-only carrier-free witness compiles the authored reach, cross sections,
@@ -1694,14 +1718,14 @@ It uses the existing lateral connectivity, 1D table, and mixed solver topology
 kernels. The witness accepts only authored inputs, raster layers, and the
 stripped mesh. The comparison reads the pinned HDF after generation.
 
-| HEC example | Byte-identical datasets | Reference dataset paths |
-|---|---:|---:|
-| Muncie g02 | 134 | 144 |
-| Muncie g04 | 141 | 151 |
+| HEC example | Original witness | With generated Mapper geometry | Reference dataset paths |
+|---|---:|---:|---:|
+| Muncie g02 | 134 | 142 | 144 |
+| Muncie g04 | 141 | 149 | 151 |
 
-The remaining paths contain Mapper bank and edge polylines and the
-interpolation surface TIN and areas. The retained authored inputs lack
-the independent Mapper line features and their source hashes. The right bound in `Geometry@Extents` differs by one binary64 ULP from the value parsed from the authored viewing rectangle.
-The two binary64 values have the same stored decimal representation.
-The test-only artifact omits the completion flag. The public mixed
+The expanded witness emits every dataset path. The generated edge polyline
+points and interpolation TIN points differ from the reference, and so does
+the interpolation source hash. The right bound in `Geometry@Extents`
+differs by one binary64 ULP from the value parsed from the authored viewing
+rectangle. The test artifact omits the completion flag. The public mixed
 `build-hdf` refusal remains in effect.
