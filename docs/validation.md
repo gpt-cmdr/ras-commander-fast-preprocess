@@ -429,9 +429,14 @@ the generated 1D and lateral data against that geometry and emits one bundle for
 hydraulic datasets when the bundle is computed. Write-back requires the target
 and the live source to match that record. Regenerate bundles that lack it.
 
-Stage-only CLI commands keep their mixed river guard. Bald Eagle requires
-bridge rating families on g06, g08 and g10 and
-inline structure products on g06 and g08. Mixed 7.0.1 remains in comparison scope.
+`all --compare --mixed-river-replay` compares 7.0.2 single-reach geometries
+that contain both a 2D mesh and 1D bridges. It runs the mesh kernels
+alongside the cross-section, inline auxiliary section, storage polygon
+area, solver connectivity, and default weir mapping kernels. The comparison
+uses the authored tables in the input HDF and its companion `.g##` where
+needed for topology. The flag requires whole-geometry comparison and
+refuses `--out`. The production bridge guard, the stage-only mixed river
+guard, and the 7.0.1 scope remain in effect.
 
 ### 3.10 Muncie
 
