@@ -62,13 +62,10 @@ fn trial(call: &Call, geometry: &BridgeGeometry) -> RangeTrial {
     {
         envelope = Some(upper.max(stage));
     }
-    // When standard step is the sole low-flow method, the energy-grade
-    // criterion brackets the low chord with that method's energy grade.
+    // When Standard Step supplies the low-flow result, its energy grade
+    // controls the low-chord bracket for an energy-grade pressure criterion.
     if geometry.high_flow.eg_criteria > 0.5
-        && geometry.methods.energy
-        && geometry.methods.yarnell_k.is_none()
-        && geometry.methods.momentum_cd.is_none()
-        && !geometry.methods.wspro
+        && call.low.method == MethodCode::StandardStep
         && call.energy_energy.is_finite()
     {
         envelope = Some(call.energy_energy);
