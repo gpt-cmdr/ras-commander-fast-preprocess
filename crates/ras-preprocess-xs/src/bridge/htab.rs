@@ -194,6 +194,16 @@ fn compared_headwater(call: &Call, use_energy_grade: bool) -> f32 {
     }
 }
 
+/// The elevation used to bracket the pressure transition.
+fn transition_target(chords: [(f32, f32); 2], roadway_floor: f32, prescribed_maximum: bool) -> f32 {
+    let [(_, high_downstream), (low_upstream, high_upstream)] = chords;
+    if !prescribed_maximum && roadway_floor < low_upstream {
+        roadway_floor
+    } else {
+        high_downstream.max(high_upstream) + 0.01
+    }
+}
+
 const MAX_TRIALS: u32 = 20;
 
 impl BridgeSolver<'_> {
@@ -219,16 +229,13 @@ impl BridgeSolver<'_> {
     /// Qmax/1000 probes, then the block-2 transition trials.
     pub fn range(&mut self) -> Result<Range> {
         let g = self.geometry();
-        let [(_, hc_ds), (lc_us, hc_us)] = g.chords;
+        let [_, (lc_us, _)] = g.chords;
         let max_flow = g.high_flow.max_flow;
         let finite = max_flow.is_finite() && max_flow > 0.0;
-        // Block 2 target: bridge field F, the higher high chord + 0.01
-        // (216.939987 on Beaver: the first two transition trials 16,953.03
-        // and 9,258.886 are bitwise only with it).
         let mut record = RangeRecord::new(
             finite.then_some(max_flow),
             g.hw_max,
-            hc_us.max(hc_ds) + 0.01,
+            transition_target(g.chords, g.upstream_deck_floor(), finite),
             lc_us,
         );
         // With standard step throughout, the low chord and deck do not
@@ -815,5 +822,19 @@ mod tests {
         assert_eq!(by_energy_grade.s_h, 11.25);
         assert_eq!(by_energy_grade.q_h, 250.0);
         assert_eq!(by_energy_grade.rec_h, 12.5);
+    }
+}
+
+#[cfg(test)]
+mod transition_target_tests {
+    use super::*;
+
+    #[test]
+    fn automatic_range_with_a_low_roadway_brackets_the_crest() {
+        let chords = [(74.0, 89.0), (74.0, 88.0)];
+        let target = transition_target(chords, 73.0, false);
+        assert_eq!(target, 73.0);
+        assert_eq!(transition_target(chords, 73.0, true), 89.0 + 0.01);
+        assert_eq!(transition_target(chords, 75.0, false), 89.0 + 0.01);
     }
 }
