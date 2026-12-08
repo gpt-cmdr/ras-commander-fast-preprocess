@@ -156,38 +156,78 @@ fn one_d_structure_and_mixed_geometry_refuse_before_write() {
     }
 }
 
-#[test]
-fn mixed_geometry_with_a_lateral_weir_still_refuses_before_preparation() {
-    let geometry = format!(
-        "{}Type RM Length L Ch R =6,1000,0,0,0\nStorage Area=Floodplain\nStorage Area Is2D=-1\n",
-        authored_reach()
+fn authored_mixed_layout() -> String {
+    let reach = authored_reach().replace(
+        "Exp/Cntr=",
+        "XS HTab Horizontal Distribution=5,5,5\nExp/Cntr=",
     );
-    for (text, units) in [
-        (geometry.clone(), "English Units"),
-        (geometry.clone(), "SI Units"),
+    let downstream = reach.find("Type RM Length L Ch R =1,100,").unwrap();
+    format!(
+        "{}Type RM Length L Ch R =6,1000,,,\nNode Last Edited Time=Jan/01/2000 00:00:00\n\
+         Lateral Weir End=,,,Floodplain\nLateral Weir Type=0\nLateral Weir Flap Gates=0\n\
+         Lateral Weir TW Multiple XS=0\nLW OverFlow Method 2D=0\nLW OverFlow Use Velocity Into 2D=0\n\
+         Lateral Weir Hagers EQN=0,,,,,\nLW Div RC=0,,,\nLateral Weir Pos=0\n\
+         Lateral Weir Connection Pos and Dist=0,\nLateral Weir SS=0.05,0.05,\n\
+         Lateral Weir WD=5\nLateral Weir Coef=2\nLateral Weir Distance=10\n\
+         Lateral Weir SE=2\n{:>8}{:>8}{:>8}{:>8}\nLateral Weir Centerline=2\n{:>16}{:>16}{:>16}{:>16}\n\
+         {}Storage Area=Floodplain\nStorage Area Is2D=-1\n",
+        &reach[..downstream],
+        0,
+        10,
+        100,
+        10,
+        100,
+        1900,
+        100,
+        1800,
+        &reach[downstream..]
+    )
+}
+
+#[test]
+fn mixed_admission_requires_explicit_mesh_and_mapper() {
+    let input = Inputs::new(&authored_mixed_layout());
+    input.assert_refused(input.build().output().unwrap(), "requires --mesh-hdf");
+    let outcome = input
+        .build()
+        .args(["--mesh-hdf", "unopened.mesh.hdf"])
+        .output()
+        .unwrap();
+    input.assert_refused(outcome, "requires --rasmap");
+}
+
+#[test]
+fn mixed_geometry_refuses_unqualified_components_before_write() {
+    let geometry = authored_mixed_layout();
+    for (text, units, reason) in [
+        (geometry.clone(), "SI Units", "requires English units"),
         (
-            geometry.replace("XS GIS Cut Line=2", "Unrecognized Geometry=2"),
+            geometry.replacen("XS GIS Cut Line=2", "Unrecognized Geometry=2", 1),
             "English Units",
+            "XS GIS Cut Line",
         ),
         (
-            format!("{geometry}Junct Name=Confluence\n"),
+            geometry.replacen("Lateral Weir Type=0", "Lateral Gate Group=Gate", 1),
             "English Units",
+            "unqualified lateral record",
         ),
         (
-            format!("{geometry}River Reach=River,Second Reach\n"),
+            geometry.replacen(
+                "Lateral Weir Type=0",
+                "Lateral Weir Type=0\nLateral Weir Type=1",
+                1,
+            ),
             "English Units",
+            "duplicate authored lateral record",
         ),
         (
-            format!("{geometry}Storage Area=Second Area\nStorage Area Is2D=-1\n"),
+            geometry.replacen(
+                "Lateral Weir Connection Pos and Dist=0,",
+                "Lateral Weir Connection Pos and Dist=1,10",
+                1,
+            ),
             "English Units",
-        ),
-        (
-            format!("{geometry}Type RM Length L Ch R =5,900,0,0,0\n"),
-            "English Units",
-        ),
-        (
-            format!("{geometry}Type RM Length L Ch R =3,900,0,0,0\n"),
-            "English Units",
+            "unqualified lateral tailwater position",
         ),
     ] {
         let input = Inputs::new(&text);
@@ -196,19 +236,23 @@ fn mixed_geometry_with_a_lateral_weir_still_refuses_before_preparation() {
             format!("Proj Title=Test\n{units}\nGeom File=g01\n"),
         )
         .unwrap();
-        let mapper = input.project.with_extension("rasmap");
-        fs::write(
-            &mapper,
-            r#"<RASMapper><Geometries><Layer Type="RASGeometry" Filename="Test.g01.hdf"><Layer Type="RASBankLines" Filename="banks.shp"/></Layer></Geometries></RASMapper>"#,
-        ).unwrap();
-        let outcome = input
-            .build()
-            .arg("--rasmap")
-            .arg(&mapper)
-            .args(["--mesh-hdf", "unopened.mesh.hdf"])
-            .output()
-            .unwrap();
-        input.assert_refused(outcome, "mixed 1D river and 2D");
+        input.assert_refused(input.build().output().unwrap(), reason);
+    }
+    for extra in [
+        "Junct Name=Confluence\n",
+        "River Reach=River,Second Reach\n",
+        "Storage Area=Second Area\nStorage Area Is2D=-1\n",
+        "Type RM Length L Ch R =2,900,0,0,0\n",
+        "Type RM Length L Ch R =3,900,0,0,0\n",
+        "Type RM Length L Ch R =4,900,0,0,0\n",
+        "Type RM Length L Ch R =5,900,0,0,0\n",
+        "Connection=Extra\nConnection Up SA=Floodplain\nConnection Dn SA=Floodplain\n",
+    ] {
+        let input = Inputs::new(&format!("{geometry}{extra}"));
+        input.assert_refused(
+            input.build().output().unwrap(),
+            "mixed 1D river and 2D geometry requires",
+        );
     }
 }
 

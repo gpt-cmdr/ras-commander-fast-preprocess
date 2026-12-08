@@ -1663,10 +1663,10 @@ different valid observation timestamps and reports each timestamp difference.
 | Muncie g04 | 2D flow-area subtree of a derived 2D-only fixture | 34 | 120 |
 
 All five comparisons matched within their stated scope. The three full HDFs
-passed `inspect` and `all --compare`. Both original mixed Muncie inputs
-returned exit code 3 and created no geometry HDF.
+passed `inspect` and `all --compare`. The mixed-reach writer is qualified
+separately below.
 
-The full comparisons include the generated `Fake River` / `Fake Reach`
+The full 2D comparisons include the generated `Fake River` / `Fake Reach`
 solver scaffold. Its two synthetic cross sections supply the property and
 flow-distribution tables. The packed 76-byte node attributes use space-padded
 ASCII fields of widths 16, 16, 8, 16 and 16, followed by an i32 solver node
@@ -1803,6 +1803,34 @@ CLI regression tests exercise the packed schema and the no-write refusal
 for storage-area endpoints, unsupported layouts, rating curves, missing
 explicit centerlines, multi-barrel groups and endpoints on or outside a
 mesh boundary.
+
+### Single-reach 1D and 2D geometry
+
+The mixed writer uses one English-unit river reach with authored GIS cut lines
+and explicit cross-section table grids, one US survey foot flow area, and
+qualified weir-only laterals from the reach to that area. It uses the authored
+reach, cuts, and bank stations to build the Mapper bank lines, edge lines, and
+interpolation surfaces. It combines those datasets with the mesh property
+tables, lateral weir connectivity, and mixed solver topology.
+
+| HEC example | Bitwise dataset paths | Attribute paths | Link paths | Bitwise round-trip products |
+|---|---:|---:|---:|---:|
+| Muncie g02 | 144 | 227 | 167 | 78 |
+| Muncie g04 | 151 | 234 | 174 | 86 |
+
+Both outputs use `Complete Geometry = "True"` and pass `inspect`. The strict
+comparison and raw HDF5 export match under the Muncie admission policy.
+The policy drops `/Geometry@Geometry Time` and allows differences in
+`/Geometry@Terrain File Date` and the sole flow area's `Data Date`,
+`Property Tables Last Computed`, and `Terrain File Date`. The geometry extents
+and both lateral `Last Edited` fields must match exactly. Staging the authored
+geometry file with a modification time later than the authored edits preserves
+those values.
+
+A separate timestamp control preserves the archived Muncie g04 geometry
+modification time of 26 December 2019 at 14:53:42 UTC. With
+`--local-tz America/Chicago` and a winter clock, both lateral `Last Edited`
+fields are capped to `26Dec2019 08:53:42`.
 
 ### HEC-RAS 7.0.2 authored double conversion
 

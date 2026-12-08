@@ -888,6 +888,11 @@ impl Scope {
         Self::classify(g, allow, false, false, false)
     }
 
+    /// Inspect the same provisional mixed reach layout admitted by the all command.
+    pub(crate) fn for_inspect(g: &GeometryHdf, allow: &[Component]) -> anyhow::Result<Self> {
+        Self::classify(g, allow, true, false, false)
+    }
+
     fn classify(
         g: &GeometryHdf,
         allow: &[Component],

@@ -440,6 +440,51 @@ impl Lateral {
         free_outflow: bool,
     ) -> Result<Self> {
         ensure!(parse_hec702_f64(station).is_ok(), "invalid lateral station");
+        if !free_outflow {
+            let mut singletons = std::collections::BTreeSet::new();
+            for key in lines.iter().filter_map(|line| {
+                line.trim_start()
+                    .split_once('=')
+                    .map(|(key, _)| key.trim_end())
+            }) {
+                if key.starts_with("Lateral ") || key.starts_with("LW ") {
+                    ensure!(
+                        matches!(
+                            key,
+                            "Lateral Weir Pos"
+                                | "Lateral Weir End"
+                                | "Lateral Weir Distance"
+                                | "Lateral Weir TW Multiple XS"
+                                | "Lateral Weir WD"
+                                | "Lateral Weir Coef"
+                                | "LW OverFlow Method 2D"
+                                | "LW OverFlow Use Velocity Into 2D"
+                                | "Lateral Weir WSCriteria"
+                                | "Lateral Weir Flap Gates"
+                                | "Lateral Weir Hagers EQN"
+                                | "Lateral Weir SS"
+                                | "Lateral Weir Type"
+                                | "Lateral Weir Connection Pos and Dist"
+                                | "Lateral Weir SE"
+                                | "Lateral Weir Centerline"
+                                | "Lateral Weir HW RS User Defined"
+                                | "Lateral Weir HW RS Station"
+                                | "Lateral Weir TW RS User Defined"
+                                | "Lateral Weir TW RS Station"
+                                | "LW Div RC"
+                        ),
+                        "unqualified lateral record {key}"
+                    );
+                    ensure!(
+                        matches!(
+                            key,
+                            "Lateral Weir HW RS Station" | "Lateral Weir TW RS Station"
+                        ) || singletons.insert(key),
+                        "duplicate authored lateral record {key}"
+                    );
+                }
+            }
+        }
         let ["", "", "", area] = fields(required(lines, "Lateral Weir End=")?)? else {
             anyhow::bail!("lateral tailwater must name a 2D area");
         };
@@ -502,6 +547,10 @@ impl Lateral {
         );
         let [downstream_position, downstream_distance] =
             fields(required(lines, "Lateral Weir Connection Pos and Dist=")?)?;
+        ensure!(
+            downstream_position == "0" && downstream_distance.is_empty(),
+            "unqualified lateral tailwater position or distance"
+        );
         let [positive, negative, invert] = fields(required(lines, "Lateral Weir SS=")?)?;
         let optional = |text: &str| {
             if text.is_empty() {

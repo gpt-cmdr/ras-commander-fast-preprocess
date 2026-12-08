@@ -193,7 +193,15 @@ fn compile_reach(args: &Args, authored: &str, timestamp: &str, layout: Layout) -
     } else {
         river_mapper::append(&mut file, &river)?;
     }
-    complete::append_metadata(&mut file, &[], 0, &[], timestamp, &RasterDates::default())?;
+    complete::append_metadata(
+        &mut file,
+        &[],
+        0,
+        0,
+        &[],
+        timestamp,
+        &RasterDates::default(),
+    )?;
     if inline || free_lateral {
         let attribute = if inline {
             "Inline Structure Count"
@@ -213,7 +221,7 @@ fn compile_reach(args: &Args, authored: &str, timestamp: &str, layout: Layout) -
 }
 
 // Bound the elevations evaluated in parallel and the packed slice tables.
-fn check_table_budget(river: &River, geometry: &xs::Geometry) -> Result<()> {
+pub(super) fn check_table_budget(river: &River, geometry: &xs::Geometry) -> Result<()> {
     const MAX_ROWS: u64 = 250_000;
     const MAX_SLICE_VALUES: u64 = 16 * 1024 * 1024;
     ensure!(

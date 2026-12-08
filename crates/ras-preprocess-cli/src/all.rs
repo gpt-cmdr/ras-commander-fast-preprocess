@@ -417,27 +417,10 @@ fn run_impl(
     // Under `--allow-unqualified-component`, unqualified 1D components get no tables.
     let mixed_river = scope.mixed_river || args.mixed_river_replay;
     let mixed_weir = if mixed_river {
-        let qualify = || -> anyhow::Result<_> {
-            let geometry = g.file().group("Geometry")?;
-            let attrs = ras_commander_fast_preprocess_hdf::attrs::decode_attributes(
-                &geometry.attributes()?,
-            );
-            anyhow::ensure!(
-                attrs
-                    .get("Complete Geometry")
-                    .and_then(ras_commander_fast_preprocess_hdf::AttrValue::as_str)
-                    .is_some_and(|s| s
-                        .trim_matches(|c: char| c == '\0' || c.is_whitespace())
-                        .eq_ignore_ascii_case("true")),
-                "mixed river write-back requires a completed native geometry"
-            );
-            let outcome = ras_commander_fast_preprocess_structures::run(g.file(), g.file())?
-                .context("the geometry has no lateral structures")?;
-            outcome
-                .weir_product
-                .context("the native lateral connectivity was not reproduced")
-        };
-        Some(qualify().map_err(|error| mixed_refusal(&scope, args, &version, &error))?)
+        Some(
+            verified_mixed_weir(&g)
+                .map_err(|error| mixed_refusal(&scope, args, &version, &error))?,
+        )
     } else {
         None
     };
@@ -1492,6 +1475,29 @@ fn same_stage2(a: &Stage2Products, b: &Stage2Products) -> bool {
 
 /// Subdirectory of an `all --out` bundle holding the 1D cross-section table bundle.
 pub const ONE_D_BUNDLE: &str = "1d";
+
+/// Check completion and lateral connectivity before using a mixed geometry.
+pub(crate) fn verified_mixed_weir(
+    g: &GeometryHdf,
+) -> anyhow::Result<ras_commander_fast_preprocess_structures::output::Dataset> {
+    let geometry = g.file().group("Geometry")?;
+    let attrs =
+        ras_commander_fast_preprocess_hdf::attrs::decode_attributes(&geometry.attributes()?);
+    anyhow::ensure!(
+        attrs
+            .get("Complete Geometry")
+            .and_then(ras_commander_fast_preprocess_hdf::AttrValue::as_str)
+            .is_some_and(|s| s
+                .trim_matches(|c: char| c == '\0' || c.is_whitespace())
+                .eq_ignore_ascii_case("true")),
+        "mixed river write-back requires a completed geometry"
+    );
+    let outcome = ras_commander_fast_preprocess_structures::run(g.file(), g.file())?
+        .context("the geometry has no lateral structures")?;
+    outcome
+        .weir_product
+        .context("the stored lateral connectivity was not reproduced")
+}
 
 fn mixed_refusal(
     scope: &crate::scope::Scope,

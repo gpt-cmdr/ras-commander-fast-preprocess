@@ -16,7 +16,8 @@ use ras_commander_fast_preprocess_xs::PROPERTY_TABLES;
 
 use super::dates::{DATE_FORMAT, RasterDates, local_zone};
 use super::{
-    Args, directory, one_d, placeholder, prepare_geometry, products, refusal, stages, storage,
+    Args, directory, mixed, one_d, placeholder, prepare_geometry, products, refusal, stages,
+    storage,
 };
 use crate::Common;
 
@@ -63,32 +64,51 @@ fn build(args: &Args, common: &Common, zone: &TimeZone) -> Result<File> {
             return one_d::compile_inline(args, &text, &timestamp)
                 .map_err(|error| refusal(format!("{error:#}")));
         }
-        Scope::Mesh | Scope::Storage2d => {}
+        Scope::Mixed | Scope::Mesh | Scope::Storage2d => {}
     }
+    let river = if scope == Scope::Mixed {
+        Some(
+            mixed::read_river(args, &text, zone, now)
+                .map_err(|error| refusal(format!("{error:#}")))?,
+        )
+    } else {
+        None
+    };
     let assemble = || {
         let (input, storage_name) = if scope == Scope::Storage2d {
             let area = StorageArea::parse(&text, Project::read(&args.prj)?.units)?;
             let name = area.name.clone();
             (
-                prepare_geometry(args, &text, Some(area), zone, now)?,
+                prepare_geometry(args, &text, Some(area), false, zone, now)?,
                 Some(name),
             )
         } else {
-            (prepare_geometry(args, &text, None, zone, now)?, None)
+            (
+                prepare_geometry(args, &text, None, river.is_some(), zone, now)?,
+                None,
+            )
         };
         Ok::<_, anyhow::Error>((input, storage_name))
     };
     let (input, storage_name) = assemble().map_err(|error| refusal(format!("{error:#}")))?;
     let raster_dates = RasterDates::read(&input.hdf, &args.out_hdf, zone, args.timestamp.is_some())
         .map_err(|error| refusal(format!("{error:#}")))?;
-    finish(
+    let result = finish(
         args,
         common,
         input,
         storage_name.as_deref(),
+        river.as_ref().map(|river| (river, text.as_str())),
         &timestamp,
         &raster_dates,
-    )
+    );
+    result.map_err(|error| {
+        if river.is_some() && !error.is::<crate::scope::Refused>() {
+            refusal(format!("{error:#}"))
+        } else {
+            error
+        }
+    })
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -96,6 +116,7 @@ enum Scope {
     River,
     FreeLateralRiver,
     InlineRiver,
+    Mixed,
     Mesh,
     Storage2d,
 }
@@ -105,20 +126,28 @@ fn authored_scope(text: &str) -> Result<Scope> {
     let has_river = counts.contains_key(&Component::RiverReaches)
         || counts.contains_key(&Component::CrossSections);
     if has_river {
-        let has_2d = text
+        let area_count = text
             .lines()
             .filter_map(|line| line.split_once('='))
-            .any(|(key, val)| key.trim() == "Storage Area Is2D" && val.trim() == "-1");
-        if has_2d {
-            return Err(refusal(
-                "mixed 1D river and 2D flow areas are unqualified".into(),
-            ));
-        }
-        if counts.get(&Component::RiverReaches) == Some(&1)
+            .filter(|(key, val)| key.trim() == "Storage Area Is2D" && val.trim() == "-1")
+            .count();
+        let single_reach = counts.get(&Component::RiverReaches) == Some(&1)
             && counts
                 .get(&Component::CrossSections)
-                .is_some_and(|&n| n >= 2)
-        {
+                .is_some_and(|&n| n >= 2);
+        if area_count != 0 {
+            if area_count == 1
+                && single_reach
+                && counts.len() == 3
+                && counts.contains_key(&Component::LateralStructures)
+            {
+                return Ok(Scope::Mixed);
+            }
+            return Err(refusal(format!(
+                "mixed 1D river and 2D geometry requires one reach, one 2D area, and only lateral weirs: {counts:?}"
+            )));
+        }
+        if single_reach {
             if counts.len() == 2 {
                 return Ok(Scope::River);
             }
@@ -163,6 +192,10 @@ fn finish(
     common: &Common,
     mut input: super::Input,
     storage_name: Option<&str>,
+    river: Option<(
+        &ras_commander_fast_preprocess_hdf::authored_geometry::river::River,
+        &str,
+    )>,
     timestamp: &str,
     raster_dates: &RasterDates,
 ) -> Result<File> {
@@ -193,17 +226,22 @@ fn finish(
         .map(|r| r.name.clone())
         .collect::<Vec<_>>();
     products::append(&mut input.hdf, &bundle, metric, &regions)?;
-    placeholder::append(
-        &mut input.hdf,
-        &areas,
-        &input.geometry.connections,
-        metric,
-        storage_name,
-    )?;
+    if let Some((river, authored)) = river {
+        mixed::append(&mut input.hdf, &args.out_hdf, &areas, river, authored)?;
+    } else {
+        placeholder::append(
+            &mut input.hdf,
+            &areas,
+            &input.geometry.connections,
+            metric,
+            storage_name,
+        )?;
+    }
     append_metadata(
         &mut input.hdf,
         &areas,
         input.geometry.connections.len(),
+        river.map_or(0, |(river, _)| river.laterals.len()),
         &input.calibration_hashes,
         timestamp,
         raster_dates,
@@ -238,6 +276,7 @@ pub(super) fn append_metadata(
     file: &mut File,
     areas: &[String],
     connections: usize,
+    laterals: usize,
     calibration_hashes: &[[u8; 32]],
     timestamp: &str,
     raster_dates: &RasterDates,
@@ -331,22 +370,13 @@ pub(super) fn append_metadata(
         (
             "Geometry/Structures".to_string(),
             [
-                "Bridge/Culvert Count",
-                "Connection Count",
-                "Inline Structure Count",
-                "Lateral Structure Count",
+                ("Bridge/Culvert Count", 0),
+                ("Connection Count", i32::try_from(connections)?),
+                ("Inline Structure Count", 0),
+                ("Lateral Structure Count", i32::try_from(laterals)?),
             ]
             .into_iter()
-            .map(|key| {
-                placeholder::i32_attr(
-                    key,
-                    if key == "Connection Count" {
-                        connections as i32
-                    } else {
-                        0
-                    },
-                )
-            })
+            .map(|(key, count)| placeholder::i32_attr(key, count))
             .chain([Attr {
                 name: "Has Bridge Opening (2D)".to_string(),
                 dtype: H5Type::Int {
@@ -387,10 +417,6 @@ fn completion_time(value: Option<&str>, now: Timestamp) -> Result<String> {
     let month = native_timestamp_month(value)?;
     Ok(format!("{}{month}{}", &value[..2], &value[5..]))
 }
-
-#[cfg(test)]
-#[path = "mixed_witness.rs"]
-mod mixed_witness;
 
 #[cfg(test)]
 mod tests {
@@ -462,7 +488,7 @@ mod tests {
                 ..File::default()
             };
             let dates = RasterDates::read(&file, &output, &zone, overridden)?;
-            append_metadata(&mut file, &[area.into()], 0, &[], &completion, &dates)?;
+            append_metadata(&mut file, &[area.into()], 0, 0, &[], &completion, &dates)?;
 
             for (path, attrs) in &file.group_attrs[..2] {
                 for (layer, _, utc, hours_west) in layers {

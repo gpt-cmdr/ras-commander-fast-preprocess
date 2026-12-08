@@ -100,7 +100,8 @@ reproduces by default and the opt-in corrections.
 
 The Windows 7.0.2 carrier-free cases cover pure 2D, one US survey foot
 storage area with an authored elevation-volume curve and one gated outlet
-to a single 2D area, and single-reach 1D layouts in English units.
+to a single 2D area, single-reach 1D layouts in English units, and one
+English-unit river reach connected to one 2D area by qualified lateral weirs.
 The storage outlet layout also supports ungated internal weirs in that
 2D area. Internal weirs with authored rating curves, culverts, bridge
 openings, or gates remain outside the carrier-free scope.
@@ -117,10 +118,13 @@ supports one undrawn broad-crested weir with zero skew, a single sluice
 gate group, and adjacent three-vertex upstream and two-vertex downstream
 cuts. It supports the legacy zero-count hydraulic table request, unsteady
 contraction and expansion coefficients, and cross-section minor losses.
-Other structure layouts, custom Mapper line features, raster associations,
-SI 1D layouts, multiple reaches, junctions, bridges, culverts, and multiple
-opening structures are outside this scope. The original mixed Muncie g02
-and g04 inputs are refused.
+The pure 1D writer requires a raster-free project. The mixed river writer
+requires explicit hydraulic table grids, a projected US survey foot Mapper
+project, and weir-only laterals from the reach to its sole 2D area.
+The writers refuse independent Mapper bank, edge, or interpolation inputs,
+SI river layouts, multiple reaches, junctions, bridges, culverts, multiple
+opening structures, and unsupported lateral controls. Additional connections
+are outside the mixed river layout.
 
 The 2D writer requires both a Mapper project and a mesh handoff. It refuses
 SI and multipart storage areas, storage-area calibration overrides, pipe
