@@ -135,6 +135,68 @@ fn bridge_tables_match_native_on_p05() {
     assert_eq!(bridges["family_of_curves"]["status"], "refused");
 }
 
+/// Rebuild the dataset layout from the finished curve points and per-curve counts.
+#[test]
+fn bridge_rating_product_layout_matches_retained_curves() {
+    use ras_commander_fast_preprocess_structures::output::{bridge_rating_products, compare_group};
+
+    let Some(path) = fixture("bald-p05", "g03") else {
+        return;
+    };
+    let file = Hdf5File::open(&path).unwrap();
+    let root = "Geometry/Structures/Property Tables";
+    let (families, _) = file.group(root).unwrap().member_names().unwrap();
+    assert_eq!(families.len(), 7);
+    let mut point_count = 0;
+    let mut free_flow_count = 0;
+    let mut submerged_count = 0;
+    for family in families {
+        let path = format!("{root}/{family}");
+        let info = file.dataset(&format!("{path}/Info")).unwrap();
+        let values = file.dataset(&format!("{path}/Values")).unwrap();
+        let info_bytes = info.read_raw_bytes().unwrap();
+        let value_bytes = values.read_raw_bytes().unwrap();
+        let points: Vec<[f32; 2]> = value_bytes
+            .chunks_exact(8)
+            .map(|row| {
+                [
+                    f32::from_le_bytes(row[..4].try_into().unwrap()),
+                    f32::from_le_bytes(row[4..].try_into().unwrap()),
+                ]
+            })
+            .collect();
+        let mut remaining = points.as_slice();
+        let mut curves = Vec::new();
+        for row in info_bytes.chunks_exact(8) {
+            let count = usize::try_from(i32::from_le_bytes(row[4..].try_into().unwrap())).unwrap();
+            let (curve, rest) = remaining.split_at(count);
+            curves.push(curve);
+            remaining = rest;
+        }
+        assert!(remaining.is_empty(), "{path}");
+        let (free_flow, submerged) = curves.split_first().unwrap();
+        point_count += points.len();
+        free_flow_count += free_flow.len();
+        submerged_count += submerged.len();
+        let products = bridge_rating_products(free_flow, submerged).unwrap();
+        for (name, dataset) in [("Info", info), ("Values", values)] {
+            let shape: Vec<_> = products[name].shape.iter().map(|&dim| dim as u64).collect();
+            assert_eq!(shape, dataset.shape(), "{path}/{name}");
+        }
+        let parity = compare_group(&file, &path, &products).unwrap();
+        for name in ["Info", "Values"] {
+            assert_eq!(
+                parity[name]["bitwise"], true,
+                "{path}/{name}: {}",
+                parity[name]
+            );
+        }
+    }
+    assert_eq!(point_count, 11_838);
+    assert_eq!(free_flow_count, 601);
+    assert_eq!(submerged_count, 400);
+}
+
 /// RasGeomPreprocess inventory: IBC nodes, node rows, Property Tables and the placeholder 1D
 /// network match native on every Bald Eagle fixture.
 #[test]
