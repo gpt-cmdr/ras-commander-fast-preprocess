@@ -612,7 +612,7 @@ def write_back(
                 raise ValueError("Complete Geometry is not True")
             if one_d:
                 checks = xs.check_target(f, xs_manifest, source, retain_connectivity=True)
-                checks.extend(xs.validate(xs_manifest, xs_arrays))
+                checks.extend(xs.validate(xs_manifest, xs_arrays, f))
                 structure_attrs = f.get("Geometry/Structures/Attributes")
                 if structure_attrs is not None and any(
                     t.strip() == b"Lateral" for t in structure_attrs["Type"]

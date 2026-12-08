@@ -366,10 +366,7 @@ fn parse_text_sa_2d(text: &str) -> ParsedTextSa2d {
                         .or_else(|| line.strip_prefix("To 2D Area="))
                     {
                         c.dn = Some(v.trim().to_string());
-                    } else if line.starts_with("Culvert=")
-                        || line.starts_with("Connection Culv=")
-                        || line.starts_with("Conn Culv")
-                    {
+                    } else if ras_commander_fast_preprocess_hdf::features::is_connection_culvert_record(line) {
                         c.has_culvert = true;
                     } else if let Some(v) = line
                         .strip_prefix("Conn Use RC Family=")

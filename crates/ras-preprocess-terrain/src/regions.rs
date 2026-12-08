@@ -113,12 +113,25 @@ fn layer_classes(g: &GeometryHdf) -> Stage2Result<Option<Vec<String>>> {
 /// Compute `Geometry/Land Cover (Manning's n)` for geometry `g`; `None` when the geometry has no
 /// calibration region (neither in the plain text beside it nor in the HDF).
 pub fn compute_land_cover_regions(g: &GeometryHdf) -> Stage2Result<Option<LandCoverRegions>> {
-    let text = read_land_cover_text(g.path())
-        .map_err(err)?
-        .filter(|t| !t.regions.is_empty());
+    let text = read_land_cover_text(g.path()).map_err(err)?;
+    compute_regions(g, text.as_ref())
+}
+
+/// Compute membership and calibration tables from an explicit authored geometry.
+pub fn compute_land_cover_regions_from_text(
+    g: &GeometryHdf,
+    text: &ras_commander_fast_preprocess_hdf::regions::TextLandCover,
+) -> Stage2Result<Option<LandCoverRegions>> {
+    compute_regions(g, Some(text))
+}
+
+fn compute_regions(
+    g: &GeometryHdf,
+    text: Option<&ras_commander_fast_preprocess_hdf::regions::TextLandCover>,
+) -> Stage2Result<Option<LandCoverRegions>> {
     let mut out = LandCoverRegions::default();
     let mut names: Vec<String> = Vec::new();
-    match &text {
+    match text.filter(|t| !t.regions.is_empty()) {
         Some(t) => {
             out.source = "plain-text";
             // With a land-cover association the rows are the layer's classes; without one
@@ -265,7 +278,7 @@ fn converted_ring(parts: &[Vec<[f64; 2]>]) -> Vec<[f64; 2]> {
 /// - Extent: the area's `Extents` attribute (min X, max X, min Y, max Y).
 /// - Bins: round(N / 32), ties to even, clamped to 1..=4096, where N counts the virtual cells
 ///   too (`Cells Center Coordinate` length), laid out by the 10,000-pixel raster rule
-///   ([`RasterGrid::fit`]: ×1.01, centred). Muncie g04: 180 bins, 9 × 18 of 449.35 ft.
+///   ([`RasterGrid::fit`]: Ã—1.01, centred). Muncie g04: 180 bins, 9 Ã— 18 of 449.35 ft.
 /// - Each real cell is listed in every bin its polygon (face-point ring with the faces'
 ///   perimeter points) partially covers, in ascending cell order (7.0.2 sorts each bin).
 pub struct CellBinIndex {
@@ -359,7 +372,7 @@ impl CellBinIndex {
 }
 
 /// Flag the bins of `grid` that the ring (implicitly closed) partially covers: the open bin
-/// meets an edge or holds a vertex, or the bin centre lies inside the ring (even–odd). For a
+/// meets an edge or holds a vertex, or the bin centre lies inside the ring (evenâ€“odd). For a
 /// simple ring this is "intersection area > 0": a ring touching a bin only along its edge or at
 /// a corner does not flag it.
 /// Newly flagged bins are appended to `touched`.
@@ -429,7 +442,7 @@ fn partial_cover(
             }
         }
     }
-    // Bins wholly inside the ring: even–odd scanline at each bin row's centre.
+    // Bins wholly inside the ring: evenâ€“odd scanline at each bin row's centre.
     let w = grid.row_col_range(bx0, bx1, by0, by1);
     let (r0, r1) = clamp_rows(w.min_row, w.max_row);
     let (c0, c1) = clamp_cols(w.min_col, w.max_col);
@@ -461,7 +474,7 @@ fn partial_cover(
     }
 }
 
-/// Whether segment `p`–`q` passes through the open interior of bin `(r, c)`: Liang–Barsky clip
+/// Whether segment `p`â€“`q` passes through the open interior of bin `(r, c)`: Liangâ€“Barsky clip
 /// to the closed bin, then the clipped piece's midpoint strictly inside.
 fn segment_crosses_open(grid: &RasterGrid, r: i32, c: i32, p: [f64; 2], q: [f64; 2]) -> bool {
     let (x0, x1, y0, y1) = (

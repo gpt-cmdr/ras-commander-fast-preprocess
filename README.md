@@ -86,6 +86,23 @@ cargo build --release -p ras-commander-fast-preprocess-cli
 
 When built from source, the binary is `target/release/ras-preprocess` (`ras-preprocess.exe` on Windows). Prebuilt Windows and Linux binaries are also attached to each GitHub release. The workspace builds on `x86_64-pc-windows-msvc` and `x86_64-unknown-linux-gnu`, and both builds write identical tables.
 
+## Build a geometry HDF from a mesh
+
+For qualified HEC-RAS 7.0.2 pure 2D geometries, pass the authored files and a
+mesh-only handoff to build a new geometry HDF:
+
+```text
+ras-preprocess build-hdf --prj Project.prj --geom Project.g01 --rasmap Project.rasmap --mesh-hdf Project.g01.mesh.hdf --out-hdf Project.g01.hdf
+```
+
+Choose a declared Mapper layer by name or filename with `--terrain` or
+`--land-cover` when automatic selection is ambiguous. Supply optional
+classification layers explicitly. The command checks the authored geometry and
+mesh before computing, then creates the destination without replacing an
+existing file. See the [carrier-free validation record](docs/validation.md#carrier-free-geometry-hdf)
+for tested layouts and [known gaps](docs/known-gaps.md#carrier-free-geometry-hdf-scope)
+for refusals.
+
 ## Run
 
 ```text
