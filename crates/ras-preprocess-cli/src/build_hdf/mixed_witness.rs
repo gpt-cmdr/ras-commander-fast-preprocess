@@ -3,10 +3,7 @@
 use super::*;
 use clap::Parser;
 use ras_commander_fast_preprocess_hdf::{GeometryHdf, authored_geometry::river::River};
-use ras_commander_fast_preprocess_stage4::{
-    h5write::{AsciiPadding, Field},
-    lateral_hdf, river_hdf,
-};
+use ras_commander_fast_preprocess_stage4::{h5write::Field, lateral_hdf, river_hdf};
 use ras_commander_fast_preprocess_xs as xs;
 
 #[path = "break_precision.rs"]
@@ -105,42 +102,7 @@ fn compile_mixed_geometry_scaffold_and_solver() -> Result<()> {
         )],
     ));
     placeholder::append_xs_tables(&mut input.hdf, tables, metric);
-    for product in topology.products {
-        let dtype = match product.element {
-            xs::Element::I32 => H5Type::Int {
-                size: 4,
-                signed: true,
-            },
-            xs::Element::F32 => H5Type::Float { size: 4 },
-            xs::Element::F64 => H5Type::Float { size: 8 },
-            xs::Element::Text(width) => H5Type::FixedAscii {
-                len: u32::try_from(width)?,
-                padding: AsciiPadding::SpacePad,
-            },
-            xs::Element::NodeAttributes => placeholder::node_attributes_type(),
-        };
-        input.hdf.datasets.push(placeholder::raw(
-            product.path,
-            dtype,
-            product.shape.into_iter().map(|n| n as u64).collect(),
-            product.bytes,
-        ));
-    }
-    for attr in topology.attributes {
-        if let Some((_, attrs)) = input
-            .hdf
-            .group_attrs
-            .iter_mut()
-            .find(|(path, _)| path == &attr.group)
-        {
-            attrs.push(placeholder::i32_attr(&attr.name, attr.value));
-        } else {
-            input.hdf.group_attrs.push((
-                attr.group,
-                vec![placeholder::i32_attr(&attr.name, attr.value)],
-            ));
-        }
-    }
+    placeholder::append_topology(&mut input.hdf, topology)?;
     append_metadata(
         &mut input.hdf,
         &area_names,

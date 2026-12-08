@@ -205,6 +205,44 @@ pub(super) fn append(
     Ok(())
 }
 
+#[cfg(test)]
+pub(super) fn append_topology(file: &mut File, topology: xs::Topology) -> Result<()> {
+    for product in topology.products {
+        let dtype = match product.element {
+            xs::Element::I32 => H5Type::Int {
+                size: 4,
+                signed: true,
+            },
+            xs::Element::F32 => H5Type::Float { size: 4 },
+            xs::Element::F64 => H5Type::Float { size: 8 },
+            xs::Element::Text(width) => H5Type::FixedAscii {
+                len: u32::try_from(width)?,
+                padding: AsciiPadding::SpacePad,
+            },
+            xs::Element::NodeAttributes => node_attributes_type(),
+        };
+        file.datasets.push(raw(
+            product.path,
+            dtype,
+            product.shape.into_iter().map(|n| n as u64).collect(),
+            product.bytes,
+        ));
+    }
+    for attr in topology.attributes {
+        if let Some((_, attrs)) = file
+            .group_attrs
+            .iter_mut()
+            .find(|(path, _)| path == &attr.group)
+        {
+            attrs.push(i32_attr(&attr.name, attr.value));
+        } else {
+            file.group_attrs
+                .push((attr.group, vec![i32_attr(&attr.name, attr.value)]));
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn append_xs_tables(file: &mut File, tables: xs::Tables, metric: bool) {
     let (length, area, flow, velocity, shear) = if metric {
         ("m", "m^2", "m^3/s", "1/m^2", "N*s^2/m^8")

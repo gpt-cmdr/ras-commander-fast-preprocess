@@ -150,7 +150,7 @@ fn finish(
 
 const PROPERTY_TABLES_ALIAS: &str = "Geometry/GeomPreprocess/Property Tables";
 
-fn write_new(path: &Path, file: &File) -> Result<()> {
+pub(super) fn write_new(path: &Path, file: &File) -> Result<()> {
     // Native exposes the same group and its tables through both paths.
     let data = h5write::encode_native_geometry_with_group_link(
         file,
@@ -170,7 +170,7 @@ fn write_new(path: &Path, file: &File) -> Result<()> {
     Ok(())
 }
 
-fn append_metadata(
+pub(super) fn append_metadata(
     file: &mut File,
     areas: &[String],
     connections: usize,

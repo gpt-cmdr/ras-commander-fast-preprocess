@@ -25,6 +25,8 @@ pub struct CrossSection {
     pub profile: Vec<[f32; 2]>,
     pub roughness: Vec<[f32; 2]>,
     pub ineffective: Vec<Ineffective>,
+    pub ineffective_block_mode: bool,
+    pub levees: Option<[f32; 4]>,
     pub expansion_contraction: [f32; 2],
     pub elevation_start: f32,
     pub elevation_step: f32,
@@ -66,6 +68,15 @@ impl River {
     /// Read the authored reach and its cross sections. Lateral nodes are
     /// parsed separately when compiling their structure records.
     pub fn parse(text: &str) -> Result<Self> {
+        Self::parse_reach(text, false)
+    }
+
+    /// Read a structure-free reach with older levee and ineffective-flow cards.
+    pub fn parse_legacy_1d(text: &str) -> Result<Self> {
+        Self::parse_reach(text, true)
+    }
+
+    fn parse_reach(text: &str, legacy_1d: bool) -> Result<Self> {
         let lines = text.lines().collect::<Vec<_>>();
         let mut reaches = lines
             .iter()
@@ -123,11 +134,16 @@ impl River {
                     );
                     previous_station = numeric;
                     sections.push(
-                        CrossSection::parse(&block[..end], station, [left, channel, right])
-                            .with_context(|| format!("cross section {station}"))?,
+                        CrossSection::parse(
+                            &block[..end],
+                            station,
+                            [left, channel, right],
+                            legacy_1d,
+                        )
+                        .with_context(|| format!("cross section {station}"))?,
                     );
                 }
-                "6" => {
+                "6" if !legacy_1d => {
                     let upstream = sections.last().context("lateral has no upstream section")?;
                     laterals.push(
                         Lateral::parse(&block[..end], station, &upstream.station, node)
@@ -265,7 +281,7 @@ impl Lateral {
 }
 
 impl CrossSection {
-    fn parse(lines: &[&str], station: &str, lengths: [&str; 3]) -> Result<Self> {
+    fn parse(lines: &[&str], station: &str, lengths: [&str; 3], legacy_1d: bool) -> Result<Self> {
         ensure!(
             !lines.iter().any(|line| {
                 ["#XS Levee=", "#XS Block=", "XS Lid=", "Pilot Channel="]
@@ -307,7 +323,10 @@ impl CrossSection {
         let [start, step, count] = fields(required(lines, "XS HTab Starting El and Incr=")?)?;
         let elevation_count = count.parse::<i32>()?;
         let elevation_step = number(step)?;
-        let slices = super::csv::<i32, 3>(required(lines, "XS HTab Horizontal Distribution=")?)?;
+        let slices = match super::field(lines, "XS HTab Horizontal Distribution=") {
+            None if legacy_1d => [5; 3],
+            _ => super::csv::<i32, 3>(required(lines, "XS HTab Horizontal Distribution=")?)?,
+        };
         ensure!(
             elevation_count > 0 && elevation_step > 0.0 && slices.iter().all(|&n| n > 0),
             "invalid cross-section hydraulic table grid"
@@ -317,6 +336,18 @@ impl CrossSection {
             expansion_contraction.iter().all(|v| v.is_finite()),
             "invalid expansion or contraction"
         );
+        let basic = legacy_1d
+            && super::field(lines, "#XS Ineff=").is_some_and(|card| {
+                card.split_once(',')
+                    .is_some_and(|(_, mode)| mode.trim() == "0")
+            });
+        let ineffective = if basic {
+            let bounds = [profile[0][0], profile[profile.len() - 1][0]];
+            parse_basic_ineffective(lines, bounds)?
+        } else {
+            parse_ineffective(lines)?
+        };
+        let ineffective_block_mode = !basic && !ineffective.is_empty();
         Ok(Self {
             station: station.to_owned(),
             edited: native_date(required(lines, "Node Last Edited Time=")?)?,
@@ -325,7 +356,13 @@ impl CrossSection {
             cut_line,
             profile,
             roughness,
-            ineffective: parse_ineffective(lines)?,
+            ineffective,
+            ineffective_block_mode,
+            levees: if legacy_1d {
+                parse_legacy_levees(lines)?
+            } else {
+                None
+            },
             expansion_contraction,
             elevation_start: number(start)?,
             elevation_step,
@@ -367,6 +404,87 @@ fn parse_roughness(lines: &[&str]) -> Result<Vec<[f32; 2]>> {
         .iter()
         .map(|&[s, n, _]| [s, n])
         .collect())
+}
+
+fn parse_legacy_levees(lines: &[&str]) -> Result<Option<[f32; 4]>> {
+    let Some(card) = super::field(lines, "Levee=") else {
+        return Ok(None);
+    };
+    let [left, ls, le, right, rs, re, lm, rm] = fields(card)?;
+    ensure!(lm == "0" && rm == "0", "unqualified legacy levee mode");
+    let decode = |flag, station: &str, elevation: &str| -> Result<[f32; 2]> {
+        match flag {
+            "0" if station.is_empty() && elevation.is_empty() => Ok([super::NET_NAN; 2]),
+            "-1" => Ok([
+                number(station)?,
+                if elevation.is_empty() {
+                    super::NET_NAN
+                } else {
+                    number(elevation)?
+                },
+            ]),
+            _ => anyhow::bail!("invalid legacy levee side"),
+        }
+    };
+    let [ls, le] = decode(left, ls, le)?;
+    let [rs, re] = decode(right, rs, re)?;
+    Ok(Some([ls, le, rs, re]))
+}
+
+fn parse_basic_ineffective(lines: &[&str], bounds: [f32; 2]) -> Result<Vec<Ineffective>> {
+    let (card, data) = header(lines, "#XS Ineff=").context("missing ineffective-flow count")?;
+    ensure!(
+        fields::<2>(card)? == ["2", "0"] && data.len() >= 3,
+        "unqualified basic ineffective-flow layout"
+    );
+    let row = data[0];
+    ensure!(
+        row.is_ascii() && row.len() == 48 && data[1] == "Permanent Ineff=",
+        "malformed basic ineffective-flow row"
+    );
+    let values = row
+        .as_bytes()
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|cell| std::str::from_utf8(cell).map(str::trim))
+        .collect::<Result<Vec<_>, _>>()?;
+    let flags = data[2].split_whitespace().collect::<Vec<_>>();
+    let [a, b] = flags.as_slice() else {
+        anyhow::bail!("malformed basic ineffective-flow flags");
+    };
+    let sides = [
+        (values[0], values[1], values[2], *a),
+        (values[4], values[3], values[5], *b),
+    ];
+    let mut blocked = Vec::new();
+    for (side, (zero, station, elevation, flag)) in sides.into_iter().enumerate() {
+        ensure!(
+            zero == "0" && matches!(flag, "T" | "F"),
+            "malformed basic ineffective-flow side"
+        );
+        if station.is_empty() && elevation.is_empty() {
+            continue;
+        }
+        let station = number(station)?;
+        let elevation = number(elevation)?;
+        ensure!(
+            bounds[0] <= station && station <= bounds[1],
+            "basic ineffective-flow station outside profile"
+        );
+        let [left, right] = if side == 0 {
+            [bounds[0], station]
+        } else {
+            [station, bounds[1]]
+        };
+        blocked.push(Ineffective {
+            left,
+            right,
+            elevation,
+            permanent: flag == "T",
+        });
+    }
+    Ok(blocked)
 }
 
 fn parse_ineffective(lines: &[&str]) -> Result<Vec<Ineffective>> {
@@ -472,6 +590,35 @@ mod tests {
                 "{error:#}"
             );
         }
+    }
+
+    #[test]
+    fn legacy_levees_preserve_missing_elevations_and_refuse_other_modes() {
+        assert!(parse_legacy_levees(&[]).unwrap().is_none());
+        let levees = parse_legacy_levees(&["Levee=-1,10,, -1,90,55,0,0"])
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            levees.map(f32::to_bits),
+            [10.0, super::super::NET_NAN, 90.0, 55.0].map(f32::to_bits)
+        );
+        assert!(parse_legacy_levees(&["Levee=-1,10,,0,,,1,0"]).is_err());
+        assert!(parse_legacy_levees(&["Levee=0,10,,0,,,0,0"]).is_err());
+    }
+
+    #[test]
+    fn legacy_ineffective_sides_use_profile_limits_and_skip_an_inactive_side() {
+        let row = format!("{:>8}{:>8}{:>8}{:>8}{:>8}{:>8}", 0, "", "", 75, 0, 42);
+        let cards = ["#XS Ineff=2,0", &row, "Permanent Ineff=", "F  T"];
+        let blocks = parse_basic_ineffective(&cards, [-10.0, 110.0]).unwrap();
+        assert_eq!(blocks.len(), 1);
+        let side = &blocks[0];
+        assert_eq!(
+            (side.left, side.right, side.elevation, side.permanent),
+            (75.0, 110.0, 42.0, true)
+        );
+        assert!(parse_basic_ineffective(&cards, [-10.0, 70.0]).is_err());
+        assert!(parse_ineffective(&cards).is_err());
     }
 
     #[test]

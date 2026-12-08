@@ -7,6 +7,9 @@ mod sa_scaffold;
 mod storage;
 
 #[cfg(test)]
+mod one_d_witness;
+
+#[cfg(test)]
 mod sa_witness;
 
 // Carrier-free geometry preparation from authored inputs and a validated mesh.
