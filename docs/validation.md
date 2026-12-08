@@ -1822,7 +1822,15 @@ Both outputs use `Complete Geometry = "True"` and pass `inspect`. The strict
 comparison and raw HDF5 export match under the Muncie admission policy.
 The policy drops `/Geometry@Geometry Time` and allows differences in
 `/Geometry@Terrain File Date` and the sole flow area's `Data Date`,
-`Property Tables Last Computed`, and `Terrain File Date`. The geometry extents
+`Property Tables Last Computed`, and `Terrain File Date`. For fresh carrier-free
+builds, `build-hdf` writes each bound raster layer's modification time in
+compiling-host local time (using the `--local-tz` zone rule with DST on the
+file's modification date, truncated to whole seconds) identically to `/Geometry`
+and each 2D flow area. When native HEC-RAS runs against an existing carrier
+`.g##.hdf` that already carries `/Geometry` raster file dates, native preserves
+those carried `/Geometry` values verbatim while rewriting area dates to local
+time; comparisons against such carrier-staged native references keep a scoped
+carry-forward timestamp exception on `/Geometry`. The geometry extents
 and both lateral `Last Edited` fields must match exactly. Staging the authored
 geometry file with a modification time later than the authored edits preserves
 those values.

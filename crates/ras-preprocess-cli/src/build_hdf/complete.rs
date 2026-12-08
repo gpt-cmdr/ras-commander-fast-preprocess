@@ -14,9 +14,7 @@ use ras_commander_fast_preprocess_hdf::{
 use ras_commander_fast_preprocess_stage4::h5write::{self, Attr, File, H5Type, Values};
 use ras_commander_fast_preprocess_xs::PROPERTY_TABLES;
 
-use super::dates::{
-    DATE_FORMAT, RASTER_LAYERS, RasterDates, local_zone, read_carried_geometry_dates,
-};
+use super::dates::{DATE_FORMAT, RASTER_LAYERS, RasterDates, local_zone};
 use super::{
     Args, directory, mixed, one_d, placeholder, prepare_geometry, products, refusal, stages,
     storage,
@@ -55,26 +53,14 @@ fn build(args: &Args, common: &Common, zone: &TimeZone) -> Result<File> {
         .map_err(|error| refusal(format!("{error:#}")))?;
     match scope {
         Scope::River => {
-            if let Some(prior) = args.prior_geometry_hdf.as_deref() {
-                read_carried_geometry_dates(prior)
-                    .map_err(|error| refusal(format!("{error:#}")))?;
-            }
             return one_d::compile(args, &text, &timestamp)
                 .map_err(|error| refusal(format!("{error:#}")));
         }
         Scope::FreeLateralRiver => {
-            if let Some(prior) = args.prior_geometry_hdf.as_deref() {
-                read_carried_geometry_dates(prior)
-                    .map_err(|error| refusal(format!("{error:#}")))?;
-            }
             return one_d::compile_free_lateral(args, &text, &timestamp)
                 .map_err(|error| refusal(format!("{error:#}")));
         }
         Scope::InlineRiver => {
-            if let Some(prior) = args.prior_geometry_hdf.as_deref() {
-                read_carried_geometry_dates(prior)
-                    .map_err(|error| refusal(format!("{error:#}")))?;
-            }
             return one_d::compile_inline(args, &text, &timestamp)
                 .map_err(|error| refusal(format!("{error:#}")));
         }
@@ -105,14 +91,8 @@ fn build(args: &Args, common: &Common, zone: &TimeZone) -> Result<File> {
         Ok::<_, anyhow::Error>((input, storage_name))
     };
     let (input, storage_name) = assemble().map_err(|error| refusal(format!("{error:#}")))?;
-    let raster_dates = RasterDates::read(
-        &input.hdf,
-        &args.out_hdf,
-        zone,
-        args.timestamp.is_some(),
-        args.prior_geometry_hdf.as_deref(),
-    )
-    .map_err(|error| refusal(format!("{error:#}")))?;
+    let raster_dates = RasterDates::read(&input.hdf, &args.out_hdf, zone, args.timestamp.is_some())
+        .map_err(|error| refusal(format!("{error:#}")))?;
     let result = finish(
         args,
         common,
@@ -343,7 +323,6 @@ pub(super) fn append_metadata(
             }
         }
         if path == "Geometry" || area_index.is_some() {
-            let is_area = area_index.is_some();
             for layer in RASTER_LAYERS {
                 if !attrs.iter().any(|a| {
                     a.name == format!("{layer} Filename")
@@ -351,16 +330,11 @@ pub(super) fn append_metadata(
                 }) {
                     continue;
                 }
+                let date = raster_dates.get(layer).unwrap_or(&upper_timestamp);
                 if layer != "Terrain" {
-                    let modified = raster_dates
-                        .get(layer, "Date Last Modified", is_area)
-                        .unwrap_or(&upper_timestamp);
-                    attrs.push(Attr::text(&format!("{layer} Date Last Modified"), modified));
+                    attrs.push(Attr::text(&format!("{layer} Date Last Modified"), date));
                 }
-                let file_date = raster_dates
-                    .get(layer, "File Date", is_area)
-                    .unwrap_or(&upper_timestamp);
-                attrs.push(Attr::text(&format!("{layer} File Date"), file_date));
+                attrs.push(Attr::text(&format!("{layer} File Date"), date));
                 let assoc_path = format!("{path}/{layer}");
                 if area_index.is_some()
                     && layer != "Land Cover"
@@ -458,24 +432,6 @@ mod tests {
         Some(std::str::from_utf8(bytes).expect("utf-8 attribute"))
     }
 
-    fn write_prior_hdf(
-        path: &Path,
-        geometry_attrs: Vec<Attr>,
-        area_attrs: Vec<Attr>,
-    ) -> Result<()> {
-        let mut group_attrs = vec![("Geometry".to_owned(), geometry_attrs)];
-        if !area_attrs.is_empty() {
-            group_attrs.push((format!("{FLOW_AREAS_GROUP}/BaldEagleCr"), area_attrs));
-        }
-        let prior = File {
-            attrs: vec![Attr::text("File Type", "HEC-RAS Geometry")],
-            group_attrs,
-            ..File::default()
-        };
-        std::fs::write(path, h5write::encode(&prior))?;
-        Ok(())
-    }
-
     #[test]
     fn source_file_dates_use_the_mtime_rule_for_each_instant() -> Result<()> {
         use jiff::civil::DateTime;
@@ -543,7 +499,7 @@ mod tests {
                 ],
                 ..File::default()
             };
-            let dates = RasterDates::read(&file, &output, &zone, overridden, None)?;
+            let dates = RasterDates::read(&file, &output, &zone, overridden)?;
             append_metadata(&mut file, &[area.into()], 0, 0, &[], &completion, &dates)?;
 
             for path in ["Geometry", area_path.as_str()] {
@@ -576,37 +532,47 @@ mod tests {
     }
 
     #[test]
-    fn muncie_fresh_build_writes_local_mtime_to_geometry_and_area() -> Result<()> {
+    fn baldeagle_g12_fresh_build_writes_identical_local_dates_to_geometry_and_area() -> Result<()> {
         use std::fs::{File as FsFile, FileTimes};
 
         let directory = tempfile::tempdir()?;
-        let area = "2D Interior Area";
+        let area = "BaldEagleCr";
         let area_path = format!("{FLOW_AREAS_GROUP}/{area}");
-        let terrain_mtime: Timestamp = "2014-05-23T11:58:50.900000000Z".parse()?;
-        FsFile::create(directory.path().join("Terrain.hdf"))?
+        let terrain_mtime: Timestamp = "2015-02-09T08:26:58.999000000Z".parse()?;
+        let lc_mtime: Timestamp = "2022-03-11T13:45:08.999000000Z".parse()?;
+        FsFile::create(directory.path().join("Terrain50.hdf"))?
             .set_times(FileTimes::new().set_modified(terrain_mtime.try_into()?))?;
-        let output = directory.path().join("Muncie.g02.hdf");
+        FsFile::create(directory.path().join("LandCover.hdf"))?
+            .set_times(FileTimes::new().set_modified(lc_mtime.try_into()?))?;
+        let output = directory.path().join("BaldEagleDamBrk.g12.hdf");
 
-        for (tz_name, expected) in [
-            ("America/New_York", "23MAY2014 07:58:50"),
-            ("America/Chicago", "23MAY2014 06:58:50"),
-            ("UTC", "23MAY2014 11:58:50"),
+        for (tz_name, expected_tfd, expected_lcfd) in [
+            (
+                "America/New_York",
+                "09FEB2015 03:26:58",
+                "11MAR2022 08:45:08",
+            ),
+            (
+                "America/Chicago",
+                "09FEB2015 02:26:58",
+                "11MAR2022 07:45:08",
+            ),
         ] {
             let zone = local_zone(Some(tz_name))?;
+            let bindings = || {
+                vec![
+                    Attr::text("Terrain Filename", "Terrain50.hdf"),
+                    Attr::text("Land Cover Filename", "LandCover.hdf"),
+                ]
+            };
             let mut file = File {
                 group_attrs: vec![
-                    (
-                        "Geometry".into(),
-                        vec![Attr::text("Terrain Filename", "Terrain.hdf")],
-                    ),
-                    (
-                        area_path.clone(),
-                        vec![Attr::text("Terrain Filename", "Terrain.hdf")],
-                    ),
+                    ("Geometry".into(), bindings()),
+                    (area_path.clone(), bindings()),
                 ],
                 ..File::default()
             };
-            let dates = RasterDates::read(&file, &output, &zone, false, None)?;
+            let dates = RasterDates::read(&file, &output, &zone, false)?;
             append_metadata(
                 &mut file,
                 &[area.into()],
@@ -618,191 +584,195 @@ mod tests {
             )?;
             assert_eq!(
                 text_attr(&file, "Geometry", "Terrain File Date"),
-                Some(expected),
-                "fresh /Geometry TFD in {tz_name}"
+                Some(expected_tfd)
             );
             assert_eq!(
                 text_attr(&file, &area_path, "Terrain File Date"),
-                Some(expected),
-                "fresh area TFD in {tz_name}"
+                Some(expected_tfd)
             );
-            // Unbound Land Cover emits no LCFD at either level.
-            assert_eq!(text_attr(&file, "Geometry", "Land Cover File Date"), None);
-            assert_eq!(text_attr(&file, &area_path, "Land Cover File Date"), None);
+            assert_eq!(
+                text_attr(&file, "Geometry", "Land Cover File Date"),
+                Some(expected_lcfd)
+            );
+            assert_eq!(
+                text_attr(&file, &area_path, "Land Cover File Date"),
+                Some(expected_lcfd)
+            );
+            assert_eq!(
+                text_attr(&file, "Geometry", "Land Cover Date Last Modified"),
+                Some(expected_lcfd)
+            );
+            assert_eq!(
+                text_attr(&file, &area_path, "Land Cover Date Last Modified"),
+                Some(expected_lcfd)
+            );
         }
         Ok(())
     }
 
     #[test]
-    fn baldeagle_carry_forward_preserves_prior_geometry_dates_and_rewrites_area_local() -> Result<()>
-    {
+    fn muncie_g02_and_g04_fresh_builds_write_identical_local_dates_to_geometry_and_area()
+    -> Result<()> {
+        use std::fs::{File as FsFile, FileTimes};
+
+        let directory = tempfile::tempdir()?;
+        let area = "2D Interior Area";
+        let area_path = format!("{FLOW_AREAS_GROUP}/{area}");
+        let terrain_mtime: Timestamp = "2014-05-23T11:58:50.900000000Z".parse()?;
+        FsFile::create(directory.path().join("Terrain.hdf"))?
+            .set_times(FileTimes::new().set_modified(terrain_mtime.try_into()?))?;
+
+        for geom_name in ["Muncie.g02.hdf", "Muncie.g04.hdf"] {
+            let output = directory.path().join(geom_name);
+            for (tz_name, expected) in [
+                ("America/New_York", "23MAY2014 07:58:50"),
+                ("America/Chicago", "23MAY2014 06:58:50"),
+            ] {
+                let zone = local_zone(Some(tz_name))?;
+                let mut file = File {
+                    group_attrs: vec![
+                        (
+                            "Geometry".into(),
+                            vec![Attr::text("Terrain Filename", "Terrain.hdf")],
+                        ),
+                        (
+                            area_path.clone(),
+                            vec![Attr::text("Terrain Filename", "Terrain.hdf")],
+                        ),
+                    ],
+                    ..File::default()
+                };
+                let dates = RasterDates::read(&file, &output, &zone, false)?;
+                append_metadata(
+                    &mut file,
+                    &[area.into()],
+                    0,
+                    0,
+                    &[],
+                    "08Dec2026 12:00:00",
+                    &dates,
+                )?;
+                assert_eq!(
+                    text_attr(&file, "Geometry", "Terrain File Date"),
+                    Some(expected),
+                    "{geom_name} fresh /Geometry TFD in {tz_name}"
+                );
+                assert_eq!(
+                    text_attr(&file, &area_path, "Terrain File Date"),
+                    Some(expected),
+                    "{geom_name} fresh area TFD in {tz_name}"
+                );
+                // Unbound Land Cover emits no LCFD at either level.
+                assert_eq!(text_attr(&file, "Geometry", "Land Cover File Date"), None);
+                assert_eq!(text_attr(&file, &area_path, "Land Cover File Date"), None);
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn no_code_path_emits_utc_under_non_utc_local_tz() -> Result<()> {
         use std::fs::{File as FsFile, FileTimes};
 
         let directory = tempfile::tempdir()?;
         let area = "BaldEagleCr";
         let area_path = format!("{FLOW_AREAS_GROUP}/{area}");
-        let terrain_mtime: Timestamp = "2015-02-09T08:26:58Z".parse()?;
-        let lc_mtime: Timestamp = "2022-03-11T13:45:08Z".parse()?;
-        let infil_mtime: Timestamp = "2026-11-26T10:52:09.871552Z".parse()?;
-        for (name, ts) in [
-            ("Terrain50.hdf", terrain_mtime),
-            ("LandCover.hdf", lc_mtime),
-            ("Infiltration.hdf", infil_mtime),
-        ] {
-            FsFile::create(directory.path().join(name))?
-                .set_times(FileTimes::new().set_modified(ts.try_into()?))?;
+        let output = directory.path().join("no_utc.g01.hdf");
+        let files = [
+            (
+                "Terrain",
+                "terrain.hdf",
+                "2015-02-09T08:26:58Z",
+                "09FEB2015 08:26:58",
+            ),
+            (
+                "Land Cover",
+                "lc.hdf",
+                "2022-03-11T13:45:08Z",
+                "11MAR2022 13:45:08",
+            ),
+            (
+                "Infiltration",
+                "infil.hdf",
+                "2024-09-20T14:57:15Z",
+                "20SEP2024 14:57:15",
+            ),
+            (
+                "Percent Impervious",
+                "imp.hdf",
+                "2024-09-20T14:57:15Z",
+                "20SEP2024 14:57:15",
+            ),
+            (
+                "Sediment Bed Material",
+                "sed.hdf",
+                "2023-05-03T11:32:04Z",
+                "03MAY2023 11:32:04",
+            ),
+            (
+                "Soil",
+                "soil.hdf",
+                "2023-05-03T11:32:04Z",
+                "03MAY2023 11:32:04",
+            ),
+        ];
+        for (_, filename, ts_str, _) in files {
+            let mtime: Timestamp = ts_str.parse()?;
+            FsFile::create(directory.path().join(filename))?
+                .set_times(FileTimes::new().set_modified(mtime.try_into()?))?;
         }
-        let output = directory.path().join("BaldEagleDamBrk.g09.hdf");
-        let zone = local_zone(Some("America/New_York"))?;
 
-        // 1) Prior carrier with BaldEagle /Geometry dates (including split Infiltration FD/DLM)
-        //    and stale area dates: /Geometry is carried verbatim, <Area> is rewritten to local.
-        let prior_be = directory.path().join("prior_be.g09.hdf");
-        write_prior_hdf(
-            &prior_be,
-            vec![
-                Attr::text("Terrain File Date", "09FEB2015 08:26:58"),
-                Attr::text("Land Cover File Date", "11MAR2022 13:45:08"),
-                Attr::text("Land Cover Date Last Modified", "11MAR2022 13:45:08"),
-                Attr::text("Infiltration File Date", "24NOV2020 13:24:58"),
-                Attr::text("Infiltration Date Last Modified", "11MAR2022 13:52:44"),
-            ],
-            vec![
-                Attr::text("Terrain File Date", "09FEB2015 08:26:58"),
-                Attr::text("Land Cover File Date", "11MAR2022 13:45:08"),
-            ],
-        )?;
-        let make_file = || {
+        for tz_name in ["America/New_York", "America/Chicago", "America/Los_Angeles"] {
+            let zone = local_zone(Some(tz_name))?;
             let bindings = || {
-                vec![
-                    Attr::text("Terrain Filename", "Terrain50.hdf"),
-                    Attr::text("Land Cover Filename", "LandCover.hdf"),
-                    Attr::text("Infiltration Filename", "Infiltration.hdf"),
-                ]
+                files
+                    .iter()
+                    .map(|(layer, filename, _, _)| {
+                        Attr::text(&format!("{layer} Filename"), filename)
+                    })
+                    .collect()
             };
-            File {
+            let mut file = File {
                 group_attrs: vec![
                     ("Geometry".into(), bindings()),
                     (area_path.clone(), bindings()),
                 ],
                 ..File::default()
+            };
+            let dates = RasterDates::read(&file, &output, &zone, false)?;
+            append_metadata(
+                &mut file,
+                &[area.into()],
+                0,
+                0,
+                &[],
+                "08Dec2026 12:00:00",
+                &dates,
+            )?;
+
+            for (layer, _, _, utc_str) in files {
+                let mut attr_names = vec![format!("{layer} File Date")];
+                if layer != "Terrain" {
+                    attr_names.push(format!("{layer} Date Last Modified"));
+                }
+                for attr_name in attr_names {
+                    let geom_val = text_attr(&file, "Geometry", &attr_name).unwrap();
+                    let area_val = text_attr(&file, &area_path, &attr_name).unwrap();
+                    assert_eq!(
+                        geom_val, area_val,
+                        "{tz_name} {attr_name} must match between /Geometry and area"
+                    );
+                    assert_ne!(
+                        geom_val, utc_str,
+                        "{tz_name} /Geometry@{attr_name} must never emit UTC"
+                    );
+                    assert_ne!(
+                        area_val, utc_str,
+                        "{tz_name} area@{attr_name} must never emit UTC"
+                    );
+                }
             }
-        };
-        let mut file = make_file();
-        let dates = RasterDates::read(&file, &output, &zone, false, Some(&prior_be))?;
-        append_metadata(
-            &mut file,
-            &[area.into()],
-            0,
-            0,
-            &[],
-            "08Dec2026 12:00:00",
-            &dates,
-        )?;
-        assert_eq!(
-            text_attr(&file, "Geometry", "Terrain File Date"),
-            Some("09FEB2015 08:26:58")
-        );
-        assert_eq!(
-            text_attr(&file, &area_path, "Terrain File Date"),
-            Some("09FEB2015 03:26:58")
-        );
-        assert_eq!(
-            text_attr(&file, "Geometry", "Land Cover File Date"),
-            Some("11MAR2022 13:45:08")
-        );
-        assert_eq!(
-            text_attr(&file, "Geometry", "Land Cover Date Last Modified"),
-            Some("11MAR2022 13:45:08")
-        );
-        assert_eq!(
-            text_attr(&file, &area_path, "Land Cover File Date"),
-            Some("11MAR2022 08:45:08")
-        );
-        assert_eq!(
-            text_attr(&file, "Geometry", "Infiltration File Date"),
-            Some("24NOV2020 13:24:58")
-        );
-        assert_eq!(
-            text_attr(&file, "Geometry", "Infiltration Date Last Modified"),
-            Some("11MAR2022 13:52:44")
-        );
-        assert_eq!(
-            text_attr(&file, &area_path, "Infiltration File Date"),
-            Some("26NOV2026 05:52:09")
-        );
-        assert_eq!(
-            text_attr(&file, &area_path, "Infiltration Date Last Modified"),
-            Some("26NOV2026 05:52:09")
-        );
-
-        // 2) Mixed-case legacy carrier (e.g. HEC-RAS 5.0.3) is preserved verbatim on /Geometry.
-        let prior_legacy = directory.path().join("prior_503.g01.hdf");
-        write_prior_hdf(
-            &prior_legacy,
-            vec![Attr::text("Terrain File Date", "15Feb2018 13:14:51")],
-            vec![],
-        )?;
-        let mut legacy_file = make_file();
-        let legacy_dates =
-            RasterDates::read(&legacy_file, &output, &zone, false, Some(&prior_legacy))?;
-        append_metadata(
-            &mut legacy_file,
-            &[area.into()],
-            0,
-            0,
-            &[],
-            "08Dec2026 12:00:00",
-            &legacy_dates,
-        )?;
-        assert_eq!(
-            text_attr(&legacy_file, "Geometry", "Terrain File Date"),
-            Some("15Feb2018 13:14:51")
-        );
-        assert_eq!(
-            text_attr(&legacy_file, &area_path, "Terrain File Date"),
-            Some("09FEB2015 03:26:58")
-        );
-        // Missing LCFD in the legacy carrier falls back to fresh local mtime on /Geometry.
-        assert_eq!(
-            text_attr(&legacy_file, "Geometry", "Land Cover File Date"),
-            Some("11MAR2022 08:45:08")
-        );
-
-        // 3) Carrier lacking /Geometry@Terrain File Date (stock Muncie/Baxter) falls back to fresh local.
-        let prior_no_tfd = directory.path().join("prior_no_tfd.g02.hdf");
-        write_prior_hdf(&prior_no_tfd, vec![], vec![])?;
-        let mut no_tfd_file = make_file();
-        let no_tfd_dates =
-            RasterDates::read(&no_tfd_file, &output, &zone, false, Some(&prior_no_tfd))?;
-        append_metadata(
-            &mut no_tfd_file,
-            &[area.into()],
-            0,
-            0,
-            &[],
-            "08Dec2026 12:00:00",
-            &no_tfd_dates,
-        )?;
-        assert_eq!(
-            text_attr(&no_tfd_file, "Geometry", "Terrain File Date"),
-            Some("09FEB2015 03:26:58")
-        );
-        assert_eq!(
-            text_attr(&no_tfd_file, &area_path, "Terrain File Date"),
-            Some("09FEB2015 03:26:58")
-        );
-
-        // 4) Unreadable or non-text prior HDF fails closed.
-        let missing = directory.path().join("missing.g09.hdf");
-        assert!(RasterDates::read(&no_tfd_file, &output, &zone, false, Some(&missing)).is_err());
-        let bad_attr = directory.path().join("bad_attr.g09.hdf");
-        write_prior_hdf(
-            &bad_attr,
-            vec![placeholder::i32_attr("Terrain File Date", 42)],
-            vec![],
-        )?;
-        assert!(RasterDates::read(&no_tfd_file, &output, &zone, false, Some(&bad_attr)).is_err());
+        }
         Ok(())
     }
 
@@ -854,7 +824,7 @@ mod tests {
                 ],
                 ..File::default()
             };
-            let dates = RasterDates::read(&file, &output, &zone, false, None)?;
+            let dates = RasterDates::read(&file, &output, &zone, false)?;
             append_metadata(
                 &mut file,
                 &[area.into()],

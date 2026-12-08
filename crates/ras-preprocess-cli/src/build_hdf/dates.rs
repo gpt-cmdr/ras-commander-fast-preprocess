@@ -1,11 +1,19 @@
-//! File timestamps for a newly built geometry.
+//! File timestamps for a newly built carrier-free geometry.
+//!
+//! Fresh HEC-RAS 7.0.2 builds write each bound raster layer's modification time
+//! in compiling-host local time (using the IANA time-zone rule in force on the
+//! file's modification date, with DST, truncated to whole seconds) identically
+//! to both `/Geometry` and each 2D flow area. When native HEC-RAS runs against
+//! a pre-existing carrier `.g##.hdf` that already holds `/Geometry` raster file
+//! dates, native carries those prior `/Geometry` strings forward verbatim while
+//! rewriting area stamps to local time; that in-place carry-forward path is
+//! separate from carrier-free `build-hdf`.
 
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result};
 use jiff::{Timestamp, civil::DateTime, tz::TimeZone};
-use ras_commander_fast_preprocess_hdf::{GeometryHdf, attrs::decode_attributes};
 use ras_commander_fast_preprocess_stage4::h5write::File;
 
 use super::{bound_layer, directory, resolve_reference};
@@ -68,47 +76,9 @@ pub(super) fn clamp_structure_edit(
     Ok(())
 }
 
-pub(super) fn read_carried_geometry_dates(path: &Path) -> Result<BTreeMap<String, String>> {
-    let prior = GeometryHdf::open(path)
-        .with_context(|| format!("opening --prior-geometry-hdf {}", path.display()))?;
-    let geometry = prior
-        .file()
-        .group("Geometry")
-        .with_context(|| format!("reading /Geometry group from {}", path.display()))?;
-    let raw = decode_attributes(
-        &geometry
-            .attributes()
-            .with_context(|| format!("reading /Geometry attributes from {}", path.display()))?,
-    );
-    let mut carried = BTreeMap::new();
-    for layer in RASTER_LAYERS {
-        let suffixes: &[&str] = if layer == "Terrain" {
-            &["File Date"]
-        } else {
-            &["File Date", "Date Last Modified"]
-        };
-        for suffix in suffixes {
-            let key = format!("{layer} {suffix}");
-            if let Some(value) = raw.get(&key) {
-                let Some(text) = value.as_str() else {
-                    bail!(
-                        "non-text /Geometry@{key} attribute in --prior-geometry-hdf {}",
-                        path.display()
-                    );
-                };
-                if !text.is_empty() {
-                    carried.insert(key, text.to_owned());
-                }
-            }
-        }
-    }
-    Ok(carried)
-}
-
 #[derive(Default)]
 pub(super) struct RasterDates {
     local: BTreeMap<String, String>,
-    carried_geometry: BTreeMap<String, String>,
 }
 
 impl RasterDates {
@@ -117,17 +87,9 @@ impl RasterDates {
         output: &Path,
         zone: &TimeZone,
         timestamp_override: bool,
-        prior_geometry_hdf: Option<&Path>,
     ) -> Result<Self> {
-        let carried_geometry = match prior_geometry_hdf {
-            Some(prior) => read_carried_geometry_dates(prior)?,
-            None => BTreeMap::new(),
-        };
         if timestamp_override {
-            return Ok(Self {
-                local: BTreeMap::new(),
-                carried_geometry,
-            });
+            return Ok(Self::default());
         }
         let mut local = BTreeMap::new();
         for layer in RASTER_LAYERS {
@@ -137,19 +99,10 @@ impl RasterDates {
                 local.insert(layer.to_owned(), format_local_mtime(mtime, zone));
             }
         }
-        Ok(Self {
-            local,
-            carried_geometry,
-        })
+        Ok(Self { local })
     }
 
-    pub(super) fn get(&self, layer: &str, suffix: &str, area: bool) -> Option<&str> {
-        if !area {
-            let key = format!("{layer} {suffix}");
-            if let Some(carried) = self.carried_geometry.get(&key) {
-                return Some(carried.as_str());
-            }
-        }
+    pub(super) fn get(&self, layer: &str) -> Option<&str> {
         self.local.get(layer).map(String::as_str)
     }
 }

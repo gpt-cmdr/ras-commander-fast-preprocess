@@ -74,9 +74,6 @@ pub struct Args {
     /// IANA zone for local timestamps. Defaults to the host time zone.
     #[arg(long, value_name = "IANA_ZONE")]
     local_tz: Option<String>,
-    /// Prior geometry HDF whose existing /Geometry raster file dates are carried forward.
-    #[arg(long, value_name = "PATH")]
-    prior_geometry_hdf: Option<PathBuf>,
     /// Override generated date fields, including raster file dates (DDMMMYYYY HH:MM:SS).
     #[arg(long)]
     timestamp: Option<String>,
@@ -594,7 +591,6 @@ mod tests {
             sediment_bed: None,
             soil: None,
             local_tz: None,
-            prior_geometry_hdf: None,
             timestamp: None,
         }
     }
