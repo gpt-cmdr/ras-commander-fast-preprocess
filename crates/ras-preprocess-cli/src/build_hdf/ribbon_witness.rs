@@ -1,4 +1,4 @@
-//! Test-only compilation of the straight, single-reach interpolation layout.
+//! Test-only compilation of single-reach Mapper geometry.
 
 use std::{env, fs, path::PathBuf};
 
@@ -10,6 +10,14 @@ use super::{lc_hash::NativeHash, products::column, storage};
 
 #[path = "ribbon_witness/banks.rs"]
 mod banks;
+#[path = "ribbon_witness/curved.rs"]
+mod curved;
+#[path = "ribbon_witness/laplace.rs"]
+mod laplace;
+#[path = "ribbon_witness/triangulation.rs"]
+mod triangulation;
+
+use triangulation::{Strip, xy};
 
 type XY = [f64; 2];
 type Section = [XY; 3];
@@ -27,6 +35,10 @@ struct Cut {
 
 impl Reach {
     fn parse(text: &str) -> Result<Self> {
+        Self::parse_sections(text, false)
+    }
+
+    fn parse_sections(text: &str, lines_only: bool) -> Result<Self> {
         let lines = text.lines().collect::<Vec<_>>();
         ensure!(
             lines
@@ -48,10 +60,10 @@ impl Reach {
             .peekable();
         let mut sections = Vec::new();
         while let Some((begin, header)) = nodes.next() {
-            ensure!(
-                header.split(',').next().map(str::trim) == Some("1"),
-                "ribbon witness accepts only cut records"
-            );
+            if header.split(',').next().map(str::trim) != Some("1") {
+                ensure!(lines_only, "ribbon witness accepts only cut records");
+                continue;
+            }
             let end = nodes.peek().map_or(lines.len(), |item| item.0);
             let block = &lines[begin + 1..end];
             let line = points(block, "XS GIS Cut Line=")?;
@@ -300,20 +312,36 @@ fn line_layers(path: &str, sides: &[Vec<XY>; 2]) -> Result<[Dataset; 3]> {
 }
 
 fn tin_tables(sections: &[Section]) -> Result<[Dataset; 4]> {
+    let strips = sections
+        .windows(2)
+        .map(|pair| {
+            let [up, down] = [&pair[0], &pair[1]];
+            let points = up
+                .iter()
+                .chain(down)
+                .enumerate()
+                .map(|(i, &[x, y])| [x, y, if i < 3 { 1.0 } else { 0.0 }, (i % 3) as f64 - 1.0])
+                .collect();
+            let triangles = triangles(up, down)
+                .into_iter()
+                .map(|t| t.map(|v| v as usize))
+                .collect();
+            (points, triangles)
+        })
+        .collect::<Vec<_>>();
+    pack_tin(strips)
+}
+
+fn pack_tin(strips: Vec<Strip>) -> Result<[Dataset; 4]> {
     let (mut info, mut points, mut indices, mut areas) =
         (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-    for (n, pair) in sections.windows(2).enumerate() {
-        let [up, down] = [&pair[0], &pair[1]];
-        let triangles = triangles(up, down);
-        let vertices = [up[0], up[1], up[2], down[0], down[1], down[2]];
+    let rows = strips.len() as u64;
+    let (mut point_count, mut triangle_count) = (0_i32, 0_i32);
+    for (vertices, triangles) in strips {
         let area: f64 = triangles
             .iter()
             .map(|&[a, b, c]| {
-                let [a, b, c] = [
-                    vertices[a as usize],
-                    vertices[b as usize],
-                    vertices[c as usize],
-                ];
+                let [a, b, c] = [xy(vertices[a]), xy(vertices[b]), xy(vertices[c])];
                 cross(delta(b, a), delta(c, a)).abs() * 0.5
             })
             .sum();
@@ -322,20 +350,27 @@ fn tin_tables(sections: &[Section]) -> Result<[Dataset; 4]> {
             area.is_finite() && area > 0.0,
             "invalid interpolation ribbon area"
         );
+        let (pn, tn) = (
+            i32::try_from(vertices.len())?,
+            i32::try_from(triangles.len())?,
+        );
         info.extend(
-            [i32::try_from(n * 6)?, 6, i32::try_from(n * 4)?, 4]
+            [point_count, pn, triangle_count, tn]
                 .into_iter()
                 .flat_map(i32::to_le_bytes),
         );
-        points.extend(vertices.into_iter().enumerate().flat_map(|(i, [x, y])| {
-            [x, y, if i < 3 { 1.0 } else { 0.0 }, (i % 3) as f64 - 1.0]
-                .into_iter()
-                .flat_map(f64::to_le_bytes)
-        }));
-        indices.extend(triangles.into_iter().flatten().flat_map(i32::to_le_bytes));
+        point_count = point_count
+            .checked_add(pn)
+            .context("packed TIN point count overflows")?;
+        triangle_count = triangle_count
+            .checked_add(tn)
+            .context("packed triangle count overflows")?;
+        points.extend(vertices.into_iter().flatten().flat_map(f64::to_le_bytes));
+        for v in triangles.into_iter().flatten() {
+            indices.extend(i32::try_from(v)?.to_le_bytes());
+        }
         areas.extend(area.to_le_bytes());
     }
-    let rows = (sections.len() - 1) as u64;
     Ok([
         table(
             SURFACE,
@@ -361,7 +396,7 @@ fn tin_tables(sections: &[Section]) -> Result<[Dataset; 4]> {
             SURFACE,
             "TIN Points",
             F64,
-            vec![rows * 6, 4],
+            vec![point_count as u64, 4],
             points,
             vec![
                 column("Column", &["X", "Y", "Z", "M"]),
@@ -372,7 +407,7 @@ fn tin_tables(sections: &[Section]) -> Result<[Dataset; 4]> {
             SURFACE,
             "TIN Triangles",
             I32,
-            vec![rows * 4, 3],
+            vec![triangle_count as u64, 3],
             indices,
             vec![
                 column("Column", &["Index0", "Index1", "Index2"]),
@@ -482,9 +517,43 @@ fn ribbon_triangle_order_and_area() -> Result<()> {
     Ok(())
 }
 
-pub(super) fn append_authored_banks(file: &mut File, text: &str) -> Result<()> {
-    let sides = banks::compile(&Reach::parse(text)?)?;
+pub(super) fn append_authored_mapper(
+    file: &mut File,
+    text: &str,
+    include_edges: bool,
+    include_tin: bool,
+) -> Result<()> {
+    append_banks(file, &Reach::parse(text)?, include_edges, include_tin)
+}
+
+fn append_banks(
+    file: &mut File,
+    reach: &Reach,
+    include_edges: bool,
+    include_tin: bool,
+) -> Result<()> {
+    let sides = banks::compile(reach)?;
     file.datasets.extend(line_layers(BANK, &sides)?);
+    if include_edges || include_tin {
+        let edges = banks::compile_edges(reach, &sides)?;
+        if include_tin {
+            file.datasets
+                .extend(pack_tin(curved::compile(reach, &sides, &edges)?)?);
+        }
+        let [edge, surface] = source_hashes(reach, &sides, &edges);
+        file.datasets.extend(line_layers(EDGE, &edges)?);
+        for (path, hash) in [(EDGE, edge), (SURFACE, surface)] {
+            file.group_attrs.push((
+                path.into(),
+                vec![Attr::numbers(
+                    "Source Data Hash",
+                    H5Type::Bitfield8,
+                    hash.len(),
+                    hash.to_vec(),
+                )],
+            ));
+        }
+    }
     Ok(())
 }
 
@@ -496,12 +565,16 @@ fn write_authored_ribbon_witness() -> Result<()> {
     let out = PathBuf::from(
         env::var_os("RAS_PREPROCESS_C3_RIBBON_OUTPUT").context("missing ribbon output path")?,
     );
-    let river = Reach::parse(&authored_text(&geom)?)?;
-    let candidate = if env::var_os("RAS_PREPROCESS_C3_BANKS_ONLY").is_some() {
+    let lines_only = env::var_os("RAS_PREPROCESS_C3_BANKS_ONLY").is_some();
+    let river = Reach::parse_sections(&authored_text(&geom)?, lines_only)?;
+    let candidate = if lines_only {
         let mut candidate = File::default();
-        candidate
-            .datasets
-            .extend(line_layers(BANK, &banks::compile(&river)?)?);
+        append_banks(
+            &mut candidate,
+            &river,
+            env::var_os("RAS_PREPROCESS_C3_WITH_EDGES").is_some(),
+            false,
+        )?;
         storage::apply(&mut candidate)?;
         candidate
     } else {

@@ -1,20 +1,22 @@
-//! Ordered sparse interpolation for the pinned-TIN qualification tests.
+//! Ordered sparse interpolation for 1D strip qualification.
 
 use std::{collections::BTreeMap, io, path::Path};
 
-use crate::scaffold::invalid;
+fn invalid(message: &'static str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, message)
+}
 
 type Point = [f64; 2];
 type Triangle = [usize; 3];
 type Neighbors = Vec<(usize, f64)>;
 
-struct Stiffness {
+pub(super) struct Stiffness {
     neighbors: Vec<Neighbors>,
     perimeter: Vec<bool>,
 }
 
 impl Stiffness {
-    fn new(points: &[Point], triangles: &[Triangle]) -> io::Result<Self> {
+    pub(super) fn new(points: &[Point], triangles: &[Triangle]) -> io::Result<Self> {
         let mut neighbors = vec![Vec::new(); points.len()];
         let mut edge_counts = BTreeMap::<_, usize>::new();
         for &[a, b, c] in triangles {
@@ -65,7 +67,7 @@ impl Stiffness {
         })
     }
 
-    fn solve(&self, prescribed: &[Option<f64>]) -> io::Result<Vec<f64>> {
+    pub(super) fn solve(&self, prescribed: &[Option<f64>]) -> io::Result<Vec<f64>> {
         if prescribed.len() != self.neighbors.len()
             || prescribed.iter().flatten().any(|v| !v.is_finite())
         {
@@ -224,8 +226,10 @@ fn pinned_tin_laplace_replay() -> Result<(), Box<dyn std::error::Error>> {
     let Some(path) = std::env::var_os("RAS_PREPROCESS_C3_LAPLACE_REFERENCE") else {
         return Ok(());
     };
-    let hdf = hdf5_reader::Hdf5File::open(Path::new(&path))?;
-    let group = hdf.group("/Geometry/Cross Section Interpolation Surfaces")?;
+    let hdf = ras_commander_fast_preprocess_hdf::GeometryHdf::open(Path::new(&path))?;
+    let group = hdf
+        .file()
+        .group("/Geometry/Cross Section Interpolation Surfaces")?;
     let info = group.dataset("TIN Info")?.read_array::<i32>()?;
     let points = group.dataset("TIN Points")?.read_array::<f64>()?;
     let triangles = group.dataset("TIN Triangles")?.read_array::<i32>()?;

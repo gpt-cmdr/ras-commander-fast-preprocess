@@ -1,14 +1,24 @@
 //! Offset generation for the single-reach 1D qualification tests.
 
+use std::cmp::Ordering;
+
 use anyhow::{Context, Result, ensure};
 
 use super::{Reach, XY, cross, delta, distance};
 
 #[derive(Clone, Copy)]
-struct Position {
-    segment: usize,
-    fraction: f64,
-    point: XY,
+pub(super) struct Position {
+    pub(super) segment: usize,
+    pub(super) fraction: f64,
+    pub(super) point: XY,
+}
+
+impl Position {
+    pub(super) fn compare(self, other: Self) -> Ordering {
+        self.segment
+            .cmp(&other.segment)
+            .then_with(|| self.fraction.total_cmp(&other.fraction))
+    }
 }
 
 fn lerp(a: XY, b: XY, fraction: f64) -> XY {
@@ -16,13 +26,13 @@ fn lerp(a: XY, b: XY, fraction: f64) -> XY {
     [a[0] + fraction * dx, a[1] + fraction * dy]
 }
 
-fn length(line: &[XY]) -> f64 {
+pub(super) fn length(line: &[XY]) -> f64 {
     // Each addition rounds before the next segment is accumulated.
     line.windows(2)
         .fold(0.0, |total, pair| total + distance(pair[0], pair[1]))
 }
 
-fn position(line: &[XY], fraction: f64) -> Position {
+pub(super) fn position(line: &[XY], fraction: f64) -> Position {
     if fraction <= 0.0 {
         return Position {
             segment: 0,
@@ -55,16 +65,26 @@ fn position(line: &[XY], fraction: f64) -> Position {
 }
 
 fn subsection(line: &[XY], from: Position, to: Position) -> Vec<XY> {
-    if from.segment > to.segment {
-        let mut reversed = subsection(line, to, from);
-        reversed.reverse();
-        return reversed;
+    extract(line, from, to, false)
+}
+
+pub(super) fn edge_subsection(line: &[XY], from: Position, to: Position) -> Vec<XY> {
+    extract(line, from, to, true)
+}
+
+fn extract(line: &[XY], from: Position, to: Position, omit_duplicate_end: bool) -> Vec<XY> {
+    let reverse = from.compare(to).is_gt();
+    let [start, end] = if reverse { [to, from] } else { [from, to] };
+    let mut points = vec![start.point];
+    if start.segment < end.segment {
+        points.extend_from_slice(&line[start.segment + 1..=end.segment]);
     }
-    let mut points = vec![from.point];
-    if from.segment < to.segment {
-        points.extend_from_slice(&line[from.segment + 1..=to.segment]);
+    if !omit_duplicate_end || end.fraction > 0.0 {
+        points.push(end.point);
     }
-    points.push(to.point);
+    if reverse {
+        points.reverse();
+    }
     points
 }
 
@@ -99,7 +119,7 @@ fn intersection(a: &[XY], b: &[XY], i: usize, j: usize) -> Option<[Position; 2]>
     ])
 }
 
-fn filter_line(line: &[XY], tolerance: f64) -> Vec<XY> {
+pub(super) fn filter_line(line: &[XY], tolerance: f64) -> Vec<XY> {
     if line.len() <= 2 {
         return line.to_vec();
     }
@@ -160,17 +180,26 @@ fn signed_distance(point: XY, a: XY, b: XY) -> f64 {
     (-x * dy + y * dx) / distance(a, b)
 }
 
-fn segment_distance(point: XY, a: XY, b: XY) -> f64 {
+pub(super) fn segment_distance(point: XY, a: XY, b: XY) -> f64 {
     let [dx, dy] = delta(b, a);
     let [x, y] = delta(point, a);
-    let projection = ((dx * x + dy * y) / (dx * dx + dy * dy)).clamp(0.0, 1.0);
-    if projection.is_nan() || projection == 0.0 {
-        distance(a, point)
-    } else if projection == 1.0 {
-        distance(b, point)
-    } else {
-        signed_distance(point, a, b).abs()
+    let length = distance(a, b);
+    if length == 0.0 {
+        return distance(a, point);
     }
+    let projection = (dx * x + dy * y) / length;
+    if projection < 0.0 {
+        return distance(a, point);
+    }
+    if projection > length {
+        return distance(b, point);
+    }
+    // The rounded distance and projection squares determine whether an
+    // intermediate vertex survives the collinearity filter.
+    let from_start = distance(a, point);
+    (from_start * from_start - projection * projection)
+        .max(0.0)
+        .sqrt()
 }
 
 fn append_collinear(line: &mut Vec<XY>, point: XY) {
@@ -235,7 +264,7 @@ fn clip_at_cut(line: &mut Vec<XY>, cut: &mut Vec<XY>, start: bool) {
     }
 }
 
-fn offset(stream: &[XY], up: &[XY], down: &[XY]) -> Result<Vec<XY>> {
+pub(super) fn offset(stream: &[XY], up: &[XY], down: &[XY]) -> Result<Vec<XY>> {
     let (lu, ld) = (length(up), length(down));
     if lu < 0.2 && ld < 0.2 {
         return Ok(stream.to_vec());
@@ -288,7 +317,13 @@ fn offset(stream: &[XY], up: &[XY], down: &[XY]) -> Result<Vec<XY>> {
     Ok(filter_line(&stream, tolerance))
 }
 
-pub(super) fn compile(reach: &Reach) -> Result<[Vec<XY>; 2]> {
+pub(super) struct SectionPositions {
+    pub(super) center: Position,
+    pub(super) cut: Position,
+    pub(super) banks: [Position; 2],
+}
+
+pub(super) fn locate_sections(reach: &Reach) -> Result<Vec<SectionPositions>> {
     let centerline = &reach.centerline;
     ensure!(
         centerline.len() >= 2 && reach.sections.len() >= 2,
@@ -316,22 +351,30 @@ pub(super) fn compile(reach: &Reach) -> Result<[Vec<XY>; 2]> {
         );
         let anchors = [left, right]
             .map(|bank| position(&cut.line, f64::from((bank - first) / (last - first))));
-        sections.push((on_center, on_cut, anchors));
+        sections.push(SectionPositions {
+            center: on_center,
+            cut: on_cut,
+            banks: anchors,
+        });
     }
     ensure!(
-        sections.windows(2).all(|pair| {
-            let (a, b) = (pair[0].0, pair[1].0);
-            (a.segment, a.fraction) < (b.segment, b.fraction)
-        }),
+        sections
+            .windows(2)
+            .all(|pair| pair[0].center.compare(pair[1].center).is_lt()),
         "cross-section order disagrees with the reach"
     );
+    Ok(sections)
+}
+
+pub(super) fn compile(reach: &Reach) -> Result<[Vec<XY>; 2]> {
+    let sections = locate_sections(reach)?;
     let mut sides = [Vec::new(), Vec::new()];
     for (i, pair) in sections.windows(2).enumerate() {
-        let [a, b] = [pair[0], pair[1]];
-        let stream = subsection(centerline, a.0, b.0);
+        let (a, b) = (&pair[0], &pair[1]);
+        let stream = subsection(&reach.centerline, a.center, b.center);
         for (side, line) in sides.iter_mut().enumerate() {
-            let up = subsection(&reach.sections[i].line, a.1, a.2[side]);
-            let down = subsection(&reach.sections[i + 1].line, b.1, b.2[side]);
+            let up = subsection(&reach.sections[i].line, a.cut, a.banks[side]);
+            let down = subsection(&reach.sections[i + 1].line, b.cut, b.banks[side]);
             let span = offset(&stream, &up, &down)?;
             if line.last().is_some_and(|last| *last != span[0]) {
                 anyhow::bail!("bank offset no longer meets the previous span exactly");
@@ -357,4 +400,160 @@ pub(super) fn edges_at_cut(bank: &[XY], reach: &Reach) -> Result<Vec<XY>> {
         edge.push(at.point);
     }
     Ok(edge)
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct BankCrossing {
+    pub(super) bank: usize,
+    pub(super) on_bank: Position,
+    pub(super) on_cut: Position,
+}
+
+/// Enumerate cut segments first and bank segments in storage order within them.
+pub(super) fn bank_crossings(cut: &[XY], sides: &[Vec<XY>; 2]) -> Vec<BankCrossing> {
+    // Each bit records which endpoint of a segment has already supplied a hit.
+    let mut bank_ends = sides.each_ref().map(|line| vec![0_u8; line.len() - 1]);
+    let mut cut_ends = vec![0_u8; cut.len() - 1];
+    let mut result = Vec::new();
+    for (j, cut_segment) in cut.windows(2).enumerate() {
+        for (bank, line) in sides.iter().enumerate() {
+            for (i, bank_segment) in line.windows(2).enumerate() {
+                let Some([on_bank, on_cut]) = intersection(bank_segment, cut_segment, i, j) else {
+                    continue;
+                };
+                if shares_endpoint(&bank_ends[bank], on_bank) || shares_endpoint(&cut_ends, on_cut)
+                {
+                    continue;
+                }
+                bank_ends[bank][i] |= endpoint(on_bank);
+                cut_ends[j] |= endpoint(on_cut);
+                result.push(BankCrossing {
+                    bank,
+                    on_bank,
+                    on_cut,
+                });
+            }
+        }
+    }
+    result.sort_by(|a, b| a.on_cut.compare(b.on_cut));
+    result
+}
+
+const SEGMENT_START: u8 = 1;
+const SEGMENT_END: u8 = 2;
+
+fn endpoint(at: Position) -> u8 {
+    let tolerance = f64::from(1.0e-6_f32);
+    if at.fraction < tolerance {
+        SEGMENT_START
+    } else if 1.0 - at.fraction < tolerance {
+        SEGMENT_END
+    } else {
+        0
+    }
+}
+
+fn shares_endpoint(seen: &[u8], at: Position) -> bool {
+    match endpoint(at) {
+        SEGMENT_START => at.segment > 0 && seen[at.segment - 1] & SEGMENT_END != 0,
+        SEGMENT_END => seen
+            .get(at.segment + 1)
+            .is_some_and(|&mark| mark & SEGMENT_START != 0),
+        _ => false,
+    }
+}
+
+fn select_crossings(
+    up: &[BankCrossing],
+    down: &[BankCrossing],
+    upstream_center: Position,
+    downstream_center: Position,
+    side: usize,
+) -> Option<(BankCrossing, BankCrossing)> {
+    let is_side = |crossing: BankCrossing, center: Position| {
+        let order = crossing.on_cut.compare(center);
+        if side == 0 {
+            order.is_lt()
+        } else {
+            order.is_gt()
+        }
+    };
+    up.iter()
+        .flat_map(|&u| down.iter().map(move |&d| (u, d)))
+        .filter(|&(u, d)| {
+            u.bank == d.bank && is_side(u, upstream_center) && is_side(d, downstream_center)
+        })
+        .min_by(|&(au, ad), &(bu, bd)| {
+            let score = |u: BankCrossing, d: BankCrossing| {
+                distance(u.on_cut.point, upstream_center.point)
+                    + distance(d.on_cut.point, downstream_center.point)
+            };
+            score(au, ad).total_cmp(&score(bu, bd))
+        })
+}
+
+pub(super) fn compile_edges(reach: &Reach, banks: &[Vec<XY>; 2]) -> Result<[Vec<XY>; 2]> {
+    let sections = locate_sections(reach)?;
+    let crossings = reach
+        .sections
+        .iter()
+        .map(|cut| bank_crossings(&cut.line, banks))
+        .collect::<Vec<_>>();
+    let mut sides = [Vec::new(), Vec::new()];
+    let mut previous = [None, None];
+    for (i, pair) in sections.windows(2).enumerate() {
+        let (up, down) = (&pair[0], &pair[1]);
+        let (up_line, down_line) = (&reach.sections[i].line, &reach.sections[i + 1].line);
+        for (side, edge) in sides.iter_mut().enumerate() {
+            let (stream, up_anchor, down_anchor) = if let Some((u, d)) =
+                select_crossings(&crossings[i], &crossings[i + 1], up.cut, down.cut, side)
+            {
+                (
+                    edge_subsection(&banks[u.bank], u.on_bank, d.on_bank),
+                    u.on_cut,
+                    d.on_cut,
+                )
+            } else {
+                (
+                    edge_subsection(&reach.centerline, up.center, down.center),
+                    up.cut,
+                    down.cut,
+                )
+            };
+            ensure!(stream.len() >= 2, "degenerate edge baseline");
+            let upstream = offset_cut(up_line, up_anchor, side);
+            let downstream = offset_cut(down_line, down_anchor, side);
+            let span = offset(&stream, &upstream, &downstream)?;
+            for point in span {
+                if previous[side].is_none_or(|last| distance(last, point) >= 1.0e-5) {
+                    edge.push(point);
+                }
+                previous[side] = Some(point);
+            }
+        }
+    }
+    ensure!(
+        sides.iter().all(|line| line.len() >= 2),
+        "degenerate edge line"
+    );
+    Ok(sides)
+}
+
+fn offset_cut(line: &[XY], anchor: Position, side: usize) -> Vec<XY> {
+    let mut cut = edge_subsection(line, anchor, position(line, side as f64));
+    if cut.len() == 1 {
+        cut.push(cut[0]);
+    }
+    cut
+}
+
+#[test]
+fn collinearity_uses_rounded_projection_length() {
+    let start = [0.0, 0.0];
+    let end = [65_536.0, 0.0];
+    let middle = [32_768.0, 1.0e-5];
+    assert_eq!(segment_distance(middle, start, end).to_bits(), 0);
+    let mut line = vec![start, middle];
+    append_collinear(&mut line, end);
+    assert_eq!(line, [start, end]);
 }

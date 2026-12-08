@@ -107,12 +107,20 @@ fn build_authored_one_d_witness() -> Result<()> {
     placeholder::append_topology(&mut file, topology)?;
     products::add_base_calibration(&mut file, &[], &[String::new()])?;
     complete::append_metadata(&mut file, &[], 0, &[], "07Dec2026 18:00:00")?;
-    file.group_attrs
-        .iter_mut()
-        .filter(|(path, _)| path == "Geometry")
-        .for_each(|(_, attrs)| attrs.retain(|attr| attr.name != "Complete Geometry"));
-    if env::var_os("RAS_PREPROCESS_C3_WITH_BANKS").is_some() {
-        super::ribbon_witness::append_authored_banks(&mut file, &authored)?;
+    let with_tin = env::var_os("RAS_PREPROCESS_C3_WITH_TIN").is_some();
+    if !with_tin {
+        file.group_attrs
+            .iter_mut()
+            .filter(|(path, _)| path == "Geometry")
+            .for_each(|(_, attrs)| attrs.retain(|attr| attr.name != "Complete Geometry"));
+    }
+    if with_tin || env::var_os("RAS_PREPROCESS_C3_WITH_BANKS").is_some() {
+        super::ribbon_witness::append_authored_mapper(
+            &mut file,
+            &authored,
+            env::var_os("RAS_PREPROCESS_C3_WITH_EDGES").is_some(),
+            with_tin,
+        )?;
     }
     storage::apply(&mut file)?;
     complete::write_new(&out, &file)
