@@ -99,8 +99,11 @@ reproduces by default and the opt-in corrections.
 ## Carrier-free geometry HDF scope
 
 The Windows 7.0.2 carrier-free cases cover pure 2D, one US survey foot
-storage area with an authored elevation-volume curve and one gated weir
-to a 2D area, and one structure-free 1D reach in English units.
+storage area with an authored elevation-volume curve and one gated outlet
+to a single 2D area, and one structure-free 1D reach in English units.
+The storage outlet layout also supports ungated internal weirs in that
+2D area. Internal weirs with authored rating curves, culverts, bridge
+openings, or gates remain outside the carrier-free scope.
 
 The 1D writer requires authored GIS cut lines for every cross section,
 explicit hydraulic table grids, a viewing rectangle, and reach and cut

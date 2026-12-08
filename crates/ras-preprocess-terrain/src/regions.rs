@@ -139,7 +139,12 @@ fn compute_regions(
             let classes = match layer_classes(g)? {
                 Some(c) => c,
                 None => std::iter::once(String::new())
-                    .chain(t.base.iter().map(|r| r.0.clone()))
+                    .chain(
+                        t.base
+                            .iter()
+                            .filter(|r| !r.0.is_empty())
+                            .map(|r| r.0.clone()),
+                    )
                     .collect(),
             };
             for r in &t.regions {

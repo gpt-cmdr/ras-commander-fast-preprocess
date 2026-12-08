@@ -1,4 +1,4 @@
-//! Authored records for the two-dimensional gated weir connection layout.
+//! Authored records for qualified 2D weir and gated weir connections.
 
 use anyhow::{Context, Result, ensure};
 
@@ -26,7 +26,8 @@ pub struct Connection {
     pub near_repeats: i32,
     pub protection_radius: bool,
     pub cell_spacing: [f32; 2],
-    pub gate: GateGroup,
+    pub use_rc_family: bool,
+    pub gate: Option<GateGroup>,
 }
 
 #[derive(Debug)]
@@ -65,20 +66,58 @@ impl Connection {
         let upstream = required(lines, "Connection Up SA=")?.to_string();
         let downstream = required(lines, "Connection Dn SA=")?.to_string();
         let routing: i32 = required(lines, "Conn Routing Type=")?.parse()?;
-        let eligible_routing = if let Some(storage) = storage {
-            upstream == storage
-                && downstream != storage
-                && routing == 1
-                && !flag(lines, "Conn Use RC Family=")?
-        } else {
-            (upstream != downstream && routing == 2) || (upstream == downstream && routing == 1)
+        let has_storage = storage == Some(upstream.as_str());
+        let same_area = upstream == downstream;
+        let use_rc = flag(lines, "Conn Use RC Family=")?;
+        let eligible = match storage {
+            Some(name) if has_storage => downstream != name && routing == 1 && !use_rc,
+            Some(name) => downstream != name && same_area && routing == 1,
+            None => (same_area && routing == 1) || (!same_area && routing == 2),
         };
         ensure!(
-            eligible_routing
-                && !lines
-                    .iter()
-                    .any(|line| is_connection_culvert_record(line) || line.starts_with("Conn Pump")),
+            eligible
+                && matches!(
+                    field(lines, "Connection Mode="),
+                    None | Some("Weir/Gate/Culverts")
+                )
+                && !lines.iter().any(|line| {
+                    is_connection_culvert_record(line)
+                        || line.starts_with("Conn Pump")
+                        || line.starts_with("Conn Bridge")
+                        || line.starts_with("Conn BR")
+                }),
             "{name}: connection is outside the authored gated 2D weir layout"
+        );
+        for record in lines {
+            if let Some(value) = record.strip_prefix("Conn Outlet Rating Curve=") {
+                let [count, enabled, source, curve] = super::fields(value)?;
+                ensure!(
+                    count == "0"
+                        && enabled.eq_ignore_ascii_case("false")
+                        && source.is_empty()
+                        && curve.is_empty(),
+                    "{name}: authored connection rating curves are unqualified"
+                );
+            } else {
+                ensure!(
+                    !record.starts_with("Conn Rating Curve") && !record.starts_with("Conn RC"),
+                    "{name}: authored connection rating curves are unqualified"
+                );
+            }
+        }
+        let gate = if lines.iter().any(|line| line.starts_with("Conn Gate Name ")) {
+            Some(GateGroup::parse(lines)?)
+        } else {
+            ensure!(
+                !lines.iter().any(|line| line.starts_with("Conn Gate")),
+                "{name}: gate opening without a gate group"
+            );
+            None
+        };
+        let internal_weir = storage.is_some() && !has_storage;
+        ensure!(
+            gate.is_none() == internal_weir,
+            "{name}: expected a single gated outlet or an ungated same-area weir"
         );
         let crest = fixed::<8>(lines, "Conn Weir SE=", 2)?
             .as_chunks::<2>()
@@ -116,7 +155,9 @@ impl Connection {
                 optional(lines, "Conn CellSize Min=", super::NET_NAN)?,
                 optional(lines, "Conn CellSize Max=", super::NET_NAN)?,
             ],
-            gate: GateGroup::parse(lines)?,
+            // Same-area weirs retain the authored preference even with no rating data.
+            use_rc_family: internal_weir && use_rc,
+            gate,
         })
     }
 }
@@ -272,6 +313,43 @@ mod tests {
                     .contains("outside the authored gated 2D weir layout"),
                 "{card}: {error}"
             );
+        }
+    }
+
+    #[test]
+    fn refuses_active_rating_data_and_bridge_mode_for_same_area_weirs() {
+        for (card, message) in [
+            (
+                "Conn Outlet Rating Curve=1,False,,",
+                "rating curves are unqualified",
+            ),
+            (
+                "Conn Outlet Rating Curve=0,True,,",
+                "rating curves are unqualified",
+            ),
+            (
+                "Conn Outlet Rating Curve=0,False,External,Curve",
+                "rating curves are unqualified",
+            ),
+            (
+                "Connection Mode=Bridge Opening",
+                "outside the authored gated 2D weir layout",
+            ),
+            (
+                "Conn BR Deck=5",
+                "outside the authored gated 2D weir layout",
+            ),
+        ] {
+            let lines = [
+                "Connection Up SA=Area",
+                "Connection Dn SA=Area",
+                "Conn Routing Type=1",
+                "Conn Use RC Family=True",
+                card,
+            ];
+            let error =
+                Connection::parse_with_storage(&lines, "Levee", Some("Storage")).unwrap_err();
+            assert!(error.to_string().contains(message), "{card}: {error}");
         }
     }
 

@@ -168,11 +168,17 @@ fn prepare_geometry(
             "storage areas require a projected US survey foot geometry"
         );
         ensure!(
-            geometry.areas.len() == 1 && geometry.connections.len() == 1,
-            "storage areas require one 2D area and one SA/2D connection"
+            geometry.areas.len() == 1,
+            "storage areas require one qualified 2D flow area"
         );
+        // The same-area weir layout also carries Manning regions on the 2D mesh.
+        // Storage-area association tables still go through the storage scope checks.
         ensure!(
-            geometry.land_cover.regions.is_empty() && geometry.land_cover.base.is_empty(),
+            geometry
+                .connections
+                .iter()
+                .any(|c| c.upstream == c.downstream)
+                || (geometry.land_cover.regions.is_empty() && geometry.land_cover.base.is_empty()),
             "storage-area land-cover calibration overrides are unqualified"
         );
     }
@@ -185,39 +191,33 @@ fn prepare_geometry(
     let mesh = MeshHdf::open_native_702(mesh_hdf, &area_names)?;
     let mut hdf = scaffold::compile(&project, &geometry, &mesh, mapper.projection.as_deref())?;
     ensure!(
-        geometry.connections.len() <= 1,
-        "multiple gated weir connections are unqualified"
+        storage_area.is_some() || geometry.connections.len() <= 1,
+        "multiple connections require the qualified storage-area layout"
     );
     let primary_storage = storage_area.as_ref().map(|area| area.name.clone());
     if let Some(area) = storage_area {
         sa_scaffold::append(&mut hdf, area)?;
     }
-    if let Some(connection) = geometry.connections.first_mut() {
+    if !geometry.connections.is_empty() {
         use ras_commander_fast_preprocess_stage4::connection_hdf;
 
         let modified = dates::file_mtime(&args.geom)?;
-        dates::clamp_connection_edit(&mut connection.edited, modified, zone, now)?;
-        ensure!(
-            area_names.contains(&connection.downstream),
-            "downstream endpoint must be a 2D area"
-        );
-        let node = i32::try_from(area_names.len() + 1 + usize::from(primary_storage.is_some()))?;
-        match primary_storage.as_deref() {
-            Some(name) => {
-                ensure!(
-                    name == connection.upstream,
-                    "upstream endpoint must be the authored storage area"
-                );
-                connection_hdf::append_storage_connection(&mut hdf, connection, node)?;
-            }
-            None => {
-                ensure!(
-                    area_names.contains(&connection.upstream),
-                    "upstream endpoint must be a 2D area"
-                );
-                connection_hdf::append(&mut hdf, connection, node)?;
-            }
+        for connection in &mut geometry.connections {
+            dates::clamp_connection_edit(&mut connection.edited, modified, zone, now)?;
+            ensure!(
+                area_names.contains(&connection.downstream)
+                    && (primary_storage.as_ref() == Some(&connection.upstream)
+                        || area_names.contains(&connection.upstream)),
+                "connection endpoints must name authored areas"
+            );
         }
+        let node = i32::try_from(area_names.len() + 1 + usize::from(primary_storage.is_some()))?;
+        connection_hdf::append_many(
+            &mut hdf,
+            &geometry.connections,
+            node,
+            primary_storage.as_deref(),
+        )?;
         add_weir_connectivity(&mut hdf, &args.geom)?;
     }
     add_bindings(&mut hdf, &mapper, args)?;
@@ -251,6 +251,7 @@ fn prepare_geometry(
                         .land_cover
                         .base
                         .iter()
+                        .filter(|(name, _)| !name.is_empty())
                         .map(|(name, _)| name.clone()),
                 )
                 .collect()

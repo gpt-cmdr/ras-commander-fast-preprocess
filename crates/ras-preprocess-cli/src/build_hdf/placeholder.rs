@@ -26,8 +26,16 @@ pub(super) fn append(
     let basins = names.len() + usize::from(has_storage);
     let rows = 4 + i32::from(has_storage);
     let n = basins + connections.len() + 2;
-    let internal = connections.first().filter(|c| c.upstream != c.downstream);
-    let weir_count = i32::from(internal.is_some());
+    let mut internal = connections
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| c.upstream != c.downstream);
+    let cross_area = internal.next();
+    ensure!(
+        internal.next().is_none(),
+        "multiple inter-area solver connections are unqualified"
+    );
+    let weir_count = i32::from(cross_area.is_some());
     file.group_attrs.extend([
         group_attr("IBC_CON", &[("MSP", weir_count), ("NIBC", weir_count)]),
         group_attr("NODE2ICS", &[("NUM", i32::try_from(n)?)]),
@@ -40,8 +48,8 @@ pub(super) fn append(
     let mut xs_to_node = vec![0; n];
     xs_to_node[..2].copy_from_slice(&[i32::try_from(n - 1)?, i32::try_from(n)?]);
     let mut node_to_ibc = vec![0; n];
-    if let Some(connection) = internal {
-        node_to_ibc[basins] = 1;
+    if let Some((index, connection)) = cross_area {
+        node_to_ibc[basins + index] = 1;
         let position = |name: &str| -> Result<i32> {
             if Some(name) == storage_name {
                 return Ok(i32::try_from(basins)?);
@@ -60,7 +68,7 @@ pub(super) fn append(
             ("N2IBC", 0),
             ("NLSCON", -position(&connection.downstream)?),
             ("snet_hc_pt", 0),
-            ("snet_node_pt", i32::try_from(basins + 1)?),
+            ("snet_node_pt", i32::try_from(basins + index + 1)?),
             ("snet_node_type", 6),
             ("snet_type_pt", 1),
         ] {

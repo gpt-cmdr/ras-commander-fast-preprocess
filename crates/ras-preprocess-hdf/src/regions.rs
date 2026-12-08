@@ -160,7 +160,12 @@ pub fn parse_land_cover_text_strict(text: &str) -> Result<TextLandCover> {
             };
             let (_, row) = lines.next().ok_or_else(error)?;
             let (name, value) = table_row(row).ok_or_else(error)?;
-            if name.trim().is_empty()
+            // The text writer reserves the first base row for the blank class.
+            let blank_class = record.starts_with("LCMann Table=")
+                && offset == 0
+                && name.is_empty()
+                && value.to_bits() == 0;
+            if (name.trim().is_empty() && !blank_class)
                 || name.contains('\0')
                 || !value.is_finite()
                 || !classes.insert(name)
@@ -203,6 +208,23 @@ impl GeometryHdf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn strict_base_allows_the_native_blank_class_zero_row() -> Result<()> {
+        let input = "LCMann Table=2\n,0\nGrass,0.04\n";
+        assert_eq!(
+            parse_land_cover_text_strict(input)?.base,
+            [(String::new(), 0.0), ("Grass".to_string(), 0.04)],
+        );
+        for invalid in [
+            "LCMann Table=2\nGrass,0.04\n,0\n",
+            "LCMann Table=1\n,0.03\n",
+            "LCMann Region Name=Region\nLCMann Region Table=1\n,0\n",
+        ] {
+            assert!(parse_land_cover_text_strict(invalid).is_err(), "{invalid}");
+        }
+        Ok(())
+    }
 
     #[test]
     fn strict_calibration_rejects_malformed_or_missing_rows() {

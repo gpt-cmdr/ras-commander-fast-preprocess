@@ -1681,10 +1681,19 @@ HDF5 datatypes, creation properties, fills and hard links. The geometry
 uses projected US survey feet and a single-ring storage area without
 calibration overrides.
 
-The seven storage-area datasets also match for BaldEagle g01 and g13.
-Those two geometries have additional connections with rating-curve
-families. The public writer refuses them, along with the RM-03 bridge
-openings and multiple storage areas.
+Bridge openings and layouts with multiple storage areas remain outside
+this scope.
+
+### Storage outlet with internal 2D weirs
+
+The Windows 7.0.2 Bald Eagle g01 and g13 references each contain a gated
+storage-to-2D outlet and three ungated weirs internal to the 2D area. The
+structure and profile tables follow authored connection order. The solver
+network assigns node IDs to all four structures and an inter-area
+connection only to the storage outlet. The live polyline walks reproduce
+the default weir maps with 1,460 and 732 rows respectively. The authored
+Manning region goes through the existing 2D calibration path. The native
+blank class row is valid only at the start of the base Manning table.
 
 ### Structure-free 1D reach
 
