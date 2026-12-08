@@ -24,7 +24,23 @@ fn compile_mixed_geometry_scaffold_and_solver() -> Result<()> {
     let cfg = Witness::try_parse_from(std::iter::once("build-hdf".into()).chain(args))?;
     let args = &cfg.args;
     let authored = authored_text(&args.geom)?;
-    let mut input = prepare_geometry(args, &authored, None, &TimeZone::UTC, Timestamp::UNIX_EPOCH)?;
+    let include_mapper = std::env::var_os("RAS_PREPROCESS_C3_MIXED_MAPPER_WITNESS").is_some();
+    let (mut input, timestamp, rasters) = if include_mapper {
+        let zone = local_zone(args.local_tz.as_deref())?;
+        let now = Timestamp::now();
+        let timestamp = completion_time(args.timestamp.as_deref(), now)?;
+        let input = prepare_geometry(args, &authored, None, &zone, now)?;
+        let rasters =
+            RasterDates::read(&input.hdf, &args.out_hdf, &zone, args.timestamp.is_some())?;
+        (input, timestamp, rasters)
+    } else {
+        // Preserve the fixed clock of the earlier scaffold-only witness.
+        (
+            prepare_geometry(args, &authored, None, &TimeZone::UTC, Timestamp::UNIX_EPOCH)?,
+            "07Dec2026 18:00:00".to_owned(),
+            RasterDates::default(),
+        )
+    };
     let scratch = tempfile::tempdir()?;
     let bundle = scratch.path().join("products");
     let strict = Common {
@@ -59,7 +75,7 @@ fn compile_mixed_geometry_scaffold_and_solver() -> Result<()> {
     river_hdf::append_interpolation_index(&mut input.hdf, &river, [0, 1], [0, 1])?;
     let geometry = GeometryHdf::from_bytes(&args.out_hdf, &h5write::encode(&input.hdf))?;
     break_precision::preserve(&mut input.hdf, &geometry, &area_names)?;
-    if std::env::var_os("RAS_PREPROCESS_C3_MIXED_MAPPER_WITNESS").is_some() {
+    if include_mapper {
         super::super::river_mapper::append(&mut input.hdf, &river)?;
     }
     let lateral =
@@ -111,11 +127,11 @@ fn compile_mixed_geometry_scaffold_and_solver() -> Result<()> {
         &area_names,
         0,
         &input.calibration_hashes,
-        "07Dec2026 18:00:00",
-        &RasterDates::default(),
+        &timestamp,
+        &rasters,
     )?;
     for (path, attrs) in &mut input.hdf.group_attrs {
-        if path == "Geometry" {
+        if path == "Geometry" && !include_mapper {
             attrs.retain(|attr| attr.name != "Complete Geometry");
         }
         if path == "Geometry/Structures" {

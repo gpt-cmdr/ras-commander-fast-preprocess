@@ -157,6 +157,62 @@ fn one_d_structure_and_mixed_geometry_refuse_before_write() {
 }
 
 #[test]
+fn mixed_geometry_with_a_lateral_weir_still_refuses_before_preparation() {
+    let geometry = format!(
+        "{}Type RM Length L Ch R =6,1000,0,0,0\nStorage Area=Floodplain\nStorage Area Is2D=-1\n",
+        authored_reach()
+    );
+    for (text, units) in [
+        (geometry.clone(), "English Units"),
+        (geometry.clone(), "SI Units"),
+        (
+            geometry.replace("XS GIS Cut Line=2", "Unrecognized Geometry=2"),
+            "English Units",
+        ),
+        (
+            format!("{geometry}Junct Name=Confluence\n"),
+            "English Units",
+        ),
+        (
+            format!("{geometry}River Reach=River,Second Reach\n"),
+            "English Units",
+        ),
+        (
+            format!("{geometry}Storage Area=Second Area\nStorage Area Is2D=-1\n"),
+            "English Units",
+        ),
+        (
+            format!("{geometry}Type RM Length L Ch R =5,900,0,0,0\n"),
+            "English Units",
+        ),
+        (
+            format!("{geometry}Type RM Length L Ch R =3,900,0,0,0\n"),
+            "English Units",
+        ),
+    ] {
+        let input = Inputs::new(&text);
+        fs::write(
+            &input.project,
+            format!("Proj Title=Test\n{units}\nGeom File=g01\n"),
+        )
+        .unwrap();
+        let mapper = input.project.with_extension("rasmap");
+        fs::write(
+            &mapper,
+            r#"<RASMapper><Geometries><Layer Type="RASGeometry" Filename="Test.g01.hdf"><Layer Type="RASBankLines" Filename="banks.shp"/></Layer></Geometries></RASMapper>"#,
+        ).unwrap();
+        let outcome = input
+            .build()
+            .arg("--rasmap")
+            .arg(&mapper)
+            .args(["--mesh-hdf", "unopened.mesh.hdf"])
+            .output()
+            .unwrap();
+        input.assert_refused(outcome, "mixed 1D river and 2D");
+    }
+}
+
+#[test]
 fn missing_authored_cut_line_refuses_before_write() {
     let geometry = authored_reach().replace("XS GIS Cut Line=2", "Unrecognized Geometry=2");
     let input = Inputs::new(&geometry);
