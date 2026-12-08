@@ -99,7 +99,24 @@ Choose a declared Mapper layer by name or filename with `--terrain` or
 `--land-cover` when automatic selection is ambiguous. Supply optional
 classification layers explicitly. The command checks the authored geometry and
 mesh before computing, then creates the destination without replacing an
-existing file. See the [carrier-free validation record](docs/validation.md#carrier-free-geometry-hdf)
+existing file.
+
+Terrain and land-cover file dates use the bound source files' modification
+times. The writer stores UTC on `/Geometry` and local time on each flow area.
+Flow-area dates use the time zone's rules at the source modification instant.
+Pass `--local-tz America/New_York` to select a zone, or omit it to use the host
+zone. The JSON receipt records the resolved IANA name as `local_tz`. Preserve
+source modification times when copying inputs for a replay. HEC-RAS Mapper
+writes local dates when saving associations and can retain prior geometry-wide
+dates when rebuilding only flow-area property tables. The UTC convention
+reproduces archived UTC dates from the original source mtimes.
+
+Connection edit dates are capped at the authored geometry file's modification
+time, converted to local time with the selected zone's current offset.
+For controlled comparisons, `--timestamp` overrides generated metadata dates,
+including the terrain and land-cover file dates.
+
+See the [carrier-free validation record](docs/validation.md#carrier-free-geometry-hdf)
 for tested layouts and [known gaps](docs/known-gaps.md#carrier-free-geometry-hdf-scope)
 for refusals.
 

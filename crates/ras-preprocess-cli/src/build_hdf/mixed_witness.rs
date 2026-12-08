@@ -27,7 +27,7 @@ fn compile_mixed_geometry_scaffold_and_solver() -> Result<()> {
     let cfg = Witness::try_parse_from(std::iter::once("build-hdf".into()).chain(args))?;
     let args = &cfg.args;
     let authored = authored_text(&args.geom)?;
-    let mut input = prepare(args, &authored)?;
+    let mut input = prepare_geometry(args, &authored, None, &TimeZone::UTC, Timestamp::UNIX_EPOCH)?;
     let scratch = tempfile::tempdir()?;
     let bundle = scratch.path().join("products");
     let strict = Common {
@@ -147,6 +147,7 @@ fn compile_mixed_geometry_scaffold_and_solver() -> Result<()> {
         0,
         &input.calibration_hashes,
         "07Dec2026 18:00:00",
+        &RasterDates::default(),
     )?;
     for (path, attrs) in &mut input.hdf.group_attrs {
         if path == "Geometry" {

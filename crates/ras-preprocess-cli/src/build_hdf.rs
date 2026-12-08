@@ -1,4 +1,5 @@
 mod complete;
+mod dates;
 mod lc_hash;
 mod placeholder;
 mod products;
@@ -15,6 +16,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, ensure};
 use clap::{Args as ClapArgs, Parser};
+use jiff::{Timestamp, tz::TimeZone};
 use ras_commander_fast_preprocess_hdf::{
     GeometryHdf,
     authored_geometry::{Geometry, Project, storage_area::StorageArea},
@@ -65,7 +67,10 @@ pub struct Args {
     /// Soil layer name or filename declared in RAS Mapper.
     #[arg(long)]
     soil: Option<String>,
-    /// Override the generated UTC metadata time (DDMMMYYYY HH:MM:SS).
+    /// IANA zone for local timestamps. Defaults to the host time zone.
+    #[arg(long, value_name = "IANA_ZONE")]
+    local_tz: Option<String>,
+    /// Override generated date fields, including raster file dates (DDMMMYYYY HH:MM:SS).
     #[arg(long)]
     timestamp: Option<String>,
 }
@@ -97,14 +102,12 @@ fn directory(path: &Path) -> &Path {
         .unwrap_or_else(|| Path::new("."))
 }
 
-fn prepare(args: &Args, authored: &str) -> Result<Input> {
-    prepare_geometry(args, authored, None)
-}
-
 fn prepare_geometry(
     args: &Args,
     authored: &str,
     storage_area: Option<StorageArea>,
+    zone: &TimeZone,
+    now: Timestamp,
 ) -> Result<Input> {
     let project = Project::read(&args.prj)?;
     let geom_ext = args
@@ -120,7 +123,7 @@ fn prepare_geometry(
         args.geom.display()
     );
     let storage_name = storage_area.as_ref().map(|area| area.name.as_str());
-    let geometry = Geometry::parse_with_storage(authored, project.units, storage_name)
+    let mut geometry = Geometry::parse_with_storage(authored, project.units, storage_name)
         .with_context(|| format!("parsing {}", args.geom.display()))?;
     let mapper = MapperProject::read(&args.rasmap)?;
     if storage_area.is_some() {
@@ -170,8 +173,11 @@ fn prepare_geometry(
     if let Some(area) = storage_area {
         sa_scaffold::append(&mut hdf, area)?;
     }
-    if let Some(connection) = geometry.connections.first() {
+    if let Some(connection) = geometry.connections.first_mut() {
         use ras_commander_fast_preprocess_stage4::connection_hdf;
+
+        let modified = dates::file_mtime(&args.geom)?;
+        dates::clamp_connection_edit(&mut connection.edited, modified, zone, now)?;
         ensure!(
             area_names.contains(&connection.downstream),
             "downstream endpoint must be a 2D area"
@@ -196,7 +202,7 @@ fn prepare_geometry(
         add_weir_connectivity(&mut hdf, &args.geom)?;
     }
     add_bindings(&mut hdf, &mapper, args)?;
-    let layer_classes = bound_land_cover(&hdf)
+    let layer_classes = bound_layer(&hdf, "Land Cover")
         .map(|reference| {
             let path = resolve_reference(directory(&args.out_hdf), reference)?;
             let layer = ras_commander_fast_preprocess_terrain::stage2::PlainLayer::open(&path)?;
@@ -275,17 +281,18 @@ fn lc_hashes(file: &File, geometry: &Geometry, classes: &[String]) -> Result<Vec
     Ok(vec![saved, unspecified])
 }
 
-fn bound_land_cover(file: &File) -> Option<&str> {
+fn bound_layer<'a>(file: &'a File, label: &str) -> Option<&'a str> {
+    let attribute = format!("{label} Filename");
     file.group_attrs
         .iter()
         .find(|(path, _)| path == "Geometry")?
         .1
         .iter()
         .find_map(|a| {
-            if a.name == "Land Cover Filename"
+            if a.name == attribute
                 && let h5write::Values::Bytes(bytes) = &a.values
             {
-                return std::str::from_utf8(bytes).ok();
+                return std::str::from_utf8(bytes).ok().filter(|s| !s.is_empty());
             }
             None
         })
@@ -532,6 +539,7 @@ mod tests {
             percent_impervious: None,
             sediment_bed: None,
             soil: None,
+            local_tz: None,
             timestamp: None,
         }
     }
@@ -552,7 +560,8 @@ mod tests {
         assert_eq!(text, "Geom Title=Captured\n");
         fs::remove_file(&geom)?;
 
-        let Err(error) = prepare(&args, &text) else {
+        let Err(error) = prepare_geometry(&args, &text, None, &TimeZone::UTC, Timestamp::now())
+        else {
             panic!("accepted incomplete geometry");
         };
         assert!(format!("{error:#}").contains("Viewing Rectangle"));

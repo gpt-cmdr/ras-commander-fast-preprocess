@@ -3,55 +3,75 @@
 use std::{io::Write, path::Path};
 
 use anyhow::{Context, Result, ensure};
+use jiff::{Timestamp, tz::TimeZone};
 use ras_commander_fast_preprocess_hdf::{
     Component, FLOW_AREAS_GROUP,
     authored_geometry::{
-        Project, Units, authored_text, month_days, native_timestamp_month,
-        storage_area::StorageArea,
+        Project, Units, authored_text, native_timestamp_month, storage_area::StorageArea,
     },
     features,
 };
 use ras_commander_fast_preprocess_stage4::h5write::{self, Attr, File, H5Type, Values};
 use ras_commander_fast_preprocess_xs::PROPERTY_TABLES;
 
-use super::{
-    Args, directory, placeholder, prepare, prepare_geometry, products, refusal, stages, storage,
-};
+use super::dates::{DATE_FORMAT, RasterDates, local_zone};
+use super::{Args, directory, placeholder, prepare_geometry, products, refusal, stages, storage};
 use crate::Common;
 
 pub(super) fn run(args: &Args, common: &Common) -> Result<()> {
+    let zone =
+        local_zone(args.local_tz.as_deref()).map_err(|error| refusal(format!("{error:#}")))?;
     ensure!(
         !args.out_hdf.exists(),
         "{} already exists",
         args.out_hdf.display()
     );
-    let candidate = build(args, common)?;
+    let candidate = build(args, common, &zone)?;
     write_new(&args.out_hdf, &candidate)?;
-    println!(
-        "{}",
-        serde_json::json!({"status": "complete", "wrote": true, "geometry": args.out_hdf})
-    );
+    println!("{}", success_receipt(&args.out_hdf, &zone));
     Ok(())
 }
 
-fn build(args: &Args, common: &Common) -> Result<File> {
+fn success_receipt(path: &Path, zone: &TimeZone) -> serde_json::Value {
+    serde_json::json!({
+        "status": "complete",
+        "wrote": true,
+        "geometry": path,
+        "local_tz": zone.iana_name(),
+    })
+}
+
+fn build(args: &Args, common: &Common, zone: &TimeZone) -> Result<File> {
     // Classify the exact authored text that will be compiled.
     let text = authored_text(&args.geom)?;
     let uses_storage = authored_scope(&text)?;
+    let now = Timestamp::now();
     let assemble = || {
-        let timestamp = completion_time(args.timestamp.as_deref())?;
+        let timestamp = completion_time(args.timestamp.as_deref(), now)?;
         let (input, storage_name) = if uses_storage {
             let area = StorageArea::parse(&text, Project::read(&args.prj)?.units)?;
             let name = area.name.clone();
-            (prepare_geometry(args, &text, Some(area))?, Some(name))
+            (
+                prepare_geometry(args, &text, Some(area), zone, now)?,
+                Some(name),
+            )
         } else {
-            (prepare(args, &text)?, None)
+            (prepare_geometry(args, &text, None, zone, now)?, None)
         };
         Ok::<_, anyhow::Error>((input, storage_name, timestamp))
     };
     let (input, storage_name, timestamp) =
         assemble().map_err(|error| refusal(format!("{error:#}")))?;
-    finish(args, common, input, storage_name.as_deref(), &timestamp)
+    let raster_dates = RasterDates::read(&input.hdf, &args.out_hdf, zone, args.timestamp.is_some())
+        .map_err(|error| refusal(format!("{error:#}")))?;
+    finish(
+        args,
+        common,
+        input,
+        storage_name.as_deref(),
+        &timestamp,
+        &raster_dates,
+    )
 }
 
 fn authored_scope(text: &str) -> Result<bool> {
@@ -80,6 +100,7 @@ fn finish(
     mut input: super::Input,
     storage_name: Option<&str>,
     timestamp: &str,
+    raster_dates: &RasterDates,
 ) -> Result<File> {
     let scratch = tempfile::Builder::new()
         .prefix(".ras-preprocess-")
@@ -121,6 +142,7 @@ fn finish(
         input.geometry.connections.len(),
         &input.calibration_hashes,
         timestamp,
+        raster_dates,
     )?;
     storage::apply(&mut input.hdf).map_err(|error| refusal(format!("{error:#}")))?;
     Ok(input.hdf)
@@ -154,7 +176,9 @@ fn append_metadata(
     connections: usize,
     calibration_hashes: &[[u8; 32]],
     timestamp: &str,
+    raster_dates: &RasterDates,
 ) -> Result<()> {
+    let upper_timestamp = timestamp.to_ascii_uppercase();
     let mut groups = Vec::new();
     for (path, attrs) in &mut file.group_attrs {
         if path == "Geometry" {
@@ -177,7 +201,7 @@ fn append_metadata(
         if let Some(index) = area_index {
             attrs.push(Attr::text(
                 "Property Tables Last Computed",
-                &timestamp.to_ascii_uppercase(),
+                &upper_timestamp,
             ));
             if let Some(hash) = calibration_hashes.get(index) {
                 attrs.push(Attr::numbers(
@@ -210,16 +234,13 @@ fn append_metadata(
                 }) {
                     continue;
                 }
+                let date = raster_dates
+                    .get(layer, area_index.is_some())
+                    .unwrap_or(&upper_timestamp);
                 if layer != "Terrain" {
-                    attrs.push(Attr::text(
-                        &format!("{layer} Date Last Modified"),
-                        &timestamp.to_ascii_uppercase(),
-                    ));
+                    attrs.push(Attr::text(&format!("{layer} Date Last Modified"), date));
                 }
-                attrs.push(Attr::text(
-                    &format!("{layer} File Date"),
-                    &timestamp.to_ascii_uppercase(),
-                ));
+                attrs.push(Attr::text(&format!("{layer} File Date"), date));
                 let assoc_path = format!("{path}/{layer}");
                 if area_index.is_some()
                     && layer != "Land Cover"
@@ -295,42 +316,12 @@ fn empty_hash(name: &str) -> Attr {
     )
 }
 
-fn completion_time(value: Option<&str>) -> Result<String> {
+fn completion_time(value: Option<&str>, now: Timestamp) -> Result<String> {
     let Some(value) = value else {
-        return native_utc();
+        return Ok(now.strftime(DATE_FORMAT).to_string());
     };
     let month = native_timestamp_month(value)?;
     Ok(format!("{}{month}{}", &value[..2], &value[5..]))
-}
-
-fn native_utc() -> Result<String> {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    let seconds = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
-    let mut days = seconds / 86400;
-    let mut year = 1970;
-    loop {
-        let year_days: u64 = month_days(year).iter().map(|(_, days)| days).sum();
-        if days < year_days {
-            break;
-        }
-        days -= year_days;
-        year += 1;
-    }
-    let mut month = "";
-    for (name, count) in month_days(year) {
-        if days < count {
-            month = name;
-            break;
-        }
-        days -= count;
-    }
-    Ok(format!(
-        "{:02}{month}{year:04} {:02}:{:02}:{:02}",
-        days + 1,
-        seconds / 3600 % 24,
-        seconds / 60 % 60,
-        seconds % 60
-    ))
 }
 
 #[cfg(test)]
@@ -343,13 +334,98 @@ mod tests {
 
     #[test]
     fn timestamp_normalizes_month_and_checks_the_calendar() -> Result<()> {
-        assert_eq!(
-            completion_time(Some("29FEB2024 23:59:59"))?,
-            "29Feb2024 23:59:59"
-        );
-        assert!(completion_time(Some("29FEB2025 23:59:59")).is_err());
-        assert!(completion_time(Some("29FEB2024 24:00:00")).is_err());
-        assert!(completion_time(Some("29FEB2024Z23:59:59")).is_err());
+        let normalize = |value| completion_time(Some(value), Timestamp::UNIX_EPOCH);
+        assert_eq!(normalize("29FEB2024 23:59:59")?, "29Feb2024 23:59:59");
+        assert!(normalize("29FEB2025 23:59:59").is_err());
+        assert!(normalize("29FEB2024 24:00:00").is_err());
+        assert!(normalize("29FEB2024Z23:59:59").is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn source_file_dates_use_the_mtime_rule_for_each_instant() -> Result<()> {
+        use jiff::civil::DateTime;
+        use std::fs::{File as FsFile, FileTimes};
+
+        let directory = tempfile::tempdir()?;
+        let area = "Floodplain";
+        let area_path = format!("{FLOW_AREAS_GROUP}/{area}");
+        let layers = [
+            (
+                "Terrain",
+                "terrain.hdf",
+                DateTime::new(2024, 2, 12, 8, 26, 58, 0)?,
+                5,
+            ),
+            (
+                "Land Cover",
+                "cover.hdf",
+                DateTime::new(2024, 9, 20, 14, 57, 15, 0)?,
+                4,
+            ),
+        ];
+        for (_, filename, utc, _) in layers {
+            let mtime = TimeZone::UTC
+                .to_zoned_datetime(utc)?
+                .timestamp()
+                .try_into()?;
+            FsFile::create(directory.path().join(filename))?
+                .set_times(FileTimes::new().set_modified(mtime))?;
+        }
+        let completion = layers[0].2.strftime(DATE_FORMAT).to_string();
+
+        for (name, utc_only, overridden) in [
+            ("America/New_York", false, false),
+            ("UTC", true, false),
+            ("America/New_York", false, true),
+        ] {
+            let zone = local_zone(Some(name))?;
+            let output = directory.path().join("geometry.hdf");
+            assert_eq!(success_receipt(&output, &zone)["local_tz"], name);
+            let bindings = || {
+                layers
+                    .iter()
+                    .map(|(layer, filename, _, _)| {
+                        Attr::text(&format!("{layer} Filename"), filename)
+                    })
+                    .collect()
+            };
+            let mut file = File {
+                group_attrs: vec![
+                    ("Geometry".into(), bindings()),
+                    (area_path.clone(), bindings()),
+                ],
+                ..File::default()
+            };
+            let dates = RasterDates::read(&file, &output, &zone, overridden)?;
+            append_metadata(&mut file, &[area.into()], 0, &[], &completion, &dates)?;
+
+            for (path, attrs) in &file.group_attrs[..2] {
+                for (layer, _, utc, hours_west) in layers {
+                    let local = if path == &area_path && !utc_only {
+                        utc.with().hour(utc.hour() - hours_west).build()?
+                    } else {
+                        utc
+                    };
+                    let expected = if overridden {
+                        completion.to_ascii_uppercase()
+                    } else {
+                        local.strftime(DATE_FORMAT).to_string().to_ascii_uppercase()
+                    };
+                    let mut labels = vec![format!("{layer} File Date")];
+                    if layer == "Land Cover" {
+                        labels.push(format!("{layer} Date Last Modified"));
+                    }
+                    for label in labels {
+                        let attr = attrs.iter().find(|attr| attr.name == label).unwrap();
+                        let Values::Bytes(bytes) = &attr.values else {
+                            panic!("non-text date at {path}@{label}");
+                        };
+                        assert_eq!(bytes, expected.as_bytes(), "{path}@{label}");
+                    }
+                }
+            }
+        }
         Ok(())
     }
 
@@ -364,7 +440,7 @@ mod tests {
             require_supported_version: true,
             allow_unqualified: vec![],
         };
-        let Err(error) = build(&args, &common) else {
+        let Err(error) = build(&args, &common, &TimeZone::UTC) else {
             panic!("accepted authored river reach");
         };
         assert!(error.downcast_ref::<crate::scope::Refused>().is_some());
