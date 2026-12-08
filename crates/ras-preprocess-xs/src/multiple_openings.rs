@@ -23,11 +23,13 @@ use crate::hydraulic::sum_f32;
 use crate::{IneffectiveBlock, Section};
 
 mod balance;
+mod culvert;
 
 pub use balance::{
     OpeningBalance, OpeningBalanceLimits, balance_opening_flows, balance_opening_flows_from_trials,
     opening_wetting_stages,
 };
+pub use culvert::{CulvertOpeningRoadway, solve_culvert_opening};
 
 const STRUCTURES: &str = "Geometry/Structures";
 const ATTRIBUTES: &str = "Geometry/Structures/Attributes";
