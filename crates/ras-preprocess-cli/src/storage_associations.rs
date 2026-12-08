@@ -436,7 +436,11 @@ fn implicit_spiral_factor(
     })
 }
 
-fn projected_sampling_units(units: Option<&str>, projection: Option<&str>, replay: bool) -> bool {
+pub(crate) fn projected_sampling_units(
+    units: Option<&str>,
+    projection: Option<&str>,
+    replay: bool,
+) -> bool {
     let (Some(units), Some(wkt)) = (units, projection) else {
         return false;
     };

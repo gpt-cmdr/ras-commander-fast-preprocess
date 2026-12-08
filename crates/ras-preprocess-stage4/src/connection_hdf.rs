@@ -16,7 +16,7 @@ const U8: H5Type = H5Type::Int {
 };
 const NAN: f32 = f32::from_bits(0xffc0_0000);
 
-enum Value<'a> {
+pub(crate) enum Value<'a> {
     Text(&'a str, u32),
     Float(f32),
     Int(i32),
@@ -26,6 +26,24 @@ use Value::{Flag as B, Float as F, Int as I, Text as S};
 
 /// Append authored tables for a weir, one sluice gate group, and default openings.
 pub fn append(file: &mut File, conn: &Connection, snet_id: i32) -> io::Result<()> {
+    append_with_upstream(file, conn, snet_id, "2D")
+}
+
+/// Compile the authored connection from a storage area to a downstream 2D area.
+pub fn append_storage_connection(
+    file: &mut File,
+    conn: &Connection,
+    snet_id: i32,
+) -> io::Result<()> {
+    append_with_upstream(file, conn, snet_id, "SA")
+}
+
+fn append_with_upstream(
+    file: &mut File,
+    conn: &Connection,
+    snet_id: i32,
+    upstream: &str,
+) -> io::Result<()> {
     let groupname = if conn.upstream == conn.downstream {
         format!("{}, {}", conn.upstream, conn.name)
     } else {
@@ -39,7 +57,7 @@ pub fn append(file: &mut File, conn: &Connection, snet_id: i32) -> io::Result<()
         ("RS", S("", 8)),
         ("Connection", S(&conn.name, 16)),
         ("Groupname", S(&groupname, 45)),
-        ("US Type", S("2D", 16)),
+        ("US Type", S(upstream, 16)),
         ("US River", S("", 16)),
         ("US Reach", S("", 16)),
         ("US RS", S("", 8)),
@@ -319,7 +337,8 @@ fn append_gates(file: &mut File, conn: &Connection) -> io::Result<()> {
     if crest_len <= 0.0 {
         return Err(invalid("gate opening has no crest length"));
     }
-    let scale = path_len as f32 / crest_len;
+    // The native station scale is rounded once, after dividing the double length.
+    let scale = (path_len / f64::from(crest_len)) as f32;
     let opening_lines = gate
         .openings
         .iter()
@@ -339,7 +358,7 @@ fn append_gates(file: &mut File, conn: &Connection) -> io::Result<()> {
     )
 }
 
-fn records(path: &str, rows: &[&[(&str, Value<'_>)]]) -> io::Result<Dataset> {
+pub(crate) fn records(path: &str, rows: &[&[(&str, Value<'_>)]]) -> io::Result<Dataset> {
     let mut fields = Vec::new();
     let mut data = Vec::new();
     let mut size = 0;

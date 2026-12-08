@@ -353,7 +353,12 @@ pub(crate) fn text_field(rows: &mut Vec<u8>, text: &str, width: usize) -> io::Re
     Ok(())
 }
 
-fn compound(path: &str, fields: &[(&str, u32, H5Type)], count: usize, bytes: Vec<u8>) -> Dataset {
+pub(crate) fn compound(
+    path: &str,
+    fields: &[(&str, u32, H5Type)],
+    count: usize,
+    bytes: Vec<u8>,
+) -> Dataset {
     let mut size = 0;
     let fields = fields
         .iter()
@@ -395,7 +400,7 @@ pub(crate) fn dataset(
     }
 }
 
-fn column(names: &[&str]) -> Attr {
+pub(crate) fn column(names: &[&str]) -> Attr {
     let width = names.iter().map(|n| n.len()).max().unwrap_or(1);
     let mut bytes = Vec::with_capacity(width * names.len());
     for &name in names {

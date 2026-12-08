@@ -46,7 +46,16 @@ pub struct GateGroup {
 }
 
 impl Connection {
+    #[cfg(test)]
     pub(super) fn parse(lines: &[&str], heading: &str) -> Result<Self> {
+        Self::parse_with_storage(lines, heading, None)
+    }
+
+    pub(super) fn parse_with_storage(
+        lines: &[&str],
+        heading: &str,
+        storage: Option<&str>,
+    ) -> Result<Self> {
         let name = heading
             .split(',')
             .next()
@@ -56,9 +65,16 @@ impl Connection {
         let upstream = required(lines, "Connection Up SA=")?.to_string();
         let downstream = required(lines, "Connection Dn SA=")?.to_string();
         let routing: i32 = required(lines, "Conn Routing Type=")?.parse()?;
+        let eligible_routing = if let Some(storage) = storage {
+            upstream == storage
+                && downstream != storage
+                && routing == 1
+                && !flag(lines, "Conn Use RC Family=")?
+        } else {
+            (upstream != downstream && routing == 2) || (upstream == downstream && routing == 1)
+        };
         ensure!(
-            ((!upstream.eq(&downstream) && routing == 2)
-                || (upstream == downstream && routing == 1))
+            eligible_routing
                 && !lines
                     .iter()
                     .any(|line| is_connection_culvert_record(line) || line.starts_with("Conn Pump")),
@@ -169,7 +185,7 @@ impl GateGroup {
     }
 }
 
-fn fixed<const WIDTH: usize>(
+pub(super) fn fixed<const WIDTH: usize>(
     lines: &[&str],
     key: &str,
     values_per_record: usize,
@@ -186,7 +202,7 @@ fn fixed<const WIDTH: usize>(
     fixed_data::<WIDTH>(&lines[row + 1..], count)
 }
 
-fn fixed_data<const WIDTH: usize>(lines: &[&str], count: usize) -> Result<Vec<f32>> {
+pub(super) fn fixed_data<const WIDTH: usize>(lines: &[&str], count: usize) -> Result<Vec<f32>> {
     ensure!(
         count <= lines.len().saturating_mul(10),
         "fixed-width record count exceeds input"
@@ -212,7 +228,7 @@ fn fixed_data<const WIDTH: usize>(lines: &[&str], count: usize) -> Result<Vec<f3
     Ok(out)
 }
 
-fn native_date(text: &str) -> Result<String> {
+pub(super) fn native_date(text: &str) -> Result<String> {
     let (date, time) = text
         .split_once(' ')
         .context("invalid connection edit timestamp")?;

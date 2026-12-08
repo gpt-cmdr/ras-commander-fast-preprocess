@@ -99,9 +99,11 @@ reproduces by default and the opt-in corrections.
 ## Carrier-free geometry HDF scope
 
 `build-hdf` is qualified against the Windows 7.0.2 pure 2D example
-layouts. Authored 1D and mixed geometry, storage areas, pipe networks,
-mesh refinement regions, multipart mesh perimeters and connection types
-outside the qualified gated 2D weir layout are refused. `build-hdf`
+layouts and one US survey foot storage area with an authored elevation-volume
+curve and one gated weir from the storage area to a single 2D area. Authored
+1D geometry, SI and multipart storage areas, storage-area calibration
+overrides, pipe networks, mesh refinement regions, multipart mesh perimeters
+and other connection layouts are refused. `build-hdf`
 applies its scope checks even when an existing-HDF command supports the
 component.
 

@@ -19,130 +19,20 @@ pub(super) fn append(
     names: &[String],
     connections: &[ras_commander_fast_preprocess_hdf::authored_geometry::Connection],
     metric: bool,
+    storage_name: Option<&str>,
 ) -> Result<()> {
-    let (length, area, flow, velocity, shear) = if metric {
-        ("m", "m^2", "m^3/s", "1/m^2", "N*s^2/m^8")
-    } else {
-        ("ft", "ft^2", "cfs", "1/ft^2", "lbf*s^2/ft^8")
-    };
-    let tables = xs::pure_2d_tables(metric)?
-        .datasets
-        .into_iter()
-        .map(|table| {
-            let key = table.path.rsplit('/').next().unwrap_or_default();
-            let attrs = match key {
-                "Cell Info" => vec![space_strings(
-                    "Column=",
-                    32,
-                    &[2],
-                    &["Starting Index", "Count"],
-                )],
-                "XSEC Info" => vec![space_strings(
-                    "Column=",
-                    32,
-                    &[3],
-                    &["Starting Index", "Count", "DS Cell"],
-                )],
-                "Cell Value" => vec![space_strings(
-                    "Variables",
-                    32,
-                    &[3, 2],
-                    &["Elevation", length, "Volume", area, "Area", area],
-                )],
-                "XSEC Value" => vec![space_strings(
-                    "Variables",
-                    32,
-                    &[23, 2],
-                    &[
-                        "Elevation",
-                        length,
-                        "Area LOB",
-                        area,
-                        "Area Chan",
-                        area,
-                        "Area ROB",
-                        area,
-                        "Area Ineff LOB",
-                        area,
-                        "Area Ineff Chan",
-                        area,
-                        "Area Ineff ROB",
-                        area,
-                        "Conv LOB",
-                        flow,
-                        "Conv Chan",
-                        flow,
-                        "Conv ROB",
-                        flow,
-                        "WP LOB",
-                        length,
-                        "WP Chan",
-                        length,
-                        "WP ROB",
-                        length,
-                        "Mann N LOB",
-                        "",
-                        "Mann N Chan",
-                        "",
-                        "Mann N ROB",
-                        "",
-                        "Top Width",
-                        length,
-                        "Top Width LOB",
-                        length,
-                        "Top Width Chan",
-                        length,
-                        "Top Width ROB",
-                        length,
-                        "Alpha",
-                        "",
-                        "Storage Area",
-                        area,
-                        "Beta",
-                        "",
-                    ],
-                )],
-                "Flow Normalized Shear Factor" => vec![
-                    space_text("Fraction Shear", "Multiply by Total Q^2 for Shear"),
-                    space_text("Units", shear),
-                ],
-                "Flow Normalized Velocity Factor" => vec![
-                    space_text("Fraction Velocity", "Multiply by Total Q for Velocity"),
-                    space_text("Units", velocity),
-                ],
-                "Stations" => vec![space_text(
-                    "Flow Distribution Stations",
-                    "Flow Distribution station for XSEC",
-                )],
-                "Water Surface" => vec![
-                    space_text("Column 1", "Water Surface Elevation"),
-                    space_text("Column 2", "Starting WSEL station for XSEC"),
-                    space_text("Column 3", "Ending WSEL station for XSEC"),
-                ],
-                _ => vec![],
-            };
-            let dtype = match &table.values {
-                xs::Values::I32(_) => I32,
-                xs::Values::F32(_) => F32,
-            };
-            let mut dataset = raw(
-                table.path,
-                dtype,
-                table.shape.iter().map(|&n| n as u64).collect(),
-                table.values.le_bytes(),
-            );
-            dataset.attrs = attrs;
-            dataset
-        });
-    file.datasets.extend(tables);
-    let n = names.len() + connections.len() + 2;
+    append_xs_tables(file, xs::pure_2d_tables(metric)?, metric);
+    let has_storage = storage_name.is_some();
+    let basins = names.len() + usize::from(has_storage);
+    let rows = 4 + i32::from(has_storage);
+    let n = basins + connections.len() + 2;
     let internal = connections.first().filter(|c| c.upstream != c.downstream);
     let weir_count = i32::from(internal.is_some());
     file.group_attrs.extend([
         group_attr("IBC_CON", &[("MSP", weir_count), ("NIBC", weir_count)]),
         group_attr("NODE2ICS", &[("NUM", i32::try_from(n)?)]),
-        group_attr("Reach Connections", &[("NRCH", 1), ("NROW", 4)]),
-        group_attr("Skyline", &[("NROW", 4)]),
+        group_attr("Reach Connections", &[("NRCH", 1), ("NROW", rows)]),
+        group_attr("Skyline", &[("NROW", rows)]),
         (XSEC_PROPERTIES.to_string(), vec![i32_attr("ICS", 2)]),
     ]);
     let mut node_to_xs = vec![0; n];
@@ -151,8 +41,11 @@ pub(super) fn append(
     xs_to_node[..2].copy_from_slice(&[i32::try_from(n - 1)?, i32::try_from(n)?]);
     let mut node_to_ibc = vec![0; n];
     if let Some(connection) = internal {
-        node_to_ibc[names.len()] = 1;
+        node_to_ibc[basins] = 1;
         let position = |name: &str| -> Result<i32> {
+            if Some(name) == storage_name {
+                return Ok(i32::try_from(basins)?);
+            }
             let index = names
                 .iter()
                 .position(|value| name == value)
@@ -167,7 +60,7 @@ pub(super) fn append(
             ("N2IBC", 0),
             ("NLSCON", -position(&connection.downstream)?),
             ("snet_hc_pt", 0),
-            ("snet_node_pt", i32::try_from(names.len() + 1)?),
+            ("snet_node_pt", i32::try_from(basins + 1)?),
             ("snet_node_type", 6),
             ("snet_type_pt", 1),
         ] {
@@ -209,6 +102,14 @@ pub(super) fn append(
     for name in names {
         node(&mut bytes, &["", "", "", name, "2D Area"], &node_fields, 8)?;
     }
+    if let Some(name) = storage_name {
+        node(
+            &mut bytes,
+            &["", "", "", name, "Storage Area"],
+            &node_fields,
+            8,
+        )?;
+    }
     for connection in connections {
         node(
             &mut bytes,
@@ -225,63 +126,47 @@ pub(super) fn append(
             1,
         )?;
     }
-    let mut offset = 0;
-    let mut fields = node_fields
-        .iter()
-        .map(|&(name, len)| {
-            let field = Field {
-                name: name.to_string(),
-                offset,
-                dtype: H5Type::FixedAscii {
-                    len,
-                    padding: AsciiPadding::SpacePad,
-                },
-            };
-            offset += len;
-            field
-        })
-        .collect::<Vec<_>>();
-    fields.push(Field {
-        name: "Snet Type".to_string(),
-        offset,
-        dtype: I32,
-    });
     file.datasets.push(raw(
         format!("{GEOM_PREPROCESS}/Node Info/Node Attributes"),
-        H5Type::Compound { size: 76, fields },
+        node_attributes_type(),
         vec![n as u64],
         bytes,
     ));
 
-    // A single reach with two external sections has no junction or storage
-    // equations. These four matrix rows are independent of the 2D mesh sizes.
-    for (key, values) in [
-        ("ICIDX", &[1, 3, 3][..]),
-        ("ICSP", &[3, 4, 0]),
-        ("ICSPRW", &[1, 2, 2, 2]),
-        ("IDIA", &[1, 3, 7, 13]),
-        ("IHIGH", &[0, 1, 2, 3]),
-        ("ILEFT", &[0, 1, 2, 1]),
-        ("IRIGHT", &[1, 2, 1, 0]),
-        ("IROWZ", &[2, 4]),
+    // The fake reach occupies four rows. A lumped reservoir contributes an
+    // uncoupled diagonal row, while the downstream 2D area uses no skyline row.
+    for (key, values, storage_value) in [
+        ("ICIDX", &[1, 3, 3][..], None),
+        ("ICSP", &[3, 4, 0], None),
+        ("ICSPRW", &[1, 2, 2, 2], Some(2)),
+        ("IDIA", &[1, 3, 7, 13], Some(15)),
+        ("IHIGH", &[0, 1, 2, 3], Some(0)),
+        ("ILEFT", &[0, 1, 2, 1], Some(0)),
+        ("IRIGHT", &[1, 2, 1, 0], Some(0)),
+        ("IROWZ", &[2, 4], None),
     ] {
+        let mut values = values.to_vec();
+        values.extend(storage_value.filter(|_| has_storage));
         put_i32(
             file,
             &format!("Skyline/{key}"),
             vec![values.len() as u64],
-            values,
+            &values,
         );
     }
-    let storage = vec![0; names.len()];
-    put_i32(
-        file,
-        "Skyline/IROWZSA",
-        vec![storage.len() as u64],
-        &storage,
-    );
+    let mut storage = vec![0; basins];
     put_i32(
         file,
         "Storage Areas/NSAC",
+        vec![storage.len() as u64],
+        &storage,
+    );
+    if has_storage {
+        storage[basins - 1] = rows;
+    }
+    put_i32(
+        file,
+        "Skyline/IROWZSA",
         vec![storage.len() as u64],
         &storage,
     );
@@ -318,6 +203,153 @@ pub(super) fn append(
         "missing placeholder flow products"
     );
     Ok(())
+}
+
+pub(super) fn append_xs_tables(file: &mut File, tables: xs::Tables, metric: bool) {
+    let (length, area, flow, velocity, shear) = if metric {
+        ("m", "m^2", "m^3/s", "1/m^2", "N*s^2/m^8")
+    } else {
+        ("ft", "ft^2", "cfs", "1/ft^2", "lbf*s^2/ft^8")
+    };
+    let tables = tables.datasets.into_iter().map(|table| {
+        let key = table.path.rsplit('/').next().unwrap_or_default();
+        let attrs = match key {
+            "Cell Info" => vec![space_strings(
+                "Column=",
+                32,
+                &[2],
+                &["Starting Index", "Count"],
+            )],
+            "XSEC Info" => vec![space_strings(
+                "Column=",
+                32,
+                &[3],
+                &["Starting Index", "Count", "DS Cell"],
+            )],
+            "Cell Value" => vec![space_strings(
+                "Variables",
+                32,
+                &[3, 2],
+                &["Elevation", length, "Volume", area, "Area", area],
+            )],
+            "XSEC Value" => vec![space_strings(
+                "Variables",
+                32,
+                &[23, 2],
+                &[
+                    "Elevation",
+                    length,
+                    "Area LOB",
+                    area,
+                    "Area Chan",
+                    area,
+                    "Area ROB",
+                    area,
+                    "Area Ineff LOB",
+                    area,
+                    "Area Ineff Chan",
+                    area,
+                    "Area Ineff ROB",
+                    area,
+                    "Conv LOB",
+                    flow,
+                    "Conv Chan",
+                    flow,
+                    "Conv ROB",
+                    flow,
+                    "WP LOB",
+                    length,
+                    "WP Chan",
+                    length,
+                    "WP ROB",
+                    length,
+                    "Mann N LOB",
+                    "",
+                    "Mann N Chan",
+                    "",
+                    "Mann N ROB",
+                    "",
+                    "Top Width",
+                    length,
+                    "Top Width LOB",
+                    length,
+                    "Top Width Chan",
+                    length,
+                    "Top Width ROB",
+                    length,
+                    "Alpha",
+                    "",
+                    "Storage Area",
+                    area,
+                    "Beta",
+                    "",
+                ],
+            )],
+            "Flow Normalized Shear Factor" => vec![
+                space_text("Fraction Shear", "Multiply by Total Q^2 for Shear"),
+                space_text("Units", shear),
+            ],
+            "Flow Normalized Velocity Factor" => vec![
+                space_text("Fraction Velocity", "Multiply by Total Q for Velocity"),
+                space_text("Units", velocity),
+            ],
+            "Stations" => vec![space_text(
+                "Flow Distribution Stations",
+                "Flow Distribution station for XSEC",
+            )],
+            "Water Surface" => vec![
+                space_text("Column 1", "Water Surface Elevation"),
+                space_text("Column 2", "Starting WSEL station for XSEC"),
+                space_text("Column 3", "Ending WSEL station for XSEC"),
+            ],
+            _ => vec![],
+        };
+        let dtype = match &table.values {
+            xs::Values::I32(_) => I32,
+            xs::Values::F32(_) => F32,
+        };
+        let mut dataset = raw(
+            table.path,
+            dtype,
+            table.shape.iter().map(|&n| n as u64).collect(),
+            table.values.le_bytes(),
+        );
+        dataset.attrs = attrs;
+        dataset
+    });
+    file.datasets.extend(tables);
+}
+
+pub(super) fn node_attributes_type() -> H5Type {
+    let node_fields = [
+        ("River", 16),
+        ("Reach", 16),
+        ("Station", 8),
+        ("Name", 16),
+        ("Type", 16),
+    ];
+    let mut offset = 0;
+    let mut fields = node_fields
+        .iter()
+        .map(|&(name, len)| {
+            let field = Field {
+                name: name.to_string(),
+                offset,
+                dtype: H5Type::FixedAscii {
+                    len,
+                    padding: AsciiPadding::SpacePad,
+                },
+            };
+            offset += len;
+            field
+        })
+        .collect::<Vec<_>>();
+    fields.push(Field {
+        name: "Snet Type".to_string(),
+        offset,
+        dtype: I32,
+    });
+    H5Type::Compound { size: 76, fields }
 }
 
 fn node(bytes: &mut Vec<u8>, row: &[&str; 5], fields: &[(&str, u32); 5], kind: i32) -> Result<()> {

@@ -3,6 +3,7 @@ use ras_commander_fast_preprocess_stage4::h5write::{Dataset, File, Storage};
 
 const UNLIMITED: u64 = u64::MAX;
 const CHUNK_BYTES: u64 = 64 * 1024;
+const FLOW_CHUNK_ELEMENTS: u64 = 50_000;
 
 struct ChunkDimensions {
     chunks: Vec<u64>,
@@ -10,8 +11,15 @@ struct ChunkDimensions {
 }
 
 pub(super) fn apply(file: &mut File) -> Result<()> {
+    let flow_sections = file
+        .datasets
+        .iter()
+        .find(|dataset| dataset.name == "Geometry/Cross Sections/Flow Distribution/Info")
+        .and_then(|dataset| dataset.shape.as_deref())
+        .and_then(|shape| shape.first().copied());
     for dataset in &mut file.datasets {
-        if let Some(ChunkDimensions { chunks, maximum }) = chunk_dimensions(dataset)? {
+        if let Some(ChunkDimensions { chunks, maximum }) = chunk_dimensions(dataset, flow_sections)?
+        {
             dataset.max_shape = Some(maximum);
             dataset.storage = Storage {
                 chunks: Some(chunks),
@@ -22,7 +30,10 @@ pub(super) fn apply(file: &mut File) -> Result<()> {
     Ok(())
 }
 
-fn chunk_dimensions(dataset: &Dataset) -> Result<Option<ChunkDimensions>> {
+fn chunk_dimensions(
+    dataset: &Dataset,
+    flow_sections: Option<u64>,
+) -> Result<Option<ChunkDimensions>> {
     let path = dataset.name.split('/').collect::<Vec<_>>();
     let shape = dataset
         .shape
@@ -44,19 +55,30 @@ fn chunk_dimensions(dataset: &Dataset) -> Result<Option<ChunkDimensions>> {
             // Solver indexing and fixed property table indexes use contiguous storage.
             return Ok(None);
         }
-        ["Geometry", "2D Flow Areas", "Attributes"]
+        ["Geometry", "2D Flow Areas" | "Storage Areas", "Attributes"]
         | [
             "Geometry",
-            "2D Flow Area Break Lines" | "Structures" | "Land Cover (Manning's n)",
+            "2D Flow Area Break Lines"
+            | "Structures"
+            | "Land Cover (Manning's n)"
+            | "River Centerlines",
             ..,
             "Attributes",
         ]
         | [
             "Geometry",
             "Structures",
-            "Bridge Coefficient Attributes" | "Default Weir Connectivity" | "Table Info",
+            "Bridge Coefficient Attributes"
+            | "Default Weir Connectivity"
+            | "Table Info"
+            | "User Defined Weir Connectivity",
         ]
         | ["Geometry", "Boundary Condition Lines", "External Faces"]
+        | [
+            "Geometry",
+            "Cross Sections",
+            "Attributes" | "Ineffective Blocks",
+        ]
         | [
             "Geometry",
             "Land Cover (Manning's n)",
@@ -108,12 +130,39 @@ fn chunk_dimensions(dataset: &Dataset) -> Result<Option<ChunkDimensions>> {
         ]
         | [
             "Geometry",
+            "River Centerlines",
+            "Polyline Info" | "Polyline Parts" | "Polyline Points",
+        ]
+        | [
+            "Geometry",
             "Cross Sections",
-            "Flow Distribution",
-            "Stations",
+            "Ineffective Info"
+            | "Manning's n Info"
+            | "Manning's n Values"
+            | "Orthogonal Vectors"
+            | "Polyline Info"
+            | "Polyline Parts"
+            | "Polyline Points"
+            | "Station Elevation Info"
+            | "Station Elevation Values",
+        ]
+        | [
+            "Geometry",
+            "Cross Section Interpolation Surfaces",
+            "Orthogonal Vectors",
         ] => {
             // Authored coordinates, elevation/classification arrays, and station rows are fixed.
         }
+        [
+            "Geometry",
+            "Storage Areas",
+            "Polygon Area"
+            | "Polygon Info"
+            | "Polygon Parts"
+            | "Polygon Points"
+            | "Volume Elevation Info"
+            | "Volume Elevation Values",
+        ] => {}
         ["Geometry", "2D Flow Areas", _, leaf] => {
             maximum.fill(UNLIMITED);
             let limit = row_capacity(dataset)?;
@@ -128,13 +177,24 @@ fn chunk_dimensions(dataset: &Dataset) -> Result<Option<ChunkDimensions>> {
                 _ => chunk[0].min(limit),
             };
         }
+        [
+            "Geometry",
+            "Cross Section Interpolation Surfaces",
+            "XSIDs" | "Bounding Lines",
+        ] => {
+            maximum.fill(UNLIMITED);
+        }
         ["Geometry", "Cross Sections", "Flow Distribution", leaf] => {
-            unlimited_rows = true;
-            chunk[0] = match *leaf {
-                "Info" => shape[0],
-                "Water Surface" => 200,
-                _ => 240,
+            let width = *shape.get(1).context("missing flow distribution width")?;
+            ensure!(width > 0, "empty flow distribution width");
+            let sections = flow_sections.context("missing flow distribution section count")?;
+            unlimited_rows = *leaf != "Stations";
+            let requested = match *leaf {
+                "Info" | "Stations" => shape[0],
+                "Water Surface" => sections.saturating_mul(100),
+                _ => sections.saturating_mul(120),
             };
+            chunk[0] = requested.min(FLOW_CHUNK_ELEMENTS / width).max(1);
         }
         [
             "Geometry",

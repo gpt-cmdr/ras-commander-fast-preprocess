@@ -2,7 +2,11 @@ mod complete;
 mod lc_hash;
 mod placeholder;
 mod products;
+mod sa_scaffold;
 mod storage;
+
+#[cfg(test)]
+mod sa_witness;
 
 // Carrier-free geometry preparation from authored inputs and a validated mesh.
 
@@ -13,7 +17,7 @@ use anyhow::{Context, Result, ensure};
 use clap::{Args as ClapArgs, Parser};
 use ras_commander_fast_preprocess_hdf::{
     GeometryHdf,
-    authored_geometry::{Geometry, Project},
+    authored_geometry::{Geometry, Project, storage_area::StorageArea},
     mapper::{Layer, LayerKind, MapperProject},
     mesh_handoff::MeshHdf,
     resolve_reference,
@@ -94,6 +98,14 @@ fn directory(path: &Path) -> &Path {
 }
 
 fn prepare(args: &Args, authored: &str) -> Result<Input> {
+    prepare_geometry(args, authored, None)
+}
+
+fn prepare_geometry(
+    args: &Args,
+    authored: &str,
+    storage_area: Option<StorageArea>,
+) -> Result<Input> {
     let project = Project::read(&args.prj)?;
     let geom_ext = args
         .geom
@@ -107,9 +119,28 @@ fn prepare(args: &Args, authored: &str) -> Result<Input> {
         "geometry {} is not listed in the authored project",
         args.geom.display()
     );
-    let geometry = Geometry::parse(authored, project.units)
+    let storage_name = storage_area.as_ref().map(|area| area.name.as_str());
+    let geometry = Geometry::parse_with_storage(authored, project.units, storage_name)
         .with_context(|| format!("parsing {}", args.geom.display()))?;
     let mapper = MapperProject::read(&args.rasmap)?;
+    if storage_area.is_some() {
+        ensure!(
+            crate::storage_associations::projected_sampling_units(
+                Some("US Customary"),
+                mapper.projection.as_deref(),
+                false,
+            ),
+            "storage areas require a projected US survey foot geometry"
+        );
+        ensure!(
+            geometry.areas.len() == 1 && geometry.connections.len() == 1,
+            "storage areas require one 2D area and one SA/2D connection"
+        );
+        ensure!(
+            geometry.land_cover.regions.is_empty() && geometry.land_cover.base.is_empty(),
+            "storage-area land-cover calibration overrides are unqualified"
+        );
+    }
     let expected_hdf = format!(
         "{}.hdf",
         args.geom
@@ -135,17 +166,33 @@ fn prepare(args: &Args, authored: &str) -> Result<Input> {
         geometry.connections.len() <= 1,
         "multiple gated weir connections are unqualified"
     );
+    let primary_storage = storage_area.as_ref().map(|area| area.name.clone());
+    if let Some(area) = storage_area {
+        sa_scaffold::append(&mut hdf, area)?;
+    }
     if let Some(connection) = geometry.connections.first() {
+        use ras_commander_fast_preprocess_stage4::connection_hdf;
         ensure!(
-            area_names.contains(&connection.upstream)
-                && area_names.contains(&connection.downstream),
-            "connection endpoints must both be 2D areas"
+            area_names.contains(&connection.downstream),
+            "downstream endpoint must be a 2D area"
         );
-        ras_commander_fast_preprocess_stage4::connection_hdf::append(
-            &mut hdf,
-            connection,
-            i32::try_from(area_names.len() + 1)?,
-        )?;
+        let node = i32::try_from(area_names.len() + 1 + usize::from(primary_storage.is_some()))?;
+        match primary_storage.as_deref() {
+            Some(name) => {
+                ensure!(
+                    name == connection.upstream,
+                    "upstream endpoint must be the authored storage area"
+                );
+                connection_hdf::append_storage_connection(&mut hdf, connection, node)?;
+            }
+            None => {
+                ensure!(
+                    area_names.contains(&connection.upstream),
+                    "upstream endpoint must be a 2D area"
+                );
+                connection_hdf::append(&mut hdf, connection, node)?;
+            }
+        }
         add_weir_connectivity(&mut hdf, &args.geom)?;
     }
     add_bindings(&mut hdf, &mapper, args)?;
@@ -166,7 +213,10 @@ fn prepare(args: &Args, authored: &str) -> Result<Input> {
             .context("authored calibration regions were not compiled")?;
         products::add_authored_regions(&mut hdf, &regions)?;
     }
-    if geometry.land_cover.regions.is_empty() && !geometry.land_cover.base.is_empty() {
+    let storage_base_table = primary_storage.is_some() && layer_classes.is_some();
+    if geometry.land_cover.regions.is_empty()
+        && (storage_base_table || !geometry.land_cover.base.is_empty())
+    {
         let mut classes = if let Some(names) = &layer_classes {
             names.clone()
         } else {
