@@ -8,6 +8,8 @@ from unittest.mock import patch
 import h5py
 import numpy as np
 
+from scripts import hdf_writeback as mixed
+from scripts.structures_2d import write_back as structures
 from scripts.xs_tables import write_back as xs
 
 
@@ -145,6 +147,74 @@ class CheckTargetTest(unittest.TestCase):
             np.testing.assert_array_equal(f[node][()], [1])
             np.testing.assert_array_equal(f[f"{xs.PROPERTY_TABLES}/XSEC Info"][()], [[0, 1, 0]])
         self.assertEqual(self.target.read_bytes(), original)
+
+    def write_mixed_bundle(self, group, structure_arrays):
+        xs_bundle, xs_manifest = self.write_bundle()
+        bundle = xs_bundle.parent
+        structure_bundle = bundle / "structures"
+        structure_bundle.mkdir()
+        (bundle / "manifest.json").write_text(json.dumps({
+            "geometry_hdf": str(self.source),
+            "areas": [{"area": "AREA", "attributes": {}}],
+            "datasets": [],
+            "one_d": {"bundle": xs_bundle.name},
+            "structure_bundle": structure_bundle.name,
+        }), encoding="utf-8")
+        entries = []
+        for i, (name, values) in enumerate(structure_arrays.items()):
+            filename = f"structure-{i}.bin"
+            (structure_bundle / filename).write_bytes(values.tobytes())
+            entries.append({
+                "name": name, "dtype": values.dtype.descr, "shape": values.shape,
+                "file": filename, "qualified": True,
+            })
+        (structure_bundle / "manifest.json").write_text(json.dumps({
+            "geometry": str(self.source), "group": group, "datasets": entries,
+        }), encoding="utf-8")
+
+        groups = [f"{xs.GEOM_PREPROCESS}/{name}" for name in xs.RETAINED_GROUPS]
+        xs_manifest["connectivity"]["groups"] = groups
+        (xs_bundle / "manifest.json").write_text(json.dumps(xs_manifest), encoding="utf-8")
+        _, xs_arrays = xs.load_bundle(xs_bundle)
+        _, connectivity = xs.load_connectivity(xs_bundle, xs_manifest)
+        with h5py.File(self.target, "r+") as f:
+            area = f.create_group("Geometry/2D Flow Areas/AREA")
+            area["Cells Face and Orientation Info"] = [[0, 0]]
+            area["Faces FacePoint Indexes"] = [[0, 1]]
+            f["Geometry"].attrs["Complete Geometry"] = "True"
+            for path in groups:
+                f.create_group(path)
+            for path, values in (xs_arrays | connectivity).items():
+                f[path] = values
+            for name, values in structure_arrays.items():
+                f[f"{group}/{name}"] = values
+        return bundle
+
+    def test_mixed_write_back_accepts_default_weir_bundle(self):
+        weir = np.array(
+            [(0, b"HW", b"1", 1.25)],
+            dtype=[("SID", "<i4"), ("HW/TW", "S2"), ("RS/FP", "S10"), ("Station", "<f4")],
+        )
+        bundle = self.write_mixed_bundle(structures.GROUP, {"Default Weir Connectivity": weir})
+        before = self.target.read_bytes()
+        receipt = mixed.write_back(self.target, bundle)
+        self.assertIn(mixed.WEIR_CONNECTIVITY, receipt["one_d"]["connectivity_verified"])
+        self.assertEqual(receipt["untouched_datasets_changed"], [])
+        self.assertEqual(Path(receipt["backup"]).read_bytes(), before)
+        with h5py.File(self.target, "r") as f:
+            self.assertEqual(f[mixed.WEIR_CONNECTIVITY][()].tobytes(), weir.tobytes())
+
+    def test_mixed_write_back_refuses_barrel_cells_before_writing(self):
+        cells = np.array([(0, 0, 0, 1, 0.0, 1.25)], dtype=structures.BARREL_DTYPE)
+        bundle = self.write_mixed_bundle(
+            structures.BARREL_GROUP, {"Upstream Cells": cells, "Downstream Cells": cells},
+        )
+        before = self.target.read_bytes()
+        paths_before = set(self.target.parent.iterdir())
+        with self.assertRaisesRegex(mixed.ValidationError, "requires a structure bundle for Geometry/Structures"):
+            mixed.write_back(self.target, bundle)
+        self.assertEqual(self.target.read_bytes(), before)
+        self.assertEqual(set(self.target.parent.iterdir()), paths_before)
 
     def set_roughness(self, path):
         with h5py.File(path, "r+") as f:
