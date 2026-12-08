@@ -549,6 +549,8 @@ impl<F: FnMut(f32) -> Result<HydraulicPoint>> StepSection for F {
     }
 }
 
+const CRITICAL_RESTART_LIMIT: u32 = 6;
+
 /// State of the critical guard for one step
 /// Subcritical regime only: the bridge steps march upstream.
 struct Guard {
@@ -573,6 +575,14 @@ impl Guard {
         } else {
             trial.froude_simple()
         }
+    }
+
+    fn fallback_stage(&self, best_stage: Option<f32>, excessive_residual: bool) -> Option<f32> {
+        let (stage, _) = self.critical?;
+        (self.restarts >= CRITICAL_RESTART_LIMIT
+            || best_stage.is_none_or(|best| best < stage)
+            || excessive_residual)
+            .then_some(stage)
     }
 
     /// Not converged: returns the guarded WA_next.
@@ -855,7 +865,7 @@ pub(super) fn upstream_step(
                 } else {
                     computed
                 };
-                if guard.restarts > 5 {
+                if guard.restarts >= CRITICAL_RESTART_LIMIT {
                     break;
                 }
                 continue;
@@ -991,7 +1001,7 @@ pub(super) fn upstream_step(
         } else {
             next
         };
-        if guard.restarts > 5 {
+        if guard.restarts >= CRITICAL_RESTART_LIMIT {
             break;
         }
         let next = next.clamp(floor, ceiling);
@@ -1000,16 +1010,13 @@ pub(super) fn upstream_step(
         }
         stage = next;
     }
-    // Unconverged below a valid critical stage: the native best stage (word
-    // 3) is undefined and the answer is the critical stage. The same holds
-    // when the smallest residual exceeds the maximum-difference tolerance
-    // (the first word of the native tolerance argument, 0.3): Junction 9.55
-    // call 1 step 1 ends at the face's critical stage 92.7431717 with the
-    // minimum residual 0.695.
+    // Exhausting the critical-depth restarts selects critical depth. An
+    // ordinary iteration-limit exit can still use the best computed stage.
     if guarded
-        && let Some((zc, _)) = guard.critical
-        && (best_computed.is_none_or(|(_, stage)| stage < zc)
-            || (!env_flag!("B1_NO_MAX_DIFFERENCE") && best_abs > MAX_DIFFERENCE))
+        && let Some(zc) = guard.fallback_stage(
+            best_computed.map(|(_, stage)| stage),
+            !env_flag!("B1_NO_MAX_DIFFERENCE") && best_abs > MAX_DIFFERENCE,
+        )
     {
         let point = section.at(zc)?;
         let best = best.expect("at least one iteration");
@@ -1111,6 +1118,22 @@ fn native_next(t: NativeTrial) -> (f32, bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn exhausted_critical_restarts_discard_a_usable_best_stage() {
+        let mut guard = Guard {
+            critical: Some((12.5, 2.5)),
+            latch: None,
+            restarts: CRITICAL_RESTART_LIMIT - 1,
+            power: 0,
+            blend: false,
+            native_froude: true,
+        };
+
+        assert_eq!(guard.fallback_stage(Some(12.75), false), None);
+        guard.restarts += 1;
+        assert_eq!(guard.fallback_stage(Some(12.75), false), Some(12.5));
+    }
 
     #[test]
     fn exact_discharge_refreshes_table_velocity_and_head() -> Result<()> {
