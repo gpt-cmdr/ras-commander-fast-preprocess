@@ -3,9 +3,12 @@
 use std::{collections::BTreeSet, path::Path};
 
 use anyhow::{Context, Result, ensure};
-use hdf5_reader::{ByteOrder, Dataset, Datatype, StringEncoding, StringSize, group::Group};
+use hdf5_reader::{
+    Attribute, ByteOrder, Dataset, Datatype, StringEncoding, StringPadding, StringSize,
+    group::Group,
+};
 
-use crate::{FLOW_AREAS_GROUP, GeometryHdf, reader::names::*};
+use crate::{FLOW_AREAS_GROUP, GeometryHdf, one_d_writeback::FILE_VERSION, reader::names::*};
 
 const GEOMETRY: &str = "Geometry";
 const CELL_INFO: &str = "Cell Info";
@@ -19,7 +22,18 @@ const FP_CELL_VALUES: &str = "FacePoints Cell Index Values";
 const FP_FACE_INFO: &str = "FacePoints Face and Orientation Info";
 const FP_FACE_VALUES: &str = "FacePoints Face and Orientation Values";
 const FP_PERIMETER: &str = "FacePoints Is Perimeter";
+const ATTRIBUTES: &str = "Attributes";
+const FAST_MESH_WRITER_ATTR: &str = "ras-commander-fast-mesh Writer";
+const FAST_MESH_WRITER_PREFIX: &str = "ras-commander-fast-mesh ";
 const COLLECTION_DATASETS: [&str; 5] = [
+    CELL_INFO,
+    CELL_POINTS,
+    POLYGON_INFO,
+    POLYGON_PARTS,
+    POLYGON_POINTS,
+];
+const STANDALONE_COLLECTION_DATASETS: [&str; 6] = [
+    ATTRIBUTES,
     CELL_INFO,
     CELL_POINTS,
     POLYGON_INFO,
@@ -45,11 +59,23 @@ const AREA_DATASETS: [&str; 16] = [
     FP_PERIMETER,
 ];
 
+/// Validated standalone `ras-commander-fast-mesh` envelope metadata.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StandaloneEnvelope {
+    pub units_system: String,
+    pub projection: Option<String>,
+    pub si_units: bool,
+    pub extents: [f64; 4],
+    pub writer: String,
+    pub attributes_raw: Vec<u8>,
+}
+
 /// A validated mesh-only source. Area order comes from the authored geometry.
 pub struct MeshHdf {
     geometry: GeometryHdf,
     physical_cells: Vec<usize>,
     area_names: Vec<String>,
+    standalone_envelope: Option<StandaloneEnvelope>,
 }
 
 impl MeshHdf {
@@ -67,16 +93,25 @@ impl MeshHdf {
         members(&geometry_group, GEOMETRY, &["2D Flow Areas"], &[])?;
         let flow_areas = file.group(FLOW_AREAS_GROUP)?;
         let names: Vec<_> = area_names.iter().map(String::as_str).collect();
-        members(&flow_areas, FLOW_AREAS_GROUP, &names, &COLLECTION_DATASETS)?;
-        for (group, name) in [
-            (&root, "/"),
-            (&geometry_group, GEOMETRY),
-            (&flow_areas, FLOW_AREAS_GROUP),
-        ] {
-            ensure!(
-                group.attributes()?.is_empty(),
-                "{name}: authored attributes in mesh handoff"
-            );
+        ensure!(
+            flow_areas.attributes()?.is_empty(),
+            "{FLOW_AREAS_GROUP}: authored attributes in mesh handoff"
+        );
+        let root_attrs = root.attributes()?;
+        let geom_attrs = geometry_group.attributes()?;
+        let (_, flow_datasets) = flow_areas.member_names()?;
+        let has_envelope = !root_attrs.is_empty()
+            || !geom_attrs.is_empty()
+            || flow_datasets.iter().any(|name| name == ATTRIBUTES);
+        if has_envelope {
+            members(
+                &flow_areas,
+                FLOW_AREAS_GROUP,
+                &names,
+                &STANDALONE_COLLECTION_DATASETS,
+            )?;
+        } else {
+            members(&flow_areas, FLOW_AREAS_GROUP, &names, &COLLECTION_DATASETS)?;
         }
 
         let physical = ints(&flow_areas, CELL_INFO, Columns::Exactly(2))?;
@@ -138,11 +173,29 @@ impl MeshHdf {
             next_point == polygon_points.len() && next_part * 2 == polygon_parts.len(),
             "{FLOW_AREAS_GROUP}: unreferenced polygon points or parts"
         );
+        let standalone_envelope = if has_envelope {
+            Some(validate_standalone_envelope(
+                &root_attrs,
+                &geom_attrs,
+                &flow_areas,
+                &polygon_points,
+                names.len(),
+            )?)
+        } else {
+            None
+        };
         Ok(Self {
             geometry,
             physical_cells,
             area_names: area_names.to_vec(),
+            standalone_envelope,
         })
+    }
+
+    /// Validated standalone envelope metadata when the mesh carries the
+    /// `ras-commander-fast-mesh` standalone `.mesh.hdf` envelope.
+    pub fn standalone_envelope(&self) -> Option<&StandaloneEnvelope> {
+        self.standalone_envelope.as_ref()
     }
 
     /// The original read-only HDF can supply the exact pass-through bytes.
@@ -625,6 +678,338 @@ fn check_facepoint_faces(
     Ok(())
 }
 
+fn exact_ascii_attr(attr: &Attribute) -> Result<String> {
+    ensure!(
+        attr.shape.is_empty(),
+        "mesh envelope attribute {:?} must be scalar",
+        attr.name
+    );
+    let Datatype::String {
+        size: StringSize::Fixed(len),
+        padding,
+        encoding: StringEncoding::Ascii,
+    } = attr.datatype
+    else {
+        anyhow::bail!(
+            "mesh envelope attribute {:?} must be a fixed-length ASCII string",
+            attr.name
+        );
+    };
+    ensure!(
+        attr.raw_data.len() == len as usize,
+        "mesh envelope attribute {:?} byte length does not match datatype",
+        attr.name
+    );
+    let bytes = match padding {
+        StringPadding::NullTerminate => attr.raw_data.strip_suffix(&[0]).unwrap_or(&attr.raw_data),
+        StringPadding::NullPad => {
+            let end = attr
+                .raw_data
+                .iter()
+                .rposition(|&b| b != 0)
+                .map_or(0, |i| i + 1);
+            &attr.raw_data[..end]
+        }
+        StringPadding::SpacePad => {
+            let end = attr
+                .raw_data
+                .iter()
+                .rposition(|&b| b != b' ')
+                .map_or(0, |i| i + 1);
+            &attr.raw_data[..end]
+        }
+    };
+    ensure!(
+        bytes.iter().all(|&b| (0x20..=0x7e).contains(&b)),
+        "mesh envelope attribute {:?} contains non-printable or NUL bytes",
+        attr.name
+    );
+    Ok(std::str::from_utf8(bytes)?.to_owned())
+}
+
+fn valid_fast_mesh_writer(value: &str) -> bool {
+    let Some(rest) = value.strip_prefix(FAST_MESH_WRITER_PREFIX) else {
+        return false;
+    };
+    if rest.is_empty() || rest != rest.trim() {
+        return false;
+    }
+    let mut parts = rest.split_whitespace();
+    let Some(version) = parts.next() else {
+        return false;
+    };
+    let core = version.split(['-', '+']).next().unwrap_or("");
+    let nums: Vec<_> = core.split('.').collect();
+    if nums.len() < 2
+        || nums
+            .iter()
+            .any(|part| part.is_empty() || !part.bytes().all(|b| b.is_ascii_digit()))
+    {
+        return false;
+    }
+    value.bytes().all(|b| (0x20..=0x7e).contains(&b)) && !rest.contains("  ")
+}
+
+fn polygon_bounds(points: &[[f64; 2]]) -> Result<[f64; 4]> {
+    let &[x0, y0] = points
+        .first()
+        .context("cannot compute mesh extents from empty polygon points")?;
+    let mut bounds = [x0, x0, y0, y0];
+    for &[x, y] in &points[1..] {
+        bounds[0] = bounds[0].min(x);
+        bounds[1] = bounds[1].max(x);
+        bounds[2] = bounds[2].min(y);
+        bounds[3] = bounds[3].max(y);
+    }
+    Ok(bounds)
+}
+
+fn validate_attributes_schema(dtype: &Datatype) -> Result<()> {
+    let Datatype::Compound { size, fields } = dtype else {
+        anyhow::bail!("{FLOW_AREAS_GROUP}/{ATTRIBUTES}: must be a compound dataset");
+    };
+    ensure!(
+        *size == 71 && fields.len() == 17,
+        "{FLOW_AREAS_GROUP}/{ATTRIBUTES}: unexpected compound layout (size={size}, fields={})",
+        fields.len()
+    );
+    #[derive(Clone, Copy)]
+    enum Kind {
+        Str16,
+        U8,
+        F32,
+        I32,
+    }
+    const EXPECTED: [(&str, u32, Kind); 17] = [
+        ("Name", 0, Kind::Str16),
+        ("Locked", 16, Kind::U8),
+        ("Mann", 17, Kind::F32),
+        ("Multiple Face Mann n", 21, Kind::U8),
+        ("Composite LC", 22, Kind::U8),
+        ("Cell Vol Tol", 23, Kind::F32),
+        ("Cell Min Area Fraction", 27, Kind::F32),
+        ("Face Profile Tol", 31, Kind::F32),
+        ("Face Area Tol", 35, Kind::F32),
+        ("Face Conv Ratio", 39, Kind::F32),
+        ("Laminar Depth", 43, Kind::F32),
+        ("Min Face Length Ratio", 47, Kind::F32),
+        ("Spacing dx", 51, Kind::F32),
+        ("Spacing dy", 55, Kind::F32),
+        ("Shift dx", 59, Kind::F32),
+        ("Shift dy", 63, Kind::F32),
+        ("Cell Count", 67, Kind::I32),
+    ];
+    for (actual, (name, offset, kind)) in fields.iter().zip(EXPECTED) {
+        let type_ok = matches!(
+            (kind, &actual.datatype),
+            (
+                Kind::Str16,
+                Datatype::String {
+                    size: StringSize::Fixed(16),
+                    encoding: StringEncoding::Ascii,
+                    ..
+                },
+            ) | (
+                Kind::U8,
+                Datatype::FixedPoint {
+                    size: 1,
+                    signed: false,
+                    ..
+                },
+            ) | (
+                Kind::F32,
+                Datatype::FloatingPoint {
+                    size: 4,
+                    byte_order: ByteOrder::LittleEndian,
+                    ..
+                },
+            ) | (
+                Kind::I32,
+                Datatype::FixedPoint {
+                    size: 4,
+                    signed: true,
+                    byte_order: ByteOrder::LittleEndian,
+                },
+            )
+        );
+        ensure!(
+            actual.name == name && actual.byte_offset == offset && type_ok,
+            "{FLOW_AREAS_GROUP}/{ATTRIBUTES}: field {:?} at offset {} does not match expected schema ({name}@{offset})",
+            actual.name,
+            actual.byte_offset
+        );
+    }
+    Ok(())
+}
+
+fn validate_standalone_envelope(
+    root_attrs: &[Attribute],
+    geom_attrs: &[Attribute],
+    flow_areas: &Group,
+    polygon_points: &[[f64; 2]],
+    area_count: usize,
+) -> Result<StandaloneEnvelope> {
+    let mut file_type = None;
+    let mut file_version = None;
+    let mut units_system = None;
+    let mut projection = None;
+    let mut writer = None;
+    for attr in root_attrs {
+        match attr.name.as_str() {
+            "File Type" => {
+                ensure!(file_type.is_none(), "/: duplicate File Type attribute");
+                let text = exact_ascii_attr(attr)?;
+                ensure!(
+                    text == "HEC-RAS Results",
+                    "/: unexpected mesh envelope File Type {text:?}"
+                );
+                file_type = Some(text);
+            }
+            "File Version" => {
+                ensure!(
+                    file_version.is_none(),
+                    "/: duplicate File Version attribute"
+                );
+                let text = exact_ascii_attr(attr)?;
+                ensure!(
+                    text == FILE_VERSION,
+                    "/: unexpected mesh envelope File Version {text:?}"
+                );
+                file_version = Some(text);
+            }
+            "Units System" => {
+                ensure!(
+                    units_system.is_none(),
+                    "/: duplicate Units System attribute"
+                );
+                let text = exact_ascii_attr(attr)?;
+                ensure!(
+                    matches!(text.as_str(), "US Customary" | "SI Units"),
+                    "/: unexpected mesh envelope Units System {text:?}"
+                );
+                units_system = Some(text);
+            }
+            "Projection" => {
+                ensure!(projection.is_none(), "/: duplicate Projection attribute");
+                let text = exact_ascii_attr(attr)?;
+                ensure!(
+                    !text.trim().is_empty(),
+                    "/: empty mesh envelope Projection attribute"
+                );
+                projection = Some(text);
+            }
+            FAST_MESH_WRITER_ATTR => {
+                ensure!(
+                    writer.is_none(),
+                    "/: duplicate {FAST_MESH_WRITER_ATTR} attribute"
+                );
+                let text = exact_ascii_attr(attr)?;
+                ensure!(
+                    valid_fast_mesh_writer(&text),
+                    "/: invalid mesh envelope {FAST_MESH_WRITER_ATTR} {text:?}"
+                );
+                writer = Some(text);
+            }
+            other => anyhow::bail!("/: unexpected attribute {other:?} in mesh handoff"),
+        }
+    }
+    file_type.context("/: missing File Type in standalone mesh envelope")?;
+    file_version.context("/: missing File Version in standalone mesh envelope")?;
+    let units_system =
+        units_system.context("/: missing Units System in standalone mesh envelope")?;
+    let writer =
+        writer.context("/: missing ras-commander-fast-mesh Writer in standalone mesh envelope")?;
+
+    let mut si_units = None;
+    let mut extents = None;
+    for attr in geom_attrs {
+        match attr.name.as_str() {
+            "SI Units" => {
+                ensure!(
+                    si_units.is_none(),
+                    "{GEOMETRY}: duplicate SI Units attribute"
+                );
+                let text = exact_ascii_attr(attr)?;
+                let flag = match text.as_str() {
+                    "True" => true,
+                    "False" => false,
+                    _ => anyhow::bail!("{GEOMETRY}: invalid mesh envelope SI Units {text:?}"),
+                };
+                si_units = Some(flag);
+            }
+            "Extents" => {
+                ensure!(extents.is_none(), "{GEOMETRY}: duplicate Extents attribute");
+                ensure!(
+                    attr.shape.as_slice() == [4]
+                        && matches!(
+                            attr.datatype,
+                            Datatype::FloatingPoint {
+                                size: 8,
+                                byte_order: ByteOrder::LittleEndian,
+                                ..
+                            }
+                        ),
+                    "{GEOMETRY}: invalid mesh envelope Extents datatype or shape"
+                );
+                let values = crate::attrs::decode_attribute(attr)
+                    .as_f64s()
+                    .context("{GEOMETRY}: unreadable mesh envelope Extents")?;
+                ensure!(
+                    values.len() == 4
+                        && values.iter().all(|v| v.is_finite())
+                        && values[0] <= values[1]
+                        && values[2] <= values[3],
+                    "{GEOMETRY}: non-finite or inverted mesh envelope Extents"
+                );
+                extents = Some([values[0], values[1], values[2], values[3]]);
+            }
+            other => anyhow::bail!("{GEOMETRY}: unexpected attribute {other:?} in mesh handoff"),
+        }
+    }
+    let si_units = si_units.context("Geometry: missing SI Units in standalone mesh envelope")?;
+    ensure!(
+        si_units == (units_system == "SI Units"),
+        "{GEOMETRY}: SI Units ({si_units}) disagrees with root Units System ({units_system:?})"
+    );
+    let extents = extents.context("Geometry: missing Extents in standalone mesh envelope")?;
+    let expected_extents = polygon_bounds(polygon_points)?;
+    ensure!(
+        extents
+            .iter()
+            .zip(expected_extents)
+            .all(|(actual, expected)| actual.to_bits() == expected.to_bits()),
+        "{GEOMETRY}: mesh envelope Extents {extents:?} differ from polygon bounds {expected_extents:?}"
+    );
+
+    let ds = flow_areas
+        .dataset(ATTRIBUTES)
+        .with_context(|| format!("opening {FLOW_AREAS_GROUP}/{ATTRIBUTES}"))?;
+    ensure!(
+        ds.attributes().is_empty(),
+        "{FLOW_AREAS_GROUP}/{ATTRIBUTES}: unexpected dataset attributes in mesh envelope"
+    );
+    ensure!(
+        ds.shape() == [area_count as u64],
+        "{FLOW_AREAS_GROUP}/{ATTRIBUTES}: shape {:?} does not match area count {area_count}",
+        ds.shape()
+    );
+    validate_attributes_schema(ds.dtype())?;
+    let attributes_raw = ds.read_raw_bytes()?;
+    ensure!(
+        attributes_raw.len() == area_count * 71,
+        "{FLOW_AREAS_GROUP}/{ATTRIBUTES}: raw byte length mismatch"
+    );
+
+    Ok(StandaloneEnvelope {
+        units_system,
+        projection,
+        si_units,
+        extents,
+        writer,
+        attributes_raw,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -681,5 +1066,30 @@ mod tests {
         let spans = [[0, 1], [1, 1], [2, 1]];
         assert!(check_facepoint_faces(&spans, &[[0, -1], [0, 1], [1, -1]], &endpoints).is_ok());
         assert!(check_facepoint_faces(&spans, &[[1, -1], [0, 1], [1, -1]], &endpoints).is_err());
+    }
+
+    #[test]
+    fn fast_mesh_writer_requires_prefix_and_numeric_version() {
+        for valid in [
+            "ras-commander-fast-mesh 0.1.1",
+            "ras-commander-fast-mesh 0.1.1-rc.1",
+            "ras-commander-fast-mesh 0.1.1 (27f12d9f)",
+            "ras-commander-fast-mesh 1.2.3+27f12d9f",
+        ] {
+            assert!(valid_fast_mesh_writer(valid), "{valid:?}");
+        }
+        for invalid in [
+            "",
+            "ras-commander-fast-mesh",
+            "ras-commander-fast-mesh ",
+            "ras-commander-fast-mesh 0",
+            "ras-commander-fast-mesh v0.1.1",
+            "ras-commander-fast-mesh 0.1.a",
+            "other-writer 0.1.1",
+            "ras-commander-fast-mesh 0.1.1 ",
+            "ras-commander-fast-mesh 0.1.1\n",
+        ] {
+            assert!(!valid_fast_mesh_writer(invalid), "{invalid:?}");
+        }
     }
 }

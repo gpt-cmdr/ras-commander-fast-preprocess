@@ -193,6 +193,32 @@ pub fn compile(
         }
         rows.extend(i32::try_from(count).map_err(invalid)?.to_le_bytes());
     }
+    if let Some(envelope) = mesh.standalone_envelope() {
+        let expected_units = project.units.hdf_name();
+        if envelope.units_system != expected_units {
+            return Err(invalid(format!(
+                "mesh envelope Units System {:?} differs from authored {:?}",
+                envelope.units_system, expected_units
+            )));
+        }
+        let expected_si = expected_units == "SI Units";
+        if envelope.si_units != expected_si {
+            return Err(invalid(format!(
+                "mesh envelope SI Units {} differs from authored {}",
+                envelope.si_units, expected_si
+            )));
+        }
+        if envelope.projection.as_deref() != projection {
+            return Err(invalid(
+                "mesh envelope Projection differs from authored Mapper projection",
+            ));
+        }
+        if envelope.attributes_raw != rows {
+            return Err(invalid(
+                "mesh envelope 2D Flow Areas/Attributes differs from authored geometry attributes",
+            ));
+        }
+    }
     file.datasets.push(compound(
         FLOW_AREAS_TABLE,
         &fields,
@@ -514,5 +540,582 @@ mod review_tests {
         assert!(perimeters_match(&rotated_reversed, &mesh));
         let moved = [[103., 0.], [100.01, 0.], [102., 2.]];
         assert!(!perimeters_match(&moved, &mesh));
+    }
+
+    fn i32_bytes(values: &[i32]) -> Vec<u8> {
+        values.iter().flat_map(|v| v.to_le_bytes()).collect()
+    }
+
+    fn f32_bytes(values: &[f32]) -> Vec<u8> {
+        values.iter().flat_map(|v| v.to_le_bytes()).collect()
+    }
+
+    fn f64_bytes(values: &[f64]) -> Vec<u8> {
+        values.iter().flat_map(|v| v.to_le_bytes()).collect()
+    }
+
+    fn sample_authored() -> (Project, Geometry) {
+        use ras_commander_fast_preprocess_hdf::{
+            authored_geometry::{FlowArea, Units},
+            regions::TextLandCover,
+        };
+        use std::collections::BTreeSet;
+
+        let mut geometry_files = BTreeSet::new();
+        geometry_files.insert("g01".to_string());
+        let project = Project {
+            title: "Sample".to_string(),
+            units: Units::UsCustomary,
+            geometry_files,
+        };
+        let net_nan = f32::from_bits(0xffc0_0000);
+        let geometry = Geometry {
+            title: "SampleGeom".to_string(),
+            viewing_extents: [0.0, 10.0, 0.0, 10.0],
+            program_version: "7.0.2".to_string(),
+            areas: vec![FlowArea {
+                name: "AreaA".to_string(),
+                perimeter_time: "01Jan2026 00:00:00".to_string(),
+                perimeter: vec![
+                    [0.0, 0.0],
+                    [10.0, 0.0],
+                    [10.0, 10.0],
+                    [0.0, 10.0],
+                    [0.0, 0.0],
+                ],
+                spacing: [10.0, 10.0],
+                shift: [net_nan, net_nan],
+                tolerances: [0.01, 0.01, 0.01, 0.01, 0.02, 0.2],
+                manning: 0.04,
+                multiple_face_manning: false,
+                composite_land_cover: false,
+                locked: false,
+            }],
+            breaklines: vec![],
+            boundary_lines: vec![],
+            connections: vec![],
+            land_cover: TextLandCover::default(),
+            components: vec![],
+        };
+        (project, geometry)
+    }
+
+    fn sample_attributes_dataset(name: &str, mann: f32, cell_count: i32) -> Dataset {
+        let mut fields = vec![
+            ("Name", 16, H5Type::Str { len: 16 }),
+            ("Locked", 1, U8),
+            ("Mann", 4, F32),
+            ("Multiple Face Mann n", 1, U8),
+            ("Composite LC", 1, U8),
+        ];
+        fields.extend(TOLERANCES.iter().map(|&(_, label)| (label, 4, F32)));
+        fields.extend([
+            ("Min Face Length Ratio", 4, F32),
+            ("Spacing dx", 4, F32),
+            ("Spacing dy", 4, F32),
+            ("Shift dx", 4, F32),
+            ("Shift dy", 4, F32),
+            ("Cell Count", 4, I32),
+        ]);
+        let net_nan = f32::from_bits(0xffc0_0000);
+        let mut row = Vec::with_capacity(71);
+        text_field(&mut row, name, 16).unwrap();
+        row.push(0);
+        row.extend(mann.to_le_bytes());
+        row.extend([0, 0]);
+        for v in [
+            0.01_f32, 0.01, 0.01, 0.01, 0.02, 0.2, 0.05, 10.0, 10.0, net_nan, net_nan,
+        ] {
+            row.extend(v.to_le_bytes());
+        }
+        row.extend(cell_count.to_le_bytes());
+        compound(FLOW_AREAS_TABLE, &fields, 1, row)
+    }
+
+    fn sample_bare_mesh_file() -> File {
+        let mut file = File::default();
+        let area = format!("{FLOW_AREAS_GROUP}/AreaA");
+        file.group_attrs.push((
+            area.clone(),
+            vec![
+                scalar("Cell Average Size", F32, &100.0_f32.to_le_bytes()),
+                scalar("Cell Maximum Index", I32, &0_i32.to_le_bytes()),
+                scalar("Cell Maximum Size", F32, &100.0_f32.to_le_bytes()),
+                scalar("Cell Minimum Size", F32, &100.0_f32.to_le_bytes()),
+                Attr::text("Data Date", "01Jan2026 00:00:00"),
+                Attr::numbers("Extents", F64, 4, f64_bytes(&[0.0, 10.0, 0.0, 10.0])),
+                scalar(
+                    "Min Face Length Ratio",
+                    F64,
+                    &f64::from(0.05_f32).to_le_bytes(),
+                ),
+                Attr::text("Version", "1.0"),
+            ],
+        ));
+        file.datasets.extend([
+            dataset(
+                &format!("{FLOW_AREAS_GROUP}/Cell Info"),
+                I32,
+                vec![1, 2],
+                i32_bytes(&[0, 1]),
+                vec![],
+            ),
+            dataset(
+                &format!("{FLOW_AREAS_GROUP}/Cell Points"),
+                F64,
+                vec![1, 2],
+                f64_bytes(&[5.0, 5.0]),
+                vec![],
+            ),
+            dataset(
+                &format!("{FLOW_AREAS_GROUP}/Polygon Info"),
+                I32,
+                vec![1, 4],
+                i32_bytes(&[0, 5, 0, 1]),
+                vec![],
+            ),
+            dataset(
+                &format!("{FLOW_AREAS_GROUP}/Polygon Parts"),
+                I32,
+                vec![1, 2],
+                i32_bytes(&[0, 5]),
+                vec![],
+            ),
+            // Clockwise reverse of CCW Perimeter.
+            dataset(
+                &format!("{FLOW_AREAS_GROUP}/Polygon Points"),
+                F64,
+                vec![5, 2],
+                f64_bytes(&[0.0, 0.0, 0.0, 10.0, 10.0, 10.0, 10.0, 0.0, 0.0, 0.0]),
+                vec![],
+            ),
+            dataset(
+                &format!("{area}/Perimeter"),
+                F64,
+                vec![5, 2],
+                f64_bytes(&[0.0, 0.0, 10.0, 0.0, 10.0, 10.0, 0.0, 10.0, 0.0, 0.0]),
+                vec![],
+            ),
+            dataset(
+                &format!("{area}/Cells Center Coordinate"),
+                F64,
+                vec![5, 2],
+                f64_bytes(&[5.0, 5.0, 5.0, 0.0, 10.0, 5.0, 5.0, 10.0, 0.0, 5.0]),
+                vec![],
+            ),
+            dataset(
+                &format!("{area}/Cells Face and Orientation Info"),
+                I32,
+                vec![5, 2],
+                i32_bytes(&[0, 4, 4, 1, 5, 1, 6, 1, 7, 1]),
+                vec![],
+            ),
+            dataset(
+                &format!("{area}/Cells Face and Orientation Values"),
+                I32,
+                vec![8, 2],
+                i32_bytes(&[0, 1, 1, 1, 2, 1, 3, 1, 0, -1, 1, -1, 2, -1, 3, -1]),
+                vec![],
+            ),
+            dataset(
+                &format!("{area}/Cells FacePoint Indexes"),
+                I32,
+                vec![5, 4],
+                i32_bytes(&[
+                    0, 1, 2, 3, 1, 0, -1, -1, 2, 1, -1, -1, 3, 2, -1, -1, 0, 3, -1, -1,
+                ]),
+                vec![],
+            ),
+            dataset(
+                &format!("{area}/FacePoints Coordinate"),
+                F64,
+                vec![4, 2],
+                f64_bytes(&[0.0, 0.0, 10.0, 0.0, 10.0, 10.0, 0.0, 10.0]),
+                vec![],
+            ),
+            dataset(
+                &format!("{area}/Faces Cell Indexes"),
+                I32,
+                vec![4, 2],
+                i32_bytes(&[0, 1, 0, 2, 0, 3, 0, 4]),
+                vec![],
+            ),
+            dataset(
+                &format!("{area}/Faces FacePoint Indexes"),
+                I32,
+                vec![4, 2],
+                i32_bytes(&[0, 1, 1, 2, 2, 3, 3, 0]),
+                vec![],
+            ),
+            dataset(
+                &format!("{area}/Faces NormalUnitVector and Length"),
+                F32,
+                vec![4, 3],
+                f32_bytes(&[
+                    0.0, -1.0, 10.0, 1.0, 0.0, 10.0, 0.0, 1.0, 10.0, -1.0, 0.0, 10.0,
+                ]),
+                vec![],
+            ),
+            dataset(
+                &format!("{area}/Faces Perimeter Info"),
+                I32,
+                vec![4, 2],
+                i32_bytes(&[0, 0, 0, 0, 0, 0, 0, 0]),
+                vec![],
+            ),
+            dataset(
+                &format!("{area}/Faces Perimeter Values"),
+                F64,
+                vec![0, 0],
+                vec![],
+                vec![],
+            ),
+            dataset(
+                &format!("{area}/FacePoints Cell Info"),
+                I32,
+                vec![4, 2],
+                i32_bytes(&[0, 3, 3, 3, 6, 3, 9, 3]),
+                vec![],
+            ),
+            dataset(
+                &format!("{area}/FacePoints Cell Index Values"),
+                I32,
+                vec![12],
+                i32_bytes(&[0, 1, 4, 0, 1, 2, 0, 2, 3, 0, 3, 4]),
+                vec![],
+            ),
+            dataset(
+                &format!("{area}/FacePoints Face and Orientation Info"),
+                I32,
+                vec![4, 2],
+                i32_bytes(&[0, 2, 2, 2, 4, 2, 6, 2]),
+                vec![],
+            ),
+            dataset(
+                &format!("{area}/FacePoints Face and Orientation Values"),
+                I32,
+                vec![8, 2],
+                i32_bytes(&[0, 1, 3, -1, 1, 1, 0, -1, 2, 1, 1, -1, 3, 1, 2, -1]),
+                vec![],
+            ),
+            dataset(
+                &format!("{area}/FacePoints Is Perimeter"),
+                I32,
+                vec![4],
+                i32_bytes(&[-1, -1, -1, -1]),
+                vec![],
+            ),
+        ]);
+        file
+    }
+
+    fn sample_standalone_mesh_file(projection: Option<&str>) -> File {
+        let mut file = sample_bare_mesh_file();
+        file.attrs = vec![
+            Attr::text("File Type", "HEC-RAS Results"),
+            Attr::text("File Version", FILE_VERSION),
+            Attr::text("Units System", "US Customary"),
+            Attr::text(
+                "ras-commander-fast-mesh Writer",
+                "ras-commander-fast-mesh 0.1.1",
+            ),
+        ];
+        if let Some(wkt) = projection {
+            file.attrs.push(Attr::text("Projection", wkt));
+        }
+        file.group_attrs.push((
+            GEOMETRY.to_string(),
+            vec![
+                Attr::text("SI Units", "False"),
+                Attr::numbers("Extents", F64, 4, f64_bytes(&[0.0, 10.0, 0.0, 10.0])),
+            ],
+        ));
+        file.datasets
+            .push(sample_attributes_dataset("AreaA", 0.04, 1));
+        file
+    }
+
+    fn run_compile(
+        mesh_file: &File,
+        project: &Project,
+        geometry: &Geometry,
+        projection: Option<&str>,
+    ) -> Result<File, String> {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static COUNTER: AtomicU64 = AtomicU64::new(0);
+        let id = COUNTER.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!(
+            "fp-step4-envelope-{}-{id}.mesh.hdf",
+            std::process::id()
+        ));
+        std::fs::write(&path, crate::h5write::encode(mesh_file)).map_err(|e| e.to_string())?;
+        let names = vec!["AreaA".to_string()];
+        let result = MeshHdf::open_native_702(&path, &names)
+            .map_err(|e| format!("{e:#}"))
+            .and_then(|mesh| {
+                compile(project, geometry, &mesh, projection).map_err(|e| e.to_string())
+            });
+        let _ = std::fs::remove_file(&path);
+        result
+    }
+
+    #[test]
+    fn bare_c1_and_standalone_fast_mesh_envelopes_compile_cleanly() {
+        let (project, geometry) = sample_authored();
+        let wkt = r#"PROJCS["Sample",UNIT["Foot_US",0.3048006096012192]]"#;
+
+        let bare = sample_bare_mesh_file();
+        let out_bare = run_compile(&bare, &project, &geometry, Some(wkt)).unwrap();
+        assert_eq!(
+            out_bare
+                .datasets
+                .iter()
+                .filter(|d| d.name == FLOW_AREAS_TABLE)
+                .count(),
+            1
+        );
+
+        let standalone = sample_standalone_mesh_file(Some(wkt));
+        let out_standalone = run_compile(&standalone, &project, &geometry, Some(wkt)).unwrap();
+        assert_eq!(
+            out_standalone
+                .datasets
+                .iter()
+                .filter(|d| d.name == FLOW_AREAS_TABLE)
+                .count(),
+            1
+        );
+
+        let standalone_no_proj = sample_standalone_mesh_file(None);
+        run_compile(&standalone_no_proj, &project, &geometry, None).unwrap();
+    }
+
+    #[test]
+    fn standalone_mesh_envelope_refuses_every_mutated_missing_or_extra_item() {
+        let (project, geometry) = sample_authored();
+        let wkt = r#"PROJCS["Sample",UNIT["Foot_US",0.3048006096012192]]"#;
+
+        type MutationCase = (&'static str, &'static str, Box<dyn FnOnce(&mut File)>);
+        let cases: Vec<MutationCase> = vec![
+            // Item 1: File Type
+            (
+                "mutated File Type",
+                "File Type",
+                Box::new(|f| {
+                    f.attrs.retain(|a| a.name != "File Type");
+                    f.attrs.push(Attr::text("File Type", "Other"));
+                }),
+            ),
+            (
+                "missing File Type",
+                "File Type",
+                Box::new(|f| f.attrs.retain(|a| a.name != "File Type")),
+            ),
+            // Item 2: File Version
+            (
+                "mutated File Version",
+                "File Version",
+                Box::new(|f| {
+                    f.attrs.retain(|a| a.name != "File Version");
+                    f.attrs
+                        .push(Attr::text("File Version", "HEC-RAS 7.0.1 June 2026"));
+                }),
+            ),
+            (
+                "missing File Version",
+                "File Version",
+                Box::new(|f| f.attrs.retain(|a| a.name != "File Version")),
+            ),
+            // Item 3: Units System
+            (
+                "invalid Units System",
+                "Units System",
+                Box::new(|f| {
+                    f.attrs.retain(|a| a.name != "Units System");
+                    f.attrs.push(Attr::text("Units System", "Metric"));
+                }),
+            ),
+            (
+                "mismatched Units System vs authored project",
+                "Units System",
+                Box::new(|f| {
+                    f.attrs.retain(|a| a.name != "Units System");
+                    f.attrs.push(Attr::text("Units System", "SI Units"));
+                    let (_, ga) = f
+                        .group_attrs
+                        .iter_mut()
+                        .find(|(p, _)| p == GEOMETRY)
+                        .unwrap();
+                    ga.retain(|a| a.name != "SI Units");
+                    ga.push(Attr::text("SI Units", "True"));
+                }),
+            ),
+            // Item 4: Projection
+            (
+                "mutated Projection",
+                "Projection",
+                Box::new(|f| {
+                    f.attrs.retain(|a| a.name != "Projection");
+                    f.attrs.push(Attr::text("Projection", "PROJCS[\"Other\"]"));
+                }),
+            ),
+            (
+                "missing Projection when authored has one",
+                "Projection",
+                Box::new(|f| f.attrs.retain(|a| a.name != "Projection")),
+            ),
+            // Item 5: Writer
+            (
+                "mutated Writer",
+                "ras-commander-fast-mesh Writer",
+                Box::new(|f| {
+                    f.attrs
+                        .retain(|a| a.name != "ras-commander-fast-mesh Writer");
+                    f.attrs
+                        .push(Attr::text("ras-commander-fast-mesh Writer", "unknown 1.0"));
+                }),
+            ),
+            (
+                "missing Writer",
+                "ras-commander-fast-mesh Writer",
+                Box::new(|f| {
+                    f.attrs
+                        .retain(|a| a.name != "ras-commander-fast-mesh Writer")
+                }),
+            ),
+            // Item 6: /Geometry@SI Units
+            (
+                "inconsistent SI Units",
+                "SI Units",
+                Box::new(|f| {
+                    let (_, ga) = f
+                        .group_attrs
+                        .iter_mut()
+                        .find(|(p, _)| p == GEOMETRY)
+                        .unwrap();
+                    ga.retain(|a| a.name != "SI Units");
+                    ga.push(Attr::text("SI Units", "True"));
+                }),
+            ),
+            (
+                "missing SI Units",
+                "SI Units",
+                Box::new(|f| {
+                    let (_, ga) = f
+                        .group_attrs
+                        .iter_mut()
+                        .find(|(p, _)| p == GEOMETRY)
+                        .unwrap();
+                    ga.retain(|a| a.name != "SI Units");
+                }),
+            ),
+            // Item 7: /Geometry@Extents
+            (
+                "mutated Extents by 1 ULP",
+                "Extents",
+                Box::new(|f| {
+                    let (_, ga) = f
+                        .group_attrs
+                        .iter_mut()
+                        .find(|(p, _)| p == GEOMETRY)
+                        .unwrap();
+                    ga.retain(|a| a.name != "Extents");
+                    ga.push(Attr::numbers(
+                        "Extents",
+                        F64,
+                        4,
+                        f64_bytes(&[0.0, 10.0_f64.next_up(), 0.0, 10.0]),
+                    ));
+                }),
+            ),
+            (
+                "missing Extents",
+                "Extents",
+                Box::new(|f| {
+                    let (_, ga) = f
+                        .group_attrs
+                        .iter_mut()
+                        .find(|(p, _)| p == GEOMETRY)
+                        .unwrap();
+                    ga.retain(|a| a.name != "Extents");
+                }),
+            ),
+            // Item 8: /Geometry/2D Flow Areas/Attributes
+            (
+                "mutated Attributes Mann value",
+                "Attributes",
+                Box::new(|f| {
+                    f.datasets.retain(|d| d.name != FLOW_AREAS_TABLE);
+                    f.datasets.push(sample_attributes_dataset("AreaA", 0.05, 1));
+                }),
+            ),
+            (
+                "mutated Attributes Cell Count",
+                "Attributes",
+                Box::new(|f| {
+                    f.datasets.retain(|d| d.name != FLOW_AREAS_TABLE);
+                    f.datasets.push(sample_attributes_dataset("AreaA", 0.04, 2));
+                }),
+            ),
+            (
+                "Attributes with unexpected dataset attribute",
+                "Attributes",
+                Box::new(|f| {
+                    let ds = f
+                        .datasets
+                        .iter_mut()
+                        .find(|d| d.name == FLOW_AREAS_TABLE)
+                        .unwrap();
+                    ds.attrs.push(Attr::text("Row", "Area"));
+                }),
+            ),
+            (
+                "missing Attributes dataset in standalone envelope",
+                "missing or unexpected mesh groups/datasets",
+                Box::new(|f| f.datasets.retain(|d| d.name != FLOW_AREAS_TABLE)),
+            ),
+            // Extra attributes on root or /Geometry
+            (
+                "unexpected root attribute",
+                "unexpected attribute",
+                Box::new(|f| f.attrs.push(Attr::text("Extra", "1"))),
+            ),
+            (
+                "unexpected /Geometry attribute",
+                "unexpected attribute",
+                Box::new(|f| {
+                    let (_, ga) = f
+                        .group_attrs
+                        .iter_mut()
+                        .find(|(p, _)| p == GEOMETRY)
+                        .unwrap();
+                    ga.push(Attr::text("Title", "Forbidden"));
+                }),
+            ),
+        ];
+
+        for (label, expected_err, mutate) in cases {
+            let mut mesh_file = sample_standalone_mesh_file(Some(wkt));
+            mutate(&mut mesh_file);
+            let err = run_compile(&mesh_file, &project, &geometry, Some(wkt))
+                .expect_err(&format!("expected refusal for {label}"));
+            assert!(
+                err.contains(expected_err),
+                "{label}: expected error containing {expected_err:?}, got {err:?}"
+            );
+        }
+
+        // Unexpected Projection when authored has None.
+        let with_proj = sample_standalone_mesh_file(Some(wkt));
+        let err = run_compile(&with_proj, &project, &geometry, None).unwrap_err();
+        assert!(err.contains("Projection"), "unexpected err: {err}");
+
+        // Partial bare C1 handoff carrying only Attributes must refuse.
+        let mut bare_with_attrs = sample_bare_mesh_file();
+        bare_with_attrs
+            .datasets
+            .push(sample_attributes_dataset("AreaA", 0.04, 1));
+        let err = run_compile(&bare_with_attrs, &project, &geometry, Some(wkt)).unwrap_err();
+        assert!(err.contains("File Type"), "unexpected err: {err}");
     }
 }
