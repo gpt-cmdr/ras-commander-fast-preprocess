@@ -1009,6 +1009,10 @@ computed from the downstream geometry and first nonzero free-flow discharge. The
 endpoint uses the last native free-flow headwater. Reducing the authored headwater limit
 from 220.5 ft to 215.0 ft produced a single-segment discharge grid and an 800-row family. That
 variant generated its tables before the unsteady solver exceeded the reduced rating range.
+The experimental submerged curve sampler starts each curve at its zero-flow tailwater.
+Each positive-discharge headwater is the greater of the hydraulic result and the preceding
+stored headwater plus 0.01 ft, with the increment evaluated in binary32. Free-flow curves
+use dip cleanup and retain their plateaus.
 All cross-section property, flow distribution, and reach-cell datasets match the stock
 reference bitwise. Reach-cell grids start at the lowest ground at either endpoint.
 A levee can raise the section table's invert above that ground without raising the

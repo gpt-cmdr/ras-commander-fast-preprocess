@@ -904,6 +904,31 @@ pub fn sample_free_flow(
         .collect())
 }
 
+/// Sample one experimental multiple-opening submerged curve on its supplied
+/// positive-discharge grid. The first stored row is the zero-flow tailwater.
+/// Each following headwater is at least 0.01 ft above the preceding stored row.
+pub fn sample_submerged_curve(
+    tailwater: f32,
+    discharges: &[f32],
+    mut headwater: impl FnMut(f32) -> Result<f32>,
+) -> Result<Vec<[f32; 2]>> {
+    ensure!(tailwater.is_finite(), "invalid multiple-opening tailwater");
+    let mut curve = Vec::with_capacity(discharges.len() + 1);
+    let mut previous = tailwater;
+    curve.push([0.0, previous]);
+    for &flow in discharges {
+        ensure!(
+            flow.is_finite() && flow > 0.0,
+            "invalid multiple-opening submerged discharge"
+        );
+        let stage = headwater(flow)?;
+        ensure!(stage.is_finite(), "invalid multiple-opening headwater");
+        previous = stage.max(previous + 0.01_f32);
+        curve.push([flow, previous]);
+    }
+    Ok(curve)
+}
+
 /// Submerged-curve tailwaters when the authored tailwater limit is unset.
 /// The lower endpoint is halfway from the downstream bed plus 0.01 ft to
 /// critical stage at the first nonzero free-flow discharge. The upper
@@ -986,6 +1011,27 @@ mod tests {
                 .map(|(q, z)| [q, z])
                 .collect::<Vec<_>>(),
         );
+        Ok(())
+    }
+
+    #[test]
+    fn submerged_curve_spaces_each_headwater_from_the_stored_row() -> Result<()> {
+        let discharges = [1.0, 1.0, 3.0, 4.0];
+        let mut stages = [-0.1, -0.1, 1.0, 1.0].into_iter();
+        let curve = sample_submerged_curve(-0.01, &discharges, |_| {
+            Ok(stages.next().expect("one solve at each positive discharge"))
+        })?;
+        assert_eq!(
+            curve,
+            [
+                [0.0, -0.01],
+                [1.0, 0.0],
+                [1.0, 0.01],
+                [3.0, 1.0],
+                [4.0, 1.01]
+            ]
+        );
+        assert_eq!(curve[1][1].to_bits(), 0.0_f32.to_bits());
         Ok(())
     }
 
