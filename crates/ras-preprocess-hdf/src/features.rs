@@ -236,6 +236,14 @@ pub struct TextCounts {
     pub other_types: BTreeSet<String>,
 }
 
+/// Return whether an authored connection line declares a culvert.
+pub fn is_connection_culvert_record(line: &str) -> bool {
+    let line = line.trim_start();
+    line.starts_with("Culvert=")
+        || line.starts_with("Connection Culv=")
+        || line.starts_with("Conn Culv")
+}
+
 /// The plain-text geometry beside a geometry HDF: `<name>.g##` for `<name>.g##.hdf`, and for a
 /// renamed copy such as `<name>.g##.oracle.hdf` the `<name>.g##` in the same folder.
 pub fn text_geometry_path(g_hdf: &Path) -> Option<PathBuf> {
@@ -444,6 +452,7 @@ pub fn scan(g: &GeometryHdf) -> Result<GeometryFeatures> {
     // Pipes are not written to the plain text: there is nothing to fall back.
     need_text.retain(|c| !c.text_location().is_empty());
     if !need_text.is_empty()
+        && g.allow_text_fallback()
         && let Some(path) = text_geometry_path(g.path())
     {
         let bytes = std::fs::read(&path).map_err(|e| {

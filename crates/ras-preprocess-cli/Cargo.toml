@@ -28,5 +28,7 @@ clap.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tempfile = "3"
+jiff = "1.1"
+sha2 = "0.10"
 ras-commander-fast-preprocess-pipes = { path = "../ras-preprocess-pipes", version = "0.1.0" }
 ras-commander-fast-preprocess-structures = { path = "../ras-preprocess-structures", version = "0.1.0" }

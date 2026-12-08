@@ -6,6 +6,8 @@ All 17 refusals cite bridges, including three mixed 1D/2D cases. Six also cite c
 The replay used 44 original HDFs, 12 alternate retained Windows captures and 13 same-plan Windows recaptures. It launched no native runs.
 The evidence gives the SHA-256 of the HDF actually used for each comparison.
 [Dataset and receipt evidence](stock-702-windows-main.json) · [Machine-readable ledger JSON with NAS geometry references](stock-702-windows-ledger.json).
+Frozen-pin date audit across all 52 published references: 43 have no 2D flow areas (`mesh_date_matches_text: null`); 1 of 9 published 2D references (`BaldEagleDamBrk.prj/g01`) matches the stock `.g##` `PointsPerimeterTime`; 8 of 9 (`BaldEagleDamBrk.prj/g03,g09,g11,g12,g13`, `Muncie.prj/g02,g04`, `Weise.prj/g08`) carry newer HDF `Data Date` values (`01Dec2026`) than the stock text cards (`2015`–`2022`) and require explicit date alignment before staging for 7.0.2 reuse.
+
 
 | Model | Source | Geometry | Plan | Case | HEC-RAS version | Engine | Geometry preprocess | Plan pre-compute | Unsteady solve | Missing features | Evidence |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

@@ -46,6 +46,18 @@ fn synthetic(dir: &Path, tables: &[(&str, u64)]) -> PathBuf {
 
 /// [`synthetic`] with a chosen root `File Version`.
 fn synthetic_labelled(dir: &Path, tables: &[(&str, u64)], label: &str) -> PathBuf {
+    synthetic_labelled_with_attrs(dir, tables, label, Vec::new())
+}
+
+fn synthetic_labelled_with_attrs(
+    dir: &Path,
+    tables: &[(&str, u64)],
+    label: &str,
+    mut group_attrs: Vec<(
+        String,
+        Vec<ras_commander_fast_preprocess_stage4::h5write::Attr>,
+    )>,
+) -> PathBuf {
     use ras_commander_fast_preprocess_stage4::h5write::{
         Attr, Dataset, File, H5Type, Storage, encode,
     };
@@ -65,6 +77,10 @@ fn synthetic_labelled(dir: &Path, tables: &[(&str, u64)], label: &str) -> PathBu
             attrs: Vec::new(),
         })
         .collect();
+    group_attrs.push((
+        "Geometry/2D Flow Areas".into(),
+        vec![Attr::text("Note", "synthetic")],
+    ));
     let f = File {
         attrs: vec![
             Attr::text("File Type", "HEC-RAS Geometry"),
@@ -72,10 +88,7 @@ fn synthetic_labelled(dir: &Path, tables: &[(&str, u64)], label: &str) -> PathBu
             Attr::text("Units System", "US Customary"),
         ],
         datasets,
-        group_attrs: vec![(
-            "Geometry/2D Flow Areas".into(),
-            vec![Attr::text("Note", "synthetic")],
-        )],
+        group_attrs,
     };
     let path = dir.join("Synthetic.g01.hdf");
     std::fs::write(&path, encode(&f)).unwrap();
@@ -1222,7 +1235,329 @@ fn mixed_sa_2d_is_qualified_in_701_and_702() {
     }
 }
 
-/// Mixed SA + 2D refuses storage-area association tables, SA/2D culvert connections, and SA/2D
+#[test]
+fn storage_association_replay_requires_compare_before_opening_a_geometry() {
+    let dir = temp_dir("sa-replay-without-compare");
+    let bundle = dir.join("bundle");
+    let output = bin()
+        .arg("all")
+        .arg(dir.join("unopened.g01.hdf"))
+        .args(["--storage-association-replay", "--out"])
+        .arg(&bundle)
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert!(!bundle.exists());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("--compare"));
+    let _ = std::fs::remove_dir(&dir);
+}
+
+#[test]
+fn multipart_storage_areas_are_refused_before_writing_in_normal_and_replay_modes() {
+    use ras_commander_fast_preprocess_stage4::h5write::{
+        Attr, Dataset, File, H5Type, Storage, encode,
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("Synthetic.g01.hdf");
+    let dataset = |name: &str, shape, values: &[i32]| Dataset {
+        name: name.into(),
+        dtype: H5Type::Int {
+            size: 4,
+            signed: true,
+        },
+        shape: Some(shape),
+        max_shape: None,
+        data: values
+            .iter()
+            .flat_map(|value| value.to_le_bytes())
+            .collect(),
+        fill: vec![0; 4],
+        storage: Storage::default(),
+        attrs: Vec::new(),
+    };
+    let file = File {
+        attrs: vec![
+            Attr::text("File Type", "HEC-RAS Geometry"),
+            Attr::text("File Version", "HEC-RAS 7.0.2 October 2026"),
+            Attr::text("Units System", "US Customary"),
+        ],
+        datasets: vec![
+            dataset("Geometry/Cross Sections/Attributes", vec![1], &[0]),
+            dataset("Geometry/Storage Areas/Attributes", vec![1], &[0]),
+            dataset(
+                "Geometry/Storage Areas/Polygon Info",
+                vec![1, 4],
+                &[0, 10, 0, 2],
+            ),
+        ],
+        group_attrs: Vec::new(),
+    };
+    std::fs::write(&path, encode(&file)).unwrap();
+    let bundle = dir.path().join("bundle");
+    for args in [&[][..], &["--compare", "--storage-association-replay"][..]] {
+        let output = bin()
+            .arg("all")
+            .arg(&path)
+            .args(args)
+            .arg("--out")
+            .arg(&bundle)
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(EXIT_REFUSED), "{output:?}");
+        assert!(!bundle.exists());
+        let report = json(&output);
+        assert!(
+            report["refused"]["message"]
+                .as_str()
+                .unwrap()
+                .contains("multipart storage-area polygons require native preprocessing")
+        );
+        assert_eq!(refused_ids(&report), vec![("storage-areas".into(), 1)]);
+    }
+}
+
+#[test]
+fn storage_area_base_and_region_calibration_are_refused_in_normal_and_replay_modes() {
+    use ras_commander_fast_preprocess_stage4::h5write::Attr;
+
+    for family in ["Infiltration", "Percent Impervious"] {
+        for override_table in ["Base Overrides", "Variables/Parameter"] {
+            let dir = tempfile::tempdir().unwrap();
+            let calibration = format!("Geometry/{family}/{override_table}");
+            let geometry = synthetic_labelled_with_attrs(
+                dir.path(),
+                &[
+                    ("Geometry/Cross Sections/Attributes", 1),
+                    ("Geometry/Storage Areas/Attributes", 1),
+                    (&calibration, 1),
+                ],
+                "HEC-RAS 7.0.2 October 2026",
+                vec![(
+                    "Geometry".into(),
+                    vec![Attr::text(
+                        &format!("{family} Filename"),
+                        "classification.hdf",
+                    )],
+                )],
+            );
+            let bundle = dir.path().join("bundle");
+            for args in [&[][..], &["--compare", "--storage-association-replay"][..]] {
+                let output = bin()
+                    .arg("all")
+                    .arg(&geometry)
+                    .args(args)
+                    .arg("--out")
+                    .arg(&bundle)
+                    .output()
+                    .unwrap();
+                assert_eq!(output.status.code(), Some(EXIT_REFUSED), "{output:?}");
+                assert!(!bundle.exists());
+                let report = json(&output);
+                assert_eq!(report["wrote"], false);
+                assert_eq!(refused_ids(&report), vec![("storage-areas".into(), 1)]);
+                assert!(report["refused"]["message"].as_str().unwrap().contains(
+                    &format!("{family}: storage-area calibration overrides require native preprocessing")
+                ));
+            }
+        }
+    }
+}
+
+#[test]
+fn one_d_storage_area_association_tables_are_refused() {
+    use ras_commander_fast_preprocess_stage4::h5write::Attr;
+
+    for (tag, group, attr) in [
+        (
+            "sa-1d-association-reference",
+            "Geometry",
+            Attr::text("Infiltration Filename", "infiltration.hdf"),
+        ),
+        (
+            "sa-1d-association-group",
+            "Geometry/Storage Areas/Percent Impervious",
+            Attr::text("Note", "synthetic"),
+        ),
+    ] {
+        let dir = temp_dir(tag);
+        let path = synthetic_labelled_with_attrs(
+            &dir,
+            &[
+                ("Geometry/Cross Sections/Attributes", 1),
+                ("Geometry/Storage Areas/Attributes", 1),
+            ],
+            "HEC-RAS 7.0.2 October 2026",
+            vec![(group.into(), vec![attr])],
+        );
+        let out_path = dir.join("bundle");
+        let out = bin()
+            .arg("all")
+            .arg(&path)
+            .arg("--out")
+            .arg(&out_path)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(EXIT_REFUSED), "{tag}: {out:?}");
+        assert!(!out_path.exists(), "{tag}: output written");
+        let v = json(&out);
+        assert_eq!(v["refused"]["reason"], "sa-2d-refused", "{tag}: {v}");
+        assert_eq!(refused_ids(&v), vec![("storage-areas".into(), 1)]);
+        assert!(
+            v["refused"]["message"].as_str().unwrap().contains(
+                "storage-area associations require 2D flow areas and no 1D river components"
+            ),
+            "{tag}: {v}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[test]
+fn local_cs_geometry_with_projected_association_layer_is_refused_in_normal_and_replay_modes() {
+    use ras_commander_fast_preprocess_stage4::h5write::{
+        self, Attr, Dataset, File, H5Type, Storage,
+    };
+
+    let dir = temp_dir("sa-local-cs-crs-mismatch");
+    let layer_path = dir.join("landcover.hdf");
+    let layer = File {
+        attrs: vec![
+            Attr::text("LC Type", "LandCover"),
+            Attr::text(
+                "Projection",
+                r#"PROJCS["NAD_1983_StatePlane_Pennsylvania_North_FIPS_3701_Feet",UNIT["Foot_US",0.3048006096012192]]"#,
+            ),
+        ],
+        ..File::default()
+    };
+    std::fs::write(&layer_path, h5write::encode(&layer)).unwrap();
+    std::fs::write(dir.join("landcover.tif"), b"stub").unwrap();
+
+    let i32_t = H5Type::Int {
+        size: 4,
+        signed: true,
+    };
+    let f64_t = H5Type::Float { size: 8 };
+    let poly_info: Vec<u8> = [0_i32, 5, 0, 1]
+        .into_iter()
+        .flat_map(i32::to_le_bytes)
+        .collect();
+    let poly_parts: Vec<u8> = [0_i32, 5].into_iter().flat_map(i32::to_le_bytes).collect();
+    let poly_points: Vec<u8> = [0.0_f64, 0.0, 0.0, 10.0, 10.0, 10.0, 10.0, 0.0, 0.0, 0.0]
+        .into_iter()
+        .flat_map(f64::to_le_bytes)
+        .collect();
+    let ds = |name: &str, dtype: H5Type, shape: Vec<u64>, data: Vec<u8>, fill_len: usize| Dataset {
+        name: name.into(),
+        dtype,
+        shape: Some(shape),
+        max_shape: None,
+        data,
+        fill: vec![0u8; fill_len],
+        storage: Storage::default(),
+        attrs: Vec::new(),
+    };
+    let geom_path = dir.join("local_1d.g01.hdf");
+    let geom = File {
+        attrs: vec![
+            Attr::text("File Version", "HEC-RAS 7.0.2 October 2026"),
+            Attr::text("Units System", "US Customary"),
+            Attr::text(
+                "Projection",
+                r#"LOCAL_CS["Example",UNIT["Foot_US",0.3048006096012192]]"#,
+            ),
+        ],
+        group_attrs: vec![
+            (
+                "Geometry".into(),
+                vec![
+                    Attr::text("Complete Geometry", "True"),
+                    Attr::text("Percent Impervious Filename", "landcover.hdf"),
+                ],
+            ),
+            (
+                "Geometry/Storage Areas/Percent Impervious".into(),
+                vec![Attr::text("Percent Impervious Filename", "landcover.hdf")],
+            ),
+        ],
+        datasets: vec![
+            ds(
+                "Geometry/Cross Sections/Attributes",
+                i32_t.clone(),
+                vec![1],
+                0_i32.to_le_bytes().to_vec(),
+                4,
+            ),
+            ds(
+                "Geometry/Storage Areas/Attributes",
+                i32_t.clone(),
+                vec![1],
+                0_i32.to_le_bytes().to_vec(),
+                4,
+            ),
+            ds(
+                "Geometry/Storage Areas/Polygon Info",
+                i32_t.clone(),
+                vec![1, 4],
+                poly_info,
+                4,
+            ),
+            ds(
+                "Geometry/Storage Areas/Polygon Parts",
+                i32_t,
+                vec![1, 2],
+                poly_parts,
+                4,
+            ),
+            ds(
+                "Geometry/Storage Areas/Polygon Points",
+                f64_t,
+                vec![5, 2],
+                poly_points,
+                8,
+            ),
+        ],
+    };
+    std::fs::write(&geom_path, h5write::encode(&geom)).unwrap();
+
+    for (tag, extra, expected_msg) in [
+        (
+            "normal-1d-refused",
+            &[][..],
+            "storage-area associations require 2D flow areas and no 1D river components",
+        ),
+        (
+            "replay-local-cs-vs-projcs-layer",
+            &["--compare", "--storage-association-replay"][..],
+            "association layer CRS does not match the geometry coordinate system",
+        ),
+    ] {
+        let out_path = dir.join(format!("bundle-{tag}"));
+        let out = bin()
+            .arg("all")
+            .arg(&geom_path)
+            .args(extra)
+            .arg("--out")
+            .arg(&out_path)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(EXIT_REFUSED), "{tag}: {out:?}");
+        assert!(!out_path.exists(), "{tag}: output written");
+        let v = json(&out);
+        assert_eq!(v["wrote"], false, "{tag}: {v}");
+        assert_eq!(refused_ids(&v), vec![("storage-areas".into(), 1)]);
+        assert!(
+            v["refused"]["message"]
+                .as_str()
+                .unwrap()
+                .contains(expected_msg),
+            "{tag}: {v}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Mixed SA + 2D refuses unsupported storage-area association tables, SA/2D culvert connections, and SA/2D
 /// `Use RC Family` connections before anything is written (`reason: "sa-2d-refused"`), while
 /// mixed 1D river + SA + 2D stays refused as `unqualified-geometry-components`.
 #[test]
@@ -1252,7 +1587,7 @@ fn mixed_sa_2d_refuses_associations_rating_families_and_1d_rivers() {
             v["refused"]["message"]
                 .as_str()
                 .unwrap()
-                .contains("association tables (Infiltration)"),
+                .contains("require matching geometry references and existing output groups"),
             "{v}"
         );
     }

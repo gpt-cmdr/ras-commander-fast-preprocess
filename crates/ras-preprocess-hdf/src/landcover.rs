@@ -183,6 +183,8 @@ pub struct ClassificationLayerFile {
     pub path: PathBuf,
     /// Root `LC Type` (`LandCover`, `Soils`, `InfiltrationSCSCurveNumber`,...).
     pub lc_type: String,
+    /// Root `Projection` WKT when stored on the classification layer HDF.
+    pub projection: Option<String>,
     /// `Raster Map`: `(ID, Name)` in stored order.
     pub raster_map: Vec<(i32, String)>,
     /// `Variables` parameter column names (after `Name`), in stored order.
@@ -216,6 +218,12 @@ impl ClassificationLayerFile {
             .and_then(AttrValue::as_str)
             .unwrap_or_default()
             .to_string();
+        let projection = attrs
+            .get("Projection")
+            .and_then(AttrValue::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string);
         let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
         let deps = texts("Virtual Dependencies");
         let dep_types = texts("Virtual Dependency Types");
@@ -233,6 +241,7 @@ impl ClassificationLayerFile {
         let mut out = Self {
             path,
             lc_type,
+            projection,
             virtual_dependencies,
             ..Default::default()
         };
