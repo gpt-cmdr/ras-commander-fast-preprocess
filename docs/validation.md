@@ -1729,3 +1729,25 @@ the interpolation source hash. The right bound in `Geometry@Extents`
 differs by one binary64 ULP from the value parsed from the authored viewing
 rectangle. The test artifact omits the completion flag. The public mixed
 `build-hdf` refusal remains in effect.
+
+
+### 7.0.2 2D culvert endpoint cells
+
+A retained Windows 7.0.2 geometry with ten 2D-to-2D culvert connections
+qualified the scoped barrel-cell generator. Starting from the authored
+geometry and mesh with both endpoint tables removed, generation, bundle
+write-back to a new HDF, and readback matched all 18 upstream and 18
+downstream records. The existing weir connectivity generator matched 42
+rows associated with the ten connections.
+
+Each endpoint table stores one packed record per barrel in authored row
+order, using the structure, group, barrel, and mesh-local cell indices
+followed by the interval from zero to the authored span. The four indices
+are little-endian signed 32-bit integers. The two stations are little-endian
+binary32. Both tables have unlimited maximum length, one full-table
+chunk, gzip level 1, a default zero fill and no attributes.
+
+CLI regression tests exercise the packed schema and the no-write refusal
+for storage-area endpoints, unsupported layouts, rating curves, missing
+explicit centerlines, multi-barrel groups and endpoints on or outside a
+mesh boundary.

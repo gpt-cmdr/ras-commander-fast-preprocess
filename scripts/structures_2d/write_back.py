@@ -2,7 +2,7 @@
 
 The source geometry named in the bundle manifest is copied to ``output`` (which must not
 exist); the original is never modified. Each bundle dataset replaces the dataset of the same
-name in ``Geometry/Structures`` with the native 7.0.2 storage layout: one-dimensional compound
+name in its structure group with the native 7.0.2 storage layout: one-dimensional compound
 records, maximum shape unlimited, one chunk of the full length, gzip level 1, no attributes.
 A table with zero rows is deleted rather than written, as RAS Mapper does.
 
@@ -32,25 +32,47 @@ ALLOWED = {
 }
 
 
+BARREL_GROUP = f"{GROUP}/Culvert Groups/Barrels"
+BARREL_CELLS = {"Upstream Cells", "Downstream Cells"}
+BARREL_DTYPE = np.dtype([
+    ("Structure ID", "<i4"),
+    ("Culv Group ID", "<i4"),
+    ("Barrel ID", "<i4"),
+    ("Cell Index", "<i4"),
+    ("Station Start", "<f4"),
+    ("Station End", "<f4"),
+])
+
+
 def read_bundle(bundle, include_unqualified):
     manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
-    if manifest.get("group") != GROUP:
-        raise ValueError(f"bundle group must be {GROUP!r}")
+    group = manifest.get("group")
+    if group not in (GROUP, BARREL_GROUP):
+        raise ValueError(f"invalid bundle group {group!r}")
+    allowed = BARREL_CELLS if group == BARREL_GROUP else ALLOWED
     arrays = {}
     for entry in manifest["datasets"]:
         name, filename = entry["name"], entry["file"]
-        if name not in ALLOWED or name in arrays or Path(filename).name != filename:
+        if name not in allowed or name in arrays or Path(filename).name != filename:
             raise ValueError(f"invalid bundle entry {name!r}")
         if not entry.get("qualified", False) and not include_unqualified:
             raise ValueError(f"{name} is not qualified; pass --include-unqualified for validation")
         dtype = np.dtype([tuple(field) for field in entry["dtype"]])
-        data = np.fromfile(bundle / filename, dtype=dtype)
+        array_path = bundle / filename
+        if group == BARREL_GROUP and array_path.stat().st_size % BARREL_DTYPE.itemsize:
+            raise ValueError(f"{name}: partial barrel-cell record")
+        data = np.fromfile(array_path, dtype=dtype)
         if data.shape != tuple(entry["shape"]):
             raise ValueError(f"{name}: {data.shape} rows, manifest says {entry['shape']}")
         arrays[name] = data
     if not arrays:
         raise ValueError("the bundle has no datasets")
-    return Path(manifest["geometry"]), arrays
+    if group == BARREL_GROUP:
+        if arrays.keys() != BARREL_CELLS or any(
+            a.dtype != BARREL_DTYPE or not len(a) for a in arrays.values()
+        ) or len(arrays["Upstream Cells"]) != len(arrays["Downstream Cells"]):
+            raise ValueError("barrel-cell bundle must contain both nonempty tables in the native schema")
+    return Path(manifest["geometry"]), group, arrays
 
 
 def write(group, arrays):
@@ -75,21 +97,21 @@ def check(group, arrays):
 
 
 def write_back(bundle, output, include_unqualified=False):
-    source, arrays = read_bundle(bundle, include_unqualified)
+    source, group, arrays = read_bundle(bundle, include_unqualified)
     if output.exists():
         raise FileExistsError(output)
     with h5py.File(source, "r") as f:
         if f.attrs.get("File Version") != FILE_VERSION:
             raise ValueError(f"{source}: File Version must be {FILE_VERSION.decode()}")
-        if GROUP not in f:
-            raise ValueError(f"{source} has no {GROUP}")
+        if group not in f:
+            raise ValueError(f"{source} has no {group}")
     with tempfile.TemporaryDirectory(prefix=".structures-writeback-", dir=output.parent) as tmp:
         staged = Path(tmp) / "geometry.hdf"
         shutil.copyfile(source, staged)
         with h5py.File(staged, "r+") as f:
-            write(f[GROUP], arrays)
+            write(f[group], arrays)
         with h5py.File(staged, "r") as f:
-            check(f[GROUP], arrays)
+            check(f[group], arrays)
         with output.open("xb") as dst:
             try:
                 with staged.open("rb") as src:
