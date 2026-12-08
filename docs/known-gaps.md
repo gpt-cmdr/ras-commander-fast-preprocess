@@ -45,7 +45,7 @@ A geometry that holds one of these is refused as a whole, before anything is wri
 | Cross sections with invalid Manning's n stations or values on active intervals | The 1D table preprocessor refuses these inputs. Unused endpoint placeholders in legacy horizontal roughness tables are supported. See [1D pump stations and legacy roughness](validation.md#1d-pump-stations-and-legacy-roughness). |
 | Inline structures without a supported crest profile or a unique pair of adjacent bounding sections | The engine cannot build the auxiliary HTAB or place the split cells. A two-point ground end face clipped by the crest at a shared endpoint, a crest touching the top of a vertical ground face, and identical interior vertical steps shared by ground and crest are supported. Interior vertical faces strictly straddling the other profile or mismatched vertical faces at one station still require native preprocessing. |
 | A junction whose endpoint order is unknown (no plain-text `.g##` beside the HDF) | The endpoint order comes from the plain-text geometry. |
-| Storage-area association tables | Mixed SA + 2D supports single-ring storage areas in a completed US survey foot geometry with single-soils Deficit & Constant infiltration and raster land-cover Percent Impervious. Green-Ampt, two-dependency SCS Curve Number, and associations in qualified 1D storage-area layouts have comparison replay coverage. Native preprocessing is required for those variants in normal operation. Production write-back requires an existing compatible layout. See [Validation](validation.md#storage-area-association-comparison-replay). |
+| Storage-area association tables | Production write-back requires a completed projected US survey foot (`PROJCS`) storage-area plus 2D (`SA+2D`) geometry with the qualified single-ring layout and existing output datasets. The qualified HEC-RAS 7.0.2 `SA+2D` layouts include Deficit & Constant, single-soils Green-Ampt (1 retained Windows HEC-RAS 7.0.2 fixture), two-dependency land-cover/soils SCS Curve Number (1 retained Windows HEC-RAS 7.0.2 fixture), and Percent Impervious. 1D storage-area association layouts (projected or `LOCAL_CS`) remain comparison-only via `--storage-association-replay`, and mismatched geometry/layer CRS families (`LOCAL_CS` vs `PROJCS`) are refused fail-closed. Other association layouts require native preprocessing. See [Validation](validation.md#storage-area-association-comparison-replay). |
 | SI storage-area associations | Refused in normal operation and comparison replay. The HEC-RAS 6.6 and 7.0 example archives contain no SI 1D geometry with storage areas. See [the contribution criteria](roadmap.md#si-storage-area-associations). |
 | Multipart or hole-bearing storage areas (more than one polygon part) | Refused in normal operation and comparison replay. HEC-RAS 7.0.2 geometry text stores one XY list per storage area. No multipart storage areas were found in the HEC examples or stock corpus. See [the contribution criteria](roadmap.md#multipart-or-hole-bearing-storage-areas). |
 | Storage-area calibration overrides | Infiltration and Percent Impervious base and regional overrides are refused before writing in both normal operation and comparison replay. Qualification requires a native Windows HEC-RAS 7.0.2 witness for both override forms in each family. |
@@ -53,17 +53,30 @@ A geometry that holds one of these is refused as a whole, before anything is wri
 | Pumps with a 2D-area end but no stored centerline; pipe-node sampling on ground-line or ellipse terrain modifications | Not compared with native output. |
 | Pre-7.0.2 drop-inlet and flap-gate pipe attribute layout | HEC-RAS 7.0.2 migrates it when it writes the geometry. |
 | Results-driven `Encroachment Polygon` or cached encroachment outside the qualified singleton `SetIfHigher` form | Refused. Phase 3 admission is singleton-only and qualified on one model per form (`Example2DFloodway`). The [cached terrain replay](validation.md#phase-3-encroachment-and-legacy-levee) uses one stored TIN and unavailable results references. |
-| `Levee1` outside the qualified singleton `SetIfHigher` trapezoidal form or without a 7.0.2 development TIN bound to the source terrain | Refused. Phase 3 admission is singleton-only and qualified on one model per form (`Example2DFloodway`). `Levee1` requires a HEC-RAS 7.0.2 prepared companion JSON (so this path is not native-free); the [qualified legacy levee](validation.md#phase-3-encroachment-and-legacy-levee) uses the maximum stored control-section reach and prepared TIN. |
+| `Levee1` outside the qualified singleton `SetIfHigher` form | The native-free path covers a US-customary, single-part centerline with a complete elevation profile and interior trapezoidal control sections with stored two-point lines. Other variants require an existing supported 7.0.2 companion or native preprocessing. See [Phase 3 validation](validation.md#phase-3-encroachment-and-legacy-levee). |
 | Multi-part polygons with `Use ShapeFile Z Elevations` (native throws `IndexOutOfRangeException`) or terrain-sampled `Generate Boundary Elevations`; single-part shape-file-Z polygons missing finite Z coordinates when `Generate Boundary Elevations = 0`; named ground-line systems whose layer has control points; boundary elevations sampled from the terrain under HEC-RAS 6.6 | Not reproduced. Each refused layer is named in the message. |
 | A non-circular ellipse whose face crossing has a zero binary32 discriminant | Native HEC-RAS throws and writes no tables; the engine reports an error. |
 | Stage 2 layers that cannot be resolved (missing association file and no `External Dependencies` copy) | Native HEC-RAS writes no tables in that case. |
 
 ### Deferred terrain-modification qualification
 
-- **Phase 3 stacks.** Encroachment and legacy levee layers remain limited to their qualified singleton layouts. The 37 multi-layer geometries in the 32-HDF audit use Phase 1 and 2 forms. Reversing two layer priorities in a retained Windows 7.0.2 control changed hydraulic property tables while preserving the mesh topology. Mixed Phase 3 stacks still trigger strict refusal.
-- **Polygon elevation flags.** The feature audit found terrain-sampled boundary elevations and ShapeFile Z on single-part polygons. The existing qualified single-part forms retain their scope. Multipart terrain sampling, multipart ShapeFile Z, and single-part inputs with missing required elevations remain refused.
-- **Ground-line control points.** The two control-point layers in the audit have blank system names. Existing qualified blank-system layouts retain their scope. Named systems with control points still trigger strict refusal.
-- **Clone terrain and legacy levees.** Use native preprocessing for the Bosque `ElevRectangles` clone case until a paired Windows 7.0.2 replay verifies the full layout. The `Levee1` path requires its qualified 7.0.2 prepared companion. Native-free TIN construction remains deferred.
+The CLB-06 audit replayed the public Chippewa fixture and the retained Floodway
+references. The controlled Muncie series has documented parity results. Its
+optional external CLI fixture bundle was absent from this host.
+
+| Form | Current behavior and retained evidence | 7.0.2 witness needed |
+|---|---|---|
+| Legacy `Levee1` | The Floodway singleton qualifies native-free construction with its stored elevation profile and trapezoidal control sections. The prepared-companion reader remains available for existing validated inputs. | Section profiles, nontrapezoidal sections, terrain-derived crest profiles, elevation control points, metric units, multipart and multifeature forms, and other legacy subtypes or merge modes. |
+| Polygon face crossings | Public Chippewa and the controlled Muncie series cover constant elevations, control points, ShapeFile Z, and multipart rings and holes. | Isolated endpoint, vertex tangent, and face-on-ring coincidences, including hole boundaries and both face directions. |
+| Ground-line face crossings | Public Chippewa covers channel, high ground, and bent levee. Floodway covers the legacy footprint at maximum section reach. Controlled Muncie cases cover the 7.0.2 behavior for named systems. | Isolated tangency and coincidence at ribbon edges, footprint endpoints, and overlapping neighboring ground lines. |
+| Rectangles, triangles and trees | Public Chippewa covers rotated and unrotated affine shapes, trees with root wads, and overlap with other Phase 1/2 layers. | Isolated face-on-edge, corner and endpoint contacts, especially when tied with another layer. |
+| Circles, ellipses and piers | Public Chippewa covers circles, axis-aligned and rotated ellipses, W-1 default and correction, and several pier cap layouts. The documented W workstream covers near-tangent and very shallow intersections. Circle tangency contributes no crossing in the implementation. An exact binary32 noncircular ellipse or pier-cap tangent returns an error because native writes no tables. | Exact noncircular tangent failure, isolated circle tangency, pier nose seams and boundary contacts, and W-1 at the unresolved angles and near-perimeter starts listed in [validation](validation.md#8-coverage-gaps). |
+| Phase 3 stacks | A mixed stack or multiple features in either Phase 3 layer is refused. The 37 multi-layer geometries found in the 32-HDF audit use Phase 1/2 forms. The retained 7.0.2 Floodway controls reverse the priorities of cached encroachment and a constant polygon, changing ten property-table datasets while retaining identical face coordinates and connectivity. | Reuse the retained priority reversal. Capture overlapping stacks containing legacy levees, followed by tied and missing priorities and within-layer overlaps. |
+| Polygon elevation flags | Multipart stored or constant elevations have coverage. Multipart terrain-sampled boundary elevations and multipart ShapeFile Z are refused. Single-part ShapeFile Z requires finite Z where Z supplies the perimeter profile. Overlength perimeter profiles and HEC-RAS 6.6 terrain-sampled boundary profiles are outside qualification. | Multipart terrain sampling with islands and holes, ShapeFile Z with both boundary flag settings, single-part missing/NaN Z and both XYZ and XYZM encodings with both boundary flag settings. The known multipart ShapeFile Z failure calls for a failure witness. An overlength perimeter profile requires its own failure or normalization witness. |
+| Named ground-line systems with control points | The layer is refused if it has both named systems and control points. The two control-point layers in the feature audit have blank system names. | Single and joined named systems, snapping ties, junction control points, and a following unnamed feature on the same layer. |
+| Clone terrain | The reader follows the clone's external links and applies the clone's own modifications. DMF2 has 7.0.1 parity with a native station-tie discrepancy between runs. Bosque `ElevRectangles` has link-resolution coverage. An unreadable target or an old `/Terrain` modification subgroup without a raster `File` remains an error. | Full paired Bosque and DMF2 7.0.2 replays, with repeated DMF2 captures to assess the station tie. A native witness for the legacy subgroup layout would establish its semantics. |
+| Other layer layouts | Unknown types and modern ground-line subtypes, multipart ground-line features, finite reach with missing top width, invalid attributes or point ranges, and unsupported TIN topology fail at admission. | Valid authored examples for unknown supported layouts and native validation output for incomplete or malformed inputs. |
+| Results-driven encroachment | The retained Floodway oracle covers a single cached `SetIfHigher` TIN with unavailable results references. Live or inaccessible result sources and other cached layouts are refused. | Results-present refresh before and after changing results and comparison with a stale cache. |
 
 The Windows 7.0.2 example corpus replay at `0ab5254` matched all 3,123 emitted
 datasets across 52 of 69 geometries. Each of the 17 refusals cites a 1D bridge
@@ -86,7 +99,7 @@ Processed, but with limited or no native comparison:
   bundle uses `scripts/xs_tables/write_back.py`.
 
 - Manning's n region `Internal Cells` matches native 7.0.2 in the Muncie g04 fixture and the strict Bald Eagle baseline. Native 7.0.1 differs in within-bin row order on Bald Eagle g01, g02, g03, g09 and g13, and Muncie g04. Bin order and membership agree in each case. See the [Windows baseline](validation.md#windows-baseline-at-93bf5bf).
-- Muncie g02 and g04 pass the mixed-river `all` path and HEC-RAS 7.0.2 solver handoff. Stage-only commands and mixed 7.0.1 remain guarded. Bald Eagle g06, g08 and g10 match the native weir maps and require bridge rating families. Bald Eagle g06 and g08 also require inline structure products. See the [mixed-topology comparison](validation.md#mixed-topology-diagnostics).
+- Muncie g02 and g04 pass the mixed-river `all` path and HEC-RAS 7.0.2 solver handoff. Stage-only commands and mixed 7.0.1 remain guarded. Bald Eagle g06, g08 and g10 reproduce the non-bridge preprocessing products in `all --compare --mixed-river-replay`, including the inline auxiliary sections on g06 and g08. Production write-back still requires their bridge rating families. See the [mixed-topology comparison](validation.md#mixed-topology-diagnostics).
 
 - Manning's n region `Internal Cells` uses the 7.0.2 order. For 7.0.1 the [region comparison](validation.md#calibration-region-comparison-and-write-back) checks exact membership and bin order while allowing row permutations within each bin. Native HEC-RAS 7.0.2 unconditionally recomputes and overwrites `Internal Cells`, `Internal Faces`, and `External Faces` during geometry completion in the Muncie g04 and Upper Guadalupe 3 canaries, even when the mesh property tables are current. Region parity applies to the staged `.g##.hdf` tables. The solver uses the regenerated membership.
 - LWI Vermilion has six differing long faces and five differing low-elevation centroids. The native-defect record describes the long-face integration race.
@@ -98,14 +111,47 @@ reproduces by default and the opt-in corrections.
 
 ## Carrier-free geometry HDF scope
 
-`build-hdf` is qualified against the Windows 7.0.2 pure 2D example
-layouts and one US survey foot storage area with an authored elevation-volume
-curve and one gated weir from the storage area to a single 2D area. Authored
-1D geometry, SI and multipart storage areas, storage-area calibration
-overrides, pipe networks, mesh refinement regions, multipart mesh perimeters
-and other connection layouts are refused. `build-hdf`
-applies its scope checks even when an existing-HDF command supports the
-component.
+The Windows 7.0.2 carrier-free cases cover pure 2D, one US survey foot
+storage area with an authored elevation-volume curve and one gated outlet
+to a single 2D area, single-reach 1D layouts in English units, and one
+English-unit river reach connected to one 2D area by qualified lateral weirs.
+The storage outlet layout also supports ungated internal weirs in that
+2D area. Internal weirs with authored rating curves, culverts, bridge
+openings, or gates remain outside the carrier-free scope.
+
+The 1D writer requires authored GIS cut lines for every cross section, a
+viewing rectangle, and reach and cut coordinates within the qualified Mapper
+tolerance range. The structure-free route requires explicit hydraulic table
+grids. The qualified lateral route supports one sharp-crested Hager weir
+with default centerline alignment and an unmodeled outlet. It requires a
+straight reach, bank stations at the cut endpoints, and an authored cut
+vertex at each reach crossing. The banks, edges and interpolation surfaces
+are generated from the authored reach and cuts. The qualified inline route
+supports one undrawn broad-crested weir with zero skew, a single sluice
+gate group, and adjacent three-vertex upstream and two-vertex downstream
+cuts. It supports the legacy zero-count hydraulic table request, unsteady
+contraction and expansion coefficients, and cross-section minor losses.
+The pure 1D writer requires a raster-free project. The mixed river writer
+requires explicit hydraulic table grids, a projected US survey foot Mapper
+project, and weir-only laterals from the reach to its sole 2D area.
+The writers refuse independent Mapper bank, edge, or interpolation inputs,
+SI river layouts, multiple reaches, junctions, bridges, culverts, multiple
+opening structures, and unsupported lateral controls. Additional connections
+are outside the mixed river layout.
+
+The 2D writer requires both a Mapper project and a mesh handoff. It refuses
+SI and multipart storage areas, storage-area calibration overrides, pipe
+networks, mesh refinement regions, multipart mesh perimeters and
+unqualified connection layouts. `build-hdf` applies its scope checks
+even when an existing-HDF command supports the component. Scope refusals
+exit with code 3 and create no file.
+
+For carrier-free `build-hdf` raster file-date attributes, `Infiltration`,
+`Percent Impervious`, and `Soil` are native-attested at `<Area>` and
+`<Area>/<Layer>` only (`BaldEagleDamBrk.g09.hdf`). Their `/Geometry`-level
+`File Date` and `Date Last Modified` attributes are inferred by analogy and not
+attested; no L1 credit rests on the `/Geometry`-level values of those three
+families until a receipt-proven 7.0.2 build with those layers bound exists.
 
 For the qualified two-area configuration, one gated weir joins two areas
 sharing the land-cover association with scalar Manning's n and no calibration
@@ -114,3 +160,13 @@ second hashes the same class names and an all-NaN base array. This completion
 metadata behavior is present in both retained 7.0.2 exports of the example.
 Other multi-area arrangements with distinct possible base hash inputs are
 outside the qualified scope.
+
+
+### 2D culvert endpoint connectivity
+
+The dedicated 7.0.2 barrel-cell command refuses storage-area endpoints,
+multi-barrel groups, non-explicit centerlines, boundaries or vertices, and
+endpoints outside or inside overlapping real cells. It also refuses gate
+groups, rating curves and overridden connection connectivity. This scope
+covers the endpoint-cell products. The full-geometry preprocessing guards
+and hydraulic rating-family scope remain in force.

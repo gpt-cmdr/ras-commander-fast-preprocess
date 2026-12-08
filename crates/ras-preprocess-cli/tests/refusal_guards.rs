@@ -61,6 +61,7 @@ impl Column<'_> {
 #[derive(Default)]
 struct Synthetic {
     units: Option<&'static str>,
+    group_attrs: Vec<(String, Vec<Attr>)>,
     datasets: Vec<Dataset>,
     compounds: Vec<(u8, Vec<u8>)>,
 }
@@ -147,7 +148,11 @@ impl Synthetic {
         );
     }
 
-    fn write(self, path: &Path) {
+    fn write(mut self, path: &Path) {
+        self.group_attrs.push((
+            "Geometry/2D Flow Areas".into(),
+            vec![Attr::text("Note", "empty")],
+        ));
         let mut bytes = encode(&File {
             attrs: vec![
                 Attr::text("File Type", "HEC-RAS Geometry"),
@@ -155,10 +160,7 @@ impl Synthetic {
                 Attr::text("Units System", self.units.unwrap_or("US Customary")),
             ],
             datasets: self.datasets,
-            group_attrs: vec![(
-                "Geometry/2D Flow Areas".into(),
-                vec![Attr::text("Note", "empty")],
-            )],
+            group_attrs: self.group_attrs,
         });
         for (marker, datatype) in self.compounds {
             replace_header(&mut bytes, marker, &datatype);
@@ -258,6 +260,65 @@ fn assert_refusal(geometry: Synthetic, item: &str) {
         json!({"exit": out.status.code(), "wrote": cli_report["wrote"], "report": cli_report})
     );
     assert_eq!(std::fs::read_dir(temp.path()).unwrap().count(), 2);
+}
+
+#[test]
+fn inspect_reports_an_unqualified_mixed_lateral_rating_family() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("Mixed.g01.hdf");
+    let mut g = Synthetic::default();
+    g.group_attrs.push((
+        "Geometry".into(),
+        vec![Attr::text("Complete Geometry", "True")],
+    ));
+    // One area record selects mixed scope without loading mesh arrays.
+    g.compound(
+        "Geometry/2D Flow Areas/Attributes",
+        &[("Name", Text(&["Floodplain"]))],
+    );
+    g.compound(
+        "Geometry/River Centerlines/Attributes",
+        &[("River Name", Text(&["River"]))],
+    );
+    g.compound(&format!("{XS}/Attributes"), &[("RS", Text(&["30", "10"]))]);
+    g.compound(
+        &format!("{STRUCTURES}/Attributes"),
+        &[
+            ("Type", Text(&["Lateral"])),
+            ("Mode", Text(&["Weir/Gate/Culverts"])),
+            ("RS", Text(&["20"])),
+            ("US Type", Text(&["XS"])),
+            ("DS Type", Text(&["2D"])),
+            ("Culvert Groups", Int(&[0])),
+            ("Gate Groups", Int(&[0])),
+            ("Use RC Family", Int(&[1])),
+        ],
+    );
+    g.write(&path);
+
+    let out = Command::new(env!("CARGO_BIN_EXE_ras-preprocess"))
+        .env_remove("RAS_PREPROCESS_ALLOW_UNQUALIFIED_COMPONENTS")
+        .arg("inspect")
+        .arg(&path)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(
+        report["refused"]["reason"], "mixed-river-refused",
+        "{report}"
+    );
+    assert!(
+        report["refused"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("mixed lateral 20: qualification covers weir-only links"),
+        "{report}"
+    );
 }
 
 #[test]
@@ -506,4 +567,326 @@ fn storage_culvert_in_si_geometry_refuses_without_a_bundle() {
         storage_culvert(2, 1, "SI Metric"),
         "sa-connections: connection Pool crossing",
     );
+}
+
+fn explicit_barrel_geometry(
+    upstream_type: &str,
+    rc_count: i32,
+    mode: &str,
+    group_barrels: i32,
+    default_centerline: i32,
+    upstream_x: f64,
+    with_native_cells: bool,
+) -> Synthetic {
+    let mut geom = Synthetic::default();
+    geom.compound(
+        "Geometry/Structures/Attributes",
+        &[
+            ("Type", Text(&["Connection"])),
+            ("Mode", Text(&[mode])),
+            ("Connection", Text(&["crossing"])),
+            ("US Type", Text(&[upstream_type])),
+            ("US SA/2D", Text(&["area"])),
+            ("DS Type", Text(&["2D"])),
+            ("DS SA/2D", Text(&["area"])),
+            ("Weir Width", Float(&[3.0])),
+            ("Upstream Distance", Float(&[0.0])),
+            ("Weir Skew", Float(&[0.0])),
+            ("Use Override HW Connectivity", Int(&[0])),
+            ("Use Override TW Connectivity", Int(&[0])),
+            ("Culvert Groups", Int(&[1])),
+            ("Gate Groups", Int(&[0])),
+            ("Use RC Family", Int(&[0])),
+        ],
+    );
+    let profile_names = [
+        "Centerline Profile",
+        "US XS Profile",
+        "US BR Profile",
+        "US BR Weir Profile",
+        "US BR Lid Profile",
+        "DS XS Profile",
+        "DS BR Profile",
+        "DS BR Weir Profile",
+        "DS BR Lid Profile",
+    ];
+    let profile_fields =
+        profile_names.map(|name| [format!("{name} (Index)"), format!("{name} (Count)")]);
+    let mut table: Vec<_> = profile_fields
+        .iter()
+        .flatten()
+        .map(|field| (field.as_str(), Int(&[0])))
+        .collect();
+    let rc = [rc_count];
+    table.push(("RC (Count)", Int(&rc)));
+    geom.compound("Geometry/Structures/Table Info", &table);
+    geom.float_pairs("Geometry/Structures/Profile Data", &[[0.0, 0.0]]);
+
+    let write_xy = |geom: &mut Synthetic, name: &str, coords: &[[f64; 2]]| {
+        geom.dataset(
+            name,
+            H5Type::Float { size: 8 },
+            vec![coords.len() as u64, 2],
+            coords
+                .iter()
+                .flatten()
+                .flat_map(|v| v.to_le_bytes())
+                .collect(),
+            vec![0; 8],
+        );
+    };
+    let write_line = |geom: &mut Synthetic, base: &str, coords: &[[f64; 2]; 2]| {
+        geom.dataset(
+            &format!("{base} Info"),
+            H5Type::Int {
+                size: 4,
+                signed: true,
+            },
+            vec![1, 4],
+            [0_i32, 2, 0, 1]
+                .iter()
+                .flat_map(|v| v.to_le_bytes())
+                .collect(),
+            vec![0; 4],
+        );
+        geom.integer_pairs(&format!("{base} Parts"), &[[0, 2]]);
+        write_xy(geom, &format!("{base} Points"), coords);
+    };
+    write_line(
+        &mut geom,
+        "Geometry/Structures/Centerline",
+        &[[2.0, 0.0], [2.0, 2.0]],
+    );
+
+    let culverts = "Geometry/Structures/Culvert Groups";
+    geom.compound(
+        &format!("{culverts}/Attributes"),
+        &[
+            ("Structure ID", Int(&[0])),
+            ("Shape", Int(&[1])),
+            ("Barrels", Int(&[group_barrels])),
+            ("Use Momentum", Int(&[0])),
+            ("Span", Float(&[1.25])),
+        ],
+    );
+    let barrels = format!("{culverts}/Barrels");
+    geom.compound(
+        &format!("{barrels}/Attributes"),
+        &[
+            ("Structure ID", Int(&[0])),
+            ("Culvert Group ID", Int(&[0])),
+            ("Default Centerline", Int(&[default_centerline])),
+        ],
+    );
+    write_line(
+        &mut geom,
+        &format!("{barrels}/Centerline"),
+        &[[upstream_x, 1.0], [3.0, 1.0]],
+    );
+    if with_native_cells {
+        for (side, cell) in [("Upstream", 0), ("Downstream", 1)] {
+            geom.compound(
+                &format!("{barrels}/{side} Cells"),
+                &[
+                    ("Structure ID", Int(&[0])),
+                    ("Culv Group ID", Int(&[0])),
+                    ("Barrel ID", Int(&[0])),
+                    ("Cell Index", Int(&[cell])),
+                    ("Station Start", Float(&[0.0])),
+                    ("Station End", Float(&[1.25])),
+                ],
+            );
+        }
+    }
+
+    geom.compound(
+        "Geometry/2D Flow Areas/Attributes",
+        &[("Name", Text(&["area"])), ("Cell Count", Int(&[2]))],
+    );
+    let path = |name| format!("Geometry/2D Flow Areas/area/{name}");
+    write_xy(
+        &mut geom,
+        &path("FacePoints Coordinate"),
+        &[
+            [0.0, 0.0],
+            [2.0, 0.0],
+            [4.0, 0.0],
+            [4.0, 2.0],
+            [2.0, 2.0],
+            [0.0, 2.0],
+        ],
+    );
+    write_xy(
+        &mut geom,
+        &path("Cells Center Coordinate"),
+        &[[1.0, 1.0], [3.0, 1.0]],
+    );
+    geom.dataset(
+        &path("FacePoints Is Perimeter"),
+        H5Type::Int {
+            size: 4,
+            signed: true,
+        },
+        vec![6],
+        vec![0; 24],
+        vec![0; 4],
+    );
+    geom.integer_pairs(&path("FacePoints Face and Orientation Info"), &[[0, 0]; 6]);
+    geom.integer_pairs(&path("FacePoints Face and Orientation Values"), &[[0, 0]]);
+    geom.integer_pairs(
+        &path("Faces FacePoint Indexes"),
+        &[[0, 1], [1, 4], [4, 5], [5, 0], [1, 2], [2, 3], [3, 4]],
+    );
+    geom.integer_pairs(
+        &path("Faces Cell Indexes"),
+        &[[0, -1], [0, 1], [0, -1], [0, -1], [1, -1], [1, -1], [1, -1]],
+    );
+    geom.integer_pairs(&path("Faces Perimeter Info"), &[[0, 0]; 7]);
+    write_xy(&mut geom, &path("Faces Perimeter Values"), &[]);
+    geom.integer_pairs(&path("Cells Face and Orientation Info"), &[[0, 4], [4, 4]]);
+    geom.integer_pairs(
+        &path("Cells Face and Orientation Values"),
+        &[
+            [0, 1],
+            [1, 1],
+            [2, 1],
+            [3, 1],
+            [4, 1],
+            [5, 1],
+            [6, 1],
+            [1, -1],
+        ],
+    );
+    geom
+}
+
+fn run_culvert_cells(
+    input: &Path,
+    bundle: &Path,
+    reference: Option<&Path>,
+) -> std::process::Output {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_ras-preprocess"));
+    cmd.args(["structures", "--culvert-cells"])
+        .arg(input)
+        .arg("--out")
+        .arg(bundle);
+    if let Some(reference) = reference {
+        cmd.arg("--compare-to").arg(reference);
+    }
+    cmd.output().unwrap()
+}
+
+#[test]
+fn explicit_barrel_cells_match_native_layout_and_write_a_separate_bundle() {
+    let temp = tempfile::tempdir().unwrap();
+    let input = temp.path().join("source.g01.hdf");
+    let reference = temp.path().join("reference.g01.hdf");
+    let bundle = temp.path().join("bundle");
+    explicit_barrel_geometry("2D", 0, "Weir/Gate/Culverts", 1, 0, 1.0, false).write(&input);
+    explicit_barrel_geometry("2D", 0, "Weir/Gate/Culverts", 1, 0, 1.0, true).write(&reference);
+    let original = std::fs::read(&input).unwrap();
+    let out = run_culvert_cells(&input, &bundle, Some(&reference));
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(report["wrote"], true);
+    let comparisons = &report["structures"]["culvert_barrel_cells"];
+    for side in ["upstream", "downstream"] {
+        assert_eq!(comparisons[side]["bitwise"], true);
+    }
+    let manifest: Value =
+        serde_json::from_slice(&std::fs::read(bundle.join("manifest.json")).unwrap()).unwrap();
+    assert_eq!(
+        manifest["group"],
+        "Geometry/Structures/Culvert Groups/Barrels"
+    );
+    let datasets = manifest["datasets"].as_array().unwrap();
+    assert_eq!(datasets.len(), 2);
+    for dataset in datasets {
+        let cell: i32 = match dataset["name"].as_str().unwrap() {
+            "Upstream Cells" => 0,
+            "Downstream Cells" => 1,
+            other => panic!("unexpected dataset: {other}"),
+        };
+        let blob = std::fs::read(bundle.join(dataset["file"].as_str().unwrap())).unwrap();
+        assert_eq!(blob.len(), 24);
+        assert_eq!(blob[12..16], cell.to_le_bytes());
+        assert_eq!(blob[16..20], 0.0_f32.to_le_bytes());
+        assert_eq!(blob[20..24], 1.25_f32.to_le_bytes());
+    }
+    assert_eq!(std::fs::read(input).unwrap(), original);
+}
+
+#[test]
+fn explicit_barrel_cell_scope_refuses_without_mutating_input_or_writing_bundle() {
+    let temp = tempfile::tempdir().unwrap();
+    let input = temp.path().join("source.g01.hdf");
+    let bundle = temp.path().join("bundle");
+    let cases = [
+        (
+            "2D",
+            0,
+            "Weir/Gate/Culverts",
+            1,
+            0,
+            -1.0,
+            "outside the real cells",
+        ),
+        ("2D", 0, "Weir/Gate/Culverts", 1, 0, 2.0, "cell boundary"),
+        ("SA", 0, "Weir/Gate/Culverts", 1, 0, 1.0, "SA/2D"),
+        ("2D", 1, "Weir/Gate/Culverts", 1, 0, 1.0, "rating-curve"),
+        (
+            "2D",
+            0,
+            "Bridge Opening",
+            1,
+            0,
+            1.0,
+            "unqualified culvert connection layout",
+        ),
+        (
+            "2D",
+            0,
+            "Weir/Gate/Culverts",
+            2,
+            0,
+            1.0,
+            "not single-barrel",
+        ),
+        (
+            "2D",
+            0,
+            "Weir/Gate/Culverts",
+            1,
+            1,
+            1.0,
+            "requires a generated centerline",
+        ),
+    ];
+    for (us, rc, mode, barrels, default_line, x, reason) in cases {
+        explicit_barrel_geometry(us, rc, mode, barrels, default_line, x, false).write(&input);
+        let original = std::fs::read(&input).unwrap();
+        let out = run_culvert_cells(&input, &bundle, None);
+        assert_eq!(
+            out.status.code(),
+            Some(3),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(report["status"], "refused");
+        assert_eq!(report["wrote"], false);
+        assert!(
+            report["structures"]["culvert_barrel_cells"]["reason"]
+                .as_str()
+                .unwrap()
+                .contains(reason),
+            "{report}"
+        );
+        assert!(!bundle.exists());
+        assert_eq!(std::fs::read(&input).unwrap(), original);
+    }
 }

@@ -48,17 +48,32 @@ const GREEN_AMPT: &[&str] = &[
 ];
 const PERCENT_IMPERVIOUS_COLUMNS: &[&str] = &["ManningsN", "Percent Impervious"];
 
-fn parameter_schema(
-    family: &str,
-    layer_type: &str,
-    replay: bool,
-) -> Option<&'static [&'static str]> {
+fn parameter_schema(family: &str, layer_type: &str) -> Option<&'static [&'static str]> {
     match (family, LayerType::from_lc_type(layer_type)) {
         (INFILTRATION, LayerType::DeficitConstant) => Some(DEFICIT_CONSTANT),
-        (INFILTRATION, LayerType::ScsCurveNumber) if replay => Some(CURVE_NUMBER),
-        (INFILTRATION, LayerType::GreenAmpt) if replay => Some(GREEN_AMPT),
+        (INFILTRATION, LayerType::ScsCurveNumber) => Some(CURVE_NUMBER),
+        (INFILTRATION, LayerType::GreenAmpt) => Some(GREEN_AMPT),
         (IMPERVIOUS, _) if layer_type == "LandCover" => Some(PERCENT_IMPERVIOUS_COLUMNS),
         _ => None,
+    }
+}
+
+fn qualified_layer(layer: &AssociationLayer, family: &str, schema: &[&str]) -> bool {
+    match (layer, family) {
+        (AssociationLayer::Merged { a, b: None, .. }, INFILTRATION) => {
+            (schema == DEFICIT_CONSTANT || schema == GREEN_AMPT)
+                && a.file.lc_type == "Soils"
+                && a.file.classification_polygons.is_empty()
+        }
+        (AssociationLayer::Merged { a, b: Some(b), .. }, INFILTRATION) => {
+            schema == CURVE_NUMBER
+                && a.file.lc_type == "LandCover"
+                && b.file.lc_type == "Soils"
+                && a.file.classification_polygons.is_empty()
+                && b.file.classification_polygons.is_empty()
+        }
+        (AssociationLayer::Plain(_), IMPERVIOUS) => true,
+        _ => false,
     }
 }
 
@@ -143,12 +158,7 @@ impl Source {
 }
 
 impl SourceGraph {
-    fn read(
-        dir: &Path,
-        canonical_dir: &Path,
-        reference: &str,
-        qualification_replay: bool,
-    ) -> Result<(PathBuf, Self)> {
+    fn read(dir: &Path, canonical_dir: &Path, reference: &str) -> Result<(PathBuf, Self)> {
         let referenced = resolve_association(dir, reference);
         let path = layer_hdf_of(referenced.clone());
         let read = |path: &Path| Source::read(path, dir, canonical_dir);
@@ -159,7 +169,7 @@ impl SourceGraph {
         let file = ClassificationLayerFile::open(&path)?;
         let dependencies = file.virtual_dependencies.as_slice();
         ensure!(
-            dependencies.len() <= if qualification_replay { 2 } else { 1 },
+            dependencies.len() <= 2,
             "unsupported storage-area classification dependencies"
         );
         let read_raster = |raster: &Path| -> Result<(Source, Option<Source>)> {
@@ -278,7 +288,7 @@ pub(crate) fn compute(
             root.projection.as_deref(),
             qualification_replay,
         ),
-        "storage-area associations require a projected US survey foot geometry"
+        "storage-area associations require US survey feet and a supported coordinate system"
     );
 
     let storage = storage.context("missing storage-area association output groups")?;
@@ -317,22 +327,49 @@ pub(crate) fn compute(
                 == Some(reference),
             "{name}: stored association reference differs from the geometry reference"
         );
-        let (path, sources) =
-            SourceGraph::read(&dir, &canonical_dir, reference, qualification_replay)
-                .with_context(|| format!("reading storage-area {name} sources"))?;
+        let (path, sources) = SourceGraph::read(&dir, &canonical_dir, reference)
+            .with_context(|| format!("reading storage-area {name} sources"))?;
+        let layer_meta = ClassificationLayerFile::open(&path)
+            .with_context(|| format!("opening storage-area {name} layer {}", path.display()))?;
+        check_layer_file_crs(root.projection.as_deref(), &layer_meta, name)?;
         let layer = AssociationLayer::open(&path)
             .with_context(|| format!("opening storage-area {name} layer {}", path.display()))?;
         let layer_file = layer.file();
-        let expected = parameter_schema(name, &layer_file.lc_type, qualification_replay)
+        let expected = parameter_schema(name, &layer_file.lc_type)
             .with_context(|| format!("{name}: unsupported storage-area classification layer"))?;
-        match (&layer, name) {
-            (AssociationLayer::Merged { a, b, .. }, INFILTRATION)
-                if qualification_replay
-                    || (b.is_none()
-                        && a.file.lc_type == "Soils"
-                        && a.file.classification_polygons.is_empty()) => {}
-            (AssociationLayer::Plain(_), IMPERVIOUS) => {}
-            _ => anyhow::bail!("{name}: unsupported storage-area classification layer"),
+        let additional_method = expected == GREEN_AMPT || expected == CURVE_NUMBER;
+        if !qualification_replay {
+            ensure!(
+                qualified_layer(&layer, name, expected),
+                "{name}: unsupported storage-area classification layer"
+            );
+            if additional_method {
+                ensure!(
+                    root.file_version.as_deref() == Some(crate::scope::XS_FILE_VERSION)
+                        && attrs
+                            .get("Complete Geometry")
+                            .and_then(AttrValue::as_str)
+                            .is_some_and(|value| value.trim().eq_ignore_ascii_case("true")),
+                    "{name}: storage-area associations require a completed HEC-RAS 7.0.2 geometry"
+                );
+            }
+        } else {
+            ensure!(
+                matches!(
+                    (&layer, name),
+                    (AssociationLayer::Merged { .. }, INFILTRATION)
+                        | (AssociationLayer::Plain(_), IMPERVIOUS)
+                ),
+                "{name}: unsupported storage-area classification layer"
+            );
+        }
+        if additional_method && !qualification_replay {
+            for polygon in &polygons {
+                ensure!(
+                    polygon.area().is_finite() && polygon.area() > 0.0,
+                    "storage-area associations require already normalized polygon orientation"
+                );
+            }
         }
         let combined = merged_sampling_classes(&layer)?;
         let class = combined.as_ref().unwrap_or_else(|| layer.classification());
@@ -396,8 +433,7 @@ pub(crate) fn compute(
                 target.shape()
             );
         }
-        let (_, current_sources) =
-            SourceGraph::read(&dir, &canonical_dir, reference, qualification_replay)?;
+        let (_, current_sources) = SourceGraph::read(&dir, &canonical_dir, reference)?;
         ensure!(
             sources == current_sources,
             "{name}: storage-area association sources changed during computation"
@@ -412,17 +448,16 @@ pub(crate) fn compute(
 }
 
 // Some 1D carriers store the land-cover default even when there is no source column.
-// Replay compares against the stored table schema and computes the default without
-// reading the table's values.
+// The default is computed from the established schema without reading the table's values.
 fn implicit_spiral_factor(
     family: &str,
-    replay_one_d: bool,
+    qualified_one_d: bool,
     source_names: &[String],
     output_names: &[String],
     count: usize,
 ) -> Option<Dataset> {
     if family != IMPERVIOUS
-        || !replay_one_d
+        || !qualified_one_d
         || source_names.iter().any(|name| name == SPIRAL_FACTOR)
         || !output_names.iter().any(|name| name == SPIRAL_FACTOR)
     {
@@ -436,21 +471,219 @@ fn implicit_spiral_factor(
     })
 }
 
+fn wkt_crs_family(wkt: &str) -> &'static str {
+    let wkt = wkt.trim();
+    if wkt.starts_with("PROJCS[") {
+        "PROJCS"
+    } else if wkt.starts_with("LOCAL_CS[") {
+        "LOCAL_CS"
+    } else if wkt.starts_with("GEOGCS[") {
+        "GEOGCS"
+    } else {
+        "OTHER"
+    }
+}
+
+fn wkt_top_fields(body: &str) -> Option<Vec<&str>> {
+    let mut quoted = false;
+    let mut depth = 0_usize;
+    let mut start = 0;
+    let mut fields = Vec::new();
+    for (i, ch) in body.char_indices().chain([(body.len(), ',')]) {
+        match ch {
+            '"' => quoted = !quoted,
+            '[' if !quoted => depth += 1,
+            ']' if !quoted => depth = depth.checked_sub(1)?,
+            ',' if !quoted && depth == 0 => {
+                fields.push(body[start..i].trim());
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    if quoted || depth != 0 {
+        None
+    } else {
+        Some(fields)
+    }
+}
+
+fn wkt_unquote(text: &str) -> Option<&str> {
+    text.trim().strip_prefix('"')?.strip_suffix('"')
+}
+
+fn parse_projcs_signature(wkt: &str) -> Option<(String, BTreeMap<String, f64>)> {
+    let body = wkt.trim().strip_prefix("PROJCS[")?.strip_suffix(']')?;
+    let scale = projected_foot_scale(body)?;
+    if (scale - 1200.0 / 3937.0).abs() > 5.0e-11 {
+        return None;
+    }
+    let mut projection = None;
+    let mut params = BTreeMap::new();
+    for field in wkt_top_fields(body)? {
+        let Some((key, value)) = field.split_once('[') else {
+            continue;
+        };
+        let Some(inner) = value.strip_suffix(']') else {
+            continue;
+        };
+        match key.trim() {
+            "PROJECTION" => {
+                let name = wkt_unquote(inner.split(',').next()?)?;
+                projection = Some(name.to_ascii_lowercase());
+            }
+            "PARAMETER" => {
+                let (name, val) = inner.split_once(',')?;
+                let name = wkt_unquote(name)?.to_ascii_lowercase();
+                let number = val.trim().parse::<f64>().ok()?;
+                if !number.is_finite() {
+                    return None;
+                }
+                params.insert(name, number);
+            }
+            _ => {}
+        }
+    }
+    Some((projection.unwrap_or_default(), params))
+}
+
+fn param_close(a: f64, b: f64) -> bool {
+    let diff = (a - b).abs();
+    diff <= 1.0e-4 || diff <= 1.0e-9 * a.abs().max(b.abs())
+}
+
+fn projcs_definitions_compatible(geom_wkt: &str, layer_wkt: &str) -> bool {
+    let (Some((g_proj, mut g_params)), Some((l_proj, mut l_params))) = (
+        parse_projcs_signature(geom_wkt),
+        parse_projcs_signature(layer_wkt),
+    ) else {
+        return false;
+    };
+    if g_proj != l_proj {
+        return false;
+    }
+    // Conic projections may list standard_parallel_1 and standard_parallel_2 in either order.
+    let g_sp = (
+        g_params.remove("standard_parallel_1"),
+        g_params.remove("standard_parallel_2"),
+    );
+    let l_sp = (
+        l_params.remove("standard_parallel_1"),
+        l_params.remove("standard_parallel_2"),
+    );
+    let sp_ok = match (g_sp, l_sp) {
+        ((None, None), (None, None)) => true,
+        ((Some(a1), Some(a2)), (Some(b1), Some(b2))) => {
+            (param_close(a1, b1) && param_close(a2, b2))
+                || (param_close(a1, b2) && param_close(a2, b1))
+        }
+        ((Some(a), None), (Some(b), None)) | ((None, Some(a)), (None, Some(b))) => {
+            param_close(a, b)
+        }
+        _ => false,
+    };
+    if !sp_ok || g_params.len() != l_params.len() {
+        return false;
+    }
+    g_params
+        .iter()
+        .all(|(key, &gv)| l_params.get(key).is_some_and(|&lv| param_close(gv, lv)))
+}
+
+fn crs_family_compatible(geom_projection: Option<&str>, layer_projection: Option<&str>) -> bool {
+    let Some(layer_wkt) = layer_projection.map(str::trim).filter(|s| !s.is_empty()) else {
+        return true;
+    };
+    let Some(geom_wkt) = geom_projection.map(str::trim).filter(|s| !s.is_empty()) else {
+        return false;
+    };
+    let geom_kind = wkt_crs_family(geom_wkt);
+    let layer_kind = wkt_crs_family(layer_wkt);
+    match (geom_kind, layer_kind) {
+        ("PROJCS", "PROJCS") => projcs_definitions_compatible(geom_wkt, layer_wkt),
+        ("LOCAL_CS", "LOCAL_CS") => {
+            projected_sampling_units(Some("US Customary"), Some(layer_wkt), true)
+        }
+        _ => false,
+    }
+}
+
+fn check_layer_file_crs(
+    geom_projection: Option<&str>,
+    layer: &ClassificationLayerFile,
+    family: &str,
+) -> Result<()> {
+    let check_one = |proj: Option<&str>| -> Result<()> {
+        ensure!(
+            crs_family_compatible(geom_projection, proj),
+            "{family}: association layer CRS does not match the geometry coordinate system"
+        );
+        Ok(())
+    };
+    check_one(layer.projection.as_deref())?;
+    for (dep_path, _) in &layer.virtual_dependencies {
+        let dep = ClassificationLayerFile::open(dep_path).with_context(|| {
+            format!(
+                "opening storage-area {family} dependency {}",
+                dep_path.display()
+            )
+        })?;
+        check_one(dep.projection.as_deref())?;
+    }
+    Ok(())
+}
+
 pub(crate) fn projected_sampling_units(
     units: Option<&str>,
     projection: Option<&str>,
-    replay: bool,
+    allow_local: bool,
 ) -> bool {
     let (Some(units), Some(wkt)) = (units, projection) else {
         return false;
     };
-    let wkt = wkt.trim_start();
+    let wkt = wkt.trim();
+    let body = wkt
+        .strip_prefix("PROJCS[")
+        .or_else(|| allow_local.then(|| wkt.strip_prefix("LOCAL_CS[")).flatten())
+        .and_then(|wkt| wkt.strip_suffix(']'));
     units.trim().eq_ignore_ascii_case("US Customary")
-        && (wkt.starts_with("PROJCS[") || (replay && wkt.starts_with("LOCAL_CS[")))
-        && wkt.contains(r#"UNIT["Foot_US","#)
+        && body.and_then(projected_foot_scale).is_some_and(|scale| {
+            // Accept the source WKT rounded to ten decimal places.
+            (scale - 1200.0 / 3937.0).abs() <= 5.0e-11
+        })
 }
 
-fn sampling_polygon(parts: Vec<Vec<[f64; 2]>>, replay: bool) -> Result<Polygon> {
+// GEOGCS and its angular UNIT are nested inside the projected CRS.
+fn projected_foot_scale(body: &str) -> Option<f64> {
+    let mut quoted = false;
+    let mut depth = 0_usize;
+    let mut start = 0;
+    let mut scale = None;
+    for (i, ch) in body.char_indices().chain([(body.len(), ',')]) {
+        match ch {
+            '"' => quoted = !quoted,
+            '[' if !quoted => depth += 1,
+            ']' if !quoted => depth = depth.checked_sub(1)?,
+            ',' if !quoted && depth == 0 => {
+                let field = body[start..i].trim();
+                start = i + 1;
+                if let Some((key, value)) = field.split_once('[')
+                    && key.trim_end() == "UNIT"
+                {
+                    let (name, rest) = value.strip_suffix(']')?.split_once(',')?;
+                    let number = rest.split(',').next()?.trim().parse::<f64>().ok()?;
+                    if name.trim() != r#""Foot_US""# || scale.replace(number).is_some() {
+                        return None;
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    if quoted || depth != 0 { None } else { scale }
+}
+
+fn sampling_polygon(parts: Vec<Vec<[f64; 2]>>, require_normalized: bool) -> Result<Polygon> {
     let [ring]: [Vec<[f64; 2]>; 1] = parts
         .try_into()
         .map_err(|_| anyhow::anyhow!("storage-area associations require single-ring polygons"))?;
@@ -461,11 +694,11 @@ fn sampling_polygon(parts: Vec<Vec<[f64; 2]>>, replay: bool) -> Result<Polygon> 
         "storage-area associations require finite closed polygons"
     );
     let polygon = Polygon::new(ring);
-    if replay {
+    if require_normalized {
         let area = polygon.area();
         ensure!(
             area.is_finite() && area > 0.0,
-            "storage-area replay requires already normalized polygon orientation"
+            "storage-area associations require already normalized polygon orientation"
         );
     }
     Ok(polygon)
@@ -699,8 +932,7 @@ mod tests {
             ("InfiltrationGreenAmpt", GREEN_AMPT),
             ("InfiltrationSCSCurveNumber", CURVE_NUMBER),
         ] {
-            assert!(parameter_schema(INFILTRATION, kind, false).is_none());
-            assert_eq!(parameter_schema(INFILTRATION, kind, true), Some(columns));
+            assert_eq!(parameter_schema(INFILTRATION, kind), Some(columns));
             let names: Vec<_> = columns.iter().map(|name| (*name).to_owned()).collect();
             let tables = products(
                 INFILTRATION,
@@ -748,7 +980,7 @@ mod tests {
     }
 
     #[test]
-    fn implicit_spiral_factor_requires_a_one_d_replay_output_without_a_source_column() {
+    fn implicit_spiral_factor_requires_a_one_d_output_without_a_source_column() {
         let source = [IMPERVIOUS.into()];
         let output = [IMPERVIOUS.into(), SPIRAL_FACTOR.into()];
         let generated = implicit_spiral_factor(IMPERVIOUS, true, &source, &output, 2).unwrap();
@@ -823,6 +1055,59 @@ mod tests {
             local_feet,
             true
         ));
+    }
+
+    #[test]
+    fn mismatched_geometry_and_association_layer_crs_families_are_refused() {
+        let proj_pa = Some(
+            r#"PROJCS["NAD_1983_StatePlane_Pennsylvania_North_FIPS_3701_Feet",GEOGCS["GCS_North_American_1983",DATUM["D_North_American_1983",SPHEROID["GRS_1980",6378137.0,298.257222101]],PRIMEM["Greenwich",0.0],UNIT["Degree",0.0174532925199433]],PROJECTION["Lambert_Conformal_Conic"],PARAMETER["False_Easting",1968500.0],PARAMETER["False_Northing",0.0],PARAMETER["Central_Meridian",-77.75],PARAMETER["Standard_Parallel_1",40.88333333333333],PARAMETER["Standard_Parallel_2",41.95],PARAMETER["Latitude_Of_Origin",40.16666666666666],UNIT["Foot_US",0.3048006096012192]]"#,
+        );
+        let proj_la_geom = Some(
+            r#"PROJCS["NAD_1983_2011_StatePlane_Louisiana_South_FIPS_1702_Ft_US",GEOGCS["GCS_NAD_1983_2011",DATUM["D_NAD_1983_2011",SPHEROID["GRS_1980",6378137.0,298.257222101]],PRIMEM["Greenwich",0.0],UNIT["Degree",0.0174532925199433]],PROJECTION["Lambert_Conformal_Conic"],PARAMETER["False_Easting",3280833.333333333],PARAMETER["False_Northing",0.0],PARAMETER["Central_Meridian",-91.33333333333333],PARAMETER["Standard_Parallel_1",29.3],PARAMETER["Standard_Parallel_2",30.7],PARAMETER["Latitude_Of_Origin",28.5],UNIT["Foot_US",0.3048006096012192]]"#,
+        );
+        let proj_la_soils = Some(
+            r#"PROJCS["NAD83 / Louisiana South (ftUS)",GEOGCS["GCS_North_American_1983",DATUM["D_North_American_1983",SPHEROID["GRS_1980",6378137,298.257222101]],PRIMEM["Greenwich",0],UNIT["Degree",0.017453292519943295]],PROJECTION["Lambert_Conformal_Conic"],PARAMETER["standard_parallel_1",30.7],PARAMETER["standard_parallel_2",29.3],PARAMETER["latitude_of_origin",28.5],PARAMETER["central_meridian",-91.33333333333333],PARAMETER["false_easting",3280833.333300001],PARAMETER["false_northing",0],UNIT["Foot_US",0.30480060960121924]]"#,
+        );
+        let proj_pa_metres = Some(
+            r#"PROJCS["NAD_1983_StatePlane_Pennsylvania_North_FIPS_3701_Metres",PROJECTION["Lambert_Conformal_Conic"],PARAMETER["False_Easting",600000.0],PARAMETER["False_Northing",0.0],PARAMETER["Central_Meridian",-77.75],PARAMETER["Standard_Parallel_1",40.88333333333333],PARAMETER["Standard_Parallel_2",41.95],PARAMETER["Latitude_Of_Origin",40.16666666666666],UNIT["metre",1.0]]"#,
+        );
+        let local_ft = Some(r#"LOCAL_CS["Example",UNIT["Foot_US",0.3048006096012192]]"#);
+        let local_m = Some(r#"LOCAL_CS["Example",UNIT["metre",1.0]]"#);
+        let geog = Some(r#"GEOGCS["GCS_WGS_1984",UNIT["Degree",0.0174532925199433]]"#);
+
+        // LOCAL_CS geometry paired with a projected, geographic, or metre-local layer is refused.
+        assert!(!crs_family_compatible(local_ft, proj_pa));
+        assert!(!crs_family_compatible(local_ft, geog));
+        assert!(!crs_family_compatible(local_ft, local_m));
+        // Projected geometry paired with local, geographic, metre-projected, or a different zone is refused.
+        assert!(!crs_family_compatible(proj_pa, local_ft));
+        assert!(!crs_family_compatible(proj_pa, geog));
+        assert!(!crs_family_compatible(proj_pa, proj_pa_metres));
+        assert!(!crs_family_compatible(proj_pa, proj_la_geom));
+        // Equivalent projected survey-foot definitions (including swapped conic parallels) and matching local pass.
+        assert!(crs_family_compatible(proj_la_geom, proj_la_soils));
+        assert!(crs_family_compatible(proj_pa, proj_pa));
+        assert!(crs_family_compatible(local_ft, local_ft));
+        assert!(crs_family_compatible(local_ft, None));
+        assert!(crs_family_compatible(proj_pa, None));
+    }
+
+    #[test]
+    fn projected_sampling_requires_the_root_us_survey_foot_scale() {
+        let accepts = |wkt| projected_sampling_units(Some("US Customary"), Some(wkt), false);
+        assert!(accepts(
+            r#"PROJCS["Example", GEOGCS["G",UNIT["Degree",0.017]],UNIT ["Foot_US",0.3048006096,AUTHORITY["EPSG","9003"]]]"#
+        ));
+        for wkt in [
+            r#"PROJCS["Example",UNIT["Foot_US",1]]"#,
+            r#"PROJCS["Example",UNIT["Foot_US",0.3048]]"#,
+            r#"PROJCS["Example",UNIT["Foot_US",NaN]]"#,
+            r#"PROJCS["Example",GEOGCS["G",UNIT["Foot_US",0.3048006096]],UNIT["metre",1]]"#,
+            r#"PROJCS["Example",GEOGCS["G",UNIT["Foot_US",0.3048006096]]]"#,
+            r#"PROJCS["Example",UNIT["Foot_US",0.3048006096],UNIT["Foot_US",0.3048006096]]"#,
+        ] {
+            assert!(!accepts(wkt), "{wkt}");
+        }
     }
 
     #[test]

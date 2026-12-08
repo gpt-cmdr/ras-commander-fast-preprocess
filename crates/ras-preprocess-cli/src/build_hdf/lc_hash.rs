@@ -88,13 +88,13 @@ fn append_polygons(stream: &mut NativeHash, file: &File, count: usize) -> Result
 }
 
 #[derive(Default)]
-struct NativeHash {
+pub(super) struct NativeHash {
     bytes: Vec<u8>,
     capacity: usize,
 }
 
 impl NativeHash {
-    fn append(&mut self, bytes: &[u8]) {
+    pub(super) fn append(&mut self, bytes: &[u8]) {
         let end = self.bytes.len() + bytes.len();
         if end > self.capacity {
             self.capacity = end.max(256).max(self.capacity * 2);
@@ -102,7 +102,7 @@ impl NativeHash {
         self.bytes.extend(bytes);
     }
 
-    fn finish(mut self) -> [u8; 32] {
+    pub(super) fn finish(mut self) -> [u8; 32] {
         // The Windows writer hashes the whole growable backing array. A write
         // grows it to at least 256 bytes, double its capacity, or the new end.
         self.bytes.resize(self.capacity, 0);

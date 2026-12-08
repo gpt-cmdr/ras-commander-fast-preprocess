@@ -146,9 +146,12 @@ pub struct Args {
     /// Compare every stage with the native tables stored in the input.
     #[arg(long)]
     compare: bool,
-    /// Compare unqualified storage-area association layouts. Bundles are comparison-only.
+    /// Compare unqualified storage-area association layouts (including 1D layouts). Bundles are comparison-only.
     #[arg(long, requires = "compare")]
     storage_association_replay: bool,
+    /// Compare mixed river, mesh and storage products beside retained 1D bridges (7.0.2 only).
+    #[arg(long, requires = "compare", conflicts_with_all = ["out", "area", "storage_association_replay"])]
+    mixed_river_replay: bool,
     /// Release that produced the stored region tables (defaults to the HDF File Version).
     #[arg(long, requires = "compare", value_enum)]
     region_oracle_version: Option<RegionOracleVersion>,
@@ -321,10 +324,24 @@ fn run_impl(
         &ras_commander_fast_preprocess_hdf::regions::TextLandCover,
     )>,
 ) -> anyhow::Result<()> {
-    let common = &crate::Common {
+    let mut effective = crate::Common {
         storage_association_replay: args.storage_association_replay,
         ..common.clone()
     };
+    if args.mixed_river_replay {
+        anyhow::ensure!(
+            args.compare
+                && args.out.is_none()
+                && args.area.is_none()
+                && !args.storage_association_replay
+                && !args.rebuild_pipes
+                && standalone.is_none()
+                && common.allow_unqualified.is_empty(),
+            "mixed river replay requires whole-geometry comparison without output or scope overrides"
+        );
+        effective.allow_unqualified = MIXED_RIVER_REPLAY_COMPONENTS.to_vec();
+    }
+    let common = &effective;
     if args.out.is_none() && !args.compare {
         bail!("nothing to do: give --out and/or --compare");
     }
@@ -391,6 +408,9 @@ fn run_impl(
             bridge: bridge.is_some(),
         },
     )?;
+    if args.mixed_river_replay {
+        validate_mixed_river_replay(&g, &scope, args, &version)?;
+    }
     let rebuilt_pipes = if args.rebuild_pipes {
         crate::pipes::build_for_all(&g, args.pipe_corrections)?
     } else {
@@ -408,38 +428,27 @@ fn run_impl(
         f.component == ras_commander_fast_preprocess_hdf::Component::CrossSections && f.count > 0
     });
     // Under `--allow-unqualified-component`, unqualified 1D components get no tables.
-    let mixed_weir = if scope.mixed_river {
-        let qualify = || -> anyhow::Result<_> {
-            let geometry = g.file().group("Geometry")?;
-            let attrs = ras_commander_fast_preprocess_hdf::attrs::decode_attributes(
-                &geometry.attributes()?,
-            );
-            anyhow::ensure!(
-                attrs
-                    .get("Complete Geometry")
-                    .and_then(ras_commander_fast_preprocess_hdf::AttrValue::as_str)
-                    .is_some_and(|s| s
-                        .trim_matches(|c: char| c == '\0' || c.is_whitespace())
-                        .eq_ignore_ascii_case("true")),
-                "mixed river write-back requires a completed native geometry"
-            );
-            let outcome = ras_commander_fast_preprocess_structures::run(g.file(), g.file())?
-                .context("the geometry has no lateral structures")?;
-            outcome
-                .weir_product
-                .context("the native lateral connectivity was not reproduced")
-        };
-        Some(qualify().map_err(|error| mixed_refusal(&scope, args, &version, &error))?)
+    let mixed_river = scope.mixed_river || args.mixed_river_replay;
+    let mixed_weir = if mixed_river {
+        Some(
+            verified_mixed_weir(&g)
+                .map_err(|error| mixed_refusal(&scope, args, &version, &error))?,
+        )
     } else {
         None
     };
-    let one_d = if has_cross_sections && scope.one_d_qualified() {
-        let computed = if scope.mixed_river {
+    let one_d = if has_cross_sections && (scope.one_d_qualified() || args.mixed_river_replay) {
+        let computed = if mixed_river {
             crate::xs_htab::compute_mixed(
                 &g,
                 &args.g_hdf,
                 args.text_geometry.clone(),
                 args.power_body,
+                if args.mixed_river_replay {
+                    crate::xs_htab::MixedMode::Comparison
+                } else {
+                    crate::xs_htab::MixedMode::Qualified
+                },
             )
         } else {
             crate::xs_htab::compute(
@@ -1081,6 +1090,24 @@ fn run_impl(
     }
     version.record(&mut report);
     scope.record(&args.g_hdf, &mut report);
+    if args.mixed_river_replay {
+        let one_d = one_d
+            .as_ref()
+            .context("mixed river replay compiled no 1D tables")?;
+        let weir = mixed_weir
+            .as_ref()
+            .context("mixed river replay compiled no weir map")?;
+        report["mixed_river_replay"] = json!({
+            "comparison_only": true,
+            "bridge_rating_families": "retained; not evaluated",
+            "one_d": one_d.compare_mixed_replay(&g)?,
+            "default_weir_connectivity": {
+                "path": "Geometry/Structures/Default Weir Connectivity",
+                "rows": weir.shape[0],
+                "status": "bitwise",
+            },
+        });
+    }
     notices.emit(&mut report);
     corrections.emit(&mut report);
     report["corrections"]
@@ -1142,6 +1169,45 @@ fn run_impl(
     }
     if print_report {
         println!("{text}");
+    }
+    Ok(())
+}
+
+const MIXED_RIVER_REPLAY_COMPONENTS: [Component; 8] = [
+    Component::RiverReaches,
+    Component::CrossSections,
+    Component::InlineStructures,
+    Component::LateralStructures,
+    Component::StorageAreas,
+    Component::StorageAreaConnections,
+    Component::TwoDConnections,
+    Component::Bridges,
+];
+
+fn validate_mixed_river_replay(
+    g: &GeometryHdf,
+    scope: &crate::scope::Scope,
+    args: &Args,
+    version: &crate::version::VersionCheck,
+) -> anyhow::Result<()> {
+    let f = &scope.features;
+    if version.file_version.as_deref() != Some(crate::scope::XS_FILE_VERSION)
+        || f.count(Component::RiverReaches) != 1
+        || f.count(Component::CrossSections) == 0
+        || f.count(Component::Bridges) == 0
+        || crate::scope::flow_area_count(g)? == 0
+        || f.features
+            .iter()
+            .any(|feature| !MIXED_RIVER_REPLAY_COMPONENTS.contains(&feature.component))
+    {
+        return Err(mixed_refusal(
+            scope,
+            args,
+            version,
+            &anyhow::anyhow!(
+                "comparison requires a 7.0.2 single reach with cross sections, 1D bridges and a 2D mesh, with only weir, inline and storage components"
+            ),
+        ));
     }
     Ok(())
 }
@@ -1432,6 +1498,29 @@ fn same_stage2(a: &Stage2Products, b: &Stage2Products) -> bool {
 /// Subdirectory of an `all --out` bundle holding the 1D cross-section table bundle.
 pub const ONE_D_BUNDLE: &str = "1d";
 
+/// Check completion and lateral connectivity before using a mixed geometry.
+pub(crate) fn verified_mixed_weir(
+    g: &GeometryHdf,
+) -> anyhow::Result<ras_commander_fast_preprocess_structures::output::Dataset> {
+    let geometry = g.file().group("Geometry")?;
+    let attrs =
+        ras_commander_fast_preprocess_hdf::attrs::decode_attributes(&geometry.attributes()?);
+    anyhow::ensure!(
+        attrs
+            .get("Complete Geometry")
+            .and_then(ras_commander_fast_preprocess_hdf::AttrValue::as_str)
+            .is_some_and(|s| s
+                .trim_matches(|c: char| c == '\0' || c.is_whitespace())
+                .eq_ignore_ascii_case("true")),
+        "mixed river write-back requires a completed geometry"
+    );
+    let outcome = ras_commander_fast_preprocess_structures::run(g.file(), g.file())?
+        .context("the geometry has no lateral structures")?;
+    outcome
+        .weir_product
+        .context("the stored lateral connectivity was not reproduced")
+}
+
 fn mixed_refusal(
     scope: &crate::scope::Scope,
     args: &Args,
@@ -1636,6 +1725,24 @@ fn le_bytes<T: Copy>(v: &[T], to: fn(T) -> [u8; 4]) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mixed_river_replay_requires_comparison_and_rejects_writeback() {
+        use clap::Parser;
+        let args = [
+            "ras-preprocess",
+            "all",
+            "Test.g01.hdf",
+            "--mixed-river-replay",
+        ];
+        assert!(crate::Cli::try_parse_from(args).is_err());
+        let compare = [args.as_slice(), &["--compare"]].concat();
+        assert!(crate::Cli::try_parse_from(&compare).is_ok());
+        let write = [compare.as_slice(), &["--out", "products"]].concat();
+        assert!(crate::Cli::try_parse_from(write).is_err());
+        let single_area = [compare.as_slice(), &["--area", "Mesh"]].concat();
+        assert!(crate::Cli::try_parse_from(single_area).is_err());
+    }
 
     fn culvert_inputs(dir: &Path) -> (PathBuf, PathBuf, Qualified) {
         let geometry = dir.join("Test.g01");

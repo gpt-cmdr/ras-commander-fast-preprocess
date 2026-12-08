@@ -1,10 +1,14 @@
 mod complete;
 mod dates;
 mod lc_hash;
+mod mixed;
 mod placeholder;
 mod products;
 mod sa_scaffold;
 mod storage;
+
+mod one_d;
+mod river_mapper;
 
 #[cfg(test)]
 mod sa_witness;
@@ -40,12 +44,12 @@ pub struct Args {
     /// Authored text geometry file.
     #[arg(long)]
     geom: PathBuf,
-    /// RAS Mapper project and its layer declarations.
+    /// RAS Mapper project and its layer declarations. Required for 2D.
     #[arg(long)]
-    rasmap: PathBuf,
-    /// HEC-RAS 7.0.2 mesh-only handoff.
+    rasmap: Option<PathBuf>,
+    /// HEC-RAS 7.0.2 mesh-only handoff. Required for 2D.
     #[arg(long)]
-    mesh_hdf: PathBuf,
+    mesh_hdf: Option<PathBuf>,
     /// New geometry HDF file.
     #[arg(long)]
     out_hdf: PathBuf,
@@ -102,16 +106,8 @@ fn directory(path: &Path) -> &Path {
         .unwrap_or_else(|| Path::new("."))
 }
 
-fn prepare_geometry(
-    args: &Args,
-    authored: &str,
-    storage_area: Option<StorageArea>,
-    zone: &TimeZone,
-    now: Timestamp,
-) -> Result<Input> {
-    let project = Project::read(&args.prj)?;
-    let geom_ext = args
-        .geom
+fn project_geometry(project: &Project, geom: &Path) -> Result<()> {
+    let geom_ext = geom
         .extension()
         .and_then(|e| e.to_str())
         .context("missing geometry number")?;
@@ -120,34 +116,15 @@ fn prepare_geometry(
             .geometry_files
             .contains(&geom_ext.to_ascii_lowercase()),
         "geometry {} is not listed in the authored project",
-        args.geom.display()
+        geom.display()
     );
-    let storage_name = storage_area.as_ref().map(|area| area.name.as_str());
-    let mut geometry = Geometry::parse_with_storage(authored, project.units, storage_name)
-        .with_context(|| format!("parsing {}", args.geom.display()))?;
-    let mapper = MapperProject::read(&args.rasmap)?;
-    if storage_area.is_some() {
-        ensure!(
-            crate::storage_associations::projected_sampling_units(
-                Some("US Customary"),
-                mapper.projection.as_deref(),
-                false,
-            ),
-            "storage areas require a projected US survey foot geometry"
-        );
-        ensure!(
-            geometry.areas.len() == 1 && geometry.connections.len() == 1,
-            "storage areas require one 2D area and one SA/2D connection"
-        );
-        ensure!(
-            geometry.land_cover.regions.is_empty() && geometry.land_cover.base.is_empty(),
-            "storage-area land-cover calibration overrides are unqualified"
-        );
-    }
+    Ok(())
+}
+
+fn mapper_geometry(mapper: &MapperProject, geom: &Path) -> Result<()> {
     let expected_hdf = format!(
         "{}.hdf",
-        args.geom
-            .file_name()
+        geom.file_name()
             .context("missing geometry filename")?
             .to_string_lossy()
     );
@@ -158,47 +135,109 @@ fn prepare_geometry(
             .is_some_and(|filename| filename.eq_ignore_ascii_case(&expected_hdf))),
         "geometry is not listed in the RAS Mapper project"
     );
+    Ok(())
+}
+
+fn prepare_geometry(
+    args: &Args,
+    authored: &str,
+    storage_area: Option<StorageArea>,
+    mixed_river: bool,
+    zone: &TimeZone,
+    now: Timestamp,
+) -> Result<Input> {
+    let mesh_hdf = args
+        .mesh_hdf
+        .as_deref()
+        .context("2D build-hdf requires --mesh-hdf")?;
+    let rasmap = args
+        .rasmap
+        .as_deref()
+        .context("2D build-hdf requires --rasmap")?;
+    let project = Project::read(&args.prj)?;
+    project_geometry(&project, &args.geom)?;
+    let storage_name = storage_area.as_ref().map(|area| area.name.as_str());
+    let mut geometry = Geometry::parse_with_storage(authored, project.units, storage_name)
+        .with_context(|| format!("parsing {}", args.geom.display()))?;
+    let mapper = if mixed_river {
+        MapperProject::read_mixed_river(rasmap)?
+    } else {
+        MapperProject::read(rasmap)?
+    };
+    if mixed_river {
+        ensure!(
+            geometry.areas.len() == 1 && geometry.connections.is_empty(),
+            "mixed geometry requires exactly one 2D area and no SA/2D connections"
+        );
+        ensure!(
+            crate::storage_associations::projected_sampling_units(
+                Some(project.units.hdf_name()),
+                mapper.projection.as_deref(),
+                false,
+            ),
+            "mixed geometry requires a projected US survey foot coordinate system"
+        );
+    }
+    if storage_area.is_some() {
+        ensure!(
+            crate::storage_associations::projected_sampling_units(
+                Some("US Customary"),
+                mapper.projection.as_deref(),
+                false,
+            ),
+            "storage areas require a projected US survey foot geometry"
+        );
+        ensure!(
+            geometry.areas.len() == 1,
+            "storage areas require one qualified 2D flow area"
+        );
+        // The same-area weir layout also carries Manning regions on the 2D mesh.
+        // Storage-area association tables still go through the storage scope checks.
+        ensure!(
+            geometry
+                .connections
+                .iter()
+                .any(|c| c.upstream == c.downstream)
+                || (geometry.land_cover.regions.is_empty() && geometry.land_cover.base.is_empty()),
+            "storage-area land-cover calibration overrides are unqualified"
+        );
+    }
+    mapper_geometry(&mapper, &args.geom)?;
     let area_names = geometry
         .areas
         .iter()
         .map(|a| a.name.clone())
         .collect::<Vec<_>>();
-    let mesh = MeshHdf::open_native_702(&args.mesh_hdf, &area_names)?;
+    let mesh = MeshHdf::open_native_702(mesh_hdf, &area_names)?;
     let mut hdf = scaffold::compile(&project, &geometry, &mesh, mapper.projection.as_deref())?;
     ensure!(
-        geometry.connections.len() <= 1,
-        "multiple gated weir connections are unqualified"
+        storage_area.is_some() || geometry.connections.len() <= 1,
+        "multiple connections require the qualified storage-area layout"
     );
     let primary_storage = storage_area.as_ref().map(|area| area.name.clone());
     if let Some(area) = storage_area {
         sa_scaffold::append(&mut hdf, area)?;
     }
-    if let Some(connection) = geometry.connections.first_mut() {
+    if !geometry.connections.is_empty() {
         use ras_commander_fast_preprocess_stage4::connection_hdf;
 
         let modified = dates::file_mtime(&args.geom)?;
-        dates::clamp_connection_edit(&mut connection.edited, modified, zone, now)?;
-        ensure!(
-            area_names.contains(&connection.downstream),
-            "downstream endpoint must be a 2D area"
-        );
-        let node = i32::try_from(area_names.len() + 1 + usize::from(primary_storage.is_some()))?;
-        match primary_storage.as_deref() {
-            Some(name) => {
-                ensure!(
-                    name == connection.upstream,
-                    "upstream endpoint must be the authored storage area"
-                );
-                connection_hdf::append_storage_connection(&mut hdf, connection, node)?;
-            }
-            None => {
-                ensure!(
-                    area_names.contains(&connection.upstream),
-                    "upstream endpoint must be a 2D area"
-                );
-                connection_hdf::append(&mut hdf, connection, node)?;
-            }
+        for connection in &mut geometry.connections {
+            dates::clamp_structure_edit(&mut connection.edited, modified, zone, now)?;
+            ensure!(
+                area_names.contains(&connection.downstream)
+                    && (primary_storage.as_ref() == Some(&connection.upstream)
+                        || area_names.contains(&connection.upstream)),
+                "connection endpoints must name authored areas"
+            );
         }
+        let node = i32::try_from(area_names.len() + 1 + usize::from(primary_storage.is_some()))?;
+        connection_hdf::append_many(
+            &mut hdf,
+            &geometry.connections,
+            node,
+            primary_storage.as_deref(),
+        )?;
         add_weir_connectivity(&mut hdf, &args.geom)?;
     }
     add_bindings(&mut hdf, &mapper, args)?;
@@ -232,6 +271,7 @@ fn prepare_geometry(
                         .land_cover
                         .base
                         .iter()
+                        .filter(|(name, _)| !name.is_empty())
                         .map(|(name, _)| name.clone()),
                 )
                 .collect()
@@ -332,7 +372,11 @@ fn add_bindings(hdf: &mut File, mapper: &MapperProject, args: &Args) -> Result<(
         },
     };
     let mut bindings = vec![("Terrain", terrain)];
-    let map_dir = fs::canonicalize(directory(&args.rasmap))?;
+    let map_dir = fs::canonicalize(directory(
+        args.rasmap
+            .as_deref()
+            .context("raster bindings require --rasmap")?,
+    ))?;
     let output_dir = fs::canonicalize(directory(&args.out_hdf))?;
     let classification = mapper
         .layers
@@ -477,7 +521,6 @@ pub fn run(args: &Args, common: &Common) -> Result<()> {
 }
 
 fn add_weir_connectivity(file: &mut File, geometry: &Path) -> Result<()> {
-    use ras_commander_fast_preprocess_stage4::h5write::{Field, H5Type};
     use ras_commander_fast_preprocess_structures as structures;
     let snapshot = GeometryHdf::from_bytes(geometry, &h5write::encode(file))?;
     let input =
@@ -493,6 +536,15 @@ fn add_weir_connectivity(file: &mut File, geometry: &Path) -> Result<()> {
     }
     let product =
         structures::output::weir_product(&rows).context("no default weir connectivity")?;
+    append_weir_product(file, product);
+    Ok(())
+}
+
+fn append_weir_product(
+    file: &mut File,
+    product: ras_commander_fast_preprocess_structures::output::Dataset,
+) {
+    use ras_commander_fast_preprocess_stage4::h5write::{Field, H5Type};
     let fields = [
         (
             "SID",
@@ -519,7 +571,6 @@ fn add_weir_connectivity(file: &mut File, geometry: &Path) -> Result<()> {
         product.shape.into_iter().map(|n| n as u64).collect(),
         product.bytes,
     ));
-    Ok(())
 }
 
 #[cfg(test)]
@@ -530,8 +581,8 @@ mod tests {
         Args {
             prj: dir.join("Model.prj"),
             geom,
-            rasmap: dir.join("Model.rasmap"),
-            mesh_hdf: dir.join("Model.mesh.hdf"),
+            rasmap: Some(dir.join("Model.rasmap")),
+            mesh_hdf: Some(dir.join("Model.mesh.hdf")),
             out_hdf: dir.join("Model.g01.hdf"),
             terrain: None,
             land_cover: None,
@@ -560,7 +611,8 @@ mod tests {
         assert_eq!(text, "Geom Title=Captured\n");
         fs::remove_file(&geom)?;
 
-        let Err(error) = prepare_geometry(&args, &text, None, &TimeZone::UTC, Timestamp::now())
+        let Err(error) =
+            prepare_geometry(&args, &text, None, false, &TimeZone::UTC, Timestamp::now())
         else {
             panic!("accepted incomplete geometry");
         };

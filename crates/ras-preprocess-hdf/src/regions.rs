@@ -51,6 +51,10 @@ fn table_row(line: &str) -> Option<(String, f32)> {
 
 /// Parse the `LCMann` records of plain-text geometry `text`.
 pub fn parse_land_cover_text(text: &str) -> TextLandCover {
+    parse_land_cover_with(text, |token| token.parse().ok())
+}
+
+fn parse_land_cover_with(text: &str, coordinate: impl Fn(&str) -> Option<f64>) -> TextLandCover {
     let lines: Vec<&str> = text.lines().collect();
     let mut out = TextLandCover::default();
     let mut i = 0;
@@ -90,7 +94,7 @@ pub fn parse_land_cover_text(text: &str) -> TextLandCover {
                 let l = lines[k].trim_end_matches('\r');
                 let b = l.as_bytes();
                 for c in b.chunks(16) {
-                    if let Ok(v) = std::str::from_utf8(c).unwrap_or("").trim().parse::<f64>() {
+                    if let Some(v) = coordinate(std::str::from_utf8(c).unwrap_or("").trim()) {
                         vals.push(v);
                     }
                 }
@@ -160,7 +164,12 @@ pub fn parse_land_cover_text_strict(text: &str) -> Result<TextLandCover> {
             };
             let (_, row) = lines.next().ok_or_else(error)?;
             let (name, value) = table_row(row).ok_or_else(error)?;
-            if name.trim().is_empty()
+            // The text writer reserves the first base row for the blank class.
+            let blank_class = record.starts_with("LCMann Table=")
+                && offset == 0
+                && name.is_empty()
+                && value.to_bits() == 0;
+            if (name.trim().is_empty() && !blank_class)
                 || name.contains('\0')
                 || !value.is_finite()
                 || !classes.insert(name)
@@ -169,12 +178,22 @@ pub fn parse_land_cover_text_strict(text: &str) -> Result<TextLandCover> {
             }
         }
     }
-    Ok(parse_land_cover_text(text))
+    Ok(parse_land_cover_with(text, |token| {
+        crate::hec702_text_double::parse_hec702_f64(token).ok()
+    }))
 }
 
 /// The `LCMann` records of the plain-text geometry beside `g_hdf` (`<name>.g##`), `None` when
 /// there is no such file.
 pub fn read_land_cover_text(g_hdf: &Path) -> Result<Option<TextLandCover>> {
+    read_land_cover_text_for_profile(g_hdf, None)
+}
+
+/// Read sibling calibration coordinates using the completed geometry's writer profile.
+pub fn read_land_cover_text_for_profile(
+    g_hdf: &Path,
+    file_version: Option<&str>,
+) -> Result<Option<TextLandCover>> {
     let Some(path) = crate::features::text_geometry_path(g_hdf) else {
         return Ok(None);
     };
@@ -184,9 +203,15 @@ pub fn read_land_cover_text(g_hdf: &Path) -> Result<Option<TextLandCover>> {
             format!("reading the plain-text geometry: {e}"),
         )
     })?;
-    Ok(Some(parse_land_cover_text(&String::from_utf8_lossy(
-        &bytes,
-    ))))
+    let text = String::from_utf8_lossy(&bytes);
+    let parsed = if file_version == Some(crate::one_d_writeback::FILE_VERSION) {
+        parse_land_cover_with(&text, |token| {
+            crate::hec702_text_double::parse_hec702_f64(token).ok()
+        })
+    } else {
+        parse_land_cover_text(&text)
+    };
+    Ok(Some(parsed))
 }
 
 impl GeometryHdf {
@@ -203,6 +228,23 @@ impl GeometryHdf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn strict_base_allows_the_native_blank_class_zero_row() -> Result<()> {
+        let input = "LCMann Table=2\n,0\nGrass,0.04\n";
+        assert_eq!(
+            parse_land_cover_text_strict(input)?.base,
+            [(String::new(), 0.0), ("Grass".to_string(), 0.04)],
+        );
+        for invalid in [
+            "LCMann Table=2\nGrass,0.04\n,0\n",
+            "LCMann Table=1\n,0.03\n",
+            "LCMann Region Name=Region\nLCMann Region Table=1\n,0\n",
+        ] {
+            assert!(parse_land_cover_text_strict(invalid).is_err(), "{invalid}");
+        }
+        Ok(())
+    }
 
     #[test]
     fn strict_calibration_rejects_malformed_or_missing_rows() {

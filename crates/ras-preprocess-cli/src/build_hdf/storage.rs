@@ -4,6 +4,7 @@ use ras_commander_fast_preprocess_stage4::h5write::{Dataset, File, Storage};
 const UNLIMITED: u64 = u64::MAX;
 const CHUNK_BYTES: u64 = 64 * 1024;
 const FLOW_CHUNK_ELEMENTS: u64 = 50_000;
+const CELL_POINT_CHUNK_ROWS: u64 = 65_536;
 
 struct ChunkDimensions {
     chunks: Vec<u64>,
@@ -104,11 +105,14 @@ fn chunk_dimensions(
                 chunk[0] = row_capacity(dataset)?;
             }
         }
-        ["Geometry", "2D Flow Areas", leaf]
-            if matches!(
-                *leaf,
-                "Cell Info" | "Cell Points" | "Polygon Info" | "Polygon Parts" | "Polygon Points"
-            ) => {}
+        ["Geometry", "2D Flow Areas", "Cell Points"] => {
+            chunk[0] = chunk[0].min(CELL_POINT_CHUNK_ROWS);
+        }
+        [
+            "Geometry",
+            "2D Flow Areas",
+            "Cell Info" | "Polygon Info" | "Polygon Parts" | "Polygon Points",
+        ] => {}
         ["Geometry", "2D Flow Areas", _, "FacePoints Elevation"]
         | [
             "Geometry",
@@ -184,6 +188,22 @@ fn chunk_dimensions(
         ] => {
             maximum.fill(UNLIMITED);
         }
+        [
+            "Geometry",
+            "River Bank Lines" | "River Edge Lines",
+            leaf @ ("Polyline Info" | "Polyline Parts" | "Polyline Points"),
+        ]
+        | [
+            "Geometry",
+            "Cross Section Interpolation Surfaces",
+            leaf @ ("TIN Info" | "TIN Points" | "TIN Triangles"),
+        ] => {
+            maximum.fill(UNLIMITED);
+            if !matches!(*leaf, "Polyline Info" | "TIN Info") {
+                chunk[0] = row_capacity(dataset)?;
+            }
+        }
+        ["Geometry", "Cross Section Interpolation Surfaces", "Areas"] => {}
         ["Geometry", "Cross Sections", "Flow Distribution", leaf] => {
             let width = *shape.get(1).context("missing flow distribution width")?;
             ensure!(width > 0, "empty flow distribution width");
@@ -242,4 +262,26 @@ fn row_capacity(dataset: &Dataset) -> Result<u64> {
         .filter(|bytes| (1..=CHUNK_BYTES).contains(bytes))
         .with_context(|| format!("unsupported native row width for {}", dataset.name))?;
     Ok(CHUNK_BYTES / row)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ras_commander_fast_preprocess_stage4::h5write::H5Type;
+
+    #[test]
+    fn cell_point_chunks_cap_rows_without_extending_the_dataspace() -> Result<()> {
+        for (rows, expected) in [(2, 2), (65_536, 65_536), (80_000, 65_536)] {
+            let table = super::super::placeholder::raw(
+                "Geometry/2D Flow Areas/Cell Points".to_string(),
+                H5Type::Float { size: 8 },
+                vec![rows, 2],
+                Vec::new(),
+            );
+            let storage = chunk_dimensions(&table, None)?.context("missing cell-point layout")?;
+            assert_eq!(storage.chunks, [expected, 2]);
+            assert_eq!(storage.maximum, [rows, 2]);
+        }
+        Ok(())
+    }
 }

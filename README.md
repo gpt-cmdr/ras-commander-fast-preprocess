@@ -86,10 +86,10 @@ cargo build --release -p ras-commander-fast-preprocess-cli
 
 When built from source, the binary is `target/release/ras-preprocess` (`ras-preprocess.exe` on Windows). Prebuilt Windows and Linux binaries are also attached to each GitHub release. The workspace builds on `x86_64-pc-windows-msvc` and `x86_64-unknown-linux-gnu`, and both builds write identical tables.
 
-## Build a geometry HDF from a mesh
+## Build a standalone geometry HDF
 
-For qualified HEC-RAS 7.0.2 pure 2D geometries, pass the authored files and a
-mesh-only handoff to build a new geometry HDF:
+For qualified HEC-RAS 7.0.2 geometries with a 2D flow area, pass the authored
+files and a mesh-only handoff.
 
 ```text
 ras-preprocess build-hdf --prj Project.prj --geom Project.g01 --rasmap Project.rasmap --mesh-hdf Project.g01.mesh.hdf --out-hdf Project.g01.hdf
@@ -111,10 +111,34 @@ writes local dates when saving associations and can retain prior geometry-wide
 dates when rebuilding only flow-area property tables. The UTC convention
 reproduces archived UTC dates from the original source mtimes.
 
-Connection edit dates are capped at the authored geometry file's modification
-time, converted to local time with the selected zone's current offset.
+Connection and lateral weir edit dates are capped at the authored geometry
+file's modification time, converted with the selected zone's current offset.
 For controlled comparisons, `--timestamp` overrides generated metadata dates,
 including the terrain and land-cover file dates.
+
+For a qualified structure-free 1D reach in English units, pass the project and
+the authored geometry with GIS cut lines and explicit cross-section hydraulic
+table grids. This path generates the banks, edges, and interpolation surfaces
+from authored coordinates without a mesh handoff or raster layers. A straight
+reach with one sharp-crested Hager lateral weir discharging to an unmodeled
+outlet also qualifies, as does the single-reach layout with one broad-crested
+gated inline weir. See the [carrier-free validation record](docs/validation.md#carrier-free-geometry-hdf)
+for the authored geometry requirements.
+
+```text
+ras-preprocess build-hdf --prj Project.prj --geom Project.g01 --out-hdf Project.g01.hdf
+```
+
+The 1D path can read the projection from a raster-free RAS Mapper project. If a
+projection is supplied, it must use US survey feet. `--mesh-hdf` and `--rasmap`
+are required for 2D geometries. Scope refusals return exit code 3 with
+`"wrote": false` and leave the destination absent.
+
+The 2D command form also supports a single English-unit reach connected to one
+flow area by qualified lateral weirs. Supply authored GIS cut lines, explicit
+hydraulic table grids, and a Mapper projection in US survey feet. The writer
+generates the river bank lines, edge lines, and interpolation surfaces from
+the authored geometry.
 
 See the [carrier-free validation record](docs/validation.md#carrier-free-geometry-hdf)
 for tested layouts and [known gaps](docs/known-gaps.md#carrier-free-geometry-hdf-scope)

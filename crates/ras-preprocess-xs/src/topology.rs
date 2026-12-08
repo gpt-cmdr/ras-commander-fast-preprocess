@@ -594,11 +594,10 @@ pub(crate) fn has_shared_headwater_storage(input: &TopologyInput, name: &str) ->
 // ------------------------------------------------------------------ compiler
 
 fn station_value(station: &str) -> Result<f64> {
-    station
-        .trim_end_matches('*')
-        .trim()
-        .parse()
-        .with_context(|| format!("river station {station:?} is not numeric"))
+    ras_commander_fast_preprocess_hdf::hec702_text_double::parse_hec702_f64(
+        station.trim_end_matches('*'),
+    )
+    .with_context(|| format!("river station {station:?} is not numeric"))
 }
 
 #[derive(Clone, Debug)]

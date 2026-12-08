@@ -1,7 +1,7 @@
-//! Serialize a gated weir connecting two 2D flow-area sides.
+//! Serialize qualified weir and gated weir connections.
 use crate::h5write::{Dataset, Field, File, H5Type};
 use crate::scaffold::{dataset, invalid, lines, text_field};
-use ras_commander_fast_preprocess_hdf::authored_geometry::Connection;
+use ras_commander_fast_preprocess_hdf::authored_geometry::{Connection, GateGroup};
 use std::io;
 
 const PATH: &str = "Geometry/Structures";
@@ -24,25 +24,87 @@ pub(crate) enum Value<'a> {
 }
 use Value::{Flag as B, Float as F, Int as I, Text as S};
 
-/// Append authored tables for a weir, one sluice gate group, and default openings.
+/// Append a single 2D connection.
 pub fn append(file: &mut File, conn: &Connection, snet_id: i32) -> io::Result<()> {
-    append_with_upstream(file, conn, snet_id, "2D")
+    append_many(file, std::slice::from_ref(conn), snet_id, None)
 }
 
-/// Compile the authored connection from a storage area to a downstream 2D area.
+/// Append a single connection from a storage area to a 2D area.
 pub fn append_storage_connection(
     file: &mut File,
     conn: &Connection,
     snet_id: i32,
 ) -> io::Result<()> {
-    append_with_upstream(file, conn, snet_id, "SA")
+    append_many(
+        file,
+        std::slice::from_ref(conn),
+        snet_id,
+        Some(&conn.upstream),
+    )
 }
 
-fn append_with_upstream(
+/// Append the authored connection rows and their shared packed geometry tables.
+pub fn append_many(
+    file: &mut File,
+    connections: &[Connection],
+    first_node: i32,
+    storage: Option<&str>,
+) -> io::Result<()> {
+    if connections
+        .iter()
+        .filter(|conn| conn.gate.is_some())
+        .count()
+        > 1
+    {
+        return Err(invalid("multiple gated connection groups are unqualified"));
+    }
+    let mut next_profile = 0i32;
+    for (index, conn) in connections.iter().enumerate() {
+        let id = i32::try_from(index).map_err(invalid)?;
+        let node = first_node
+            .checked_add(id)
+            .ok_or_else(|| invalid("connection node overflow"))?;
+        let upstream = if storage == Some(conn.upstream.as_str()) {
+            "SA"
+        } else {
+            "2D"
+        };
+        let count = i32::try_from(conn.crest.len()).map_err(invalid)?;
+        let profile_end = next_profile
+            .checked_add(count)
+            .ok_or_else(|| invalid("connection profile overflow"))?;
+        append_connection(file, conn, id, node, upstream, next_profile, profile_end)?;
+        next_profile = profile_end;
+    }
+    lines(
+        file,
+        PATH,
+        "Centerline",
+        connections.iter().map(|c| c.centerline.as_slice()),
+    )
+}
+
+fn append_rows(file: &mut File, row: Dataset) {
+    if let Some(table) = file
+        .datasets
+        .iter_mut()
+        .find(|table| table.name == row.name)
+    {
+        table.shape.as_mut().unwrap()[0] += row.shape.unwrap()[0];
+        table.data.extend(row.data);
+    } else {
+        file.datasets.push(row);
+    }
+}
+
+fn append_connection(
     file: &mut File,
     conn: &Connection,
+    id: i32,
     snet_id: i32,
     upstream: &str,
+    profile_start: i32,
+    profile_end: i32,
 ) -> io::Result<()> {
     let groupname = if conn.upstream == conn.downstream {
         format!("{}, {}", conn.upstream, conn.name)
@@ -102,7 +164,7 @@ fn append_with_upstream(
         ("Pilot Flow", F(NAN)),
         ("Culvert Groups", I(0)),
         ("Culverts Flap Gates", I(0)),
-        ("Gate Groups", I(1)),
+        ("Gate Groups", I(i32::from(conn.gate.is_some()))),
         ("HTAB FF Points", I(50)),
         ("HTAB RC Count", I(50)),
         ("HTAB RC Points", I(20)),
@@ -145,15 +207,14 @@ fn append_with_upstream(
         ("DS Ineff Right Elev", F(NAN)),
         ("Use Override HW Connectivity", B(false)),
         ("Use Override TW Connectivity", B(false)),
-        ("Use RC Family", B(false)),
+        ("Use RC Family", B(conn.use_rc_family)),
         ("Use Override HTabIBCurves", B(false)),
         ("SNN ID", I(snet_id)),
         ("Default Centerline", B(false)),
     ];
-    file.datasets
-        .push(records(&format!("{PATH}/Attributes"), &[&attrs])?);
+    append_rows(file, records(&format!("{PATH}/Attributes"), &[&attrs])?);
     let bridge_defaults = [
-        ("Structure ID", I(0)),
+        ("Structure ID", I(id)),
         ("Method", I(0)),
         ("Low Standard Step", B(true)),
         ("Use Momentum", B(false)),
@@ -191,28 +252,28 @@ fn append_with_upstream(
         ("Submerged Inlet-Outlet Cd", F(0.8)),
         ("Low Cord Weir Check", F(NAN)),
     ];
-    file.datasets.push(records(
-        &format!("{PATH}/Bridge Coefficient Attributes"),
-        &[&bridge_defaults],
-    )?);
-    lines(
+    append_rows(
         file,
-        PATH,
-        "Centerline",
-        std::iter::once(conn.centerline.as_slice()),
-    )?;
-    let count = i32::try_from(conn.crest.len()).map_err(invalid)?;
-    file.datasets.push(dataset(
-        &format!("{PATH}/Profile Data"),
-        F32,
-        vec![count as u64, 2],
-        conn.crest
-            .iter()
-            .flatten()
-            .flat_map(|v| v.to_le_bytes())
-            .collect(),
-        vec![],
-    ));
+        records(
+            &format!("{PATH}/Bridge Coefficient Attributes"),
+            &[&bridge_defaults],
+        )?,
+    );
+    let count = profile_end - profile_start;
+    append_rows(
+        file,
+        dataset(
+            &format!("{PATH}/Profile Data"),
+            F32,
+            vec![count as u64, 2],
+            conn.crest
+                .iter()
+                .flatten()
+                .flat_map(|v| v.to_le_bytes())
+                .collect(),
+            vec![],
+        ),
+    );
     let names = [
         "Centerline Profile",
         "US XS Profile",
@@ -234,28 +295,34 @@ fn append_with_upstream(
         .flat_map(|n| [format!("{n} (Index)"), format!("{n} (Count)")])
         .collect();
     let mut slots = vec![
-        ("Centerline Profile (Index)", I(0)),
+        ("Centerline Profile (Index)", I(profile_start)),
         ("Centerline Profile (Count)", I(count)),
     ];
     for (i, key) in fields.iter().enumerate().skip(2) {
         slots.push((
             key.as_str(),
             I(if i.is_multiple_of(2) && i < 18 {
-                count
+                profile_end
             } else {
                 0
             }),
         ));
     }
-    file.datasets
-        .push(records(&format!("{PATH}/Table Info"), &[&slots])?);
+    append_rows(file, records(&format!("{PATH}/Table Info"), &[&slots])?);
+    if let Some(gate) = &conn.gate {
+        append_gates(file, conn, gate, id)?;
+    }
+    Ok(())
+}
+
+fn append_gates(file: &mut File, conn: &Connection, gate: &GateGroup, id: i32) -> io::Result<()> {
     file.group_attrs.push((
         format!("{PATH}/Gate Groups/Openings"),
         [
             ("Bridge/Culvert Count", 0i32),
             (
                 "Connection Count",
-                i32::try_from(conn.gate.openings.len()).map_err(invalid)?,
+                i32::try_from(gate.openings.len()).map_err(invalid)?,
             ),
             ("Inline Structure Count", 0),
             ("Lateral Structure Count", 0),
@@ -269,13 +336,43 @@ fn append_with_upstream(
         })
         .collect(),
     ));
-    append_gates(file, conn)
+    append_gate_records(file, gate, id)?;
+    let path_len: f64 = conn
+        .centerline
+        .windows(2)
+        .map(|p| {
+            let (dx, dy) = (p[1][0] - p[0][0], p[1][1] - p[0][1]);
+            (dx * dx + dy * dy).sqrt()
+        })
+        .sum();
+    let crest_len = conn.crest.last().unwrap()[0] - conn.crest[0][0];
+    if crest_len <= 0.0 {
+        return Err(invalid("gate opening has no crest length"));
+    }
+    // The native station scale is rounded once, after dividing the double length.
+    let scale = (path_len / f64::from(crest_len)) as f32;
+    let opening_lines = gate
+        .openings
+        .iter()
+        .map(|(_, station)| {
+            opening_line(
+                &conn.centerline,
+                (*station - conn.crest[0][0]) * scale,
+                conn.width * scale,
+            )
+        })
+        .collect::<io::Result<Vec<_>>>()?;
+    lines(
+        file,
+        &format!("{PATH}/Gate Groups/Openings"),
+        "Centerline",
+        opening_lines.iter().map(<[_; 2]>::as_slice),
+    )
 }
 
-fn append_gates(file: &mut File, conn: &Connection) -> io::Result<()> {
-    let gate = &conn.gate;
+pub(crate) fn append_gate_records(file: &mut File, gate: &GateGroup, id: i32) -> io::Result<()> {
     let gate_data = [
-        ("Structure ID", I(0)),
+        ("Structure ID", I(id)),
         ("Name", S(&gate.name, 12)),
         ("Width", F(gate.width)),
         ("Height", F(gate.height)),
@@ -312,7 +409,7 @@ fn append_gates(file: &mut File, conn: &Connection) -> io::Result<()> {
         .iter()
         .map(|(name, station)| {
             [
-                ("Structure ID", I(0)),
+                ("Structure ID", I(id)),
                 ("Gate Group ID", I(0)),
                 ("Name", S(name, 32)),
                 ("Station", F(*station)),
@@ -325,37 +422,7 @@ fn append_gates(file: &mut File, conn: &Connection) -> io::Result<()> {
         &format!("{PATH}/Gate Groups/Openings/Attributes"),
         &values,
     )?);
-    let path_len: f64 = conn
-        .centerline
-        .windows(2)
-        .map(|p| {
-            let (dx, dy) = (p[1][0] - p[0][0], p[1][1] - p[0][1]);
-            (dx * dx + dy * dy).sqrt()
-        })
-        .sum();
-    let crest_len = conn.crest.last().unwrap()[0] - conn.crest[0][0];
-    if crest_len <= 0.0 {
-        return Err(invalid("gate opening has no crest length"));
-    }
-    // The native station scale is rounded once, after dividing the double length.
-    let scale = (path_len / f64::from(crest_len)) as f32;
-    let opening_lines = gate
-        .openings
-        .iter()
-        .map(|(_, station)| {
-            opening_line(
-                &conn.centerline,
-                (*station - conn.crest[0][0]) * scale,
-                conn.width * scale,
-            )
-        })
-        .collect::<io::Result<Vec<_>>>()?;
-    lines(
-        file,
-        &format!("{PATH}/Gate Groups/Openings"),
-        "Centerline",
-        opening_lines.iter().map(<[_; 2]>::as_slice),
-    )
+    Ok(())
 }
 
 pub(crate) fn records(path: &str, rows: &[&[(&str, Value<'_>)]]) -> io::Result<Dataset> {

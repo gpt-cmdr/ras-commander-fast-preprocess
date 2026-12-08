@@ -43,6 +43,9 @@ class StructureWriteBackTest(unittest.TestCase):
             (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
             receipt = writer.write_back(source, root, output)
             self.assertEqual(len(receipt["datasets_written"]), 2)
+            self.assertEqual(
+                receipt["output_sha256"], hashlib.sha256(output.read_bytes()).hexdigest()
+            )
             with h5py.File(output, "r") as hdf:
                 families = hdf[writer.TABLES]
                 rating = families[name]

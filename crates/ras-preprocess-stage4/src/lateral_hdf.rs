@@ -33,6 +33,14 @@ pub fn append(file: &mut File, river: &River) -> io::Result<()> {
     }) {
         return Err(invalid("existing geometry structure inventory"));
     }
+    let free_outflow = river.laterals[0].hager.is_some();
+    if river.laterals.iter().any(|lateral| {
+        lateral.hager.is_some() != free_outflow
+            || lateral.area.is_empty() != free_outflow
+            || lateral.centerline.is_empty() != free_outflow
+    }) {
+        return Err(invalid("mixed lateral writer layouts"));
+    }
     let mut scaffold = File::default();
     let names: Vec<_> = river
         .laterals
@@ -44,6 +52,7 @@ pub fn append(file: &mut File, river: &River) -> io::Result<()> {
         .iter()
         .zip(&names)
         .map(|(entry, name)| {
+            let [hager_coefficient, hager_height, hager_slope] = entry.hager.unwrap_or([NAN; 3]);
             [
                 ("Type", S("Lateral", 16)),
                 ("Mode", S("Weir/Gate/Culverts", 18)),
@@ -57,7 +66,7 @@ pub fn append(file: &mut File, river: &River) -> io::Result<()> {
                 ("US Reach", S(&river.names[1], 16)),
                 ("US RS", S(&entry.upstream, 8)),
                 ("US SA/2D", S("", 16)),
-                ("DS Type", S("2D", 16)),
+                ("DS Type", S(if free_outflow { "--" } else { "2D" }, 16)),
                 ("DS River", S("", 16)),
                 ("DS Reach", S("", 16)),
                 ("DS RS", S("", 8)),
@@ -70,7 +79,17 @@ pub fn append(file: &mut File, river: &River) -> io::Result<()> {
                 ("Weir Max Submergence", F(0.98)),
                 ("Weir Min Elevation", F(NAN)),
                 ("Weir Coef", F(entry.coefficient)),
-                ("Weir Shape", S("Broad Crested", 16)),
+                (
+                    "Weir Shape",
+                    S(
+                        if free_outflow {
+                            "Sharp Crested"
+                        } else {
+                            "Broad Crested"
+                        },
+                        16,
+                    ),
+                ),
                 ("Weir Design EG Head", F(NAN)),
                 ("Weir Design Spillway HT", F(NAN)),
                 ("Weir US Slope", F(0.0)),
@@ -97,9 +116,9 @@ pub fn append(file: &mut File, river: &River) -> io::Result<()> {
                 ("LW Span Multiple", B(false)),
                 ("Use 2D for Overflow", B(false)),
                 ("Use Velocity into 2D", B(false)),
-                ("Hagers Weir Coef", F(NAN)),
-                ("Hagers Height", F(NAN)),
-                ("Hagers Slope", F(NAN)),
+                ("Hagers Weir Coef", F(hager_coefficient)),
+                ("Hagers Height", F(hager_height)),
+                ("Hagers Slope", F(hager_slope)),
                 ("Hagers Angle", F(NAN)),
                 ("Hagers Radius", F(NAN)),
                 ("Use WS for Weir Reference", B(entry.water_surface)),
@@ -152,7 +171,7 @@ pub fn append(file: &mut File, river: &River) -> io::Result<()> {
                 ("Use RC Family", B(false)),
                 ("Use Override HTabIBCurves", B(false)),
                 ("SNN ID", I(entry.default_node)),
-                ("Default Centerline", B(false)),
+                ("Default Centerline", B(free_outflow)),
             ]
         })
         .collect();
@@ -163,12 +182,14 @@ pub fn append(file: &mut File, river: &River) -> io::Result<()> {
             .map(|row| row.as_slice())
             .collect::<Vec<_>>(),
     )?);
-    lines(
-        &mut scaffold,
-        STRUCTURES,
-        "Centerline",
-        river.laterals.iter().map(|l| l.centerline.as_slice()),
-    )?;
+    if !free_outflow {
+        lines(
+            &mut scaffold,
+            STRUCTURES,
+            "Centerline",
+            river.laterals.iter().map(|l| l.centerline.as_slice()),
+        )?;
+    }
 
     let profile_columns = [
         "Centerline Profile",
@@ -260,6 +281,7 @@ mod tests {
             centerline: vec![],
             sections: vec![],
             laterals: vec![Lateral {
+                hager: None,
                 station: "90".into(),
                 upstream: "100".into(),
                 area: "Floodplain".into(),
