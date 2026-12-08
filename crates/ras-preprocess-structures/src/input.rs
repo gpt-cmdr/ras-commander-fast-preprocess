@@ -294,7 +294,16 @@ impl Input {
             table.len() == attrs.len(),
             "Table Info and Attributes differ in length"
         );
-        let lines = polylines(file, &format!("{STRUCTURES}/Centerline"))?;
+        let (_, members) = file.group(STRUCTURES)?.member_names()?;
+        let undrawn_free_outflow = attrs
+            .iter()
+            .all(|row| text(row, "Type") == "Lateral" && text(row, "DS Type") == "--")
+            && !members.iter().any(|name| name.starts_with("Centerline "));
+        let lines = if undrawn_free_outflow {
+            vec![Vec::new(); attrs.len()]
+        } else {
+            polylines(file, &format!("{STRUCTURES}/Centerline"))?
+        };
         ensure!(
             lines.len() == attrs.len(),
             "Centerline Info and Attributes differ in length"

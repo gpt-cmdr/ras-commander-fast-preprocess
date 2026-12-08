@@ -1713,11 +1713,49 @@ comparator and raw Rust HDF5 export matched every dataset and link. The
 87 semantic attribute pairs matched byte-for-byte. Only
 `/Geometry@Geometry Time` used the observation timestamp allowance.
 Each output matched all 176 interpolation strips, 8,614 XYZM rows,
-12,765 ordered triangle rows, and 176 areas. The scoped ContExp g02
-edge witness matched 354 of 354 spans. ContExp g02 includes an inline
-structure and remains outside the standalone 1D scope. The other two
-structure-free cases in the 43-pin 1D ledger, Mixed Flow Regime g01 and
-Ungaged Area Inflows g02, lack authored GIS cut lines and were refused.
+12,765 ordered triangle rows, and 176 areas. The other two structure-free
+cases in the 43-pin 1D ledger, Mixed Flow Regime g01 and Ungaged Area
+Inflows g02, lack authored GIS cut lines and were refused.
+
+### Single-reach free-outflow lateral weir
+
+The public command built HagerLatWeir g04 from the authored project and
+geometry files alone. The English-unit reach is straight. Each cross-section
+cut has a vertex at the reach crossing and the bank stations are at the cut
+endpoints. The single sharp-crested Hager weir uses the default centerline
+alignment and discharges to an unmodeled outlet. The writer also generates
+the legacy hydraulic table grids, structure profile, and lateral
+connectivity from authored data.
+
+| HEC example | Dataset paths | Unique datasets | Attribute pairs | Link paths |
+|---|---:|---:|---:|---:|
+| HagerLatWeir g04 | 99 | 95 | 86 | 118 |
+
+The Python comparator and raw Rust HDF5 export matched all datasets and
+links, including native storage and datatype messages. All 85 semantic
+attribute pairs matched byte-for-byte. Only
+`/Geometry@Geometry Time` used the observation timestamp allowance. The
+output passed `inspect` and matched all 64 products in `all --compare`.
+
+### Single-reach gated inline weir
+
+The public `build-hdf` command built ContExp g01, g02, and g03 from
+their authored project and geometry files alone. Each English-unit reach
+has one broad-crested inline weir, a single sluice gate group, and
+two gates. The writer generates the default structure centerline from
+its bounding cuts and compiles the weir profile, gate tables, auxiliary
+cross-section hydraulics, and solver connectivity.
+
+| HEC example | Dataset paths | Unique datasets | Attribute pairs | Link paths |
+|---|---:|---:|---:|---:|
+| ContExp g01 | 105 | 101 | 99 | 126 |
+| ContExp g02 | 105 | 101 | 99 | 126 |
+| ContExp g03 | 105 | 101 | 99 | 126 |
+
+The Python comparator and raw Rust HDF5 export matched all datasets and
+links. All 98 semantic attribute pairs per geometry matched byte-for-byte.
+Only `/Geometry@Geometry Time` used the observation timestamp allowance.
+Each output passed `inspect` and matched all 64 products in `all --compare`.
 
 ### Mixed single-reach qualification witness
 

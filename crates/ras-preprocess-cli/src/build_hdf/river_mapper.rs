@@ -23,7 +23,6 @@ mod triangulation;
 use triangulation::{Strip, xy};
 
 type XY = [f64; 2];
-#[cfg(test)]
 type Section = [XY; 3];
 
 struct Reach {
@@ -76,7 +75,7 @@ impl Reach {
                 .count()
                 == 1
                 && lines.iter().all(|line| !line.starts_with("Junct Name=")),
-            "ribbon witness requires one reach without junctions"
+            "schematic ribbon requires one reach without junctions"
         );
         let centerline = points(&lines, "Reach XY=")?;
         let mut nodes = lines
@@ -193,7 +192,6 @@ fn distance(a: XY, b: XY) -> f64 {
     (dx * dx + dy * dy).sqrt()
 }
 
-#[cfg(test)]
 fn intersect(a: XY, b: XY, c: XY, d: XY) -> Option<(f64, XY)> {
     let stream = delta(b, a);
     let cut = delta(d, c);
@@ -210,10 +208,9 @@ fn intersect(a: XY, b: XY, c: XY, d: XY) -> Option<(f64, XY)> {
     Some((t, [a[0] + t * stream[0], a[1] + t * stream[1]]))
 }
 
-#[cfg(test)]
 fn ribbons(river: &Reach) -> Result<Vec<Section>> {
     let [a, b] = *river.centerline.as_slice() else {
-        anyhow::bail!("ribbon witness requires a two-vertex centerline");
+        anyhow::bail!("schematic ribbon requires a two-vertex centerline");
     };
     let mut last_t = -1.0;
     let mut sections = Vec::new();
@@ -221,12 +218,12 @@ fn ribbons(river: &Reach) -> Result<Vec<Section>> {
         let [left_bank, right_bank, low, high] = xs.stations;
         ensure!(
             low < high && left_bank == low && right_bank == high,
-            "ribbon witness requires banks at the cut-line ends"
+            "schematic ribbon requires banks at the cut-line ends"
         );
         let mut cut = xs.line.clone();
         cut.dedup();
         let [left, middle, right] = *cut.as_slice() else {
-            anyhow::bail!("ribbon witness requires one interior cut vertex");
+            anyhow::bail!("schematic ribbon requires one interior cut vertex");
         };
         let (t, center) = intersect(a, b, left, middle)
             .or_else(|| intersect(a, b, middle, right))
@@ -239,16 +236,18 @@ fn ribbons(river: &Reach) -> Result<Vec<Section>> {
                 && distance(center, middle) <= width * 1.0e-6
                 && distance(left, center) > width * 1.0e-6
                 && distance(right, center) > width * 1.0e-6,
-            "ribbon witness requires ordered cuts with a middle vertex on the centerline"
+            "schematic ribbon requires ordered cuts with a middle vertex on the centerline"
         );
         last_t = t;
         sections.push([left, center, right]);
     }
-    ensure!(sections.len() >= 2, "ribbon witness requires adjacent cuts");
+    ensure!(
+        sections.len() >= 2,
+        "schematic ribbon requires adjacent cuts"
+    );
     Ok(sections)
 }
 
-#[cfg(test)]
 fn triangles(up: &Section, down: &Section) -> [[i32; 3]; 4] {
     let (mut i, mut j) = (0, 0);
     std::array::from_fn(|_| {
@@ -348,7 +347,6 @@ fn line_layers(path: &str, sides: &[Vec<XY>; 2]) -> Result<[Dataset; 3]> {
     ])
 }
 
-#[cfg(test)]
 fn tin_tables(sections: &[Section]) -> Result<[Dataset; 4]> {
     let strips = sections
         .windows(2)
@@ -498,8 +496,7 @@ fn source_hashes(river: &Reach, banks: &[Vec<XY>; 2], edges: &[Vec<XY>; 2]) -> [
     [edge.finish(), surface.finish()]
 }
 
-#[cfg(test)]
-fn compile(river: &Reach) -> Result<File> {
+fn append_endpoint_ribbon(out: &mut File, river: &Reach) -> Result<()> {
     let sections = ribbons(river)?;
     let sides: [Vec<XY>; 2] = [
         sections.iter().map(|p| p[0]).collect(),
@@ -521,18 +518,20 @@ fn compile(river: &Reach) -> Result<File> {
             hash.to_vec(),
         )]
     };
-    let mut out = File {
-        group_attrs: vec![
-            (EDGE.into(), attrs(edge_hash)),
-            (SURFACE.into(), attrs(surface_hash)),
-        ],
-        ..File::default()
-    };
+    out.group_attrs.extend([
+        (EDGE.into(), attrs(edge_hash)),
+        (SURFACE.into(), attrs(surface_hash)),
+    ]);
     out.datasets.extend(line_layers(BANK, &sides)?);
     out.datasets.extend(line_layers(EDGE, &edges)?);
     out.datasets.extend(tin_tables(&sections)?);
-    storage::apply(&mut out)?;
-    Ok(out)
+    Ok(())
+}
+
+/// The endpoint-bank layout is also used by older schematic 1D projects.
+pub(super) fn append_schematic(file: &mut File, river: &River) -> Result<()> {
+    let reach = Reach::from_river(river);
+    append_endpoint_ribbon(file, &reach)
 }
 
 #[test]
@@ -637,7 +636,10 @@ fn write_authored_ribbon_witness() -> Result<()> {
         storage::apply(&mut candidate)?;
         candidate
     } else {
-        compile(&river)?
+        let mut candidate = File::default();
+        append_endpoint_ribbon(&mut candidate, &river)?;
+        storage::apply(&mut candidate)?;
+        candidate
     };
     let data = h5write::encode_native_geometry(&candidate)?;
     use std::io::Write as _;

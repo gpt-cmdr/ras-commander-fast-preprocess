@@ -336,6 +336,41 @@ fn append_gates(file: &mut File, conn: &Connection, gate: &GateGroup, id: i32) -
         })
         .collect(),
     ));
+    append_gate_records(file, gate, id)?;
+    let path_len: f64 = conn
+        .centerline
+        .windows(2)
+        .map(|p| {
+            let (dx, dy) = (p[1][0] - p[0][0], p[1][1] - p[0][1]);
+            (dx * dx + dy * dy).sqrt()
+        })
+        .sum();
+    let crest_len = conn.crest.last().unwrap()[0] - conn.crest[0][0];
+    if crest_len <= 0.0 {
+        return Err(invalid("gate opening has no crest length"));
+    }
+    // The native station scale is rounded once, after dividing the double length.
+    let scale = (path_len / f64::from(crest_len)) as f32;
+    let opening_lines = gate
+        .openings
+        .iter()
+        .map(|(_, station)| {
+            opening_line(
+                &conn.centerline,
+                (*station - conn.crest[0][0]) * scale,
+                conn.width * scale,
+            )
+        })
+        .collect::<io::Result<Vec<_>>>()?;
+    lines(
+        file,
+        &format!("{PATH}/Gate Groups/Openings"),
+        "Centerline",
+        opening_lines.iter().map(<[_; 2]>::as_slice),
+    )
+}
+
+pub(crate) fn append_gate_records(file: &mut File, gate: &GateGroup, id: i32) -> io::Result<()> {
     let gate_data = [
         ("Structure ID", I(id)),
         ("Name", S(&gate.name, 12)),
@@ -387,37 +422,7 @@ fn append_gates(file: &mut File, conn: &Connection, gate: &GateGroup, id: i32) -
         &format!("{PATH}/Gate Groups/Openings/Attributes"),
         &values,
     )?);
-    let path_len: f64 = conn
-        .centerline
-        .windows(2)
-        .map(|p| {
-            let (dx, dy) = (p[1][0] - p[0][0], p[1][1] - p[0][1]);
-            (dx * dx + dy * dy).sqrt()
-        })
-        .sum();
-    let crest_len = conn.crest.last().unwrap()[0] - conn.crest[0][0];
-    if crest_len <= 0.0 {
-        return Err(invalid("gate opening has no crest length"));
-    }
-    // The native station scale is rounded once, after dividing the double length.
-    let scale = (path_len / f64::from(crest_len)) as f32;
-    let opening_lines = gate
-        .openings
-        .iter()
-        .map(|(_, station)| {
-            opening_line(
-                &conn.centerline,
-                (*station - conn.crest[0][0]) * scale,
-                conn.width * scale,
-            )
-        })
-        .collect::<io::Result<Vec<_>>>()?;
-    lines(
-        file,
-        &format!("{PATH}/Gate Groups/Openings"),
-        "Centerline",
-        opening_lines.iter().map(<[_; 2]>::as_slice),
-    )
+    Ok(())
 }
 
 pub(crate) fn records(path: &str, rows: &[&[(&str, Value<'_>)]]) -> io::Result<Dataset> {
