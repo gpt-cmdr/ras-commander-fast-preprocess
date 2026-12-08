@@ -1,5 +1,6 @@
 //! Authored cross sections and reach lines for the single-reach mixed layout.
 
+use crate::hec702_text_double::parse_hec702_f64;
 use anyhow::{Context, Result, ensure};
 
 use super::connection::{fixed, fixed_data, native_date};
@@ -117,11 +118,8 @@ impl River {
             let [kind, station, left, channel, right] = fields(header)?;
             match kind {
                 "1" => {
-                    let numeric = station
-                        .trim_end_matches('*')
-                        .trim()
-                        .parse::<f64>()
-                        .with_context(|| {
+                    let numeric =
+                        parse_hec702_f64(station.trim_end_matches('*')).with_context(|| {
                             format!("invalid cross-section river station {station:?}")
                         })?;
                     ensure!(
@@ -166,10 +164,7 @@ impl River {
 
 impl Lateral {
     fn parse(lines: &[&str], station: &str, upstream: &str, default_node: i32) -> Result<Self> {
-        ensure!(
-            station.parse::<f64>().is_ok_and(f64::is_finite),
-            "invalid lateral station"
-        );
+        ensure!(parse_hec702_f64(station).is_ok(), "invalid lateral station");
         let ["", "", "", area] = fields(required(lines, "Lateral Weir End=")?)? else {
             anyhow::bail!("lateral tailwater must name a 2D area");
         };
