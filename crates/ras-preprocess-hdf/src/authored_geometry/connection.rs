@@ -2,7 +2,9 @@
 
 use anyhow::{Context, Result, ensure};
 
-use super::{coords, field, flag, number, optional, required};
+use crate::features::is_connection_culvert_record;
+
+use super::{coords, field, flag, native_timestamp_month, number, optional, required};
 
 #[derive(Debug)]
 pub struct Connection {
@@ -59,7 +61,7 @@ impl Connection {
                 || (upstream == downstream && routing == 1))
                 && !lines
                     .iter()
-                    .any(|line| line.starts_with("Conn Culv") || line.starts_with("Conn Pump")),
+                    .any(|line| is_connection_culvert_record(line) || line.starts_with("Conn Pump")),
             "{name}: connection is outside the authored gated 2D weir layout"
         );
         let crest = fixed::<8>(lines, "Conn Weir SE=", 2)?
@@ -224,5 +226,57 @@ fn native_date(text: &str) -> Result<String> {
             && time.len() == 8,
         "invalid connection edit timestamp"
     );
-    Ok(format!("{}{}{} {time}", parts[1], parts[0], parts[2]))
+    let formatted = format!("{}{}{} {time}", parts[1], parts[0], parts[2]);
+    native_timestamp_month(&formatted).context("invalid connection edit timestamp")?;
+    Ok(formatted)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn refuses_every_connection_culvert_spelling_and_pumps() {
+        for card in [
+            "Culvert=C1",
+            "Connection Culv=C1",
+            "Conn Culv=C1",
+            "Conn Pump=P1",
+        ] {
+            let lines = [
+                "Connection Up SA=A",
+                "Connection Dn SA=B",
+                "Conn Routing Type=2",
+                card,
+            ];
+            let error = Connection::parse(&lines, "Test").unwrap_err();
+            assert!(
+                error
+                    .to_string()
+                    .contains("outside the authored gated 2D weir layout"),
+                "{card}: {error}"
+            );
+        }
+    }
+
+    #[test]
+    fn checks_connection_dates_and_clock_times() -> Result<()> {
+        assert_eq!(native_date("Feb/29/2024 23:59:59")?, "29Feb2024 23:59:59");
+        assert_eq!(native_date("Feb/29/2000 00:00:00")?, "29Feb2000 00:00:00");
+        for invalid in [
+            "Feb/29/2025 00:00:00",
+            "Feb/29/1900 00:00:00",
+            "Foo/01/2024 00:00:00",
+            "Apr/31/2024 00:00:00",
+            "Jan/00/2024 00:00:00",
+            "Jan/01/0000 00:00:00",
+            "Jan/01/2024 24:00:00",
+            "Jan/01/2024 00:60:00",
+            "Jan/01/2024 00:00:60",
+            "Jan/01/2024 aa:00:00",
+        ] {
+            assert!(native_date(invalid).is_err(), "{invalid}");
+        }
+        Ok(())
+    }
 }

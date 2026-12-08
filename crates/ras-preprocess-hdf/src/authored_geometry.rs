@@ -270,10 +270,67 @@ impl BoundaryLine {
     }
 }
 
-fn authored_text(path: &Path) -> Result<String> {
+/// Read an authored HEC-RAS text file, stripping its leading UTF-8 BOM.
+pub fn authored_text(path: &Path) -> Result<String> {
     let contents =
         fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
     Ok(contents.trim_start_matches('\u{feff}').to_string())
+}
+
+/// Validate an English HEC-RAS timestamp and return its canonical month spelling.
+pub fn native_timestamp_month(value: &str) -> Result<&'static str> {
+    ensure!(
+        value.is_ascii() && value.len() == 18,
+        "invalid native timestamp"
+    );
+    let parse = |range: std::ops::Range<usize>| -> Result<u64> {
+        let digits = &value[range];
+        ensure!(
+            digits.bytes().all(|b| b.is_ascii_digit()),
+            "invalid native timestamp"
+        );
+        Ok(digits.parse()?)
+    };
+    let day = parse(0..2)?;
+    let year = parse(5..9)?;
+    let month = month_days(year)
+        .into_iter()
+        .find(|(month, _)| month.eq_ignore_ascii_case(&value[2..5]))
+        .context("invalid native timestamp month")?;
+    ensure!(
+        year > 0
+            && (1..=month.1).contains(&day)
+            && value.as_bytes()[9] == b' '
+            && value.as_bytes()[12] == b':'
+            && value.as_bytes()[15] == b':'
+            && parse(10..12)? < 24
+            && parse(13..15)? < 60
+            && parse(16..18)? < 60,
+        "invalid native timestamp"
+    );
+    Ok(month.0)
+}
+
+fn is_leap(year: u64) -> bool {
+    year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400))
+}
+
+/// Gregorian month lengths for a HEC-RAS timestamp year.
+pub fn month_days(year: u64) -> [(&'static str, u64); 12] {
+    [
+        ("Jan", 31),
+        ("Feb", 28 + u64::from(is_leap(year))),
+        ("Mar", 31),
+        ("Apr", 30),
+        ("May", 31),
+        ("Jun", 30),
+        ("Jul", 31),
+        ("Aug", 31),
+        ("Sep", 30),
+        ("Oct", 31),
+        ("Nov", 30),
+        ("Dec", 31),
+    ]
 }
 
 fn section<'a>(lines: &[&'a str], row: usize) -> Vec<&'a str> {

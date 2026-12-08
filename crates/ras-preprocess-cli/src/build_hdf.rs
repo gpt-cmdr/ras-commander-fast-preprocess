@@ -92,7 +92,7 @@ fn directory(path: &Path) -> &Path {
         .unwrap_or_else(|| Path::new("."))
 }
 
-fn prepare(args: &Args) -> Result<Input> {
+fn prepare(args: &Args, authored: &str) -> Result<Input> {
     let project = Project::read(&args.prj)?;
     let geom_ext = args
         .geom
@@ -106,7 +106,8 @@ fn prepare(args: &Args) -> Result<Input> {
         "geometry {} is not listed in the authored project",
         args.geom.display()
     );
-    let geometry = Geometry::read(&args.geom, project.units)?;
+    let geometry = Geometry::parse(authored, project.units)
+        .with_context(|| format!("parsing {}", args.geom.display()))?;
     let mapper = MapperProject::read(&args.rasmap)?;
     let expected_hdf = format!(
         "{}.hdf",
@@ -461,4 +462,49 @@ fn add_weir_connectivity(file: &mut File, geometry: &Path) -> Result<()> {
         product.bytes,
     ));
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    pub(super) fn build_args(dir: &Path, geom: PathBuf) -> Args {
+        Args {
+            prj: dir.join("Model.prj"),
+            geom,
+            rasmap: dir.join("Model.rasmap"),
+            mesh_hdf: dir.join("Model.mesh.hdf"),
+            out_hdf: dir.join("Model.g01.hdf"),
+            terrain: None,
+            land_cover: None,
+            infiltration: None,
+            percent_impervious: None,
+            sediment_bed: None,
+            soil: None,
+            timestamp: None,
+        }
+    }
+
+    #[test]
+    fn prepares_the_captured_text_after_the_authored_path_disappears() -> Result<()> {
+        use ras_commander_fast_preprocess_hdf::authored_geometry::authored_text;
+
+        let dir = tempfile::tempdir()?;
+        let geom = dir.path().join("Model.g01");
+        let args = build_args(dir.path(), geom.clone());
+        fs::write(
+            &args.prj,
+            "Proj Title=Model\nEnglish Units\nGeom File=g01\n",
+        )?;
+        fs::write(&geom, "\u{feff}Geom Title=Captured\n")?;
+        let text = authored_text(&geom)?;
+        assert_eq!(text, "Geom Title=Captured\n");
+        fs::remove_file(&geom)?;
+
+        let Err(error) = prepare(&args, &text) else {
+            panic!("accepted incomplete geometry");
+        };
+        assert!(format!("{error:#}").contains("Viewing Rectangle"));
+        Ok(())
+    }
 }

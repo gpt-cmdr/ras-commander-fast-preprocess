@@ -592,6 +592,7 @@ pub fn encode_with_group_link(f: &File, alias: &str, target: &str) -> Option<Vec
     let groups = group_paths(f);
     let (parent, name) = split_path(alias);
     if name.is_empty()
+        || name == "."
         || name.len() > u8::MAX as usize
         || (!parent.is_empty() && !groups.iter().any(|path| path == parent))
         || groups.iter().any(|path| path == alias)
@@ -954,6 +955,7 @@ mod tests {
         assert!(encode_with_group_link(&file, "Geometry/Alias", "Missing").is_none());
         assert!(encode_with_group_link(&file, "Tables/v", "Geometry").is_none());
         assert!(encode_with_group_link(&file, "Tables/Cycle", "Tables").is_none());
+        assert!(encode_with_group_link(&file, "Geometry/.", "Tables").is_none());
     }
 
     #[test]

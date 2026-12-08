@@ -3,7 +3,10 @@
 use std::{io::Write, path::Path};
 
 use anyhow::{Context, Result, ensure};
-use ras_commander_fast_preprocess_hdf::{FLOW_AREAS_GROUP, authored_geometry::Units};
+use ras_commander_fast_preprocess_hdf::{
+    FLOW_AREAS_GROUP,
+    authored_geometry::{Units, authored_text, month_days, native_timestamp_month},
+};
 use ras_commander_fast_preprocess_stage4::h5write::{self, Attr, File, H5Type, Values};
 use ras_commander_fast_preprocess_xs::PROPERTY_TABLES;
 
@@ -27,7 +30,7 @@ pub(super) fn run(args: &Args, common: &Common) -> Result<()> {
 
 fn build(args: &Args, common: &Common) -> Result<File> {
     // Reject authored reaches/connections before allocating any temporary files.
-    let text = std::fs::read_to_string(&args.geom)?;
+    let text = authored_text(&args.geom)?;
     let counts =
         ras_commander_fast_preprocess_hdf::features::parse_text(&text, &Default::default());
     let unsupported = counts
@@ -42,7 +45,7 @@ fn build(args: &Args, common: &Common) -> Result<File> {
     }
     let timestamp = completion_time(args.timestamp.as_deref())
         .map_err(|error| refusal(format!("{error:#}")))?;
-    let mut input = prepare(args).map_err(|error| refusal(format!("{error:#}")))?;
+    let mut input = prepare(args, &text).map_err(|error| refusal(format!("{error:#}")))?;
     let scratch = tempfile::Builder::new()
         .prefix(".ras-preprocess-")
         .tempdir_in(directory(&args.out_hdf))?;
@@ -250,57 +253,8 @@ fn completion_time(value: Option<&str>) -> Result<String> {
     let Some(value) = value else {
         return native_utc();
     };
-    ensure!(
-        value.is_ascii() && value.len() == 18,
-        "invalid completion timestamp"
-    );
-    let parse = |range: std::ops::Range<usize>| -> Result<u64> {
-        let digits = &value[range];
-        ensure!(
-            digits.bytes().all(|b| b.is_ascii_digit()),
-            "invalid completion timestamp"
-        );
-        Ok(digits.parse()?)
-    };
-    let day = parse(0..2)?;
-    let year = parse(5..9)?;
-    let month = month_days(year)
-        .into_iter()
-        .find(|(month, _)| month.eq_ignore_ascii_case(&value[2..5]))
-        .context("invalid completion timestamp month")?;
-    ensure!(
-        year > 0
-            && (1..=month.1).contains(&day)
-            && value.as_bytes()[9] == b' '
-            && value.as_bytes()[12] == b':'
-            && value.as_bytes()[15] == b':'
-            && parse(10..12)? < 24
-            && parse(13..15)? < 60
-            && parse(16..18)? < 60,
-        "invalid completion timestamp"
-    );
-    Ok(format!("{day:02}{}{year:04} {}", month.0, &value[10..]))
-}
-
-fn is_leap(year: u64) -> bool {
-    year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400))
-}
-
-fn month_days(year: u64) -> [(&'static str, u64); 12] {
-    [
-        ("Jan", 31),
-        ("Feb", 28 + u64::from(is_leap(year))),
-        ("Mar", 31),
-        ("Apr", 30),
-        ("May", 31),
-        ("Jun", 30),
-        ("Jul", 31),
-        ("Aug", 31),
-        ("Sep", 30),
-        ("Oct", 31),
-        ("Nov", 30),
-        ("Dec", 31),
-    ]
+    let month = native_timestamp_month(value)?;
+    Ok(format!("{}{month}{}", &value[..2], &value[5..]))
 }
 
 fn native_utc() -> Result<String> {
@@ -308,8 +262,12 @@ fn native_utc() -> Result<String> {
     let seconds = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
     let mut days = seconds / 86400;
     let mut year = 1970;
-    while days >= 365 + u64::from(is_leap(year)) {
-        days -= 365 + u64::from(is_leap(year));
+    loop {
+        let year_days: u64 = month_days(year).iter().map(|(_, days)| days).sum();
+        if days < year_days {
+            break;
+        }
+        days -= year_days;
         year += 1;
     }
     let mut month = "";
@@ -342,6 +300,26 @@ mod tests {
         assert!(completion_time(Some("29FEB2025 23:59:59")).is_err());
         assert!(completion_time(Some("29FEB2024 24:00:00")).is_err());
         assert!(completion_time(Some("29FEB2024Z23:59:59")).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn bom_prefixed_unsupported_geometry_is_refused_before_preparation() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let geom = dir.path().join("Model.g01");
+        std::fs::write(&geom, "\u{feff}River Reach=River,Reach\n")?;
+        let args = super::super::tests::build_args(dir.path(), geom);
+        let common = Common {
+            storage_association_replay: false,
+            require_supported_version: true,
+            allow_unqualified: vec![],
+        };
+        let Err(error) = build(&args, &common) else {
+            panic!("accepted authored river reach");
+        };
+        assert!(error.downcast_ref::<crate::scope::Refused>().is_some());
+        assert!(error.to_string().contains("RiverReaches"));
+        assert_eq!(std::fs::read_dir(dir.path())?.count(), 1);
         Ok(())
     }
 

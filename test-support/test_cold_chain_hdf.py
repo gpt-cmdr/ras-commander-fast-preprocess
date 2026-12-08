@@ -1,5 +1,6 @@
 """Synthetic tests for mesh extraction and cold-chain comparison."""
 
+import hashlib
 from pathlib import Path
 import tempfile
 import unittest
@@ -145,6 +146,74 @@ class CompareTests(unittest.TestCase):
                         file[name] = target
                     with self.assertRaisesRegex(ValueError, error):
                         mesh.compare(path, path)
+
+    def test_root_scope_matches_default_and_subtree_stays_scoped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            reference, product = (Path(tmp) / n for n in ("reference.hdf", "product.hdf"))
+            for path in (reference, product):
+                with h5py.File(path, "w") as f:
+                    f["Geometry/Values"] = [1]
+                    f["Outside"] = [1 if path == reference else 2]
+                    f.attrs["Root Attribute"] = 1 if path == reference else 2
+            default = mesh.compare(reference, product)
+            self.assertEqual(mesh.compare(reference, product, scope="/"), default)
+            self.assertFalse(default["identical"])
+            self.assertTrue(mesh.compare(reference, product, scope="/Geometry")["identical"])
+
+    def test_observational_allowlist_requires_two_valid_timestamps(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            reference, product = (Path(tmp) / n for n in ("reference.hdf", "product.hdf"))
+            pairs = [
+                (b"29Feb2024 23:59:59", b"01Mar2024 00:00:00", True),
+                (b"29Feb2025 00:00:00", b"28Feb2025 00:00:00", False),
+                (b"28Feb2025 00:00:00", b"29Feb2025 00:00:00", False),
+                (b"01Jan2024 00:00:00", b"01Jan2024 24:00:00", False),
+                (b"01Jan2024 00:60:00", b"01Jan2024 00:00:60", False),
+                (b"30Apr2024 00:00:00", b"31Apr2024 00:00:00", False),
+            ]
+            for left, right, valid in pairs:
+                with self.subTest(left=left, right=right):
+                    for path, value in ((reference, left), (product, right)):
+                        with h5py.File(path, "w") as file:
+                            file.create_group("Geometry").attrs["Geometry Time"] = np.bytes_(value)
+                    strict = mesh.compare(reference, product)
+                    self.assertFalse(strict["identical"])
+                    allowed = mesh.compare(reference, product, allow_observational=True)
+                    self.assertEqual(allowed["identical"], valid)
+                    self.assertEqual(bool(allowed["observational_timestamp_differences"]), valid)
+
+    def test_comparison_refuses_if_either_input_changes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            reference, product = (Path(tmp) / n for n in ("reference.hdf", "product.hdf"))
+            for changed in (reference, product):
+                with self.subTest(changed=changed):
+                    for path in (reference, product):
+                        with h5py.File(path, "w") as f:
+                            f["Values"] = [1]
+                    scan = mesh.hdf_graph
+
+                    def change_after_scan(file):
+                        graph = scan(file)
+                        with changed.open("ab") as out:
+                            out.write(b"changed while comparison was open")
+                        return graph
+
+                    with patch.object(mesh, "hdf_graph", side_effect=change_after_scan):
+                        with self.assertRaisesRegex(ValueError, "comparison input changed"):
+                            mesh.compare(reference, product)
+
+    def test_streaming_sha_and_compare_work_without_file_digest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sample.hdf"
+            with h5py.File(path, "w") as f:
+                f["Values"] = np.arange(1 << 19, dtype="<i4")
+            expected = hashlib.sha256(path.read_bytes()).hexdigest()
+            with patch.object(hashlib, "file_digest", None, create=True):
+                self.assertEqual(mesh.sha256(path), expected)
+                report = mesh.compare(path, path)
+            self.assertTrue(report["identical"])
+            self.assertEqual(report["reference_sha256"], expected)
+            self.assertEqual(report["product_sha256"], expected)
 
     def test_fill_values_compare_by_definition_and_bits(self):
         with tempfile.TemporaryDirectory() as tmp:

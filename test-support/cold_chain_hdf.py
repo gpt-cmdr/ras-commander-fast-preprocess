@@ -7,6 +7,8 @@ import json
 import os
 import re
 import tempfile
+from contextlib import contextmanager
+from datetime import datetime
 from pathlib import Path
 
 import h5py
@@ -210,18 +212,58 @@ def fill_value(dataset):
         return {"definition": "invalid", "error": str(error)}
 
 
+OBSERVATION_STAMP = re.compile(rb"(\d{2})([A-Za-z]{3})(\d{4}) (\d{2}):(\d{2}):(\d{2})")
+ENGLISH_MONTHS = b"Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+
+
+def valid_observation_stamp(raw):
+    match = OBSERVATION_STAMP.fullmatch(raw.rstrip(b"\0"))
+    if match is None:
+        return False
+    day, month, year, hour, minute, second = match.groups()
+    try:
+        datetime(int(year), ENGLISH_MONTHS.index(month.title()) + 1, int(day),
+                 int(hour), int(minute), int(second))
+    except ValueError:
+        return False
+    return True
+
+
+def stat_signature(stat):
+    return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
+
+
+@contextmanager
+def stable_hdf(path):
+    path_signature = stat_signature(path.stat())
+    with path.open("rb", buffering=0) as file:
+        signature = stat_signature(os.fstat(file.fileno()))
+        digest = sha256_stream(file)
+        with h5py.File(file, "r") as hdf:
+            yield hdf, digest
+        try:
+            unchanged = (
+                sha256_stream(file) == digest
+                and stat_signature(os.fstat(file.fileno())) == signature
+                and stat_signature(path.stat()) == path_signature
+            )
+        except FileNotFoundError as error:
+            raise ValueError(f"comparison input changed: {path}") from error
+        if not unchanged:
+            raise ValueError(f"comparison input changed: {path}")
+
+
 def compare(reference, product, allow_observational=False, scope=None):
     differences = []
     observational = []
     fill_pairs = 0
     fill_differences = 0
-    stamp = re.compile(rb"\d{2}[A-Za-z]{3}\d{4} \d{2}:\d{2}:\d{2}")
     datasets = 0
     attributes = 0
-    with h5py.File(reference, "r") as oracle, h5py.File(product, "r") as generated:
+    with stable_hdf(reference) as (oracle, reference_sha), stable_hdf(product) as (generated, product_sha):
         expected, expected_edges = hdf_graph(oracle)
         actual, actual_edges = hdf_graph(generated)
-        scope = scope.strip("/") if scope is not None else None
+        scope = (scope.strip("/") or None) if scope is not None else None
         if scope is not None and (scope not in expected or scope not in actual):
             raise ValueError(f"comparison scope does not exist in both files: {scope}")
         paths = sorted(
@@ -330,15 +372,15 @@ def compare(reference, product, allow_observational=False, scope=None):
                         if (
                             allow_observational
                             and is_timestamp
-                            and stamp.fullmatch(left.rstrip(b"\0"))
-                            and stamp.fullmatch(right.rstrip(b"\0"))
+                            and valid_observation_stamp(left)
+                            and valid_observation_stamp(right)
                         ):
                             observational.append(attr)
                         else:
                             differences.append({"attribute": attr, "reason": "attribute bytes"})
     return {
-        "reference_sha256": sha256(reference),
-        "product_sha256": sha256(product),
+        "reference_sha256": reference_sha,
+        "product_sha256": product_sha,
         "dataset_pairs": datasets,
         "fill_value_pairs": fill_pairs,
         "fill_value_differences": fill_differences,
@@ -368,9 +410,18 @@ def compare(reference, product, allow_observational=False, scope=None):
     }
 
 
+def sha256_stream(file):
+    file.seek(0)
+    digest = hashlib.sha256()
+    for chunk in iter(lambda: file.read(1 << 20), b""):
+        digest.update(chunk)
+    file.seek(0)
+    return digest.hexdigest()
+
+
 def sha256(path):
     with path.open("rb") as file:
-        return hashlib.file_digest(file, "sha256").hexdigest()
+        return sha256_stream(file)
 
 
 def main():
