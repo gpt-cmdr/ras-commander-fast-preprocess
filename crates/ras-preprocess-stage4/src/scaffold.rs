@@ -150,12 +150,11 @@ pub fn compile(
             .get("Min Face Length Ratio")
             .and_then(|v| v.as_f64())
             .ok_or_else(|| invalid(format!("{path}: missing Min Face Length Ratio")))?;
-        let ratio_f32 = ratio as f32;
-        if f64::from(ratio_f32) != ratio {
-            return Err(invalid(format!(
-                "{path}: Min Face Length Ratio is not a widened f32"
-            )));
-        }
+        let ratio_f32 = ratio_for_attributes(ratio).ok_or_else(|| {
+            invalid(format!(
+                "{path}: Min Face Length Ratio is neither a widened f32 nor the native lower bound"
+            ))
+        })?;
         let (_, attrs) = file
             .group_attrs
             .iter_mut()
@@ -476,9 +475,24 @@ pub(crate) fn lines<'a>(
     Ok(())
 }
 
+fn ratio_for_attributes(ratio: f64) -> Option<f32> {
+    let packed = ratio as f32;
+    // HEC-RAS stores the lower clamp as a double literal.
+    (ratio == 0.05_f64 || f64::from(packed) == ratio).then_some(packed)
+}
+
 #[cfg(test)]
 mod review_tests {
     use super::*;
+
+    #[test]
+    fn accepts_native_face_length_ratio_clamps_and_widened_default() {
+        let lower_clamp = f64::from_bits(0x3fa9_9999_9999_999a);
+        assert_eq!(ratio_for_attributes(lower_clamp), Some(0.05_f32));
+        assert_eq!(ratio_for_attributes(f64::from(0.05_f32)), Some(0.05_f32));
+        assert_eq!(ratio_for_attributes(0.25_f64), Some(0.25_f32));
+        assert_eq!(ratio_for_attributes(0.07_f64), None);
+    }
 
     #[test]
     fn authored_areas_must_stay_in_mesh_order() {
