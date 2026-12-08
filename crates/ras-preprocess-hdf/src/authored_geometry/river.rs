@@ -19,6 +19,7 @@ pub struct River {
 #[derive(Debug)]
 pub struct CrossSection {
     pub station: String,
+    pub description: String,
     pub edited: String,
     pub lengths: [f32; 3],
     pub banks: [f32; 2],
@@ -48,6 +49,7 @@ pub struct Lateral {
     pub station: String,
     pub upstream: String,
     pub area: String,
+    pub hager: Option<[f32; 3]>,
     pub edited: String,
     pub centerline: Vec<[f64; 2]>,
     pub profile: Vec<[f32; 2]>,
@@ -69,15 +71,25 @@ impl River {
     /// Read the authored reach and its cross sections. Lateral nodes are
     /// parsed separately when compiling their structure records.
     pub fn parse(text: &str) -> Result<Self> {
-        Self::parse_reach(text, false)
+        Self::parse_reach(text, false, false)
     }
 
     /// Read a structure-free reach with older levee and ineffective-flow cards.
     pub fn parse_legacy_1d(text: &str) -> Result<Self> {
-        Self::parse_reach(text, true)
+        Self::parse_reach(text, true, false)
     }
 
-    fn parse_reach(text: &str, legacy_1d: bool) -> Result<Self> {
+    /// Read the legacy single-reach layout with a free-outflow Hager weir.
+    pub fn parse_free_lateral_1d(text: &str) -> Result<Self> {
+        let river = Self::parse_reach(text, true, true)?;
+        ensure!(
+            river.laterals.len() == 1,
+            "expected one free-outflow lateral"
+        );
+        Ok(river)
+    }
+
+    fn parse_reach(text: &str, legacy_1d: bool, free_lateral: bool) -> Result<Self> {
         let lines = text.lines().collect::<Vec<_>>();
         let mut reaches = lines
             .iter()
@@ -107,7 +119,7 @@ impl River {
         let mut sections: Vec<CrossSection> = Vec::new();
         let mut laterals = Vec::new();
         let mut previous_station = f64::INFINITY;
-        let mut node = 2i32;
+        let mut node = if free_lateral { 1i32 } else { 2i32 };
         while let Some((row, header)) = nodes.next() {
             let stop = nodes.peek().map_or(reach.len(), |(index, _)| *index);
             let block = &reach[row + 1..stop];
@@ -137,15 +149,22 @@ impl River {
                             station,
                             [left, channel, right],
                             legacy_1d,
+                            free_lateral,
                         )
                         .with_context(|| format!("cross section {station}"))?,
                     );
                 }
-                "6" if !legacy_1d => {
+                "6" if !legacy_1d || free_lateral => {
                     let upstream = sections.last().context("lateral has no upstream section")?;
                     laterals.push(
-                        Lateral::parse(&block[..end], station, &upstream.station, node)
-                            .with_context(|| format!("lateral structure {station}"))?,
+                        Lateral::parse(
+                            &block[..end],
+                            station,
+                            &upstream.station,
+                            node,
+                            free_lateral,
+                        )
+                        .with_context(|| format!("lateral structure {station}"))?,
                     );
                 }
                 _ => anyhow::bail!("river node type {kind} is outside the mixed writer scope"),
@@ -163,40 +182,75 @@ impl River {
 }
 
 impl Lateral {
-    fn parse(lines: &[&str], station: &str, upstream: &str, default_node: i32) -> Result<Self> {
-        ensure!(parse_hec702_f64(station).is_ok(), "invalid lateral station");
+    fn parse(
+        lines: &[&str],
+        station: &str,
+        upstream: &str,
+        default_node: i32,
+        free_outflow: bool,
+    ) -> Result<Self> {
+        ensure!(
+            parse_hec702_f64(station).is_ok(),
+            "invalid lateral station"
+        );
         let ["", "", "", area] = fields(required(lines, "Lateral Weir End=")?)? else {
             anyhow::bail!("lateral tailwater must name a 2D area");
         };
-        ensure!(!area.is_empty(), "missing lateral tailwater area");
+        ensure!(
+            area.is_empty() == free_outflow,
+            "unqualified lateral tailwater"
+        );
         for key in [
             "Lateral Weir Type=",
             "Lateral Weir Flap Gates=",
             "Lateral Weir TW Multiple XS=",
-            "LW OverFlow Method 2D=",
-            "LW OverFlow Use Velocity Into 2D=",
         ] {
             ensure!(required(lines, key)? == "0", "unqualified control {key}");
         }
+        if !free_outflow {
+            for key in [
+                "LW OverFlow Method 2D=",
+                "LW OverFlow Use Velocity Into 2D=",
+            ] {
+                ensure!(required(lines, key)? == "0", "unqualified control {key}");
+            }
+        }
         ensure!(
-            required(lines, "Lateral Weir Hagers EQN=")?
+            required(lines, "LW Div RC=")?
                 .split(',')
                 .next()
                 .map(str::trim)
                 == Some("0")
-                && required(lines, "LW Div RC=")?
-                    .split(',')
-                    .next()
-                    .map(str::trim)
-                    == Some("0")
                 && !lines
                     .iter()
                     .any(|l| l.starts_with("Lateral Gate") || l.starts_with("Lateral Culvert")),
             "unqualified lateral rating or structure option"
         );
+        let hager_card = required(lines, "Lateral Weir Hagers EQN=")?;
+        let hager = if free_outflow {
+            let ["1", coefficient, height, slope, "", ""] = fields(hager_card)? else {
+                anyhow::bail!("expected basic Hager weir controls");
+            };
+            let values = [number(coefficient)?, number(height)?, number(slope)?];
+            ensure!(
+                values.iter().all(|&v| v > 0.0) && flag(lines, "Lateral Weir Is Sharp=")?,
+                "expected positive Hager coefficients on a sharp crest"
+            );
+            Some(values)
+        } else {
+            ensure!(
+                hager_card.split(',').next().map(str::trim) == Some("0"),
+                "unqualified Hager weir"
+            );
+            None
+        };
         let upstream_position = required(lines, "Lateral Weir Pos=")?.parse()?;
         ensure!(
-            matches!(upstream_position, 0 | 3),
+            if free_outflow {
+                upstream_position == 2
+            } else {
+                matches!(upstream_position, 0 | 3)
+            },
             "unqualified lateral headwater position"
         );
         let [downstream_position, downstream_distance] =
@@ -211,7 +265,17 @@ impl Lateral {
         };
         let width = number(required(lines, "Lateral Weir WD=")?)?;
         let coefficient = number(required(lines, "Lateral Weir Coef=")?)?;
-        let centerline = coords(lines, "Lateral Weir Centerline=", 2)?;
+        let centerline = if free_outflow {
+            ensure!(
+                required(lines, "Lateral Weir Centerline=")? == "0"
+                    && downstream_position == "0"
+                    && downstream_distance.is_empty(),
+                "expected an undrawn free-outflow weir"
+            );
+            Vec::new()
+        } else {
+            coords(lines, "Lateral Weir Centerline=", 2)?
+        };
         let profile = fixed::<8>(lines, "Lateral Weir SE=", 2)?
             .as_chunks::<2>()
             .0
@@ -236,9 +300,27 @@ impl Lateral {
                 .collect()
         };
         let overrides = [
-            flag(lines, "Lateral Weir HW RS User Defined=")?,
-            flag(lines, "Lateral Weir TW RS User Defined=")?,
-        ];
+            "Lateral Weir HW RS User Defined=",
+            "Lateral Weir TW RS User Defined=",
+        ]
+        .map(|key| {
+            if free_outflow && super::field(lines, key).is_none() {
+                Ok(false)
+            } else {
+                flag(lines, key)
+            }
+        });
+        let [headwater_override, tailwater_override] = overrides;
+        let overrides = [headwater_override?, tailwater_override?];
+        ensure!(
+            !free_outflow
+                || (!overrides.into_iter().any(|enabled| enabled)
+                    && !lines
+                        .iter()
+                        .any(|line| line.starts_with("Lateral Weir HW RS Station=")
+                            || line.starts_with("Lateral Weir TW RS Station="))),
+            "free-outflow weir overrides are unqualified"
+        );
         let mut stations = [Vec::new(), Vec::new()];
         if overrides.iter().any(|b| *b) {
             stations = [
@@ -256,6 +338,7 @@ impl Lateral {
             station: station.to_owned(),
             upstream: upstream.to_owned(),
             area: area.to_owned(),
+            hager,
             edited: native_date(required(lines, "Node Last Edited Time=")?)?,
             centerline,
             profile,
@@ -276,7 +359,13 @@ impl Lateral {
 }
 
 impl CrossSection {
-    fn parse(lines: &[&str], station: &str, lengths: [&str; 3], legacy_1d: bool) -> Result<Self> {
+    fn parse(
+        lines: &[&str],
+        station: &str,
+        lengths: [&str; 3],
+        legacy_1d: bool,
+        free_lateral: bool,
+    ) -> Result<Self> {
         ensure!(
             !lines.iter().any(|line| {
                 ["#XS Levee=", "#XS Block=", "XS Lid=", "Pilot Channel="]
@@ -315,9 +404,18 @@ impl CrossSection {
                 && banks[1] <= profile[profile.len() - 1][0],
             "invalid bank stations"
         );
-        let [start, step, count] = fields(required(lines, "XS HTab Starting El and Incr=")?)?;
-        let elevation_count = count.parse::<i32>()?;
-        let elevation_step = number(step)?;
+        let grid_key = "XS HTab Starting El and Incr=";
+        let (elevation_start, elevation_step, elevation_count) = match super::field(lines, grid_key)
+        {
+            None if free_lateral => {
+                let bed = profile.iter().map(|p| p[1]).fold(f32::INFINITY, f32::min);
+                (bed + 0.5, 0.98, 20)
+            }
+            _ => {
+                let [start, step, count] = fields(required(lines, grid_key)?)?;
+                (number(start)?, number(step)?, count.parse::<i32>()?)
+            }
+        };
         let slices = match super::field(lines, "XS HTab Horizontal Distribution=") {
             None if legacy_1d => [5; 3],
             _ => super::csv::<i32, 3>(required(lines, "XS HTab Horizontal Distribution=")?)?,
@@ -345,6 +443,11 @@ impl CrossSection {
         let ineffective_block_mode = !basic && !ineffective.is_empty();
         Ok(Self {
             station: station.to_owned(),
+            description: if free_lateral {
+                section_description(lines)?
+            } else {
+                String::new()
+            },
             edited: native_date(required(lines, "Node Last Edited Time=")?)?,
             lengths,
             banks,
@@ -359,12 +462,36 @@ impl CrossSection {
                 None
             },
             expansion_contraction,
-            elevation_start: number(start)?,
+            elevation_start,
             elevation_step,
             elevation_count,
             slices,
         })
     }
+}
+
+fn section_description(lines: &[&str]) -> Result<String> {
+    let Some((i, _)) = lines
+        .iter()
+        .enumerate()
+        .find(|(_, l)| *l == &"BEGIN DESCRIPTION:")
+    else {
+        return Ok(String::new());
+    };
+    let remaining = &lines[i + 1..];
+    let end = remaining
+        .iter()
+        .position(|l| *l == "END DESCRIPTION:")
+        .context("unterminated cross-section description")?;
+    ensure!(
+        end <= 1,
+        "multiline cross-section description is unqualified"
+    );
+    Ok(remaining[..end]
+        .first()
+        .copied()
+        .unwrap_or_default()
+        .to_owned())
 }
 
 fn header<'a>(lines: &'a [&'a str], key: &str) -> Option<(&'a str, &'a [&'a str])> {

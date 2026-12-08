@@ -76,7 +76,7 @@ pub fn append(file: &mut File, river: &River) -> io::Result<()> {
             (&river.names[1][..], 16),
             (&xs.station[..], 8),
             ("", 16),
-            ("", 512),
+            (&xs.description, 512),
         ] {
             text_field(&mut rows, value, width)?;
         }
@@ -381,6 +381,7 @@ mod tests {
 
     fn with_sections() -> River {
         let section = |station: &str, y: f64| CrossSection {
+            description: String::new(),
             station: station.into(),
             edited: "01Dec2026 12:00:00".into(),
             lengths: [10.0; 3],

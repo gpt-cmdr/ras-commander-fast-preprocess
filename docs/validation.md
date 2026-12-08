@@ -1719,6 +1719,26 @@ structure and remains outside the standalone 1D scope. The other two
 structure-free cases in the 43-pin 1D ledger, Mixed Flow Regime g01 and
 Ungaged Area Inflows g02, lack authored GIS cut lines and were refused.
 
+### Single-reach free-outflow lateral weir
+
+The public command built HagerLatWeir g04 from the authored project and
+geometry files alone. The English-unit reach is straight. Each cross-section
+cut has a vertex at the reach crossing and the bank stations are at the cut
+endpoints. The single sharp-crested Hager weir uses the default centerline
+alignment and discharges to an unmodeled outlet. The writer also generates
+the legacy hydraulic table grids, structure profile, and lateral
+connectivity from authored data.
+
+| HEC example | Dataset paths | Unique datasets | Attribute pairs | Link paths |
+|---|---:|---:|---:|---:|
+| HagerLatWeir g04 | 99 | 95 | 86 | 118 |
+
+The Python comparator and raw Rust HDF5 export matched all datasets and
+links, including native storage and datatype messages. All 85 semantic
+attribute pairs matched byte-for-byte. Only
+`/Geometry@Geometry Time` used the observation timestamp allowance. The
+output passed `inspect` and matched all 64 products in `all --compare`.
+
 ### Mixed single-reach qualification witness
 
 A test-only carrier-free witness compiles the authored reach, cross sections,

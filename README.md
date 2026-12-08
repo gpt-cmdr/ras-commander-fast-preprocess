@@ -119,7 +119,10 @@ including the terrain and land-cover file dates.
 For a qualified structure-free 1D reach in English units, pass the project and
 the authored geometry with GIS cut lines and explicit cross-section hydraulic
 table grids. This path generates the banks, edges, and interpolation surfaces
-from authored coordinates without a mesh handoff or raster layers.
+from authored coordinates without a mesh handoff or raster layers. A straight
+reach with one sharp-crested Hager lateral weir discharging to an unmodeled
+outlet also qualifies with the endpoint-bank layout described in the
+[carrier-free validation record](docs/validation.md#single-reach-free-outflow-lateral-weir).
 
 ```text
 ras-preprocess build-hdf --prj Project.prj --geom Project.g01 --out-hdf Project.g01.hdf

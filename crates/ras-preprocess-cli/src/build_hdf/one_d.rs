@@ -1,4 +1,4 @@
-//! Standalone geometry assembly for a structure-free, single-reach 1D river.
+//! Standalone geometry assembly for a single-reach 1D river.
 
 use super::{
     Args, complete, dates::RasterDates, mapper_geometry, placeholder, products, project_geometry,
@@ -18,6 +18,14 @@ use ras_commander_fast_preprocess_stage4::{
 use ras_commander_fast_preprocess_xs as xs;
 
 pub(super) fn compile(args: &Args, authored: &str, timestamp: &str) -> Result<File> {
+    compile_reach(args, authored, timestamp, false)
+}
+
+pub(super) fn compile_free_lateral(args: &Args, authored: &str, timestamp: &str) -> Result<File> {
+    compile_reach(args, authored, timestamp, true)
+}
+
+fn compile_reach(args: &Args, authored: &str, timestamp: &str, free_lateral: bool) -> Result<File> {
     ensure!(
         args.mesh_hdf.is_none(),
         "a pure 1D geometry does not accept a 2D mesh handoff"
@@ -50,14 +58,19 @@ pub(super) fn compile(args: &Args, authored: &str, timestamp: &str) -> Result<Fi
             && header.components.iter().all(|component| matches!(
                 component,
                 Component::RiverReaches | Component::CrossSections
-            )),
-        "standalone 1D geometry requires one structure-free reach"
+            ) || free_lateral
+                && *component == Component::LateralStructures),
+        "standalone 1D geometry has unqualified reach components"
     );
     ensure!(
         header.land_cover.base.is_empty() && header.land_cover.regions.is_empty(),
         "land-cover overrides are unqualified for standalone 1D geometry"
     );
-    let river = River::parse_legacy_1d(authored)?;
+    let river = if free_lateral {
+        River::parse_free_lateral_1d(authored)?
+    } else {
+        River::parse_legacy_1d(authored)?
+    };
     let mut file = File {
         attrs: vec![
             Attr::text("File Type", "HEC-RAS Results"),
@@ -104,6 +117,9 @@ pub(super) fn compile(args: &Args, authored: &str, timestamp: &str) -> Result<Fi
         }
     }
     river_hdf::append(&mut file, &river)?;
+    if free_lateral {
+        ras_commander_fast_preprocess_stage4::lateral_hdf::append(&mut file, &river)?;
+    }
     river_hdf::append_interpolation_index(&mut file, &river, [0, 1], [0, 1])?;
     let scaffold = GeometryHdf::from_bytes(&args.out_hdf, &h5write::encode(&file))?;
     let hydraulic_geometry = xs::read_geometry(&scaffold)?;
@@ -111,6 +127,37 @@ pub(super) fn compile(args: &Args, authored: &str, timestamp: &str) -> Result<Fi
     let input = xs::read_topology_input(&scaffold, Some(authored))?;
     let topology = xs::compile_topology(&input, &[])?;
     let tables = xs::tables(&hydraulic_geometry, None)?;
+    if free_lateral {
+        let weir = ras_commander_fast_preprocess_structures::compile_free_lateral_weir_map(
+            scaffold.file(),
+        )?;
+        let integer = H5Type::Int {
+            size: 4,
+            signed: true,
+        };
+        let dtype = H5Type::Compound {
+            size: 20,
+            fields: [
+                ("SID", 0, integer),
+                ("HW/TW", 4, H5Type::Str { len: 2 }),
+                ("RS/FP", 6, H5Type::Str { len: 10 }),
+                ("Station", 16, H5Type::Float { size: 4 }),
+            ]
+            .into_iter()
+            .map(|(name, offset, dtype)| h5write::Field {
+                name: name.to_owned(),
+                offset,
+                dtype,
+            })
+            .collect(),
+        };
+        file.datasets.push(placeholder::raw(
+            "Geometry/Structures/Default Weir Connectivity".to_owned(),
+            dtype,
+            weir.shape.into_iter().map(|dim| dim as u64).collect(),
+            weir.bytes,
+        ));
+    }
     file.group_attrs.push((
         xs::XSEC_PROPERTIES.to_owned(),
         vec![placeholder::i32_attr(
@@ -121,8 +168,25 @@ pub(super) fn compile(args: &Args, authored: &str, timestamp: &str) -> Result<Fi
     placeholder::append_xs_tables(&mut file, tables, project.units == Units::Si);
     placeholder::append_topology(&mut file, topology)?;
     products::add_base_calibration(&mut file, &[], &[String::new()])?;
-    river_mapper::append(&mut file, &river)?;
+    if free_lateral {
+        river_mapper::append_schematic(&mut file, &river)?;
+    } else {
+        river_mapper::append(&mut file, &river)?;
+    }
     complete::append_metadata(&mut file, &[], 0, &[], timestamp, &RasterDates::default())?;
+    if free_lateral {
+        let count = file
+            .group_attrs
+            .iter_mut()
+            .find(|(name, _)| name == "Geometry/Structures")
+            .and_then(|(_, attrs)| {
+                attrs
+                    .iter_mut()
+                    .find(|attr| attr.name == "Lateral Structure Count")
+            })
+            .context("missing lateral structure count")?;
+        *count = placeholder::i32_attr("Lateral Structure Count", 1);
+    }
     storage::apply(&mut file)?;
     Ok(file)
 }

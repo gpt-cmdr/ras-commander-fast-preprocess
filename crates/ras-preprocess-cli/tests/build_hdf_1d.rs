@@ -196,6 +196,103 @@ fn hydraulic_tables_refuse_excessive_elevations_before_write() {
     }
 }
 
+fn free_lateral_reach() -> String {
+    let original = authored_reach()
+        .replace("Bank Sta=400,1600", "Bank Sta=0,2000")
+        .replace("XS HTab Starting El and Incr=0.1,1,18\n", "");
+    let mut geometry = original.lines().map(str::to_owned).collect::<Vec<_>>();
+    for y in [2000, 100] {
+        let i = geometry
+            .iter()
+            .position(|line| *line == format!("{:>16}{y:>16}{:>16}{y:>16}", 0, 2000))
+            .unwrap();
+        geometry[i - 1] = "XS GIS Cut Line=3".to_owned();
+        geometry[i] = format!("{:>16}{y:>16}{:>16}{y:>16}{:>16}{y:>16}", 0, 1000, 2000);
+    }
+    let insert = geometry
+        .iter()
+        .position(|line| line.starts_with("Type RM Length L Ch R =1,100,"))
+        .unwrap();
+    let lateral = format!(
+        "Type RM Length L Ch R =6,1000,,,\n\
+         Node Last Edited Time=Jan/01/2000 00:00:00\n\
+         Lateral Weir Pos=2\n\
+         Lateral Weir End=,,,\n\
+         Lateral Weir Distance=0\n\
+         Lateral Weir TW Multiple XS=0\n\
+         Lateral Weir WD=10\n\
+         Lateral Weir Coef=2\n\
+         Lateral Weir Is Sharp=-1\n\
+         Lateral Weir WSCriteria=-1\n\
+         Lateral Weir Flap Gates=0\n\
+         Lateral Weir Hagers EQN=1,2.2,10,0.00189,,\n\
+         Lateral Weir SS=0.05,0.05,\n\
+         Lateral Weir Type=0\n\
+         Lateral Weir Connection Pos and Dist=0,\n\
+         Lateral Weir SE=2\n{:>8}{:>8}{:>8}{:>8}\n\
+         Lateral Weir Centerline=0\n\
+         LW Div RC=0,False,",
+        0, 10, 100, 11,
+    );
+    geometry.insert(insert, lateral);
+    geometry.join("\n") + "\n"
+}
+
+#[test]
+fn free_outflow_lateral_builds_and_round_trips() {
+    let source = Inputs::new(&free_lateral_reach());
+    let outcome = source.build().output().unwrap();
+    assert!(
+        outcome.status.success(),
+        "{}",
+        String::from_utf8_lossy(&outcome.stderr)
+    );
+    let receipt: Value = serde_json::from_slice(&outcome.stdout).unwrap();
+    assert_eq!(receipt["wrote"], true);
+    let compared = cli()
+        .arg("all")
+        .arg(&source.output)
+        .arg("--compare")
+        .output()
+        .unwrap();
+    assert!(
+        compared.status.success(),
+        "{}",
+        String::from_utf8_lossy(&compared.stderr)
+    );
+}
+
+#[test]
+fn free_outflow_lateral_refuses_unqualified_options() {
+    let geometry = free_lateral_reach();
+    for (needle, value, reason) in [
+        (
+            "Lateral Weir End=,,,",
+            "Lateral Weir End=,,,Pool",
+            "tailwater",
+        ),
+        (
+            "Lateral Weir Is Sharp=-1",
+            "Lateral Weir Is Sharp=0",
+            "sharp crest",
+        ),
+        (
+            "XS GIS Cut Line=3",
+            "Unrecognized Geometry=3",
+            "XS GIS Cut Line",
+        ),
+        (
+            "Lateral Weir Flap Gates=0",
+            "Lateral Weir Flap Gates=-1",
+            "Flap Gates",
+        ),
+    ] {
+        let input = Inputs::new(&geometry.replace(needle, value));
+        let result = input.build().output().unwrap();
+        input.assert_refused(result, reason);
+    }
+}
+
 #[test]
 fn straight_strip_refuses_banks_on_the_same_side_of_the_center_crossing() {
     let original = authored_reach();

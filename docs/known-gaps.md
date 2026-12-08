@@ -100,19 +100,23 @@ reproduces by default and the opt-in corrections.
 
 The Windows 7.0.2 carrier-free cases cover pure 2D, one US survey foot
 storage area with an authored elevation-volume curve and one gated outlet
-to a single 2D area, and one structure-free 1D reach in English units.
+to a single 2D area, and single-reach 1D layouts in English units.
 The storage outlet layout also supports ungated internal weirs in that
 2D area. Internal weirs with authored rating curves, culverts, bridge
 openings, or gates remain outside the carrier-free scope.
 
-The 1D writer requires authored GIS cut lines for every cross section,
-explicit hydraulic table grids, a viewing rectangle, and reach and cut
-coordinates within the qualified Mapper tolerance range. The banks, edges
-and interpolation surfaces are generated from the authored reach and cuts.
-Custom Mapper line features, raster associations, SI 1D layouts, multiple
-reaches, junctions, inline or lateral structures, bridges, culverts and
-multiple openings are outside this scope. The original mixed Muncie g02
-and g04 inputs are refused.
+The 1D writer requires authored GIS cut lines for every cross section, a
+viewing rectangle, and reach and cut coordinates within the qualified Mapper
+tolerance range. The structure-free route requires explicit hydraulic table
+grids. The qualified lateral route supports one sharp-crested Hager weir
+with default centerline alignment and an unmodeled outlet. It requires a
+straight reach, bank stations at the cut endpoints, and an authored cut
+vertex at each reach crossing. The banks, edges and interpolation surfaces
+are generated from the authored reach and cuts. Other lateral layouts,
+custom Mapper line features, raster associations, SI 1D layouts, multiple
+reaches, junctions, inline structures, bridges, culverts and multiple
+openings are outside this scope. The original mixed Muncie g02 and g04
+inputs are refused.
 
 The 2D writer requires both a Mapper project and a mesh handoff. It refuses
 SI and multipart storage areas, storage-area calibration overrides, pipe

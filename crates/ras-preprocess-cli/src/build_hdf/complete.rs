@@ -50,9 +50,16 @@ fn build(args: &Args, common: &Common, zone: &TimeZone) -> Result<File> {
     let now = Timestamp::now();
     let timestamp = completion_time(args.timestamp.as_deref(), now)
         .map_err(|error| refusal(format!("{error:#}")))?;
-    if scope == Scope::River {
-        return one_d::compile(args, &text, &timestamp)
-            .map_err(|error| refusal(format!("{error:#}")));
+    match scope {
+        Scope::River => {
+            return one_d::compile(args, &text, &timestamp)
+                .map_err(|error| refusal(format!("{error:#}")));
+        }
+        Scope::FreeLateralRiver => {
+            return one_d::compile_free_lateral(args, &text, &timestamp)
+                .map_err(|error| refusal(format!("{error:#}")));
+        }
+        Scope::Mesh | Scope::Storage2d => {}
     }
     let assemble = || {
         let (input, storage_name) = if scope == Scope::Storage2d {
@@ -83,6 +90,7 @@ fn build(args: &Args, common: &Common, zone: &TimeZone) -> Result<File> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Scope {
     River,
+    FreeLateralRiver,
     Mesh,
     Storage2d,
 }
@@ -105,9 +113,13 @@ fn authored_scope(text: &str) -> Result<Scope> {
             && counts
                 .get(&Component::CrossSections)
                 .is_some_and(|&n| n >= 2)
-            && counts.len() == 2
         {
-            return Ok(Scope::River);
+            if counts.len() == 2 {
+                return Ok(Scope::River);
+            }
+            if counts.len() == 3 && counts.get(&Component::LateralStructures) == Some(&1) {
+                return Ok(Scope::FreeLateralRiver);
+            }
         }
         return Err(refusal(format!(
             "standalone 1D geometry requires one reach with cross sections and no other components: {counts:?}"
