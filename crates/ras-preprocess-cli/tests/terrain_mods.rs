@@ -194,6 +194,38 @@ fn assert_path_bitwise(case: &str, path: &std::path::Path, threads: &str) {
     }
 }
 
+#[test]
+fn legacy_levee_without_companion_bitwise() {
+    let Some(root) = std::env::var_os("RAS_PREPROCESS_LEVEE1_FIXTURE") else {
+        fixture_policy::missing(format_args!("RAS_PREPROCESS_LEVEE1_FIXTURE is unset"));
+        return;
+    };
+    let root = PathBuf::from(root);
+    assert!(!root.join("Terrain/USGSTerrain.hdf.levee1.json").exists());
+    let geometry = root.join("Example2DFloodway.g01.hdf");
+    // Run the normal CLI path on a fresh native 7.0.2 geometry containing the
+    // stored property tables. The authored terrain has no companion JSON.
+    let (report, _) = run_compare("legacy Levee1", &geometry, "4");
+    let area = &report["areas"][0];
+    assert_eq!(area["stage1"]["obstructed_faces"].as_u64(), Some(18));
+    let p = &area["parity"];
+    assert_eq!(p["stage1"]["bitwise_faces_all"].as_u64(), Some(26_654));
+    assert_eq!(p["stage2_cell_n"]["bitwise"].as_u64(), Some(13_093));
+    assert_eq!(p["stage3"]["faces_bitwise"].as_u64(), Some(26_654));
+    assert_eq!(
+        p["stage4"]["volume_all"]["bitwise_cells"].as_u64(),
+        Some(13_093)
+    );
+    assert_eq!(
+        p["stage4"]["minimum_elevation_all"]["bitwise"].as_u64(),
+        Some(13_093)
+    );
+    assert_eq!(
+        p["stage4"]["facepoints_elevation"]["bitwise"].as_u64(),
+        Some(14_378)
+    );
+}
+
 /// `all --compare`; returns the report and stderr.
 fn run_compare(case: &str, path: &std::path::Path, threads: &str) -> (serde_json::Value, String) {
     let out = bin()
