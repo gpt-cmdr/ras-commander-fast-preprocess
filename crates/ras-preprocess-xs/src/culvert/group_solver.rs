@@ -192,6 +192,8 @@ impl FlowEnergyHistory {
                 energy(lo)
             };
         }
+        // The smallest positive stored flow controls the return value even
+        // when the target lies inside the interval above the dry anchor.
         let q2 = flow(2);
         if q < q2 {
             q = q2 / 2.0;
@@ -667,6 +669,17 @@ pub(crate) fn history_flow_balance(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dry_anchor_bracket_returns_half_the_first_positive_flow() {
+        let mut history = FlowEnergyHistory::new(20.0);
+        history.push(32.0, 24.0);
+
+        assert_eq!(history.at(21.0).0, 16.0);
+        assert_eq!(history.at(23.5).0, 16.0);
+        assert_eq!(history.at(24.0).0, 32.0);
+        assert_eq!(history.at(25.0).0, 62.5);
+    }
 
     #[test]
     fn history_walk_keeps_an_exact_interior_point() {

@@ -11,6 +11,8 @@ pub struct CulvertOpeningRoadway<'a> {
     pub profile: &'a Roadway,
     pub upstream: InternalWords,
     pub downstream: InternalWords,
+    /// Use the opening's projected receiving level and energy when the
+    /// downstream approach is evaluated at the opening's station limits.
     pub receiving: Boundary,
 }
 
