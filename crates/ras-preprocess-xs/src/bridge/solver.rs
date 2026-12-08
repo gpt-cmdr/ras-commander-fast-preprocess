@@ -102,6 +102,21 @@ pub struct BridgeSolver<'a> {
     pub momentum_invalid: bool,
 }
 
+fn roadway_coupling_elevation(
+    [(low_ds, high_ds), (low_us, high_us)]: [(f32, f32); 2],
+    [road_ds, road_us]: [f32; 2],
+    tailwater: Option<f32>,
+) -> f32 {
+    // When the imposed tailwater covers both roadway crests below the
+    // low chords, roadway flow can bypass the pressurized bridge opening.
+    let roadway = road_ds.max(road_us);
+    let crest = match tailwater {
+        Some(stage) if roadway < low_ds.min(low_us) && stage > roadway => roadway,
+        _ => high_ds.max(high_us),
+    };
+    crest + 0.01
+}
+
 pub(super) fn pressure_criterion_level(stage: f32, energy: f32, fraction: f32) -> f32 {
     (energy - stage) * fraction + stage
 }
@@ -150,7 +165,7 @@ impl<'a> BridgeSolver<'a> {
     ) -> Result<PressureSolution> {
         let g = self.geometry;
         let high = &g.high_flow;
-        let [(lc_ds, hc_ds), (lc_us, hc_us)] = g.chords;
+        let [(lc_ds, hc_ds), (lc_us, _)] = g.chords;
         let explicit_tailwater = tailwater.is_some();
         let mut tailwater = self.energy.start_stage(flow, tailwater)?;
         if !explicit_tailwater && tailwater >= lc_ds {
@@ -230,7 +245,11 @@ impl<'a> BridgeSolver<'a> {
             energy.path_energy(3, r.last, flow).unwrap_or(f32::NAN)
         };
         let pressure_energy = opening(&mut self.energy, flow);
-        let d4 = hc_ds.max(hc_us) + 0.01;
+        let d4 = roadway_coupling_elevation(
+            g.chords,
+            high.roadways.each_ref().map(|road| road.lowest_crest()),
+            explicit_tailwater.then_some(tailwater),
+        );
         let convert = |energy: &mut EnergyBridge<'_>, target: f32| -> Result<(f32, f32)> {
             let entry = match std::env::var("B1_CONVERT_ENTRY").as_deref() {
                 Ok("energy") => energy.last_stages().map_or(f32::INFINITY, |s| s[3]),
@@ -731,7 +750,26 @@ pub fn select_highest(
 
 #[cfg(test)]
 mod tests {
-    use super::{MethodCode, select_highest};
+    use super::{MethodCode, roadway_coupling_elevation, select_highest};
+
+    #[test]
+    fn wetted_roadway_below_both_low_chords_starts_coupling_earlier() {
+        let chords = [(100.0, 108.0), (101.0, 109.0)];
+        let roadways = [98.0, 99.0];
+        assert_eq!(
+            roadway_coupling_elevation(chords, roadways, Some(99.5)),
+            99.01
+        );
+        assert_eq!(
+            roadway_coupling_elevation(chords, roadways, Some(99.0)),
+            109.01
+        );
+        assert_eq!(roadway_coupling_elevation(chords, roadways, None), 109.01);
+        assert_eq!(
+            roadway_coupling_elevation(chords, [98.0, 102.0], Some(103.0)),
+            109.01
+        );
+    }
 
     /// Round 9, Q6: momentum first, then Yarnell or energy only when
     /// strictly higher; ties keep the earlier method; none gives 5.
