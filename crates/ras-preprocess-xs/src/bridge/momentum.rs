@@ -595,6 +595,12 @@ pub(super) fn momentum_profile_with_control(
     let mut downstream_face_controls = false;
     for trial in 1..4 {
         let known_stage = stages[trial - 1];
+        // A subcritical crossing uses the flowing geometry at both bridge
+        // faces. A crossing that starts from critical depth at the downstream
+        // face retains the critical-stage weight references.
+        let downstream_weight_reference =
+            (trial == 2 && !downstream_face_controls && reference_stages.is_some())
+                .then(|| hydraulic_reference(&bridge.open_faces()[0], &open[0], known_stage));
         let target = known.specific_force(flow);
         let (known_index, known_point) = (trial - 1, known);
         let force = |stage: f32| -> f32 {
@@ -630,7 +636,10 @@ pub(super) fn momentum_profile_with_control(
             let p12 = p.specific_force(flow);
             // The reach length cancels between the water volume and the
             // mean bed slope. An upward bed step adds force on this march.
-            let p6 = prismatic_weight_force(known_point.area, p.area, bed_rises[trial - 1]);
+            let bed_rise = downstream_weight_reference.map_or(bed_rises[trial - 1], |reference| {
+                hydraulic_reference(&bridge.open_faces()[1], &open[1], stage) - reference
+            });
+            let p6 = prismatic_weight_force(known_point.area, p.area, bed_rise);
             let (mut p7, p8, mut p9, mut p10) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
             // p11: field C of the downstream section
             // (table) minus that of the bridge-internal section (exact) at
