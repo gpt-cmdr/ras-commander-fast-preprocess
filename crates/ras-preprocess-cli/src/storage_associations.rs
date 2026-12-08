@@ -271,8 +271,8 @@ pub(crate) fn compute(
         check_calibration_groups(&configured, &geom.member_names()?.0)?;
     }
     ensure!(
-        qualified_layout || qualified_one_d,
-        "storage-area associations require a qualified storage-area and 2D or 1D layout"
+        qualified_layout || (qualification_replay && qualified_one_d),
+        "storage-area associations require 2D flow areas and no 1D river components"
     );
     ensure!(
         groups.len() == configured.len()
@@ -305,7 +305,7 @@ pub(crate) fn compute(
     );
     let polygons = polygons
         .into_iter()
-        .map(|parts| sampling_polygon(parts, qualification_replay || qualified_one_d))
+        .map(|parts| sampling_polygon(parts, qualification_replay))
         .collect::<Result<Vec<_>>>()?;
 
     let dir = geometry
@@ -343,7 +343,7 @@ pub(crate) fn compute(
                 qualified_layer(&layer, name, expected),
                 "{name}: unsupported storage-area classification layer"
             );
-            if qualified_one_d || additional_method {
+            if additional_method {
                 ensure!(
                     root.file_version.as_deref() == Some(crate::scope::XS_FILE_VERSION)
                         && attrs
@@ -351,10 +351,6 @@ pub(crate) fn compute(
                             .and_then(AttrValue::as_str)
                             .is_some_and(|value| value.trim().eq_ignore_ascii_case("true")),
                     "{name}: storage-area associations require a completed HEC-RAS 7.0.2 geometry"
-                );
-                ensure!(
-                    !qualified_one_d || !additional_method,
-                    "{name}: this infiltration method requires the qualified storage-area and 2D layout"
                 );
             }
         } else {
@@ -409,7 +405,7 @@ pub(crate) fn compute(
         let (child_groups, names) = group.member_names()?;
         products.extend(implicit_spiral_factor(
             name,
-            qualified_one_d,
+            qualification_replay && qualified_one_d,
             &params.names,
             &names,
             samples.len(),

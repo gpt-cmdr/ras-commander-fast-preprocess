@@ -273,6 +273,16 @@ class StorageAssociationWritebackTest(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "qualification replay is comparison-only"):
             self.validate()
 
+    def test_one_d_storage_associations_are_comparison_only(self):
+        self.manifest["one_d"] = {"bundle": "xs"}
+        with self.assertRaisesRegex(ValidationError, "1D storage-area associations are comparison-only"):
+            self.validate()
+        del self.manifest["one_d"]
+        with h5py.File(self.target, "r+") as f:
+            f["Geometry/Cross Sections/Attributes"] = np.zeros(1)
+        with self.assertRaisesRegex(ValidationError, "1D storage-area associations are comparison-only"):
+            self.validate()
+
     def test_target_calibration_is_refused(self):
         with h5py.File(self.target, "r+") as f:
             f.create_group(f"Geometry/{self.family}")

@@ -405,6 +405,10 @@ def validate_storage_associations(
     _check(families == references.keys() == sources.keys(), "storage-area association inputs are incomplete")
     _check(STORAGE_POLYGON_AREA in geom_arrays, "storage-area association bundle is missing Polygon Area")
     geometry = f["Geometry"]
+    _check(
+        not manifest.get("one_d") and "Cross Sections" not in geometry and "Rivers" not in geometry,
+        "1D storage-area associations are comparison-only",
+    )
     parent = target.parent.resolve()
     count = f[f"{STORAGE_GROUP}/Attributes"].shape[0]
     for family in families:
@@ -417,16 +421,12 @@ def validate_storage_associations(
             ref = (ref.decode() if isinstance(ref, bytes) else str(ref)).strip()
             _check(ref == references[family], f"{prefix}: association reference changed")
         kind = _validate_storage_source_graph(parent, family, references[family], sources[family])
-        one_d = bool(manifest.get("one_d")) and not manifest.get("areas")
         if family == "Infiltration":
             parameters = STORAGE_INFILTRATION_COLUMNS.get(kind)
-            _check(parameters is not None and (not one_d or kind == "InfiltrationDeficitConstantLoss"),
-                   f"{prefix}: unsupported infiltration method")
+            _check(parameters is not None, f"{prefix}: unsupported infiltration method")
         else:
             _check(kind == "LandCover", f"{prefix}: unsupported classification layer")
             parameters = STORAGE_ASSOCIATION_COLUMNS[family] - {SPIRAL_FACTOR}
-            if one_d and SPIRAL_FACTOR in group:
-                parameters.add(SPIRAL_FACTOR)
         columns = parameters | STORAGE_CLASSIFICATION_COLUMNS
         if "Properties" in group:
             columns = columns | {"Properties"}
@@ -647,9 +647,8 @@ def write_back(
     manifest, arrays = load_bundle(bundle)
     geom_arrays = load_geometry_datasets(bundle, manifest)
     geom_meta = _geometry_dataset_meta(manifest)
-    has_associations = not STORAGE_ASSOCIATION_DATASETS.isdisjoint(geom_arrays)
     mixed = bool(manifest["areas"] and manifest.get("one_d"))
-    one_d = manifest.get("one_d") if mixed or has_associations else None
+    one_d = manifest.get("one_d") if mixed else None
     embedded_structures = manifest.get("structure_bundle")
     if embedded_structures is not None:
         _check(isinstance(embedded_structures, str) and Path(embedded_structures).name == embedded_structures

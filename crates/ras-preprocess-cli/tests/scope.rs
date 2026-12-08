@@ -1325,7 +1325,7 @@ fn storage_area_base_and_region_calibration_are_refused_in_normal_and_replay_mod
 }
 
 #[test]
-fn one_d_storage_area_associations_require_matching_references_and_output_groups() {
+fn one_d_storage_area_association_tables_are_refused() {
     use ras_commander_fast_preprocess_stage4::h5write::Attr;
 
     for (tag, group, attr) in [
@@ -1365,7 +1365,7 @@ fn one_d_storage_area_associations_require_matching_references_and_output_groups
         assert_eq!(refused_ids(&v), vec![("storage-areas".into(), 1)]);
         assert!(
             v["refused"]["message"].as_str().unwrap().contains(
-                "storage-area associations require matching geometry references and existing output groups"
+                "storage-area associations require 2D flow areas and no 1D river components"
             ),
             "{tag}: {v}"
         );
@@ -1483,9 +1483,9 @@ fn local_cs_geometry_with_projected_association_layer_is_refused_in_normal_and_r
 
     for (tag, extra, expected_msg) in [
         (
-            "normal-local-cs",
+            "normal-1d-refused",
             &[][..],
-            "storage-area associations require US survey feet and a supported coordinate system",
+            "storage-area associations require 2D flow areas and no 1D river components",
         ),
         (
             "replay-local-cs-vs-projcs-layer",
