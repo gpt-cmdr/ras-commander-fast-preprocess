@@ -806,8 +806,8 @@ fn validate_attributes_schema(dtype: &Datatype) -> Result<()> {
                 Kind::Str16,
                 Datatype::String {
                     size: StringSize::Fixed(16),
+                    padding: StringPadding::NullTerminate,
                     encoding: StringEncoding::Ascii,
-                    ..
                 },
             ) | (
                 Kind::U8,
@@ -1091,5 +1091,63 @@ mod tests {
         ] {
             assert!(!valid_fast_mesh_writer(invalid), "{invalid:?}");
         }
+    }
+
+    #[test]
+    fn attributes_schema_requires_null_terminated_name_padding() {
+        use hdf5_reader::CompoundField;
+
+        let make = |padding: StringPadding| {
+            let f32_t = Datatype::FloatingPoint {
+                size: 4,
+                byte_order: ByteOrder::LittleEndian,
+            };
+            let u8_t = Datatype::FixedPoint {
+                size: 1,
+                signed: false,
+                byte_order: ByteOrder::LittleEndian,
+            };
+            let i32_t = Datatype::FixedPoint {
+                size: 4,
+                signed: true,
+                byte_order: ByteOrder::LittleEndian,
+            };
+            let name_t = Datatype::String {
+                size: StringSize::Fixed(16),
+                padding,
+                encoding: StringEncoding::Ascii,
+            };
+            let fields = [
+                ("Name", 0, name_t),
+                ("Locked", 16, u8_t.clone()),
+                ("Mann", 17, f32_t.clone()),
+                ("Multiple Face Mann n", 21, u8_t.clone()),
+                ("Composite LC", 22, u8_t),
+                ("Cell Vol Tol", 23, f32_t.clone()),
+                ("Cell Min Area Fraction", 27, f32_t.clone()),
+                ("Face Profile Tol", 31, f32_t.clone()),
+                ("Face Area Tol", 35, f32_t.clone()),
+                ("Face Conv Ratio", 39, f32_t.clone()),
+                ("Laminar Depth", 43, f32_t.clone()),
+                ("Min Face Length Ratio", 47, f32_t.clone()),
+                ("Spacing dx", 51, f32_t.clone()),
+                ("Spacing dy", 55, f32_t.clone()),
+                ("Shift dx", 59, f32_t.clone()),
+                ("Shift dy", 63, f32_t),
+                ("Cell Count", 67, i32_t),
+            ]
+            .into_iter()
+            .map(|(name, byte_offset, datatype)| CompoundField {
+                name: name.to_string(),
+                byte_offset,
+                datatype,
+            })
+            .collect();
+            Datatype::Compound { size: 71, fields }
+        };
+
+        assert!(validate_attributes_schema(&make(StringPadding::NullTerminate)).is_ok());
+        assert!(validate_attributes_schema(&make(StringPadding::SpacePad)).is_err());
+        assert!(validate_attributes_schema(&make(StringPadding::NullPad)).is_err());
     }
 }
