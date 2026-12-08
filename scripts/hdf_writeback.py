@@ -553,7 +553,14 @@ def _mixed_regions(bundle: Path, manifest: dict) -> dict[str, np.ndarray]:
     return arrays
 
 
-def _verify_connectivity(f: h5py.File, conn: dict, expected: dict, raw_read) -> None:
+def _verify_connectivity(
+    f: h5py.File,
+    conn: dict,
+    expected: dict,
+    raw_read,
+    *,
+    skip_value_check: set[str] | frozenset[str] = frozenset(),
+) -> None:
     for path in conn["groups"]:
         _check(path in f and isinstance(f[path], h5py.Group), f"{path}: connectivity group is absent")
         datasets = set()
@@ -564,6 +571,10 @@ def _verify_connectivity(f: h5py.File, conn: dict, expected: dict, raw_read) -> 
     for path, a in expected.items():
         _check(path in f and isinstance(f[path], h5py.Dataset), f"{path}: compiled dataset is absent")
         d = f[path]
+        if path in skip_value_check:
+            _check(d.shape == a.shape and d.dtype == a.dtype,
+                   f"{path}: native shape or dtype differs from the generated table")
+            continue
         _check(d.shape == a.shape and d.dtype == a.dtype and raw_read(d) == a.tobytes(),
                f"{path}: native connectivity differs from the generated table")
     for group, name, value in conn.get("attributes", []):
@@ -622,6 +633,10 @@ def write_back(
             a, b = geom_arrays[path], xs_arrays[path]
             _check(a.dtype == b.dtype and a.shape == b.shape and a.tobytes() == b.tobytes(),
                    f"{path}: conflicting products in the enclosing and nested bundles")
+        for path in geom_arrays.keys() & verified_tables.keys():
+            a, b = geom_arrays[path], verified_tables[path]
+            _check(a.dtype == b.dtype and a.shape == b.shape and a.tobytes() == b.tobytes(),
+                   f"{path}: conflicting products in the enclosing and nested connectivity bundles")
         if structure_bundle is not None:
             weir_source, group, structure_arrays = structures.read_bundle(structure_bundle, False)
             _check(group == structures.GROUP,
@@ -648,6 +663,10 @@ def write_back(
                 units = units.decode() if isinstance(units, bytes) else units
                 _check(units.strip().lower() == "us customary",
                        "storage-area association write-back requires US Customary geometry")
+                proj = f.attrs.get("Projection", "")
+                proj = (proj.decode() if isinstance(proj, bytes) else str(proj)).strip()
+                _check(proj.startswith("PROJCS["),
+                       "storage-area association write-back requires a projected CRS (LOCAL_CS is comparison-only)")
                 info = f[f"{STORAGE_GROUP}/Polygon Info"][()]
                 _check(info.ndim == 2 and info.shape[1] == 4 and bool(np.all(info[:, 3] <= 1)),
                        "multipart storage-area polygons require native preprocessing")
@@ -679,7 +698,14 @@ def write_back(
                 if mixed and region_attributes is not None and region_attributes.size:
                     _check(len(region_tables) == len(REGION_DATASETS),
                            "mixed write-back requires the full land-cover region bundle")
-                _verify_connectivity(f, conn, verified_tables | region_tables, xs.raw_read)
+                writable_verified = geom_arrays.keys() & verified_tables.keys()
+                _verify_connectivity(
+                    f,
+                    conn,
+                    verified_tables | region_tables,
+                    xs.raw_read,
+                    skip_value_check=writable_verified,
+                )
                 for path, a in xs_arrays.items():
                     _check(path in f, f"{path}: the writer never creates datasets")
                     _check_replacement(f[path], a)

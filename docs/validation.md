@@ -1611,15 +1611,21 @@ authored section identities and verifies the target's auxiliary layout before wr
 
 ## Storage-area association comparison replay
 
-Use normal `all --compare --out <bundle>` on a completed geometry with the
-qualified association tables. Apply the enclosing bundle to a disposable copy
-with `scripts/hdf_writeback.py`. The HEC-RAS 7.0.2 scope includes single-soils
-Green-Ampt and land-cover/soils SCS Curve Number in projected storage-area plus
-2D geometries. Qualified 1D geometries support Deficit & Constant and Percent
-Impervious with projected or local US survey foot coordinates.
+Use normal `all --compare --out <bundle>` on a completed projected US survey
+foot (`PROJCS`) geometry with the qualified association tables. Apply the
+enclosing bundle to a disposable copy with `scripts/hdf_writeback.py`. The
+HEC-RAS 7.0.2 production scope includes single-soils Green-Ampt and
+land-cover/soils SCS Curve Number in projected storage-area plus 2D
+geometries, and Deficit & Constant and Percent Impervious in projected 1D
+geometries. Each newly promoted variant is qualified on 1 retained Windows
+HEC-RAS 7.0.2 fixture per variant (table below).
 
-Use `all --compare --storage-association-replay` to inspect additional layouts.
-Its bundles are comparison-only.
+Use `all --compare --storage-association-replay` to inspect additional layouts,
+including `LOCAL_CS` 1D storage-area geometries such as the Beaver derivative.
+Its bundles are comparison-only and are refused by `scripts/hdf_writeback.py`.
+Mismatched geometry and association-layer CRS families (for example a
+`LOCAL_CS` geometry paired with a `PROJCS` classification layer) are refused
+fail-closed in both normal and comparison-replay modes.
 
 The following controlled derivatives of public HEC examples matched retained
 Windows HEC-RAS 7.0.2 outputs in dataset type, shape, and bytes.

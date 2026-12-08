@@ -286,7 +286,7 @@ pub(crate) fn compute(
         projected_sampling_units(
             root.units_system.as_deref(),
             root.projection.as_deref(),
-            qualification_replay || qualified_one_d,
+            qualification_replay,
         ),
         "storage-area associations require US survey feet and a supported coordinate system"
     );
@@ -329,6 +329,9 @@ pub(crate) fn compute(
         );
         let (path, sources) = SourceGraph::read(&dir, &canonical_dir, reference)
             .with_context(|| format!("reading storage-area {name} sources"))?;
+        let layer_meta = ClassificationLayerFile::open(&path)
+            .with_context(|| format!("opening storage-area {name} layer {}", path.display()))?;
+        check_layer_file_crs(root.projection.as_deref(), &layer_meta, name)?;
         let layer = AssociationLayer::open(&path)
             .with_context(|| format!("opening storage-area {name} layer {}", path.display()))?;
         let layer_file = layer.file();
@@ -470,6 +473,59 @@ fn implicit_spiral_factor(
         shape: vec![count],
         bytes: 0.0_f32.to_le_bytes().repeat(count),
     })
+}
+
+fn wkt_crs_family(wkt: &str) -> &'static str {
+    let wkt = wkt.trim();
+    if wkt.starts_with("PROJCS[") {
+        "PROJCS"
+    } else if wkt.starts_with("LOCAL_CS[") {
+        "LOCAL_CS"
+    } else if wkt.starts_with("GEOGCS[") {
+        "GEOGCS"
+    } else {
+        "OTHER"
+    }
+}
+
+fn crs_family_compatible(geom_projection: Option<&str>, layer_projection: Option<&str>) -> bool {
+    let Some(layer_wkt) = layer_projection.map(str::trim).filter(|s| !s.is_empty()) else {
+        return true;
+    };
+    let Some(geom_wkt) = geom_projection.map(str::trim).filter(|s| !s.is_empty()) else {
+        return false;
+    };
+    let geom_kind = wkt_crs_family(geom_wkt);
+    let layer_kind = wkt_crs_family(layer_wkt);
+    matches!(
+        (geom_kind, layer_kind),
+        ("PROJCS", "PROJCS") | ("LOCAL_CS", "LOCAL_CS")
+    )
+}
+
+fn check_layer_file_crs(
+    geom_projection: Option<&str>,
+    layer: &ClassificationLayerFile,
+    family: &str,
+) -> Result<()> {
+    let check_one = |proj: Option<&str>| -> Result<()> {
+        ensure!(
+            crs_family_compatible(geom_projection, proj),
+            "{family}: association layer CRS does not match the geometry coordinate system"
+        );
+        Ok(())
+    };
+    check_one(layer.projection.as_deref())?;
+    for (dep_path, _) in &layer.virtual_dependencies {
+        let dep = ClassificationLayerFile::open(dep_path).with_context(|| {
+            format!(
+                "opening storage-area {family} dependency {}",
+                dep_path.display()
+            )
+        })?;
+        check_one(dep.projection.as_deref())?;
+    }
+    Ok(())
 }
 
 pub(crate) fn projected_sampling_units(
@@ -894,6 +950,27 @@ mod tests {
             local_feet,
             true
         ));
+    }
+
+    #[test]
+    fn mismatched_geometry_and_association_layer_crs_families_are_refused() {
+        let proj_pa = Some(r#"PROJCS["NAD_1983_PA_North",UNIT["Foot_US",0.3048006096012192]]"#);
+        let proj_la =
+            Some(r#"PROJCS["NAD83 / Louisiana South (ftUS)",UNIT["Foot_US",0.3048006096]]"#);
+        let local_ft = Some(r#"LOCAL_CS["Example",UNIT["Foot_US",0.3048006096012192]]"#);
+        let geog = Some(r#"GEOGCS["GCS_WGS_1984",UNIT["Degree",0.0174532925199433]]"#);
+
+        // LOCAL_CS geometry paired with a projected or geographic layer is refused fail-closed.
+        assert!(!crs_family_compatible(local_ft, proj_pa));
+        assert!(!crs_family_compatible(local_ft, geog));
+        // Projected geometry paired with a local or geographic layer is refused fail-closed.
+        assert!(!crs_family_compatible(proj_pa, local_ft));
+        assert!(!crs_family_compatible(proj_pa, geog));
+        // Matching CRS families (and untagged synthetic layers) pass.
+        assert!(crs_family_compatible(proj_pa, proj_la));
+        assert!(crs_family_compatible(local_ft, local_ft));
+        assert!(crs_family_compatible(local_ft, None));
+        assert!(crs_family_compatible(proj_pa, None));
     }
 
     #[test]

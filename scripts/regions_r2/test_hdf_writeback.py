@@ -232,6 +232,9 @@ class StorageAssociationWritebackTest(unittest.TestCase):
         with h5py.File(self.target, "r+") as f:
             f.attrs["File Version"] = np.bytes_("HEC-RAS 7.0.2 October 2026")
             f.attrs["Units System"] = np.bytes_("US Customary")
+            f.attrs["Projection"] = np.bytes_(
+                'PROJCS["Example",UNIT["Foot_US",0.3048006096012192]]'
+            )
             f["Geometry"].attrs["Complete Geometry"] = np.bytes_("True")
             storage = f["Geometry/Storage Areas"]
             storage["Polygon Info"] = np.array([[0, 4, 0, 1]], dtype="<i4")
@@ -275,6 +278,51 @@ class StorageAssociationWritebackTest(unittest.TestCase):
             f.create_group(f"Geometry/{self.family}")
         with self.assertRaisesRegex(ValidationError, "calibration is unsupported"):
             self.validate()
+
+    def test_local_cs_target_is_refused_in_production_write_back(self):
+        with h5py.File(self.target, "r+") as f:
+            f.attrs["File Version"] = np.bytes_("HEC-RAS 7.0.2 October 2026")
+            f.attrs["Units System"] = np.bytes_("US Customary")
+            f.attrs["Projection"] = np.bytes_(
+                'LOCAL_CS["Example",UNIT["Foot_US",0.3048006096012192]]'
+            )
+            f["Geometry"].attrs["Complete Geometry"] = np.bytes_("True")
+            storage = f["Geometry/Storage Areas"]
+            storage["Polygon Info"] = np.array([[0, 4, 0, 1]], dtype="<i4")
+            storage["Polygon Parts"] = np.array([[0, 4]], dtype="<i4")
+            storage["Polygon Points"] = np.array([[0, 0], [0, 1], [1, 0], [0, 0]], dtype="<f8")
+            polygon_sha = storage_polygon_inputs_sha256(f)
+        self.manifest.update(areas=[], datasets=[], geometry_datasets=[])
+        bundle = self.root / "bundle_local"
+        bundle.mkdir()
+        for ix, (path, values) in enumerate(self.arrays.items()):
+            file = f"{ix}.bin"
+            values.tofile(bundle / file)
+            self.manifest["geometry_datasets"].append({
+                "dataset": path, "dtype": values.dtype.str, "shape": values.shape, "file": file,
+                "source_inputs_sha256": polygon_sha,
+            })
+        (bundle / "manifest.json").write_text(json.dumps(self.manifest), encoding="utf-8")
+        with self.assertRaisesRegex(ValidationError, "projected CRS"):
+            write_back(self.target, bundle)
+
+    def test_verify_connectivity_skips_prewrite_bytes_only_for_writable_polygon_area(self):
+        from hdf_writeback import _verify_connectivity
+        from xs_tables.write_back import raw_read
+
+        with h5py.File(self.target, "r+") as f:
+            f[STORAGE_POLYGON_AREA][...] = np.array([0.0])
+            expected = {STORAGE_POLYGON_AREA: np.array([1.0])}
+            conn = {"groups": [], "attributes": []}
+            with self.assertRaisesRegex(ValidationError, "native connectivity differs"):
+                _verify_connectivity(f, conn, expected, raw_read)
+            _verify_connectivity(
+                f,
+                conn,
+                expected,
+                raw_read,
+                skip_value_check={STORAGE_POLYGON_AREA},
+            )
 
 
 if __name__ == "__main__":

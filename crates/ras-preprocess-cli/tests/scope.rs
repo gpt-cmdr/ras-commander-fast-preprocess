@@ -1373,6 +1373,151 @@ fn one_d_storage_area_associations_require_matching_references_and_output_groups
     }
 }
 
+#[test]
+fn local_cs_geometry_with_projected_association_layer_is_refused_in_normal_and_replay_modes() {
+    use ras_commander_fast_preprocess_stage4::h5write::{
+        self, Attr, Dataset, File, H5Type, Storage,
+    };
+
+    let dir = temp_dir("sa-local-cs-crs-mismatch");
+    let layer_path = dir.join("landcover.hdf");
+    let layer = File {
+        attrs: vec![
+            Attr::text("LC Type", "LandCover"),
+            Attr::text(
+                "Projection",
+                r#"PROJCS["NAD_1983_StatePlane_Pennsylvania_North_FIPS_3701_Feet",UNIT["Foot_US",0.3048006096012192]]"#,
+            ),
+        ],
+        ..File::default()
+    };
+    std::fs::write(&layer_path, h5write::encode(&layer)).unwrap();
+    std::fs::write(dir.join("landcover.tif"), b"stub").unwrap();
+
+    let i32_t = H5Type::Int {
+        size: 4,
+        signed: true,
+    };
+    let f64_t = H5Type::Float { size: 8 };
+    let poly_info: Vec<u8> = [0_i32, 5, 0, 1]
+        .into_iter()
+        .flat_map(i32::to_le_bytes)
+        .collect();
+    let poly_parts: Vec<u8> = [0_i32, 5].into_iter().flat_map(i32::to_le_bytes).collect();
+    let poly_points: Vec<u8> = [0.0_f64, 0.0, 0.0, 10.0, 10.0, 10.0, 10.0, 0.0, 0.0, 0.0]
+        .into_iter()
+        .flat_map(f64::to_le_bytes)
+        .collect();
+    let ds = |name: &str, dtype: H5Type, shape: Vec<u64>, data: Vec<u8>, fill_len: usize| Dataset {
+        name: name.into(),
+        dtype,
+        shape: Some(shape),
+        max_shape: None,
+        data,
+        fill: vec![0u8; fill_len],
+        storage: Storage::default(),
+        attrs: Vec::new(),
+    };
+    let geom_path = dir.join("local_1d.g01.hdf");
+    let geom = File {
+        attrs: vec![
+            Attr::text("File Version", "HEC-RAS 7.0.2 October 2026"),
+            Attr::text("Units System", "US Customary"),
+            Attr::text(
+                "Projection",
+                r#"LOCAL_CS["Example",UNIT["Foot_US",0.3048006096012192]]"#,
+            ),
+        ],
+        group_attrs: vec![
+            (
+                "Geometry".into(),
+                vec![
+                    Attr::text("Complete Geometry", "True"),
+                    Attr::text("Percent Impervious Filename", "landcover.hdf"),
+                ],
+            ),
+            (
+                "Geometry/Storage Areas/Percent Impervious".into(),
+                vec![Attr::text("Percent Impervious Filename", "landcover.hdf")],
+            ),
+        ],
+        datasets: vec![
+            ds(
+                "Geometry/Cross Sections/Attributes",
+                i32_t.clone(),
+                vec![1],
+                0_i32.to_le_bytes().to_vec(),
+                4,
+            ),
+            ds(
+                "Geometry/Storage Areas/Attributes",
+                i32_t.clone(),
+                vec![1],
+                0_i32.to_le_bytes().to_vec(),
+                4,
+            ),
+            ds(
+                "Geometry/Storage Areas/Polygon Info",
+                i32_t.clone(),
+                vec![1, 4],
+                poly_info,
+                4,
+            ),
+            ds(
+                "Geometry/Storage Areas/Polygon Parts",
+                i32_t,
+                vec![1, 2],
+                poly_parts,
+                4,
+            ),
+            ds(
+                "Geometry/Storage Areas/Polygon Points",
+                f64_t,
+                vec![5, 2],
+                poly_points,
+                8,
+            ),
+        ],
+    };
+    std::fs::write(&geom_path, h5write::encode(&geom)).unwrap();
+
+    for (tag, extra, expected_msg) in [
+        (
+            "normal-local-cs",
+            &[][..],
+            "storage-area associations require US survey feet and a supported coordinate system",
+        ),
+        (
+            "replay-local-cs-vs-projcs-layer",
+            &["--compare", "--storage-association-replay"][..],
+            "association layer CRS does not match the geometry coordinate system",
+        ),
+    ] {
+        let out_path = dir.join(format!("bundle-{tag}"));
+        let out = bin()
+            .arg("all")
+            .arg(&geom_path)
+            .args(extra)
+            .arg("--out")
+            .arg(&out_path)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(EXIT_REFUSED), "{tag}: {out:?}");
+        assert!(!out_path.exists(), "{tag}: output written");
+        let v = json(&out);
+        assert_eq!(v["wrote"], false, "{tag}: {v}");
+        assert_eq!(refused_ids(&v), vec![("storage-areas".into(), 1)]);
+        assert!(
+            v["refused"]["message"]
+                .as_str()
+                .unwrap()
+                .contains(expected_msg),
+            "{tag}: {v}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Mixed SA + 2D refuses unsupported storage-area association tables, SA/2D culvert connections, and SA/2D
 /// `Use RC Family` connections before anything is written (`reason: "sa-2d-refused"`), while
 /// mixed 1D river + SA + 2D stays refused as `unqualified-geometry-components`.
