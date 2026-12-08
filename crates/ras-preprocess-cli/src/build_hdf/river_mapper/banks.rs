@@ -6,6 +6,10 @@ use anyhow::{Context, Result, ensure};
 
 use super::{Reach, XY, cross, delta, distance};
 
+mod grid;
+
+use grid::BankGrid;
+
 #[derive(Clone, Copy)]
 pub(super) struct Position {
     pub(super) segment: usize,
@@ -433,29 +437,44 @@ pub(super) struct BankCrossing {
 
 /// Enumerate cut segments first and bank segments in storage order within them.
 pub(super) fn bank_crossings(cut: &[XY], sides: &[Vec<XY>; 2]) -> Vec<BankCrossing> {
+    collect_crossings(cut, sides, |_| {
+        sides
+            .iter()
+            .enumerate()
+            .flat_map(|(bank, line)| (0..line.len() - 1).map(move |segment| (bank, segment)))
+    })
+}
+
+fn collect_crossings<I>(
+    cut: &[XY],
+    sides: &[Vec<XY>; 2],
+    candidates: impl Fn(&[XY]) -> I,
+) -> Vec<BankCrossing>
+where
+    I: IntoIterator<Item = (usize, usize)>,
+{
     // Each bit records which endpoint of a segment has already supplied a hit.
     let mut bank_ends = sides.each_ref().map(|line| vec![0_u8; line.len() - 1]);
     let mut cut_ends = sides.each_ref().map(|_| vec![0_u8; cut.len() - 1]);
     let mut result = Vec::new();
     for (j, cut_segment) in cut.windows(2).enumerate() {
-        for (bank, line) in sides.iter().enumerate() {
-            for (i, bank_segment) in line.windows(2).enumerate() {
-                let Some([on_bank, on_cut]) = intersection(bank_segment, cut_segment, i, j) else {
-                    continue;
-                };
-                if shares_endpoint(&bank_ends[bank], on_bank)
-                    || shares_endpoint(&cut_ends[bank], on_cut)
-                {
-                    continue;
-                }
-                bank_ends[bank][i] |= endpoint(on_bank);
-                cut_ends[bank][j] |= endpoint(on_cut);
-                result.push(BankCrossing {
-                    bank,
-                    on_bank,
-                    on_cut,
-                });
+        for (bank, i) in candidates(cut_segment) {
+            let Some([on_bank, on_cut]) = intersection(&sides[bank][i..i + 2], cut_segment, i, j)
+            else {
+                continue;
+            };
+            if shares_endpoint(&bank_ends[bank], on_bank)
+                || shares_endpoint(&cut_ends[bank], on_cut)
+            {
+                continue;
             }
+            bank_ends[bank][i] |= endpoint(on_bank);
+            cut_ends[bank][j] |= endpoint(on_cut);
+            result.push(BankCrossing {
+                bank,
+                on_bank,
+                on_cut,
+            });
         }
     }
     result.sort_by(|a, b| a.on_cut.compare(b.on_cut));
@@ -517,10 +536,11 @@ fn select_crossings(
 
 pub(super) fn compile_edges(reach: &Reach, banks: &[Vec<XY>; 2]) -> Result<[Vec<XY>; 2]> {
     let sections = locate_sections(reach)?;
+    let grid = BankGrid::new(banks)?;
     let crossings = reach
         .sections
         .iter()
-        .map(|cut| bank_crossings(&cut.line, banks))
+        .map(|cut| collect_crossings(&cut.line, banks, |line| grid.candidates(line)))
         .collect::<Vec<_>>();
     let mut sides = [Vec::new(), Vec::new()];
     let mut previous = [None, None];
