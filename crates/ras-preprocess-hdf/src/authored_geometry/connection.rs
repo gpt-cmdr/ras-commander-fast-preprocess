@@ -65,9 +65,7 @@ impl Connection {
         let crest = fixed::<8>(lines, "Conn Weir SE=", 2)?
             .as_chunks::<2>()
             .0
-            .iter()
-            .copied()
-            .collect::<Vec<_>>();
+            .to_vec();
         ensure!(
             crest.len() >= 2 && crest.windows(2).all(|p| p[0][0] <= p[1][0]),
             "{name}: crest stations are missing or unordered"
