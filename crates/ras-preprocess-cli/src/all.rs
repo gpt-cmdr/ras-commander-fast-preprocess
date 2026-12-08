@@ -1090,8 +1090,11 @@ fn run_impl(
     if let Some(t) = &one_d {
         report["one_d"] = match &bundle {
             Some(b) => {
-                let mut summary =
-                    t.write_with_bridge(&b.dir.join(ONE_D_BUNDLE), args.storage_association_replay, bridge.as_ref())?;
+                let mut summary = t.write_with_bridge(
+                    &b.dir.join(ONE_D_BUNDLE),
+                    args.storage_association_replay,
+                    bridge.as_ref(),
+                )?;
                 summary["bundle"] = json!(ONE_D_BUNDLE);
                 summary
             }

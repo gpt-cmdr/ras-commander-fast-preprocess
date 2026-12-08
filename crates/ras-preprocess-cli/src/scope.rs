@@ -1152,8 +1152,16 @@ pub fn enforce(
     qualified_culverts: bool,
 ) -> anyhow::Result<Scope> {
     enforce_with_structures(
-        g, g_hdf, command, common, version, report_path,
-        QualifiedStructures { culverts: qualified_culverts, ..QualifiedStructures::default() },
+        g,
+        g_hdf,
+        command,
+        common,
+        version,
+        report_path,
+        QualifiedStructures {
+            culverts: qualified_culverts,
+            ..QualifiedStructures::default()
+        },
     )
 }
 
