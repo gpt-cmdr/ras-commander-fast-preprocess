@@ -648,11 +648,11 @@ pub(super) fn momentum_profile_with_control(
                 1 => {
                     let s = stage;
                     p9 = pier_moment(0, s);
-                    // Compare the active downstream section with the
-                    // pier-free opening at the same water level. The pier
-                    // moment already accounts for the wetted piers.
-                    embankment_pressure = (effective_hydrostatic_moment(&sections[0], s)
-                        - effective_hydrostatic_moment(&bridge.open_faces()[0], s))
+                    // The receiving water surface loads the downstream
+                    // embankment. Compare the active section with the
+                    // pier-free opening so the pier moment stays separate.
+                    embankment_pressure = (effective_hydrostatic_moment(&sections[0], known_stage)
+                        - effective_hydrostatic_moment(&bridge.open_faces()[0], known_stage))
                     .max(0.0);
                 }
                 // Upstream approach (native current index 1): drag p7 and
