@@ -553,6 +553,64 @@ def _mixed_regions(bundle: Path, manifest: dict) -> dict[str, np.ndarray]:
     return arrays
 
 
+def _scalar_text_attr(attrs, key: str) -> str | None:
+    if key not in attrs:
+        return None
+    val = attrs[key]
+    if isinstance(val, np.ndarray):
+        if val.size != 1:
+            return None
+        val = val.reshape(()).item()
+    if isinstance(val, (bytes, np.bytes_)):
+        return val.decode("utf-8", errors="strict")
+    if isinstance(val, str):
+        return val
+    return None
+
+
+def _is_projected_us_survey_foot(wkt: str | None) -> bool:
+    if not wkt:
+        return False
+    wkt = wkt.strip()
+    if not (wkt.startswith("PROJCS[") and wkt.endswith("]")):
+        return False
+    body = wkt[len("PROJCS["):-1]
+    quoted = False
+    depth = 0
+    start = 0
+    scale = None
+    for i, ch in enumerate(body + ","):
+        if ch == '"':
+            quoted = not quoted
+        elif ch == "[" and not quoted:
+            depth += 1
+        elif ch == "]" and not quoted:
+            depth -= 1
+            if depth < 0:
+                return False
+        elif ch == "," and not quoted and depth == 0:
+            field = body[start:i].strip()
+            start = i + 1
+            if "[" in field:
+                key, value = field.split("[", 1)
+                if key.rstrip() == "UNIT":
+                    if not value.endswith("]") or "," not in value[:-1]:
+                        return False
+                    name, rest = value[:-1].split(",", 1)
+                    if name.strip() != '"Foot_US"' or scale is not None:
+                        return False
+                    try:
+                        number = float(rest.split(",", 1)[0].strip())
+                    except ValueError:
+                        return False
+                    if not np.isfinite(number):
+                        return False
+                    scale = number
+    if quoted or depth != 0 or scale is None:
+        return False
+    return abs(scale - (1200.0 / 3937.0)) <= 5.0e-11
+
+
 def _verify_connectivity(
     f: h5py.File,
     conn: dict,
@@ -659,14 +717,12 @@ def write_back(
             fv = fv.decode() if isinstance(fv, bytes) else str(fv)
             has_storage_associations = validate_storage_associations(geom_arrays, f, g_hdf, manifest)
             if has_storage_associations:
-                units = f.attrs.get("Units System", "")
-                units = units.decode() if isinstance(units, bytes) else units
+                units = _scalar_text_attr(f.attrs, "Units System") or ""
                 _check(units.strip().lower() == "us customary",
                        "storage-area association write-back requires US Customary geometry")
-                proj = f.attrs.get("Projection", "")
-                proj = (proj.decode() if isinstance(proj, bytes) else str(proj)).strip()
-                _check(proj.startswith("PROJCS["),
-                       "storage-area association write-back requires a projected CRS (LOCAL_CS is comparison-only)")
+                proj = _scalar_text_attr(f.attrs, "Projection")
+                _check(_is_projected_us_survey_foot(proj),
+                       "storage-area association write-back requires a projected US survey foot CRS (LOCAL_CS is comparison-only)")
                 info = f[f"{STORAGE_GROUP}/Polygon Info"][()]
                 _check(info.ndim == 2 and info.shape[1] == 4 and bool(np.all(info[:, 3] <= 1)),
                        "multipart storage-area polygons require native preprocessing")

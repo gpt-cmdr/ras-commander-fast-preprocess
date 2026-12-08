@@ -488,6 +488,112 @@ fn wkt_crs_family(wkt: &str) -> &'static str {
     }
 }
 
+fn wkt_top_fields(body: &str) -> Option<Vec<&str>> {
+    let mut quoted = false;
+    let mut depth = 0_usize;
+    let mut start = 0;
+    let mut fields = Vec::new();
+    for (i, ch) in body.char_indices().chain([(body.len(), ',')]) {
+        match ch {
+            '"' => quoted = !quoted,
+            '[' if !quoted => depth += 1,
+            ']' if !quoted => depth = depth.checked_sub(1)?,
+            ',' if !quoted && depth == 0 => {
+                fields.push(body[start..i].trim());
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    if quoted || depth != 0 {
+        None
+    } else {
+        Some(fields)
+    }
+}
+
+fn wkt_unquote(text: &str) -> Option<&str> {
+    text.trim().strip_prefix('"')?.strip_suffix('"')
+}
+
+fn parse_projcs_signature(wkt: &str) -> Option<(String, BTreeMap<String, f64>)> {
+    let body = wkt.trim().strip_prefix("PROJCS[")?.strip_suffix(']')?;
+    let scale = projected_foot_scale(body)?;
+    if (scale - 1200.0 / 3937.0).abs() > 5.0e-11 {
+        return None;
+    }
+    let mut projection = None;
+    let mut params = BTreeMap::new();
+    for field in wkt_top_fields(body)? {
+        let Some((key, value)) = field.split_once('[') else {
+            continue;
+        };
+        let Some(inner) = value.strip_suffix(']') else {
+            continue;
+        };
+        match key.trim() {
+            "PROJECTION" => {
+                let name = wkt_unquote(inner.split(',').next()?)?;
+                projection = Some(name.to_ascii_lowercase());
+            }
+            "PARAMETER" => {
+                let (name, val) = inner.split_once(',')?;
+                let name = wkt_unquote(name)?.to_ascii_lowercase();
+                let number = val.trim().parse::<f64>().ok()?;
+                if !number.is_finite() {
+                    return None;
+                }
+                params.insert(name, number);
+            }
+            _ => {}
+        }
+    }
+    Some((projection.unwrap_or_default(), params))
+}
+
+fn param_close(a: f64, b: f64) -> bool {
+    let diff = (a - b).abs();
+    diff <= 1.0e-4 || diff <= 1.0e-9 * a.abs().max(b.abs())
+}
+
+fn projcs_definitions_compatible(geom_wkt: &str, layer_wkt: &str) -> bool {
+    let (Some((g_proj, mut g_params)), Some((l_proj, mut l_params))) = (
+        parse_projcs_signature(geom_wkt),
+        parse_projcs_signature(layer_wkt),
+    ) else {
+        return false;
+    };
+    if g_proj != l_proj {
+        return false;
+    }
+    // Conic projections may list standard_parallel_1 and standard_parallel_2 in either order.
+    let g_sp = (
+        g_params.remove("standard_parallel_1"),
+        g_params.remove("standard_parallel_2"),
+    );
+    let l_sp = (
+        l_params.remove("standard_parallel_1"),
+        l_params.remove("standard_parallel_2"),
+    );
+    let sp_ok = match (g_sp, l_sp) {
+        ((None, None), (None, None)) => true,
+        ((Some(a1), Some(a2)), (Some(b1), Some(b2))) => {
+            (param_close(a1, b1) && param_close(a2, b2))
+                || (param_close(a1, b2) && param_close(a2, b1))
+        }
+        ((Some(a), None), (Some(b), None)) | ((None, Some(a)), (None, Some(b))) => {
+            param_close(a, b)
+        }
+        _ => false,
+    };
+    if !sp_ok || g_params.len() != l_params.len() {
+        return false;
+    }
+    g_params
+        .iter()
+        .all(|(key, &gv)| l_params.get(key).is_some_and(|&lv| param_close(gv, lv)))
+}
+
 fn crs_family_compatible(geom_projection: Option<&str>, layer_projection: Option<&str>) -> bool {
     let Some(layer_wkt) = layer_projection.map(str::trim).filter(|s| !s.is_empty()) else {
         return true;
@@ -497,10 +603,13 @@ fn crs_family_compatible(geom_projection: Option<&str>, layer_projection: Option
     };
     let geom_kind = wkt_crs_family(geom_wkt);
     let layer_kind = wkt_crs_family(layer_wkt);
-    matches!(
-        (geom_kind, layer_kind),
-        ("PROJCS", "PROJCS") | ("LOCAL_CS", "LOCAL_CS")
-    )
+    match (geom_kind, layer_kind) {
+        ("PROJCS", "PROJCS") => projcs_definitions_compatible(geom_wkt, layer_wkt),
+        ("LOCAL_CS", "LOCAL_CS") => {
+            projected_sampling_units(Some("US Customary"), Some(layer_wkt), true)
+        }
+        _ => false,
+    }
 }
 
 fn check_layer_file_crs(
@@ -954,20 +1063,34 @@ mod tests {
 
     #[test]
     fn mismatched_geometry_and_association_layer_crs_families_are_refused() {
-        let proj_pa = Some(r#"PROJCS["NAD_1983_PA_North",UNIT["Foot_US",0.3048006096012192]]"#);
-        let proj_la =
-            Some(r#"PROJCS["NAD83 / Louisiana South (ftUS)",UNIT["Foot_US",0.3048006096]]"#);
+        let proj_pa = Some(
+            r#"PROJCS["NAD_1983_StatePlane_Pennsylvania_North_FIPS_3701_Feet",GEOGCS["GCS_North_American_1983",DATUM["D_North_American_1983",SPHEROID["GRS_1980",6378137.0,298.257222101]],PRIMEM["Greenwich",0.0],UNIT["Degree",0.0174532925199433]],PROJECTION["Lambert_Conformal_Conic"],PARAMETER["False_Easting",1968500.0],PARAMETER["False_Northing",0.0],PARAMETER["Central_Meridian",-77.75],PARAMETER["Standard_Parallel_1",40.88333333333333],PARAMETER["Standard_Parallel_2",41.95],PARAMETER["Latitude_Of_Origin",40.16666666666666],UNIT["Foot_US",0.3048006096012192]]"#,
+        );
+        let proj_la_geom = Some(
+            r#"PROJCS["NAD_1983_2011_StatePlane_Louisiana_South_FIPS_1702_Ft_US",GEOGCS["GCS_NAD_1983_2011",DATUM["D_NAD_1983_2011",SPHEROID["GRS_1980",6378137.0,298.257222101]],PRIMEM["Greenwich",0.0],UNIT["Degree",0.0174532925199433]],PROJECTION["Lambert_Conformal_Conic"],PARAMETER["False_Easting",3280833.333333333],PARAMETER["False_Northing",0.0],PARAMETER["Central_Meridian",-91.33333333333333],PARAMETER["Standard_Parallel_1",29.3],PARAMETER["Standard_Parallel_2",30.7],PARAMETER["Latitude_Of_Origin",28.5],UNIT["Foot_US",0.3048006096012192]]"#,
+        );
+        let proj_la_soils = Some(
+            r#"PROJCS["NAD83 / Louisiana South (ftUS)",GEOGCS["GCS_North_American_1983",DATUM["D_North_American_1983",SPHEROID["GRS_1980",6378137,298.257222101]],PRIMEM["Greenwich",0],UNIT["Degree",0.017453292519943295]],PROJECTION["Lambert_Conformal_Conic"],PARAMETER["standard_parallel_1",30.7],PARAMETER["standard_parallel_2",29.3],PARAMETER["latitude_of_origin",28.5],PARAMETER["central_meridian",-91.33333333333333],PARAMETER["false_easting",3280833.333300001],PARAMETER["false_northing",0],UNIT["Foot_US",0.30480060960121924]]"#,
+        );
+        let proj_pa_metres = Some(
+            r#"PROJCS["NAD_1983_StatePlane_Pennsylvania_North_FIPS_3701_Metres",PROJECTION["Lambert_Conformal_Conic"],PARAMETER["False_Easting",600000.0],PARAMETER["False_Northing",0.0],PARAMETER["Central_Meridian",-77.75],PARAMETER["Standard_Parallel_1",40.88333333333333],PARAMETER["Standard_Parallel_2",41.95],PARAMETER["Latitude_Of_Origin",40.16666666666666],UNIT["metre",1.0]]"#,
+        );
         let local_ft = Some(r#"LOCAL_CS["Example",UNIT["Foot_US",0.3048006096012192]]"#);
+        let local_m = Some(r#"LOCAL_CS["Example",UNIT["metre",1.0]]"#);
         let geog = Some(r#"GEOGCS["GCS_WGS_1984",UNIT["Degree",0.0174532925199433]]"#);
 
-        // LOCAL_CS geometry paired with a projected or geographic layer is refused fail-closed.
+        // LOCAL_CS geometry paired with a projected, geographic, or metre-local layer is refused.
         assert!(!crs_family_compatible(local_ft, proj_pa));
         assert!(!crs_family_compatible(local_ft, geog));
-        // Projected geometry paired with a local or geographic layer is refused fail-closed.
+        assert!(!crs_family_compatible(local_ft, local_m));
+        // Projected geometry paired with local, geographic, metre-projected, or a different zone is refused.
         assert!(!crs_family_compatible(proj_pa, local_ft));
         assert!(!crs_family_compatible(proj_pa, geog));
-        // Matching CRS families (and untagged synthetic layers) pass.
-        assert!(crs_family_compatible(proj_pa, proj_la));
+        assert!(!crs_family_compatible(proj_pa, proj_pa_metres));
+        assert!(!crs_family_compatible(proj_pa, proj_la_geom));
+        // Equivalent projected survey-foot definitions (including swapped conic parallels) and matching local pass.
+        assert!(crs_family_compatible(proj_la_geom, proj_la_soils));
+        assert!(crs_family_compatible(proj_pa, proj_pa));
         assert!(crs_family_compatible(local_ft, local_ft));
         assert!(crs_family_compatible(local_ft, None));
         assert!(crs_family_compatible(proj_pa, None));

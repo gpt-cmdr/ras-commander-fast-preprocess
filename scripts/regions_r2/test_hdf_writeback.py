@@ -303,8 +303,32 @@ class StorageAssociationWritebackTest(unittest.TestCase):
                 "source_inputs_sha256": polygon_sha,
             })
         (bundle / "manifest.json").write_text(json.dumps(self.manifest), encoding="utf-8")
-        with self.assertRaisesRegex(ValidationError, "projected CRS"):
+        with self.assertRaisesRegex(ValidationError, "projected US survey foot CRS"):
             write_back(self.target, bundle)
+
+    def test_projection_unit_scale_and_singleton_array_handling(self):
+        from hdf_writeback import _is_projected_us_survey_foot, _scalar_text_attr
+
+        # Valid US survey foot PROJCS passes; metre and international foot are rejected.
+        self.assertTrue(_is_projected_us_survey_foot(
+            'PROJCS["Example",GEOGCS["G",UNIT["Degree",0.017]],UNIT["Foot_US",0.3048006096012192]]'
+        ))
+        self.assertFalse(_is_projected_us_survey_foot(
+            'PROJCS["Example",UNIT["metre",1.0]]'
+        ))
+        self.assertFalse(_is_projected_us_survey_foot(
+            'PROJCS["Example",UNIT["Foot",0.3048]]'
+        ))
+        self.assertFalse(_is_projected_us_survey_foot(
+            'LOCAL_CS["Example",UNIT["Foot_US",0.3048006096012192]]'
+        ))
+        # Singleton string array unwraps cleanly; multi-element arrays are rejected.
+        attrs = {
+            "One": np.array([b'PROJCS["Example",UNIT["Foot_US",0.3048006096012192]]']),
+            "Two": np.array([b"a", b"b"]),
+        }
+        self.assertTrue(_is_projected_us_survey_foot(_scalar_text_attr(attrs, "One")))
+        self.assertIsNone(_scalar_text_attr(attrs, "Two"))
 
     def test_verify_connectivity_skips_prewrite_bytes_only_for_writable_polygon_area(self):
         from hdf_writeback import _verify_connectivity
