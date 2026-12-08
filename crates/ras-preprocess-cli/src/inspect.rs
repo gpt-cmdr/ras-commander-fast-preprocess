@@ -28,7 +28,7 @@ pub fn run(
         Err(error) => Some(error.downcast::<crate::scope::Refused>()?),
     };
     // Refusals are reported by inspect without failing the command.
-    let scope = crate::scope::Scope::of(&g, &common.allow_unqualified)?;
+    let scope = crate::scope::Scope::for_inspect(&g, &common.allow_unqualified)?;
     let root = g.root_attributes()?;
     let records = g.flow_area_records()?;
     // A geometry without 2D flow areas (a 1D model) is summarised too: its components are the
@@ -65,6 +65,15 @@ pub fn run(
     });
     version.record(&mut out);
     scope.record(g_hdf, &mut out);
+    if scope.mixed_river
+        && let Err(error) = crate::xs_htab::verify_mixed_structure_scope(&g)
+            .and_then(|()| crate::all::verified_mixed_weir(&g))
+    {
+        out["refused"] = json!({
+            "reason": "mixed-river-refused",
+            "message": format!("refused: {}: {error:#} (nothing was written)", g_hdf.display()),
+        });
+    }
     if scope.one_d_qualified()
         && let Some(feature) = scope
             .features

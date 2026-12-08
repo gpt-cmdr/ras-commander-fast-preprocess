@@ -27,9 +27,9 @@ source, and result.
 
 | Component | HEC-RAS version | Evidence |
 |---|---|---|
-| 2D flow areas, all four stages, with qualified terrain modifications | 7.0.1 and 7.0.2 | **Scope-accepted on `main` (23 models, no overrides — 20 pure-2D/pipe accepted in the published `0.1.0` package + 3 mixed SA + 2D models `BaldEagle g01/g12/g13` added on `main` via `#5`, not yet in published `0.1.0`):** 19 models verified bitwise across all validated 2D tables (16 in published `0.1.0` plus `BaldEagle g01/g12/g13` on `main`, spanning USGS, FEMA eBFE, LWI, and HEC examples up to 1.52 million cells, including `DMF3 g01` and 7.0.2-converted `Davis g02`); 1 model bitwise on one native 7.0.1 run with a 1-face native N-2 tie difference on a second native run (`DMF2 g01`); 1 model with open residuals (`LWI Vermilion`: 6 L-1 long faces in `Faces Area Elevation` where Rust matches delivered 6.4.1, and 5 centroids); plus 2 in-scope FEMA eBFE geometries whose public archives omit the original terrain/modifications and are not part of the bitwise parity claim (`LBSG_505 g06`, where a diagnostic 3-TIFF mosaic matches `295,311/295,350` cell-volume curves with `--stitch-tin-type-id 175` — 39 vertical equal-hash seam cells remaining — and `663,778/663,778` Stage 1 faces with `--sort legacy`; `LBSG_504 g05`, not run). **Scope-unverified under `#5` (1 model):** `LWI East Louisiana Coastal` (`lwi-elc-g03`, 2 SA + 39 SA/2D connections, no 1D reaches) was refused in `0.1.0` and compared bitwise on 2D tables under `--allow-unqualified-component`; it has not yet been re-run without overrides against `#5`'s `sa-2d-refused` guard, so its accept-vs-refused outcome is unverified and it is not counted as scope-accepted. **Refused by the scope guard, compared only under `--allow-unqualified-component` (5 models on `main`; 9 in published `0.1.0`):** `BaldEagle g06/g08/g10` and `Muncie g02/g04` (contain unqualified 1D river reaches/structures; 2D tables bitwise, with 7.0.1 `Muncie g04` region `Internal Cells` within-bin row order differing). **Controlled cases:** 83 cases across 9 workstreams (see per-workstream breakdown below). |
+| 2D flow areas, all four stages, with qualified terrain modifications | 7.0.1 and 7.0.2 | **Scope-accepted on `main` (23 models, no overrides — 20 pure-2D/pipe accepted in the published `0.1.0` package + 3 mixed SA + 2D models `BaldEagle g01/g12/g13` added on `main` via `#5`, not yet in published `0.1.0`):** 19 models verified bitwise across all validated 2D tables (16 in published `0.1.0` plus `BaldEagle g01/g12/g13` on `main`, spanning USGS, FEMA eBFE, LWI, and HEC examples up to 1.52 million cells, including `DMF3 g01` and 7.0.2-converted `Davis g02`); 1 model bitwise on one native 7.0.1 run with a 1-face native N-2 tie difference on a second native run (`DMF2 g01`); 1 model with open residuals (`LWI Vermilion`: 6 L-1 long faces in `Faces Area Elevation` where Rust matches delivered 6.4.1, and 5 centroids); plus 2 in-scope FEMA eBFE geometries whose public archives omit the original terrain/modifications and are not part of the bitwise parity claim (`LBSG_505 g06`, where a diagnostic 3-TIFF mosaic matches `295,311/295,350` cell-volume curves with `--stitch-tin-type-id 175` — 39 vertical equal-hash seam cells remaining — and `663,778/663,778` Stage 1 faces with `--sort legacy`; `LBSG_504 g05`, not run). **LWI East Louisiana Coastal g03** also qualifies with storage-area associations. See the [RM-03 validation](docs/validation.md#33-lwi-east-louisiana-coastal-lwi-elc-g03). **Refused by the scope guard, compared only under `--allow-unqualified-component` (5 models on `main`; 9 in published `0.1.0`):** `BaldEagle g06/g08/g10` and `Muncie g02/g04` (contain unqualified 1D river reaches/structures; 2D tables bitwise, with 7.0.1 `Muncie g04` region `Internal Cells` within-bin row order differing). **Controlled cases:** 83 cases across 9 workstreams (see per-workstream breakdown below). |
 | 2D/2D connections (weir and bridge-opening modes) | 7.0.1 and 7.0.2 | Native tables kept as stored; `2DBR *` and `Default Weir Connectivity` regenerated bitwise for comparison |
-| Mixed Storage Area + 2D geometries (storage areas and SA/2D or SA/SA weir/gate/linear-routing connections without rating families or storage-area associations) | 7.0.1 and 7.0.2 | 2D tables (Stages 1–4) and `Geometry/Storage Areas/Polygon Area` bitwise on Bald Eagle g01, g12, and g13 in both 7.0.1 and 7.0.2 (plus `g12` `p19` solver handoff bitwise); LWI ELC 2D tables are bitwise under override, while its accept-vs-`sa-2d-refused` outcome under `#5` is not yet re-tested; authored curves, `Default Weir Connectivity`, and `GeomPreprocess` kept as stored |
+| Mixed Storage Area + 2D geometries | 7.0.1 and 7.0.2 | 2D tables and `Geometry/Storage Areas/Polygon Area` on Bald Eagle g01, g12 and g13. Also regenerates storage-area Deficit & Constant infiltration and percent impervious for [RM-03](docs/validation.md#33-lwi-east-louisiana-coastal-lwi-elc-g03). Retains authored volume-elevation curves and stored connection products. |
 | 1D-only geometry: river reaches, cross sections, junctions, storage areas, lateral structures, SA/SA connections without a rating family, and qualified pump stations | 7.0.2 | Every computed dataset bitwise on the 1D fixtures; HEC-RAS 7.0.2 computes plans from the written tables |
 | 1D-only inline weirs and gated spillways without separate rating families | 7.0.2 | Auxiliary cross-section HTAB rows, split reach cells and solver connectivity match the [native inline examples](docs/validation.md#inline-weirs-and-gated-spillways) |
 | Pipe networks, conduits, nodes and their pump stations | 7.0.2 | Bitwise on two independent networks (Davis, BeaverLake) and 20 pump fixtures |
@@ -85,6 +85,64 @@ cargo build --release -p ras-commander-fast-preprocess-cli
 ```
 
 When built from source, the binary is `target/release/ras-preprocess` (`ras-preprocess.exe` on Windows). Prebuilt Windows and Linux binaries are also attached to each GitHub release. The workspace builds on `x86_64-pc-windows-msvc` and `x86_64-unknown-linux-gnu`, and both builds write identical tables.
+
+## Build a standalone geometry HDF
+
+For qualified HEC-RAS 7.0.2 geometries with a 2D flow area, pass the authored
+files and a mesh-only handoff.
+
+```text
+ras-preprocess build-hdf --prj Project.prj --geom Project.g01 --rasmap Project.rasmap --mesh-hdf Project.g01.mesh.hdf --out-hdf Project.g01.hdf
+```
+
+Choose a declared Mapper layer by name or filename with `--terrain` or
+`--land-cover` when automatic selection is ambiguous. Supply optional
+classification layers explicitly. The command checks the authored geometry and
+mesh before computing, then creates the destination without replacing an
+existing file.
+
+Terrain and land-cover file dates use the bound source files' modification
+times. The writer stores UTC on `/Geometry` and local time on each flow area.
+Flow-area dates use the time zone's rules at the source modification instant.
+Pass `--local-tz America/New_York` to select a zone, or omit it to use the host
+zone. The JSON receipt records the resolved IANA name as `local_tz`. Preserve
+source modification times when copying inputs for a replay. HEC-RAS Mapper
+writes local dates when saving associations and can retain prior geometry-wide
+dates when rebuilding only flow-area property tables. The UTC convention
+reproduces archived UTC dates from the original source mtimes.
+
+Connection and lateral weir edit dates are capped at the authored geometry
+file's modification time, converted with the selected zone's current offset.
+For controlled comparisons, `--timestamp` overrides generated metadata dates,
+including the terrain and land-cover file dates.
+
+For a qualified structure-free 1D reach in English units, pass the project and
+the authored geometry with GIS cut lines and explicit cross-section hydraulic
+table grids. This path generates the banks, edges, and interpolation surfaces
+from authored coordinates without a mesh handoff or raster layers. A straight
+reach with one sharp-crested Hager lateral weir discharging to an unmodeled
+outlet also qualifies, as does the single-reach layout with one broad-crested
+gated inline weir. See the [carrier-free validation record](docs/validation.md#carrier-free-geometry-hdf)
+for the authored geometry requirements.
+
+```text
+ras-preprocess build-hdf --prj Project.prj --geom Project.g01 --out-hdf Project.g01.hdf
+```
+
+The 1D path can read the projection from a raster-free RAS Mapper project. If a
+projection is supplied, it must use US survey feet. `--mesh-hdf` and `--rasmap`
+are required for 2D geometries. Scope refusals return exit code 3 with
+`"wrote": false` and leave the destination absent.
+
+The 2D command form also supports a single English-unit reach connected to one
+flow area by qualified lateral weirs. Supply authored GIS cut lines, explicit
+hydraulic table grids, and a Mapper projection in US survey feet. The writer
+generates the river bank lines, edge lines, and interpolation surfaces from
+the authored geometry.
+
+See the [carrier-free validation record](docs/validation.md#carrier-free-geometry-hdf)
+for tested layouts and [known gaps](docs/known-gaps.md#carrier-free-geometry-hdf-scope)
+for refusals.
 
 ## Run
 

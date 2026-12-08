@@ -166,6 +166,94 @@ fn side_parity(ours: &[NativeRow], theirs: &[NativeRow]) -> Value {
     Value::Object(out)
 }
 
+/// Return the default weir connectivity for an authored single-reach,
+/// weir-only lateral layout. This path has no native comparison input.
+pub fn compile_lateral_weir_map(file: &Hdf5File) -> Result<Dataset> {
+    use anyhow::{Context, ensure};
+
+    let input = Input::read(file)?.context("missing lateral structure inputs")?;
+    ensure!(
+        !input.structures.is_empty()
+            && input
+                .structures
+                .iter()
+                .all(|structure| structure.kind == "Lateral"
+                    && structure.us.kind == "XS"
+                    && structure.ds.is_2d()),
+        "expected only lateral weirs from a cross section to a 2D flow area"
+    );
+    let headwater = river::read(file, &input)?;
+    let maps = weir::build_with_headwaters(&input, |id| {
+        headwater.get(&id).and_then(|row| row.as_ref().ok())
+    });
+    let mut rows = Vec::new();
+    let mut count = 0;
+    for map in maps {
+        ensure!(
+            map.refused.is_none() && map.stations_refused.is_none(),
+            "lateral {:?} connectivity: {:?} {:?}",
+            map.name,
+            map.refused,
+            map.stations_refused
+        );
+        let head = headwater
+            .get(&map.structure)
+            .context("missing lateral headwater")?
+            .as_ref()
+            .map_err(|error| anyhow::anyhow!("{error:#}"))?;
+        rows.extend(
+            head.stations
+                .iter()
+                .map(|(id, station)| (map.structure, "HW", id.clone(), Some(*station))),
+        );
+        rows.extend(map.rows.into_iter().map(|row| {
+            (
+                map.structure,
+                row.side,
+                row.facepoint.to_string(),
+                row.station,
+            )
+        }));
+        count += 1;
+    }
+    ensure!(
+        count == input.structures.len(),
+        "missing lateral connectivity rows"
+    );
+    output::weir_product_records(rows).context("could not serialize lateral weir map")
+}
+
+/// Build the river-side default connectivity of a single, undrawn
+/// free-outflow lateral weir.
+pub fn compile_free_lateral_weir_map(file: &Hdf5File) -> Result<Dataset> {
+    use anyhow::{Context, ensure};
+
+    let input = Input::read(file)?.context("missing lateral structure inputs")?;
+    ensure!(
+        input.structures.len() == 1,
+        "expected one free-outflow lateral"
+    );
+    let structure = &input.structures[0];
+    ensure!(
+        structure.kind == "Lateral"
+            && structure.us.kind == "XS"
+            && structure.ds.kind == "--"
+            && structure.centerline.iter().all(Vec::is_empty),
+        "expected an undrawn free-outflow lateral weir"
+    );
+    let mut headwaters = river::read(file, &input)?;
+    let headwater = headwaters
+        .remove(&structure.id)
+        .context("missing lateral headwater")??;
+    output::weir_product_records(
+        headwater
+            .stations
+            .into_iter()
+            .map(|(station, distance)| (structure.id, "HW", station, Some(distance))),
+    )
+    .context("could not serialize free-outflow lateral weir map")
+}
+
 /// Regenerate and compare. `native` is the completed geometry to compare against (often the
 /// input itself).
 pub fn run(file: &Hdf5File, native: &Hdf5File) -> Result<Option<Outcome>> {

@@ -62,7 +62,29 @@ SUPPORTED_FILE_VERSIONS = {
     FILE_VERSION,
     "HEC-RAS 7.0.2 October 2026",
 }
-STORAGE_POLYGON_AREA = "Geometry/Storage Areas/Polygon Area"
+STORAGE_GROUP = "Geometry/Storage Areas"
+STORAGE_POLYGON_AREA = f"{STORAGE_GROUP}/Polygon Area"
+STORAGE_INFILTRATION_COLUMNS = {
+    "InfiltrationDeficitConstantLoss": {"Initial Deficit", "Maximum Deficit", "Potential Percolation Rate"},
+    "InfiltrationGreenAmpt": {
+        "Wetting Front Suction", "Saturated Hydraulic Conductivity", "Initial Soil Water Content",
+        "Saturated Soil Water Content", "Residual Soil Water Content", "Pore Size Distribution Index",
+    },
+    "InfiltrationSCSCurveNumber": {"Curve Number", "Abstraction Ratio", "Minimum Infiltration Rate"},
+}
+SPIRAL_FACTOR = "Spiral Intensity Source Factor"
+STORAGE_ASSOCIATION_COLUMNS = {
+    "Infiltration": set().union(*STORAGE_INFILTRATION_COLUMNS.values()),
+    "Percent Impervious": {"ManningsN", "Percent Impervious", SPIRAL_FACTOR},
+}
+STORAGE_CLASSIFICATION_COLUMNS = {
+    "Classification Info", "Classification Value IDs", "Classification Value Fractions",
+}
+STORAGE_ASSOCIATION_DATASETS = frozenset(
+    f"{STORAGE_GROUP}/{family}/{column}"
+    for family, columns in STORAGE_ASSOCIATION_COLUMNS.items()
+    for column in columns | STORAGE_CLASSIFICATION_COLUMNS | {"Properties"}
+)
 STORAGE_POLYGON_INPUTS = (
     ("Geometry/Storage Areas/Polygon Info", "<i4"),
     ("Geometry/Storage Areas/Polygon Parts", "<i4"),
@@ -79,7 +101,9 @@ LAND_COVER_DATASETS = frozenset({
     f"{LAND_COVER_GROUP}/Polygon Parts",
     f"{LAND_COVER_GROUP}/Polygon Points",
 })
-SUPPORTED_GEOMETRY_DATASETS = frozenset({STORAGE_POLYGON_AREA}) | LAND_COVER_DATASETS
+SUPPORTED_GEOMETRY_DATASETS = (
+    frozenset({STORAGE_POLYGON_AREA}) | LAND_COVER_DATASETS | STORAGE_ASSOCIATION_DATASETS
+)
 CORRECTIONS_ATTRIBUTE = "ras-commander Corrections"
 WEIR_CONNECTIVITY = "Geometry/Structures/Default Weir Connectivity"
 REGION_GROUP = "Geometry/Land Cover (Manning's n)"
@@ -108,8 +132,11 @@ def _dtype_compatible(actual: np.dtype, expected: np.dtype) -> bool:
 
 
 def sha256(path: Path) -> str:
-    with path.open("rb") as s:
-        return hashlib.file_digest(s, "sha256").hexdigest()
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def dataset_hashes(path: Path) -> dict[str, str]:
@@ -284,6 +311,147 @@ def validate_area(area: str, t: dict[str, np.ndarray], g: h5py.Group) -> list[st
     return checked
 
 
+def _association_path(parent: Path, reference: str) -> Path:
+    path = Path(reference.strip().replace("\\", "/"))
+    return path if path.is_absolute() else Path(os.path.normpath(parent / path))
+
+
+def _validate_storage_source_graph(
+    parent: Path, family: str, reference: str, inputs: dict
+) -> str:
+    roles = {"reference_file", "layer", "dependency", "raster", "raster_aux"}
+    _check(isinstance(inputs, dict) and inputs.keys() in (roles, roles | {"second_dependency"}),
+           f"{family}: incomplete storage-area association source graph")
+    ref_path = _association_path(parent, reference)
+    if not ref_path.is_file():
+        basename = reference.replace("\\", "/").rsplit("/", 1)[-1].strip()
+        fallback = parent / "External Dependencies" / basename
+        if fallback.is_file():
+            ref_path = fallback
+    layer = ref_path
+    if ref_path.suffix.lower() in {".tif", ".tiff", ".img", ".vrt"}:
+        hdf = ref_path.with_suffix(".hdf")
+        if hdf.is_file():
+            layer = hdf
+
+    def bind(role: str, logical: Path | None, record: dict | None) -> Path | None:
+        if logical is None:
+            _check(record is None, f"{family}: {role} source binding changed")
+            return None
+        resolved = logical.resolve()
+        _check(logical.is_relative_to(parent) and resolved.is_relative_to(parent)
+               and resolved.is_file(), f"{family}: missing or external {role} source")
+        _check(isinstance(record, dict)
+               and record.get("logical") == logical.relative_to(parent).as_posix()
+               and record.get("resolved") == resolved.relative_to(parent).as_posix(),
+               f"{family}: {role} source binding changed")
+        _check(sha256(resolved) == record.get("sha256"),
+               f"{family}: {role} storage-area association source changed")
+        return resolved
+
+    bind("reference_file", ref_path if ref_path != layer else None, inputs["reference_file"])
+    bound_layer = bind("layer", layer, inputs["layer"])
+    try:
+        with h5py.File(bound_layer, "r") as source:
+            dependencies = np.atleast_1d(source.attrs.get("Virtual Dependencies", ()))
+            kind = source.attrs.get("LC Type", "")
+            kind = (kind.decode() if isinstance(kind, bytes) else str(kind)).strip()
+    except OSError as error:
+        raise ValidationError(f"{family}: could not read association source {layer}") from error
+    expected = {
+        "LandCover": 0, "InfiltrationDeficitConstantLoss": 1,
+        "InfiltrationGreenAmpt": 1, "InfiltrationSCSCurveNumber": 2,
+    }
+    _check(dependencies.ndim == 1 and len(dependencies) == expected.get(kind),
+           f"{family}: unsupported storage-area classification dependencies")
+    _check(("second_dependency" in inputs) == (len(dependencies) == 2),
+           f"{family}: incomplete second dependency source graph")
+
+    def dependency_path(entry) -> Path:
+        _check(isinstance(entry, (str, bytes)), f"{family}: invalid storage-area dependency reference")
+        return _association_path(layer.parent, entry.decode() if isinstance(entry, bytes) else entry)
+
+    dependency = dependency_path(dependencies[0]) if len(dependencies) else None
+    bind("dependency", dependency, inputs["dependency"])
+    raster = (dependency or layer).with_suffix(".tif")
+    bind("raster", raster, inputs["raster"])
+    aux = raster.with_name(raster.name + ".aux.xml")
+    bind("raster_aux", aux if aux.is_file() else None, inputs["raster_aux"])
+    if len(dependencies) == 2:
+        second = inputs["second_dependency"]
+        _check(isinstance(second, dict) and second.keys() == {"layer", "raster", "raster_aux"},
+               f"{family}: incomplete second dependency source graph")
+        dependency = dependency_path(dependencies[1])
+        bind("second dependency", dependency, second["layer"])
+        raster = dependency.with_suffix(".tif")
+        bind("second raster", raster, second["raster"])
+        aux = raster.with_name(raster.name + ".aux.xml")
+        bind("second raster_aux", aux if aux.is_file() else None, second["raster_aux"])
+    return kind
+
+
+def validate_storage_associations(
+    geom_arrays: dict[str, np.ndarray], f: h5py.File, target: Path, manifest: dict
+) -> bool:
+    paths = STORAGE_ASSOCIATION_DATASETS.intersection(geom_arrays)
+    if not paths:
+        return False
+
+    inputs = manifest.get("storage_area_association_inputs") or {}
+    _check(not inputs.get("qualification_replay"), "storage-area qualification replay is comparison-only")
+    references = inputs.get("references") or {}
+    sources = inputs.get("sources") or {}
+    families = {path.split("/")[2] for path in paths}
+    _check(families == references.keys() == sources.keys(), "storage-area association inputs are incomplete")
+    _check(STORAGE_POLYGON_AREA in geom_arrays, "storage-area association bundle is missing Polygon Area")
+    geometry = f["Geometry"]
+    _check(
+        not manifest.get("one_d") and "Cross Sections" not in geometry and "Rivers" not in geometry,
+        "1D storage-area associations are comparison-only",
+    )
+    parent = target.parent.resolve()
+    count = f[f"{STORAGE_GROUP}/Attributes"].shape[0]
+    for family in families:
+        prefix = f"{STORAGE_GROUP}/{family}"
+        _check(family not in geometry, f"{prefix}: storage-area parameter calibration is unsupported")
+        group = f[prefix]
+        attr = f"{family} Filename"
+        for owner in (geometry, group):
+            ref = owner.attrs.get(attr, "")
+            ref = (ref.decode() if isinstance(ref, bytes) else str(ref)).strip()
+            _check(ref == references[family], f"{prefix}: association reference changed")
+        kind = _validate_storage_source_graph(parent, family, references[family], sources[family])
+        if family == "Infiltration":
+            parameters = STORAGE_INFILTRATION_COLUMNS.get(kind)
+            _check(parameters is not None, f"{prefix}: unsupported infiltration method")
+        else:
+            _check(kind == "LandCover", f"{prefix}: unsupported classification layer")
+            parameters = STORAGE_ASSOCIATION_COLUMNS[family] - {SPIRAL_FACTOR}
+        columns = parameters | STORAGE_CLASSIFICATION_COLUMNS
+        if "Properties" in group:
+            columns = columns | {"Properties"}
+        _check(set(group) == columns and {f"{prefix}/{column}" for column in columns} <= paths,
+               f"{prefix}: incomplete storage-area association table")
+        info = geom_arrays[f"{prefix}/Classification Info"]
+        ids = geom_arrays[f"{prefix}/Classification Value IDs"]
+        fractions = geom_arrays[f"{prefix}/Classification Value Fractions"]
+        _check(info.shape == (count, 2) and ids.ndim == 1 and fractions.shape == ids.shape,
+               f"{prefix}: invalid classification table dimensions")
+        starts, counts = _packed(info, ids.size, prefix, allow_zero=False)
+        _check(bool(np.all(np.isfinite(fractions) & (fractions > 0) & (fractions <= 1))),
+               f"{prefix}: invalid classification fractions")
+        for start, length in zip(starts, counts):
+            stop = start + length
+            _check(len(set(ids[start:stop])) == length
+                   and abs(fractions[start:stop].sum(dtype=np.float64) - 1.0) < 1e-6,
+                   f"{prefix}: invalid classification row")
+        for column in parameters:
+            values = geom_arrays[f"{prefix}/{column}"]
+            _check(values.shape == (count,) and bool(np.all(np.isfinite(values))),
+                   f"{prefix}/{column}: invalid parameter table")
+    return True
+
+
 def validate_land_cover_regions(geom_arrays: dict[str, np.ndarray], f: h5py.File) -> list[str]:
     """Check the resulting region group, using the target for tables outside the bundle."""
     if LAND_COVER_DATASETS.isdisjoint(geom_arrays):
@@ -385,7 +553,72 @@ def _mixed_regions(bundle: Path, manifest: dict) -> dict[str, np.ndarray]:
     return arrays
 
 
-def _verify_connectivity(f: h5py.File, conn: dict, expected: dict, raw_read) -> None:
+def _scalar_text_attr(attrs, key: str) -> str | None:
+    if key not in attrs:
+        return None
+    val = attrs[key]
+    if isinstance(val, np.ndarray):
+        if val.size != 1:
+            return None
+        val = val.reshape(()).item()
+    if isinstance(val, (bytes, np.bytes_)):
+        return val.decode("utf-8", errors="strict")
+    if isinstance(val, str):
+        return val
+    return None
+
+
+def _is_projected_us_survey_foot(wkt: str | None) -> bool:
+    if not wkt:
+        return False
+    wkt = wkt.strip()
+    if not (wkt.startswith("PROJCS[") and wkt.endswith("]")):
+        return False
+    body = wkt[len("PROJCS["):-1]
+    quoted = False
+    depth = 0
+    start = 0
+    scale = None
+    for i, ch in enumerate(body + ","):
+        if ch == '"':
+            quoted = not quoted
+        elif ch == "[" and not quoted:
+            depth += 1
+        elif ch == "]" and not quoted:
+            depth -= 1
+            if depth < 0:
+                return False
+        elif ch == "," and not quoted and depth == 0:
+            field = body[start:i].strip()
+            start = i + 1
+            if "[" in field:
+                key, value = field.split("[", 1)
+                if key.rstrip() == "UNIT":
+                    if not value.endswith("]") or "," not in value[:-1]:
+                        return False
+                    name, rest = value[:-1].split(",", 1)
+                    if name.strip() != '"Foot_US"' or scale is not None:
+                        return False
+                    try:
+                        number = float(rest.split(",", 1)[0].strip())
+                    except ValueError:
+                        return False
+                    if not np.isfinite(number):
+                        return False
+                    scale = number
+    if quoted or depth != 0 or scale is None:
+        return False
+    return abs(scale - (1200.0 / 3937.0)) <= 5.0e-11
+
+
+def _verify_connectivity(
+    f: h5py.File,
+    conn: dict,
+    expected: dict,
+    raw_read,
+    *,
+    skip_value_check: set[str] | frozenset[str] = frozenset(),
+) -> None:
     for path in conn["groups"]:
         _check(path in f and isinstance(f[path], h5py.Group), f"{path}: connectivity group is absent")
         datasets = set()
@@ -396,6 +629,10 @@ def _verify_connectivity(f: h5py.File, conn: dict, expected: dict, raw_read) -> 
     for path, a in expected.items():
         _check(path in f and isinstance(f[path], h5py.Dataset), f"{path}: compiled dataset is absent")
         d = f[path]
+        if path in skip_value_check:
+            _check(d.shape == a.shape and d.dtype == a.dtype,
+                   f"{path}: native shape or dtype differs from the generated table")
+            continue
         _check(d.shape == a.shape and d.dtype == a.dtype and raw_read(d) == a.tobytes(),
                f"{path}: native connectivity differs from the generated table")
     for group, name, value in conn.get("attributes", []):
@@ -410,7 +647,8 @@ def write_back(
     manifest, arrays = load_bundle(bundle)
     geom_arrays = load_geometry_datasets(bundle, manifest)
     geom_meta = _geometry_dataset_meta(manifest)
-    one_d = manifest.get("one_d") if manifest["areas"] else None
+    mixed = bool(manifest["areas"] and manifest.get("one_d"))
+    one_d = manifest.get("one_d") if mixed else None
     embedded_structures = manifest.get("structure_bundle")
     if embedded_structures is not None:
         _check(isinstance(embedded_structures, str) and Path(embedded_structures).name == embedded_structures
@@ -420,7 +658,7 @@ def write_back(
         _check(structure_bundle is None or structure_bundle.resolve() == embedded_path,
                "external structure bundle differs from the mixed manifest")
         structure_bundle = embedded_path
-    _check(structure_bundle is None or one_d, "a structure bundle requires a mixed 1D/2D bundle")
+    _check(structure_bundle is None or mixed, "a structure bundle requires a mixed 1D/2D bundle")
     xs_arrays = {}
     verified_tables = {}
     if one_d:
@@ -432,23 +670,34 @@ def write_back(
             from structures_2d import write_back as structures
 
         _check(not manifest.get("unqualified_components_allowed"),
-               "mixed write-back requires a bundle produced without component overrides")
+               "combined write-back requires a bundle produced without component overrides")
         name = one_d.get("bundle")
         _check(isinstance(name, str) and Path(name).name == name and name not in (".", ".."),
                "invalid 1D bundle directory")
         source = Path(manifest["geometry_hdf"]).resolve(strict=True)
         xs_bundle = (bundle / name).resolve(strict=True)
-        _check(xs_bundle.parent == bundle.resolve(), "1D bundle must be inside the mixed bundle")
+        _check(xs_bundle.parent == bundle.resolve(), "1D bundle must be inside the enclosing bundle")
         xs_manifest, xs_arrays = xs.load_bundle(xs_bundle)
         _check(Path(xs_manifest["geometry_hdf"]).resolve(strict=True) == source,
-               "the 1D and 2D bundles must identify the same source geometry")
+               "the nested 1D bundle identifies a different source geometry")
         conn, verified_tables = xs.load_connectivity(xs_bundle, xs_manifest)
-        region_tables = _mixed_regions(bundle, manifest)
-        _check(bool(verified_tables), "mixed write-back requires compiled 1D connectivity")
-        groups = {f"{xs.GEOM_PREPROCESS}/{g}" for g in xs.RETAINED_GROUPS}
-        _check(groups <= set(conn["groups"]), "the mixed bundle lacks required 1D connectivity groups")
+        region_tables = _mixed_regions(bundle, manifest) if mixed else {}
+        _check(bool(verified_tables), "combined write-back requires compiled 1D connectivity")
+        if mixed:
+            groups = {f"{xs.GEOM_PREPROCESS}/{g}" for g in xs.RETAINED_GROUPS}
+            _check(groups <= set(conn["groups"]), "the mixed bundle lacks required 1D connectivity groups")
+        for path in geom_arrays.keys() & xs_arrays.keys():
+            a, b = geom_arrays[path], xs_arrays[path]
+            _check(a.dtype == b.dtype and a.shape == b.shape and a.tobytes() == b.tobytes(),
+                   f"{path}: conflicting products in the enclosing and nested bundles")
+        for path in geom_arrays.keys() & verified_tables.keys():
+            a, b = geom_arrays[path], verified_tables[path]
+            _check(a.dtype == b.dtype and a.shape == b.shape and a.tobytes() == b.tobytes(),
+                   f"{path}: conflicting products in the enclosing and nested connectivity bundles")
         if structure_bundle is not None:
-            weir_source, structure_arrays = structures.read_bundle(structure_bundle, False)
+            weir_source, group, structure_arrays = structures.read_bundle(structure_bundle, False)
+            _check(group == structures.GROUP,
+                   f"mixed write-back requires a structure bundle for {structures.GROUP}")
             _check(weir_source.resolve(strict=True) == source,
                    "the structure bundle must identify the same source geometry")
             _check(set(structure_arrays) == {"Default Weir Connectivity"},
@@ -465,7 +714,24 @@ def write_back(
         with h5py.File(g_hdf, "r") as f:
             fv = f.attrs["File Version"]
             fv = fv.decode() if isinstance(fv, bytes) else str(fv)
-            if fv not in SUPPORTED_FILE_VERSIONS:
+            has_storage_associations = validate_storage_associations(geom_arrays, f, g_hdf, manifest)
+            if has_storage_associations:
+                units = _scalar_text_attr(f.attrs, "Units System") or ""
+                _check(units.strip().lower() == "us customary",
+                       "storage-area association write-back requires US Customary geometry")
+                proj = _scalar_text_attr(f.attrs, "Projection")
+                _check(_is_projected_us_survey_foot(proj),
+                       "storage-area association write-back requires a projected US survey foot CRS (LOCAL_CS is comparison-only)")
+                info = f[f"{STORAGE_GROUP}/Polygon Info"][()]
+                _check(info.ndim == 2 and info.shape[1] == 4 and bool(np.all(info[:, 3] <= 1)),
+                       "multipart storage-area polygons require native preprocessing")
+            # A completed Mapper 7.x replay can retain the original 6.5 root label. Admit
+            # the existing layout only when the bundle supplies verified association inputs.
+            legacy_storage_layout = (
+                fv == "HEC-RAS 6.5 February 2024" and has_storage_associations and not one_d
+                and f.attrs.get("Units System") in (b"US Customary", "US Customary")
+            )
+            if fv not in SUPPORTED_FILE_VERSIONS and not legacy_storage_layout:
                 raise ValueError(f"root File Version {fv!r} not in {sorted(SUPPORTED_FILE_VERSIONS)!r}")
             if "file_version" in manifest and manifest["file_version"] != fv:
                 raise ValueError(
@@ -475,19 +741,26 @@ def write_back(
             if (cg.decode() if isinstance(cg, bytes) else str(cg)).lower() != "true":
                 raise ValueError("Complete Geometry is not True")
             if one_d:
-                checks = xs.check_target(f, xs_manifest, source, retain_connectivity=True)
-                checks.extend(xs.validate(xs_manifest, xs_arrays))
+                checks = xs.check_target(f, xs_manifest, source, verified_tables, retain_connectivity=True)
+                checks.extend(xs.validate(xs_manifest, xs_arrays, f))
                 structure_attrs = f.get("Geometry/Structures/Attributes")
-                if structure_attrs is not None and any(
+                if mixed and structure_attrs is not None and any(
                     t.strip() == b"Lateral" for t in structure_attrs["Type"]
                 ):
                     _check(WEIR_CONNECTIVITY in verified_tables,
                            "mixed lateral structures require the compiled default weir table")
                 region_attributes = f.get(f"{REGION_GROUP}/Attributes")
-                if region_attributes is not None and region_attributes.size:
+                if mixed and region_attributes is not None and region_attributes.size:
                     _check(len(region_tables) == len(REGION_DATASETS),
                            "mixed write-back requires the full land-cover region bundle")
-                _verify_connectivity(f, conn, verified_tables | region_tables, xs.raw_read)
+                writable_verified = geom_arrays.keys() & verified_tables.keys()
+                _verify_connectivity(
+                    f,
+                    conn,
+                    verified_tables | region_tables,
+                    xs.raw_read,
+                    skip_value_check=writable_verified,
+                )
                 for path, a in xs_arrays.items():
                     _check(path in f, f"{path}: the writer never creates datasets")
                     _check_replacement(f[path], a)
@@ -531,6 +804,7 @@ def write_back(
                             raise ValueError(f"{path}: {a.shape[0]} rows exceed maxshape {d.maxshape}")
                     if path == STORAGE_POLYGON_AREA:
                         _check(bool(np.all(np.isfinite(a) & (a >= 0))), f"{path}: values must be finite and non-negative")
+                    if path == STORAGE_POLYGON_AREA or path in STORAGE_ASSOCIATION_DATASETS:
                         want_sha = geom_meta.get(path, {}).get("source_inputs_sha256")
                         if not want_sha:
                             raise ValueError(
@@ -540,7 +814,7 @@ def write_back(
                         if got_sha != want_sha:
                             raise ValueError(
                                 f"{path}: target polygon inputs sha256 {got_sha} != bundle source {want_sha}; "
-                                "refusing to write stale Polygon Area"
+                                "refusing to write stale storage-area tables"
                             )
                         geom_inputs_verified[path] = True
                     geom_eq[path] = bool(d.shape == a.shape and d[()].tobytes() == a.astype(d.dtype).tobytes())
@@ -581,6 +855,8 @@ def write_back(
                     else:
                         d[...] = buf
                 for path, a in xs_arrays.items():
+                    if path in geom_arrays:
+                        continue
                     d = f[path]
                     if d.shape != a.shape:
                         d.resize(a.shape)
@@ -636,8 +912,8 @@ def write_back(
                     raise RuntimeError(
                         f"datasets outside the bundle changed: {rec['untouched_datasets_changed'][:5]}"
                     )
-            if one_d:
-                _check(sha256(g_hdf) == rec["sha256_before"], "target changed during mixed write-back")
+            if one_d or has_storage_associations:
+                _check(sha256(g_hdf) == rec["sha256_before"], "target changed during write-back")
             if restore_mtime:
                 os.utime(staged, ns=(st.st_atime_ns, st.st_mtime_ns))
             os.replace(staged, g_hdf)

@@ -154,6 +154,10 @@ other projects.
   indexmap 2.14.2              Apache-2.0 OR MIT
   is_terminal_polyfill 1.70.2  MIT OR Apache-2.0
   itoa 1.0.19                  MIT OR Apache-2.0
+  jiff 1.1.0                   Unlicense OR MIT
+  jiff-core 1.1.0              Unlicense OR MIT
+  jiff-tzdb 1.0.0              Unlicense OR MIT
+  jiff-tzdb-platform 1.0.0     Unlicense OR MIT
   jpeg-decoder 0.3.2           MIT OR Apache-2.0
   jpeg-encoder 0.6.1           (MIT OR Apache-2.0) AND IJG
   jpeg-encoder 0.7.1           (MIT OR Apache-2.0) AND IJG
@@ -917,3 +921,31 @@ freely, subject to the following restrictions:
 
 3. This notice may not be removed or altered from any source distribution.
 
+
+------------------------------------------------------------------------------
+.NET CoreCLR v2.2.0 x86 NumberToDouble
+https://github.com/dotnet/coreclr/blob/v2.2.0/src/vm/i386/fptext.asm
+
+The MIT License (MIT)
+
+Copyright (c) .NET Foundation and Contributors
+
+All rights reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
