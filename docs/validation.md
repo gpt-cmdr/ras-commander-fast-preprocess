@@ -1836,10 +1836,41 @@ Both outputs use `Complete Geometry = "True"` and pass `inspect`. The strict
 comparison and raw HDF5 export match under the Muncie admission policy.
 The policy drops `/Geometry@Geometry Time` and allows differences in
 `/Geometry@Terrain File Date` and the sole flow area's `Data Date`,
-`Property Tables Last Computed`, and `Terrain File Date`. The geometry extents
-and both lateral `Last Edited` fields must match exactly. Staging the authored
-geometry file with a modification time later than the authored edits preserves
-those values.
+`Property Tables Last Computed`, and `Terrain File Date`. For fresh carrier-free builds, `build-hdf` writes each bound raster layer's
+modification time in compiling-host local time (using the `--local-tz` zone
+rule with DST on the file's modification date, truncated to whole seconds)
+identically to `/Geometry` and each 2D flow area; unbound layers emit no
+binding or date attributes. The evidence class for each raster-date attribute
+family is:
+
+- **Terrain File Date:** native-proven fresh (`BaldEagleDamBrk.g12.hdf`,
+  SHA-256 `0609d2ec…`, receipt-proven). Muncie `g02` (`be490e01…`) is cited as
+  fresh-form, not receipt-proven.
+- **Land Cover File Date / Date Last Modified:** native-proven when bound on
+  shipped HEC outputs (`ArkansasPool2.p01.hdf` `ecec4eb2…`,
+  `FixedBedSed.p04.tmp.hdf` `dd8fb3b0…`, `KLW_2D.p01.tmp.hdf` `8e2eb6cc…`,
+  with `/Geometry` equal to `<Area>`). These are **not** fresh carrier-free
+  builds — headless fresh native builds drop the land-cover association
+  altogether (`Land Cover Filename` and `Layername` are absent as well) — so
+  they prove the local-mtime format and value when Land Cover is bound.
+- **Sediment Bed Material (all 3 levels):** native-proven when bound on shipped
+  HEC outputs (`ArkansasPool2.p01.hdf` `ecec4eb2…`, `FixedBedSed.p04.tmp.hdf`
+  `dd8fb3b0…`), with the same non-fresh caveat.
+- **Infiltration / Percent Impervious / Soil:** native-attested at `<Area>` and
+  `<Area>/<Layer>` only (`BaldEagleDamBrk.g09.hdf` `0b549aef…`). The
+  `/Geometry` level is **inferred by analogy, not attested**. No L1 credit
+  rests on the `/Geometry`-level value of these three families until a
+  receipt-proven 7.0.2 build with those layers bound exists (see
+  [Known gaps](known-gaps.md)).
+
+When native HEC-RAS runs against an existing carrier `.g##.hdf` that already
+carries `/Geometry` raster file dates, native preserves those carried
+`/Geometry` values verbatim while rewriting area dates to local time;
+comparisons against such carrier-staged native references keep a scoped
+carry-forward timestamp exception on `/Geometry`. The geometry extents and both
+lateral `Last Edited` fields must match exactly. Staging the authored geometry
+file with a modification time later than the authored edits preserves those
+values.
 
 A separate timestamp control preserves the archived Muncie g04 geometry
 modification time of 26 December 2019 at 14:53:42 UTC. With

@@ -1,5 +1,33 @@
-//! File timestamps for a newly built geometry.
+//! File timestamps for a newly built carrier-free geometry.
+//!
+//! Carrier-free `build-hdf` writes each bound raster layer's modification time
+//! in compiling-host local time (using the IANA time-zone rule in force on the
+//! file's modification date, with DST, truncated to whole seconds) identically
+//! to `/Geometry` and each 2D flow area. Unbound layers emit no binding or
+//! timestamp attributes.
+//!
+//! Evidence classes per attribute family (see `docs/validation.md` and
+//! `docs/known-gaps.md`):
+//! - `Terrain File Date`: native-proven fresh (`BaldEagleDamBrk.g12.hdf`,
+//!   receipt-proven; Muncie `g02` is fresh-form, not receipt-proven).
+//! - `Land Cover` (`File Date`, `Date Last Modified`): native-proven when bound
+//!   on shipped HEC outputs (`ArkansasPool2`, `FixedBedSed`, `KLW_2D`; not
+//!   fresh carrier-free builds, because headless fresh builds drop the land
+//!   cover association altogether).
+//! - `Sediment Bed Material` (all 3 levels): native-proven when bound on
+//!   shipped HEC outputs (`ArkansasPool2`, `FixedBedSed`), same caveat.
+//! - `Infiltration`, `Percent Impervious`, `Soil`: native-attested at `<Area>`
+//!   and `<Area>/<Layer>` only (`BaldEagleDamBrk.g09.hdf`); the `/Geometry`
+//!   level is inferred by analogy and not yet attested by a receipt-proven
+//!   7.0.2 build.
+//!
+//! When native HEC-RAS runs against a pre-existing carrier `.g##.hdf` that
+//! already holds `/Geometry` raster file dates, native carries those prior
+//! `/Geometry` strings forward verbatim while rewriting area stamps to local
+//! time; that in-place carry-forward path is separate from carrier-free
+//! `build-hdf`.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use anyhow::{Context, Result};
@@ -9,6 +37,15 @@ use ras_commander_fast_preprocess_stage4::h5write::File;
 use super::{bound_layer, directory, resolve_reference};
 
 pub(super) const DATE_FORMAT: &str = "%d%b%Y %H:%M:%S";
+
+pub(super) const RASTER_LAYERS: [&str; 6] = [
+    "Terrain",
+    "Land Cover",
+    "Infiltration",
+    "Percent Impervious",
+    "Sediment Bed Material",
+    "Soil",
+];
 
 pub(super) fn local_zone(value: Option<&str>) -> Result<TimeZone> {
     let zone = match value {
@@ -30,6 +67,16 @@ pub(super) fn file_mtime(path: &Path) -> Result<Timestamp> {
         .with_context(|| format!("converting last modification time of {}", path.display()))
 }
 
+pub(super) fn format_local_mtime(timestamp: Timestamp, zone: &TimeZone) -> String {
+    // Apply the zone rule in force on the file's mtime date (with DST) and
+    // truncate sub-second nanoseconds to whole seconds.
+    timestamp
+        .to_zoned_datetime(zone.clone())
+        .strftime(DATE_FORMAT)
+        .to_string()
+        .to_ascii_uppercase()
+}
+
 pub(super) fn clamp_structure_edit(
     edited: &mut String,
     modified: Timestamp,
@@ -49,8 +96,7 @@ pub(super) fn clamp_structure_edit(
 
 #[derive(Default)]
 pub(super) struct RasterDates {
-    terrain: Option<FileDates>,
-    land_cover: Option<FileDates>,
+    local: BTreeMap<String, String>,
 }
 
 impl RasterDates {
@@ -63,49 +109,19 @@ impl RasterDates {
         if timestamp_override {
             return Ok(Self::default());
         }
-        let dates = |label| {
-            bound_layer(file, label)
-                .map(|reference| {
-                    let source = resolve_reference(directory(output), reference)?;
-                    let mtime = file_mtime(&source)?;
-                    Ok::<_, anyhow::Error>(FileDates::new(mtime, zone))
-                })
-                .transpose()
-        };
-        Ok(Self {
-            terrain: dates("Terrain")?,
-            land_cover: dates("Land Cover")?,
-        })
-    }
-
-    pub(super) fn get(&self, layer: &str, area: bool) -> Option<&str> {
-        let dates = match layer {
-            "Terrain" => self.terrain.as_ref()?,
-            "Land Cover" => self.land_cover.as_ref()?,
-            _ => return None,
-        };
-        Some(if area { &dates.local } else { &dates.utc })
-    }
-}
-
-struct FileDates {
-    utc: String,
-    local: String,
-}
-
-impl FileDates {
-    fn new(timestamp: Timestamp, zone: &TimeZone) -> Self {
-        Self {
-            utc: timestamp
-                .strftime(DATE_FORMAT)
-                .to_string()
-                .to_ascii_uppercase(),
-            local: timestamp
-                .to_zoned_datetime(zone.clone())
-                .strftime(DATE_FORMAT)
-                .to_string()
-                .to_ascii_uppercase(),
+        let mut local = BTreeMap::new();
+        for layer in RASTER_LAYERS {
+            if let Some(reference) = bound_layer(file, layer) {
+                let source = resolve_reference(directory(output), reference)?;
+                let mtime = file_mtime(&source)?;
+                local.insert(layer.to_owned(), format_local_mtime(mtime, zone));
+            }
         }
+        Ok(Self { local })
+    }
+
+    pub(super) fn get(&self, layer: &str) -> Option<&str> {
+        self.local.get(layer).map(String::as_str)
     }
 }
 
@@ -157,6 +173,35 @@ mod tests {
             clamp_structure_edit(&mut edited, mtime, &zone, winter)?;
             assert_eq!(edited, authored_earlier);
         }
+        Ok(())
+    }
+
+    #[test]
+    fn local_mtime_applies_dst_on_mtime_date_and_truncates_subseconds() -> Result<()> {
+        let ny = local_zone(Some("America/New_York"))?;
+        let chi = local_zone(Some("America/Chicago"))?;
+
+        // Summer Muncie mtime (DST active: EDT -04:00, CDT -05:00) with .999999999s truncation.
+        let summer: Timestamp = "2014-05-23T11:58:50.999999999Z".parse()?;
+        assert_eq!(format_local_mtime(summer, &ny), "23MAY2014 07:58:50");
+        assert_eq!(format_local_mtime(summer, &chi), "23MAY2014 06:58:50");
+
+        // Winter BaldEagle mtime (standard time: EST -05:00, CST -06:00) with .999999999s truncation.
+        let winter: Timestamp = "2015-02-09T08:26:58.999999999Z".parse()?;
+        assert_eq!(format_local_mtime(winter, &ny), "09FEB2015 03:26:58");
+        assert_eq!(format_local_mtime(winter, &chi), "09FEB2015 02:26:58");
+
+        // Spring-forward DST boundary in America/New_York (2024-03-10 02:00 EST -> 03:00 EDT).
+        let before_spring: Timestamp = "2024-03-10T06:59:59.999999999Z".parse()?;
+        let at_spring: Timestamp = "2024-03-10T07:00:00.999999999Z".parse()?;
+        assert_eq!(format_local_mtime(before_spring, &ny), "10MAR2024 01:59:59");
+        assert_eq!(format_local_mtime(at_spring, &ny), "10MAR2024 03:00:00");
+
+        // Fall-back DST boundary in America/New_York (2024-11-03 02:00 EDT -> 01:00 EST).
+        let before_fall: Timestamp = "2024-11-03T05:59:59.999999999Z".parse()?;
+        let at_fall: Timestamp = "2024-11-03T06:00:00.999999999Z".parse()?;
+        assert_eq!(format_local_mtime(before_fall, &ny), "03NOV2024 01:59:59");
+        assert_eq!(format_local_mtime(at_fall, &ny), "03NOV2024 01:00:00");
         Ok(())
     }
 }

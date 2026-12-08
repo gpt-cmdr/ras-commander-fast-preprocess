@@ -146,6 +146,13 @@ unqualified connection layouts. `build-hdf` applies its scope checks
 even when an existing-HDF command supports the component. Scope refusals
 exit with code 3 and create no file.
 
+For carrier-free `build-hdf` raster file-date attributes, `Infiltration`,
+`Percent Impervious`, and `Soil` are native-attested at `<Area>` and
+`<Area>/<Layer>` only (`BaldEagleDamBrk.g09.hdf`). Their `/Geometry`-level
+`File Date` and `Date Last Modified` attributes are inferred by analogy and not
+attested; no L1 credit rests on the `/Geometry`-level values of those three
+families until a receipt-proven 7.0.2 build with those layers bound exists.
+
 For the qualified two-area configuration, one gated weir joins two areas
 sharing the land-cover association with scalar Manning's n and no calibration
 regions. With saved base values present, the first area hashes them. The
