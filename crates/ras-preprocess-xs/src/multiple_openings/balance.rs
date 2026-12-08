@@ -381,9 +381,12 @@ fn fast_update(
     if !eligible.contains(&stats.reference) {
         return None;
     }
-    // When the reference already carries the total on the final fast
-    // update, retain its single-opening trial before the history pass.
-    if remaining_updates == 1 && flows[stats.reference] == total {
+    // The final fast update can try the reference alone if it carried at
+    // least half the flow and its upper bound still permits the full flow.
+    if remaining_updates == 1
+        && flows[stats.reference] >= total * 0.5
+        && bounds.flows[stats.reference][1] == total
+    {
         next[stats.reference] = total;
         return Some(next);
     }
@@ -537,7 +540,7 @@ mod tests {
     }
 
     #[test]
-    fn final_fast_update_keeps_an_all_flowing_reference_for_the_history_pass() {
+    fn final_fast_update_tries_a_dominant_reference_if_its_bound_permits_it() {
         let floors = [0.0, 5.0];
         let flows = [12.0, 0.0];
         let energies = [Some(9.0), None];
@@ -571,6 +574,40 @@ mod tests {
             1,
         );
         assert_eq!(final_trial.as_deref(), Some(flows.as_slice()));
+
+        let flows = [10.0, 2.0];
+        let energies = [Some(9.0), Some(10.0)];
+        let stats = statistics(&flows, &energies).unwrap();
+        let mut bounds = FastBounds::new(&floors, 12.0);
+        let final_trial = fast_update(
+            &floors,
+            12.0,
+            &flows,
+            &energies,
+            stats,
+            &mut histories,
+            &mut bounds,
+            3,
+            1,
+        );
+        assert_eq!(final_trial.as_deref(), Some([12.0, 0.0].as_slice()));
+
+        bounds.flows[stats.reference][1] = 11.0;
+        let final_trial = fast_update(
+            &floors,
+            12.0,
+            &flows,
+            &energies,
+            stats,
+            &mut histories,
+            &mut bounds,
+            3,
+            1,
+        )
+        .unwrap();
+        let target = (10.0f32 * 9.0 + 2.0 * 10.0) / 12.0;
+        let other = (2.0 * (target - 5.0)) / (10.0 - 5.0);
+        assert_eq!(final_trial, [12.0 - other, other]);
     }
 
     #[test]
