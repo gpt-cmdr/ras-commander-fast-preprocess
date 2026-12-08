@@ -26,6 +26,9 @@ pub fn mesh_file(mesh: &MeshHdf, area_names: &[String]) -> io::Result<File> {
         file.group_attrs.push((path.clone(), attrs));
         let (_, datasets) = group.member_names().map_err(invalid)?;
         for name in datasets {
+            if path == FLOW_AREAS_GROUP && name == "Attributes" {
+                continue;
+            }
             let src = group.dataset(&name).map_err(invalid)?;
             let attrs = src
                 .attributes()
