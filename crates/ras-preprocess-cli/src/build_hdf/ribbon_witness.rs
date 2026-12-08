@@ -405,7 +405,8 @@ fn append_sections_hash(hash: &mut NativeHash, river: &Reach) {
         let bytes = river
             .sections
             .iter()
-            .flat_map(|section| section.stations[field].to_le_bytes())
+            // Mapper stores profile-relative stations in the digest.
+            .flat_map(|section| (section.stations[field] - section.stations[2]).to_le_bytes())
             .collect::<Vec<_>>();
         hash.append(&bytes);
     }
@@ -509,5 +510,68 @@ fn write_authored_ribbon_witness() -> Result<()> {
     let data = h5write::encode_native_geometry(&candidate)?;
     use std::io::Write as _;
     fs::File::create_new(out)?.write_all(&data)?;
+    Ok(())
+}
+
+#[test]
+fn source_hash_is_invariant_to_profile_station_origin() {
+    let line = vec![[0.0, 1.0], [3.0, 1.0]];
+    let reach = |stations| Reach {
+        centerline: vec![[1.5, 2.0], [1.5, 0.0]],
+        sections: vec![Cut {
+            line: line.clone(),
+            stations,
+        }],
+    };
+    let lines = [vec![[0.0, 1.0], [0.0, 0.0]], vec![[3.0, 1.0], [3.0, 0.0]]];
+    assert_eq!(
+        source_hashes(&reach([32.0, 48.0, 16.0, 64.0]), &lines, &lines),
+        source_hashes(&reach([16.0, 32.0, 0.0, 48.0]), &lines, &lines),
+    );
+}
+
+#[test]
+fn pinned_mapper_source_hashes() -> Result<()> {
+    let Some(geom) = env::var_os("RAS_PREPROCESS_C3_HASH_GEOMETRY") else {
+        return Ok(());
+    };
+    let reference =
+        env::var_os("RAS_PREPROCESS_C3_HASH_REFERENCE").context("missing source hash reference")?;
+    let river = Reach::parse(&authored_text(&PathBuf::from(geom))?)?;
+    let hdf = ras_commander_fast_preprocess_hdf::GeometryHdf::open(PathBuf::from(reference))?;
+    let read_lines = |path: &str| -> Result<[Vec<XY>; 2]> {
+        let group = hdf.file().group(path)?;
+        let features = group.dataset("Polyline Info")?.read_array::<i32>()?;
+        let points = group.dataset("Polyline Points")?.read_array::<f64>()?;
+        ensure!(
+            features.shape() == [2, 4] && points.shape().get(1) == Some(&2),
+            "invalid line layout"
+        );
+        let packed = points
+            .as_slice()
+            .context("line vertices must be contiguous")?
+            .as_chunks::<2>()
+            .0;
+        let feature = |index| -> Result<Vec<XY>> {
+            let start = usize::try_from(features[[index, 0]])?;
+            let count = usize::try_from(features[[index, 1]])?;
+            Ok(packed
+                .get(start..start.checked_add(count).context("line range overflow")?)
+                .context("line range outside point table")?
+                .to_vec())
+        };
+        Ok([feature(0)?, feature(1)?])
+    };
+    // The edge digest depends only on authored cross sections. Pinned bank
+    // and edge features isolate the serialization of the separate surface digest.
+    let hashes = source_hashes(&river, &read_lines(BANK)?, &read_lines(EDGE)?);
+    for (path, actual) in [EDGE, SURFACE].into_iter().zip(hashes) {
+        let attributes = hdf.file().group(path)?.attributes()?;
+        let expected = attributes
+            .iter()
+            .find(|attribute| attribute.name == "Source Data Hash")
+            .context("missing pinned Source Data Hash")?;
+        assert_eq!(actual.as_slice(), expected.raw_data.as_slice(), "{path}");
+    }
     Ok(())
 }

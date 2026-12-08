@@ -1,5 +1,8 @@
 //! Independent read-only qualification of interpolation-strip areas.
 
+#[path = "river_tin_qualification/laplace.rs"]
+mod laplace;
+
 use std::{io, path::Path};
 
 use crate::scaffold::invalid;
