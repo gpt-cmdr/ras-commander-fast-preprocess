@@ -125,3 +125,13 @@ second hashes the same class names and an all-NaN base array. This completion
 metadata behavior is present in both retained 7.0.2 exports of the example.
 Other multi-area arrangements with distinct possible base hash inputs are
 outside the qualified scope.
+
+
+### 2D culvert endpoint connectivity
+
+The dedicated 7.0.2 barrel-cell command refuses storage-area endpoints,
+multi-barrel groups, non-explicit centerlines, boundaries or vertices, and
+endpoints outside or inside overlapping real cells. It also refuses gate
+groups, rating curves and overridden connection connectivity. This scope
+covers the endpoint-cell products. The full-geometry preprocessing guards
+and hydraulic rating-family scope remain in force.

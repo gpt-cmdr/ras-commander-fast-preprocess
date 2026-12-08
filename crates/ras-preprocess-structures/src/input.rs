@@ -253,6 +253,12 @@ const PROFILE_NAMES: [&str; 9] = [
     "DS BR Lid Profile",
 ];
 
+/// Read a start/count span without overflowing the stored integer type.
+pub(crate) fn indexed_slice<T>(rows: &[T], start: i32, count: i32) -> Option<&[T]> {
+    rows.get(usize::try_from(start).ok()?..)?
+        .get(..usize::try_from(count).ok()?)
+}
+
 /// Read polylines stored as `<base> Info` / `Parts` / `Points`.
 pub fn polylines(file: &Hdf5File, base: &str) -> Result<Vec<Vec<Vec<Point>>>> {
     let info: Vec<[i32; 4]> = rows(file, &format!("{base} Info"))?;
@@ -260,15 +266,14 @@ pub fn polylines(file: &Hdf5File, base: &str) -> Result<Vec<Vec<Vec<Point>>>> {
     let points: Vec<Point> = rows(file, &format!("{base} Points"))?;
     info.iter()
         .map(|&[start, count, part_start, part_count]| {
-            let feature = points
-                .get(start as usize..(start + count) as usize)
+            let feature = indexed_slice(&points, start, count)
                 .with_context(|| format!("{base}: point range out of bounds"))?;
-            (part_start..part_start + part_count)
-                .map(|p| {
-                    let [ps, pc] = *parts.get(p as usize).context("part out of bounds")?;
-                    Ok(feature
-                        .get(ps as usize..(ps + pc) as usize)
-                        .context("part points out of bounds")?
+            indexed_slice(&parts, part_start, part_count)
+                .with_context(|| format!("{base}: part range out of bounds"))?
+                .iter()
+                .map(|&[ps, pc]| {
+                    Ok(indexed_slice(feature, ps, pc)
+                        .with_context(|| format!("{base}: part points out of bounds"))?
                         .to_vec())
                 })
                 .collect()

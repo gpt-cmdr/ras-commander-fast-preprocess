@@ -580,7 +580,9 @@ def write_back(
         groups = {f"{xs.GEOM_PREPROCESS}/{g}" for g in xs.RETAINED_GROUPS}
         _check(groups <= set(conn["groups"]), "the mixed bundle lacks required 1D connectivity groups")
         if structure_bundle is not None:
-            weir_source, structure_arrays = structures.read_bundle(structure_bundle, False)
+            weir_source, group, structure_arrays = structures.read_bundle(structure_bundle, False)
+            _check(group == structures.GROUP,
+                   f"mixed write-back requires a structure bundle for {structures.GROUP}")
             _check(weir_source.resolve(strict=True) == source,
                    "the structure bundle must identify the same source geometry")
             _check(set(structure_arrays) == {"Default Weir Connectivity"},
