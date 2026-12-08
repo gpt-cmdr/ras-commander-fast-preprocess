@@ -165,8 +165,8 @@ impl<'a> BridgeSolver<'a> {
         }
         let downstream_energy = self.energy.exact_energy(0, tailwater, flow)?;
         let beds = g.sections().each_ref().map(|s| s.invert() + 0.01);
-        let a_us = self.energy.path_area(2, lc_us.max(beds[2]))?;
-        let a_ds = self.energy.path_area(1, lc_ds.max(beds[1]))?;
+        let a_us = self.energy.pressure_opening_area(2, lc_us.max(beds[2]))?;
+        let a_ds = self.energy.pressure_opening_area(1, lc_ds.max(beds[1]))?;
         let opening_area = a_us.min(a_ds);
         ensure!(
             (0.001..3.0e38).contains(&high.cd_pressure),

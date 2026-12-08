@@ -264,6 +264,7 @@ impl FaceAbove {
         water: f32,
         ground_perimeter: &[f32],
         blocks_active: bool,
+        include_roadway: bool,
     ) -> ([f32; 3], [f32; 3], f32) {
         let manning = &self.tall.manning;
         let slices = manning.len();
@@ -323,7 +324,7 @@ impl FaceAbove {
         // Profile 2: the weir crest, once water exceeds the lowest crest by 0.01 ft.
         // Its wet segments use the D1 integrator (waterline crossings and
         // the left terminal wall), plus the right terminal wall.
-        if water > self.crest_start && !env_flag!("B1_FACE_NO_CREST") {
+        if include_roadway && water > self.crest_start && !env_flag!("B1_FACE_NO_CREST") {
             // On the native routine section copy every ineffective block above the
             // bed is held at 3.4e38, so the crest
             // flow inside a block's stations never becomes effective. The
@@ -423,6 +424,17 @@ impl<'a> FaceExact<'a> {
         self.face.lid_start()
     }
 
+    /// Area through the opening when the section table can also carry roadway flow.
+    pub(super) fn opening_area(&self, stage: f32) -> Option<f32> {
+        if stage < self.low() || stage <= self.face.crest_start {
+            return None;
+        }
+        let (area, _, _) =
+            self.face
+                .row(&self.prepared, stage, &self.ground_perimeter, false, false);
+        Some((area[1] + area[0]) + area[2])
+    }
+
     /// Per-subsection area and conveyance and the top width at `stage` >=
     /// the low chord.
     pub fn row(&self, stage: f32) -> ([f32; 3], [f32; 3], f32) {
@@ -442,10 +454,16 @@ impl<'a> FaceExact<'a> {
         {
             let mut gp = self.ground_perimeter.clone();
             gp[last] += self.face.low - self.end;
-            self.face.row(&self.prepared, stage, &gp, blocks_active)
-        } else {
             self.face
-                .row(&self.prepared, stage, &self.ground_perimeter, blocks_active)
+                .row(&self.prepared, stage, &gp, blocks_active, true)
+        } else {
+            self.face.row(
+                &self.prepared,
+                stage,
+                &self.ground_perimeter,
+                blocks_active,
+                true,
+            )
         };
         self.memo.borrow_mut().insert(key, row);
         row
@@ -573,7 +591,7 @@ impl PropertyTable {
                     let end = section.points[section.points.len() - 1][1];
                     gp[last] += face.low - end;
                 }
-                let (a, k, w) = face.row(fp, stage, &gp, false);
+                let (a, k, w) = face.row(fp, stage, &gp, false, true);
                 area.push(a);
                 conveyance.push(k);
                 width.push(w);
@@ -703,6 +721,46 @@ impl PierTable {
 #[cfg(test)]
 mod sloped_tests {
     use super::*;
+    #[test]
+    fn pressure_opening_excludes_area_above_a_roadway_below_the_low_chord() -> anyhow::Result<()> {
+        let section = Section {
+            id: "opening".into(),
+            reach: ["River".into(), "Reach".into()],
+            rs: "1".into(),
+            points: vec![[0.0, 0.0], [10.0, 0.0]],
+            banks: [0.0, 10.0],
+            manning: vec![[0.0, 0.035]],
+            flow_slices: [1; 3],
+            levees: [None; 2],
+            grid: crate::ElevationGrid {
+                start: 0.0,
+                increment: 1.0,
+                count: 10,
+            },
+            lengths: [10.0; 3],
+            ineffective: Vec::new(),
+            obstructions: Vec::new(),
+            unsupported: Vec::new(),
+            manning_irregular: None,
+            pilot: None,
+            inline_auxiliary: false,
+            lid: None,
+            walls_above_both_ends: false,
+        };
+        let roadway = super::super::pressure::Span {
+            left: 0.0,
+            right: 10.0,
+            crest_left: 2.0,
+            crest_right: 2.0,
+        };
+        let face = FaceAbove::new(section.clone(), vec![(0.0, 10.0)], 4.0, 5.0, vec![roadway]);
+        let properties = FaceExact::build(&section, &face)?;
+
+        assert_eq!(properties.opening_area(4.0), Some(40.0));
+        let (area, _, _) = properties.row(4.0);
+        assert_eq!(area.into_iter().sum::<f32>(), 60.0);
+        Ok(())
+    }
 
     #[test]
     fn pier_cap_reduces_area_and_free_surface_only_above_the_stem() {

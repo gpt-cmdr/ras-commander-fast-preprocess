@@ -262,6 +262,17 @@ impl<'a> EnergyBridge<'a> {
         Ok(self.at(section, stage, 1.0)?.total_area())
     }
 
+    /// The pressure equation uses only the area under the bridge deck.
+    fn pressure_opening_area(&mut self, section: usize, stage: f32) -> Result<f32> {
+        if let Some(area) = self.face_exact[section]
+            .as_deref()
+            .and_then(|face| face.opening_area(stage))
+        {
+            return Ok(area);
+        }
+        self.path_area(section, stage)
+    }
+
     /// Energy of a section on the table path (exact below row 0).
     pub fn path_energy(&mut self, section: usize, stage: f32, flow: f32) -> Result<f32> {
         Ok(self.at(section, stage, flow)?.energy())
