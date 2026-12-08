@@ -1,0 +1,622 @@
+mod complete;
+mod dates;
+mod lc_hash;
+mod mixed;
+mod placeholder;
+mod products;
+mod sa_scaffold;
+mod storage;
+
+mod one_d;
+mod river_mapper;
+
+#[cfg(test)]
+mod sa_witness;
+
+// Carrier-free geometry preparation from authored inputs and a validated mesh.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use anyhow::{Context, Result, ensure};
+use clap::{Args as ClapArgs, Parser};
+use jiff::{Timestamp, tz::TimeZone};
+use ras_commander_fast_preprocess_hdf::{
+    GeometryHdf,
+    authored_geometry::{Geometry, Project, storage_area::StorageArea},
+    mapper::{Layer, LayerKind, MapperProject},
+    mesh_handoff::MeshHdf,
+    resolve_reference,
+};
+use ras_commander_fast_preprocess_stage4::{
+    h5write::{self, Attr, File},
+    scaffold,
+};
+use serde_json::json;
+
+use crate::{Common, all, scope};
+
+#[derive(Debug, ClapArgs)]
+pub struct Args {
+    /// Authored HEC-RAS project file.
+    #[arg(long)]
+    prj: PathBuf,
+    /// Authored text geometry file.
+    #[arg(long)]
+    geom: PathBuf,
+    /// RAS Mapper project and its layer declarations. Required for 2D.
+    #[arg(long)]
+    rasmap: Option<PathBuf>,
+    /// HEC-RAS 7.0.2 mesh-only handoff. Required for 2D.
+    #[arg(long)]
+    mesh_hdf: Option<PathBuf>,
+    /// New geometry HDF file.
+    #[arg(long)]
+    out_hdf: PathBuf,
+    /// Terrain layer name or filename declared in the RAS Mapper project.
+    #[arg(long)]
+    terrain: Option<String>,
+    /// Land-cover layer name or filename declared in the RAS Mapper project.
+    #[arg(long)]
+    land_cover: Option<String>,
+    /// Infiltration layer name or filename declared in the RAS Mapper project.
+    #[arg(long)]
+    infiltration: Option<String>,
+    /// Percent-impervious layer name or filename declared in RAS Mapper.
+    #[arg(long)]
+    percent_impervious: Option<String>,
+    /// Sediment bed material layer name or filename declared in RAS Mapper.
+    #[arg(long)]
+    sediment_bed: Option<String>,
+    /// Soil layer name or filename declared in RAS Mapper.
+    #[arg(long)]
+    soil: Option<String>,
+    /// IANA zone for local timestamps. Defaults to the host time zone.
+    #[arg(long, value_name = "IANA_ZONE")]
+    local_tz: Option<String>,
+    /// Override generated date fields, including raster file dates (DDMMMYYYY HH:MM:SS).
+    #[arg(long)]
+    timestamp: Option<String>,
+}
+
+/// A preview of the intermediate geometry always stays in memory.
+struct Input {
+    hdf: File,
+    calibration_hashes: Vec<[u8; 32]>,
+    geometry: Geometry,
+    units: ras_commander_fast_preprocess_hdf::authored_geometry::Units,
+}
+
+fn refusal(message: String) -> anyhow::Error {
+    scope::Refused {
+        message: format!("refused: {message} (nothing was written)"),
+        report: json!({
+            "status": "refused",
+            "command": "build-hdf",
+            "wrote": false,
+            "refused": { "reason": message },
+        }),
+    }
+    .into()
+}
+
+fn directory(path: &Path) -> &Path {
+    path.parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."))
+}
+
+fn project_geometry(project: &Project, geom: &Path) -> Result<()> {
+    let geom_ext = geom
+        .extension()
+        .and_then(|e| e.to_str())
+        .context("missing geometry number")?;
+    ensure!(
+        project
+            .geometry_files
+            .contains(&geom_ext.to_ascii_lowercase()),
+        "geometry {} is not listed in the authored project",
+        geom.display()
+    );
+    Ok(())
+}
+
+fn mapper_geometry(mapper: &MapperProject, geom: &Path) -> Result<()> {
+    let expected_hdf = format!(
+        "{}.hdf",
+        geom.file_name()
+            .context("missing geometry filename")?
+            .to_string_lossy()
+    );
+    ensure!(
+        mapper.geometry_files.iter().any(|f| f
+            .rsplit(['/', '\\'])
+            .next()
+            .is_some_and(|filename| filename.eq_ignore_ascii_case(&expected_hdf))),
+        "geometry is not listed in the RAS Mapper project"
+    );
+    Ok(())
+}
+
+fn prepare_geometry(
+    args: &Args,
+    authored: &str,
+    storage_area: Option<StorageArea>,
+    mixed_river: bool,
+    zone: &TimeZone,
+    now: Timestamp,
+) -> Result<Input> {
+    let mesh_hdf = args
+        .mesh_hdf
+        .as_deref()
+        .context("2D build-hdf requires --mesh-hdf")?;
+    let rasmap = args
+        .rasmap
+        .as_deref()
+        .context("2D build-hdf requires --rasmap")?;
+    let project = Project::read(&args.prj)?;
+    project_geometry(&project, &args.geom)?;
+    let storage_name = storage_area.as_ref().map(|area| area.name.as_str());
+    let mut geometry = Geometry::parse_with_storage(authored, project.units, storage_name)
+        .with_context(|| format!("parsing {}", args.geom.display()))?;
+    let mapper = if mixed_river {
+        MapperProject::read_mixed_river(rasmap)?
+    } else {
+        MapperProject::read(rasmap)?
+    };
+    if mixed_river {
+        ensure!(
+            geometry.areas.len() == 1 && geometry.connections.is_empty(),
+            "mixed geometry requires exactly one 2D area and no SA/2D connections"
+        );
+        ensure!(
+            crate::storage_associations::projected_sampling_units(
+                Some(project.units.hdf_name()),
+                mapper.projection.as_deref(),
+                false,
+            ),
+            "mixed geometry requires a projected US survey foot coordinate system"
+        );
+    }
+    if storage_area.is_some() {
+        ensure!(
+            crate::storage_associations::projected_sampling_units(
+                Some("US Customary"),
+                mapper.projection.as_deref(),
+                false,
+            ),
+            "storage areas require a projected US survey foot geometry"
+        );
+        ensure!(
+            geometry.areas.len() == 1,
+            "storage areas require one qualified 2D flow area"
+        );
+        // The same-area weir layout also carries Manning regions on the 2D mesh.
+        // Storage-area association tables still go through the storage scope checks.
+        ensure!(
+            geometry
+                .connections
+                .iter()
+                .any(|c| c.upstream == c.downstream)
+                || (geometry.land_cover.regions.is_empty() && geometry.land_cover.base.is_empty()),
+            "storage-area land-cover calibration overrides are unqualified"
+        );
+    }
+    mapper_geometry(&mapper, &args.geom)?;
+    let area_names = geometry
+        .areas
+        .iter()
+        .map(|a| a.name.clone())
+        .collect::<Vec<_>>();
+    let mesh = MeshHdf::open_native_702(mesh_hdf, &area_names)?;
+    let mut hdf = scaffold::compile(&project, &geometry, &mesh, mapper.projection.as_deref())?;
+    ensure!(
+        storage_area.is_some() || geometry.connections.len() <= 1,
+        "multiple connections require the qualified storage-area layout"
+    );
+    let primary_storage = storage_area.as_ref().map(|area| area.name.clone());
+    if let Some(area) = storage_area {
+        sa_scaffold::append(&mut hdf, area)?;
+    }
+    if !geometry.connections.is_empty() {
+        use ras_commander_fast_preprocess_stage4::connection_hdf;
+
+        let modified = dates::file_mtime(&args.geom)?;
+        for connection in &mut geometry.connections {
+            dates::clamp_structure_edit(&mut connection.edited, modified, zone, now)?;
+            ensure!(
+                area_names.contains(&connection.downstream)
+                    && (primary_storage.as_ref() == Some(&connection.upstream)
+                        || area_names.contains(&connection.upstream)),
+                "connection endpoints must name authored areas"
+            );
+        }
+        let node = i32::try_from(area_names.len() + 1 + usize::from(primary_storage.is_some()))?;
+        connection_hdf::append_many(
+            &mut hdf,
+            &geometry.connections,
+            node,
+            primary_storage.as_deref(),
+        )?;
+        add_weir_connectivity(&mut hdf, &args.geom)?;
+    }
+    add_bindings(&mut hdf, &mapper, args)?;
+    let layer_classes = bound_layer(&hdf, "Land Cover")
+        .map(|reference| {
+            let path = resolve_reference(directory(&args.out_hdf), reference)?;
+            let layer = ras_commander_fast_preprocess_terrain::stage2::PlainLayer::open(&path)?;
+            Ok::<_, anyhow::Error>(layer.layer.classification.names)
+        })
+        .transpose()?;
+    if !geometry.land_cover.regions.is_empty() {
+        let source = GeometryHdf::from_bytes(&args.out_hdf, &h5write::encode(&hdf))?;
+        let regions =
+            ras_commander_fast_preprocess_terrain::regions::compute_land_cover_regions_from_text(
+                &source,
+                &geometry.land_cover,
+            )?
+            .context("authored calibration regions were not compiled")?;
+        products::add_authored_regions(&mut hdf, &regions)?;
+    }
+    let storage_base_table = primary_storage.is_some() && layer_classes.is_some();
+    if geometry.land_cover.regions.is_empty()
+        && (storage_base_table || !geometry.land_cover.base.is_empty())
+    {
+        let mut classes = if let Some(names) = &layer_classes {
+            names.clone()
+        } else {
+            std::iter::once(String::new())
+                .chain(
+                    geometry
+                        .land_cover
+                        .base
+                        .iter()
+                        .filter(|(name, _)| !name.is_empty())
+                        .map(|(name, _)| name.clone()),
+                )
+                .collect()
+        };
+        for (name, _) in &geometry.land_cover.base {
+            if !classes.contains(name) {
+                classes.push(name.clone());
+            }
+        }
+        products::add_base_calibration(&mut hdf, &geometry.land_cover.base, &classes)?;
+    }
+    let calibration_hashes = if let Some(classes) = layer_classes.as_deref() {
+        lc_hashes(&hdf, &geometry, classes)?
+    } else {
+        Vec::new()
+    };
+    Ok(Input {
+        hdf,
+        calibration_hashes,
+        geometry,
+        units: project.units,
+    })
+}
+
+fn lc_hashes(file: &File, geometry: &Geometry, classes: &[String]) -> Result<Vec<[u8; 32]>> {
+    let saved = lc_hash::calibration_hash(file, &geometry.land_cover, classes, true)?;
+    if geometry.areas.len() == 1 {
+        return Ok(vec![saved]);
+    }
+    let unspecified = lc_hash::calibration_hash(file, &geometry.land_cover, classes, false)?;
+    if saved == unspecified {
+        return Ok(vec![saved; geometry.areas.len()]);
+    }
+    // For the qualified two-area gated-weir layout the first area uses the
+    // authored base calibration. The following area hashes the class names
+    // with an unspecified base array. This affects completion metadata only.
+    ensure!(
+        geometry.areas.len() == 2
+            && geometry.connections.len() == 1
+            && geometry.land_cover.regions.is_empty()
+            && geometry
+                .areas
+                .iter()
+                .all(|area| !area.composite_land_cover && !area.multiple_face_manning),
+        "land-cover completion hashes are unqualified for this multi-area layout"
+    );
+    Ok(vec![saved, unspecified])
+}
+
+fn bound_layer<'a>(file: &'a File, label: &str) -> Option<&'a str> {
+    let attribute = format!("{label} Filename");
+    file.group_attrs
+        .iter()
+        .find(|(path, _)| path == "Geometry")?
+        .1
+        .iter()
+        .find_map(|a| {
+            if a.name == attribute
+                && let h5write::Values::Bytes(bytes) = &a.values
+            {
+                return std::str::from_utf8(bytes).ok().filter(|s| !s.is_empty());
+            }
+            None
+        })
+}
+
+fn explicit_layer<'a>(
+    mapper: &'a MapperProject,
+    label: &str,
+    kind: LayerKind,
+    value: &str,
+) -> Result<&'a Layer> {
+    let mut matches = mapper
+        .layers
+        .iter()
+        .filter(|l| l.kind == kind && (l.name == value || l.filename == value));
+    let result = matches
+        .next()
+        .with_context(|| format!("{label} layer {value:?} is not declared in RAS Mapper"))?;
+    ensure!(
+        matches.next().is_none(),
+        "{label} layer {value:?} is ambiguous"
+    );
+    Ok(result)
+}
+
+fn add_bindings(hdf: &mut File, mapper: &MapperProject, args: &Args) -> Result<()> {
+    let terrains = mapper
+        .layers
+        .iter()
+        .filter(|l| l.kind == LayerKind::Terrain)
+        .collect::<Vec<_>>();
+    let terrain = match args.terrain.as_deref() {
+        Some(value) => explicit_layer(mapper, "Terrain", LayerKind::Terrain, value)?,
+        None => match terrains.as_slice() {
+            [layer] => layer,
+            _ => anyhow::bail!("choose an unambiguous terrain with --terrain"),
+        },
+    };
+    let mut bindings = vec![("Terrain", terrain)];
+    let map_dir = fs::canonicalize(directory(
+        args.rasmap
+            .as_deref()
+            .context("raster bindings require --rasmap")?,
+    ))?;
+    let output_dir = fs::canonicalize(directory(&args.out_hdf))?;
+    let classification = mapper
+        .layers
+        .iter()
+        .filter(|l| l.kind == LayerKind::Classification);
+    let land_cover = if let Some(value) = args.land_cover.as_deref() {
+        Some(explicit_layer(
+            mapper,
+            "Land Cover",
+            LayerKind::Classification,
+            value,
+        )?)
+    } else {
+        let candidates = classification
+            .filter(|l| {
+                // Older RAS Mapper land-cover layers advertise their Manning parameter
+                // by name; other classified materials require explicit bindings.
+                l.name.eq_ignore_ascii_case("LandCover")
+                    || l.name.eq_ignore_ascii_case("Mannings_n")
+            })
+            .collect::<Vec<_>>();
+        match candidates.as_slice() {
+            [] => None,
+            [layer] => Some(*layer),
+            _ => anyhow::bail!("choose an unambiguous land-cover layer with --land-cover"),
+        }
+    };
+    if let Some(layer) = land_cover {
+        bindings.push(("Land Cover", layer));
+    }
+    for (label, value) in [
+        ("Infiltration", args.infiltration.as_deref()),
+        ("Percent Impervious", args.percent_impervious.as_deref()),
+        ("Sediment Bed Material", args.sediment_bed.as_deref()),
+        ("Soil", args.soil.as_deref()),
+    ] {
+        if let Some(value) = value {
+            bindings.push((
+                label,
+                explicit_layer(mapper, label, LayerKind::Classification, value)?,
+            ));
+        }
+    }
+    for (label, layer) in bindings {
+        let source = resolve_reference(&map_dir, &layer.filename)?;
+        ensure!(
+            source.is_file(),
+            "{label} layer file is missing at {}",
+            source.display()
+        );
+        if label == "Infiltration" {
+            let layer_file =
+                ras_commander_fast_preprocess_hdf::landcover::ClassificationLayerFile::open(
+                    &source,
+                )?;
+            if !layer_file.properties.is_empty() {
+                let mut all = Vec::new();
+                let width = layer_file
+                    .properties
+                    .iter()
+                    .map(|(name, _)| name.len())
+                    .max()
+                    .unwrap_or(1);
+                for (name, value) in &layer_file.properties {
+                    ensure!(name.is_ascii(), "invalid infiltration property name");
+                    all.extend_from_slice(name.as_bytes());
+                    all.resize(all.len() + width - name.len(), 0);
+                    all.extend(value.to_le_bytes());
+                }
+                let len = u32::try_from(width)?;
+                let fields = vec![
+                    h5write::Field {
+                        name: "Name".to_string(),
+                        offset: 0,
+                        dtype: h5write::H5Type::Str { len },
+                    },
+                    h5write::Field {
+                        name: "Value".to_string(),
+                        offset: len,
+                        dtype: h5write::H5Type::Float { size: 4 },
+                    },
+                ];
+                for (group, _) in hdf
+                    .group_attrs
+                    .iter()
+                    .filter(|(group, _)| group.starts_with("Geometry/2D Flow Areas/"))
+                {
+                    hdf.datasets.push(placeholder::raw(
+                        format!("{group}/Infiltration/Properties"),
+                        h5write::H5Type::Compound {
+                            size: len + 4,
+                            fields: fields.clone(),
+                        },
+                        vec![layer_file.properties.len() as u64],
+                        all.clone(),
+                    ));
+                }
+            }
+        }
+        let reference = if map_dir == output_dir {
+            layer.filename.clone()
+        } else {
+            source
+                .to_str()
+                .with_context(|| format!("{label} filename is not UTF-8"))?
+                .to_string()
+        };
+        for (path, attrs) in &mut hdf.group_attrs {
+            if path == "Geometry" || path.starts_with("Geometry/2D Flow Areas/") {
+                attrs.push(Attr::text(&format!("{label} Filename"), &reference));
+                if path == "Geometry" || label != "Terrain" {
+                    attrs.push(Attr::text(&format!("{label} Layername"), &layer.name));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+#[derive(Parser)]
+struct PipelineArgs {
+    #[command(flatten)]
+    all: all::Args,
+}
+
+fn stages(input: &Input, args: &Args, common: &Common, bundle: &Path) -> Result<()> {
+    let pipeline = PipelineArgs::try_parse_from([
+        std::ffi::OsStr::new("all"),
+        args.out_hdf.as_os_str(),
+        std::ffi::OsStr::new("--text-geometry"),
+        args.geom.as_os_str(),
+        std::ffi::OsStr::new("--out"),
+        bundle.as_os_str(),
+    ])?;
+    let bytes = h5write::encode(&input.hdf);
+    let geometry = GeometryHdf::from_bytes(&args.out_hdf, &bytes)?;
+    all::run_with_geometry(&pipeline.all, common, geometry, &input.geometry.land_cover)
+}
+
+pub fn run(args: &Args, common: &Common) -> Result<()> {
+    complete::run(args, common)
+}
+
+fn add_weir_connectivity(file: &mut File, geometry: &Path) -> Result<()> {
+    use ras_commander_fast_preprocess_structures as structures;
+    let snapshot = GeometryHdf::from_bytes(geometry, &h5write::encode(file))?;
+    let input =
+        structures::input::Input::read(snapshot.file())?.context("no compiled connection")?;
+    let mut rows = Vec::new();
+    for map in structures::weir::build(&input) {
+        ensure!(
+            map.refused.is_none() && map.stations_refused.is_none(),
+            "connection {:?}: unsupported face walk",
+            map.name
+        );
+        rows.extend(map.rows);
+    }
+    let product =
+        structures::output::weir_product(&rows).context("no default weir connectivity")?;
+    append_weir_product(file, product);
+    Ok(())
+}
+
+fn append_weir_product(
+    file: &mut File,
+    product: ras_commander_fast_preprocess_structures::output::Dataset,
+) {
+    use ras_commander_fast_preprocess_stage4::h5write::{Field, H5Type};
+    let fields = [
+        (
+            "SID",
+            0,
+            H5Type::Int {
+                size: 4,
+                signed: true,
+            },
+        ),
+        ("HW/TW", 4, H5Type::Str { len: 2 }),
+        ("RS/FP", 6, H5Type::Str { len: 10 }),
+        ("Station", 16, H5Type::Float { size: 4 }),
+    ]
+    .into_iter()
+    .map(|(name, offset, dtype)| Field {
+        name: name.to_string(),
+        offset,
+        dtype,
+    })
+    .collect();
+    file.datasets.push(placeholder::raw(
+        "Geometry/Structures/Default Weir Connectivity".to_string(),
+        H5Type::Compound { size: 20, fields },
+        product.shape.into_iter().map(|n| n as u64).collect(),
+        product.bytes,
+    ));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    pub(super) fn build_args(dir: &Path, geom: PathBuf) -> Args {
+        Args {
+            prj: dir.join("Model.prj"),
+            geom,
+            rasmap: Some(dir.join("Model.rasmap")),
+            mesh_hdf: Some(dir.join("Model.mesh.hdf")),
+            out_hdf: dir.join("Model.g01.hdf"),
+            terrain: None,
+            land_cover: None,
+            infiltration: None,
+            percent_impervious: None,
+            sediment_bed: None,
+            soil: None,
+            local_tz: None,
+            timestamp: None,
+        }
+    }
+
+    #[test]
+    fn prepares_the_captured_text_after_the_authored_path_disappears() -> Result<()> {
+        use ras_commander_fast_preprocess_hdf::authored_geometry::authored_text;
+
+        let dir = tempfile::tempdir()?;
+        let geom = dir.path().join("Model.g01");
+        let args = build_args(dir.path(), geom.clone());
+        fs::write(
+            &args.prj,
+            "Proj Title=Model\nEnglish Units\nGeom File=g01\n",
+        )?;
+        fs::write(&geom, "\u{feff}Geom Title=Captured\n")?;
+        let text = authored_text(&geom)?;
+        assert_eq!(text, "Geom Title=Captured\n");
+        fs::remove_file(&geom)?;
+
+        let Err(error) =
+            prepare_geometry(&args, &text, None, false, &TimeZone::UTC, Timestamp::now())
+        else {
+            panic!("accepted incomplete geometry");
+        };
+        assert!(format!("{error:#}").contains("Viewing Rectangle"));
+        Ok(())
+    }
+}

@@ -378,10 +378,9 @@ impl<'a, 's> Approach<'a, 's> {
             lo = (lower, r(es));
             hi = (upper, r(eu));
         } else {
-            // Begin at the critical depth, clamped to the band's lower bound.
-            // In free flow, the receiving critical record supplies the lower
-            // bracket when it lies across an ineffective-flow crest and below
-            // the trial stage and target energy.
+            // The receiving critical point can raise the lower bracket when
+            // it lies across an ineffective-flow crest and below the trial
+            // stage and target energy.
             let mut ec = ec;
             if let Some((stage, energy)) = receiving_critical
                 && self.crests.iter().any(|&crest| yc < crest && crest < stage)
@@ -580,7 +579,9 @@ impl<'a, 's> Approach<'a, 's> {
         let held_cache = if critical.stage <= c1 {
             cache
         } else {
-            persisted
+            // At the same discharge, the critical search can accept a cached
+            // stage directly. Keep that shortcut within the held band.
+            persisted.filter(|c| c.flow != flow || c.stage <= c1)
         };
         let mut evaluated = Vec::new();
         let found = self.parabolic(

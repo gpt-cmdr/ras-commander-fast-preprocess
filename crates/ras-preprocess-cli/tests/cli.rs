@@ -637,3 +637,35 @@ fn help_lists_stitch_tin_type_id_flag() {
         );
     }
 }
+
+#[test]
+fn build_hdf_rejects_an_invalid_local_timezone_before_writing()
+-> Result<(), Box<dyn std::error::Error>> {
+    let temp = tempfile::tempdir()?;
+    let result = bin()
+        .current_dir(temp.path())
+        .args([
+            "build-hdf",
+            "--prj",
+            "Model.prj",
+            "--geom",
+            "Model.g01",
+            "--rasmap",
+            "Model.rasmap",
+            "--mesh-hdf",
+            "mesh.hdf",
+            "--out-hdf",
+            "Model.g01.hdf",
+            "--local-tz",
+            "Unknown/Zone",
+        ])
+        .output()?;
+    assert_eq!(result.status.code(), Some(3));
+    let receipt: serde_json::Value = serde_json::from_slice(&result.stdout)?;
+    assert_eq!(receipt["status"], "refused");
+    assert_eq!(receipt["wrote"], false);
+    let reason = receipt["refused"]["reason"].as_str().unwrap();
+    assert!(reason.contains("invalid --local-tz"), "{reason}");
+    assert_eq!(temp.path().read_dir()?.count(), 0);
+    Ok(())
+}

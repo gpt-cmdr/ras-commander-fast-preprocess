@@ -133,8 +133,17 @@ fn from_attributes(
         !river.is_empty() && !reach.is_empty() && !start.is_empty(),
         "the lateral structure must identify its upstream cross section"
     );
-    let left = left_bank(attrs)?;
-    let length_key = if left { "Len Left" } else { "Len Right" };
+    let channel = spatial.is_none()
+        && text(attrs, "DS Type") == "--"
+        && attrs.get("LW HW Position").and_then(AttrValue::as_i64) == Some(2);
+    let left = !channel && left_bank(attrs)?;
+    let length_key = if channel {
+        "Len Channel"
+    } else if left {
+        "Len Left"
+    } else {
+        "Len Right"
+    };
     let first = profile.first().context("missing weir profile")?[0];
     let end = profile.last().context("missing weir profile")?[0];
     ensure!(first == 0.0, "the weir profile must start at station zero");

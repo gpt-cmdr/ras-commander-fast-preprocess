@@ -82,6 +82,14 @@ def validate(structures) -> list[str]:
     return ["dtypes and shapes", "packed Info offsets and counts", "finite values"]
 
 
+def _file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def check_authored_inputs(manifest: dict) -> list[str]:
     authored = manifest.get("authored_inputs")
     if authored is None:
@@ -96,8 +104,7 @@ def check_authored_inputs(manifest: dict) -> list[str]:
         )
         file_path = Path(raw_path)
         _check(file_path.is_file(), f"authored culvert input missing: {file_path}")
-        with open(file_path, "rb") as stream:
-            actual = hashlib.file_digest(stream, "sha256").hexdigest()
+        actual = _file_sha256(file_path)
         _check(
             actual == expected.lower(),
             f"authored culvert input changed after bundle capture ({path_key}): {file_path}",
@@ -219,8 +226,7 @@ def write_back(target: Path, bundle: Path, output: Path, check_source: bool = Tr
     rec["datasets_changed_values"] = changed
     rec["datasets_tracked"] = len(after)
     rec["layout_equal_target"] = written_props == native_props
-    with open(output, "rb") as s:
-        rec["output_sha256"] = hashlib.file_digest(s, "sha256").hexdigest()
+    rec["output_sha256"] = _file_sha256(output)
     return rec
 
 
