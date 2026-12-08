@@ -182,3 +182,27 @@ fn authored_mapper_bank_layer_is_refused_for_one_d() {
     let result = input.build().output().unwrap();
     input.assert_refused(result, "generated from the authored cuts");
 }
+
+#[test]
+fn hydraulic_tables_refuse_excessive_elevations_before_write() {
+    let original = authored_reach();
+    for geometry in [
+        original.replacen("0.1,1,18", "0.1,1,16000000", 1),
+        original.replace("0.1,1,18", "0.1,1,150000"),
+    ] {
+        let input = Inputs::new(&geometry);
+        let result = input.build().output().unwrap();
+        input.assert_refused(result, "hydraulic-table row budget");
+    }
+}
+
+#[test]
+fn straight_strip_refuses_banks_on_the_same_side_of_the_center_crossing() {
+    let original = authored_reach();
+    for banks in ["1250,1500", "500,750"] {
+        let geometry = original.replace("Bank Sta=400,1600", &format!("Bank Sta={banks}"));
+        let input = Inputs::new(&geometry);
+        let result = input.build().output().unwrap();
+        input.assert_refused(result, "ordered left bank, center crossing, and right bank");
+    }
+}

@@ -265,9 +265,26 @@ fn clip_at_cut(line: &mut Vec<XY>, cut: &mut Vec<XY>, start: bool) {
 }
 
 pub(super) fn offset(stream: &[XY], up: &[XY], down: &[XY]) -> Result<Vec<XY>> {
+    offset_span(stream, up, down, None)
+}
+
+fn offset_span(
+    stream: &[XY],
+    up: &[XY],
+    down: &[XY],
+    bank_anchors: Option<[XY; 2]>,
+) -> Result<Vec<XY>> {
     let (lu, ld) = (length(up), length(down));
     if lu < 0.2 && ld < 0.2 {
-        return Ok(stream.to_vec());
+        let mut span = stream.to_vec();
+        if let Some([start, end]) = bank_anchors {
+            let [first, .., last] = span.as_mut_slice() else {
+                anyhow::bail!("short bank span requires two endpoints");
+            };
+            *first = start;
+            *last = end;
+        }
+        return Ok(span);
     }
     let reach_length = length(stream);
     let width = (lu + ld) * 0.5;
@@ -375,7 +392,12 @@ pub(super) fn compile(reach: &Reach) -> Result<[Vec<XY>; 2]> {
         for (side, line) in sides.iter_mut().enumerate() {
             let up = subsection(&reach.sections[i].line, a.cut, a.banks[side]);
             let down = subsection(&reach.sections[i + 1].line, b.cut, b.banks[side]);
-            let span = offset(&stream, &up, &down)?;
+            let span = offset_span(
+                &stream,
+                &up,
+                &down,
+                Some([a.banks[side].point, b.banks[side].point]),
+            )?;
             if line.last().is_some_and(|last| *last != span[0]) {
                 anyhow::bail!("bank offset no longer meets the previous span exactly");
             }
@@ -414,7 +436,7 @@ pub(super) struct BankCrossing {
 pub(super) fn bank_crossings(cut: &[XY], sides: &[Vec<XY>; 2]) -> Vec<BankCrossing> {
     // Each bit records which endpoint of a segment has already supplied a hit.
     let mut bank_ends = sides.each_ref().map(|line| vec![0_u8; line.len() - 1]);
-    let mut cut_ends = vec![0_u8; cut.len() - 1];
+    let mut cut_ends = sides.each_ref().map(|_| vec![0_u8; cut.len() - 1]);
     let mut result = Vec::new();
     for (j, cut_segment) in cut.windows(2).enumerate() {
         for (bank, line) in sides.iter().enumerate() {
@@ -422,12 +444,13 @@ pub(super) fn bank_crossings(cut: &[XY], sides: &[Vec<XY>; 2]) -> Vec<BankCrossi
                 let Some([on_bank, on_cut]) = intersection(bank_segment, cut_segment, i, j) else {
                     continue;
                 };
-                if shares_endpoint(&bank_ends[bank], on_bank) || shares_endpoint(&cut_ends, on_cut)
+                if shares_endpoint(&bank_ends[bank], on_bank)
+                    || shares_endpoint(&cut_ends[bank], on_cut)
                 {
                     continue;
                 }
                 bank_ends[bank][i] |= endpoint(on_bank);
-                cut_ends[j] |= endpoint(on_cut);
+                cut_ends[bank][j] |= endpoint(on_cut);
                 result.push(BankCrossing {
                     bank,
                     on_bank,
@@ -557,4 +580,41 @@ fn collinearity_uses_rounded_projection_length() {
     let mut line = vec![start, middle];
     append_collinear(&mut line, end);
     assert_eq!(line, [start, end]);
+}
+
+#[test]
+fn short_bank_spans_join_neighboring_normal_spans_at_the_authored_bank() -> Result<()> {
+    use super::Cut;
+
+    for left_banks in [[999.875, 999.875, 900.0], [900.0, 999.875, 999.875]] {
+        let reach = Reach {
+            centerline: vec![[1000.0, 2100.0], [1000.0, -100.0]],
+            sections: left_banks
+                .into_iter()
+                .zip([2000.0, 1000.0, 0.0])
+                .map(|(left, y)| Cut {
+                    line: vec![[0.0, y], [2048.0, y]],
+                    stations: [left, 1500.0, 0.0, 2048.0],
+                })
+                .collect(),
+        };
+        let [left, _] = compile(&reach)?;
+        assert_eq!(left.first(), Some(&[f64::from(left_banks[0]), 2000.0]));
+        assert_eq!(left.last(), Some(&[f64::from(left_banks[2]), 0.0]));
+        assert_eq!(left.iter().filter(|&&p| p == [999.875, 1000.0]).count(), 1);
+    }
+    Ok(())
+}
+
+#[test]
+fn coincident_cut_vertex_keeps_one_crossing_from_each_bank() {
+    let cut = [[-1.0, 0.0], [0.0, 0.0], [1.0, 0.0]];
+    let banks = [
+        vec![[0.0, -1.0], [0.0, 0.0], [0.0, 1.0]],
+        vec![[0.0, -2.0], [0.0, 2.0]],
+    ];
+    let hits = bank_crossings(&cut, &banks);
+    assert_eq!(hits.len(), 2);
+    assert_eq!(hits.iter().map(|hit| hit.bank).collect::<Vec<_>>(), [0, 1]);
+    assert!(hits.iter().all(|hit| hit.on_cut.point == [0.0, 0.0]));
 }

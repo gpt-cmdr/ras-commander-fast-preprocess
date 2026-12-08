@@ -68,10 +68,24 @@ fn span_edges(line: &[Point], close: bool) -> impl Iterator<Item = [Point; 2]> +
         .chain(close.then(|| [line[line.len() - 1], line[0]]))
 }
 
+fn adjacency_for(triangles: &[Triangle]) -> Result<Adjacency> {
+    let mut adjacency = Adjacency::new();
+    for (i, &triangle) in triangles.iter().enumerate() {
+        for edge in triangle_edges(triangle) {
+            ensure!(
+                adjacency.insert(edge, i).is_none(),
+                "duplicate directed TIN edge"
+            );
+        }
+    }
+    Ok(adjacency)
+}
+
 struct Mesh {
     origin: XY,
     points: Vec<Point>,
     triangles: Vec<Triangle>,
+    neighbors: Adjacency,
     current: usize,
     perimeter: BTreeSet<Edge>,
 }
@@ -123,6 +137,7 @@ impl Mesh {
         Ok(Self {
             origin: low,
             points,
+            neighbors: adjacency_for(&triangles)?,
             triangles,
             current: 0,
             perimeter: BTreeSet::new(),
@@ -133,20 +148,7 @@ impl Mesh {
         [x - self.origin[0], y - self.origin[1], z, m]
     }
 
-    fn adjacency(&self) -> Result<Adjacency> {
-        let mut adjacency = Adjacency::new();
-        for (i, &triangle) in self.triangles.iter().enumerate() {
-            for edge in triangle_edges(triangle) {
-                ensure!(
-                    adjacency.insert(edge, i).is_none(),
-                    "duplicate directed TIN edge"
-                );
-            }
-        }
-        Ok(adjacency)
-    }
-
-    fn locate(&mut self, p: Point, neighbors: &Adjacency) -> Result<usize> {
+    fn locate(&mut self, p: Point) -> Result<usize> {
         let mut prior = None;
         for _ in 0..self.triangles.len() {
             let edges = triangle_edges(self.triangles[self.current]);
@@ -161,7 +163,10 @@ impl Mesh {
                 return Ok(self.current);
             }
             let [a, b] = edges[choice];
-            let next = *neighbors.get(&[b, a]).context("point outside seeded TIN")?;
+            let next = *self
+                .neighbors
+                .get(&[b, a])
+                .context("point outside seeded TIN")?;
             if prior == Some(next) {
                 return Ok(self.current);
             }
@@ -186,12 +191,13 @@ impl Mesh {
         }
     }
 
-    fn fill(&mut self, vertex: usize, mut cavity: Vec<usize>, neighbors: &Adjacency) -> Result<()> {
+    fn fill(&mut self, vertex: usize, mut cavity: Vec<usize>) -> Result<()> {
         let deleted = cavity.iter().copied().collect::<BTreeSet<_>>();
         let mut boundary = Vec::new();
         for &i in cavity.iter().rev() {
             for [a, b] in triangle_edges(self.triangles[i]) {
-                if neighbors
+                if self
+                    .neighbors
                     .get(&[b, a])
                     .is_none_or(|adj| !deleted.contains(adj))
                 {
@@ -199,12 +205,27 @@ impl Mesh {
                 }
             }
         }
+        for &slot in &cavity {
+            for edge in triangle_edges(self.triangles[slot]) {
+                let previous = self.neighbors.remove(&edge);
+                debug_assert_eq!(previous, Some(slot));
+            }
+        }
         for [a, b] in boundary {
             let triangle = [a, b, vertex];
-            if let Some(i) = cavity.pop() {
-                self.triangles[i] = triangle;
+            let slot = if let Some(slot) = cavity.pop() {
+                self.triangles[slot] = triangle;
+                slot
             } else {
+                let slot = self.triangles.len();
                 self.triangles.push(triangle);
+                slot
+            };
+            for edge in triangle_edges(triangle) {
+                ensure!(
+                    self.neighbors.insert(edge, slot).is_none(),
+                    "duplicate directed TIN edge"
+                );
             }
         }
         ensure!(
@@ -215,8 +236,7 @@ impl Mesh {
     }
 
     fn insert(&mut self, p: Point) -> Result<bool> {
-        let neighbors = self.adjacency()?;
-        let start = self.locate(p, &neighbors)?;
+        let start = self.locate(p)?;
         let nearest = self.nearest(p, start);
         if near(p, self.points[nearest]) <= NEAR {
             self.replace_finite(nearest, p);
@@ -233,7 +253,7 @@ impl Mesh {
             }
             cavity.push(i);
             for [a, b] in triangle_edges(self.triangles[i]) {
-                if let Some(&next) = neighbors.get(&[b, a])
+                if let Some(&next) = self.neighbors.get(&[b, a])
                     && !removed.contains(&next)
                     && in_circumcircle(self.triangles[next].map(|v| self.points[v]), p)
                 {
@@ -241,7 +261,7 @@ impl Mesh {
                 }
             }
         }
-        self.fill(vertex, cavity, &neighbors)?;
+        self.fill(vertex, cavity)?;
         Ok(true)
     }
 
@@ -323,13 +343,7 @@ impl Mesh {
     }
 
     /// Walk the fan of triangles around the start vertex toward the target.
-    fn directed_triangle(
-        &self,
-        mut i: usize,
-        start: usize,
-        end: usize,
-        neighbors: &Adjacency,
-    ) -> Result<(usize, Edge)> {
+    fn directed_triangle(&self, mut i: usize, start: usize, end: usize) -> Result<(usize, Edge)> {
         let a = self.points[start];
         let b = self.points[end];
         for _ in 0..self.triangles.len() {
@@ -346,7 +360,8 @@ impl Mesh {
             } else {
                 return Ok((i, [left, right]));
             };
-            i = *neighbors
+            i = *self
+                .neighbors
                 .get(&across)
                 .context("constraint fan crossed the seed boundary")?;
         }
@@ -354,16 +369,15 @@ impl Mesh {
     }
 
     fn enforce(&mut self, mut a: Point, b: Point, outer: bool) -> Result<()> {
-        let mut neighbors = self.adjacency()?;
-        let i = self.locate(b, &neighbors)?;
+        let i = self.locate(b)?;
         let end = self.nearest(b, i);
         for _ in 0..4096 {
-            let i = self.locate(a, &neighbors)?;
+            let i = self.locate(a)?;
             let start = self.nearest(a, i);
             if start == end {
                 return Ok(());
             }
-            let (row, [left, right]) = self.directed_triangle(i, start, end, &neighbors)?;
+            let (row, [left, right]) = self.directed_triangle(i, start, end)?;
             if self.triangles[row].contains(&end) {
                 if outer {
                     self.perimeter.insert(unordered(start, end));
@@ -391,7 +405,8 @@ impl Mesh {
             } else {
                 let vertex = self.points.len();
                 self.points.push(hit);
-                let adjacent = *neighbors
+                let adjacent = *self
+                    .neighbors
                     .get(&[right, left])
                     .context("open constraint edge")?;
                 if self.perimeter.remove(&unordered(left, right)) {
@@ -402,8 +417,7 @@ impl Mesh {
                 if outer {
                     self.perimeter.insert(unordered(start, vertex));
                 }
-                self.fill(vertex, vec![row, adjacent], &neighbors)?;
-                neighbors = self.adjacency()?;
+                self.fill(vertex, vec![row, adjacent])?;
                 a = hit;
             }
         }
@@ -411,7 +425,6 @@ impl Mesh {
     }
 
     fn finish(self) -> Result<Strip> {
-        let neighbors = self.adjacency()?;
         let mut todo = Vec::new();
         let mut outside = vec![false; self.triangles.len()];
         for (i, t) in self.triangles.iter().enumerate() {
@@ -422,7 +435,7 @@ impl Mesh {
         }
         while let Some(i) = todo.pop() {
             for [a, b] in triangle_edges(self.triangles[i]) {
-                if let Some(&next) = neighbors.get(&[b, a])
+                if let Some(&next) = self.neighbors.get(&[b, a])
                     && !outside[next]
                     && !self.perimeter.contains(&unordered(a, b))
                 {
@@ -477,6 +490,7 @@ pub(super) fn constrained(
 
 #[test]
 fn constraint_splits_edge_and_reuses_triangle_slots_in_order() -> Result<()> {
+    let triangles = vec![[0, 1, 2], [0, 2, 3]];
     let mut mesh = Mesh {
         origin: [0.0, 0.0],
         points: vec![
@@ -485,12 +499,36 @@ fn constraint_splits_edge_and_reuses_triangle_slots_in_order() -> Result<()> {
             [4.0, 2.0, 0.0, 2.0],
             [0.0, 2.0, 0.0, -1.0],
         ],
-        triangles: vec![[0, 1, 2], [0, 2, 3]],
+        neighbors: adjacency_for(&triangles)?,
+        triangles,
         current: 0,
         perimeter: BTreeSet::new(),
     };
     mesh.enforce(mesh.points[1], mesh.points[3], false)?;
     assert_eq!(mesh.points[4], [2.0, 1.0, 0.5, 0.0]);
     assert_eq!(mesh.triangles, [[3, 0, 4], [2, 3, 4], [0, 1, 4], [1, 2, 4]]);
+    assert_eq!(mesh.neighbors, adjacency_for(&mesh.triangles)?);
+    Ok(())
+}
+
+#[test]
+fn insertion_updates_directed_edges_for_reused_and_new_slots() -> Result<()> {
+    let points = [
+        [0.0, 0.0, 1.0, -2.0],
+        [9.0, 0.0, 1.0, 1.0],
+        [6.0, 7.0, 0.0, 2.0],
+        [0.0, 5.0, 0.0, -1.0],
+        [2.0, 2.0, 0.5, 0.0],
+        [5.0, 3.0, 0.5, 0.0],
+    ];
+    let mut mesh = Mesh::new(&points[..4], &Default::default())?;
+    for point in points {
+        assert!(mesh.insert(mesh.normalize(point))?);
+        assert_eq!(mesh.neighbors, adjacency_for(&mesh.triangles)?);
+    }
+    let triangles = mesh.triangles.clone();
+    assert!(!mesh.insert(mesh.normalize(points[4]))?);
+    assert_eq!(mesh.triangles, triangles);
+    assert_eq!(mesh.neighbors, adjacency_for(&triangles)?);
     Ok(())
 }

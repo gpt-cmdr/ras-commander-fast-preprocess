@@ -49,6 +49,30 @@ fn linear_zm(line: &[XY], z: [f64; 2], m: [f64; 2]) -> Vec<Point> {
     points
 }
 
+fn check_band_order(cuts: [&SectionPositions; 2], use_straight: bool) -> Result<()> {
+    let mut overrun = false;
+    for at in cuts {
+        let [left, right] = at.banks;
+        let center = at.cut;
+        if left.compare(center).is_le() && center.compare(right).is_le() {
+            continue;
+        }
+        // The qualified curved triangulator handles a single right-bank
+        // overrun on one cut segment. The straight zipper folds that band.
+        ensure!(
+            !use_straight
+                && !overrun
+                && left.segment == center.segment
+                && right.segment == center.segment
+                && left.compare(right).is_lt()
+                && right.compare(center).is_lt(),
+            "cross section requires an ordered left bank, center crossing, and right bank"
+        );
+        overrun = true;
+    }
+    Ok(())
+}
+
 fn bands(line: &[XY], at: &SectionPositions, z: f64) -> [Vec<Point>; 4] {
     let [left, right] = at.banks;
     let mut right_outer = vec![right.point];
@@ -198,12 +222,13 @@ fn run_strip(
     let right_bank = lanes(1, false)?;
     let left_edge = lanes(0, true)?;
     let right_edge = lanes(1, true)?;
+    let use_straight = [&left_bank, &right_bank, &left_edge, &right_edge, &stream]
+        .into_iter()
+        .all(|line| straight(line));
+    check_band_order([us, ds], use_straight)?;
     let up = bands(contours[0], us, 1.0);
     let down = bands(contours[1], ds, 0.0);
-    if [&left_bank, &right_bank, &left_edge, &right_edge, &stream]
-        .into_iter()
-        .all(|line| straight(line))
-    {
+    if use_straight {
         return straight_strip(&up, &down);
     }
 
@@ -277,4 +302,29 @@ pub(super) fn compile(
                 .with_context(|| format!("interpolation strip {i}"))
         })
         .collect()
+}
+
+#[test]
+fn curved_constraints_allow_only_one_single_segment_right_bank_overrun() {
+    let at = |segment, fraction| Position {
+        segment,
+        fraction,
+        point: [fraction, 0.0],
+    };
+    let cut = |right| SectionPositions {
+        center: at(0, 0.6),
+        cut: at(0, 0.6),
+        banks: [at(0, 0.4), right],
+    };
+    let ordered = cut(at(0, 0.8));
+    let overrun = cut(at(0, 0.5));
+    assert!(check_band_order([&overrun, &ordered], false).is_ok());
+    assert!(check_band_order([&ordered, &overrun], false).is_ok());
+    assert!(check_band_order([&overrun, &ordered], true).is_err());
+    assert!(check_band_order([&overrun, &overrun], false).is_err());
+    let across_segments = SectionPositions {
+        cut: at(1, 0.2),
+        ..cut(at(0, 0.5))
+    };
+    assert!(check_band_order([&ordered, &across_segments], false).is_err());
 }

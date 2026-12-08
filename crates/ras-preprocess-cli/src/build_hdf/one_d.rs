@@ -4,7 +4,7 @@ use super::{
     Args, complete, dates::RasterDates, mapper_geometry, placeholder, products, project_geometry,
     river_mapper, storage,
 };
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use ras_commander_fast_preprocess_hdf::{
     Component, GeometryHdf,
     authored_geometry::{Geometry, Project, Units, river::River},
@@ -106,9 +106,11 @@ pub(super) fn compile(args: &Args, authored: &str, timestamp: &str) -> Result<Fi
     river_hdf::append(&mut file, &river)?;
     river_hdf::append_interpolation_index(&mut file, &river, [0, 1], [0, 1])?;
     let scaffold = GeometryHdf::from_bytes(&args.out_hdf, &h5write::encode(&file))?;
+    let hydraulic_geometry = xs::read_geometry(&scaffold)?;
+    check_table_budget(&river, &hydraulic_geometry)?;
     let input = xs::read_topology_input(&scaffold, Some(authored))?;
     let topology = xs::compile_topology(&input, &[])?;
-    let tables = xs::tables(&xs::read_geometry(&scaffold)?, None)?;
+    let tables = xs::tables(&hydraulic_geometry, None)?;
     file.group_attrs.push((
         xs::XSEC_PROPERTIES.to_owned(),
         vec![placeholder::i32_attr(
@@ -123,4 +125,35 @@ pub(super) fn compile(args: &Args, authored: &str, timestamp: &str) -> Result<Fi
     complete::append_metadata(&mut file, &[], 0, &[], timestamp, &RasterDates::default())?;
     storage::apply(&mut file)?;
     Ok(file)
+}
+
+// Bound the elevations evaluated in parallel and the packed slice tables.
+fn check_table_budget(river: &River, geometry: &xs::Geometry) -> Result<()> {
+    const MAX_ROWS: u64 = 250_000;
+    const MAX_SLICE_VALUES: u64 = 16 * 1024 * 1024;
+    ensure!(
+        river.sections.len() == geometry.sections.len(),
+        "standalone 1D hydraulic-table section inventory changed"
+    );
+    let rows = river
+        .sections
+        .iter()
+        .zip(&geometry.sections)
+        .try_fold(0_u64, |rows, (authored, effective)| {
+            // The effective grid may replace a below-bed request with 20 steps.
+            let count = u64::try_from(authored.elevation_count.max(effective.grid.count)).ok()?;
+            rows.checked_add(count + 1)
+        })
+        .filter(|&rows| rows <= MAX_ROWS)
+        .with_context(|| {
+            format!("standalone 1D hydraulic-table row budget exceeds {MAX_ROWS} elevations")
+        })?;
+
+    let packed_rows = rows + 1;
+    let slice_width = xs::slice_width(&geometry.sections) as u64;
+    ensure!(
+        slice_width <= MAX_SLICE_VALUES / xs::SLICE_DATASETS.len() as u64 / packed_rows,
+        "standalone 1D hydraulic-table row budget exceeds {MAX_SLICE_VALUES} slice values"
+    );
+    Ok(())
 }
