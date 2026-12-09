@@ -42,6 +42,10 @@ pub struct Args {
     /// section, cell, junction or slice section is refused.
     #[arg(long)]
     pub out: Option<PathBuf>,
+    /// Authored .p## plan for 1D plan-dependent geometry resolution. Defaults to sibling plan
+    /// discovery.
+    #[arg(long)]
+    pub plan: Option<PathBuf>,
 }
 
 #[derive(Default, Serialize)]
@@ -157,7 +161,8 @@ pub fn run(args: &Args) -> Result<()> {
         );
     }
     let hdf = GeometryHdf::open(&args.hdf)?;
-    let ungaged_gages = crate::scope::enforce_1d_plan_geometry(&hdf, "xs-htab")?;
+    let ungaged_gages =
+        crate::scope::enforce_1d_plan_geometry(&hdf, args.plan.as_deref(), "xs-htab")?;
     let attrs = hdf.root_attributes()?;
     check_file_version(attrs.file_version.as_deref(), args.out.is_some())?;
     ras_commander_fast_preprocess_xs::set_power_body(args.power_body);

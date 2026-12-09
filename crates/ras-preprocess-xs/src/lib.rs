@@ -22,7 +22,7 @@ mod inline;
 mod lid;
 mod pilot;
 mod plan_scope;
-pub use plan_scope::{PlanGeometry, plan_geometry};
+pub use plan_scope::{PlanGeometry, plan_geometry, plan_geometry_for_plan};
 mod text;
 pub use cells::{CellPair, cell_pair_rows, reach_cell_pairs, reach_cell_rows};
 pub use flow::flow_distribution_stations;

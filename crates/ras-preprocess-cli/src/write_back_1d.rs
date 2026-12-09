@@ -15,7 +15,8 @@ pub struct Args {
     /// Leave the new HDF modification time. By default restore the previous time.
     #[arg(long)]
     pub new_mtime: bool,
-    /// Authored .p## unsteady plan for the qualified culvert path. Defaults to its unique sibling.
+    /// Authored .p## unsteady plan for 1D plan-dependent geometry and culvert preprocessing.
+    /// Defaults to sibling plan discovery.
     #[arg(long)]
     pub plan: Option<PathBuf>,
 }
@@ -36,7 +37,8 @@ pub fn run(args: &Args) -> Result<()> {
     );
     let source_sha256 = writer::file_sha256(target)?;
     let hdf = GeometryHdf::open(target)?;
-    let ungaged_gages = crate::scope::enforce_1d_plan_geometry(&hdf, "write-back-1d")?;
+    let ungaged_gages =
+        crate::scope::enforce_1d_plan_geometry(&hdf, args.plan.as_deref(), "write-back-1d")?;
     let culvert =
         crate::qualified_culverts::qualify(&hdf, args.plan.as_deref(), "write-back-1d", None)?;
     let scope = crate::scope::enforce(

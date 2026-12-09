@@ -112,6 +112,10 @@ enum Command {
         /// Skip opening the terrain referenced by the area.
         #[arg(long)]
         no_terrain: bool,
+        /// Authored .p## plan for 1D plan-dependent geometry inspection. Defaults to sibling plan
+        /// discovery.
+        #[arg(long)]
+        plan: Option<PathBuf>,
     },
     /// Run native-equivalent Stage 4 (cell elevation-volume tables) and write the results to a
     /// new HDF5 file; the input geometry is opened read-only and never modified.
@@ -180,7 +184,16 @@ fn main() -> ExitCode {
             area,
             samples,
             no_terrain,
-        }) => inspect::run(&g_hdf, area.as_deref(), samples, !no_terrain, &common).and_then(|v| {
+            plan,
+        }) => inspect::run(
+            &g_hdf,
+            area.as_deref(),
+            samples,
+            !no_terrain,
+            plan.as_deref(),
+            &common,
+        )
+        .and_then(|v| {
             println!("{}", serde_json::to_string_pretty(&v)?);
             Ok(())
         }),

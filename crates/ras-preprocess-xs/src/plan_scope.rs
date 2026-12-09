@@ -12,6 +12,7 @@ const SA_BREACH: &str =
 #[derive(Default)]
 struct PlanFeatures {
     geometry: Option<String>,
+    geometry_count: usize,
     ungaged: bool,
     sa_breaches: Vec<String>,
     gages: Vec<[String; 3]>,
@@ -27,6 +28,7 @@ fn parse_plan(text: &str) -> PlanFeatures {
         let key = key.trim().trim_start_matches('\u{feff}');
         let value = value.trim();
         if key.eq_ignore_ascii_case("Geom File") {
+            features.geometry_count += 1;
             features.geometry = Some(value.to_ascii_lowercase());
         } else if key.eq_ignore_ascii_case("Ungaged Area Lateral Inflow") {
             features.ungaged |= !value.is_empty();
@@ -181,9 +183,94 @@ pub struct PlanGeometry {
     pub refusals: Vec<&'static str>,
 }
 
+fn selected_plan_features(hdf_path: &Path, plan_path: &Path) -> Result<PlanFeatures> {
+    let stem = hdf_path
+        .file_stem()
+        .and_then(|name| name.to_str())
+        .unwrap_or_default();
+    let stem = stem.strip_suffix(".tmp").unwrap_or(stem);
+    let Some((project, extension)) = stem.rsplit_once('.') else {
+        anyhow::bail!(
+            "--plan requires a .g##.hdf or .p##.hdf input: {}",
+            hdf_path.display()
+        );
+    };
+    let parent = hdf_path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."))
+        .canonicalize()
+        .with_context(|| format!("resolving parent directory of {}", hdf_path.display()))?;
+    let plan_canon = plan_path
+        .canonicalize()
+        .with_context(|| format!("resolving selected plan {}", plan_path.display()))?;
+    anyhow::ensure!(
+        plan_canon.is_file(),
+        "selected plan {} is not a file",
+        plan_path.display()
+    );
+    let plan_name = plan_canon
+        .file_name()
+        .and_then(|name| name.to_str())
+        .and_then(|name| name.rsplit_once('.'));
+    if numbered_extension(extension, b'p') {
+        anyhow::ensure!(
+            plan_canon.parent() == Some(parent.as_path())
+                && plan_name.is_some_and(|(base, ext)| {
+                    base.eq_ignore_ascii_case(project) && ext.eq_ignore_ascii_case(extension)
+                }),
+            "selected plan {} must match {}",
+            plan_path.display(),
+            stem
+        );
+        return read_plan(&plan_canon);
+    }
+    if numbered_extension(extension, b'g') {
+        anyhow::ensure!(
+            plan_canon.parent() == Some(parent.as_path())
+                && plan_name.is_some_and(|(base, ext)| {
+                    base.eq_ignore_ascii_case(project) && numbered_extension(ext, b'p')
+                }),
+            "selected plan {} must be a sibling .p## plan for {}",
+            plan_path.display(),
+            project
+        );
+        let features = read_plan(&plan_canon)?;
+        anyhow::ensure!(
+            features.geometry_count == 1
+                && features
+                    .geometry
+                    .as_deref()
+                    .is_some_and(|g| g.eq_ignore_ascii_case(extension)),
+            "selected plan {} must reference geometry {}",
+            plan_path.display(),
+            extension
+        );
+        return Ok(features);
+    }
+    anyhow::bail!(
+        "--plan requires a .g##.hdf or .p##.hdf input: {}",
+        hdf_path.display()
+    );
+}
+
 /// Resolve plan features once before compiling 1D tables. A geometry HDF can be
-/// shared by several plans, which must agree on the ungaged-area gages.
+/// shared by several plans, which must agree on the ungaged-area gages unless
+/// an explicit plan file is supplied via [`plan_geometry_for_plan`].
 pub fn plan_geometry(hdf: &GeometryHdf) -> Result<PlanGeometry> {
+    plan_geometry_for_plan(hdf, None)
+}
+
+/// Resolve plan features for either one explicitly selected `.p##` plan or,
+/// when `selected_plan` is `None`, all sibling `.p##` plans that reference the
+/// geometry HDF.
+pub fn plan_geometry_for_plan(
+    hdf: &GeometryHdf,
+    selected_plan: Option<&Path>,
+) -> Result<PlanGeometry> {
+    let selected = selected_plan
+        .map(|plan_path| selected_plan_features(hdf.path(), plan_path))
+        .transpose()?;
     let file = hdf.file();
     if !file
         .dataset("Geometry/Cross Sections/Attributes")
@@ -191,7 +278,10 @@ pub fn plan_geometry(hdf: &GeometryHdf) -> Result<PlanGeometry> {
     {
         return Ok(PlanGeometry::default());
     }
-    let plans = associated_plans(hdf.path())?;
+    let plans = match selected {
+        Some(plan) => vec![plan],
+        None => associated_plans(hdf.path())?,
+    };
     let ungaged = plans.iter().any(|plan| plan.ungaged)
         || read_fixed_strings(file, "Geometry/GeomPreprocess/IBC_CON/CIBCTYP")?
             .is_some_and(|codes| codes.iter().any(|code| code.trim() == "UF"));
@@ -308,5 +398,45 @@ mod tests {
             .sa_breaches
             .is_empty()
         );
+    }
+
+    #[test]
+    fn selected_plan_validation_checks_sibling_and_geometry_reference() {
+        let base =
+            std::env::temp_dir().join(format!("ras-preprocess-plan-scope-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let dir = base.join("model");
+        let other = base.join("other");
+        fs::create_dir_all(&dir).unwrap();
+        fs::create_dir_all(&other).unwrap();
+        let geom = dir.join("Model.g02.hdf");
+        fs::write(&geom, b"").unwrap();
+        let p02 = dir.join("Model.p02");
+        fs::write(&p02, "Geom File=g02\n").unwrap();
+        let p03_wrong_geom = dir.join("Model.p03");
+        fs::write(&p03_wrong_geom, "Geom File=g01\n").unwrap();
+        let p04_dup_geom = dir.join("Model.p04");
+        fs::write(&p04_dup_geom, "Geom File=g01\nGeom File=g02\n").unwrap();
+        let other_stem = dir.join("Other.p02");
+        fs::write(&other_stem, "Geom File=g02\n").unwrap();
+        let outside = other.join("Model.p02");
+        fs::write(&outside, "Geom File=g02\n").unwrap();
+
+        let ok = selected_plan_features(&geom, &p02).unwrap();
+        assert_eq!(ok.geometry.as_deref(), Some("g02"));
+        assert!(!ok.ungaged);
+
+        assert!(selected_plan_features(&geom, &p03_wrong_geom).is_err());
+        assert!(selected_plan_features(&geom, &p04_dup_geom).is_err());
+        assert!(selected_plan_features(&geom, &other_stem).is_err());
+        assert!(selected_plan_features(&geom, &outside).is_err());
+        assert!(selected_plan_features(&geom, &dir.join("Model.p99")).is_err());
+
+        let plan_hdf = dir.join("Model.p02.hdf");
+        fs::write(&plan_hdf, b"").unwrap();
+        assert!(selected_plan_features(&plan_hdf, &p02).is_ok());
+        assert!(selected_plan_features(&plan_hdf, &p03_wrong_geom).is_err());
+
+        let _ = fs::remove_dir_all(&base);
     }
 }
