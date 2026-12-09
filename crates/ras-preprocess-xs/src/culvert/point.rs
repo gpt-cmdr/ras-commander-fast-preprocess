@@ -61,9 +61,11 @@ pub fn upstream_stage(
     upstream_stage_with_receiving_critical(upstream, energy, flow, None)
 }
 
-/// The stored headwater of a crossing point solve at upstream energy
-/// `energy`: the approach stage solved with the receiving section's critical
-/// point at `flow`, as [`solve_crossing`] converts its accepted energy.
+/// The stored headwater for the non-weir-only energy-to-stage step of
+/// [`solve_crossing`]: converts an accepted upstream energy to approach stage
+/// using the downstream receiving section's critical point at `flow` (the
+/// weir-only branch of `solve_crossing` returns earlier using an upstream
+/// critical record instead).
 pub fn crossing_headwater(
     downstream: &SectionHydraulics<'_>,
     upstream: &SectionHydraulics<'_>,
