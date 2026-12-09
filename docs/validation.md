@@ -1096,6 +1096,33 @@ When adjacent opening limits meet on both approaches, the experimental
 fixed partition can prepare every opening using those shared interior
 stations before evaluating trial discharges.
 
+When adjacent limits overlap, as at Kentwood (culvert and main bridge share
+310–390 ft, main and relief bridges share 700–880 ft on both approaches), the
+experimental stagnation search lets each interior stagnation point float inside the
+overlap. At a trial water surface it places the point where the approach's conveyance
+from its left end, divided by the whole section's conveyance, equals the discharge
+fraction of the openings to its left. A bisection on station finds the point to
+0.01 ft. If the residual does not change sign across the overlap, the point stays at
+the nearer limit. Gaps between limits, and overlaps that would cover a whole opening,
+are refused. Meeting limits reproduce the fixed partition.
+
+`CrossingEvaluator::solve` composes one whole-crossing point. It computes the
+receiving state (critical, or a tailwater above critical), the wetting trials, the
+stagnation partition, and per-opening solves on the partitioned strips. Culvert
+openings use their barrels and an optional local roadway; bridge openings use the
+bridge solver on direct opening approaches. It then runs the energy balance, the
+activation check and the combined headwater on the whole upstream approach. The
+stagnation points are relocated for the balanced split (upstream at the headwater,
+downstream at the receiving stage), and the passes repeat until no station moves more
+than 0.1 ft. The range search, free-flow sampler and submerged sampler can run on these
+solves. `read_authored_crossing` assembles the inputs from authored geometry. On the
+retained 7.0.1 authored Kentwood geometry, points at 1,000 to 30,000 cfs conserve
+discharge and balance within 0.05 ft. Below the 216.4 ft ineffective areas at RS 5.41,
+which cover both upstream overlaps, the stagnation points stay at a limit. At
+30,000 cfs (headwater 217.84 ft) the main/relief point moves inside its overlap. These
+points have not been compared with native results. The culvert opening has no local
+roadway segment yet, and each bridge opening still uses the crossing's whole roadway.
+
 The `multiple-openings` refusal remains in effect. Full qualification requires generating the
 combined rating family from authored geometry, including its hydraulic range, flow allocation
 among openings, and headwater at each free-flow and submerged point. It also requires a solver

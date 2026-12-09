@@ -23,13 +23,21 @@ use crate::hydraulic::sum_f32;
 use crate::{IneffectiveBlock, Section};
 
 mod balance;
+mod crossing;
 mod culvert;
+mod stagnation;
 
 pub use balance::{
     OpeningActivation, OpeningBalance, OpeningBalanceLimits, balance_opening_flows,
     balance_opening_flows_from_trials, opening_wetting_stages, reconcile_opening_activation,
 };
+pub use crossing::{
+    AuthoredCrossing, AuthoredOpening, BridgeOpening, CrossingEvaluator, CrossingPoint,
+    CrossingSettings, CulvertOpening, CulvertOpeningRoadwayInputs, OpeningSolver,
+    opening_receiving, read_authored_crossing,
+};
 pub use culvert::{CulvertOpeningRoadway, solve_culvert_opening};
+pub use stagnation::{ApproachFace, STAGNATION_STATION_TOLERANCE, StagnationStations};
 
 const STRUCTURES: &str = "Geometry/Structures";
 const ATTRIBUTES: &str = "Geometry/Structures/Attributes";
@@ -123,15 +131,7 @@ impl MultipleOpening {
         let extents = [upstream?, downstream?];
         let limits = self.single_active_limits(active, extents)?;
         Ok(std::array::from_fn(|side| {
-            let mut section = approaches[side].clone();
-            let kept = limits[side];
-            if kept != extents[side] {
-                section.ineffective =
-                    opening_ineffective_limits(&section.ineffective, extents[side], kept);
-                // Critical stages may be cached by section identifier.
-                section.id = format!("{} [{}, {}]", section.id, kept.left, kept.right);
-            }
-            section
+            stagnation::opening_section(approaches[side], extents[side], limits[side])
         }))
     }
 
@@ -1024,6 +1024,156 @@ fn submerged_tailwater_requests(
 mod tests {
     use super::*;
     use ras_commander_fast_preprocess_hdf::AttrValue::{F32, I64, Text};
+
+    /// A flat rectangular approach of the given width with uniform roughness.
+    pub(crate) fn flat_section(width: f32, bed: f32) -> Section {
+        Section {
+            id: "approach".into(),
+            reach: ["River".into(), "Reach".into()],
+            rs: "1".into(),
+            points: vec![[0.0, bed], [width, bed]],
+            manning: vec![[0.0, 0.03]],
+            banks: [0.0, width],
+            flow_slices: [1; 3],
+            levees: [None; 2],
+            grid: crate::ElevationGrid {
+                start: bed,
+                increment: 1.0,
+                count: 10,
+            },
+            lengths: [100.0; 3],
+            ineffective: Vec::new(),
+            obstructions: Vec::new(),
+            unsupported: Vec::new(),
+            manning_irregular: None,
+            pilot: None,
+            inline_auxiliary: false,
+            lid: None,
+            walls_above_both_ends: false,
+        }
+    }
+
+    fn section_from(
+        id: &str,
+        points: &[f32],
+        manning: &[[f32; 2]],
+        banks: [f32; 2],
+        ineffective: &[[f32; 3]],
+    ) -> Section {
+        let mut section = flat_section(1.0, 0.0);
+        section.id = id.into();
+        section.points = points.as_chunks::<2>().0.to_vec();
+        section.manning = manning.to_vec();
+        section.banks = banks;
+        section.ineffective = ineffective
+            .iter()
+            .map(|&[left, right, elevation]| IneffectiveBlock {
+                left,
+                right,
+                elevation,
+                permanent: false,
+            })
+            .collect();
+        section
+    }
+
+    /// Kentwood `MULTOPEN.g02` (HEC-RAS 7.0.1 authored text): the opening
+    /// records of `Beaver Creek, Kentwood (5.4)` in authored order.
+    pub(crate) fn kentwood_crossing() -> MultipleOpening {
+        let opening = |kind, s: [f32; 4]| Opening {
+            kind,
+            upstream: StagnationLimits {
+                left: s[0],
+                right: s[1],
+            },
+            downstream: StagnationLimits {
+                left: s[2],
+                right: s[3],
+            },
+        };
+        MultipleOpening {
+            structure_index: 0,
+            name: "Beaver Creek, Kentwood (5.4)".into(),
+            openings: vec![
+                opening(OpeningKind::Culvert, [0.0, 390.0, 0.0, 390.0]),
+                opening(OpeningKind::Bridge, [310.0, 880.0, 310.0, 880.0]),
+                opening(OpeningKind::Bridge, [700.0, 1850.0, 700.0, 1824.0]),
+            ],
+        }
+    }
+
+    /// Kentwood upstream approach, RS 5.41 (authored station-elevation,
+    /// roughness, banks and ineffective areas).
+    pub(crate) fn kentwood_upstream() -> Section {
+        #[rustfmt::skip]
+        let points = [
+            0.0, 217.55, 12.0, 216.05, 39.5, 214.32, 76.4, 213.13, 161.5, 211.17,
+            180.4, 211.04, 244.8, 211.13, 315.2, 212.0, 355.0, 212.5, 450.0, 213.4,
+            456.6, 212.9, 459.8, 211.6, 466.4, 210.1, 469.7, 209.3, 476.2, 208.9,
+            479.5, 208.6, 486.1, 208.7, 489.4, 207.9, 495.9, 208.8, 499.2, 208.6,
+            505.8, 207.8, 509.1, 207.6, 515.6, 206.9, 518.9, 204.3, 525.5, 203.6,
+            528.7, 203.4, 535.3, 203.1, 538.6, 202.9, 545.1, 203.0, 548.4, 202.7,
+            555.0, 203.1, 561.6, 204.4, 564.8, 203.8, 571.4, 203.0, 574.7, 202.9,
+            581.2, 203.6, 584.5, 204.0, 591.1, 204.7, 594.4, 205.8, 600.9, 206.5,
+            604.2, 207.5, 610.8, 208.0, 614.1, 208.7, 620.6, 209.0, 623.9, 209.3,
+            630.5, 209.6, 633.7, 211.3, 640.3, 212.2, 643.6, 213.1, 647.0, 213.5,
+            670.0, 212.0, 748.0, 213.0, 814.0, 213.4, 886.0, 213.1, 958.0, 213.1,
+            1011.0, 212.3, 1083.0, 211.6, 1161.0, 211.6, 1240.0, 212.9, 1326.0, 213.5,
+            1375.0, 214.0, 1444.0, 213.9, 1552.0, 214.3, 1660.0, 215.0, 1847.0, 216.0,
+            1850.0, 220.5,
+        ];
+        section_from(
+            "Beaver Creek, Kentwood (5.41)",
+            &points,
+            &[[0.0, 0.15], [450.0, 0.04], [647.0, 0.06], [1375.0, 0.15]],
+            [450.0, 647.0],
+            &[
+                [0.0, 177.0, 216.4],
+                [303.0, 420.0, 216.4],
+                [677.0, 930.0, 216.4],
+                [1270.0, 1850.0, 216.4],
+            ],
+        )
+    }
+
+    /// Kentwood downstream approach, RS 5.39. The last authored ineffective
+    /// area (1270-1850) is clipped to the section end at 1824.
+    pub(crate) fn kentwood_downstream() -> Section {
+        #[rustfmt::skip]
+        let points = [
+            0.0, 216.8, 89.0, 213.6, 210.0, 211.2, 285.0, 210.8, 367.0, 211.9,
+            443.0, 210.8, 450.0, 213.4, 456.6, 212.9, 459.8, 211.6, 466.4, 210.1,
+            469.7, 209.3, 476.2, 208.9, 479.5, 208.6, 486.1, 208.7, 489.4, 207.9,
+            495.9, 208.8, 499.2, 208.6, 505.8, 207.8, 509.1, 207.6, 515.6, 206.9,
+            518.9, 204.3, 525.5, 203.6, 528.7, 203.4, 535.3, 203.1, 538.6, 202.9,
+            545.1, 203.0, 548.4, 202.7, 555.0, 203.1, 561.6, 204.4, 564.8, 203.8,
+            571.4, 203.0, 574.7, 202.9, 581.2, 203.6, 584.5, 204.0, 591.1, 204.7,
+            594.4, 205.8, 600.9, 206.5, 604.2, 207.5, 610.8, 208.0, 614.1, 208.7,
+            620.6, 209.0, 623.9, 209.3, 630.5, 209.6, 633.7, 211.3, 640.3, 212.2,
+            643.6, 213.1, 647.0, 213.5, 692.0, 211.9, 824.0, 212.8, 896.0, 213.3,
+            961.0, 213.2, 1040.0, 212.0, 1093.0, 211.7, 1116.0, 210.0, 1243.0, 211.1,
+            1309.0, 210.2, 1371.0, 211.5, 1421.0, 211.7, 1486.0, 213.3, 1558.0, 213.7,
+            1660.0, 214.7, 1723.0, 215.4, 1824.0, 217.1,
+        ];
+        section_from(
+            "Beaver Creek, Kentwood (5.39)",
+            &points,
+            &[
+                [0.0, 0.15],
+                [450.0, 0.04],
+                [647.0, 0.2],
+                [824.0, 0.06],
+                [1371.0, 0.2],
+            ],
+            [450.0, 647.0],
+            &[
+                [0.0, 177.0, 216.0],
+                [303.0, 420.0, 216.0],
+                [677.0, 930.0, 216.0],
+                [1270.0, 1824.0, 216.0],
+            ],
+        )
+    }
 
     #[test]
     fn free_flow_flattens_dips_after_applying_the_headwater_cutoff() -> Result<()> {

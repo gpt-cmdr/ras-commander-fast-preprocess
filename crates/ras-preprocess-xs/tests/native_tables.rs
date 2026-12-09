@@ -453,6 +453,73 @@ fn multiple_opening_cross_section_tables_match_native() -> Result<()> {
 }
 
 #[test]
+fn multiple_opening_authored_crossing_balances_real_openings() -> Result<()> {
+    use ras_commander_fast_preprocess_xs::bridge::Friction;
+    use ras_commander_fast_preprocess_xs::multiple_openings::{
+        ApproachFace, AuthoredOpening, CrossingSettings, read_authored_crossing,
+    };
+
+    // Authored geometry only: runs on the 7.0.2 oracle and on the retained
+    // 7.0.1 authored-scope copy. Not a native comparison.
+    let Some(path) = multiple_opening_fixture("beaver.g02.hdf") else {
+        return Ok(());
+    };
+    set_power_body(PowerBody::L9);
+    let hdf = GeometryHdf::open(path)?;
+    let authored = read_authored_crossing(&hdf, 0, Friction::AverageConveyance)?;
+    assert_eq!(authored.crossing.name, "Beaver Creek, Kentwood (5.4)");
+    assert_eq!(authored.approaches[0].rs.trim(), "5.41");
+    assert_eq!(authored.approaches[1].rs.trim(), "5.39");
+    assert!(matches!(
+        authored.openings.as_slice(),
+        [
+            AuthoredOpening::Culvert(_),
+            AuthoredOpening::Bridge(_),
+            AuthoredOpening::Bridge(_)
+        ]
+    ));
+    let ranges = [ApproachFace::Upstream, ApproachFace::Downstream]
+        .map(|face| authored.crossing.stagnation_ranges(face));
+    let ranges = [ranges[0].as_ref().unwrap(), ranges[1].as_ref().unwrap()];
+
+    let mut evaluator = authored.evaluator(CrossingSettings::default())?;
+    let mut previous = f32::NEG_INFINITY;
+    for discharge in [1000.0f32, 5000.0, 12000.0, 30000.0] {
+        let point = evaluator.solve(discharge, None)?;
+        let total: f32 = point.discharges.iter().sum();
+        assert!((total - discharge).abs() <= 1.0e-3 * discharge, "{point:?}");
+        let flowing: Vec<f32> = point.energies.iter().flatten().copied().collect();
+        let spread = flowing.iter().copied().fold(f32::MIN, f32::max)
+            - flowing.iter().copied().fold(f32::MAX, f32::min);
+        assert!(point.balance_converged && spread <= 0.05, "{point:?}");
+        assert!(point.point.headwater > previous, "{point:?}");
+        previous = point.point.headwater;
+        for (stations, ranges) in [&point.stagnation.upstream, &point.stagnation.downstream]
+            .into_iter()
+            .zip(ranges)
+        {
+            for (station, range) in stations.iter().zip(ranges) {
+                assert!((range.left..=range.right).contains(station), "{point:?}");
+            }
+        }
+        // The authored ineffective areas at 5.41 (216.4 ft) cover both
+        // upstream overlaps. Below them the stagnation points sit at a
+        // limit; once the headwater overtops them the main/relief point
+        // floats inside its overlap.
+        let [_, relief] = point.stagnation.upstream[..] else {
+            panic!("expected two upstream stagnation points");
+        };
+        if point.point.headwater < 216.4 {
+            assert!(relief == 700.0 || relief == 880.0, "{point:?}");
+        } else {
+            assert!(relief > 700.0 && relief < 880.0, "{point:?}");
+        }
+    }
+    assert!(previous > 216.4, "the last point must overtop the blocks");
+    Ok(())
+}
+
+#[test]
 fn beaver_creek_obstruction_writes_every_native_table() -> Result<()> {
     assert_native("obstruction", "beaver.g01.hdf", None)
 }

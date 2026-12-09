@@ -31,6 +31,7 @@ pub struct Methods {
 }
 
 /// Authored inputs for the experimental bridge solver.
+#[derive(Clone)]
 pub struct BridgeGeometry {
     pub id: String,
     pub methods: Methods,

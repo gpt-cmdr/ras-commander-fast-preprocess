@@ -9,7 +9,7 @@ use crate::culvert::{
 const ENERGY_SPREAD: f32 = 0.05;
 const FAST_UPDATES: usize = 4;
 const INACTIVE: f32 = 3.4e38;
-const MIN_ACTIVE_FLOW: f32 = 0.01;
+pub(super) const MIN_ACTIVE_FLOW: f32 = 0.01;
 const MAX_ACTIVE_FLOW: f32 = 3.0e38;
 
 /// Inputs from the hydraulic evaluation of an opening for one rating point.
@@ -113,7 +113,7 @@ fn statistics(flows: &[f32], energies: &[Option<f32>]) -> Option<EnergyStats> {
             reference = index;
         }
     }
-    (flow_sum > 0.0).then(|| EnergyStats {
+    (flow_sum > 0.0).then_some(EnergyStats {
         min,
         max,
         lowest,
