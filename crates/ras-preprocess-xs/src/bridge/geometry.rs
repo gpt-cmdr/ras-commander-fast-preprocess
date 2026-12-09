@@ -205,7 +205,8 @@ impl BridgeGeometry {
     /// Row-elevation inputs of the four property tables.
     pub fn table_specs(&self) -> [TableSpec; 4] {
         std::array::from_fn(|slot| {
-            let face = (slot == 1 || slot == 2).then(|| self.chords[slot - 1]);
+            let face = (slot == 1 || slot == 2)
+                .then(|| (self.chords[slot - 1].0, self.deck_low[slot - 1]));
             let is_face = face.is_some();
             TableSpec {
                 top: self.hw_max,
@@ -603,21 +604,25 @@ pub fn read_bridges(
                     super::pressure::Roadway::deck_low(&upstream.points, &deck("US")?),
                 ];
                 let faces_above = [
-                    FaceAbove::new(
+                    FaceAbove::with_banks(
                         ds_face.tall.clone(),
                         ds_face.openings.clone(),
                         ds_soffit,
                         ds_high,
                         high_flow.roadways[1].spans.clone(),
-                    ).with_sloped_soffit(&ds_face.section, ds_face.sloped_soffit)
+                        downstream.banks,
+                    )
+                    .with_sloped_soffit(&ds_face.section, ds_face.sloped_soffit)
                     .with_pier_caps(&ds_face.section, ds_face.cap_roof),
-                    FaceAbove::new(
+                    FaceAbove::with_banks(
                         us_face.tall.clone(),
                         us_face.openings.clone(),
                         us_soffit,
                         us_high,
                         high_flow.roadways[0].spans.clone(),
-                    ).with_sloped_soffit(&us_face.section, us_face.sloped_soffit)
+                        upstream.banks,
+                    )
+                    .with_sloped_soffit(&us_face.section, us_face.sloped_soffit)
                     .with_pier_caps(&us_face.section, us_face.cap_roof),
                 ];
                 let authored_check = floats(c, "Low Cord Weir Check")?;

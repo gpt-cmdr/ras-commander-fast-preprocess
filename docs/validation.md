@@ -1329,6 +1329,30 @@ bitwise free-flow and submerged counts are 16/51 and 8/50, 13/51 and
 contain compound soffits, variable-width piers, levees, or more than
 one bridge coefficient record. The diagnostic refuses those inputs.
 
+The `be-bar-103051-deck-only` diagnostic fixture isolates the sloped
+soffit with vertical ends on `BaldEagleDamBrk.g08` at Lock Haven RS 103051.
+The retained 7.0.2 reference uses a 650.21-to-648.1 ft soffit and was
+prepared with the stepped piers and abutments removed. The original
+bridge with those features remains refused. The diagnostic reproduces
+the transition and low-chord discharges of 320,940.28125 and
+294,513.40625 cfs, respectively, and the prescribed 700,000 cfs maximum.
+The initial maximum-discharge trial uses an open profile for the
+provisional critical-depth guard on this deck-only layout. The face
+property tables and the real critical-depth record use the roof profile.
+
+| RS 103051 comparison | 7.0.2 parity |
+| --- | --- |
+| Cold replay at native flows | 41/49 raw solved headwaters bitwise. The largest raw difference is 0.299255 ft at the dip. Applying the table's dip cleanup reduces the maximum difference to 0.003113 ft. |
+| Generated free flow, including the zero and extension rows | 51/51 discharges and 45/51 headwaters bitwise. The six remaining headwaters differ by one binary32 step (0.000061 ft). |
+| Stored submerged curves | 27/50 curves bitwise. |
+| Packed `Info` | 51 rows in each array, with differences in the curve offsets or lengths. |
+| Packed `Values` | 862 generated rows and 884 native rows. |
+
+The generated curve carries the range search's standard-step state into
+the low-flow solves and flattens the dip just before the two highest
+solved discharges. The preceding headwater at the dip still differs by
+one binary32 step, so both stored points retain that difference.
+
 All ten Simplified Physical Breaching bridges have four coefficient
 records per bridge, with differing method settings. The diagnostic
 stops at coefficient selection for those bridges.

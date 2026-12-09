@@ -974,14 +974,13 @@ impl<'a> PreparedSection<'a> {
                     .fold(0.0, |total, raw| total + raw.wet.clamped_area(water, c)),
                 None => interval.gross.area,
             };
-            let start = interval.start;
-            interval.perimeter = members.iter().enumerate().fold(0.0, |total, (k, raw)| {
-                let mut perimeter = raw.wet.measures.perimeter;
-                if start + k == 0 && walls {
-                    perimeter += (water - segments[0].a.elevation).max(0.0);
-                }
-                total + perimeter
-            });
+            interval.perimeter = members
+                .iter()
+                .fold(0.0, |total, raw| total + raw.wet.measures.perimeter);
+            // Add the terminal wall after reducing the wetted sub-edges.
+            if interval.start == 0 && walls {
+                interval.perimeter += (water - segments[0].a.elevation).max(0.0);
+            }
         }
 
         // Overtopped levee faces, per interval: both faces inside an interval,
@@ -1700,6 +1699,17 @@ mod tests {
             inline_auxiliary: false,
             lid: None,
         }
+    }
+
+    #[test]
+    fn terminal_wall_is_added_after_summing_the_wetted_edges() {
+        let end = 16_777_220.0;
+        let s = section(
+            &[[0.0, 0.0], [1.0, 0.0], [2.0, 0.0], [3.0, 0.0], [end, 0.0]],
+            [0.0, end],
+        );
+        let row = PreparedSection::new(&s).unwrap().at_unpacked(1.25);
+        assert_eq!(row[11].to_bits(), 16_777_224.0f32.to_bits());
     }
 
     #[test]

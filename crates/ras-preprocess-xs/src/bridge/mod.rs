@@ -115,8 +115,7 @@ pub struct EnergyBridge<'a> {
     pub standard_step_bridge: bool,
     /// Exact face evaluation at and above the low chord for the native routine.
     face_exact: [Option<Box<table::FaceExact<'a>>>; 4],
-    /// The copy's the native routine (the guard's) sees the face as an open channel
-    /// above the low chord.
+    /// Use the open face profile for the provisional critical guard.
     pub copy_open_channel: bool,
     /// the native routine results by (section, real record, discharge bits). the native routine is a
     /// pure function of its inputs, the discharge and the tolerance, so a
@@ -141,6 +140,10 @@ pub struct EnergyBridge<'a> {
     /// the native exact-geometry rows by (section, released, stage bits): the
     /// evaluator is a pure function of the stage and the break state.
     critical_rows: HashMap<(usize, bool, u32), [f32; VALUE_COLUMNS]>,
+    /// Last critical depth shared by the two simple approach sections.
+    last_critical_depth: f32,
+    /// Per-section cached (stage, flow) from the last parabolic critical hit.
+    parabolic_cache: [Option<(f32, f32)>; 4],
 }
 
 impl<'a> EnergyBridge<'a> {
@@ -202,13 +205,15 @@ impl<'a> EnergyBridge<'a> {
             lid: [None; 4],
             standard_step_bridge: true,
             face_exact: Default::default(),
-            copy_open_channel: env_flag!("B1_COPY_OPEN"),
+            copy_open_channel: false,
             critical_memo: HashMap::new(),
             critical_rows: HashMap::new(),
             in_copy: false,
             exact_rows: HashMap::new(),
             state_critical: HashMap::new(),
             copy_no_breaks: !env_flag!("B1_COPY_BREAKS"),
+            last_critical_depth: f32::INFINITY,
+            parabolic_cache: [None; 4],
         })
     }
 
@@ -619,15 +624,59 @@ impl<'a> EnergyBridge<'a> {
         {
             return *result;
         }
-        let mut energy = BridgeSectionEnergy {
-            bridge: self,
-            section,
-            flow,
-            real,
+        let parabolic = (section == 0 || section == 3)
+            && self.authored[section]
+                .ineffective
+                .iter()
+                .all(|block| block.permanent);
+        let result = if parabolic {
+            let mut last_depth = self.last_critical_depth;
+            let cached = self.parabolic_cache[section];
+            let authored = self.authored[section];
+            let mut energy = BridgeSectionEnergy {
+                bridge: self,
+                section,
+                flow,
+                real,
+            };
+            let found = critical::parabolic_approach_critical(
+                authored,
+                &mut energy,
+                flow,
+                tol,
+                &mut last_depth,
+                cached,
+            );
+            self.last_critical_depth = last_depth;
+            match found {
+                Some(crit) => {
+                    self.parabolic_cache[section] = Some((crit.stage, flow));
+                    crit
+                }
+                None => {
+                    inputs.forty = true;
+                    let mut energy = BridgeSectionEnergy {
+                        bridge: self,
+                        section,
+                        flow,
+                        real,
+                    };
+                    critical_water_surface(&inputs, &mut energy, flow, tol)
+                }
+            }
+        } else {
+            let mut energy = BridgeSectionEnergy {
+                bridge: self,
+                section,
+                flow,
+                real,
+            };
+            critical_water_surface(&inputs, &mut energy, flow, tol)
         };
-        let result = critical_water_surface(&inputs, &mut energy, flow, tol);
-        self.critical_memo
-            .insert(key, (inputs, tol.to_bits(), open, result));
+        if !parabolic {
+            self.critical_memo
+                .insert(key, (inputs, tol.to_bits(), open, result));
+        }
         result
     }
 
@@ -1000,9 +1049,8 @@ mod tests {
     use super::*;
     use crate::ElevationGrid;
 
-    #[test]
-    fn upper_break_interval_rejects_copy_stage_at_or_below_critical() -> Result<()> {
-        let section = Section {
+    fn rectangular_section() -> Section {
+        Section {
             id: "rect".into(),
             reach: ["R".into(), "1".into()],
             rs: "1".into(),
@@ -1025,7 +1073,77 @@ mod tests {
             inline_auxiliary: false,
             lid: None,
             walls_above_both_ends: false,
+        }
+    }
+
+    #[test]
+    fn simple_approach_reuses_same_flow_critical_and_rejects_large_velocity_head() {
+        struct Energy {
+            stages: Vec<f32>,
+            offset: f32,
+        }
+
+        impl CriticalEnergy for Energy {
+            fn energy(&mut self, stage: f32, _: bool) -> f32 {
+                self.stages.push(stage);
+                16.0 + self.offset + (stage - 15.0).powi(2)
+            }
+
+            fn energies_with_moved_breaks(&mut self, _: f32, _: f32, _: [f32; 3]) -> [f32; 3] {
+                unreachable!("this section has no breaks")
+            }
+        }
+
+        let section = rectangular_section();
+        assert!(CriticalInputs::from_section(&section).no_breaks);
+        let mut depth = f32::INFINITY;
+        let mut energy = Energy {
+            stages: Vec::new(),
+            offset: 0.0,
         };
+        let first = critical::parabolic_approach_critical(
+            &section,
+            &mut energy,
+            100.0,
+            0.01,
+            &mut depth,
+            None,
+        )
+        .unwrap();
+        assert!((first.stage - 15.0).abs() < 0.01);
+        assert_eq!(depth.to_bits(), (first.stage - section.invert()).to_bits());
+        energy.stages.clear();
+        let hit = critical::parabolic_approach_critical(
+            &section,
+            &mut energy,
+            100.0,
+            0.01,
+            &mut depth,
+            Some((first.stage, 100.0)),
+        )
+        .unwrap();
+        assert_eq!(
+            energy.stages,
+            [first.stage - 0.05, first.stage + 0.05, first.stage]
+        );
+        assert_eq!(hit.stage.to_bits(), first.stage.to_bits());
+        energy.offset = 16.0;
+        assert!(
+            critical::parabolic_approach_critical(
+                &section,
+                &mut energy,
+                101.0,
+                0.01,
+                &mut depth,
+                Some((first.stage, 100.0))
+            )
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn upper_break_interval_rejects_copy_stage_at_or_below_critical() -> Result<()> {
+        let section = rectangular_section();
         let loss = ReachLoss {
             lengths: [10.0; 3],
             contraction: 0.1,

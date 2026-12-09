@@ -62,9 +62,12 @@ fn trial(call: &Call, geometry: &BridgeGeometry) -> RangeTrial {
     {
         envelope = Some(upper.max(stage));
     }
-    // When Standard Step supplies the low-flow result, its energy grade
-    // controls the low-chord bracket for an energy-grade pressure criterion.
-    if geometry.high_flow.eg_criteria > 0.5
+    // When Standard Step supplies the low-flow result and pressure flow is
+    // enabled, its energy grade controls the low-chord bracket for an
+    // energy-grade pressure criterion. When high flow is Standard Step
+    // (`high_energy`), the water surface brackets the low chord.
+    if !geometry.methods.high_energy
+        && geometry.high_flow.eg_criteria > 0.5
         && call.low.method == MethodCode::StandardStep
         && call.energy_energy.is_finite()
     {
@@ -192,12 +195,16 @@ fn compared_headwater(call: &Call, use_energy_grade: bool) -> f32 {
 }
 
 /// The elevation used to bracket the pressure transition.
-fn transition_target(chords: [(f32, f32); 2], roadway_floor: f32, prescribed_maximum: bool) -> f32 {
-    let [(_, high_downstream), (low_upstream, high_upstream)] = chords;
+fn transition_target(
+    low_upstream: f32,
+    deck_low: [f32; 2],
+    roadway_floor: f32,
+    prescribed_maximum: bool,
+) -> f32 {
     if !prescribed_maximum && roadway_floor < low_upstream {
         roadway_floor
     } else {
-        high_downstream.max(high_upstream) + 0.01
+        deck_low[0].max(deck_low[1]) + 0.01
     }
 }
 
@@ -229,27 +236,30 @@ impl BridgeSolver<'_> {
         let [_, (lc_us, _)] = g.chords;
         let max_flow = g.high_flow.max_flow;
         let finite = max_flow.is_finite() && max_flow > 0.0;
-        let mut record = RangeRecord::new(
-            finite.then_some(max_flow),
-            g.hw_max,
-            transition_target(g.chords, g.upstream_deck_floor(), finite),
-            lc_us,
-        );
-        // With standard step throughout, the low chord and deck do not
-        // mark hydraulic method transitions. Use the uninterrupted grid.
-        let uninterrupted_standard_step = g.methods.high_energy
+        let open_seed = g.methods.high_energy
             && g.methods.energy
             && g.methods.yarnell_k.is_none()
             && g.methods.momentum_cd.is_none()
-            && !g.methods.wspro;
-        if uninterrupted_standard_step {
-            record.transition.done = true;
-            record.transition.absent = true;
-            record.low_chord.done = true;
-        }
+            && !g.methods.wspro
+            && g.faces_above
+                .iter()
+                .all(|face| face.is_single_sloped_opening());
+        let mut record = RangeRecord::new(
+            finite.then_some(max_flow),
+            g.hw_max,
+            transition_target(lc_us, g.deck_low, g.upstream_deck_floor(), finite),
+            lc_us,
+        );
         let mut calls = Vec::new();
         if finite {
-            self.range_call(&mut record, &mut calls, max_flow)?;
+            // The first prescribed-flow trial of a deck-only sloped bridge
+            // uses the open profile for the provisional critical guard.
+            // Keep the roof and roadway on the real record and in the tables.
+            let copy_open = self.energy_mut().copy_open_channel;
+            self.energy_mut().copy_open_channel = copy_open || open_seed;
+            let first = self.range_call(&mut record, &mut calls, max_flow);
+            self.energy_mut().copy_open_channel = copy_open;
+            first?;
         } else {
             self.nan_start(&mut record, &mut calls)?;
             record.seed_headwater(|q| self.evaluate_range_trial(&mut calls, q))?;
@@ -289,7 +299,7 @@ impl BridgeSolver<'_> {
         Ok(Range {
             maximum,
             transition: record.transition_flow(),
-            low: if uninterrupted_standard_step {
+            low: if record.low_chord.above.1 >= 1e38 {
                 maximum
             } else {
                 record.low_flow()
@@ -837,10 +847,10 @@ mod transition_target_tests {
 
     #[test]
     fn automatic_range_with_a_low_roadway_brackets_the_crest() {
-        let chords = [(74.0, 89.0), (74.0, 88.0)];
-        let target = transition_target(chords, 73.0, false);
+        let deck_low = [89.0, 88.0];
+        let target = transition_target(74.0, deck_low, 73.0, false);
         assert_eq!(target, 73.0);
-        assert_eq!(transition_target(chords, 73.0, true), 89.0 + 0.01);
-        assert_eq!(transition_target(chords, 75.0, false), 89.0 + 0.01);
+        assert_eq!(transition_target(74.0, deck_low, 73.0, true), 89.0 + 0.01);
+        assert_eq!(transition_target(74.0, deck_low, 75.0, false), 89.0 + 0.01);
     }
 }

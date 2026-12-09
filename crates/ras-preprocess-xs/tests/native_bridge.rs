@@ -104,6 +104,138 @@ fn check(
 
 const KENTWOOD: &str = "Beaver Creek, Kentwood (5.4)";
 
+#[test]
+fn bald_eagle_lock_haven_deck_only() -> Result<()> {
+    use ras_commander_fast_preprocess_xs::bridge::{cleanup_headwater, htab_requests};
+
+    let name = "Bald Eagle Cr., Lock Haven (103051)";
+    let path = root()
+        .join("be-bar-103051-deck-only")
+        .join("BaldEagleDamBrk.g08.hdf");
+    if !path.is_file() {
+        fixture_policy::missing(format_args!("bridge HTAB {}", path.display()));
+        return Ok(());
+    }
+    let hdf = GeometryHdf::open(&path)?;
+    let bridge = read_bridges(&hdf, Friction::AverageConveyance)?
+        .into_iter()
+        .find(|(id, _)| id == name)
+        .expect("bridge present")
+        .1?;
+    let request = htab_requests(&hdf)?
+        .into_iter()
+        .find(|request| request.name == name)
+        .expect("bridge HTAB request present");
+    let (info, values) = table(&path, name)?;
+    let (native_info, info_remainder) = info.as_chunks::<2>();
+    let (native_values, values_remainder) = values.as_chunks::<2>();
+    assert!(info_remainder.is_empty() && values_remainder.is_empty());
+    assert_eq!(native_info.len(), 51);
+    assert_eq!(native_values.len(), 884);
+    let [0, 51] = native_info[0] else {
+        panic!("expected a 51-row native free-flow curve")
+    };
+    let native_free = &native_values[..51];
+
+    let mut cached = BridgeSolver::new(&bridge, true)?;
+    let mut cold = BridgeSolver::new(&bridge, false)?;
+    let mut replay = Vec::new();
+    for &[q, _] in &native_free[1..50] {
+        let stage = cold.solve(q, None)?.stage;
+        assert_eq!(cached.solve(q, None)?.stage.to_bits(), stage.to_bits());
+        replay.push(stage);
+    }
+    let pattern = |stages: &[f32], native: &[[f32; 2]]| -> String {
+        assert_eq!(stages.len(), native.len());
+        stages
+            .iter()
+            .zip(native)
+            .map(|(stage, row)| {
+                if stage.to_bits() == row[1].to_bits() {
+                    '1'
+                } else {
+                    '0'
+                }
+            })
+            .collect()
+    };
+    assert_eq!(
+        pattern(&replay, &native_free[1..50]),
+        "0010111111111111111111111111111111111110001110011"
+    );
+    assert!(replay[46] < replay[45]);
+    cleanup_headwater(&mut replay);
+    assert_eq!(replay[46].to_bits(), replay[45].to_bits());
+    assert_eq!(
+        pattern(&replay, &native_free[1..50]).matches('1').count(),
+        41
+    );
+
+    let mut solver = BridgeSolver::new(&bridge, false)?;
+    let free = solver.free_flow(request.free_flow_points)?;
+    assert_eq!(free.range.maximum.to_bits(), 700_000.0f32.to_bits());
+    assert_eq!(free.range.low.to_bits(), native_free[24][0].to_bits());
+    assert_eq!(
+        free.range.transition.map(f32::to_bits),
+        Some(native_free[29][0].to_bits())
+    );
+    assert!(
+        free.flow
+            .iter()
+            .map(|q| q.to_bits())
+            .eq(native_free.iter().map(|row| row[0].to_bits()))
+    );
+    assert_eq!(
+        pattern(&free.headwater, native_free),
+        "111101111111111111111111111111111111111100011100111"
+    );
+
+    let curves = solver.submerged(&free, request.curves, request.curve_points, request.tw_max)?;
+    let stored = solver.stored_curves(&free, &curves, request.curve_points as usize + 200);
+    let mut packed_info = vec![[0, i32::try_from(free.flow.len())?]];
+    let mut packed_values = free
+        .flow
+        .iter()
+        .zip(&free.headwater)
+        .map(|(&q, &h)| [q, h].map(f32::to_bits))
+        .collect::<Vec<_>>();
+    let mut submerged_pattern = String::new();
+    for (curve, &[offset, count]) in stored.iter().zip(&native_info[1..]) {
+        assert_eq!(curve.q.len(), curve.h.len());
+        packed_info.push([
+            i32::try_from(packed_values.len())?,
+            i32::try_from(curve.q.len())?,
+        ]);
+        let start = usize::try_from(offset)?;
+        let count = usize::try_from(count)?;
+        let bits = curve
+            .q
+            .iter()
+            .zip(&curve.h)
+            .map(|(&q, &h)| [q, h].map(f32::to_bits));
+        submerged_pattern.push(if curve.q.len() != count {
+            '0'
+        } else if bits.clone().eq(native_values[start..start + count]
+            .iter()
+            .map(|row| row.map(f32::to_bits)))
+        {
+            '1'
+        } else {
+            'v'
+        });
+        packed_values.extend(bits);
+    }
+    assert_eq!(stored.len(), 50);
+    assert_eq!(
+        submerged_pattern,
+        "11vvv11111v1vv111111vv1111vvvvv00000001vv11v111111"
+    );
+    assert_eq!(packed_info.len(), native_info.len());
+    assert_ne!(packed_info, native_info);
+    assert_eq!(packed_values.len(), 862);
+    Ok(())
+}
+
 /// Every point of the free-flow table is bitwise: 23 Yarnell answers, then
 /// six energy answers (Yarnell invalid above the low chord).
 #[test]
