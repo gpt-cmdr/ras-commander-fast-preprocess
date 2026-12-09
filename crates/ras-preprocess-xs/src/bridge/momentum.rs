@@ -512,7 +512,8 @@ pub(super) fn momentum_profile_with_control(
     // Table mode: the target and each trial's base term come
     // from the section's property table above its row 0. `B1_MOM_EXACT`
     // restores the exact evaluation throughout.
-    let tables: Option<Vec<MomentumTable>> = if env_flag!("B1_MOM_EXACT") {
+    let exact = env_flag!("B1_MOM_EXACT");
+    let tables: Option<Vec<MomentumTable>> = if exact {
         None
     } else {
         let specs = bridge.table_specs();
@@ -523,7 +524,7 @@ pub(super) fn momentum_profile_with_control(
             .collect::<Result<_>>()
             .ok()
     };
-    let open_tables: Option<Vec<MomentumTable>> = if env_flag!("B1_MOM_EXACT") {
+    let open_tables: Option<Vec<MomentumTable>> = if exact {
         None
     } else {
         let specs = bridge.table_specs();
@@ -563,16 +564,14 @@ pub(super) fn momentum_profile_with_control(
         }
         Point::at(&prepared[k], &sections[k], stage, flow)
     };
-    let upstream_pier_area = if bridge.tables.enabled {
-        Some(super::table::PierTable::build(
+    let upstream_pier_area = pier_drag_table(bridge.tables.enabled, exact, || {
+        super::table::PierTable::build(
             &sections[2],
             &bridge.open_faces()[1],
             sections[2].invert() + 0.01,
             bridge.chords[1].0,
-        )?)
-    } else {
-        None
-    };
+        )
+    })?;
     let losses = bridge.losses();
     let bed_rises = if let Some(reference_stages) = reference_stages {
         let reference: [f32; 2] = std::array::from_fn(|face| {
@@ -785,6 +784,14 @@ pub(super) fn momentum_profile_with_control(
     })
 }
 
+fn pier_drag_table(
+    tables_enabled: bool,
+    exact: bool,
+    build: impl FnOnce() -> Result<super::table::PierTable>,
+) -> Result<Option<super::table::PierTable>> {
+    (tables_enabled && !exact).then(build).transpose()
+}
+
 #[cfg(test)]
 mod tests {
     use super::{PreparedSection, Section, hydraulic_reference, prismatic_weight_force};
@@ -825,6 +832,24 @@ mod tests {
         };
         let prepared = PreparedSection::new(&triangle).unwrap();
         assert_eq!(hydraulic_reference(&triangle, &prepared, 11.0), 10.5);
+    }
+
+    #[test]
+    fn upstream_pier_drag_uses_table_only_in_table_mode() -> anyhow::Result<()> {
+        use super::{super::table::PierTable, pier_drag_table};
+        for (enabled, exact) in [(false, false), (true, true), (true, false)] {
+            let mut built = false;
+            let table = pier_drag_table(enabled, exact, || {
+                built = true;
+                Ok(PierTable {
+                    z: vec![0.0, 2.0],
+                    area: vec![0.0, 4.0],
+                })
+            })?;
+            assert_eq!(built, enabled && !exact);
+            assert_eq!(table.map(|table| table.area_at(1.0)), built.then_some(2.0));
+        }
+        Ok(())
     }
 
     #[test]

@@ -1,4 +1,5 @@
 """Fixture-free checks for cross-section write-back validation."""
+import hashlib
 import json
 import tempfile
 import unittest
@@ -236,6 +237,63 @@ class CheckTargetTest(unittest.TestCase):
         with h5py.File(self.target, "r") as f:
             with self.assertRaisesRegex(ValueError, "target: .*Manning's n Values.*bundle-time inputs"):
                 xs.check_target(f, self.manifest, None, retain_connectivity=True)
+
+    def write_bridge_bundle(self):
+        bundle, manifest = self.write_bundle()
+        plan = self.target.with_suffix(".p01")
+        plan.write_bytes(b"Unsteady Bridges Friction Slope Method=1\n")
+        row = np.array(
+            [(b"Bridge", b"R, A (100)", b"17Dec2002 15:45:09")],
+            dtype=[("Type", "S16"), ("Groupname", "S45"), ("Last Edited", "S18")],
+        )
+        for path in (self.source, self.target):
+            with h5py.File(path, "r+") as f:
+                f.create_dataset(xs.STRUCTURE_ATTRIBUTES, data=row)
+                manifest["source_inputs"]["datasets"].update(
+                    {name: xs.input_fingerprint(f.get(name)) for name in (*xs.BRIDGE_AUTHORED, xs.STRUCTURE_ATTRIBUTES)}
+                )
+        bridge = {
+            "structure": "R, A (100)",
+            "plan": {"path": str(plan), "sha256": hashlib.sha256(plan.read_bytes()).hexdigest()},
+            "internal_boundary": 1,
+            "solver_station": 2,
+        }
+        group = f"{xs.GEOM_PREPROCESS}/IBC_CON"
+        manifest["connectivity"]["groups"].append(group)
+        for leaf, word in (("IBCIX", 1), ("N2IBC", 2)):
+            filename = f"{leaf}.bin"
+            (bundle / filename).write_bytes(np.array([word], dtype="<i4").tobytes())
+            manifest["connectivity"]["datasets"].append(
+                {"dataset": f"{group}/{leaf}", "dtype": "<i4", "shape": [1], "file": filename}
+            )
+        for leaf, array in (
+            ("info", np.array([[0, 2], [2, 2]], dtype="<i4")),
+            ("values", np.array([[0, 10], [5, 11], [0, 11], [5, 12]], dtype="<f4")),
+        ):
+            filename = f"bridge-{leaf}.bin"
+            (bundle / filename).write_bytes(array.tobytes())
+            bridge[leaf] = {"file": filename, "dtype": array.dtype.str, "shape": array.shape}
+        manifest["bridge"] = bridge
+        (bundle / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        return bundle, plan
+
+    def test_unchanged_qualified_plan_permits_bridge_write_back(self):
+        bundle, _ = self.write_bridge_bundle()
+        output = self.target.with_name("output.hdf")
+        xs.write_back(self.target, bundle, output)
+        with h5py.File(output, "r") as f:
+            np.testing.assert_array_equal(f[f"{xs.STRUCTURE_TABLES}/R, A (100)/Info"][:],
+                                          [[0, 2], [2, 2]])
+
+    def test_changed_qualified_plan_refuses_before_opening_target(self):
+        bundle, plan = self.write_bridge_bundle()
+        plan.write_bytes(b"Unsteady Bridges Friction Slope Method=2\n")
+        output = self.target.with_name("output.hdf")
+        with patch.object(xs.h5py, "File") as open_hdf:
+            with self.assertRaisesRegex(ValueError, "qualified bridge plan differs"):
+                xs.write_back(self.target, bundle, output, check_source=False)
+            open_hdf.assert_not_called()
+        self.assertFalse(output.exists())
 
     def test_bridge_family_can_be_created_without_a_native_table(self):
         with h5py.File(self.target, "r+") as f:

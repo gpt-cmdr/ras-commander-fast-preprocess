@@ -285,7 +285,7 @@ pub fn validate_flat_bridge(hdf: &GeometryHdf) -> Result<()> {
     let ([row], [info], [coef]) = (attrs.as_slice(), info.as_slice(), coefs.as_slice()) else {
         anyhow::bail!("expected one bridge and one set of bridge coefficients");
     };
-    validate_flat_bridge_records(file, row, info, coef)
+    validate_flat_bridge_records(hdf, row, info, coef)
 }
 
 /// Check one named bridge structure against the qualified single-opening flat-bridge
@@ -315,14 +315,14 @@ pub fn validate_flat_bridge_structure(hdf: &GeometryHdf, name: &str) -> Result<(
             .with_context(|| format!("missing bridge coefficients for {id}"))?;
         bridge_idx += 1;
         if id == name {
-            return validate_flat_bridge_records(file, row, info, coef);
+            return validate_flat_bridge_records(hdf, row, info, coef);
         }
     }
     anyhow::bail!("bridge {name} not found")
 }
 
 fn validate_flat_bridge_records(
-    file: &Hdf5File,
+    hdf: &GeometryHdf,
     row: &Record,
     info: &Record,
     coef: &Record,
@@ -360,7 +360,7 @@ fn validate_flat_bridge_records(
             }
         }
     }
-    let profiles = pairs(file, "Profile Data")?;
+    let profiles = pairs(hdf.file(), "Profile Data")?;
     let ds = profile(&profiles, info, "DS BR Lid Profile")?;
     let us = profile(&profiles, info, "US BR Lid Profile")?;
     if has_sloped_soffit(ds) || has_sloped_soffit(us) {
@@ -420,7 +420,39 @@ fn validate_flat_bridge_records(
     );
     let ds_road = profile(&profiles, info, "DS BR Weir Profile")?;
     let us_road = profile(&profiles, info, "US BR Weir Profile")?;
-    validate_flat_deck_profiles(ds, us, ds_road, us_road, tw)
+    validate_flat_deck_profiles(ds, us, ds_road, us_road, tw)?;
+    let sections = read_geometry(hdf)?.sections;
+    let [ds_index, us_index] = approach_indices(row, &sections)?;
+    validate_flat_deck_ground(ds, &sections[ds_index].points, &sections[us_index].points)
+}
+
+fn approach_indices(row: &Record, sections: &[Section]) -> Result<[usize; 2]> {
+    let mut indices = [0; 2];
+    for (slot, face) in ["DS", "US"].into_iter().enumerate() {
+        let id = format!(
+            "{}, {} ({})",
+            text(row, &format!("{face} River"))?,
+            text(row, &format!("{face} Reach"))?,
+            text(row, &format!("{face} RS"))?,
+        );
+        indices[slot] = sections
+            .iter()
+            .position(|section| section.id == id)
+            .with_context(|| format!("missing approach {id}"))?;
+    }
+    Ok(indices)
+}
+
+fn validate_flat_deck_ground(
+    lid: &[[f32; 2]],
+    downstream: &[[f32; 2]],
+    upstream: &[[f32; 2]],
+) -> Result<()> {
+    for (face, ground) in [("downstream", downstream), ("upstream", upstream)] {
+        ground_clipped_opening(ground, lid[2], lid[3])
+            .with_context(|| format!("{face} approach ground under the flat bridge lid"))?;
+    }
+    Ok(())
 }
 
 fn has_sloped_soffit(profile: &[[f32; 2]]) -> bool {
@@ -549,21 +581,7 @@ pub fn read_bridges(
                     momentum_weight: integer(row, "Use Weight in Momentum")? != 0,
                 };
                 ensure!(!methods.wspro, "WSPRO method is not implemented");
-                let mut indices = [0; 2];
-                for (slot, face) in ["DS", "US"].into_iter().enumerate() {
-                    let section_id = format!(
-                        "{}, {} ({})",
-                        text(row, &format!("{face} River"))?,
-                        text(row, &format!("{face} Reach"))?,
-                        text(row, &format!("{face} RS"))?,
-                    );
-                    indices[slot] = geometry
-                        .sections
-                        .iter()
-                        .position(|section| section.id == section_id)
-                        .with_context(|| format!("missing approach {section_id}"))?;
-                }
-                let [ds, us] = indices;
+                let [ds, us] = approach_indices(row, &geometry.sections)?;
                 let [downstream, upstream] =
                     [geometry.sections[ds].clone(), geometry.sections[us].clone()];
                 let local_piers = piers.iter().filter(|pier| {
@@ -995,7 +1013,7 @@ fn interior<'a>(
         // so the lid acts from the higher end (213.5 on both Beaver faces,
         //).
         lid_min: left_edge[1]
-            .max(ground_at(&approach.points, left)?)
+            .max(inward_ground(&approach.points, left, ground_clipped)?)
             .max(right_edge[1].max(ground_at(&approach.points, right)?))
             .min(soffit),
     })
@@ -1097,9 +1115,11 @@ fn ground_clipped_opening(
         left < right,
         "bridge lid does not overlap the ground profile"
     );
-    let mut profile = vec![[left, ground_at(ground, left)?]];
+    let left_ground = inward_ground(ground, left, true)?;
+    let right_ground = inward_ground(ground, right, false)?;
+    let mut profile = vec![[left, left_ground]];
     profile.extend(ground.iter().filter(|p| left < p[0] && p[0] < right));
-    profile.push([right, ground_at(ground, right)?]);
+    profile.push([right, right_ground]);
     let start = profile
         .iter()
         .position(|&p| clearance(p) > 0.0)
@@ -1123,12 +1143,12 @@ fn ground_clipped_opening(
         }
     };
     let left = if start == 0 {
-        [left, edge_ground(ground, left)?]
+        [left, rounded_edge_ground(ground, left, left_ground)]
     } else {
         intersection(profile[start - 1], profile[start])
     };
     let right = if end + 1 == profile.len() {
-        [right, edge_ground(ground, right)?]
+        [right, rounded_edge_ground(ground, right, right_ground)]
     } else {
         intersection(profile[end], profile[end + 1])
     };
@@ -1153,11 +1173,29 @@ pub(super) struct Face {
 /// file as 8-character text, and the preprocessor parses them back
 /// so a computed elevation is text-rounded.
 fn edge_ground(profile: &[[f32; 2]], station: f32) -> Result<f32> {
-    let g = ground_at(profile, station)?;
+    Ok(rounded_edge_ground(
+        profile,
+        station,
+        ground_at(profile, station)?,
+    ))
+}
+
+fn rounded_edge_ground(profile: &[[f32; 2]], station: f32, ground: f32) -> f32 {
     if profile.iter().any(|p| p[0] == station) {
-        return Ok(g);
+        ground
+    } else {
+        text8(ground)
     }
-    Ok(text8(g))
+}
+
+fn inward_ground(profile: &[[f32; 2]], station: f32, left_edge: bool) -> Result<f32> {
+    if left_edge {
+        let end = profile.partition_point(|p| p[0] <= station);
+        if end > 0 && profile[end - 1][0] == station {
+            return Ok(profile[end - 1][1]);
+        }
+    }
+    ground_at(profile, station)
 }
 
 /// The `.x01` round trip of one value: the most decimals that fit in 8
@@ -1261,6 +1299,43 @@ mod tests {
             [20.0, 9.0],
         ];
         assert!(ground_clipped_opening(&ground, [10.0, 6.0], [20.0, 6.0]).is_err());
+    }
+
+    #[test]
+    fn production_flat_deck_refuses_interior_ground_ridge_on_either_face() {
+        let lid = [
+            [0.0, 0.0],
+            [1.0, 0.0],
+            [1.0, 4.0],
+            [9.0, 4.0],
+            [9.0, 0.0],
+            [10.0, 0.0],
+        ];
+        let road = [[0.0, 5.0], [10.0, 5.0]];
+        assert!(symmetric_flat_deck(&lid, &lid, &road, &road));
+        let continuous = [[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]];
+        let split = [[0.0, 0.0], [5.0, 5.0], [10.0, 0.0]];
+        assert!(super::validate_flat_deck_ground(&lid, &continuous, &continuous).is_ok());
+        for (downstream, upstream) in [(&split, &continuous), (&continuous, &split)] {
+            let error = super::validate_flat_deck_ground(&lid, downstream, upstream).unwrap_err();
+            assert!(format!("{error:#}").contains("more than one ground-clipped opening"));
+        }
+    }
+
+    #[test]
+    fn clipped_lid_uses_channel_sides_of_vertical_ground_edges() {
+        let ground = [
+            [0.0, 8.0],
+            [2.0, 8.0],
+            [2.0, 1.0],
+            [8.0, 2.0],
+            [8.0, 9.0],
+            [10.0, 9.0],
+        ];
+        assert_eq!(
+            ground_clipped_opening(&ground, [2.0, 5.0], [8.0, 5.0]).unwrap(),
+            ([2.0, 1.0], [8.0, 2.0])
+        );
     }
 
     #[test]

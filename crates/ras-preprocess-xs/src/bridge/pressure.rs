@@ -66,6 +66,15 @@ impl WeirSection {
             .map(|m| m[0])
             .filter(|&x| x < banks[0] || x > banks[1])
             .collect();
+        Self::with_cuts(points, manning_cuts, blocks, submergence_power)
+    }
+
+    fn with_cuts(
+        points: Vec<[f32; 2]>,
+        manning_cuts: Vec<f32>,
+        blocks: &[crate::IneffectiveBlock],
+        submergence_power: f32,
+    ) -> Self {
         let moved = blocks
             .iter()
             .map(|b| {
@@ -313,8 +322,26 @@ impl Roadway {
         deck: &[[f32; 2]],
         lid: &[[f32; 2]],
     ) -> Option<Self> {
-        let roadway = Self::build(ground, lid, deck, self.banks, self.coefficient);
-        (roadway.spans != self.spans).then_some(roadway)
+        let mut roadway = Self::build(ground, lid, deck, self.banks, self.coefficient);
+        if roadway.spans == self.spans {
+            return None;
+        }
+        if let Some(section) = &self.section {
+            let mut points = Vec::new();
+            for span in &roadway.spans {
+                if points.last() != Some(&[span.left, span.crest_left]) {
+                    points.push([span.left, span.crest_left]);
+                }
+                points.push([span.right, span.crest_right]);
+            }
+            roadway.section = Some(WeirSection::with_cuts(
+                points,
+                section.manning_cuts.clone(),
+                &section.blocks,
+                section.submergence_power,
+            ));
+        }
+        Some(roadway)
     }
 
     /// The roadway of a culvert: the weir core receives the upstream
@@ -783,14 +810,14 @@ pub fn pressure_weir_split(
     let mut half = tol / 2.0;
 
     // Preparatory trials.
-    let saved = warm.filter(|(o, w)| near(o + w, flow, 0.5 * flow));
+    let saved = warm
+        .filter(|(o, w)| near(o + w, flow, 0.5 * flow))
+        .map(|(o, w)| ((o / (o + w)) * flow, o + w))
+        .filter(|&(qo, _)| s.ql < qo && qo < s.qu);
     // The saved split can seed the first trial over a wider range than it
     // can limit the second trial.
-    let limit_step = saved.is_some_and(|(o, w)| near(o + w, flow, 0.2 * flow));
-    let mut qo = match saved {
-        Some((o, w)) => (o / (o + w)) * flow,
-        None => (s.qu + s.ql) * 0.5,
-    };
+    let limit_step = saved.is_some_and(|(_, total)| near(total, flow, 0.2 * flow));
+    let mut qo = saved.map_or_else(|| (s.qu + s.ql) * 0.5, |(qo, _)| qo);
     for trial in 0..2 {
         let done = opening_trial(
             &mut s,
@@ -1288,6 +1315,67 @@ mod tests {
             inlet_flow(&s, stage, hv, Some(area)),
             sluice_flow(&fixed, stage, hv)
         );
+    }
+
+    #[test]
+    fn range_roadway_preserves_blocks_with_extra_lid_panels() {
+        let ground = [[0.0, 0.0], [10.0, 0.0]];
+        let deck = [[0.0, 2.0], [10.0, 2.0]];
+        let lid = [[0.0, 1.0], [6.0, 1.0], [10.0, 1.0]];
+        let banks = [0.0, 10.0];
+        let blocks = [crate::IneffectiveBlock {
+            left: 0.0,
+            right: 4.0,
+            elevation: 4.0,
+            permanent: false,
+        }];
+        let roadway = Roadway::from_section(
+            WeirSection::new(deck.to_vec(), &[], banks, &blocks, 1.0),
+            banks,
+            1.0,
+        );
+        let range = roadway.for_range(&ground, &deck, &lid).unwrap();
+        let section = range.section.as_ref().unwrap();
+        assert_eq!(
+            section.intervals(3.0),
+            [(4.0, 6.0, None), (6.0, 10.0, None)]
+        );
+        assert_eq!(range.flow(3.0, 0.0, 0.0).total, 6.0);
+    }
+
+    #[test]
+    fn first_warm_trial_stays_strictly_inside_initialized_flow_bracket() {
+        for (warm, expected) in [
+            (20.0, 50.0),
+            (25.0, 50.0),
+            (40.0, 40.0),
+            (75.0, 50.0),
+            (80.0, 50.0),
+        ] {
+            let split = pressure_weir_split(
+                100.0,
+                100.0,
+                0.0,
+                0.0,
+                SplitControl {
+                    tol: 0.01,
+                    flow_tol: 0.001,
+                    cap: 0,
+                },
+                Some((warm, 100.0 - warm)),
+                SplitInit {
+                    ql: Some(25.0),
+                    qu: Some(75.0),
+                    ..SplitInit::default()
+                },
+                |_| 50.0,
+                |_| WeirFlow::default(),
+            );
+            let SplitTrial::Opening { flow, .. } = split.trials[0] else {
+                panic!("expected first opening trial");
+            };
+            assert_eq!(flow, expected);
+        }
     }
 
     #[test]

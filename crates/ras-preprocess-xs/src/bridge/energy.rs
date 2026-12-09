@@ -220,14 +220,18 @@ impl HydraulicPoint {
     pub(super) fn interval_velocity_head_delta(self, trial: Self, order: u8) -> f32 {
         let velocity = |point: Self, zone: usize| {
             let area = point.area[zone];
-            (area > 0.0)
-                .then(|| point.zone_flow(zone, order) / area)
+            let flow = point.zone_flow(zone, order);
+            (area > 0.0 && flow > 0.0)
+                .then(|| flow / area)
                 .filter(|&speed| speed < 3.0e38)
         };
         let paired = |zone| velocity(self, zone).zip(velocity(trial, zone));
         let (known, trial) = if let Some(channel) = paired(1) {
             channel
-        } else if velocity(trial, 0).is_some() && velocity(trial, 2).is_some() {
+        } else if velocity(trial, 1).is_none()
+            && velocity(trial, 0).is_some()
+            && velocity(trial, 2).is_some()
+        {
             (self.velocity, trial.velocity)
         } else {
             paired(0)
@@ -1176,6 +1180,18 @@ mod tests {
         assert_eq!(
             known.interval_velocity_head_delta(trial, 1).to_bits(),
             total_delta.to_bits()
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn interval_ranking_uses_shared_overbank_when_only_trial_has_channel_flow() -> Result<()> {
+        let known = HydraulicPoint::from_table([5.0, 2.0, 5.0], [8.0, 0.0, 2.0], 12.0, 1.0, 10.0)?;
+        let trial = HydraulicPoint::from_table([4.0, 8.0, 20.0], [2.0, 6.0, 2.0], 32.0, 1.0, 10.0)?;
+        let overbank_delta = (square(1.6) / TWICE_GRAVITY - square(0.5) / TWICE_GRAVITY).abs();
+        assert_eq!(
+            known.interval_velocity_head_delta(trial, 1).to_bits(),
+            overbank_delta.to_bits()
         );
         Ok(())
     }

@@ -705,10 +705,22 @@ def write_bridge(f: h5py.File, family: tuple) -> dict:
             for leaf, array in (("Info", info), ("Values", values))}
 
 
+def check_bridge_plan(spec: dict) -> None:
+    plan = spec.get("plan")
+    _check(isinstance(plan, dict) and isinstance(plan.get("path"), str)
+           and isinstance(plan.get("sha256"), str),
+           "bridge bundle is missing the qualified plan fingerprint; regenerate the bundle")
+    path = Path(plan["path"])
+    _check(path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == plan["sha256"],
+           "qualified bridge plan differs from the bundle-time input; regenerate the bundle")
+
+
 def write_back(target: Path, bundle: Path, output: Path, check_source: bool = True) -> dict:
     manifest, arrays = load_bundle(bundle)
     conn, conn_arrays = load_connectivity(bundle, manifest)
     bridge = load_bridge(bundle, manifest, conn_arrays)
+    if bridge is not None:
+        check_bridge_plan(bridge[0])
     bridge_arrays = {}
     if output.exists():
         raise FileExistsError(output)

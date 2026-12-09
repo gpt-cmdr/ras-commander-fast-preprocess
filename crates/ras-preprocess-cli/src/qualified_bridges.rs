@@ -11,6 +11,7 @@ use ras_commander_fast_preprocess_xs::{
     bridge::{BridgeSolver, Friction, htab_requests, read_bridges, validate_flat_bridge},
 };
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 
 pub struct QualifiedBridge {
     pub name: String,
@@ -191,6 +192,7 @@ impl QualifiedBridge {
         )?;
         Ok(json!({
             "structure": self.name,
+            "plan": {"path": self.plan, "sha256": format!("{:x}", Sha256::digest(&self.plan_bytes))},
             "internal_boundary": internal_boundary,
             "solver_station": solver_station,
             "info": {"file": info_file, "shape": [self.info.len(), 2], "dtype": "<i4"},

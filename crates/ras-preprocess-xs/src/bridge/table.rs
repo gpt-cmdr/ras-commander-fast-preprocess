@@ -42,6 +42,8 @@ pub struct FaceAbove {
     /// The weir crest as a section record of the face (built once).
     pub crest_profile: Section,
     zone_banks: [f32; 2],
+    bank_cuts: Vec<f32>,
+    manning_slices: Vec<[f32; 2]>,
     roofed: Option<RoofProfile>,
 }
 
@@ -95,7 +97,7 @@ impl RoofProfile {
                 let g = [ip(x0, z0, x1, z1, left), ip(x0, z0, x1, z1, right)];
                 let lid = [roof(left), roof(right)];
                 let midpoint = (left + right) * 0.5;
-                let covered = roof(midpoint) < water;
+                let covered = roof(midpoint) < water || lid == [water; 2];
                 let s = slice(midpoint);
                 let [area, perimeter, width] =
                     opening_panel(right - left, g, lid.map(|z| z.min(water)), covered);
@@ -176,17 +178,21 @@ impl FaceAbove {
     }
 
     pub(super) fn with_banks(
-        mut tall: Section,
+        tall: Section,
         openings: Vec<(f32, f32)>,
         low: f32,
         high: f32,
         crest: Vec<super::pressure::Span>,
         zone_banks: [f32; 2],
     ) -> Self {
+        // Bank cuts split the face integration without adding authored roughness rows.
+        let mut manning_slices = tall.manning.clone();
+        let mut bank_cuts = Vec::new();
         for bank in zone_banks {
-            let i = tall.manning.partition_point(|m| m[0] < bank);
-            if i > 0 && !tall.manning.iter().any(|m| (m[0] - bank).abs() < 1e-6) {
-                tall.manning.insert(i, [bank, tall.manning[i - 1][1]]);
+            let i = manning_slices.partition_point(|m| m[0] < bank);
+            if i > 0 && !manning_slices.iter().any(|m| (m[0] - bank).abs() < 1e-6) {
+                manning_slices.insert(i, [bank, manning_slices[i - 1][1]]);
+                bank_cuts.push(bank);
             }
         }
         let crest_start = crest
@@ -205,6 +211,8 @@ impl FaceAbove {
             crest,
             crest_profile,
             zone_banks,
+            bank_cuts,
+            manning_slices,
             roofed: None,
         }
     }
@@ -272,7 +280,7 @@ impl FaceAbove {
     /// The prepared ground and crest profiles of `row`.
     fn prepared(&self) -> anyhow::Result<(PreparedSection<'_>, PreparedSection<'_>)> {
         Ok((
-            PreparedSection::new(&self.tall)?,
+            PreparedSection::with_cuts(&self.tall, &self.bank_cuts)?,
             PreparedSection::new(&self.crest_profile)?,
         ))
     }
@@ -289,7 +297,7 @@ impl FaceAbove {
         blocks_active: bool,
         include_roadway: bool,
     ) -> ([f32; 3], [f32; 3], f32) {
-        let manning = &self.tall.manning;
+        let manning = &self.manning_slices;
         let slices = manning.len();
         let slice_of = |m: f32| manning.partition_point(|n| n[0] <= m).saturating_sub(1);
         // Each profile accumulates per slice; the slices then combine as
@@ -306,17 +314,37 @@ impl FaceAbove {
             // Profile 0: the ground, clipped to the opening, between pier columns.
             // Native sums it per wet run between the columns, as D1 does per
             // subsection (26 of 26 Junction 9.55 rows between the chords).
-            let row = prepared.0.at_unpacked(water);
-            for zone in 0..3 {
-                if row[1 + zone] > 0.0 || row[17 + zone] > 0.0 {
-                    let station = match zone {
-                        0 => manning[0][0],
-                        1 => self.tall.banks[0],
-                        _ => self.tall.banks[1],
-                    };
-                    let s = slice_of(station);
-                    g[s][0] += row[1 + zone];
-                    g[s][2] += row[17 + zone];
+            let [left_bank, right_bank] = self.tall.banks;
+            let [first, last] = [
+                self.tall.points[0][0],
+                self.tall.points[self.tall.points.len() - 1][0],
+            ];
+            if manning
+                .iter()
+                .skip(1)
+                .any(|&[x, _]| first < x && x < last && x != left_bank && x != right_bank)
+            {
+                for edge in prepared.0.wet_edges(water) {
+                    let s = slice_of((edge.left + edge.right) * 0.5);
+                    if !edge.ineffective {
+                        g[s][0] += edge.effective_area;
+                    }
+                    g[s][2] += edge.right - edge.left;
+                }
+            } else {
+                // Keep native wet-run accumulation when a zone occupies one slice.
+                let row = prepared.0.at_unpacked(water);
+                for zone in 0..3 {
+                    if row[1 + zone] > 0.0 || row[17 + zone] > 0.0 {
+                        let station = match zone {
+                            0 => first,
+                            1 => self.tall.banks[0],
+                            _ => self.tall.banks[1],
+                        };
+                        let s = slice_of(station);
+                        g[s][0] += row[1 + zone];
+                        g[s][2] += row[17 + zone];
+                    }
                 }
             }
             // Profile 1: the lid, wet from the low chord on.
@@ -440,21 +468,21 @@ pub struct FaceExact<'a> {
 
 impl<'a> FaceExact<'a> {
     pub fn build(section: &Section, face: &'a FaceAbove) -> anyhow::Result<Self> {
-        let prepared = PreparedSection::new(&face.tall)?;
-        let manning = &face.tall.manning;
+        let prepared = face.prepared()?;
+        let manning = &face.manning_slices;
         let slice_of = |m: f32| manning.partition_point(|n| n[0] <= m).saturating_sub(1);
         let mut p = vec![0.0f32; manning.len()];
-        let edges = prepared.wet_edges(face.low);
+        let edges = prepared.0.wet_edges(face.low);
         let last = edges.last().map(|e| slice_of((e.left + e.right) * 0.5));
         for edge in &edges {
             p[slice_of((edge.left + edge.right) * 0.5)] += edge.perimeter;
         }
         if let Some(last) = last {
-            p[last] += prepared.right_wall(face.low);
+            p[last] += prepared.0.right_wall(face.low);
         }
         Ok(Self {
             face,
-            prepared: face.prepared()?,
+            prepared,
             ground_perimeter: p,
             last_slice: last,
             end: section.points[section.points.len() - 1][1],
@@ -586,7 +614,14 @@ pub fn row_elevations(section: &Section, r0: f32, spec: &TableSpec) -> Vec<f32> 
 
 impl PropertyTable {
     pub fn build(section: &Section, r0: f32, spec: &TableSpec) -> anyhow::Result<Self> {
-        let prepared = PreparedSection::new(section)?;
+        let mut prepared = PreparedSection::new(section)?;
+        if spec
+            .face
+            .as_ref()
+            .is_some_and(FaceAbove::is_single_sloped_opening)
+        {
+            prepared = prepared.with_independent_right_wall();
+        }
         let z = row_elevations(section, r0, spec);
         let mut area = Vec::with_capacity(z.len());
         let mut conveyance = Vec::with_capacity(z.len());
@@ -594,21 +629,26 @@ impl PropertyTable {
         let keep = |v: f32| if v >= 1e38 { 0.0 } else { v };
         // Ground perimeter per Manning's n slice at the low chord.
         let mut last_slice = None;
-        let ground_perimeter = spec.face.as_ref().map(|face| {
-            let manning = &face.tall.manning;
-            let slice_of = |m: f32| manning.partition_point(|n| n[0] <= m).saturating_sub(1);
-            let mut p = vec![0.0f32; manning.len()];
-            let edges = prepared.wet_edges(face.low);
-            let last = edges.last().map(|e| slice_of((e.left + e.right) * 0.5));
-            last_slice = last;
-            for edge in &edges {
-                p[slice_of((edge.left + edge.right) * 0.5)] += edge.perimeter;
-            }
-            if let Some(last) = last {
-                p[last] += prepared.right_wall(face.low);
-            }
-            p
-        });
+        let ground_perimeter = spec
+            .face
+            .as_ref()
+            .map(|face| -> anyhow::Result<_> {
+                let prepared = PreparedSection::with_cuts(section, &face.bank_cuts)?;
+                let manning = &face.manning_slices;
+                let slice_of = |m: f32| manning.partition_point(|n| n[0] <= m).saturating_sub(1);
+                let mut p = vec![0.0f32; manning.len()];
+                let edges = prepared.wet_edges(face.low);
+                let last = edges.last().map(|e| slice_of((e.left + e.right) * 0.5));
+                last_slice = last;
+                for edge in &edges {
+                    p[slice_of((edge.left + edge.right) * 0.5)] += edge.perimeter;
+                }
+                if let Some(last) = last {
+                    p[last] += prepared.right_wall(face.low);
+                }
+                Ok(p)
+            })
+            .transpose()?;
         let face_prepared = spec.face.as_ref().map(FaceAbove::prepared).transpose()?;
         for &stage in &z {
             if let (Some(face), Some(gp), Some(fp)) = (
@@ -785,6 +825,92 @@ mod sloped_tests {
         }
     }
 
+    fn flat_roadway(right: f32) -> super::super::pressure::Span {
+        super::super::pressure::Span {
+            left: 0.0,
+            right,
+            crest_left: 8.0,
+            crest_right: 8.0,
+        }
+    }
+
+    #[test]
+    fn face_accepts_twenty_authored_manning_rows_and_an_interior_bank_cut() -> anyhow::Result<()> {
+        let mut section = opening_section();
+        section.points[1][0] = 20.0;
+        section.banks = [9.5, 20.0];
+        section.manning = (0..20).map(|station| [station as f32, 0.035]).collect();
+        let face = FaceAbove::new(
+            section.clone(),
+            vec![(0.0, 20.0)],
+            4.0,
+            8.0,
+            vec![flat_roadway(20.0)],
+        );
+        assert_eq!(face.tall.manning.len(), 20);
+        assert_eq!(face.crest_profile.manning.len(), 20);
+        assert!(face.bank_cuts.contains(&9.5));
+        let (area, _, width) = FaceExact::build(&section, &face)?.row(5.0);
+        assert_eq!(area, [38.0, 42.0, 0.0]);
+        assert_eq!(width, 0.0);
+        Ok(())
+    }
+
+    #[test]
+    fn flat_opening_ground_and_lid_use_same_manning_slices() -> anyhow::Result<()> {
+        let mut section = opening_section();
+        section.manning.push([5.0, 0.05]);
+        let face = FaceAbove::new(
+            section.clone(),
+            vec![(0.0, 10.0)],
+            4.0,
+            8.0,
+            vec![flat_roadway(10.0)],
+        );
+        let (area, conveyance, width) = FaceExact::build(&section, &face)?.row(5.0);
+        assert_eq!(area, [0.0, 40.0, 0.0]);
+        let k = |n: f32| 20.0 * (crate::power::powf(20.0 / 14.0, 2.0 / 3.0) * (1.48592 / n));
+        assert_eq!(conveyance, [0.0, k(0.035) + k(0.05), 0.0]);
+        assert_eq!(width, 0.0);
+        Ok(())
+    }
+
+    #[test]
+    fn flat_opening_uses_roughness_at_clipped_left_endpoint() -> anyhow::Result<()> {
+        let mut section = opening_section();
+        section.points[0][0] = 5.0;
+        section.banks = [7.0, 10.0];
+        section.manning = vec![[0.0, 0.035], [5.0, 0.05]];
+        let face = FaceAbove::new(
+            section.clone(),
+            vec![(5.0, 10.0)],
+            4.0,
+            8.0,
+            vec![flat_roadway(10.0)],
+        );
+        let (area, conveyance, width) = FaceExact::build(&section, &face)?.row(5.0);
+        assert_eq!(area, [8.0, 12.0, 0.0]);
+        assert!(conveyance[0] > 0.0);
+        assert_eq!(width, 0.0);
+        Ok(())
+    }
+
+    #[test]
+    fn horizontal_roof_is_covered_at_equality_while_sloped_roof_keeps_free_surface() {
+        let mut face = RoofProfile {
+            ground: vec![[0.0, 0.0], [10.0, 0.0]],
+            roof: vec![[0.0, 4.0], [10.0, 4.0]],
+            pier_caps: false,
+        };
+        let mut full = [[0.0; 3]];
+        face.measure(4.0, &[[0.0, 0.035]], &mut full);
+        assert_eq!(full[0], [40.0, 28.0, 0.0]);
+        face.roof[1][1] = 6.0;
+        let mut partial = [[0.0; 3]];
+        face.measure(5.0, &[[0.0, 0.035]], &mut partial);
+        assert_eq!(partial[0][2], 5.0);
+    }
+
     #[test]
     fn pressure_opening_excludes_area_above_a_roadway_below_the_low_chord() -> anyhow::Result<()> {
         let section = opening_section();
@@ -840,9 +966,9 @@ mod sloped_tests {
                 crest_right: 6.0,
             },
         ];
-        let mut face = FaceAbove::new(section.clone(), vec![(0.0, 10.0)], 2.0, 6.0, crest);
-        face.tall.manning.insert(0, [-6.0, 0.035]);
-        face.crest_profile.manning.clone_from(&face.tall.manning);
+        let mut tall = section.clone();
+        tall.manning.insert(0, [-6.0, 0.035]);
+        let face = FaceAbove::new(tall, vec![(0.0, 10.0)], 2.0, 6.0, crest);
         let rows = FaceExact::build(&section, &face)?;
         let (area, k, _) = rows.row(3.0);
         assert_eq!(area, [1.75, 20.0, 0.0]);
