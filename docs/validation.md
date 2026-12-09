@@ -1686,8 +1686,13 @@ The in-place `write-back-1d` utility updates existing, shape-compatible
 datasets on a staged project copy and verifies the written payload
 (including qualified 1D culvert and storage-area connection rating
 families under `Geometry/Structures/Property Tables/` and matching
-native `+inf` terminal surface-area entries in column 2 of
-`Geometry/Cross Sections/Property Tables/Cell Value`). Against retained
+native `+inf` surface-area entries in column 2 of
+`Geometry/Cross Sections/Property Tables/Cell Value` strictly on
+reach-cell terminal rows `start + count - 1` from `Cell Info`). Targets
+assembled by `build-hdf` carry the root provenance attribute
+`ras-commander Producer = "ras-preprocess build-hdf"` and are refused by
+`write-back-1d` and `scripts/xs_tables/write_back.py` so cold-chain
+outputs cannot mask stale non-finite values. Against retained
 Windows 7.0.2 native geometries, `write-back-1d` passed with
 `exact_readback: true`, zero changed dataset digests, and zero full-HDF
 differences on `Beaver_LS_SAConn.g01.hdf` (32/119 written),

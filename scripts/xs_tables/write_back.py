@@ -54,6 +54,7 @@ import numpy as np
 
 FILE_VERSION = "HEC-RAS 7.0.2 October 2026"
 CORRECTIONS_ATTRIBUTE = "ras-commander Corrections"
+PRODUCER_ATTRIBUTE = "ras-commander Producer"
 XS = "Geometry/Cross Sections"
 PROPERTY_TABLES = f"{XS}/Property Tables"
 FLOW = f"{XS}/Flow Distribution"
@@ -346,27 +347,52 @@ def _packed(info: np.ndarray, rows: int, what: str) -> np.ndarray:
     return counts
 
 
-def _check_finite_table(name: str, values: np.ndarray, target: h5py.File) -> None:
+def _terminal_cell_rows(info: np.ndarray, rows: int) -> set[int] | None:
+    if info.ndim != 2 or info.shape[1] != 2 or info.dtype.kind not in ("i", "u"):
+        return None
+    starts = info[:, 0].astype(np.int64)
+    counts = info[:, 1].astype(np.int64)
+    if np.any(starts < 0) or np.any(counts < 0) or np.any(starts + counts > rows):
+        return None
+    return {int(s + c - 1) for s, c in zip(starts, counts) if c > 0}
+
+
+def _check_finite_table(
+    name: str,
+    values: np.ndarray,
+    target: h5py.File,
+    written_cell_info: np.ndarray | None = None,
+) -> None:
     if name.endswith(("Priessman Elevation", "Top of Pilot Channel")):
         return
     nonfinite = ~np.isfinite(values)
     if not np.any(nonfinite):
         return
-    if name == f"{PROPERTY_TABLES}/Cell Value":
+    if name == f"{PROPERTY_TABLES}/Cell Value" and PRODUCER_ATTRIBUTE not in target.attrs:
         native = target.get(name)
+        native_info = target.get(f"{PROPERTY_TABLES}/Cell Info")
         if (isinstance(native, h5py.Dataset) and native.shape == values.shape
-                and native.dtype == values.dtype):
-            # Preserve native surface-area overflow only at the same reach-cell row.
-            matching_overflow = np.isposinf(values[:, 2]) & np.isposinf(native[:, 2])
-            nonfinite[:, 2] &= ~matching_overflow
+                and native.dtype == values.dtype
+                and isinstance(native_info, h5py.Dataset)):
+            terminals = _terminal_cell_rows(native_info[()], values.shape[0])
+            if terminals is not None and written_cell_info is not None:
+                written_terminals = _terminal_cell_rows(written_cell_info, values.shape[0])
+                terminals = (terminals & written_terminals) if written_terminals is not None else None
+            if terminals:
+                # Preserve native surface-area overflow only on reach-cell terminal rows.
+                terminal_mask = np.zeros(values.shape[0], dtype=bool)
+                terminal_mask[sorted(terminals)] = True
+                matching_overflow = terminal_mask & np.isposinf(values[:, 2]) & np.isposinf(native[:, 2])
+                nonfinite[:, 2] &= ~matching_overflow
     _check(not np.any(nonfinite), f"{name}: non-finite values")
 
 
 def validate(manifest: dict, t: dict[str, np.ndarray], target: h5py.File) -> list[str]:
     n = manifest["section_count"]
+    written_cell_info = t.get(f"{PROPERTY_TABLES}/Cell Info")
     for name, a in t.items():
         if a.dtype.kind == "f":
-            _check_finite_table(name, a, target)
+            _check_finite_table(name, a, target, written_cell_info)
     ratings = storage_rating_entries(manifest)
     if ratings:
         authored = target[STRUCTURE_ATTRIBUTES][()]
@@ -493,6 +519,8 @@ def check_target(
     *, retain_connectivity: bool = False,
 ) -> list[str]:
     checks = []
+    _check(PRODUCER_ATTRIBUTE not in f.attrs,
+           f"1D write-back requires a native HEC-RAS geometry; found {PRODUCER_ATTRIBUTE!r}")
     fv = f.attrs.get("File Version", b"")
     fv = fv.decode() if isinstance(fv, bytes) else str(fv)
     _check(fv == FILE_VERSION, f"root File Version {fv!r} != {FILE_VERSION!r}")

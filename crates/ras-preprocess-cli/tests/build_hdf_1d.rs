@@ -4,6 +4,8 @@ use std::{
     process::{Command, Output},
 };
 
+use ras_commander_fast_preprocess_hdf::{GeometryHdf, one_d_writeback};
+use ras_commander_fast_preprocess_stage4::h5write::{self, Attr, Dataset, File, H5Type};
 use serde_json::Value;
 
 fn cli() -> Command {
@@ -107,6 +109,30 @@ fn pure_1d_builds_without_mesh_or_mapper_and_round_trips() {
     let receipt: Value = serde_json::from_slice(&built.stdout).unwrap();
     assert_eq!(receipt["wrote"], true);
     assert!(input.output.is_file());
+    let root = GeometryHdf::open(&input.output)
+        .unwrap()
+        .root_attributes()
+        .unwrap();
+    assert_eq!(
+        root.ras_commander_producer.as_deref(),
+        Some(one_d_writeback::BUILD_HDF_PRODUCER_VALUE)
+    );
+    let write_back = cli()
+        .args(["write-back-1d"])
+        .arg(&input.output)
+        .args(["--hdf5-library", "nonexistent-hdf5-library"])
+        .output()
+        .unwrap();
+    assert!(
+        !write_back.status.success(),
+        "write-back-1d must refuse build-hdf output"
+    );
+    assert!(
+        String::from_utf8_lossy(&write_back.stderr)
+            .contains(one_d_writeback::BUILD_HDF_PRODUCER_ATTR),
+        "{}",
+        String::from_utf8_lossy(&write_back.stderr)
+    );
     for args in [
         &[Path::new("inspect"), &input.output][..],
         &[Path::new("all"), &input.output, Path::new("--compare")][..],
@@ -522,4 +548,153 @@ fn gated_inline_weir_refuses_unsupported_control_cards() {
         let source = Inputs::new(&geometry.replacen(before, after, 1));
         source.assert_refused(source.build().output().unwrap(), reason);
     }
+}
+
+fn synthetic_cell_target(
+    dir: &Path,
+    name: &str,
+    mark_build_hdf: bool,
+    cell_info: &[[i32; 2]],
+    cell_value: &[[f32; 3]],
+) -> PathBuf {
+    let mut attrs = vec![
+        Attr::text("File Type", "HEC-RAS Results"),
+        Attr::text("File Version", one_d_writeback::FILE_VERSION),
+        Attr::text("Units System", "US Customary"),
+    ];
+    if mark_build_hdf {
+        attrs.push(Attr::text(
+            one_d_writeback::BUILD_HDF_PRODUCER_ATTR,
+            one_d_writeback::BUILD_HDF_PRODUCER_VALUE,
+        ));
+    }
+    let info_bytes: Vec<u8> = cell_info
+        .iter()
+        .flat_map(|row| row.iter().flat_map(|v| v.to_le_bytes()))
+        .collect();
+    let value_bytes: Vec<u8> = cell_value
+        .iter()
+        .flat_map(|row| row.iter().flat_map(|v| v.to_le_bytes()))
+        .collect();
+    let file = File {
+        attrs,
+        group_attrs: vec![(
+            "Geometry".to_owned(),
+            vec![Attr::text("Complete Geometry", "True")],
+        )],
+        datasets: vec![
+            Dataset {
+                name: "Geometry/Cross Sections/Property Tables/Cell Info".to_owned(),
+                dtype: H5Type::Int {
+                    size: 4,
+                    signed: true,
+                },
+                shape: Some(vec![cell_info.len() as u64, 2]),
+                max_shape: None,
+                data: info_bytes,
+                fill: Vec::new(),
+                attrs: Vec::new(),
+                storage: Default::default(),
+            },
+            Dataset {
+                name: "Geometry/Cross Sections/Property Tables/Cell Value".to_owned(),
+                dtype: H5Type::Float { size: 4 },
+                shape: Some(vec![cell_value.len() as u64, 3]),
+                max_shape: None,
+                data: value_bytes,
+                fill: Vec::new(),
+                attrs: Vec::new(),
+                storage: Default::default(),
+            },
+        ],
+    };
+    let path = dir.join(name);
+    fs::write(&path, h5write::encode(&file)).unwrap();
+    path
+}
+
+#[test]
+fn write_back_refuses_stale_posinf_on_build_hdf_and_non_terminal_rows() {
+    let dir = tempfile::tempdir().unwrap();
+    let cell_table = |rows: &[[f32; 3]]| one_d_writeback::Table {
+        path: "Geometry/Cross Sections/Property Tables/Cell Value".to_owned(),
+        dtype: "<f4",
+        shape: vec![rows.len() as u64, 3],
+        bytes: rows
+            .iter()
+            .flat_map(|row| row.iter().flat_map(|v| v.to_le_bytes()))
+            .collect(),
+    };
+    let info_table = |rows: &[[i32; 2]]| one_d_writeback::Table {
+        path: "Geometry/Cross Sections/Property Tables/Cell Info".to_owned(),
+        dtype: "<i4",
+        shape: vec![rows.len() as u64, 2],
+        bytes: rows
+            .iter()
+            .flat_map(|row| row.iter().flat_map(|v| v.to_le_bytes()))
+            .collect(),
+    };
+
+    // 1. A build-hdf-produced target carrying a stale terminal +inf must be refused on provenance.
+    let stale_cells = [[0.0f32, 0.0, 1.0], [1.0, 1.0, f32::INFINITY]];
+    let build_hdf_target =
+        synthetic_cell_target(dir.path(), "stale.g01.hdf", true, &[[0, 2]], &stale_cells);
+    let build_hdf = GeometryHdf::open(&build_hdf_target).unwrap();
+    let err =
+        one_d_writeback::validate_write_back(&build_hdf, &[cell_table(&stale_cells)]).unwrap_err();
+    assert!(
+        err.to_string()
+            .contains(one_d_writeback::BUILD_HDF_PRODUCER_ATTR),
+        "{err:#}"
+    );
+
+    // 2. An unmarked (native) target with +inf on a non-terminal row (row 0 of [0, 2]) is refused.
+    let non_terminal_cells = [[0.0f32, 0.0, f32::INFINITY], [1.0, 1.0, 2.0]];
+    let non_terminal_target = synthetic_cell_target(
+        dir.path(),
+        "non_terminal.g01.hdf",
+        false,
+        &[[0, 2]],
+        &non_terminal_cells,
+    );
+    let non_terminal_hdf = GeometryHdf::open(&non_terminal_target).unwrap();
+    let err =
+        one_d_writeback::validate_write_back(&non_terminal_hdf, &[cell_table(&non_terminal_cells)])
+            .unwrap_err();
+    assert!(
+        err.to_string().contains("unexpected non-finite values"),
+        "{err:#}"
+    );
+
+    // 3. Written Cell Info changing row 1 from terminal to interior refuses +inf at row 1.
+    let multi_cells = [
+        [0.0f32, 0.0, 1.0],
+        [1.0, 1.0, f32::INFINITY],
+        [2.0, 2.0, 3.0],
+        [3.0, 3.0, 4.0],
+    ];
+    let native_target = synthetic_cell_target(
+        dir.path(),
+        "native_terminal.g01.hdf",
+        false,
+        &[[0, 2], [2, 2]],
+        &multi_cells,
+    );
+    let native_hdf = GeometryHdf::open(&native_target).unwrap();
+    let err = one_d_writeback::validate_write_back(
+        &native_hdf,
+        &[info_table(&[[0, 3], [3, 1]]), cell_table(&multi_cells)],
+    )
+    .unwrap_err();
+    assert!(
+        err.to_string().contains("unexpected non-finite values"),
+        "{err:#}"
+    );
+
+    // 4. Matching terminal +inf on an unmarked native target passes validation.
+    one_d_writeback::validate_write_back(
+        &native_hdf,
+        &[info_table(&[[0, 2], [2, 2]]), cell_table(&multi_cells)],
+    )
+    .unwrap();
 }
