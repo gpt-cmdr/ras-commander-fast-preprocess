@@ -61,6 +61,19 @@ pub fn upstream_stage(
     upstream_stage_with_receiving_critical(upstream, energy, flow, None)
 }
 
+/// The stored headwater of a crossing point solve at upstream energy
+/// `energy`: the approach stage solved with the receiving section's critical
+/// point at `flow`, as [`solve_crossing`] converts its accepted energy.
+pub fn crossing_headwater(
+    downstream: &SectionHydraulics<'_>,
+    upstream: &SectionHydraulics<'_>,
+    energy: f32,
+    flow: f32,
+) -> Result<f32> {
+    let receiving = super::approach::critical_stage_energy(downstream, flow, CRITICAL_TOLERANCE);
+    Ok(upstream_stage_with_receiving_critical(upstream, energy, flow, Some(receiving))?.0)
+}
+
 fn upstream_stage_with_receiving_critical(
     upstream: &SectionHydraulics<'_>,
     energy: f32,

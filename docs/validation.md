@@ -1264,9 +1264,9 @@ so the curves stay below the roadway.
 | Authored maximum, ellipse | 51/51 | 625/625 |
 | Authored maximum, semicircle | 51/51 | 622/622 |
 | Authored maximum, arch | 51/51 | 671/671 |
-| Junction Hydraulics `JunctionHydraulics.g01` culvert | 41/51 | 821/832 |
+| Junction Hydraulics `JunctionHydraulics.g01` culvert | 49/51 | 830/832 |
 | Example 4 `MULTCULV.g01` with an unsteady plan | 51/51 | 852/852 |
-| West Fork Calcasieu `WF_WestForkCalcasieu.g01`, 24 culverts | 914/1,464 | 24,186/40,848 |
+| West Fork Calcasieu `WF_WestForkCalcasieu.g01`, 24 culverts | 917/1,464 | 24,453/40,848 |
 
 Multiple Culverts' submerged curve 25 now matches all rows, using
 one-based numbering for the 50 submerged curves. A descending direct
@@ -1274,9 +1274,26 @@ step from above the circular barrel's maximum-conveyance depth uses the
 magnitude of the first upstream distance. The change reproduces the headwater
 of 32.009624 ft at about 597.51 cubic feet per second and 30.90 ft tailwater.
 It also reproduces one previously differing headwater on Fall River
-curve 20. Junction Hydraulics matches the free-flow curve and 40 submerged
+curve 20. Junction Hydraulics matches the free-flow curve and 48 submerged
 curves. At 4,558.54 ft³/s, the receiving critical
 record supplies the lower bracket across the ineffective-flow crest.
+Two stored rows still differ: 531 (4,522.0103 ft³/s at 82.28 ft tailwater)
+and 757 (7,709.181 ft³/s at 87.98 ft). Both are two-group
+culvert/roadway balances. Each Rust headwater is one binary32 step above
+native, and the discharge matches. The approach stage step maps the
+upstream energy one step below the accepted Rust energy to the native
+headwater at both rows. The residual is therefore in the balance energy.
+No offline variant of the group-mean arithmetic, the weir summation
+order, or a one-step shift of the receiving boundary reproduces both
+rows. A native trace of these two balances is required.
+The Fall River barrel layout (an 8 ft circular barrel and two 8 ft box
+barrels on the critical-head inlet form) is not one of the qualified
+authored layouts, so production admission refuses it independently of its
+bridges. The residual affects no retained fixture of an admitted layout:
+Culvert Hydraulics, Multiple Culverts and the authored maxima match every
+row. Admission over other two-group geometries remains evidence-bound to
+those fixtures. The regression test
+`authored_scope_refuses_the_fall_river_layout` pins both outcomes.
 West Fork's complete families at river stations 33764 (Brushy Branch)
 and 227087 (Hickory Branch) match both arrays.
 
@@ -1307,15 +1324,17 @@ Culverts unsteady example also passes production admission.
 | `Diamond.g01` | 51/51 | 1 |
 | `BeaverSALeak.g01` | 51/51 | 0 |
 | `GroundwaterInterac.g02`, plan 02 with legacy bridge conversion disabled | 41/51 | 2 |
-| `JunctionHydraulics.g01` | 41/51 | 2 |
+| `JunctionHydraulics.g01` | 49/51 | 2 |
 | `JunctionHydraulics.g02` | 41/51 | 2 |
 | `3Reach_with_Lat.g01` | 41/51 | 2 |
-| `3ReachUnsteady.g01` | 41/51 | 2 |
+| `3ReachUnsteady.g01` | 49/51 | 2 |
 
 The five Fall River crossings have identical native `Values` arrays. Each
 has an 8 ft circular barrel and two box barrels with 8 ft rise and 6 ft
-span. The Rust comparison differs in 11 rows across the same ten
-submerged curves on all five. Diamond has a single 6 ft circular barrel and a 20 ft authored
+span. The 2026-12-08 run-file comparison of `JunctionHydraulics.g01` and
+`3ReachUnsteady.g01` differs in the same two rows (531 and 757). The
+other three geometries have no retained run file and keep their earlier
+count, 11 rows across ten submerged curves. Diamond has a single 6 ft circular barrel and a 20 ft authored
 headwater maximum. The upper-range search accepts the 20.507978 ft
 approach stage at 645.48065 ft³/s with a 0.51 ft tolerance. That trial
 reproduces the native discharge grid, and both culvert arrays match
