@@ -160,8 +160,13 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
     });
     version.record(&mut report);
     scope.record(&args.g_hdf, &mut report);
-    // Stage 4 is not affected by the 7.0.2 ground-line system fix: no notice applies.
-    crate::notices::Notices::default().emit(&mut report);
+    // Stage 4 is not affected by the 7.0.2 ground-line system fix, but still surfaces active
+    // environment overrides.
+    let mut notices = crate::notices::Notices::default();
+    if common.allow_unqualified_from_env && !common.allow_unqualified.is_empty() {
+        notices.add_env_allow_unqualified(&common.allow_unqualified);
+    }
+    notices.emit(&mut report);
     let text = serde_json::to_string_pretty(&report)?;
     if let Some(out) = &args.out {
         let pairs: Vec<_> = areas.iter().zip(results.iter()).collect();

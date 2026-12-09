@@ -95,6 +95,8 @@ pub struct Common {
     pub require_supported_version: bool,
     /// Unqualified components processed anyway (`--allow-unqualified-component`).
     pub allow_unqualified: Vec<ras_commander_fast_preprocess_hdf::Component>,
+    /// True when `allow_unqualified` came from `RAS_PREPROCESS_ALLOW_UNQUALIFIED_COMPONENTS`.
+    pub allow_unqualified_from_env: bool,
 }
 
 #[derive(Subcommand)]
@@ -161,11 +163,14 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     }
     let mut allow_values = cli.allow_unqualified_component.clone();
-    if allow_values.is_empty()
+    let allow_from_env = if allow_values.is_empty()
         && let Ok(v) = std::env::var(scope::ALLOW_ENV)
     {
         allow_values.push(v);
-    }
+        true
+    } else {
+        false
+    };
     let allow_unqualified = match scope::parse_allowed(&allow_values) {
         Ok(v) => v,
         Err(e) => {
@@ -176,6 +181,7 @@ fn main() -> ExitCode {
     let common = Common {
         storage_association_replay: false,
         require_supported_version: cli.require_supported_version,
+        allow_unqualified_from_env: allow_from_env && !allow_unqualified.is_empty(),
         allow_unqualified,
     };
     let result = match cli.command {

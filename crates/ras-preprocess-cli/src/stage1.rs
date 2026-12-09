@@ -154,6 +154,9 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
     let mut results = Vec::new();
     let mut reports = Vec::new();
     let mut notices = crate::notices::Notices::default();
+    if common.allow_unqualified_from_env && !common.allow_unqualified.is_empty() {
+        notices.add_env_allow_unqualified(&common.allow_unqualified);
+    }
     let mut corrections =
         crate::corrections::Corrections::new(args.correct_rotated_ellipse_crossings);
     for name in &names {

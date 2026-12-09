@@ -26,7 +26,9 @@
 use std::collections::BTreeMap;
 
 use ras_commander_fast_preprocess_core::is_long_face;
+use ras_commander_fast_preprocess_hdf::Component;
 use ras_commander_fast_preprocess_stage4::Terrain;
+use ras_commander_fast_preprocess_terrain::stage2::D4_SCHEDULE_ENV;
 use serde_json::{Value, json};
 
 /// Notice id of the HEC-RAS 7.0.1 ground-line `System Name` defect.
@@ -55,6 +57,12 @@ pub const MFN_NETWORK_SHARE_ID: &str = "hecras-network-share-mfn-overrides";
 
 /// Notice id of the native long-face integration race (L-1).
 pub const LONG_FACE_INTEGRATION_ID: &str = "hecras-long-face-integration-race";
+
+/// Notice id when `RAS_PREPROCESS_ALLOW_UNQUALIFIED_COMPONENTS` lifts component refusals.
+pub const ENV_ALLOW_UNQUALIFIED_ID: &str = "env-allow-unqualified-components";
+
+/// Notice id when `RAS_PREPROCESS_D4_SCHEDULE` overrides the Stage 2 Composite LC schedule.
+pub const ENV_D4_SCHEDULE_ID: &str = "env-d4-schedule-override";
 
 const LONG_FACE_INTEGRATION_MESSAGE: &str = "The engine integrates long face profiles in \
 segment order. HEC-RAS 7.0.1 and 7.0.2 can vary the area-elevation tables and low-elevation \
@@ -88,6 +96,9 @@ pub struct Notices {
     hecras_processors: usize,
     mfn_network_share_areas: Vec<String>,
     long_faces_by_area: BTreeMap<String, Vec<usize>>,
+    env_allow_unqualified: Vec<String>,
+    d4_schedule_override: Option<String>,
+    d4_schedule_areas: Vec<String>,
 }
 
 impl Notices {
@@ -133,6 +144,24 @@ impl Notices {
         }
     }
 
+    /// Record that `RAS_PREPROCESS_ALLOW_UNQUALIFIED_COMPONENTS` lifted component refusals.
+    pub fn add_env_allow_unqualified(&mut self, components: &[Component]) {
+        for component in components {
+            let id = component.id().to_string();
+            if !self.env_allow_unqualified.contains(&id) {
+                self.env_allow_unqualified.push(id);
+            }
+        }
+    }
+
+    /// Record that `RAS_PREPROCESS_D4_SCHEDULE` overrode the Stage 2 Composite LC schedule.
+    pub fn add_d4_schedule_override(&mut self, area: &str, schedule: &str) {
+        self.d4_schedule_override = Some(schedule.to_string());
+        if !self.d4_schedule_areas.iter().any(|a| a == area) {
+            self.d4_schedule_areas.push(area.to_string());
+        }
+    }
+
     /// The `notices` array of the JSON report.
     pub fn to_json(&self) -> Value {
         let mut v = Vec::new();
@@ -167,6 +196,29 @@ impl Notices {
                 "faces_by_area": self.long_faces_by_area,
             }));
         }
+        if !self.env_allow_unqualified.is_empty() {
+            let env_var = crate::scope::ALLOW_ENV;
+            v.push(json!({
+                "id": ENV_ALLOW_UNQUALIFIED_ID,
+                "env_var": env_var,
+                "components": self.env_allow_unqualified,
+                "message": format!(
+                    "{env_var} is active in the environment and lifts component refusal guards for: {}. Outputs are for validation only.",
+                    self.env_allow_unqualified.join(", ")
+                ),
+            }));
+        }
+        if let Some(schedule) = &self.d4_schedule_override {
+            v.push(json!({
+                "id": ENV_D4_SCHEDULE_ID,
+                "env_var": D4_SCHEDULE_ENV,
+                "schedule": schedule,
+                "areas": self.d4_schedule_areas,
+                "message": format!(
+                    "{D4_SCHEDULE_ENV} is active in the environment and overrode the Stage 2 Composite LC partition schedule ({schedule}); results may differ from default HEC-RAS reproduction."
+                ),
+            }));
+        }
         Value::Array(v)
     }
 
@@ -196,6 +248,19 @@ impl Notices {
             eprintln!(
                 "ras-preprocess: notice: {LONG_FACE_INTEGRATION_MESSAGE} Affected 2D areas: {}.",
                 areas.join(", ")
+            );
+        }
+        if !self.env_allow_unqualified.is_empty() {
+            eprintln!(
+                "ras-preprocess: notice: {} is active in the environment and lifts component refusal guards for: {}. Outputs are for validation only.",
+                crate::scope::ALLOW_ENV,
+                self.env_allow_unqualified.join(", ")
+            );
+        }
+        if let Some(schedule) = &self.d4_schedule_override {
+            eprintln!(
+                "ras-preprocess: notice: {D4_SCHEDULE_ENV} is active in the environment and overrode the Stage 2 Composite LC partition schedule ({schedule}). Affected 2D areas: {}.",
+                self.d4_schedule_areas.join(", ")
             );
         }
         if let Some(obj) = report.as_object_mut() {
@@ -276,5 +341,24 @@ mod tests {
             "{m}"
         );
         assert!(m.ends_with(GROUNDLINE_SYSTEM_NAME_URL), "{m}");
+    }
+
+    #[test]
+    fn env_override_notices_record_env_vars_and_deduplicate() {
+        let mut n = Notices::default();
+        n.add_env_allow_unqualified(&[Component::Bridges, Component::Bridges, Component::Culverts]);
+        n.add_d4_schedule_override("BaldEagleCr", "0-100@0;100-200@1");
+        n.add_d4_schedule_override("BaldEagleCr", "0-100@0;100-200@1");
+        let mut report = json!({});
+        n.emit(&mut report);
+        let arr = report["notices"].as_array().unwrap();
+        assert_eq!(arr.len(), 2);
+        assert_eq!(arr[0]["id"], ENV_ALLOW_UNQUALIFIED_ID);
+        assert_eq!(arr[0]["env_var"], crate::scope::ALLOW_ENV);
+        assert_eq!(arr[0]["components"], json!(["bridges", "culverts"]));
+        assert_eq!(arr[1]["id"], ENV_D4_SCHEDULE_ID);
+        assert_eq!(arr[1]["env_var"], D4_SCHEDULE_ENV);
+        assert_eq!(arr[1]["schedule"], "0-100@0;100-200@1");
+        assert_eq!(arr[1]["areas"], json!(["BaldEagleCr"]));
     }
 }
