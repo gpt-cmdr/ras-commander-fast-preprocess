@@ -8,6 +8,12 @@ behaviour or the command-line interface.
 
 ### Fixed
 
+- `write-back-1d` now accepts qualified 1D storage-area connection rating families (`Type=Connection`,
+  `Mode=Weir/Gate/Culverts`, `SA` to `SA`, `Use RC Family=1`, keyed on `Connection`) alongside 1D
+  culverts under `Geometry/Structures/Property Tables/`, and preserves matching native `+inf`
+  terminal surface-area values in column 2 of `Geometry/Cross Sections/Property Tables/Cell Value`
+  (matching `scripts/xs_tables/write_back.py`). This unblocks `write-back-1d` on `Beaver_LS_SAConn`,
+  `Manning'snCalibra`, `PumpRule`, and `OrleansEx`.
 - `plan_scope::plan_geometry_for_plan` now refuses plans carrying active `Unsteady Encroach`
   cards (`Unsteady Encroach Base Plan File=` / `Unsteady Encroach RS=`) with
   `1d-plan-geometry-refused`, and `qualified_bridges` no longer falsely refuses unencroached base
