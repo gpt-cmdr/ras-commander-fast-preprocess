@@ -794,32 +794,17 @@ pub(crate) fn build_bridge(inputs: BridgeInputs<'_>) -> Result<BridgeGeometry> {
         super::pressure::Roadway::deck_low(&downstream.points, ds_road),
         super::pressure::Roadway::deck_low(&upstream.points, us_road),
     ];
-    let face_above = |face: &Face, high, roadway: &super::pressure::Roadway, banks| {
-        let above = if upstream_lid.is_some() {
-            FaceAbove::with_banks(
-                face.tall.clone(),
-                face.openings.clone(),
-                face.soffit,
-                high,
-                roadway.spans.clone(),
-                banks,
-            )
-        } else {
-            FaceAbove::new(
-                face.tall.clone(),
-                face.openings.clone(),
-                face.soffit,
-                high,
-                roadway.spans.clone(),
-            )
-        };
-        above
-            .with_sloped_soffit(&face.section, face.sloped_soffit)
-            .with_pier_caps(&face.section, face.cap_roof.clone())
-    };
     let faces_above = [
-        face_above(&ds_face, ds_high, &high_flow.roadways[1], downstream.banks),
-        face_above(&us_face, us_high, &high_flow.roadways[0], upstream.banks),
+        ds_face.above(
+            ds_high,
+            high_flow.roadways[1].spans.clone(),
+            upstream_lid.map(|_| downstream.banks),
+        ),
+        us_face.above(
+            us_high,
+            high_flow.roadways[0].spans.clone(),
+            upstream_lid.map(|_| upstream.banks),
+        ),
     ];
     let authored_check = floats(c, "Low Cord Weir Check")?;
     ensure!(
@@ -1416,6 +1401,26 @@ pub(crate) struct Face {
     pub(super) pier_ground: Vec<Vec<[f32; 2]>>,
 }
 
+impl Face {
+    fn above(
+        &self,
+        high: f32,
+        crest: Vec<super::pressure::Span>,
+        banks: Option<[f32; 2]>,
+    ) -> FaceAbove {
+        FaceAbove::with_banks(
+            self.tall.clone(),
+            self.openings.clone(),
+            self.soffit,
+            high,
+            crest,
+            banks.unwrap_or(self.tall.banks),
+        )
+        .with_sloped_soffit(&self.section, self.sloped_soffit)
+        .with_pier_caps(&self.section, self.cap_roof.clone())
+    }
+}
+
 /// Ground at a computed station of a face record (a pier edge or an
 /// opening end). RasProcess writes the face profiles into the `.x01` run
 /// file as 8-character text, and the preprocessor parses them back
@@ -1485,6 +1490,93 @@ fn ground_at(profile: &[[f32; 2]], station: f32) -> Result<f32> {
 #[cfg(test)]
 mod tests {
     use super::{ground_clipped_opening, symmetric_flat_deck};
+
+    #[test]
+    fn qualified_flat_faces_keep_the_two_endpoint_right_wall_gate() -> super::Result<()> {
+        use super::super::{pressure::Span, table::PropertyTable};
+        use super::*;
+        use crate::{ElevationGrid, PreparedSection};
+        use ras_commander_fast_preprocess_hdf::AttrValue;
+
+        let flat = [
+            [0.0, 0.0],
+            [2.0, 0.0],
+            [2.0, 4.0],
+            [8.0, 4.0],
+            [8.0, 0.0],
+            [10.0, 0.0],
+        ];
+        let mut sloped = flat;
+        sloped[3][1] = 5.0;
+        let road = [[0.0, 6.0], [10.0, 6.0]];
+        validate_flat_deck_profiles(&flat, &flat, &road, &road, 7.0)?;
+        for (ds, us) in [(&sloped, &flat), (&flat, &sloped)] {
+            let error = validate_flat_deck_profiles(ds, us, &road, &road, 7.0).unwrap_err();
+            assert!(error.to_string().contains("sloped soffit"));
+        }
+
+        let approach = Section {
+            id: "approach".into(),
+            reach: ["River".into(), "Reach".into()],
+            rs: "1".into(),
+            points: vec![[0.0, 3.0], [2.0, 3.0], [5.0, 0.0], [10.0, 0.0]],
+            banks: [2.0, 8.0],
+            manning: vec![[0.0, 0.035]],
+            flow_slices: [1; 3],
+            levees: [None; 2],
+            grid: ElevationGrid {
+                start: 0.0,
+                increment: 1.0,
+                count: 10,
+            },
+            lengths: [10.0; 3],
+            ineffective: Vec::new(),
+            obstructions: Vec::new(),
+            unsupported: Vec::new(),
+            manning_irregular: None,
+            pilot: None,
+            inline_auxiliary: false,
+            lid: None,
+            walls_above_both_ends: false,
+        };
+        validate_flat_deck_ground(&flat, &approach.points, &approach.points)?;
+        let info = Record::from([
+            ("DS BR Profile (Count)".into(), AttrValue::I64(0)),
+            ("DS XS Profile (Count)".into(), AttrValue::I64(0)),
+            ("DS BR Lid Profile (Index)".into(), AttrValue::I64(0)),
+            ("DS BR Lid Profile (Count)".into(), AttrValue::I64(6)),
+        ]);
+        let stage = 2.0; // The right end is wet, the left is dry, and the soffit is clear.
+        for (lid, diagnostic) in [(&flat, false), (&sloped, true)] {
+            let face = interior(&approach, &info, lid, std::iter::empty(), &[], "DS")?;
+            let above = face.above(
+                6.0,
+                vec![Span {
+                    left: 0.0,
+                    right: 10.0,
+                    crest_left: 6.0,
+                    crest_right: 6.0,
+                }],
+                Some(approach.banks),
+            );
+            assert_eq!(above.is_single_sloped_opening(), diagnostic);
+            let spec = TableSpec {
+                top: 8.0,
+                chords: Some((face.soffit, 6.0)),
+                banks: vec![stage],
+                top_ground: None,
+                face: Some(above),
+            };
+            let prepared = PreparedSection::new(&face.section)?;
+            let gated = prepared.at_unpacked(stage)[8];
+            let ungated = prepared.with_independent_right_wall().at_unpacked(stage)[8];
+            assert!(0.0 < ungated && ungated < gated);
+            let table = PropertyTable::build(&face.section, 0.01, &spec)?;
+            let (_, conveyance, _) = table.lookup(stage).expect("inserted stage");
+            assert_eq!(conveyance[1], if diagnostic { ungated } else { gated });
+        }
+        Ok(())
+    }
 
     #[test]
     fn production_deck_requires_matching_flat_faces() {
