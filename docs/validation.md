@@ -1342,16 +1342,35 @@ property tables and the real critical-depth record use the roof profile.
 
 | RS 103051 comparison | 7.0.2 parity |
 | --- | --- |
-| Cold replay at native flows | 41/49 raw solved headwaters bitwise. The largest raw difference is 0.299255 ft at the dip. Applying the table's dip cleanup reduces the maximum difference to 0.003113 ft. |
-| Generated free flow, including the zero and extension rows | 51/51 discharges and 45/51 headwaters bitwise. The six remaining headwaters differ by one binary32 step (0.000061 ft). |
-| Stored submerged curves | 27/50 curves bitwise. |
-| Packed `Info` | 51 rows in each array, with differences in the curve offsets or lengths. |
+| Cold replay at native flows | 42/49 raw solved headwaters bitwise. The largest raw difference is 0.299255 ft at the dip. Applying the table's dip cleanup reduces the maximum difference to 0.003113 ft. |
+| Generated free flow, including the zero and extension rows | 51/51 discharges and 46/51 headwaters bitwise. The five remaining headwaters differ by one binary32 step (0.000061 ft). |
+| Stored submerged curves | 34/50 curves bitwise. Curves 32–38 differ in row count, and nine curves differ at equal row count. |
+| Packed `Info` | 32/51 rows bitwise. |
 | Packed `Values` | 862 generated rows and 884 native rows. |
 
 The generated curve carries the range search's standard-step state into
-the low-flow solves and flattens the dip just before the two highest
-solved discharges. The preceding headwater at the dip still differs by
-one binary32 step, so both stored points retain that difference.
+the low-flow solves. Starting the native-discharge replay after the range
+search reproduces the first two native headwaters. At the first discharge
+the downstream stage is the same in the cold and range-seeded runs, and
+the carried initial trials change the face stages and upstream headwater.
+Reusing the start-of-call critical record for the unbroken upstream face
+changes the trial sequence at solved point 4. Its upstream face stage
+changes from 617.606079 to 617.610291 ft, and its headwater reaches the
+native 620.041992 ft in both replays. Seven more submerged curves match
+bitwise after this change.
+The generated curve also flattens the dip at solved point 47. The preceding
+headwater still differs by one binary32 step, so both stored points retain
+that difference.
+
+In the submerged family, Rust first reports a meeting at 553,394.6875 cfs
+on curve 33 and takes no further hydraulic samples on that curve. The
+native table retains later grid knots at about 590,316 and 627,211 cfs.
+Curves 34–37 also end earlier in Rust. The curve separation pass propagates
+differences from preceding curves. On curve 32, the native headwater at
+479,631.59375 cfs is 0.01 ft above curve 31's headwater at the same flow.
+Rust's curve 31 is 0.075867 ft lower there, and curve 32 has no inserted
+separation knot at that crossing. The five generated free-flow headwater
+differences and the earlier submerged meetings remain unresolved.
 
 All ten Simplified Physical Breaching bridges have four coefficient
 records per bridge, with differing method settings. The diagnostic

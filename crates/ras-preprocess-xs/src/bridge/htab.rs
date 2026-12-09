@@ -236,14 +236,7 @@ impl BridgeSolver<'_> {
         let [_, (lc_us, _)] = g.chords;
         let max_flow = g.high_flow.max_flow;
         let finite = max_flow.is_finite() && max_flow > 0.0;
-        let open_seed = g.methods.high_energy
-            && g.methods.energy
-            && g.methods.yarnell_k.is_none()
-            && g.methods.momentum_cd.is_none()
-            && !g.methods.wspro
-            && g.faces_above
-                .iter()
-                .all(|face| face.is_single_sloped_opening());
+        let open_seed = g.is_sloped_deck_standard_step();
         let mut record = RangeRecord::new(
             finite.then_some(max_flow),
             g.hw_max,

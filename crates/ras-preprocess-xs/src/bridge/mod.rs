@@ -115,6 +115,8 @@ pub struct EnergyBridge<'a> {
     pub standard_step_bridge: bool,
     /// Exact face evaluation at and above the low chord for the native routine.
     face_exact: [Option<Box<table::FaceExact<'a>>>; 4],
+    /// Reuse the roofed upstream face's critical record on its unbroken copy.
+    reuse_upstream_face_critical: bool,
     /// Use the open face profile for the provisional critical guard.
     pub copy_open_channel: bool,
     /// the native routine results by (section, real record, discharge bits). the native routine is a
@@ -204,6 +206,7 @@ impl<'a> EnergyBridge<'a> {
             critical_real: sections.map(CriticalInputs::from_section),
             lid: [None; 4],
             standard_step_bridge: true,
+            reuse_upstream_face_critical: false,
             face_exact: Default::default(),
             copy_open_channel: false,
             critical_memo: HashMap::new(),
@@ -832,8 +835,15 @@ impl<'a> EnergyBridge<'a> {
                         .with_context(|| format!("bridge section {}", face + 1))?,
                 )
             } else if breaks.is_empty() {
-                // No break: the copy solve stands when it converged.
-                solve_step(self, StepInit::default())
+                // The unbroken upstream face of a sloped deck can keep its
+                // start-of-call critical record. Recomputing critical depth
+                // from a trial can select a different starting branch.
+                let critical = if face == 2 && self.reuse_upstream_face_critical {
+                    call_critical[face]
+                } else {
+                    None
+                };
+                solve_step(self, StepInit { critical })
                     .ok()
                     .filter(|s| s.converged)
             } else {

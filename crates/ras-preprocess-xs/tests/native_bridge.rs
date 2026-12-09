@@ -161,15 +161,21 @@ fn bald_eagle_lock_haven_deck_only() -> Result<()> {
     };
     assert_eq!(
         pattern(&replay, &native_free[1..50]),
-        "0010111111111111111111111111111111111110001110011"
+        "0011111111111111111111111111111111111110001110011"
     );
     assert!(replay[46] < replay[45]);
     cleanup_headwater(&mut replay);
     assert_eq!(replay[46].to_bits(), replay[45].to_bits());
     assert_eq!(
         pattern(&replay, &native_free[1..50]).matches('1').count(),
-        41
+        42
     );
+    let max_cleaned_error = replay
+        .iter()
+        .zip(&native_free[1..50])
+        .map(|(stage, row)| (stage - row[1]).abs())
+        .fold(0.0f32, f32::max);
+    assert_eq!(max_cleaned_error, 0.003_112_793);
 
     let mut solver = BridgeSolver::new(&bridge, false)?;
     let free = solver.free_flow(request.free_flow_points)?;
@@ -187,7 +193,7 @@ fn bald_eagle_lock_haven_deck_only() -> Result<()> {
     );
     assert_eq!(
         pattern(&free.headwater, native_free),
-        "111101111111111111111111111111111111111100011100111"
+        "111111111111111111111111111111111111111100011100111"
     );
 
     let curves = solver.submerged(&free, request.curves, request.curve_points, request.tw_max)?;
@@ -228,10 +234,17 @@ fn bald_eagle_lock_haven_deck_only() -> Result<()> {
     assert_eq!(stored.len(), 50);
     assert_eq!(
         submerged_pattern,
-        "11vvv11111v1vv111111vv1111vvvvv00000001vv11v111111"
+        "111111111111111111111v1111vvvvv00000001vv11v111111"
     );
     assert_eq!(packed_info.len(), native_info.len());
-    assert_ne!(packed_info, native_info);
+    assert_eq!(
+        packed_info
+            .iter()
+            .zip(native_info)
+            .filter(|(a, b)| a == b)
+            .count(),
+        32
+    );
     assert_eq!(packed_values.len(), 862);
     Ok(())
 }

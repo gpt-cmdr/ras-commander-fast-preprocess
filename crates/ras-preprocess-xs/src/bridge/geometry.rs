@@ -125,6 +125,7 @@ impl BridgeGeometry {
         );
         let mut bridge =
             EnergyBridge::new(self.sections.each_ref(), self.ceilings, self.losses, cache)?;
+        bridge.reuse_upstream_face_critical = self.is_sloped_deck_standard_step();
         bridge.pier_ground = [
             Vec::new(),
             self.pier_ground[0].clone(),
@@ -165,6 +166,19 @@ impl BridgeGeometry {
     /// Whether either face has a pier cap that lowers the soffit.
     pub fn has_pier_caps(&self) -> bool {
         self.faces_above.iter().any(FaceAbove::has_pier_caps)
+    }
+
+    pub(super) fn is_sloped_deck_standard_step(&self) -> bool {
+        let methods = self.methods;
+        methods.high_energy
+            && methods.energy
+            && methods.yarnell_k.is_none()
+            && methods.momentum_cd.is_none()
+            && !methods.wspro
+            && self
+                .faces_above
+                .iter()
+                .all(FaceAbove::is_single_sloped_opening)
     }
 
     pub fn sections(&self) -> &[Section; 4] {
