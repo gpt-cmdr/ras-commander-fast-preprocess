@@ -1484,6 +1484,19 @@ retained geometry tables match all 111 non-diagnostic result datasets.
 Other bridge layouts still require native preprocessing. HEC-RAS 6.6
 and 6.4.1 bridge equivalence remains unverified.
 
+Plan encroachment guards refuse active unsteady encroachment plans
+(`Unsteady Encroach Base Plan File=` / `Unsteady Encroach RS=`, such as
+`UnsteadyEncroachment p03`) at `1d-plan-geometry-refused`, and refuse
+active steady `Encroach Param` values or method-1 `Encroach Node=`
+records at `1d-bridges-refused`. Disabled base-plan placeholders
+(`Encroach Param=-1` with non-method-1 `Encroach Node=` rows, as in
+`UnsteadyEncroachment p02`, native `.g01.hdf` SHA-256 `a59cdf6e`) clear
+the encroachment guard; `UnsteadyEncroachment p02` remains refused on
+the production path at `validate_flat_bridge_records` for its
+unsupported bridge settings (`Use EG for Pressure Criteria`,
+`Use Momentum`, `Use Yarnell`), so no previously refused stock model is
+newly admitted to production.
+
 The free-flow discharge grid follows the native generator rules on 59 of
 63 native structure tables (Beaver, Bald Eagle, Junction, West Fork;
 bridges and culverts; 50- and 100-point requests), given Qlow, Qt and

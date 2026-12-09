@@ -262,8 +262,11 @@ fn read_plan(hdf: &Path, specified: Option<&Path>) -> Result<(PathBuf, Vec<u8>)>
 }
 
 fn has_active_encroachment(plan_text: &str) -> bool {
-    plan_text.lines().any(|line| {
-        let line = line.trim_start().trim_start_matches('\u{feff}');
+    let normalized_lines: Vec<&str> = plan_text
+        .lines()
+        .map(|line| line.trim_start_matches(|c: char| c.is_whitespace() || c == '\u{feff}'))
+        .collect();
+    normalized_lines.iter().any(|line| {
         line.split_once('=').is_some_and(|(key, value)| {
             let key = key.trim();
             let value = value.trim();
@@ -277,9 +280,12 @@ fn has_active_encroachment(plan_text: &str) -> bool {
                 false
             }
         })
-    }) || xs::bridge::encroach::encroachment_nodes(plan_text)
-        .iter()
-        .any(|node| node.method == 1)
+    }) || {
+        let normalized = normalized_lines.join("\n");
+        xs::bridge::encroach::encroachment_nodes(&normalized)
+            .iter()
+            .any(|node| node.method == 1)
+    }
 }
 
 #[cfg(test)]
@@ -323,5 +329,9 @@ mod tests {
             disabled_base.replace("       5       1     1.2", "       1     100     200");
         assert_ne!(method_one_node, disabled_base);
         assert!(has_active_encroachment(&method_one_node));
+
+        let indented_method_one = method_one_node.replace("Encroach Node=", "  Encroach Node=");
+        assert_ne!(indented_method_one, method_one_node);
+        assert!(has_active_encroachment(&indented_method_one));
     }
 }
