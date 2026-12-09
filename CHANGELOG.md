@@ -8,14 +8,15 @@ behaviour or the command-line interface.
 
 ### Fixed
 
+- Cross sections with interior main-channel Manning's n breakpoints now apply HEC-RAS's composite
+  channel roughness rule (`Composite Channel Slope = 5H:1V`, Horton-Einstein composite `n_c` when
+  any main-channel roughness sub-interval has side slope strictly steeper than `5H:1V`), matching
+  native HEC-RAS 7.0.2 bitwise on Rio Toro Negro (`TU05`, 103/103 full HDF) and Rio Grande de
+  Manati (`MN01`/`MN02`) and lifting the temporary `xs-equal-roughness-channel-break` refusal.
 - `plan_scope::plan_geometry_for_plan` now honours `--plan` across `all`, `write-back-1d`,
   `xs-htab`, and `inspect` so a clean selected `.p##` plan is no longer refused because of an
   unrelated sibling plan referencing the same `.g##.hdf`, while refused selected plans, mismatched
   plans, and HDF-embedded `UF` records remain fail-closed.
-- Cross sections whose interior Manning's n breakpoint repeats the neighbouring roughness inside a
-  channel with overbanks (no obstructions) are now refused with `xs-equal-roughness-channel-break`
-  instead of being written with a channel conveyance that differs from HEC-RAS. `xs-htab --compare`
-  still compares them and reports `production_refusal`.
 
 ## [0.1.0] - 2026-12-03 (experimental)
 

@@ -454,7 +454,7 @@ fn assemble(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{EQUAL_ROUGHNESS_CHANNEL_BREAK, ElevationGrid, ObstructionBlock};
+    use crate::{ElevationGrid, ObstructionBlock};
 
     /// A V-shaped valley 600 stations wide with the channel between 100 and 300.
     fn valley(banks: [f32; 2], manning: Vec<[f32; 2]>) -> Section {
@@ -508,33 +508,17 @@ mod tests {
     }
 
     #[test]
-    fn equal_roughness_channel_break_with_overbanks_is_refused() {
-        let section = valley([100.0, 300.0], repeated_roughness());
-        // The diagnostic comparison still evaluates the section.
-        assert!(crate::cross_section_rows(&section).is_ok());
-        let reasons = refusal_reasons(&geometry(section));
-        assert_eq!(reasons.len(), 1, "{reasons:?}");
-        assert!(
-            reasons[0].starts_with(&format!(
-                "{EQUAL_ROUGHNESS_CHANNEL_BREAK}: River, Reach (1): "
-            )),
-            "{}",
-            reasons[0]
-        );
-    }
-
-    #[test]
-    fn refusal_names_a_breakpoint_beside_one_overbank_only() {
-        // Banks end on the right-hand ground end; the left overbank remains.
-        let section = valley(
+    fn qualified_channel_layouts_are_admitted() {
+        // Equal-roughness interior channel break with overbanks (composite-channel
+        // slope rule handles both steep and gentle sub-intervals).
+        let repeated = valley([100.0, 300.0], repeated_roughness());
+        assert!(repeated.unqualified_hydraulics().is_none());
+        assert!(crate::cross_section_rows(&repeated).is_ok());
+        let one_overbank = valley(
             [100.0, 600.0],
             vec![[0.0, 0.075], [100.0, 0.065], [250.0, 0.065]],
         );
-        assert!(section.unqualified_hydraulics().is_some());
-    }
-
-    #[test]
-    fn qualified_channel_layouts_are_admitted() {
+        assert!(one_overbank.unqualified_hydraulics().is_none());
         // A full-width channel (no overbank), as in the Simplified Physical
         // Breaching levee geometry.
         let full_width = valley(
@@ -574,14 +558,17 @@ mod tests {
             elevation: 5.0,
         });
         assert!(obstructed.unqualified_hydraulics().is_none());
-        for section in [full_width, distinct, duplicate_station, on_bank, obstructed] {
+        for section in [
+            repeated,
+            one_overbank,
+            full_width,
+            distinct,
+            duplicate_station,
+            on_bank,
+            obstructed,
+        ] {
             let reasons = refusal_reasons(&geometry(section));
-            assert!(
-                reasons
-                    .iter()
-                    .all(|r| !r.contains(EQUAL_ROUGHNESS_CHANNEL_BREAK)),
-                "{reasons:?}"
-            );
+            assert!(reasons.is_empty(), "{reasons:?}");
         }
     }
 
