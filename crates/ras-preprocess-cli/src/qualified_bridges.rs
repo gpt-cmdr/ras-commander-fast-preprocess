@@ -60,13 +60,7 @@ pub fn qualify(
             "requires Average Conveyance bridge friction"
         );
         ensure!(
-            !plan_text.lines().any(|line| {
-                let line = line.trim_start();
-                line.starts_with("Encroach Node=")
-                    || line
-                        .strip_prefix("Encroach Param=")
-                        .is_some_and(|value| value.split(',').next().map(str::trim) != Some("-1"))
-            }),
+            !has_active_encroachment(&plan_text),
             "encroached bridge plans are outside the qualified scope"
         );
         validate_flat_bridge(hdf)?;
@@ -267,9 +261,30 @@ fn read_plan(hdf: &Path, specified: Option<&Path>) -> Result<(PathBuf, Vec<u8>)>
     result.context("no sibling unsteady plan references this geometry")
 }
 
+fn has_active_encroachment(plan_text: &str) -> bool {
+    plan_text.lines().any(|line| {
+        let line = line.trim_start().trim_start_matches('\u{feff}');
+        line.split_once('=').is_some_and(|(key, value)| {
+            let key = key.trim();
+            let value = value.trim();
+            if key.eq_ignore_ascii_case("Unsteady Encroach Base Plan File")
+                || key.eq_ignore_ascii_case("Unsteady Encroach RS")
+            {
+                !value.is_empty()
+            } else if key.eq_ignore_ascii_case("Encroach Param") {
+                value.split(',').next().map(str::trim) != Some("-1")
+            } else {
+                false
+            }
+        })
+    }) || xs::bridge::encroach::encroachment_nodes(plan_text)
+        .iter()
+        .any(|node| node.method == 1)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::references_geometry;
+    use super::{has_active_encroachment, references_geometry};
 
     #[test]
     fn plan_must_reference_the_geometry_once_and_use_unsteady_flow() {
@@ -281,5 +296,32 @@ mod tests {
             &format!("{plan}Flow File=f02\n"),
             "g04"
         ));
+    }
+
+    #[test]
+    fn bridge_encroachment_guard_admits_disabled_base_plan_and_refuses_active_forms() {
+        let disabled_base = concat!(
+            "Geom File=g01\r\n",
+            "Flow File=u01\r\n",
+            "Encroach Param=-1 ,10,10, 2 \r\n",
+            "Encroach River=Beaver Creek    \r\n",
+            "Encroach Reach=Kentwood        \r\n",
+            "Encroach Node=5.4     \r\n",
+            "       5       1     1.2\r\n",
+        );
+        assert!(!has_active_encroachment(disabled_base));
+
+        let unsteady_encroached = format!(
+            "{disabled_base}Unsteady Encroach Base Plan File=p02\r\nUnsteady Encroach RS=5.4 ,440,1148.06, 1 ,,,,,,\r\n"
+        );
+        assert!(has_active_encroachment(&unsteady_encroached));
+
+        let active_param = disabled_base.replace("Encroach Param=-1", "Encroach Param= 0");
+        assert!(has_active_encroachment(&active_param));
+
+        let method_one_node =
+            disabled_base.replace("       5       1     1.2", "       1     100     200");
+        assert_ne!(method_one_node, disabled_base);
+        assert!(has_active_encroachment(&method_one_node));
     }
 }
