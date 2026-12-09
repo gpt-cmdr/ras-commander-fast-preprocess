@@ -617,6 +617,73 @@ fn selected_plan_isolates_sa_breach_in_both_directions() {
 }
 
 #[test]
+fn selected_plan_isolates_unsteady_encroachment_in_both_directions() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = synthetic_labelled(
+        dir.path(),
+        &[("Geometry/Cross Sections/Attributes", 2)],
+        "HEC-RAS 7.0.2 October 2026",
+    );
+    let base_plan = dir.path().join("Synthetic.p02");
+    std::fs::write(
+        &base_plan,
+        "Geom File=g01\nFlow File=u01\nEncroach Param=-1 ,10,10, 2 \nEncroach Node=5.4\n       5       1     1.2\n",
+    )
+    .unwrap();
+    let encroached_plan = dir.path().join("Synthetic.p03");
+    std::fs::write(
+        &encroached_plan,
+        "Geom File=g01\nFlow File=u02\nEncroach Param=-1 ,10,10, 2 \nUnsteady Encroach Base Plan File=p02\nUnsteady Encroach RS=5.4 ,440,1148.06, 1 ,,,,,,\n",
+    )
+    .unwrap();
+
+    // Without --plan, sibling unsteady encroachment refuses fail-closed.
+    let no_plan = bin().arg("inspect").arg(&path).output().unwrap();
+    assert_eq!(
+        json(&no_plan)["refused"]["reason"],
+        "1d-plan-geometry-refused"
+    );
+
+    // Selecting the encroached plan beside the clean base plan MUST still refuse.
+    let refused_bundle = dir.path().join("bundle-enc");
+    let refused = bin()
+        .arg("all")
+        .arg(&path)
+        .arg("--plan")
+        .arg(&encroached_plan)
+        .arg("--out")
+        .arg(&refused_bundle)
+        .output()
+        .unwrap();
+    assert_eq!(refused.status.code(), Some(EXIT_REFUSED));
+    assert!(!refused_bundle.exists());
+    let refused_report = json(&refused);
+    assert_eq!(
+        refused_report["refused"]["reason"],
+        "1d-plan-geometry-refused"
+    );
+    assert!(
+        refused_report["refused"]["items"][0]
+            .as_str()
+            .unwrap()
+            .contains("Unsteady Encroachments")
+    );
+
+    // Selecting the unencroached base plan isolates it from the encroached sibling.
+    let clean = bin()
+        .arg("inspect")
+        .arg(&path)
+        .arg("--plan")
+        .arg(&base_plan)
+        .output()
+        .unwrap();
+    assert_ne!(
+        json(&clean)["refused"]["reason"],
+        serde_json::json!("1d-plan-geometry-refused")
+    );
+}
+
+#[test]
 fn inspect_reports_the_same_inline_refusal_as_all() {
     let dir = tempfile::tempdir().unwrap();
     let path = synthetic_labelled(
