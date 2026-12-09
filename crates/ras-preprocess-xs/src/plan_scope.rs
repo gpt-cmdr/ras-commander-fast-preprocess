@@ -8,12 +8,14 @@ use ras_commander_fast_preprocess_hdf::{GeometryHdf, landcover::read_fixed_strin
 const UNGAGED: &str = "Ungaged Area Lateral Inflow needs native 1D preprocessing";
 const SA_BREACH: &str =
     "Simplified Physical Breach at a storage-area connection needs native 1D preprocessing";
+const UNSTEADY_ENCROACHMENT: &str = "Unsteady Encroachments need native 1D preprocessing";
 
 #[derive(Default)]
 struct PlanFeatures {
     geometry: Option<String>,
     geometry_count: usize,
     ungaged: bool,
+    unsteady_encroachment: bool,
     sa_breaches: Vec<String>,
     gages: Vec<[String; 3]>,
     invalid_gage: bool,
@@ -32,6 +34,10 @@ fn parse_plan(text: &str) -> PlanFeatures {
             features.geometry = Some(value.to_ascii_lowercase());
         } else if key.eq_ignore_ascii_case("Ungaged Area Lateral Inflow") {
             features.ungaged |= !value.is_empty();
+        } else if key.eq_ignore_ascii_case("Unsteady Encroach Base Plan File")
+            || key.eq_ignore_ascii_case("Unsteady Encroach RS")
+        {
+            features.unsteady_encroachment |= !value.is_empty();
         } else if key.eq_ignore_ascii_case("Ungaged Area Gage Location") {
             let fields: Vec<_> = value.split(',').map(str::trim).collect();
             match fields.as_slice() {
@@ -292,6 +298,9 @@ pub fn plan_geometry_for_plan(
             Err(_) => geometry.refusals.push(UNGAGED),
         }
     }
+    if plans.iter().any(|plan| plan.unsteady_encroachment) {
+        geometry.refusals.push(UNSTEADY_ENCROACHMENT);
+    }
     let mut breach_connections = plans.iter().flat_map(|plan| &plan.sa_breaches);
     if breach_connections.clone().next().is_some()
         && (ras_commander_fast_preprocess_hdf::features::has_flow_areas(hdf)
@@ -438,5 +447,24 @@ mod tests {
         assert!(selected_plan_features(&plan_hdf, &p03_wrong_geom).is_err());
 
         let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn detects_unsteady_encroachment_plan_cards() {
+        let base_plan = "Geom File=g01\r\nEncroach Param=-1 ,10,10, 2 \r\nEncroach River=Beaver Creek\r\nEncroach Reach=Kentwood\r\nEncroach Node=5.4\r\n       5       1     1.2\r\n";
+        assert!(!parse_plan(base_plan).unsteady_encroachment);
+        assert!(
+            parse_plan(&format!(
+                "{base_plan}Unsteady Encroach Base Plan File=p02\r\n"
+            ))
+            .unsteady_encroachment
+        );
+        assert!(
+            parse_plan(&format!(
+                "{base_plan}Unsteady Encroach RS=5.4     ,440,1148.06, 1 ,,,,,,\r\n"
+            ))
+            .unsteady_encroachment
+        );
+        assert!(!parse_plan("Unsteady Encroach Base Plan File= \r\n").unsteady_encroachment);
     }
 }

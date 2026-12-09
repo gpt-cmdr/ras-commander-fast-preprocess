@@ -14,6 +14,12 @@ behaviour or the command-line interface.
   terminal surface-area values in column 2 of `Geometry/Cross Sections/Property Tables/Cell Value`
   (matching `scripts/xs_tables/write_back.py`). This unblocks `write-back-1d` on `Beaver_LS_SAConn`,
   `Manning'snCalibra`, `PumpRule`, and `OrleansEx`.
+- `plan_scope::plan_geometry_for_plan` now refuses plans carrying active `Unsteady Encroach`
+  cards (`Unsteady Encroach Base Plan File=` / `Unsteady Encroach RS=`) with
+  `1d-plan-geometry-refused`, and `qualified_bridges` no longer falsely refuses unencroached base
+  plans whose `Encroach Param=-1` disables steady encroachments and carries no method-1 bridge
+  node (while active `Encroach Param`, method-1 bridge nodes, and `Unsteady Encroach` cards
+  remain refused).
 - Cross sections with interior main-channel Manning's n breakpoints now apply HEC-RAS's composite
   channel roughness rule (`Composite Channel Slope = 5H:1V`, Horton-Einstein composite `n_c` when
   any main-channel roughness sub-interval has side slope strictly steeper than `5H:1V`), matching
