@@ -18,12 +18,13 @@ pub fn run(
     area: Option<&str>,
     samples: usize,
     terrain: bool,
+    plan: Option<&Path>,
     common: &crate::Common,
 ) -> Result<Value> {
     let t0 = Instant::now();
     let g = GeometryHdf::open(g_hdf)?;
     let version = crate::version::check(&g, common.require_supported_version)?;
-    let plan_refusal = match crate::scope::enforce_1d_plan_geometry(&g, "inspect") {
+    let plan_refusal = match crate::scope::enforce_1d_plan_geometry(&g, plan, "inspect") {
         Ok(_) => None,
         Err(error) => Some(error.downcast::<crate::scope::Refused>()?),
     };

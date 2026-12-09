@@ -173,7 +173,8 @@ pub struct Args {
     /// HDF's sibling without the `.hdf` extension.
     #[arg(long)]
     text_geometry: Option<PathBuf>,
-    /// Authored .p## unsteady plan for qualified bridge or culvert preprocessing. Defaults to its unique sibling.
+    /// Authored .p## unsteady plan for 1D plan-dependent geometry, bridge, or culvert preprocessing.
+    /// Defaults to sibling plan discovery.
     #[arg(long)]
     plan: Option<PathBuf>,
 }
@@ -372,17 +373,18 @@ fn run_impl(
     // input here.
     let version = crate::version::check(&g, common.require_supported_version)?;
     // Check component scope before creating any output.
-    let ungaged_gages = match crate::scope::enforce_1d_plan_geometry(&g, "all") {
-        Ok(gages) => gages,
-        Err(error) => {
-            if let (Some(refusal), Some(path)) =
-                (error.downcast_ref::<crate::scope::Refused>(), &args.report)
-            {
-                std::fs::write(path, serde_json::to_string_pretty(&refusal.report)?)?;
+    let ungaged_gages =
+        match crate::scope::enforce_1d_plan_geometry(&g, args.plan.as_deref(), "all") {
+            Ok(gages) => gages,
+            Err(error) => {
+                if let (Some(refusal), Some(path)) =
+                    (error.downcast_ref::<crate::scope::Refused>(), &args.report)
+                {
+                    std::fs::write(path, serde_json::to_string_pretty(&refusal.report)?)?;
+                }
+                return Err(error);
             }
-            return Err(error);
-        }
-    };
+        };
     let culvert = qualify_culverts(common, || {
         qualified_culverts::qualify(&g, args.plan.as_deref(), "all", args.report.as_deref())
     })?;

@@ -412,6 +412,211 @@ fn inspect_includes_the_plan_refusal_and_geometry_summary() {
 }
 
 #[test]
+fn selected_plan_isolates_clean_plan_and_still_refuses_refused_plan() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = synthetic_ungaged_without_gages(dir.path());
+    let refused_plan = dir.path().join("Synthetic.p01");
+    let clean_plan = dir.path().join("Synthetic.p02");
+    std::fs::write(&clean_plan, "Geom File=g01\nFlow File=u02\n").unwrap();
+
+    // Without --plan, sibling contamination still refuses fail-closed.
+    let no_plan_bundle = dir.path().join("bundle-none");
+    let no_plan = bin()
+        .arg("all")
+        .arg(&path)
+        .arg("--out")
+        .arg(&no_plan_bundle)
+        .output()
+        .unwrap();
+    assert_eq!(no_plan.status.code(), Some(EXIT_REFUSED));
+    assert!(!no_plan_bundle.exists());
+    assert_eq!(
+        json(&no_plan)["refused"]["reason"],
+        "1d-plan-geometry-refused"
+    );
+
+    // Selecting the refused plan while a clean sibling exists MUST still refuse.
+    let refused_bundle = dir.path().join("bundle-refused");
+    let refused_all = bin()
+        .arg("all")
+        .arg(&path)
+        .arg("--plan")
+        .arg(&refused_plan)
+        .arg("--out")
+        .arg(&refused_bundle)
+        .output()
+        .unwrap();
+    assert_eq!(refused_all.status.code(), Some(EXIT_REFUSED));
+    assert!(!refused_bundle.exists());
+    assert_eq!(
+        json(&refused_all)["refused"]["reason"],
+        "1d-plan-geometry-refused"
+    );
+
+    let refused_inspect = bin()
+        .arg("inspect")
+        .arg(&path)
+        .arg("--plan")
+        .arg(&refused_plan)
+        .output()
+        .unwrap();
+    assert!(refused_inspect.status.success());
+    assert_eq!(
+        json(&refused_inspect)["refused"]["reason"],
+        "1d-plan-geometry-refused"
+    );
+
+    // Selecting the clean plan isolates it from the refused sibling.
+    let clean_inspect = bin()
+        .arg("inspect")
+        .arg(&path)
+        .arg("--plan")
+        .arg(&clean_plan)
+        .output()
+        .unwrap();
+    assert!(
+        clean_inspect.status.success(),
+        "{}",
+        String::from_utf8_lossy(&clean_inspect.stderr)
+    );
+    let clean_report = json(&clean_inspect);
+    assert_ne!(
+        clean_report["refused"]["reason"],
+        serde_json::json!("1d-plan-geometry-refused")
+    );
+
+    // Passing an unrelated or mismatched plan fails before writing anything.
+    let wrong_geom = dir.path().join("Synthetic.p03");
+    std::fs::write(&wrong_geom, "Geom File=g02\n").unwrap();
+    let wrong_bundle = dir.path().join("bundle-wrong");
+    let wrong = bin()
+        .arg("all")
+        .arg(&path)
+        .arg("--plan")
+        .arg(&wrong_geom)
+        .arg("--out")
+        .arg(&wrong_bundle)
+        .output()
+        .unwrap();
+    assert!(!wrong.status.success());
+    assert!(!wrong_bundle.exists());
+}
+
+#[test]
+fn selected_clean_plan_cannot_bypass_hdf_embedded_uf_record() {
+    use ras_commander_fast_preprocess_stage4::h5write::{
+        AsciiPadding, Attr, Dataset, File, H5Type, Storage, encode,
+    };
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("Synthetic.g01.hdf");
+    let f = File {
+        attrs: vec![
+            Attr::text("File Type", "HEC-RAS Geometry"),
+            Attr::text("File Version", "HEC-RAS 7.0.2 October 2026"),
+            Attr::text("Units System", "US Customary"),
+        ],
+        datasets: vec![
+            Dataset {
+                name: "Geometry/Cross Sections/Attributes".into(),
+                dtype: H5Type::Int {
+                    size: 4,
+                    signed: true,
+                },
+                shape: Some(vec![2]),
+                max_shape: None,
+                data: vec![0u8; 8],
+                fill: vec![0u8; 4],
+                storage: Storage::default(),
+                attrs: Vec::new(),
+            },
+            Dataset {
+                name: "Geometry/GeomPreprocess/IBC_CON/CIBCTYP".into(),
+                dtype: H5Type::FixedAscii {
+                    len: 4,
+                    padding: AsciiPadding::SpacePad,
+                },
+                shape: Some(vec![1]),
+                max_shape: None,
+                data: b"UF  ".to_vec(),
+                fill: b"    ".to_vec(),
+                storage: Storage::default(),
+                attrs: Vec::new(),
+            },
+        ],
+        group_attrs: Vec::new(),
+    };
+    std::fs::write(&path, encode(&f)).unwrap();
+    let clean_plan = dir.path().join("Synthetic.p01");
+    std::fs::write(&clean_plan, "Geom File=g01\nFlow File=u01\n").unwrap();
+
+    let bundle = dir.path().join("bundle");
+    let output = bin()
+        .arg("all")
+        .arg(&path)
+        .arg("--plan")
+        .arg(&clean_plan)
+        .arg("--out")
+        .arg(&bundle)
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(EXIT_REFUSED));
+    assert!(!bundle.exists());
+    assert_eq!(
+        json(&output)["refused"]["reason"],
+        "1d-plan-geometry-refused"
+    );
+}
+
+#[test]
+fn selected_plan_isolates_sa_breach_in_both_directions() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = synthetic_labelled(
+        dir.path(),
+        &[("Geometry/Cross Sections/Attributes", 2)],
+        "HEC-RAS 7.0.2 October 2026",
+    );
+    let breach_plan = dir.path().join("Synthetic.p01");
+    std::fs::write(
+        &breach_plan,
+        "Geom File=g01\nBreach Loc= , , ,True,8\nBreach Method= 1 \nSimplified Physical Breach Downcutting= 11 \n",
+    )
+    .unwrap();
+    let clean_plan = dir.path().join("Synthetic.p02");
+    std::fs::write(&clean_plan, "Geom File=g01\n").unwrap();
+
+    let no_plan = bin().arg("inspect").arg(&path).output().unwrap();
+    assert_eq!(
+        json(&no_plan)["refused"]["reason"],
+        "1d-plan-geometry-refused"
+    );
+
+    let refused = bin()
+        .arg("inspect")
+        .arg(&path)
+        .arg("--plan")
+        .arg(&breach_plan)
+        .output()
+        .unwrap();
+    assert_eq!(
+        json(&refused)["refused"]["reason"],
+        "1d-plan-geometry-refused"
+    );
+
+    let clean = bin()
+        .arg("inspect")
+        .arg(&path)
+        .arg("--plan")
+        .arg(&clean_plan)
+        .output()
+        .unwrap();
+    assert_ne!(
+        json(&clean)["refused"]["reason"],
+        serde_json::json!("1d-plan-geometry-refused")
+    );
+}
+
+#[test]
 fn inspect_reports_the_same_inline_refusal_as_all() {
     let dir = tempfile::tempdir().unwrap();
     let path = synthetic_labelled(

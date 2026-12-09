@@ -8,6 +8,10 @@ behaviour or the command-line interface.
 
 ### Fixed
 
+- `plan_scope::plan_geometry_for_plan` now honours `--plan` across `all`, `write-back-1d`,
+  `xs-htab`, and `inspect` so a clean selected `.p##` plan is no longer refused because of an
+  unrelated sibling plan referencing the same `.g##.hdf`, while refused selected plans, mismatched
+  plans, and HDF-embedded `UF` records remain fail-closed.
 - Cross sections whose interior Manning's n breakpoint repeats the neighbouring roughness inside a
   channel with overbanks (no obstructions) are now refused with `xs-equal-roughness-channel-break`
   instead of being written with a channel conveyance that differs from HEC-RAS. `xs-htab --compare`
