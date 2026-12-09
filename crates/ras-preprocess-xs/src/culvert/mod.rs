@@ -51,8 +51,8 @@ pub use table::{Family, generate as generate_family};
 pub(crate) use table::{RatingRangeInputs, find_rating_range};
 
 pub use point::{
-    PointSolve, downstream_boundary, inlet_area_sum, lower_range, solve_crossing, solve_point,
-    upstream_stage, weir_only_point,
+    PointSolve, crossing_headwater, downstream_boundary, inlet_area_sum, lower_range,
+    solve_crossing, solve_point, upstream_stage, weir_only_point,
 };
 
 thread_local! {

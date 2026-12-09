@@ -15,7 +15,6 @@ mod sa_witness;
 
 // Carrier-free geometry preparation from authored inputs and a validated mesh.
 
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, ensure};
@@ -241,15 +240,16 @@ fn prepare_geometry(
         add_weir_connectivity(&mut hdf, &args.geom)?;
     }
     add_bindings(&mut hdf, &mapper, args)?;
+    let binding_hdf = project_hdf_path(args);
     let layer_classes = bound_layer(&hdf, "Land Cover")
         .map(|reference| {
-            let path = resolve_reference(directory(&args.out_hdf), reference)?;
+            let path = resolve_reference(directory(&binding_hdf), reference)?;
             let layer = ras_commander_fast_preprocess_terrain::stage2::PlainLayer::open(&path)?;
             Ok::<_, anyhow::Error>(layer.layer.classification.names)
         })
         .transpose()?;
     if !geometry.land_cover.regions.is_empty() {
-        let source = GeometryHdf::from_bytes(&args.out_hdf, &h5write::encode(&hdf))?;
+        let source = GeometryHdf::from_bytes(&binding_hdf, &h5write::encode(&hdf))?;
         let regions =
             ras_commander_fast_preprocess_terrain::regions::compute_land_cover_regions_from_text(
                 &source,
@@ -358,6 +358,33 @@ fn explicit_layer<'a>(
     Ok(result)
 }
 
+/// Virtual HDF path in the project directory (`.rasmap` parent, falling back
+/// to `.prj` parent) so in-memory stage and timestamp readers resolve
+/// `.rasmap`-relative raster bindings even when `--out-hdf` writes elsewhere.
+fn project_hdf_path(args: &Args) -> PathBuf {
+    let base = args
+        .rasmap
+        .as_deref()
+        .map(directory)
+        .unwrap_or_else(|| directory(&args.prj));
+    match args.out_hdf.file_name() {
+        Some(name) => base.join(name),
+        None => base.join(&args.out_hdf),
+    }
+}
+
+/// Remove a Windows verbatim path prefix (`\\?\` or `\\?\UNC\`) so extended
+/// device syntax never leaks into stored HDF `* Filename` attributes.
+fn strip_verbatim_prefix(path: &str) -> std::borrow::Cow<'_, str> {
+    if let Some(unc) = path.strip_prefix(r"\\?\UNC\") {
+        std::borrow::Cow::Owned(format!(r"\\{unc}"))
+    } else if let Some(rest) = path.strip_prefix(r"\\?\") {
+        std::borrow::Cow::Borrowed(rest)
+    } else {
+        std::borrow::Cow::Borrowed(path)
+    }
+}
+
 fn add_bindings(hdf: &mut File, mapper: &MapperProject, args: &Args) -> Result<()> {
     let terrains = mapper
         .layers
@@ -372,12 +399,11 @@ fn add_bindings(hdf: &mut File, mapper: &MapperProject, args: &Args) -> Result<(
         },
     };
     let mut bindings = vec![("Terrain", terrain)];
-    let map_dir = fs::canonicalize(directory(
+    let map_dir = directory(
         args.rasmap
             .as_deref()
             .context("raster bindings require --rasmap")?,
-    ))?;
-    let output_dir = fs::canonicalize(directory(&args.out_hdf))?;
+    );
     let classification = mapper
         .layers
         .iter()
@@ -421,7 +447,7 @@ fn add_bindings(hdf: &mut File, mapper: &MapperProject, args: &Args) -> Result<(
         }
     }
     for (label, layer) in bindings {
-        let source = resolve_reference(&map_dir, &layer.filename)?;
+        let source = resolve_reference(map_dir, &layer.filename)?;
         ensure!(
             source.is_file(),
             "{label} layer file is missing at {}",
@@ -476,14 +502,9 @@ fn add_bindings(hdf: &mut File, mapper: &MapperProject, args: &Args) -> Result<(
                 }
             }
         }
-        let reference = if map_dir == output_dir {
-            layer.filename.clone()
-        } else {
-            source
-                .to_str()
-                .with_context(|| format!("{label} filename is not UTF-8"))?
-                .to_string()
-        };
+        // Always store the `.rasmap`/project-relative binding (never an
+        // output-directory-dependent absolute path or Windows `\\?\` prefix).
+        let reference = strip_verbatim_prefix(&layer.filename);
         for (path, attrs) in &mut hdf.group_attrs {
             if path == "Geometry" || path.starts_with("Geometry/2D Flow Areas/") {
                 attrs.push(Attr::text(&format!("{label} Filename"), &reference));
@@ -503,16 +524,17 @@ struct PipelineArgs {
 }
 
 fn stages(input: &Input, args: &Args, common: &Common, bundle: &Path) -> Result<()> {
+    let binding_hdf = project_hdf_path(args);
     let pipeline = PipelineArgs::try_parse_from([
         std::ffi::OsStr::new("all"),
-        args.out_hdf.as_os_str(),
+        binding_hdf.as_os_str(),
         std::ffi::OsStr::new("--text-geometry"),
         args.geom.as_os_str(),
         std::ffi::OsStr::new("--out"),
         bundle.as_os_str(),
     ])?;
     let bytes = h5write::encode(&input.hdf);
-    let geometry = GeometryHdf::from_bytes(&args.out_hdf, &bytes)?;
+    let geometry = GeometryHdf::from_bytes(&binding_hdf, &bytes)?;
     all::run_with_geometry(&pipeline.all, common, geometry, &input.geometry.land_cover)
 }
 
@@ -575,6 +597,8 @@ fn append_weir_product(
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
 
     pub(super) fn build_args(dir: &Path, geom: PathBuf) -> Args {
@@ -617,6 +641,156 @@ mod tests {
             panic!("accepted incomplete geometry");
         };
         assert!(format!("{error:#}").contains("Viewing Rectangle"));
+        Ok(())
+    }
+
+    #[test]
+    fn strip_verbatim_prefix_removes_windows_extended_prefixes() {
+        assert_eq!(
+            strip_verbatim_prefix(r"\\?\X:\work\Terrain\Terrain50.hdf"),
+            r"X:\work\Terrain\Terrain50.hdf"
+        );
+        assert_eq!(
+            strip_verbatim_prefix(r"\\?\UNC\server\share\Terrain\Terrain50.hdf"),
+            r"\\server\share\Terrain\Terrain50.hdf"
+        );
+        assert_eq!(
+            strip_verbatim_prefix(r".\Terrain\Terrain50.hdf"),
+            r".\Terrain\Terrain50.hdf"
+        );
+    }
+
+    #[test]
+    fn add_bindings_keeps_rasmap_relative_paths_when_out_hdf_is_elsewhere() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let staged = root.path().join("staged");
+        let out_dir = root.path().join("out");
+        fs::create_dir_all(staged.join("Terrain"))?;
+        fs::create_dir_all(staged.join("Land Classification"))?;
+        fs::create_dir_all(staged.join("Soils Data"))?;
+        fs::create_dir_all(&out_dir)?;
+
+        fs::write(staged.join("Terrain").join("Terrain50.hdf"), b"")?;
+        fs::write(
+            staged.join("Land Classification").join("LandCover.hdf"),
+            b"",
+        )?;
+        let infil_path = staged.join("Soils Data").join("Infiltration.hdf");
+        fs::write(
+            &infil_path,
+            h5write::encode(&File {
+                group_attrs: vec![("".into(), vec![])],
+                ..File::default()
+            }),
+        )?;
+
+        let mut args = build_args(&staged, staged.join("Model.g01"));
+        args.out_hdf = out_dir.join("Model.g01.hdf");
+        args.terrain = Some("Terrain50".into());
+        args.land_cover = Some("LandCover".into());
+        args.infiltration = Some("Infiltration".into());
+        args.percent_impervious = Some("LandCover".into());
+
+        let mapper = MapperProject {
+            projection: None,
+            layers: vec![
+                Layer {
+                    kind: LayerKind::Terrain,
+                    name: "Terrain50".into(),
+                    filename: r".\Terrain\Terrain50.hdf".into(),
+                },
+                Layer {
+                    kind: LayerKind::Classification,
+                    name: "LandCover".into(),
+                    filename: r".\Land Classification\LandCover.hdf".into(),
+                },
+                Layer {
+                    kind: LayerKind::Classification,
+                    name: "Infiltration".into(),
+                    filename: r".\Soils Data\Infiltration.hdf".into(),
+                },
+            ],
+            geometry_files: Vec::new(),
+        };
+
+        let mut hdf = File {
+            group_attrs: vec![
+                ("Geometry".into(), vec![]),
+                ("Geometry/2D Flow Areas/Area1".into(), vec![]),
+                ("Geometry/2D Flow Areas/Area1/Infiltration".into(), vec![]),
+                (
+                    "Geometry/2D Flow Areas/Area1/Percent Impervious".into(),
+                    vec![],
+                ),
+            ],
+            ..File::default()
+        };
+        add_bindings(&mut hdf, &mapper, &args)?;
+
+        let attr_str = |group: &str, name: &str| -> String {
+            hdf.group_attrs
+                .iter()
+                .find(|(path, _)| path == group)
+                .unwrap()
+                .1
+                .iter()
+                .find_map(|a| match &a.values {
+                    h5write::Values::Bytes(b) if a.name == name => {
+                        Some(std::str::from_utf8(b).unwrap().to_string())
+                    }
+                    _ => None,
+                })
+                .unwrap()
+        };
+        for group in ["Geometry", "Geometry/2D Flow Areas/Area1"] {
+            assert_eq!(
+                attr_str(group, "Terrain Filename"),
+                r".\Terrain\Terrain50.hdf"
+            );
+            assert_eq!(
+                attr_str(group, "Land Cover Filename"),
+                r".\Land Classification\LandCover.hdf"
+            );
+            assert_eq!(
+                attr_str(group, "Infiltration Filename"),
+                r".\Soils Data\Infiltration.hdf"
+            );
+            assert_eq!(
+                attr_str(group, "Percent Impervious Filename"),
+                r".\Land Classification\LandCover.hdf"
+            );
+        }
+        assert_eq!(
+            attr_str(
+                "Geometry/2D Flow Areas/Area1/Infiltration",
+                "Infiltration Filename"
+            ),
+            r".\Soils Data\Infiltration.hdf"
+        );
+        assert_eq!(
+            attr_str(
+                "Geometry/2D Flow Areas/Area1/Percent Impervious",
+                "Percent Impervious Filename"
+            ),
+            r".\Land Classification\LandCover.hdf"
+        );
+        for (_, attrs) in &hdf.group_attrs {
+            for attr in attrs {
+                if let h5write::Values::Bytes(bytes) = &attr.values
+                    && let Ok(text) = std::str::from_utf8(bytes)
+                {
+                    assert!(!text.starts_with(r"\\?\"), "verbatim prefix leaked: {text}");
+                }
+            }
+        }
+        // In-memory timestamp resolution against `project_hdf_path` finds the
+        // staged rasters even though `--out-hdf` sits in a sibling directory.
+        let binding_hdf = project_hdf_path(&args);
+        let dates = dates::RasterDates::read(&hdf, &binding_hdf, &TimeZone::UTC, false)?;
+        assert!(dates.get("Terrain").is_some());
+        assert!(dates.get("Land Cover").is_some());
+        assert!(dates.get("Infiltration").is_some());
+        assert!(dates.get("Percent Impervious").is_some());
         Ok(())
     }
 }

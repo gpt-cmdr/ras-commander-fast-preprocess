@@ -148,7 +148,17 @@ fn qmax_whole_families() -> Result<()> {
 }
 
 /// Whole-family comparison for Culvert Hydraulics, Junction Hydraulics, and
-/// Multiple Culverts. The tuples count bitwise curves and stored rows.
+/// Multiple Culverts. The tuples count bitwise curves and stored rows, then
+/// list every differing row as (storage row, headwater ULPs, Rust minus
+/// native) with its discharge bitwise.
+///
+/// Junction Hydraulics' Fall River crossing keeps two residual rows, 531
+/// (4,522.0103 cfs at 82.28 ft tailwater) and 757 (7,709.181 cfs at
+/// 87.98 ft). Both are two-group culvert/roadway balances whose stored
+/// headwater is one ULP above native. The approach stage solve maps an
+/// upstream energy one ULP below the Rust energy to the native headwater
+/// at both rows, so the residual lies in the culvert/roadway energy, not
+/// in the energy-to-stage step (G5 review note, 2026-12-08).
 #[test]
 fn real_fixture_families() -> Result<()> {
     use ras_commander_fast_preprocess_xs::{
@@ -160,16 +170,23 @@ fn real_fixture_families() -> Result<()> {
         .unwrap_or_else(|| PathBuf::from(r"<fixture root: set the environment variable>"))
         .join("junction")
         .join("JunctionHydraulics.g01.hdf");
-    let cases = [
-        (culvert_fixture("beaver", "Beav_Culvert.g01.hdf"), (51, 811)),
+    type Expected = ((usize, usize), Vec<(usize, i64)>);
+    let cases: [(Option<PathBuf>, Expected); 3] = [
+        (
+            culvert_fixture("beaver", "Beav_Culvert.g01.hdf"),
+            ((51, 811), vec![]),
+        ),
         (
             junction.is_file().then_some(junction.clone()).or_else(|| {
                 fixture_policy::missing(format_args!("D1 fixture {}", junction.display()));
                 None
             }),
-            (41, 820),
+            ((49, 830), vec![(531, 1), (757, 1)]),
         ),
-        (culvert_fixture("multiple", "MULTCULV.g01.hdf"), (50, 400)),
+        (
+            culvert_fixture("multiple", "MULTCULV.g01.hdf"),
+            ((51, 852), vec![]),
+        ),
     ];
     let mut got = Vec::new();
     for (fixture, expected) in cases {
@@ -206,10 +223,128 @@ fn real_fixture_families() -> Result<()> {
             .zip(&native.values)
             .filter(|(a, b)| same(a, b))
             .count();
-        got.push(((curves, rows), expected, fixture.display().to_string()));
+        assert_eq!(
+            family.values.len(),
+            native.values.len(),
+            "{}: row count",
+            fixture.display()
+        );
+        // A row that differs keeps its discharge; the headwater distance is
+        // counted in binary32 steps (both headwaters are positive).
+        let differing: Vec<(usize, i64)> = family
+            .values
+            .iter()
+            .zip(&native.values)
+            .enumerate()
+            .filter(|(_, (a, b))| !same(a, b))
+            .map(|(i, (a, b))| {
+                let ulps = if a[0].to_bits() == b[0].to_bits() {
+                    i64::from(a[1].to_bits()) - i64::from(b[1].to_bits())
+                } else {
+                    i64::MAX
+                };
+                (i, ulps)
+            })
+            .collect();
+        got.push((
+            ((curves, rows), differing),
+            expected,
+            fixture.display().to_string(),
+        ));
     }
     for (actual, expected, name) in &got {
         assert_eq!(actual, expected, "{name}; all: {got:?}");
+    }
+    Ok(())
+}
+
+/// Junction Hydraulics rows 531 and 757 (see `real_fixture_families`):
+/// the approach stage step reproduces both stored headwaters exactly. The
+/// accepted Rust culvert/roadway energies (83.88374 and 88.421036 ft) give
+/// the Rust rows, and the energies one binary32 step lower give the native
+/// rows. The residual therefore sits in the two-group culvert/roadway
+/// balance energy, upstream of the stage step.
+#[test]
+fn junction_residual_rows_isolate_the_balance_energy() -> Result<()> {
+    use ras_commander_fast_preprocess_xs::{
+        PowerBody, bridge::SectionHydraulics, culvert::*, read_geometry, set_power_body,
+    };
+    set_power_body(PowerBody::L9);
+    let junction = std::env::var_os("RAS_PREPROCESS_XS_FIXTURES")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(r"<fixture root: set the environment variable>"))
+        .join("junction")
+        .join("JunctionHydraulics.g01.hdf");
+    if !junction.is_file() {
+        fixture_policy::missing(format_args!("D1 fixture {}", junction.display()));
+        return Ok(());
+    }
+    let hdf = GeometryHdf::open(&junction)?;
+    let geometry = read_geometry(&hdf)?;
+    let (name, culvert) = culverts(&hdf, &geometry)?.pop().expect("one culvert");
+    let culvert = culvert?;
+    assert_eq!(culvert.groups.len(), 2, "{name}: two barrel groups");
+    let section = |id: &str| geometry.sections.iter().find(|s| s.id == id).expect(id);
+    let ds = SectionHydraulics::new(section(&culvert.downstream_section))?;
+    let us = SectionHydraulics::new(section(&culvert.upstream_section))?;
+    let native = NativeFamily::read(&hdf, &name)?;
+    // (storage row, accepted Rust energy bits, Rust headwater bits).
+    for (row, energy, rust_headwater) in [
+        (531usize, 0x42a7_c47a_u32, 0x42a6_e49d_u32),
+        (757, 0x42b0_d792, 0x42b0_4d25),
+    ] {
+        let [flow, native_headwater] = native.values[row];
+        let energy = f32::from_bits(energy);
+        approach::reset_last_depth();
+        let rust = crossing_headwater(&ds, &us, energy, flow)?;
+        assert_eq!(rust.to_bits(), rust_headwater, "row {row}: Rust headwater");
+        assert_eq!(
+            native_headwater.to_bits(),
+            rust_headwater - 1,
+            "row {row}: native headwater is one step lower"
+        );
+        approach::reset_last_depth();
+        let lower = crossing_headwater(&ds, &us, energy.next_down(), flow)?;
+        assert_eq!(
+            lower.to_bits(),
+            native_headwater.to_bits(),
+            "row {row}: one step lower energy gives the native headwater"
+        );
+    }
+    Ok(())
+}
+
+/// Production scope stays fail-closed around the Junction Hydraulics residual:
+/// the Fall River barrel layout (an 8 ft circular barrel plus two 8 ft box
+/// barrels on the critical-head inlet form) is outside the qualified authored
+/// layouts and is refused on its own merits, while the Culvert Hydraulics
+/// single group and the Multiple Culverts box plus circular pair are admitted.
+#[test]
+fn authored_scope_refuses_the_fall_river_layout() -> Result<()> {
+    use ras_commander_fast_preprocess_xs::culvert::validate_authored_scope;
+    let junction = std::env::var_os("RAS_PREPROCESS_XS_FIXTURES")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(r"<fixture root: set the environment variable>"))
+        .join("junction")
+        .join("JunctionHydraulics.g01.hdf");
+    if !junction.is_file() {
+        fixture_policy::missing(format_args!("D1 fixture {}", junction.display()));
+        return Ok(());
+    }
+    let error = validate_authored_scope(&GeometryHdf::open(&junction)?)
+        .expect_err("the Fall River layout is not qualified");
+    assert!(
+        format!("{error:#}").contains("unqualified culvert group layout"),
+        "unexpected refusal: {error:#}"
+    );
+    for (case, file) in [
+        ("beaver", "Beav_Culvert.g01.hdf"),
+        ("multiple", "MULTCULV.g01.hdf"),
+    ] {
+        if let Some(fixture) = culvert_fixture(case, file) {
+            validate_authored_scope(&GeometryHdf::open(&fixture)?)
+                .unwrap_or_else(|e| panic!("{case} must stay admitted: {e:#}"));
+        }
     }
     Ok(())
 }
