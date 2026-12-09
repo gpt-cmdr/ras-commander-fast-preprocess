@@ -8,6 +8,8 @@ const MAX_MANNING_BREAKS: usize = 20;
 const CHANNEL: usize = 1;
 const TWO_THIRDS: f32 = 2.0 / 3.0;
 const FIVE_THIRDS: f32 = 5.0 / 3.0;
+const THREE_HALVES: f32 = 1.5;
+const COMPOSITE_CHANNEL_SLOPE: f32 = 5.0;
 const WET_ELEVATION_TOLERANCE: f32 = 0.0001;
 const MIN_STORED_CONVEYANCE: f32 = 0.0001;
 
@@ -568,6 +570,48 @@ pub(crate) struct PreparedSection<'a> {
     independent_right_wall: bool,
     // Piece 2 of a lidded section, prepared with the same cuts.
     lid_piece: Option<Box<PreparedSection<'a>>>,
+    // True when a main-channel Manning sub-interval has a side slope steeper
+    // than HEC-RAS's Composite Channel Slope (5H:1V), combining the main
+    // channel into one Horton-Einstein composite roughness.
+    composite_channel: bool,
+}
+
+fn ground_elevation_at(points: &[[f32; 2]], station: f32) -> f32 {
+    let idx = points.partition_point(|p| p[0] < station);
+    if idx == 0 {
+        return points[0][1];
+    }
+    if idx >= points.len() {
+        return points[points.len() - 1][1];
+    }
+    let right = Point::from(points[idx]);
+    if right.station == station {
+        return right.elevation;
+    }
+    Point::from(points[idx - 1])
+        .at_station(right, station)
+        .elevation
+}
+
+fn has_composite_channel(points: &[[f32; 2]], banks: [f32; 2], manning: &[[f32; 2]]) -> bool {
+    let [left, right] = banks;
+    let mut stations = Vec::with_capacity(manning.len() + 2);
+    stations.push(left);
+    for row in &manning[1..] {
+        if left < row[0] && row[0] < right && stations.last() != Some(&row[0]) {
+            stations.push(row[0]);
+        }
+    }
+    if stations.len() == 1 {
+        return false;
+    }
+    stations.push(right);
+    stations.windows(2).any(|pair| {
+        let dx = pair[1] - pair[0];
+        let dz =
+            (ground_elevation_at(points, pair[1]) - ground_elevation_at(points, pair[0])).abs();
+        dz > 0.0 && dx < COMPOSITE_CHANNEL_SLOPE * dz
+    })
 }
 
 impl<'a> PreparedSection<'a> {
@@ -692,7 +736,14 @@ impl<'a> PreparedSection<'a> {
                 }
                 None => None,
             },
+            composite_channel: has_composite_channel(points, section.banks, &section.manning),
         })
+    }
+
+    /// Whether this section applies HEC-RAS's composite main-channel roughness
+    /// rule (`Composite Channel Slope = 5H:1V`).
+    pub(crate) fn is_composite_channel(&self) -> bool {
+        self.composite_channel
     }
 
     /// The wet edges of a lidded section's piece 2 at `water`, or `None`
@@ -1304,21 +1355,37 @@ impl<'a> PreparedSection<'a> {
         let subdivided_channel = self.section.manning[1..]
             .iter()
             .any(|n| banks[0] < n[0] && n[0] < banks[1]);
+        let composite_channel = subdivided_channel && self.composite_channel;
         let mut channel_totals = Measures::default();
         let mut channel_n = 0.0;
         let mut wet_channel_intervals = 0;
-        for (roughness, measures) in channel.into_iter().enumerate() {
-            if measures.area > 0.0 && measures.perimeter > 0.0 {
-                let (k, n) = manning(measures, roughness);
-                conveyance[CHANNEL] += k;
-                if subdivided_channel {
+        if composite_channel {
+            let mut intervals = Vec::new();
+            for (roughness, measures) in channel.into_iter().enumerate() {
+                if measures.area > 0.0 && measures.perimeter > 0.0 {
                     channel_totals.add(measures);
-                    roughness_numerator[CHANNEL] += composite_numerator(measures);
-                } else {
-                    roughness_numerator[CHANNEL] += k * n;
+                    let n = self.section.manning[roughness][1];
+                    intervals.push((measures.area, measures.perimeter, n));
+                    wet_channel_intervals += 1;
                 }
-                channel_n = n;
-                wet_channel_intervals += 1;
+            }
+            let (k, nc) = composite_channel_conveyance(intervals);
+            conveyance[CHANNEL] = k;
+            channel_n = nc;
+        } else {
+            for (roughness, measures) in channel.into_iter().enumerate() {
+                if measures.area > 0.0 && measures.perimeter > 0.0 {
+                    let (k, n) = manning(measures, roughness);
+                    conveyance[CHANNEL] += k;
+                    if subdivided_channel {
+                        channel_totals.add(measures);
+                        roughness_numerator[CHANNEL] += composite_numerator(measures);
+                    } else {
+                        roughness_numerator[CHANNEL] += k * n;
+                    }
+                    channel_n = n;
+                    wet_channel_intervals += 1;
+                }
             }
         }
 
@@ -1347,7 +1414,9 @@ impl<'a> PreparedSection<'a> {
             }
             row[17 + zone] = gross_width[zone];
         }
-        if wet_channel_intervals == 1 && !subdivided_channel {
+        if composite_channel {
+            row[13 + CHANNEL] = channel_n;
+        } else if wet_channel_intervals == 1 && !subdivided_channel {
             row[13 + CHANNEL] = channel_n;
         } else if conveyance[CHANNEL] > 0.0 {
             row[13 + CHANNEL] = roughness_numerator[CHANNEL] / conveyance[CHANNEL];
@@ -1453,6 +1522,44 @@ pub(crate) fn manning_conveyance(area: f32, perimeter: f32, n: f32) -> f32 {
         ((MANNING_US / n) * rounded_power(area / perimeter, TWO_THIRDS)) * area
     } else {
         0.0
+    }
+}
+
+/// Composite main-channel conveyance and Horton-Einstein composite roughness `n_c`
+/// over wet `(area, perimeter, n)` channel intervals. When every wet interval
+/// shares one Manning's `n`, returns that `n` without a `powf` round-trip.
+pub(crate) fn composite_channel_conveyance(
+    intervals: impl IntoIterator<Item = (f32, f32, f32)>,
+) -> (f32, f32) {
+    let mut total_area = 0.0f32;
+    let mut total_perimeter = 0.0f32;
+    let mut composite_p_n = 0.0f32;
+    let mut last_n = 0.0f32;
+    let mut all_same_n = true;
+    let mut count = 0usize;
+    for (area, perimeter, n) in intervals {
+        if area > 0.0 && perimeter > 0.0 {
+            total_area += area;
+            total_perimeter += perimeter;
+            composite_p_n += perimeter * rounded_power(n, THREE_HALVES);
+            if count > 0 && n != last_n {
+                all_same_n = false;
+            }
+            last_n = n;
+            count += 1;
+        }
+    }
+    if total_area > 0.0 && total_perimeter > 0.0 {
+        let nc = if all_same_n {
+            last_n
+        } else {
+            rounded_power(composite_p_n / total_perimeter, TWO_THIRDS)
+        };
+        let radius = total_area / total_perimeter;
+        let k = total_area * (rounded_power(radius, TWO_THIRDS) * (MANNING_US / nc));
+        (k, nc)
+    } else {
+        (0.0, 0.0)
     }
 }
 
@@ -1807,6 +1914,79 @@ mod tests {
             / rounded_power(row[11], TWO_THIRDS))
             / row[8];
         assert_eq!(row[14].to_bits(), expected_n.to_bits());
+    }
+
+    #[test]
+    fn steep_composite_channel_preserves_exact_n_for_equal_roughness() {
+        // Right sub-interval [180, 200] rises 10 ft over 20 ft (2H:1V < 5H:1V).
+        let mut s = section(
+            &[
+                [0.0, 30.0],
+                [100.0, 20.0],
+                [120.0, 0.0],
+                [180.0, 10.0],
+                [200.0, 20.0],
+                [300.0, 30.0],
+            ],
+            [100.0, 200.0],
+        );
+        s.manning = vec![[0.0, 0.075], [100.0, 0.065], [180.0, 0.065], [200.0, 0.075]];
+        let prepared = PreparedSection::with_cuts(&s, &[]).unwrap();
+        assert!(prepared.composite_channel);
+        let row = prepared.at(18.0);
+        assert_eq!(row[14].to_bits(), 0.065f32.to_bits());
+        let expected_k =
+            row[2] * (rounded_power(row[2] / row[11], TWO_THIRDS) * (MANNING_US / 0.065));
+        assert_eq!(row[8].to_bits(), expected_k.to_bits());
+    }
+
+    #[test]
+    fn steep_composite_channel_uses_horton_einstein_for_distinct_n() {
+        // Left sub-interval [100, 110] drops 5 ft over 10 ft (2H:1V < 5H:1V).
+        let mut s = section(
+            &[
+                [0.0, 20.0],
+                [100.0, 10.0],
+                [110.0, 5.0],
+                [190.0, 5.0],
+                [250.0, 10.0],
+                [300.0, 20.0],
+            ],
+            [100.0, 250.0],
+        );
+        s.manning = vec![[0.0, 0.075], [100.0, 0.075], [110.0, 0.045], [250.0, 0.075]];
+        let prepared = PreparedSection::with_cuts(&s, &[]).unwrap();
+        assert!(prepared.composite_channel);
+        let row = prepared.at(10.0);
+        let p_left = (10.0f32 * 10.0 + 5.0 * 5.0).sqrt();
+        let p_mid = 80.0 + (60.0f32 * 60.0 + 5.0 * 5.0).sqrt();
+        let p_tot = p_left + p_mid;
+        let p_n = p_left * rounded_power(0.075, THREE_HALVES)
+            + p_mid * rounded_power(0.045, THREE_HALVES);
+        let expected_nc = rounded_power(p_n / p_tot, TWO_THIRDS);
+        assert_eq!(row[14].to_bits(), expected_nc.to_bits());
+        let expected_k =
+            row[2] * (rounded_power(row[2] / row[11], TWO_THIRDS) * (MANNING_US / expected_nc));
+        assert_eq!(row[8].to_bits(), expected_k.to_bits());
+    }
+
+    #[test]
+    fn channel_subinterval_at_exact_five_to_one_stays_subdivided() {
+        // [100, 150] drops 10 ft over 50 ft -> exact 5H:1V (not strictly < 5).
+        let mut s = section(
+            &[
+                [0.0, 20.0],
+                [100.0, 10.0],
+                [150.0, 0.0],
+                [250.0, 0.0],
+                [350.0, 10.0],
+                [400.0, 20.0],
+            ],
+            [100.0, 350.0],
+        );
+        s.manning = vec![[0.0, 0.075], [100.0, 0.04], [150.0, 0.03], [350.0, 0.075]];
+        let prepared = PreparedSection::with_cuts(&s, &[]).unwrap();
+        assert!(!prepared.composite_channel);
     }
 
     #[test]

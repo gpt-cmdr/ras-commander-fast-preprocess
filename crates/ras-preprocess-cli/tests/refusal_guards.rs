@@ -971,16 +971,17 @@ fn run_all(geometry: Synthetic) -> (Option<i32>, Value, bool) {
     (out.status.code(), report, bundle.exists())
 }
 
-/// An interior Manning's n breakpoint that repeats the neighbouring roughness,
-/// inside a channel with overbanks and no obstruction, is refused before anything is written.
+/// An interior Manning's n breakpoint that repeats the neighbouring roughness
+/// inside a channel with overbanks is admitted and written (composite-channel
+/// roughness reproduces HEC-RAS 7.0.2 bitwise).
 #[test]
-fn equal_roughness_channel_break_with_overbanks_refuses_without_a_bundle() {
+fn equal_roughness_channel_break_with_overbanks_is_written() {
     // Banks 20..40 inside the 0..60 ground; the break at 30 repeats 0.065.
     let manning = [[0., 0.075], [20., 0.065], [30., 0.065], [40., 0.074]];
-    assert_refusal(
-        two_section_reach([20., 40.], &manning),
-        "xs-equal-roughness-channel-break: Synthetic, Reach (3):",
-    );
+    let (code, report, bundle) = run_all(two_section_reach([20., 40.], &manning));
+    assert_eq!(code, Some(0), "{report}");
+    assert!(bundle, "{report}");
+    assert_ne!(report["status"], "refused", "{report}");
 }
 
 /// The retained bitwise layouts of a repeated-roughness channel break are admitted:
@@ -1014,11 +1015,11 @@ fn tu05() -> Option<PathBuf> {
     Some(path)
 }
 
-/// Native 7.0.2 stores an undivided channel conveyance for 26 of its 295 sections
-/// (23 of them differ from this kernel by up to 5 %). `all` refuses the geometry
-/// whole, naming each section, and writes nothing.
+/// Native 7.0.2 applies composite channel roughness (5H:1V sub-interval side
+/// slope) on 23 of Rio Toro Negro's 295 sections. `all` now admits the
+/// geometry and `xs-htab --compare` matches every section bitwise.
 #[test]
-fn rio_toro_negro_equal_roughness_channel_breaks_refuse_without_a_bundle() {
+fn rio_toro_negro_composite_channel_sections_match_native_bitwise() {
     let Some(input) = tu05() else {
         return;
     };
@@ -1033,31 +1034,14 @@ fn rio_toro_negro_equal_roughness_channel_breaks_refuse_without_a_bundle() {
         .unwrap();
     assert_eq!(
         out.status.code(),
-        Some(3),
+        Some(0),
         "{}",
         String::from_utf8_lossy(&out.stderr)
     );
     let report: Value = serde_json::from_slice(&out.stdout).unwrap();
-    assert_eq!(report["status"], "refused");
-    assert_eq!(report["wrote"], Value::Bool(false));
-    assert_eq!(report["refused"]["reason"], "1d-tables-refused");
-    let items: Vec<&str> = report["refused"]["items"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|item| item.as_str().unwrap())
-        .collect();
-    assert_eq!(items.len(), 26, "{items:?}");
-    assert!(
-        items
-            .iter()
-            .all(|item| item.starts_with("xs-equal-roughness-channel-break: Rio Toro Negro, ")),
-        "{items:?}"
-    );
-    assert!(items.iter().any(|item| item.contains("(28.9375*)")));
-    assert!(!bundle.exists());
+    assert_ne!(report["status"], "refused", "{report}");
+    assert!(bundle.join("1d").is_dir());
 
-    // The diagnostic comparison still evaluates the geometry and marks the same sections.
     let out = Command::new(env!("CARGO_BIN_EXE_ras-preprocess"))
         .args(["xs-htab", "--compare", "--power-body", "l9"])
         .arg(&input)
@@ -1069,11 +1053,19 @@ fn rio_toro_negro_equal_roughness_channel_breaks_refuse_without_a_bundle() {
         String::from_utf8_lossy(&out.stderr)
     );
     let compare: Value = serde_json::from_slice(&out.stdout).unwrap();
-    let marked = compare["sections"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|section| section["production_refusal"] == "xs-equal-roughness-channel-break")
-        .count();
-    assert_eq!(marked, 26);
+    let sections = compare["sections"].as_array().unwrap();
+    assert_eq!(
+        sections
+            .iter()
+            .filter(|section| !section["production_refusal"].is_null())
+            .count(),
+        0
+    );
+    assert_eq!(
+        sections
+            .iter()
+            .filter(|section| section["hydraulic_values"]["unequal"].as_u64() != Some(0))
+            .count(),
+        0
+    );
 }

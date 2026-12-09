@@ -12,7 +12,9 @@ use anyhow::{Result, ensure};
 
 use crate::Section;
 use crate::flow::flow_distribution_stations;
-use crate::hydraulic::{PreparedSection, WetEdge, manning_conveyance};
+use crate::hydraulic::{
+    PreparedSection, WetEdge, composite_channel_conveyance, manning_conveyance,
+};
 
 /// Unit weight of water used by the US customary shear factor.
 const WATER_UNIT_WEIGHT: f32 = 62.4;
@@ -287,8 +289,17 @@ impl<'a> SliceEvaluator<'a> {
                 None => intervals.push((roughness, area, perimeter)),
             }
         }
-        for (roughness, area, perimeter) in intervals {
-            zone_k[1] += manning_conveyance(area, perimeter, self.n(roughness));
+        if self.prepared.is_composite_channel() {
+            let (k, _) = composite_channel_conveyance(
+                intervals
+                    .into_iter()
+                    .map(|(roughness, area, perimeter)| (area, perimeter, self.n(roughness))),
+            );
+            zone_k[1] = k;
+        } else {
+            for (roughness, area, perimeter) in intervals {
+                zone_k[1] += manning_conveyance(area, perimeter, self.n(roughness));
+            }
         }
         zone_k
     }
@@ -595,5 +606,28 @@ mod tests {
         assert_eq!(groups.len(), 2);
         assert_eq!(groups[0].area, 7.0);
         assert_eq!(groups[0].effective_area, 4.0);
+    }
+
+    #[test]
+    fn composite_channel_split_conveyance_matches_undivided_channel() {
+        let mut section = evaluator_section();
+        section.points = vec![
+            [0.0, 30.0],
+            [100.0, 20.0],
+            [120.0, 0.0],
+            [180.0, 10.0],
+            [200.0, 20.0],
+            [300.0, 30.0],
+        ];
+        section.banks = [100.0, 200.0];
+        section.manning = vec![[0.0, 0.075], [100.0, 0.065], [180.0, 0.065], [200.0, 0.075]];
+        section.flow_slices = [1, 2, 1];
+        let evaluator = SliceEvaluator::new(&section).unwrap();
+        let water = 18.0f32;
+        let edges = evaluator.prepared.wet_edges(water);
+        let pieces = evaluator.pieces(&edges, water);
+        let split_k = evaluator.split_conveyance(&pieces);
+        let htab_row = crate::evaluate_section(&section, water).unwrap();
+        assert_eq!(split_k[1].to_bits(), htab_row[8].to_bits());
     }
 }
