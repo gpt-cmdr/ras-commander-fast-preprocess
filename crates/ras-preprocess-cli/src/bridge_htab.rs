@@ -531,6 +531,7 @@ pub fn run(args: &Args) -> Result<()> {
         serde_json::to_string_pretty(&json!({
             "stage": "bridge-htab",
             "status": "unqualified",
+            "mode": "diagnostic-comparison",
             "generator": if args.generate { "Rust range search and free-flow block" } else { "native free-flow discharges reused" },
             "structures": structures,
         }))?

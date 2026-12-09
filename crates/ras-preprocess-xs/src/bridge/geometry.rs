@@ -285,7 +285,50 @@ pub fn validate_flat_bridge(hdf: &GeometryHdf) -> Result<()> {
     let ([row], [info], [coef]) = (attrs.as_slice(), info.as_slice(), coefs.as_slice()) else {
         anyhow::bail!("expected one bridge and one set of bridge coefficients");
     };
+    validate_flat_bridge_records(file, row, info, coef)
+}
+
+/// Check one named bridge structure against the qualified single-opening flat-bridge
+/// admission rules, even when the parent geometry also contains other structures.
+pub fn validate_flat_bridge_structure(hdf: &GeometryHdf, name: &str) -> Result<()> {
+    let file = hdf.file();
+    let attrs = records(&file.dataset(&format!("{STRUCTURES}/Attributes"))?)?;
+    let infos = records(&file.dataset(&format!("{STRUCTURES}/Table Info"))?)?;
+    let coefs = records(&file.dataset(&format!("{STRUCTURES}/Bridge Coefficient Attributes"))?)?;
+    ensure!(
+        attrs.len() == infos.len(),
+        "structure attributes and table info row counts differ"
+    );
+    let mut bridge_idx = 0usize;
+    for (row, info) in attrs.iter().zip(&infos) {
+        if text(row, "Type")? != "Bridge" {
+            continue;
+        }
+        let id = format!(
+            "{}, {} ({})",
+            text(row, "River")?.trim(),
+            text(row, "Reach")?.trim(),
+            text(row, "RS")?.trim(),
+        );
+        let coef = coefs
+            .get(bridge_idx)
+            .with_context(|| format!("missing bridge coefficients for {id}"))?;
+        bridge_idx += 1;
+        if id == name {
+            return validate_flat_bridge_records(file, row, info, coef);
+        }
+    }
+    anyhow::bail!("bridge {name} not found")
+}
+
+fn validate_flat_bridge_records(
+    file: &Hdf5File,
+    row: &Record,
+    info: &Record,
+    coef: &Record,
+) -> Result<()> {
     ensure!(text(row, "Type")? == "Bridge", "expected a 1D bridge");
+    let mut unsupported: Vec<&str> = Vec::new();
     for (record, flags) in [
         (
             row,
@@ -312,12 +355,22 @@ pub fn validate_flat_bridge(hdf: &GeometryHdf) -> Result<()> {
         ),
     ] {
         for flag in flags {
-            ensure!(
-                integer(record, flag)? == 0,
-                "unsupported bridge setting {flag}"
-            );
+            if integer(record, flag)? != 0 {
+                unsupported.push(flag);
+            }
         }
     }
+    let profiles = pairs(file, "Profile Data")?;
+    let ds = profile(&profiles, info, "DS BR Lid Profile")?;
+    let us = profile(&profiles, info, "US BR Lid Profile")?;
+    if has_sloped_soffit(ds) || has_sloped_soffit(us) {
+        unsupported.push("sloped soffit");
+    }
+    ensure!(
+        unsupported.is_empty(),
+        "unsupported bridge setting(s): {}",
+        unsupported.join(", ")
+    );
     ensure!(
         integer(row, "Use Critical US")? == 1
             && integer(coef, "Method")? == 1
@@ -365,11 +418,30 @@ pub fn validate_flat_bridge(hdf: &GeometryHdf) -> Result<()> {
             && integer(row, "HTAB RC Points")? == 20,
         "expected finite HTAB limits and the standard 50/50/20 table sizes"
     );
-    let profiles = pairs(file, "Profile Data")?;
-    let ds = profile(&profiles, info, "DS BR Lid Profile")?;
-    let us = profile(&profiles, info, "US BR Lid Profile")?;
     let ds_road = profile(&profiles, info, "DS BR Weir Profile")?;
     let us_road = profile(&profiles, info, "US BR Weir Profile")?;
+    validate_flat_deck_profiles(ds, us, ds_road, us_road, tw)
+}
+
+fn has_sloped_soffit(profile: &[[f32; 2]]) -> bool {
+    let interior = match profile {
+        [_, _, mid @ .., _, _] if mid.len() >= 2 => mid,
+        _ => return false,
+    };
+    interior.windows(2).any(|w| w[0][1] != w[1][1])
+}
+
+fn validate_flat_deck_profiles(
+    ds: &[[f32; 2]],
+    us: &[[f32; 2]],
+    ds_road: &[[f32; 2]],
+    us_road: &[[f32; 2]],
+    tw: f32,
+) -> Result<()> {
+    ensure!(
+        !has_sloped_soffit(ds) && !has_sloped_soffit(us),
+        "sloped soffits are outside the qualified flat-bridge scope"
+    );
     ensure!(
         symmetric_flat_deck(ds, us, ds_road, us_road) && ds_road[0][1] < tw,
         "expected matching rectangular openings and a level roadway on both faces"
@@ -1189,5 +1261,33 @@ mod tests {
             [20.0, 9.0],
         ];
         assert!(ground_clipped_opening(&ground, [10.0, 6.0], [20.0, 6.0]).is_err());
+    }
+
+    #[test]
+    fn validate_flat_deck_profiles_refuses_sloped_soffit() {
+        let flat = [
+            [0.0, 600.0],
+            [100.0, 600.0],
+            [100.0, 648.1],
+            [400.0, 648.1],
+            [400.0, 600.0],
+            [500.0, 600.0],
+        ];
+        let sloped = [
+            [0.0, 600.0],
+            [100.0, 600.0],
+            [100.0, 650.21],
+            [400.0, 648.1],
+            [400.0, 600.0],
+            [500.0, 600.0],
+        ];
+        let road = [[0.0, 655.0], [500.0, 655.0]];
+        assert!(super::validate_flat_deck_profiles(&flat, &flat, &road, &road, 670.0).is_ok());
+        let err =
+            super::validate_flat_deck_profiles(&sloped, &sloped, &road, &road, 670.0).unwrap_err();
+        assert!(
+            err.to_string().contains("sloped soffit"),
+            "unexpected error: {err:#}"
+        );
     }
 }

@@ -249,6 +249,38 @@ fn bald_eagle_lock_haven_deck_only() -> Result<()> {
     Ok(())
 }
 
+/// The deck-only Bald Eagle sloped-soffit fixture uses `Use High Standard Step`
+/// and a sloped deck soffit, so production admission must refuse it explicitly
+/// while diagnostic comparison (`bald_eagle_lock_haven_deck_only`) remains available.
+#[test]
+fn bald_eagle_lock_haven_deck_only_is_refused_by_production_admission() -> Result<()> {
+    use ras_commander_fast_preprocess_xs::bridge::{
+        validate_flat_bridge, validate_flat_bridge_structure,
+    };
+
+    let name = "Bald Eagle Cr., Lock Haven (103051)";
+    let path = root()
+        .join("be-bar-103051-deck-only")
+        .join("BaldEagleDamBrk.g08.hdf");
+    if !path.is_file() {
+        fixture_policy::missing(format_args!("bridge HTAB {}", path.display()));
+        return Ok(());
+    }
+    let hdf = GeometryHdf::open(&path)?;
+    let whole_err = validate_flat_bridge(&hdf).unwrap_err();
+    assert!(
+        whole_err.to_string().contains("expected one bridge"),
+        "unexpected whole-geometry refusal: {whole_err:#}"
+    );
+    let bridge_err = validate_flat_bridge_structure(&hdf, name).unwrap_err();
+    let msg = bridge_err.to_string();
+    assert!(
+        msg.contains("Use High Standard Step") && msg.contains("sloped soffit"),
+        "unexpected bridge-record refusal: {msg}"
+    );
+    Ok(())
+}
+
 /// Every point of the free-flow table is bitwise: 23 Yarnell answers, then
 /// six energy answers (Yarnell invalid above the low chord).
 #[test]

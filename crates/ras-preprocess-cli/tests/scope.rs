@@ -1901,3 +1901,58 @@ fn unverified_culvert_layout_refuses_production_output() {
         assert!(!bundle.exists(), "{tag}: bundle written");
     }
 }
+
+/// The deck-only Bald Eagle sloped-soffit bridge fixture (`Use High Standard Step = 1`,
+/// sloped soffit, mixed 1D/2D geometry) must be refused on the production `all` path
+/// with nothing written, while `bridge-htab` remains available as a diagnostic comparison.
+#[test]
+fn be_bar_deck_only_is_refused_in_production_and_diagnostic_in_bridge_htab() {
+    let Some(root) = std::env::var_os("RAS_PREPROCESS_BRIDGE_FIXTURES").map(PathBuf::from) else {
+        fixture_policy::missing(format_args!("RAS_PREPROCESS_BRIDGE_FIXTURES not set"));
+        return;
+    };
+    let path = root
+        .join("be-bar-103051-deck-only")
+        .join("BaldEagleDamBrk.g08.hdf");
+    if !path.is_file() {
+        fixture_policy::missing(format_args!("bridge HTAB {}", path.display()));
+        return;
+    }
+
+    let dir = tempfile::tempdir().unwrap();
+    let bundle = dir.path().join("bundle");
+    let prod = bin()
+        .arg("all")
+        .arg(&path)
+        .arg("--out")
+        .arg(&bundle)
+        .output()
+        .unwrap();
+    assert_eq!(
+        prod.status.code(),
+        Some(EXIT_REFUSED),
+        "{}",
+        String::from_utf8_lossy(&prod.stderr)
+    );
+    let report = json(&prod);
+    assert_eq!(report["status"], "refused");
+    assert_eq!(report["wrote"], false);
+    assert!(
+        refused_ids(&report)
+            .iter()
+            .any(|(id, count)| id == "bridges" && *count == 1),
+        "expected bridges refusal in {report}"
+    );
+    assert!(!bundle.exists(), "production refusal wrote a bundle");
+
+    let diag = bin().arg("bridge-htab").arg(&path).output().unwrap();
+    assert!(
+        diag.status.success(),
+        "{}",
+        String::from_utf8_lossy(&diag.stderr)
+    );
+    let diag_json = json(&diag);
+    assert_eq!(diag_json["stage"], "bridge-htab");
+    assert_eq!(diag_json["status"], "unqualified");
+    assert_eq!(diag_json["mode"], "diagnostic-comparison");
+}
