@@ -16,8 +16,6 @@ from pathlib import Path
 from ras_commander import RasCmdr, RasPlan, RasPrj, init_ras_project
 from ras_commander.geom import GeomBridge
 
-from bridge_native_runtime import MIN_NATIVE_WAIT_SECONDS, native_wait, require_clb06_lease
-
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -29,13 +27,10 @@ def main():
     parser.add_argument("--method", choices=["energy", "momentum", "yarnell"])
     parser.add_argument("--momentum-cd", type=float, default=1.2)
     parser.add_argument("--yarnell-k", type=float, default=1.05)
-    parser.add_argument("--max-wait", type=native_wait, default=MIN_NATIVE_WAIT_SECONDS)
-    parser.add_argument("--native-queue-ticket", help="lease ticket from the CLB06 launcher with a live heartbeat")
     args = parser.parse_args()
     out = args.output.resolve()
     if out.drive.upper() != "I:":
         parser.error("native runs must use a local directory on I:")
-    require_clb06_lease(args.native_queue_ticket)
     out.mkdir(parents=True)
     for path in args.source.iterdir():
         name = path.name.lower()
@@ -59,9 +54,8 @@ def main():
             yarnell_k=args.yarnell_k if method == "yarnell" else None,
             create_backup=False))
     RasPlan.set_geom_preprocessor(plan_path, run_htab=-1, use_ib_tables=0, ras_object=project)
-    require_clb06_lease(args.native_queue_ticket)
     start = time.perf_counter()
-    result = RasCmdr.compute_plan(args.plan, ras_object=project, force_rerun=True, max_runtime=args.max_wait)
+    result = RasCmdr.compute_plan(args.plan, ras_object=project, force_rerun=True)
     seconds = time.perf_counter() - start
     hdf = plan_path.with_suffix(plan_path.suffix + ".hdf")
     if not hdf.is_file():

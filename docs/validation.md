@@ -1227,8 +1227,8 @@ Windows 7.0.2 runs with identical structure tables. Their folders contain the
 geometry HDF and its `native.json` receipt.
 
 Bridge qualification and solver handoff use Windows HEC-RAS 7.0.2 references.
-CLB06 launches use a live native queue heartbeat and a wait of at least
-10,800 seconds. A timed-out capture remains unresolved.
+Native captures require an explicit completion receipt and a generous timeout;
+a timed-out capture remains unresolved.
 The Wine captures below are retained for historical comparisons.
 
 | Case | Bitwise curves after the submergence fallback | Bitwise curves with the terminal discharge limit |
