@@ -912,19 +912,57 @@ fn allow_unqualified_component_is_explicit_and_recorded() {
         m["unqualified_components_allowed"],
         v["unqualified_components_allowed"]
     );
+    assert!(
+        !v["notices"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|n| n["id"] == "env-allow-unqualified-components"),
+        "CLI flag should not emit the environment override notice: {}",
+        v["notices"]
+    );
 
+    let env_bundle = dir.join("c");
     let out = bin()
         .env(ALLOW_ENV, "all")
         .arg("all")
         .arg(&path)
         .arg("--out")
-        .arg(dir.join("c"))
+        .arg(&env_bundle)
         .output()
         .unwrap();
     assert!(
         out.status.success(),
         "{}",
         String::from_utf8_lossy(&out.stderr)
+    );
+    let env_stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        env_stderr.contains("ras-preprocess: notice:") && env_stderr.contains(ALLOW_ENV),
+        "{env_stderr}"
+    );
+    let env_v = json(&out);
+    let env_notice = env_v["notices"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|n| n["id"] == "env-allow-unqualified-components")
+        .expect("env-allow-unqualified-components notice in report");
+    assert_eq!(env_notice["env_var"], ALLOW_ENV);
+    assert!(
+        !env_notice["components"].as_array().unwrap().is_empty(),
+        "{env_notice}"
+    );
+    let env_m: Value =
+        serde_json::from_slice(&std::fs::read(env_bundle.join("manifest.json")).unwrap()).unwrap();
+    assert!(
+        env_m["notices"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|n| n["id"] == "env-allow-unqualified-components"),
+        "manifest must record the env override notice: {}",
+        env_m["notices"]
     );
 
     let out = bin()

@@ -8,6 +8,10 @@ behaviour or the command-line interface.
 
 ### Fixed
 
+- Environment-variable overrides `RAS_PREPROCESS_ALLOW_UNQUALIFIED_COMPONENTS` and
+  `RAS_PREPROCESS_D4_SCHEDULE` now emit structured notices (`env-allow-unqualified-components` and
+  `env-d4-schedule-override`) to stderr, JSON reports, and `all --out` bundle manifests whenever
+  active, so environment overrides cannot silently alter admission or Stage 2 Composite LC results.
 - `write-back-1d` now accepts qualified 1D storage-area connection rating families (`Type=Connection`,
   `Mode=Weir/Gate/Culverts`, `SA` to `SA`, `Use RC Family=1`, keyed on `Connection`) alongside 1D
   culverts under `Geometry/Structures/Property Tables/`, and preserves matching native `+inf`

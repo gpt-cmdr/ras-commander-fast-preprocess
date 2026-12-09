@@ -519,6 +519,9 @@ pub struct Stage2Timings {
     pub composite_s: f64,
 }
 
+/// Diagnostic environment variable overriding the Stage 2 Composite LC partition schedule (D-4).
+pub const D4_SCHEDULE_ENV: &str = "RAS_PREPROCESS_D4_SCHEDULE";
+
 /// Every Stage 2 product of one area.
 #[derive(Debug, Clone)]
 pub struct Stage2Products {
@@ -530,6 +533,8 @@ pub struct Stage2Products {
     /// Whether the MFN area has a different number of calibration rows and land-cover classes.
     pub mfn_calibration_rows_mismatch: bool,
     pub composite_lc: bool,
+    /// Active `RAS_PREPROCESS_D4_SCHEDULE` value when it overrode the Composite LC partition schedule.
+    pub d4_schedule_override: Option<String>,
     /// Face single-n (Stage 3 input), one per face.
     pub face_n: Vec<f32>,
     /// `Cells Center Manning's n`, one per cell (real then virtual).
@@ -1208,6 +1213,7 @@ fn compute_stage2_timed(
         .collect();
     let mut composite_ids: Vec<Vec<i32>> = vec![Vec::new(); tables.len()];
     let tile_drop_pixels = std::sync::atomic::AtomicU64::new(0);
+    let mut d4_schedule_override: Option<String> = None;
     if clc {
         let topo = MeshTopology {
             cell_face_info: &a.cells_face_and_orientation.info,
@@ -1414,12 +1420,12 @@ fn compute_stage2_timed(
                 // its thread (the mask only gains pixels), so blocks run in parallel and give the
                 // sequential result.
                 // Segments in each thread's processing order: (first cell, end, thread).
-                let segments: Vec<(usize, usize, usize)> =
-                    match std::env::var("RAS_PREPROCESS_D4_SCHEDULE") {
-                        // Partition-study diagnostic (D-4): `<a>-<b>@<thread>;...`, each thread's
-                        // segments in its processing order; a thread's mask carries across its segments.
-                        Ok(v) => v
-                            .split(';')
+                let segments: Vec<(usize, usize, usize)> = match std::env::var(D4_SCHEDULE_ENV) {
+                    // Partition-study diagnostic (D-4): `<a>-<b>@<thread>;...`, each thread's
+                    // segments in its processing order; a thread's mask carries across its segments.
+                    Ok(v) => {
+                        d4_schedule_override = Some(v.clone());
+                        v.split(';')
                             .filter_map(|s| {
                                 let (r, t) = s.trim().split_once('@')?;
                                 let (a, b) = r.split_once('-')?;
@@ -1429,31 +1435,32 @@ fn compute_stage2_timed(
                                     t.parse().ok()?,
                                 ))
                             })
-                            .collect(),
-                        Err(_) => match mask {
-                            CompositeMask::NativeStale {
-                                workers,
-                                processors,
-                            } => dotnet_parallel_for_schedule(
-                                cells_real,
-                                NATIVE_PARALLEL_BLOCK,
-                                workers,
-                                processors,
-                            ),
-                            CompositeMask::Partitioned { chunk } => {
-                                let chunk = chunk.max(1);
-                                let mut v = Vec::new();
-                                let mut a = 0;
-                                while a < cells_real {
-                                    let b = a.saturating_add(chunk).min(cells_real);
-                                    v.push((a, b, v.len()));
-                                    a = b;
-                                }
-                                v
+                            .collect()
+                    }
+                    Err(_) => match mask {
+                        CompositeMask::NativeStale {
+                            workers,
+                            processors,
+                        } => dotnet_parallel_for_schedule(
+                            cells_real,
+                            NATIVE_PARALLEL_BLOCK,
+                            workers,
+                            processors,
+                        ),
+                        CompositeMask::Partitioned { chunk } => {
+                            let chunk = chunk.max(1);
+                            let mut v = Vec::new();
+                            let mut a = 0;
+                            while a < cells_real {
+                                let b = a.saturating_add(chunk).min(cells_real);
+                                v.push((a, b, v.len()));
+                                a = b;
                             }
-                            CompositeMask::Fresh => unreachable!(),
-                        },
-                    };
+                            v
+                        }
+                        CompositeMask::Fresh => unreachable!(),
+                    },
+                };
                 const BLOCK: usize = 512;
                 // (b0, b1, thread, segment)
                 let mut blocks: Vec<(usize, usize, usize, usize)> = Vec::new();
@@ -1586,6 +1593,7 @@ fn compute_stage2_timed(
         multiple_face_mann_n: mfn,
         mfn_calibration_rows_mismatch: mfn && mfn_calibration_rows_mismatch,
         composite_lc: clc,
+        d4_schedule_override,
         face_n,
         cell_n,
         mfn_profiles,

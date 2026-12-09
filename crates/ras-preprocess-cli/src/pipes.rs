@@ -82,13 +82,17 @@ pub fn run(args: &Args, common: &crate::Common) -> Result<()> {
         .as_ref()
         .map(GeometryHdf::open)
         .transpose()?;
+    let mut notices = crate::notices::Notices::default();
+    if common.allow_unqualified_from_env && !common.allow_unqualified.is_empty() {
+        notices.add_env_allow_unqualified(&common.allow_unqualified);
+    }
     let mut report = json!({
         "geometry": args.geometry,
-        "notices": [],
         "corrections": [],
     });
     version.record(&mut report);
     scope.record(&args.geometry, &mut report);
+    notices.emit(&mut report);
     if let Some(mut input) = Input::read(geom.file())? {
         let native = oracle.as_ref().unwrap_or(&geom);
         let (sample, terrain) = sample_terrain(&geom, &mut input, args.terrain.as_deref())?;

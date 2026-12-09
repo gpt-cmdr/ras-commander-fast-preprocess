@@ -602,6 +602,9 @@ fn run_impl(
     let mut reports = Vec::new();
     let mut manifest_areas = Vec::new();
     let mut notices = crate::notices::Notices::default();
+    if common.allow_unqualified_from_env && !common.allow_unqualified.is_empty() {
+        notices.add_env_allow_unqualified(&common.allow_unqualified);
+    }
     for name in &names {
         let mut sec = serde_json::Map::new();
         let mut t = Instant::now();
@@ -659,6 +662,9 @@ fn run_impl(
         if s2.composite_lc && !correct_d4 {
             notices.add_composite_mask(name, args.hecras_workers, args.hecras_processors);
         }
+        if let Some(schedule) = s2.d4_schedule_override.as_deref() {
+            notices.add_d4_schedule_override(name, schedule);
+        }
         if s2.mfn_calibration_rows_mismatch {
             notices.add_mfn_network_share(name);
         }
@@ -666,6 +672,9 @@ fn run_impl(
             let alt = pool
                 .install(|| compute_stage2_area(&g, &area, o))
                 .map_err(|e| anyhow::anyhow!("{name}: stage 2 (native composite mask): {e}"))?;
+            if let Some(schedule) = alt.d4_schedule_override.as_deref() {
+                notices.add_d4_schedule_override(name, schedule);
+            }
             if s2.composite_lc && !same_stage2(&s2, &alt) {
                 corrections.add_composite_mask_area(name);
             }
@@ -1763,6 +1772,7 @@ mod tests {
             storage_association_replay: false,
             require_supported_version: true,
             allow_unqualified: vec![Component::Bridges],
+            allow_unqualified_from_env: false,
         };
         let result = qualify_culverts(&common, || Ok(Some(qualified))).unwrap();
         assert_eq!(result.unwrap().name, "River, Reach (20)");

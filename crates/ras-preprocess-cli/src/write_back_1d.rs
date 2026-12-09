@@ -49,6 +49,7 @@ pub fn run(args: &Args) -> Result<()> {
             storage_association_replay: false,
             require_supported_version: true,
             allow_unqualified: Vec::new(),
+            allow_unqualified_from_env: false,
         },
         &crate::version::check(&hdf, true)?,
         None,

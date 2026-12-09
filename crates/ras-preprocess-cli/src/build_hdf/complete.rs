@@ -208,6 +208,7 @@ fn finish(
         storage_association_replay: false,
         require_supported_version: true,
         allow_unqualified: vec![],
+        allow_unqualified_from_env: false,
     };
     // The standalone command never inherits an opt-in that bypasses "all" scope.
     let _ = common;
@@ -981,6 +982,7 @@ mod tests {
             storage_association_replay: false,
             require_supported_version: true,
             allow_unqualified: vec![],
+            allow_unqualified_from_env: false,
         };
         let Err(error) = build(&args, &common, &TimeZone::UTC) else {
             panic!("accepted authored river reach");
