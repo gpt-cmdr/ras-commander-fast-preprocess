@@ -1670,7 +1670,18 @@ rating group removed, and rebuilt all the same datasets and attributes.
 The input directories contained no compiled `.x##` file.
 
 The in-place `write-back-1d` utility updates existing, shape-compatible
-datasets on a staged project copy and verifies the written payload.
+datasets on a staged project copy and verifies the written payload
+(including qualified 1D culvert and storage-area connection rating
+families under `Geometry/Structures/Property Tables/` and matching
+native `+inf` terminal surface-area entries in column 2 of
+`Geometry/Cross Sections/Property Tables/Cell Value`). Against retained
+Windows 7.0.2 native geometries, `write-back-1d` passed with
+`exact_readback: true`, zero changed dataset digests, and zero full-HDF
+differences on `Beaver_LS_SAConn.g01.hdf` (32/119 written),
+`Manning'snCalibra.g01.hdf` (70/161 written), `PumpRule.g01.hdf`
+(29/110 written), `OrleansEx.g04.hdf` (34/133 written),
+`Beav_Culvert.g01.hdf` (31/108 written), `Ungaged_area.g02.hdf`
+(`p02` 29/94 and `p03` 29/82 written), and `TU05` (29/107 written).
 Use the bundle writers to materialize missing rating datasets. The six
 other corpus cases refuse with exit code 3 and `wrote: false` before
 any bundle is created.

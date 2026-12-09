@@ -8,6 +8,12 @@ behaviour or the command-line interface.
 
 ### Fixed
 
+- `write-back-1d` now accepts qualified 1D storage-area connection rating families (`Type=Connection`,
+  `Mode=Weir/Gate/Culverts`, `SA` to `SA`, `Use RC Family=1`, keyed on `Connection`) alongside 1D
+  culverts under `Geometry/Structures/Property Tables/`, and preserves matching native `+inf`
+  terminal surface-area values in column 2 of `Geometry/Cross Sections/Property Tables/Cell Value`
+  (matching `scripts/xs_tables/write_back.py`). This unblocks `write-back-1d` on `Beaver_LS_SAConn`,
+  `Manning'snCalibra`, `PumpRule`, and `OrleansEx`.
 - Cross sections with interior main-channel Manning's n breakpoints now apply HEC-RAS's composite
   channel roughness rule (`Composite Channel Slope = 5H:1V`, Horton-Einstein composite `n_c` when
   any main-channel roughness sub-interval has side slope strictly steeper than `5H:1V`), matching

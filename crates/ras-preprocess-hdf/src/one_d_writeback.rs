@@ -69,15 +69,30 @@ pub fn check_geometry(hdf: &GeometryHdf) -> Result<()> {
     Ok(())
 }
 
-fn culvert_group_exists(hdf: &GeometryHdf, name: &str) -> Result<bool> {
+fn matches_structure_rating_row(row: &BTreeMap<String, AttrValue>, name: &str) -> bool {
+    let text = |field| row.get(field).and_then(AttrValue::as_str).map(str::trim);
+    let integer = |field| row.get(field).and_then(AttrValue::as_i64);
+    let is_culvert = text("Groupname") == Some(name) && text("Type") == Some("Culvert");
+    let is_storage_connection = text("Connection") == Some(name)
+        && text("Type") == Some("Connection")
+        && text("Mode") == Some("Weir/Gate/Culverts")
+        && text("US Type") == Some("SA")
+        && text("DS Type") == Some("SA")
+        && text("US SA/2D")
+            .zip(text("DS SA/2D"))
+            .is_some_and(|(us, ds)| !us.is_empty() && !ds.is_empty() && us != ds)
+        && integer("Use RC Family") == Some(1);
+    is_culvert || is_storage_connection
+}
+
+fn structure_rating_group_exists(hdf: &GeometryHdf, name: &str) -> Result<bool> {
     let dataset = hdf.file().dataset("Geometry/Structures/Attributes")?;
     let records =
         crate::attrs::decode_compound_records(&dataset.read_raw_bytes()?, dataset.dtype())
             .context("invalid native structure attributes")?;
-    Ok(records.iter().any(|row| {
-        let text = |field| row.get(field).and_then(AttrValue::as_str).map(str::trim);
-        text("Groupname") == Some(name) && text("Type") == Some("Culvert")
-    }))
+    Ok(records
+        .iter()
+        .any(|row| matches_structure_rating_row(row, name)))
 }
 
 fn expected_schema(path: &str) -> Option<(&'static str, Option<u64>)> {
@@ -133,7 +148,13 @@ fn expected_schema(path: &str) -> Option<(&'static str, Option<u64>)> {
     Some(schema)
 }
 
-fn check_table(table: &Table, current: &[u64], max: &[u64], chunked: bool) -> Result<()> {
+fn check_table(
+    table: &Table,
+    current: &[u64],
+    max: &[u64],
+    chunked: bool,
+    native_bytes: Option<&[u8]>,
+) -> Result<()> {
     let (dtype, cols) = expected_schema(&table.path)
         .with_context(|| format!("unqualified 1D dataset {}", table.path))?;
     ensure!(
@@ -171,11 +192,30 @@ fn check_table(table: &Table, current: &[u64], max: &[u64], chunked: bool) -> Re
     if dtype == "<f4" {
         let nan_allowed = table.path.ends_with("/Priessman Elevation")
             || table.path.ends_with("/Top of Pilot Channel");
+        let allow_native_cell_area_posinf = table.path
+            == "Geometry/Cross Sections/Property Tables/Cell Value"
+            && native_bytes.is_some_and(|bytes| bytes.len() == table.bytes.len());
+        let native_chunks = native_bytes.map(|bytes| bytes.as_chunks::<4>().0);
         ensure!(
-            table.bytes.as_chunks::<4>().0.iter().all(|&raw| {
-                let value = f32::from_le_bytes(raw);
-                value.is_finite() || (nan_allowed && value.is_nan())
-            }),
+            table
+                .bytes
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .enumerate()
+                .all(|(index, &raw)| {
+                    let value = f32::from_le_bytes(raw);
+                    value.is_finite()
+                        || (nan_allowed && value.is_nan())
+                        || (allow_native_cell_area_posinf
+                            && index % 3 == 2
+                            && value.is_infinite()
+                            && value.is_sign_positive()
+                            && native_chunks.is_some_and(|native| {
+                                let existing = f32::from_le_bytes(native[index]);
+                                existing.is_infinite() && existing.is_sign_positive()
+                            }))
+                }),
             "{}: unexpected non-finite values",
             table.path
         );
@@ -186,7 +226,7 @@ fn check_table(table: &Table, current: &[u64], max: &[u64], chunked: bool) -> Re
     {
         ensure!(
             want == current,
-            "{}: a culvert dataset must retain its native shape",
+            "{}: a structure rating dataset must retain its native shape",
             table.path
         );
     }
@@ -468,18 +508,31 @@ pub unsafe fn write_back(
         {
             let (name, _) = path
                 .rsplit_once('/')
-                .context("invalid culvert dataset path")?;
+                .context("invalid structure rating dataset path")?;
             ensure!(
-                culvert_group_exists(&hdf, name)?,
-                "{}: structure is not a 1D culvert",
+                structure_rating_group_exists(&hdf, name)?,
+                "{}: structure is not a qualified 1D culvert or storage-area connection rating family",
                 table.path
             );
         }
+        let native_cell_bytes = (table.path
+            == "Geometry/Cross Sections/Property Tables/Cell Value"
+            && table.dtype == "<f4"
+            && ds.shape() == table.shape.as_slice()
+            && *ds.dtype()
+                == Datatype::FloatingPoint {
+                    size: 4,
+                    byte_order: ByteOrder::LittleEndian,
+                })
+        .then(|| ds.read_raw_bytes())
+        .transpose()
+        .with_context(|| format!("reading existing {}", table.path))?;
         check_table(
             table,
             ds.shape(),
             ds.max_dims().unwrap_or(ds.shape()),
             ds.chunks().is_some(),
+            native_cell_bytes.as_deref(),
         )?;
         let native_type = match table.dtype {
             "<i4" => Datatype::FixedPoint {
@@ -584,20 +637,120 @@ mod tests {
     #[test]
     fn guards_allow_only_schema_compatible_writes() {
         let mut input = table();
-        assert!(check_table(&input, &[2, 3], &[2, 3], false).is_ok());
-        assert!(check_table(&input, &[1, 3], &[u64::MAX, 3], true).is_ok());
-        assert!(check_table(&input, &[1, 3], &[1, 3], true).is_err());
-        assert!(check_table(&input, &[1, 3], &[u64::MAX, 3], false).is_err());
-        assert!(check_table(&input, &[2, 2], &[2, 2], true).is_err());
-        assert!(check_table(&input, &[6], &[6], true).is_err());
+        assert!(check_table(&input, &[2, 3], &[2, 3], false, None).is_ok());
+        assert!(check_table(&input, &[1, 3], &[u64::MAX, 3], true, None).is_ok());
+        assert!(check_table(&input, &[1, 3], &[1, 3], true, None).is_err());
+        assert!(check_table(&input, &[1, 3], &[u64::MAX, 3], false, None).is_err());
+        assert!(check_table(&input, &[2, 2], &[2, 2], true, None).is_err());
+        assert!(check_table(&input, &[6], &[6], true, None).is_err());
         input.dtype = "<i4";
-        assert!(check_table(&input, &[2, 3], &[2, 3], false).is_err());
+        assert!(check_table(&input, &[2, 3], &[2, 3], false, None).is_err());
         input.dtype = "<f4";
         input.bytes[..4].copy_from_slice(&f32::INFINITY.to_le_bytes());
-        assert!(check_table(&input, &[2, 3], &[2, 3], false).is_err());
+        assert!(check_table(&input, &[2, 3], &[2, 3], false, None).is_err());
         input.bytes[..4].copy_from_slice(&0.0f32.to_le_bytes());
         input.bytes.pop();
-        assert!(check_table(&input, &[2, 3], &[2, 3], false).is_err());
+        assert!(check_table(&input, &[2, 3], &[2, 3], false, None).is_err());
+    }
+
+    #[test]
+    fn cell_value_allows_positive_infinity_only_matching_native_surface_area() {
+        let mut input = table();
+        let finite_native = input.bytes.clone();
+        // Put +inf in row 1, col 2 (surface area).
+        input.bytes[20..24].copy_from_slice(&f32::INFINITY.to_le_bytes());
+        assert!(check_table(&input, &[2, 3], &[2, 3], false, None).is_err());
+        assert!(check_table(&input, &[2, 3], &[2, 3], false, Some(&finite_native)).is_err());
+
+        let mut matching_native = finite_native.clone();
+        matching_native[20..24].copy_from_slice(&f32::INFINITY.to_le_bytes());
+        assert!(check_table(&input, &[2, 3], &[2, 3], false, Some(&matching_native)).is_ok());
+
+        // -inf and NaN in col 2 stay refused even if present in native bytes.
+        for bad in [f32::NEG_INFINITY, f32::NAN] {
+            let mut bad_input = table();
+            bad_input.bytes[20..24].copy_from_slice(&bad.to_le_bytes());
+            let mut bad_native = finite_native.clone();
+            bad_native[20..24].copy_from_slice(&bad.to_le_bytes());
+            assert!(check_table(&bad_input, &[2, 3], &[2, 3], false, Some(&bad_native)).is_err());
+        }
+
+        // +inf in col 0 or col 1 stays refused even if present in native bytes.
+        for offset in [0usize, 4, 12, 16] {
+            let mut bad_input = table();
+            bad_input.bytes[offset..offset + 4].copy_from_slice(&f32::INFINITY.to_le_bytes());
+            let mut bad_native = finite_native.clone();
+            bad_native[offset..offset + 4].copy_from_slice(&f32::INFINITY.to_le_bytes());
+            assert!(check_table(&bad_input, &[2, 3], &[2, 3], false, Some(&bad_native)).is_err());
+        }
+    }
+
+    #[test]
+    fn structure_rating_rows_match_culverts_and_sa_connections_only() {
+        let row = |pairs: &[(&str, AttrValue)]| -> BTreeMap<String, AttrValue> {
+            pairs
+                .iter()
+                .map(|(k, v)| ((*k).to_owned(), v.clone()))
+                .collect()
+        };
+        let culvert = row(&[
+            ("Type", AttrValue::Text("Culvert".into())),
+            (
+                "Groupname",
+                AttrValue::Text("Beaver Creek, Kentwood (5.4)".into()),
+            ),
+        ]);
+        assert!(matches_structure_rating_row(
+            &culvert,
+            "Beaver Creek, Kentwood (5.4)"
+        ));
+        assert!(!matches_structure_rating_row(&culvert, "Other"));
+
+        let sa_conn = row(&[
+            ("Type", AttrValue::Text("Connection".into())),
+            ("Mode", AttrValue::Text("Weir/Gate/Culverts".into())),
+            ("US Type", AttrValue::Text("SA".into())),
+            ("DS Type", AttrValue::Text("SA".into())),
+            ("US SA/2D", AttrValue::Text("Bayou".into())),
+            ("DS SA/2D", AttrValue::Text("Ramden".into())),
+            ("Use RC Family", AttrValue::I64(1)),
+            (
+                "Groupname",
+                AttrValue::Text("Bayou to Ramden, Clv Bayou-Ramden".into()),
+            ),
+            ("Connection", AttrValue::Text("Clv Bayou-Ramden".into())),
+        ]);
+        assert!(matches_structure_rating_row(&sa_conn, "Clv Bayou-Ramden"));
+        assert!(!matches_structure_rating_row(
+            &sa_conn,
+            "Bayou to Ramden, Clv Bayou-Ramden"
+        ));
+
+        let mut no_family = sa_conn.clone();
+        no_family.insert("Use RC Family".into(), AttrValue::I64(0));
+        assert!(!matches_structure_rating_row(
+            &no_family,
+            "Clv Bayou-Ramden"
+        ));
+
+        let mut two_d_conn = sa_conn.clone();
+        two_d_conn.insert("DS Type".into(), AttrValue::Text("2D".into()));
+        assert!(!matches_structure_rating_row(
+            &two_d_conn,
+            "Clv Bayou-Ramden"
+        ));
+
+        let bridge = row(&[
+            ("Type", AttrValue::Text("Bridge".into())),
+            (
+                "Groupname",
+                AttrValue::Text("Beaver Creek, Kentwood (5.4)".into()),
+            ),
+        ]);
+        assert!(!matches_structure_rating_row(
+            &bridge,
+            "Beaver Creek, Kentwood (5.4)"
+        ));
     }
 
     #[test]
