@@ -547,6 +547,12 @@ pub(crate) fn owning_block(blocks: &[IneffectiveBlock], mid: f32) -> Option<&Ine
         .filter(|block| block.left < mid)
 }
 
+#[derive(Clone, Copy)]
+enum LeftWallOrder {
+    BeforeEdges,
+    AfterEdges,
+}
+
 pub(crate) struct PreparedSection<'a> {
     section: &'a Section,
     profile_points: Vec<[f32; 2]>,
@@ -811,7 +817,13 @@ impl<'a> PreparedSection<'a> {
 
     /// Evaluate every sub-edge at a water surface and group the sub-edges into
     /// native intervals, with their flags, effective areas and levee faces.
-    fn evaluate(&self, water: f32, state: f32, scratch: &mut Scratch) -> &[Segment] {
+    fn evaluate(
+        &self,
+        water: f32,
+        state: f32,
+        scratch: &mut Scratch,
+        left_wall_order: LeftWallOrder,
+    ) -> &[Segment] {
         let segments = &self.profiles[self.profile(state)];
         // The evaluated profile ends at a levee below its crest.
         let [left_limit, right_limit] = self.levee_walls.map(|wall| {
@@ -969,13 +981,19 @@ impl<'a> PreparedSection<'a> {
                     .fold(0.0, |total, raw| total + raw.wet.clamped_area(water, c)),
                 None => interval.gross.area,
             };
+            let left_wall = if interval.start == 0 && walls {
+                (water - segments[0].a.elevation).max(0.0)
+            } else {
+                0.0
+            };
+            let (before, after) = match left_wall_order {
+                LeftWallOrder::BeforeEdges => (left_wall, 0.0),
+                LeftWallOrder::AfterEdges => (0.0, left_wall),
+            };
             interval.perimeter = members
                 .iter()
-                .fold(0.0, |total, raw| total + raw.wet.measures.perimeter);
-            // Add the terminal wall after reducing the wetted sub-edges.
-            if interval.start == 0 && walls {
-                interval.perimeter += (water - segments[0].a.elevation).max(0.0);
-            }
+                .fold(before, |total, raw| total + raw.wet.measures.perimeter)
+                + after;
         }
 
         // Overtopped levee faces, per interval: both faces inside an interval,
@@ -1049,7 +1067,7 @@ impl<'a> PreparedSection<'a> {
     }
 
     fn wet_edges_with(&self, water: f32, scratch: &mut Scratch) -> Vec<WetEdge> {
-        let segments = self.evaluate(water, water, scratch);
+        let segments = self.evaluate(water, water, scratch, LeftWallOrder::AfterEdges);
         let Scratch { raws, intervals } = scratch;
         let mut edges = Vec::new();
         for interval in intervals.iter().filter(|i| i.is_wet()) {
@@ -1107,7 +1125,16 @@ impl<'a> PreparedSection<'a> {
     }
 
     pub(crate) fn at(&self, water: f32) -> [f32; VALUE_COLUMNS] {
-        let mut row = self.at_unpacked(water);
+        // Stored cross-section rows accumulate the left wall with the first
+        // edge. The bridge evaluator adds it after the edge sum.
+        let mut row = SCRATCH.with(|scratch| {
+            self.at_with(
+                water,
+                water,
+                &mut scratch.borrow_mut(),
+                LeftWallOrder::BeforeEdges,
+            )
+        });
         // The packed values omit negligible effective flow. The underlying
         // geometry and conveyance still contribute to the velocity coefficients.
         for zone in 0..3 {
@@ -1158,7 +1185,14 @@ impl<'a> PreparedSection<'a> {
     /// `state`. Native critical-depth searches evaluate a break elevation with
     /// its ineffective area released (`state` just above the break).
     pub(crate) fn at_state(&self, water: f32, state: f32) -> [f32; VALUE_COLUMNS] {
-        SCRATCH.with(|scratch| self.at_with(water, state, &mut scratch.borrow_mut()))
+        SCRATCH.with(|scratch| {
+            self.at_with(
+                water,
+                state,
+                &mut scratch.borrow_mut(),
+                LeftWallOrder::AfterEdges,
+            )
+        })
     }
 
     /// The diagnostic sloped-deck property tables retain the independently
@@ -1179,8 +1213,14 @@ impl<'a> PreparedSection<'a> {
                     }))
     }
 
-    fn at_with(&self, water: f32, state: f32, scratch: &mut Scratch) -> [f32; VALUE_COLUMNS] {
-        let segments = self.evaluate(water, state, scratch);
+    fn at_with(
+        &self,
+        water: f32,
+        state: f32,
+        scratch: &mut Scratch,
+        left_wall_order: LeftWallOrder,
+    ) -> [f32; VALUE_COLUMNS] {
+        let segments = self.evaluate(water, state, scratch, left_wall_order);
         self.merge_lid(water, &mut scratch.intervals);
         let walls = self.walls_at(segments, water) || (self.walls && self.independent_right_wall);
         let intervals = &scratch.intervals;
@@ -2258,7 +2298,7 @@ mod tests {
 
         for water in [2.0, 5.0, 6.0] {
             let mut scratch = Scratch::default();
-            prepared.evaluate(water, water, &mut scratch);
+            prepared.evaluate(water, water, &mut scratch, LeftWallOrder::AfterEdges);
             let evaluated: f32 = scratch
                 .intervals
                 .iter()
@@ -2585,5 +2625,31 @@ mod tests {
         assert_eq!(owning_block(&blocks, 150.0).unwrap().right, 170.0);
         assert!(owning_block(&blocks, 110.0).is_none());
         assert!(owning_block(&blocks, 170.0).is_none());
+    }
+
+    #[test]
+    fn stored_rows_and_bridge_eval_use_distinct_left_wall_order() {
+        // Four 0.1-ft horizontal channel edges with both terminal walls active
+        // at water = 10.0 ft separate `BeforeEdges` (stored cross-section rows)
+        // from `AfterEdges` (bridge evaluation) by 1 binary32 ULP in wetted perimeter.
+        let points = [[0.0, 0.0], [0.1, 0.0], [0.2, 0.0], [0.3, 0.0], [0.4, 0.0]];
+        let sec = section(&points, [0.0, 0.4]);
+        let prepared = PreparedSection::new(&sec).unwrap();
+        let water = 10.0_f32;
+        let stored = prepared.at(water);
+        let bridge = prepared.at_state(water, water);
+
+        let before = points
+            .windows(2)
+            .fold(water, |acc, p| acc + (p[1][0] - p[0][0]))
+            + water;
+        let after = points
+            .windows(2)
+            .fold(0.0_f32, |acc, p| acc + (p[1][0] - p[0][0]))
+            + water
+            + water;
+        assert_ne!(before.to_bits(), after.to_bits());
+        assert_eq!(stored[11].to_bits(), before.to_bits());
+        assert_eq!(bridge[11].to_bits(), after.to_bits());
     }
 }
