@@ -559,6 +559,7 @@ pub(crate) struct PreparedSection<'a> {
     // Terminal walls above the end points. A multi-piece (lidded) section
     // has none.
     walls: bool,
+    independent_right_wall: bool,
     // Piece 2 of a lidded section, prepared with the same cuts.
     lid_piece: Option<Box<PreparedSection<'a>>>,
 }
@@ -682,6 +683,7 @@ impl<'a> PreparedSection<'a> {
             profiles,
             levee_walls,
             walls: section.lid.is_none(),
+            independent_right_wall: false,
             lid_piece: match section.lid.as_ref().and_then(|lid| lid.piece.as_deref()) {
                 Some(piece) => {
                     let mut prepared = Self::with_cuts(piece, extra_cuts)?;
@@ -822,14 +824,7 @@ impl<'a> PreparedSection<'a> {
             wall.filter(|(levee, _)| state <= levee.elevation)
                 .map(|(levee, _)| levee.station)
         });
-        let walls = self.walls
-            && (!self.section.walls_above_both_ends
-                || segments
-                    .first()
-                    .zip(segments.last())
-                    .is_some_and(|(first, last)| {
-                        water > first.a.elevation && water > last.b.elevation
-                    }));
+        let walls = self.walls_at(segments, water);
         let dry = shallow_isolated(&self.profile_points, water, [left_limit, right_limit]);
         let outer = outer_crossing(segments, water, &dry);
         let points = &self.profile_points;
@@ -980,14 +975,13 @@ impl<'a> PreparedSection<'a> {
                     .fold(0.0, |total, raw| total + raw.wet.clamped_area(water, c)),
                 None => interval.gross.area,
             };
-            let start = interval.start;
-            interval.perimeter = members.iter().enumerate().fold(0.0, |total, (k, raw)| {
-                let mut perimeter = raw.wet.measures.perimeter;
-                if start + k == 0 && walls {
-                    perimeter += (water - segments[0].a.elevation).max(0.0);
-                }
-                total + perimeter
-            });
+            interval.perimeter = members
+                .iter()
+                .fold(0.0, |total, raw| total + raw.wet.measures.perimeter);
+            // Add the terminal wall after reducing the wetted sub-edges.
+            if interval.start == 0 && walls {
+                interval.perimeter += (water - segments[0].a.elevation).max(0.0);
+            }
         }
 
         // Overtopped levee faces, per interval: both faces inside an interval,
@@ -1173,17 +1167,28 @@ impl<'a> PreparedSection<'a> {
         SCRATCH.with(|scratch| self.at_with(water, state, &mut scratch.borrow_mut()))
     }
 
-    fn at_with(&self, water: f32, state: f32, scratch: &mut Scratch) -> [f32; VALUE_COLUMNS] {
-        let segments = self.evaluate(water, state, scratch);
-        self.merge_lid(water, &mut scratch.intervals);
-        let walls = self.walls
+    /// The diagnostic sloped-deck property tables retain the independently
+    /// wetted right wall observed in native replay.
+    pub(crate) fn with_independent_right_wall(mut self) -> Self {
+        self.independent_right_wall = true;
+        self
+    }
+
+    fn walls_at(&self, segments: &[Segment], water: f32) -> bool {
+        self.walls
             && (!self.section.walls_above_both_ends
                 || segments
                     .first()
                     .zip(segments.last())
                     .is_some_and(|(first, last)| {
                         water > first.a.elevation && water > last.b.elevation
-                    }));
+                    }))
+    }
+
+    fn at_with(&self, water: f32, state: f32, scratch: &mut Scratch) -> [f32; VALUE_COLUMNS] {
+        let segments = self.evaluate(water, state, scratch);
+        self.merge_lid(water, &mut scratch.intervals);
+        let walls = self.walls_at(segments, water) || (self.walls && self.independent_right_wall);
         let intervals = &scratch.intervals;
         // Intervals add their gross area and width to the zone of their
         // midpoint. Effective intervals add their totals to the conveyance
@@ -1731,6 +1736,17 @@ mod tests {
     }
 
     #[test]
+    fn terminal_wall_is_added_after_summing_the_wetted_edges() {
+        let end = 16_777_220.0;
+        let s = section(
+            &[[0.0, 0.0], [1.0, 0.0], [2.0, 0.0], [3.0, 0.0], [end, 0.0]],
+            [0.0, end],
+        );
+        let row = PreparedSection::new(&s).unwrap().at_unpacked(1.25);
+        assert_eq!(row[11].to_bits(), 16_777_224.0f32.to_bits());
+    }
+
+    #[test]
     fn full_width_channel_uses_a_composite_roughness_numerator() {
         let mut s = section(
             &[[0.0, 100.0], [1000.0, 0.0], [2000.0, 0.0], [3000.0, 100.0]],
@@ -2252,6 +2268,26 @@ mod tests {
                 (water - 79.9f32).to_bits()
             );
             assert!(!prepared.wet_edges(water).iter().any(|edge| edge.face));
+        }
+    }
+
+    #[test]
+    fn bridge_face_right_wall_requires_water_above_both_ends() {
+        let mut face = section(&[[0.0, 5.0], [5.0, 0.0], [10.0, 0.0]], [0.0, 10.0]);
+        face.walls_above_both_ends = true;
+        let prepared = PreparedSection::new(&face).unwrap();
+
+        for water in [2.0, 5.0, 6.0] {
+            let mut scratch = Scratch::default();
+            prepared.evaluate(water, water, &mut scratch);
+            let evaluated: f32 = scratch
+                .intervals
+                .iter()
+                .map(|interval| interval.perimeter)
+                .sum();
+            let row = prepared.at_unpacked(water);
+            let right_wall = if water > 5.0 { water } else { 0.0 };
+            assert_eq!(row[11], evaluated + right_wall, "stage {water}");
         }
     }
 

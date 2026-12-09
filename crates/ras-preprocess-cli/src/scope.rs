@@ -882,22 +882,28 @@ pub struct Scope {
     pub(crate) storage_associations: crate::storage_associations::Products,
 }
 
+#[derive(Clone, Copy, Default)]
+pub(crate) struct QualifiedStructures {
+    pub culverts: bool,
+    pub bridge: bool,
+}
+
 impl Scope {
     /// Count the components of an open geometry and classify them.
     pub fn of(g: &GeometryHdf, allow: &[Component]) -> anyhow::Result<Self> {
-        Self::classify(g, allow, false, false, false)
+        Self::classify(g, allow, false, QualifiedStructures::default(), false)
     }
 
     /// Inspect the same provisional mixed reach layout admitted by the all command.
     pub(crate) fn for_inspect(g: &GeometryHdf, allow: &[Component]) -> anyhow::Result<Self> {
-        Self::classify(g, allow, true, false, false)
+        Self::classify(g, allow, true, QualifiedStructures::default(), false)
     }
 
     fn classify(
         g: &GeometryHdf,
         allow: &[Component],
         accept_mixed: bool,
-        qualified_culverts: bool,
+        qualified: QualifiedStructures,
         storage_association_replay: bool,
     ) -> anyhow::Result<Self> {
         let features = features::scan(g)?;
@@ -956,10 +962,13 @@ impl Scope {
             && file_version.as_deref() == Some(PIPE_FILE_VERSION);
         let (mut refused, mut allowed) = (Vec::new(), Vec::new());
         for f in &features.features {
+            if qualified.bridge && f.component == Component::Bridges {
+                continue;
+            }
             let sa_form_refused = all_sa_2d_refusals
                 .iter()
                 .any(|r| r.component == f.component);
-            if qualified_culverts && f.component == Component::Culverts {
+            if qualified.culverts && f.component == Component::Culverts {
                 continue;
             }
             if is_qualified(f.component)
@@ -1147,11 +1156,34 @@ pub fn enforce(
     report_path: Option<&Path>,
     qualified_culverts: bool,
 ) -> anyhow::Result<Scope> {
+    enforce_with_structures(
+        g,
+        g_hdf,
+        command,
+        common,
+        version,
+        report_path,
+        QualifiedStructures {
+            culverts: qualified_culverts,
+            ..QualifiedStructures::default()
+        },
+    )
+}
+
+pub fn enforce_with_structures(
+    g: &GeometryHdf,
+    g_hdf: &Path,
+    command: &str,
+    common: &crate::Common,
+    version: &VersionCheck,
+    report_path: Option<&Path>,
+    qualified: QualifiedStructures,
+) -> anyhow::Result<Scope> {
     let scope = Scope::classify(
         g,
         &common.allow_unqualified,
         command == "all",
-        qualified_culverts,
+        qualified,
         common.storage_association_replay && command == "all",
     )?;
     if let Some(message) =

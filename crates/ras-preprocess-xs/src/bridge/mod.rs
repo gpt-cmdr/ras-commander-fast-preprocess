@@ -47,6 +47,7 @@ pub mod submerged;
 mod yarnell;
 pub use geometry::{
     BridgeGeometry, HighFlow, HtabRequest, Methods, htab_requests, read_bridges, text8,
+    validate_flat_bridge, validate_flat_bridge_structure,
 };
 pub use replay::{
     CriticalReplay, SectionHydraulics, StepReplay, computed_at, critical_stage_at,
@@ -115,8 +116,9 @@ pub struct EnergyBridge<'a> {
     pub standard_step_bridge: bool,
     /// Exact face evaluation at and above the low chord for the native routine.
     face_exact: [Option<Box<table::FaceExact<'a>>>; 4],
-    /// The copy's the native routine (the guard's) sees the face as an open channel
-    /// above the low chord.
+    /// Reuse the roofed upstream face's critical record on its unbroken copy.
+    reuse_upstream_face_critical: bool,
+    /// Use the open face profile for the provisional critical guard.
     pub copy_open_channel: bool,
     /// the native routine results by (section, real record, discharge bits). the native routine is a
     /// pure function of its inputs, the discharge and the tolerance, so a
@@ -141,6 +143,10 @@ pub struct EnergyBridge<'a> {
     /// the native exact-geometry rows by (section, released, stage bits): the
     /// evaluator is a pure function of the stage and the break state.
     critical_rows: HashMap<(usize, bool, u32), [f32; VALUE_COLUMNS]>,
+    /// Last critical depth shared by the two simple approach sections.
+    last_critical_depth: f32,
+    /// Per-section cached (stage, flow) from the last parabolic critical hit.
+    parabolic_cache: [Option<(f32, f32)>; 4],
 }
 
 impl<'a> EnergyBridge<'a> {
@@ -202,14 +208,17 @@ impl<'a> EnergyBridge<'a> {
             critical_real: sections.map(CriticalInputs::from_section),
             lid: [None; 4],
             standard_step_bridge: true,
+            reuse_upstream_face_critical: false,
             face_exact: Default::default(),
-            copy_open_channel: env_flag!("B1_COPY_OPEN"),
+            copy_open_channel: false,
             critical_memo: HashMap::new(),
             critical_rows: HashMap::new(),
             in_copy: false,
             exact_rows: HashMap::new(),
             state_critical: HashMap::new(),
             copy_no_breaks: !env_flag!("B1_COPY_BREAKS"),
+            last_critical_depth: f32::INFINITY,
+            parabolic_cache: [None; 4],
         })
     }
 
@@ -261,6 +270,17 @@ impl<'a> EnergyBridge<'a> {
     /// Total area of a section on the table path (exact below row 0).
     pub fn path_area(&mut self, section: usize, stage: f32) -> Result<f32> {
         Ok(self.at(section, stage, 1.0)?.total_area())
+    }
+
+    /// The pressure equation uses only the area under the bridge deck.
+    fn pressure_opening_area(&mut self, section: usize, stage: f32) -> Result<f32> {
+        if let Some(area) = self.face_exact[section]
+            .as_deref()
+            .and_then(|face| face.opening_area(stage))
+        {
+            return Ok(area);
+        }
+        self.path_area(section, stage)
     }
 
     /// Energy of a section on the table path (exact below row 0).
@@ -500,7 +520,8 @@ impl<'a> EnergyBridge<'a> {
         let mut sticky = false;
         let mut count = 0usize;
         let rank_of = |s: &energy::Step| s.residual.abs();
-        let dv_of = |s: &energy::Step| (known.velocity_head - s.point.velocity_head).abs();
+        let zone_flow = self.rule.zone_flow;
+        let dv_of = |s: &energy::Step| known.interval_velocity_head_delta(s.point, zone_flow);
         // 1. First interval (below B1): considered when z_c < B1.
         if z_c < breaks[0] {
             let p = probe(self, breaks[0]);
@@ -560,7 +581,8 @@ impl<'a> EnergyBridge<'a> {
             }
         }
         // 3. Last interval (above Bn): always considered in the subcritical
-        // regime.
+        // regime. Reject a copy solve at or below the real-section critical
+        // stage so the caller falls back to the guarded real-record solve.
         let p = probe(self, breaks[n - 1]);
         if debug {
             eprintln!(
@@ -571,6 +593,7 @@ impl<'a> EnergyBridge<'a> {
         }
         if p == Some(Greater)
             && let Ok(step) = solve_step(self, StepInit::default())
+            && z_c < step.point.stage
         {
             let flag = step.converged && step.point.stage > breaks[n - 1];
             rank(step, flag, true, &mut retained, &mut sticky, &mut count);
@@ -607,15 +630,59 @@ impl<'a> EnergyBridge<'a> {
         {
             return *result;
         }
-        let mut energy = BridgeSectionEnergy {
-            bridge: self,
-            section,
-            flow,
-            real,
+        let parabolic = (section == 0 || section == 3)
+            && self.authored[section]
+                .ineffective
+                .iter()
+                .all(|block| block.permanent);
+        let result = if parabolic {
+            let mut last_depth = self.last_critical_depth;
+            let cached = self.parabolic_cache[section];
+            let authored = self.authored[section];
+            let mut energy = BridgeSectionEnergy {
+                bridge: self,
+                section,
+                flow,
+                real,
+            };
+            let found = critical::parabolic_approach_critical(
+                authored,
+                &mut energy,
+                flow,
+                tol,
+                &mut last_depth,
+                cached,
+            );
+            self.last_critical_depth = last_depth;
+            match found {
+                Some(crit) => {
+                    self.parabolic_cache[section] = Some((crit.stage, flow));
+                    crit
+                }
+                None => {
+                    inputs.forty = true;
+                    let mut energy = BridgeSectionEnergy {
+                        bridge: self,
+                        section,
+                        flow,
+                        real,
+                    };
+                    critical_water_surface(&inputs, &mut energy, flow, tol)
+                }
+            }
+        } else {
+            let mut energy = BridgeSectionEnergy {
+                bridge: self,
+                section,
+                flow,
+                real,
+            };
+            critical_water_surface(&inputs, &mut energy, flow, tol)
         };
-        let result = critical_water_surface(&inputs, &mut energy, flow, tol);
-        self.critical_memo
-            .insert(key, (inputs, tol.to_bits(), open, result));
+        if !parabolic {
+            self.critical_memo
+                .insert(key, (inputs, tol.to_bits(), open, result));
+        }
         result
     }
 
@@ -639,15 +706,18 @@ impl<'a> EnergyBridge<'a> {
         self.losses.map(|loss| loss.lengths[1])
     }
 
-    /// The downstream stage: the given tailwater raised to the critical
-    /// candidate, or the critical candidate. A submerged-curve tailwater
+    /// The downstream stage: the supplied tailwater raised to the critical
+    /// candidate, or the minimum-energy critical stage for an automatic boundary. A submerged-curve tailwater
     /// below critical starts from critical (`beaver-slope-2` curve 1: points
     /// 10 to 14, tailwater 203.486908 below critical 203.4892 at 63.15 cfs,
     /// are bitwise only from critical; points 2 to 9 have tailwater above
     /// critical).
     pub fn start_stage(&mut self, flow: f32, tailwater: Option<f32>) -> Result<f32> {
         ensure!(flow.is_finite() && flow > 0.0, "invalid bridge discharge");
+        let previous = self.critical[0].lowest_energy;
+        self.critical[0].lowest_energy = previous || tailwater.is_none();
         let critical = self.critical_stage(0, flow);
+        self.critical[0].lowest_energy = previous;
         match tailwater {
             Some(stage) => match critical {
                 Ok(c) if stage < c => Ok(c),
@@ -660,6 +730,15 @@ impl<'a> EnergyBridge<'a> {
     /// Calculate the standard-step candidate for a specified flow and optional
     /// downstream stage. An absent tailwater starts at the critical candidate.
     pub fn solve(&mut self, flow: f32, tailwater: Option<f32>) -> Result<EnergyProfile> {
+        self.solve_profile(flow, tailwater, false)
+    }
+
+    pub(super) fn solve_profile(
+        &mut self,
+        flow: f32,
+        tailwater: Option<f32>,
+        automatic_boundary: bool,
+    ) -> Result<EnergyProfile> {
         ensure!(flow.is_finite() && flow > 0.0, "invalid bridge discharge");
         let downstream = match tailwater {
             Some(stage) => stage,
@@ -759,8 +838,15 @@ impl<'a> EnergyBridge<'a> {
                         .with_context(|| format!("bridge section {}", face + 1))?,
                 )
             } else if breaks.is_empty() {
-                // No break: the copy solve stands when it converged.
-                solve_step(self, StepInit::default())
+                // The unbroken upstream face of a sloped deck can keep its
+                // start-of-call critical record. Recomputing critical depth
+                // from a trial can select a different starting branch.
+                let critical = if face == 2 && self.reuse_upstream_face_critical {
+                    call_critical[face]
+                } else {
+                    None
+                };
+                solve_step(self, StepInit { critical })
                     .ok()
                     .filter(|s| s.converged)
             } else {
@@ -799,7 +885,13 @@ impl<'a> EnergyBridge<'a> {
                     // step 2, is bitwise only with Q on the known side there;
                     // round 12, Q3). `B1_SF_COPY_TABLE` keeps (Q K) / K.
                     if !env_flag!("B1_SF_COPY_TABLE") {
-                        step.point = step.point.with_exact_flow_word();
+                        step.point = if automatic_boundary && face == 2 {
+                            // The approach step takes the upstream face's
+                            // accepted discharge and its corresponding velocity head.
+                            step.point.with_exact_discharge()
+                        } else {
+                            step.point.with_exact_flow_word()
+                        };
                     }
                     step
                 }
@@ -963,4 +1055,148 @@ fn pier_base_adjust(row: &mut [f32; VALUE_COLUMNS], piers: &[Vec<[f32; 2]>], sta
 /// Exact-geometry evaluator row of one section (diagnostics).
 pub fn section_row(section: &Section, stage: f32) -> Result<[f32; VALUE_COLUMNS]> {
     Ok(PreparedSection::new(section)?.at_unpacked(stage))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ElevationGrid;
+
+    fn rectangular_section() -> Section {
+        Section {
+            id: "rect".into(),
+            reach: ["R".into(), "1".into()],
+            rs: "1".into(),
+            points: vec![[0.0, 20.0], [0.0, 10.0], [10.0, 10.0], [10.0, 20.0]],
+            manning: vec![[0.0, 0.03]],
+            banks: [0.0, 10.0],
+            flow_slices: [0; 3],
+            levees: [None; 2],
+            grid: ElevationGrid {
+                start: 10.0,
+                increment: 1.0,
+                count: 11,
+            },
+            lengths: [10.0; 3],
+            ineffective: Vec::new(),
+            obstructions: Vec::new(),
+            unsupported: Vec::new(),
+            manning_irregular: None,
+            pilot: None,
+            inline_auxiliary: false,
+            lid: None,
+            walls_above_both_ends: false,
+        }
+    }
+
+    #[test]
+    fn simple_approach_reuses_same_flow_critical_and_rejects_large_velocity_head() {
+        struct Energy {
+            stages: Vec<f32>,
+            offset: f32,
+        }
+
+        impl CriticalEnergy for Energy {
+            fn energy(&mut self, stage: f32, _: bool) -> f32 {
+                self.stages.push(stage);
+                16.0 + self.offset + (stage - 15.0).powi(2)
+            }
+
+            fn energies_with_moved_breaks(&mut self, _: f32, _: f32, _: [f32; 3]) -> [f32; 3] {
+                unreachable!("this section has no breaks")
+            }
+        }
+
+        let section = rectangular_section();
+        assert!(CriticalInputs::from_section(&section).no_breaks);
+        let mut depth = f32::INFINITY;
+        let mut energy = Energy {
+            stages: Vec::new(),
+            offset: 0.0,
+        };
+        let first = critical::parabolic_approach_critical(
+            &section,
+            &mut energy,
+            100.0,
+            0.01,
+            &mut depth,
+            None,
+        )
+        .unwrap();
+        assert!((first.stage - 15.0).abs() < 0.01);
+        assert_eq!(depth.to_bits(), (first.stage - section.invert()).to_bits());
+        energy.stages.clear();
+        let hit = critical::parabolic_approach_critical(
+            &section,
+            &mut energy,
+            100.0,
+            0.01,
+            &mut depth,
+            Some((first.stage, 100.0)),
+        )
+        .unwrap();
+        assert_eq!(
+            energy.stages,
+            [first.stage - 0.05, first.stage + 0.05, first.stage]
+        );
+        assert_eq!(hit.stage.to_bits(), first.stage.to_bits());
+        energy.offset = 16.0;
+        assert!(
+            critical::parabolic_approach_critical(
+                &section,
+                &mut energy,
+                101.0,
+                0.01,
+                &mut depth,
+                Some((first.stage, 100.0))
+            )
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn upper_break_interval_rejects_copy_stage_at_or_below_critical() -> Result<()> {
+        let section = rectangular_section();
+        let loss = ReachLoss {
+            lengths: [10.0; 3],
+            contraction: 0.1,
+            expansion: 0.3,
+            friction: Friction::AverageSlope,
+        };
+        let mut bridge = EnergyBridge::new([&section; 4], [20.0; 4], [loss; 3], false)?;
+        let flow = 100.0;
+        let known = bridge.at(0, 15.0, flow)?;
+        let candidate = bridge.at(1, 14.0, flow)?;
+        let solve_step = |_bridge: &mut EnergyBridge<'_>, _init: StepInit| {
+            Ok(energy::Step {
+                point: candidate,
+                residual: 0.0,
+                iterations: 2,
+                converged: true,
+                first: 14.0,
+                slope: 0.0,
+            })
+        };
+
+        let subcritical =
+            bridge.standard_step_intervals(1, flow, known, &[12.0], Some((13.0, 3.0)), &solve_step);
+        assert_eq!(subcritical.map(|s| s.point.stage), Some(14.0));
+
+        assert!(
+            bridge
+                .standard_step_intervals(1, flow, known, &[12.0], Some((15.0, 5.0)), &solve_step)
+                .is_none()
+        );
+        assert!(
+            bridge
+                .standard_step_intervals(1, flow, known, &[12.0], Some((14.0, 4.0)), &solve_step)
+                .is_none()
+        );
+        assert!(
+            bridge
+                .standard_step_intervals(1, flow, known, &[12.0], None, &solve_step)
+                .is_none()
+        );
+        Ok(())
+    }
 }

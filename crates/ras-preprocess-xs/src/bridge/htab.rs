@@ -7,6 +7,7 @@ use anyhow::{Result, ensure};
 use super::generator::{
     cleanup_headwater, extension_flow, free_flow_grid, lower_tailwater, tailwaters,
 };
+use super::geometry::BridgeGeometry;
 use super::range::{RangeRecord, RangeTrial};
 use super::solver::{BridgeSolver, Call, MethodCode};
 use super::submerged;
@@ -37,7 +38,41 @@ pub struct FreeFlow {
     pub calls: Vec<Call>,
 }
 
-fn trial(call: &Call) -> RangeTrial {
+fn trial(call: &Call, geometry: &BridgeGeometry) -> RangeTrial {
+    let mut envelope = [
+        Some(call.low.energy_stage),
+        call.low.yarnell_stage.filter(|_| call.low.yarnell_valid),
+        call.low.momentum_stage.filter(|_| call.low.momentum_valid),
+    ]
+    .into_iter()
+    .flatten()
+    .filter(|stage| stage.is_finite())
+    .reduce(f32::min);
+    // A water-surface transition with automatic method selection can use a
+    // provisional Yarnell stage below the roadway as the upper bracket once
+    // the low-flow solutions have crossed the low chord. This stage bounds
+    // the search independently of which method supplies the final headwater.
+    if geometry.high_flow.eg_criteria == 0.0
+        && geometry.methods.selected == 0
+        && let Some(upper) = envelope.filter(|stage| *stage > geometry.chords[1].0)
+        && let Some(stage) = call
+            .low
+            .yarnell_stage
+            .filter(|stage| *stage < geometry.deck_low[1])
+    {
+        envelope = Some(upper.max(stage));
+    }
+    // When Standard Step supplies the low-flow result and pressure flow is
+    // enabled, its energy grade controls the low-chord bracket for an
+    // energy-grade pressure criterion. When high flow is Standard Step
+    // (`high_energy`), the water surface brackets the low chord.
+    if !geometry.methods.high_energy
+        && geometry.high_flow.eg_criteria > 0.5
+        && call.low.method == MethodCode::StandardStep
+        && call.energy_energy.is_finite()
+    {
+        envelope = Some(call.energy_energy);
+    }
     RangeTrial {
         flow: call.flow,
         stage: call.headwater,
@@ -45,17 +80,7 @@ fn trial(call: &Call) -> RangeTrial {
         // Block 2 compares the pressure-method energy when high
         // flow was computed.
         pressure_energy: call.pressure.as_ref().map(|p| p.pressure_energy),
-        // Block 3: the lower envelope of the low-flow method stages
-        // (energy, Yarnell and momentum; beaver-yarnell Qlow 13,919.55).
-        envelope: [
-            Some(call.low.energy_stage),
-            call.low.yarnell_stage.filter(|_| call.low.yarnell_valid),
-            call.low.momentum_stage.filter(|_| call.low.momentum_valid),
-        ]
-        .into_iter()
-        .flatten()
-        .filter(|s| s.is_finite())
-        .reduce(f32::min),
+        envelope,
     }
 }
 
@@ -87,6 +112,7 @@ pub struct SubmergedCurve {
 /// updated after every the native routine call of the curve but the end-rule solve.
 #[derive(Clone, Copy, Debug)]
 struct Bracket {
+    use_energy_grade: bool,
     q_h: f32,
     q_l: f32,
     s_h: f32,
@@ -107,8 +133,9 @@ const UNSET: f32 = 3.4e38;
 const RATIO_TOLERANCE: f32 = 0.001;
 
 impl Bracket {
-    fn new() -> Self {
+    fn new(use_energy_grade: bool) -> Self {
         Self {
+            use_energy_grade,
             q_h: UNSET,
             q_l: 0.0,
             s_h: UNSET,
@@ -122,12 +149,11 @@ impl Bracket {
         }
     }
 
-    /// One result. Bridge field C is taken as 0 (Beaver), so the compared
-    /// stage is the low-flow headwater, else the final one. The
-    /// unexercised "field D set, run field E clear" skip is not modelled.
+    /// Bracket the transition using the low-flow method's pressure criterion.
+    /// The bracket records the selected headwater for table storage.
     fn update(&mut self, call: &Call) {
         self.converged = false;
-        let mut v = compared_headwater(call);
+        let mut v = compared_headwater(call, self.use_energy_grade);
         if v >= 1e38 || v.is_nan() {
             v = call.headwater;
         }
@@ -157,12 +183,28 @@ fn pressure_side(method: MethodCode) -> bool {
     matches!(method, MethodCode::PressureWeir | MethodCode::Pressure)
 }
 
-/// The low-flow ("compared") headwater of a call: the low-flow method's
-/// stage before the high-flow override.
-fn compared_headwater(call: &Call) -> f32 {
+/// The level used for comparison before the high-flow method takes over.
+fn compared_headwater(call: &Call, use_energy_grade: bool) -> f32 {
     match call.low.method {
+        MethodCode::StandardStep if use_energy_grade => {
+            super::solver::pressure_criterion_level(call.low.energy_stage, call.energy_energy, 1.0)
+        }
         MethodCode::StandardStep => call.low.energy_stage,
         _ => call.low.stage,
+    }
+}
+
+/// The elevation used to bracket the pressure transition.
+fn transition_target(
+    low_upstream: f32,
+    deck_low: [f32; 2],
+    roadway_floor: f32,
+    prescribed_maximum: bool,
+) -> f32 {
+    if !prescribed_maximum && roadway_floor < low_upstream {
+        roadway_floor
+    } else {
+        deck_low[0].max(deck_low[1]) + 0.01
     }
 }
 
@@ -176,33 +218,44 @@ impl BridgeSolver<'_> {
         calls: &mut Vec<Call>,
         q: f32,
     ) -> Result<()> {
-        let call = self.call(q, None)?;
-        record.classify(trial(&call));
-        calls.push(call);
+        record.classify(self.evaluate_range_trial(calls, q)?);
         Ok(())
+    }
+
+    fn evaluate_range_trial(&mut self, calls: &mut Vec<Call>, q: f32) -> Result<RangeTrial> {
+        let call = self.call(q, None)?;
+        let result = trial(&call, self.geometry());
+        calls.push(call);
+        Ok(result)
     }
 
     /// The range search: block 1 (Qmax), the Qmax/100 and
     /// Qmax/1000 probes, then the block-2 transition trials.
     pub fn range(&mut self) -> Result<Range> {
         let g = self.geometry();
-        let [(_, hc_ds), (lc_us, hc_us)] = g.chords;
+        let [_, (lc_us, _)] = g.chords;
         let max_flow = g.high_flow.max_flow;
         let finite = max_flow.is_finite() && max_flow > 0.0;
-        // Block 2 target: bridge field F, the higher high chord + 0.01
-        // (216.939987 on Beaver: the first two transition trials 16,953.03
-        // and 9,258.886 are bitwise only with it).
+        let open_seed = g.is_sloped_deck_standard_step();
         let mut record = RangeRecord::new(
             finite.then_some(max_flow),
             g.hw_max,
-            hc_us.max(hc_ds) + 0.01,
+            transition_target(lc_us, g.deck_low, g.upstream_deck_floor(), finite),
             lc_us,
         );
         let mut calls = Vec::new();
         if finite {
-            self.range_call(&mut record, &mut calls, max_flow)?;
+            // The first prescribed-flow trial of a deck-only sloped bridge
+            // uses the open profile for the provisional critical guard.
+            // Keep the roof and roadway on the real record and in the tables.
+            let copy_open = self.energy_mut().copy_open_channel;
+            self.energy_mut().copy_open_channel = copy_open || open_seed;
+            let first = self.range_call(&mut record, &mut calls, max_flow);
+            self.energy_mut().copy_open_channel = copy_open;
+            first?;
         } else {
             self.nan_start(&mut record, &mut calls)?;
+            record.seed_headwater(|q| self.evaluate_range_trial(&mut calls, q))?;
         }
         let mut k = 0;
         while !record.headwater.done && k < MAX_TRIALS {
@@ -239,7 +292,11 @@ impl BridgeSolver<'_> {
         Ok(Range {
             maximum,
             transition: record.transition_flow(),
-            low: record.low_flow(),
+            low: if record.low_chord.above.1 >= 1e38 {
+                maximum
+            } else {
+                record.low_flow()
+            },
             carry: record.low_chord.above.1,
             calls,
         })
@@ -257,7 +314,10 @@ impl BridgeSolver<'_> {
         // of the previous the native routine call, possibly another structure's) and
         // run field H, set to the upstream face's deck top; only the upstream
         // face is evaluated.
-        let road = &g.high_flow.roadways[0];
+        let road = g
+            .authored_upstream_roadway
+            .as_ref()
+            .unwrap_or(&g.high_flow.roadways[0]);
         let deck_top = g.deck_low[1];
         let stale = self.stale_receiving;
         let w = |e: f32| match stale {
@@ -357,7 +417,8 @@ impl BridgeSolver<'_> {
         // Point 1 (Q = 0): the upstream section bed + 0.01 (four of four
         // native tables).
         headwater[0] = g.sections()[3].invert() + 0.01;
-        tailwater[0] = headwater[0];
+        // The zero-flow knot of the tailwater grid uses the downstream bed.
+        tailwater[0] = g.sections()[0].invert() + 0.01;
         let last = *headwater.last().expect("solved points");
         if last < hw_max {
             flow.push(extension_flow(*flow.last().expect("flows")));
@@ -564,7 +625,9 @@ impl BridgeSolver<'_> {
         curves: &[SubmergedCurve],
         capacity: usize,
     ) -> Vec<super::finalize::Curve> {
-        use super::finalize::{Curve, extend_short_curves, finalize, separate_pressure_curves};
+        use super::finalize::{
+            Curve, extend_short_curves, finalize_with_methods, separate_pressure_curves,
+        };
         let mut solved: Vec<Curve> = curves
             .iter()
             .map(|c| Curve::new(c.flow.clone(), c.headwater.clone()))
@@ -574,7 +637,14 @@ impl BridgeSolver<'_> {
         extend_short_curves(&mut solved, capacity);
         let reference = Curve::new(free.flow.clone(), free.headwater.clone());
         let seed = free.flow[1] / 4.0;
-        finalize(&solved, &reference, self.geometry().hw_max, seed, capacity)
+        finalize_with_methods(
+            &solved,
+            &reference,
+            self.geometry().hw_max,
+            seed,
+            capacity,
+            &methods,
+        )
     }
 
     /// The submerged curves:
@@ -610,8 +680,10 @@ impl BridgeSolver<'_> {
         ensure!(n >= 3, "too few submerged points requested");
         let mut out = Vec::with_capacity(curves as usize);
         let mut carry = free.range.carry;
+        let mut headwater_flow_limit = f32::INFINITY;
         for tailwater in tailwaters(lower, maximum, curves) {
-            let limit = submerged::flow_limit(&free.tailwater, &free.flow, tailwater);
+            let limit = submerged::flow_limit(&free.tailwater, &free.flow, tailwater)
+                .min(headwater_flow_limit);
             let q = submerged::first_grid(n, seed, limit);
             let mut h = vec![submerged::UNDEFINED; q.len()];
             let mut m = vec![0u8; q.len()];
@@ -624,8 +696,16 @@ impl BridgeSolver<'_> {
                 h[..count].to_vec(),
                 m[..count].to_vec(),
             );
+            let reached_headwater_limit = !stopped && h[count - 1] >= g.hw_max;
+            if reached_headwater_limit {
+                // The next tailwater grid stops at or below the discharge
+                // that first reached the headwater limit on this grid.
+                headwater_flow_limit = q[count - 1];
+            }
             let mut refined = false;
-            if stopped && let Some((rq, mut rh, mut rm)) = submerged::refine(&q, &h, &m, n, seed) {
+            if (stopped || reached_headwater_limit)
+                && let Some((rq, mut rh, mut rm)) = submerged::refine(&q, &h, &m, n, seed)
+            {
                 refined = true;
                 let (count, x, _) =
                     self.run_grid(&rq, &mut rh, &mut rm, tailwater, free, &mut calls)?;
@@ -634,7 +714,7 @@ impl BridgeSolver<'_> {
                 h = rh[..count].to_vec();
                 m = rm[..count].to_vec();
             }
-            let mut bracket = Bracket::new();
+            let mut bracket = Bracket::new(self.geometry().high_flow.eg_criteria > 0.5);
             for call in &calls {
                 bracket.update(call);
             }
@@ -709,5 +789,61 @@ impl BridgeSolver<'_> {
             carry = (k >= 2).then(|| c.flow[k - 2]);
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Bracket, Call, MethodCode};
+    use crate::bridge::solver::Headwater;
+
+    #[test]
+    fn submerged_transition_uses_authored_standard_step_pressure_criterion() {
+        let call = Call {
+            flow: 250.0,
+            method: MethodCode::Pressure,
+            headwater: 12.5,
+            energy: 14.0,
+            low: Headwater {
+                stage: 10.5,
+                method: MethodCode::StandardStep,
+                tailwater: 3.0,
+                energy_stage: 10.5,
+                yarnell_stage: None,
+                yarnell_valid: false,
+                yarnell_energy: None,
+                momentum_stage: None,
+                momentum_valid: false,
+                momentum_error: None,
+            },
+            energy_stages: None,
+            energy_energy: 11.25,
+            pressure: None,
+            failed: false,
+        };
+
+        let mut by_stage = Bracket::new(false);
+        by_stage.update(&call);
+        assert_eq!(by_stage.s_h, 10.5);
+
+        let mut by_energy_grade = Bracket::new(true);
+        by_energy_grade.update(&call);
+        assert_eq!(by_energy_grade.s_h, 11.25);
+        assert_eq!(by_energy_grade.q_h, 250.0);
+        assert_eq!(by_energy_grade.rec_h, 12.5);
+    }
+}
+
+#[cfg(test)]
+mod transition_target_tests {
+    use super::*;
+
+    #[test]
+    fn automatic_range_with_a_low_roadway_brackets_the_crest() {
+        let deck_low = [89.0, 88.0];
+        let target = transition_target(74.0, deck_low, 73.0, false);
+        assert_eq!(target, 73.0);
+        assert_eq!(transition_target(74.0, deck_low, 73.0, true), 89.0 + 0.01);
+        assert_eq!(transition_target(74.0, deck_low, 75.0, false), 89.0 + 0.01);
     }
 }

@@ -489,6 +489,7 @@ fn build_opening_bridges(
                         faces: [ds_face, us_face],
                         transitions,
                         roadway,
+                        upstream_lid: None,
                         friction,
                     })
                     .with_context(|| format!("{}: bridge opening {}", crossing.name, index + 1))?;

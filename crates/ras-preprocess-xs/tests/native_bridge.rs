@@ -104,6 +104,183 @@ fn check(
 
 const KENTWOOD: &str = "Beaver Creek, Kentwood (5.4)";
 
+#[test]
+fn bald_eagle_lock_haven_deck_only() -> Result<()> {
+    use ras_commander_fast_preprocess_xs::bridge::{cleanup_headwater, htab_requests};
+
+    let name = "Bald Eagle Cr., Lock Haven (103051)";
+    let path = root()
+        .join("be-bar-103051-deck-only")
+        .join("BaldEagleDamBrk.g08.hdf");
+    if !path.is_file() {
+        fixture_policy::missing(format_args!("bridge HTAB {}", path.display()));
+        return Ok(());
+    }
+    let hdf = GeometryHdf::open(&path)?;
+    let bridge = read_bridges(&hdf, Friction::AverageConveyance)?
+        .into_iter()
+        .find(|(id, _)| id == name)
+        .expect("bridge present")
+        .1?;
+    let request = htab_requests(&hdf)?
+        .into_iter()
+        .find(|request| request.name == name)
+        .expect("bridge HTAB request present");
+    let (info, values) = table(&path, name)?;
+    let (native_info, info_remainder) = info.as_chunks::<2>();
+    let (native_values, values_remainder) = values.as_chunks::<2>();
+    assert!(info_remainder.is_empty() && values_remainder.is_empty());
+    assert_eq!(native_info.len(), 51);
+    assert_eq!(native_values.len(), 884);
+    let [0, 51] = native_info[0] else {
+        panic!("expected a 51-row native free-flow curve")
+    };
+    let native_free = &native_values[..51];
+
+    let mut cached = BridgeSolver::new(&bridge, true)?;
+    let mut cold = BridgeSolver::new(&bridge, false)?;
+    let mut replay = Vec::new();
+    for &[q, _] in &native_free[1..50] {
+        let stage = cold.solve(q, None)?.stage;
+        assert_eq!(cached.solve(q, None)?.stage.to_bits(), stage.to_bits());
+        replay.push(stage);
+    }
+    let pattern = |stages: &[f32], native: &[[f32; 2]]| -> String {
+        assert_eq!(stages.len(), native.len());
+        stages
+            .iter()
+            .zip(native)
+            .map(|(stage, row)| {
+                if stage.to_bits() == row[1].to_bits() {
+                    '1'
+                } else {
+                    '0'
+                }
+            })
+            .collect()
+    };
+    assert_eq!(
+        pattern(&replay, &native_free[1..50]),
+        "0011111111111111111111111111111111111110001110011"
+    );
+    assert!(replay[46] < replay[45]);
+    cleanup_headwater(&mut replay);
+    assert_eq!(replay[46].to_bits(), replay[45].to_bits());
+    assert_eq!(
+        pattern(&replay, &native_free[1..50]).matches('1').count(),
+        42
+    );
+    let max_cleaned_error = replay
+        .iter()
+        .zip(&native_free[1..50])
+        .map(|(stage, row)| (stage - row[1]).abs())
+        .fold(0.0f32, f32::max);
+    assert_eq!(max_cleaned_error, 0.003_112_793);
+
+    let mut solver = BridgeSolver::new(&bridge, false)?;
+    let free = solver.free_flow(request.free_flow_points)?;
+    assert_eq!(free.range.maximum.to_bits(), 700_000.0f32.to_bits());
+    assert_eq!(free.range.low.to_bits(), native_free[24][0].to_bits());
+    assert_eq!(
+        free.range.transition.map(f32::to_bits),
+        Some(native_free[29][0].to_bits())
+    );
+    assert!(
+        free.flow
+            .iter()
+            .map(|q| q.to_bits())
+            .eq(native_free.iter().map(|row| row[0].to_bits()))
+    );
+    assert_eq!(
+        pattern(&free.headwater, native_free),
+        "111111111111111111111111111111111111111100011100111"
+    );
+
+    let curves = solver.submerged(&free, request.curves, request.curve_points, request.tw_max)?;
+    let stored = solver.stored_curves(&free, &curves, request.curve_points as usize + 200);
+    let mut packed_info = vec![[0, i32::try_from(free.flow.len())?]];
+    let mut packed_values = free
+        .flow
+        .iter()
+        .zip(&free.headwater)
+        .map(|(&q, &h)| [q, h].map(f32::to_bits))
+        .collect::<Vec<_>>();
+    let mut submerged_pattern = String::new();
+    for (curve, &[offset, count]) in stored.iter().zip(&native_info[1..]) {
+        assert_eq!(curve.q.len(), curve.h.len());
+        packed_info.push([
+            i32::try_from(packed_values.len())?,
+            i32::try_from(curve.q.len())?,
+        ]);
+        let start = usize::try_from(offset)?;
+        let count = usize::try_from(count)?;
+        let bits = curve
+            .q
+            .iter()
+            .zip(&curve.h)
+            .map(|(&q, &h)| [q, h].map(f32::to_bits));
+        submerged_pattern.push(if curve.q.len() != count {
+            '0'
+        } else if bits.clone().eq(native_values[start..start + count]
+            .iter()
+            .map(|row| row.map(f32::to_bits)))
+        {
+            '1'
+        } else {
+            'v'
+        });
+        packed_values.extend(bits);
+    }
+    assert_eq!(stored.len(), 50);
+    assert_eq!(
+        submerged_pattern,
+        "111111111111111111111v1111vvvvv00000001vv11v111111"
+    );
+    assert_eq!(packed_info.len(), native_info.len());
+    assert_eq!(
+        packed_info
+            .iter()
+            .zip(native_info)
+            .filter(|(a, b)| a == b)
+            .count(),
+        32
+    );
+    assert_eq!(packed_values.len(), 862);
+    Ok(())
+}
+
+/// The deck-only Bald Eagle sloped-soffit fixture uses `Use High Standard Step`
+/// and a sloped deck soffit, so production admission must refuse it explicitly
+/// while diagnostic comparison (`bald_eagle_lock_haven_deck_only`) remains available.
+#[test]
+fn bald_eagle_lock_haven_deck_only_is_refused_by_production_admission() -> Result<()> {
+    use ras_commander_fast_preprocess_xs::bridge::{
+        validate_flat_bridge, validate_flat_bridge_structure,
+    };
+
+    let name = "Bald Eagle Cr., Lock Haven (103051)";
+    let path = root()
+        .join("be-bar-103051-deck-only")
+        .join("BaldEagleDamBrk.g08.hdf");
+    if !path.is_file() {
+        fixture_policy::missing(format_args!("bridge HTAB {}", path.display()));
+        return Ok(());
+    }
+    let hdf = GeometryHdf::open(&path)?;
+    let whole_err = validate_flat_bridge(&hdf).unwrap_err();
+    assert!(
+        whole_err.to_string().contains("expected one bridge"),
+        "unexpected whole-geometry refusal: {whole_err:#}"
+    );
+    let bridge_err = validate_flat_bridge_structure(&hdf, name).unwrap_err();
+    let msg = bridge_err.to_string();
+    assert!(
+        msg.contains("Use High Standard Step") && msg.contains("sloped soffit"),
+        "unexpected bridge-record refusal: {msg}"
+    );
+    Ok(())
+}
+
 /// Every point of the free-flow table is bitwise: 23 Yarnell answers, then
 /// six energy answers (Yarnell invalid above the low chord).
 #[test]
@@ -129,7 +306,7 @@ fn bald_eagle_rectangular_openings() -> Result<()> {
         "Bald Eagle, Loc Hav (36713)",
         mode,
         None,
-        "00111111111111111100000000000",
+        "00111111111111111111111101111",
         0.0037,
     )?;
     check(
@@ -138,7 +315,7 @@ fn bald_eagle_rectangular_openings() -> Result<()> {
         "Bald Eagle, Loc Hav (58780)",
         mode,
         None,
-        "000011111111111111111100001001010",
+        "000011111111111111111111111111111",
         0.0017,
     )
 }
@@ -357,46 +534,49 @@ fn beaver_sluice_weir_points() -> Result<()> {
     Ok(())
 }
 
-/// The stored submerged curves from Rust's own free-flow curve, submerged
-/// solves, transition trials, the native routine and finalizer
-/// against the native table, one
-/// character per curve: '1' bitwise, 'v' same count, '0' different count.
-/// the native routine lowers each curve against the one above, so curves 31 to 37
-/// inherit the differences that start in curve 38 (`beaver-slope-2` call
-/// 732, pressure plus weir without the sluice, 6.9e-4 ft).
+/// Compare each stored submerged curve generated by Rust from the geometry
+/// with the native table. Each character summarizes one curve: '1' means
+/// bitwise equal, 'v' means the values differ with the same row count, and
+/// '0' means the row count differs.
 #[test]
 fn generated_stored_curves() -> Result<()> {
     let mut failures = Vec::new();
-    for (case, friction, expected) in [
+    for (case, friction, expected, packed_bitwise) in [
         (
             "beaver-slope-1",
             Friction::AverageConveyance,
-            "111111111111111111111111111111vvvvvvvvvvv000v00000",
+            "11111111111111111111111111111111111111111111111111",
+            true,
         ),
         (
             "beaver-slope-2",
             Friction::AverageSlope,
-            "111111111111111111111111111111vvvvvvvvvvv000000000",
+            "11111111111111111111111111111111111111111111111111",
+            true,
         ),
         (
             "beaver-slope-3",
             Friction::GeometricMean,
-            "111111111111111111111111111111vvvvvvvvvvv000v00000",
+            "11111111111111111111111111111111111111v11v11vvvvvv",
+            false,
         ),
         (
             "beaver-slope-4",
             Friction::HarmonicMean,
-            "1111111111111111111111111111111vvvvvvvvvv000000000",
+            "11111111111111111111111111111111111111111111111111",
+            false,
         ),
         (
             "beaver-pressure-weir",
             Friction::AverageConveyance,
-            "111111111111111111111111111111vvvvvvvvvvv000v00000",
+            "11111111111111111111111111111111111111111111111111",
+            true,
         ),
         (
             "beaver-momentum",
             Friction::AverageConveyance,
-            "1111111111111111111111111111111111vvv111v100000000",
+            "1111111111111111111111111111111111vvv111v111111111",
+            false,
         ),
     ] {
         let path = root().join(case).join("beaver.g01.hdf");
@@ -436,6 +616,33 @@ fn generated_stored_curves() -> Result<()> {
         eprintln!("B1 stored {case}: {pattern}");
         if pattern != expected {
             failures.push(format!("{case}: {pattern} (expected {expected})"));
+        }
+        if packed_bitwise {
+            let mut packed_info = Vec::with_capacity(2 * (stored.len() + 1));
+            let mut packed_values = Vec::with_capacity(values.len());
+            let mut offset = 0i32;
+            packed_info.push(offset);
+            packed_info.push(i32::try_from(free.flow.len())?);
+            offset += i32::try_from(free.flow.len())?;
+            for (&q, &h) in free.flow.iter().zip(&free.headwater) {
+                packed_values.push(q.to_bits());
+                packed_values.push(h.to_bits());
+            }
+            for curve in &stored {
+                packed_info.push(offset);
+                packed_info.push(i32::try_from(curve.q.len())?);
+                offset += i32::try_from(curve.q.len())?;
+                for (&q, &h) in curve.q.iter().zip(&curve.h) {
+                    packed_values.push(q.to_bits());
+                    packed_values.push(h.to_bits());
+                }
+            }
+            assert_eq!(packed_info, info, "{case}: packed Info");
+            assert_eq!(
+                packed_values,
+                values.iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
+                "{case}: packed Values"
+            );
         }
     }
     assert!(failures.is_empty(), "{failures:#?}");
@@ -479,8 +686,7 @@ fn fast_unsteady_fixture_bridges() -> Result<()> {
                 .clone()
         };
         assert!(
-            reason("Butte Cr., Butte Cr. (0.22)")
-                .is_some_and(|r| r.contains("single rectangular deck opening")),
+            reason("Butte Cr., Butte Cr. (0.22)").is_none(),
             "{case}: {status:?}"
         );
         assert!(
@@ -502,6 +708,116 @@ fn fast_unsteady_fixture_bridges() -> Result<()> {
                 "{case} {name}"
             );
         }
+    }
+    Ok(())
+}
+
+#[test]
+fn butte_creek_automatic_maximum_discharge() -> Result<()> {
+    let path = root()
+        .join("junctionhyd-p01")
+        .join("JunctionHydraulics.g01.hdf");
+    if !path.is_file() {
+        fixture_policy::missing(format_args!("bridge HTAB {}", path.display()));
+        return Ok(());
+    }
+    let name = "Butte Cr., Butte Cr. (0.22)";
+    let hdf = GeometryHdf::open(&path)?;
+    let bridge = read_bridges(&hdf, Friction::AverageConveyance)?
+        .into_iter()
+        .find(|(id, _)| id == name)
+        .expect("Butte Creek bridge")
+        .1?;
+    let range = BridgeSolver::new(&bridge, false)?.range()?;
+    for (i, flow, stage, energy) in [
+        (0, 15_074.023_f32, 94.662_62_f32, 97.210_815_f32),
+        (6, 7_824.962_f32, 90.140_366_f32, 91.833_984_f32),
+    ] {
+        let call = &range.calls[i];
+        assert_eq!(call.flow.to_bits(), flow.to_bits());
+        assert_eq!(call.headwater.to_bits(), stage.to_bits());
+        assert_eq!(call.energy.to_bits(), energy.to_bits());
+    }
+    let control_flow = range.maximum / 100.0;
+    let control = range
+        .calls
+        .iter()
+        .find(|call| call.flow == control_flow)
+        .expect("low-flow range trial");
+    assert_eq!(
+        control.method,
+        ras_commander_fast_preprocess_xs::bridge::MethodCode::Momentum
+    );
+    assert!((control.headwater - 74.773_8).abs() <= 0.002);
+    assert!((range.transition.expect("pressure transition") - 622.961_7).abs() <= 0.32);
+    assert!((range.low - 302.799_07).abs() <= 0.02);
+    let (info, values) = table(&path, name)?;
+    let last_free_flow_row = usize::try_from(info[0] + info[1] - 1)?;
+    assert_eq!(
+        range.maximum.to_bits(),
+        values[2 * last_free_flow_row].to_bits()
+    );
+    Ok(())
+}
+
+/// The blank inlet coefficient uses the native depth-ratio curve. Compare
+/// both columns of the generated free-flow and submerged blocks, including
+/// the range and tailwater grids.
+#[test]
+fn fall_river_automatic_sluice_coefficient() -> Result<()> {
+    use ras_commander_fast_preprocess_xs::bridge::htab_requests;
+
+    let path = root()
+        .join("junctionhyd-p01")
+        .join("JunctionHydraulics.g01.hdf");
+    if !path.is_file() {
+        fixture_policy::missing(format_args!("bridge HTAB {}", path.display()));
+        return Ok(());
+    }
+    let hdf = GeometryHdf::open(&path)?;
+    let name = "Fall River, Lower Reach (9.55)";
+    let req = htab_requests(&hdf)?
+        .into_iter()
+        .find(|request| request.name == name)
+        .expect("Fall River HTAB request");
+    let bridge = read_bridges(&hdf, Friction::AverageConveyance)?
+        .into_iter()
+        .find(|(id, _)| id == name)
+        .expect("Fall River bridge")
+        .1?;
+    assert!(bridge.high_flow.cd_sluice.is_nan());
+    let mut solver = BridgeSolver::new(&bridge, false)?;
+    let free = solver.free_flow(req.free_flow_points)?;
+    let (index, packed) = table(&path, name)?;
+    let native = |curve: usize| {
+        let offset = index[2 * curve] as usize;
+        let rows = index[2 * curve + 1] as usize;
+        &packed[2 * offset..2 * (offset + rows)]
+    };
+    let bits = |flow: &[f32], stage: &[f32]| {
+        flow.iter()
+            .zip(stage)
+            .flat_map(|(&q, &w)| [q.to_bits(), w.to_bits()])
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        bits(&free.flow, &free.headwater),
+        native(0).iter().map(|q| q.to_bits()).collect::<Vec<_>>()
+    );
+
+    let curves = solver.submerged(&free, req.curves, req.curve_points, req.tw_max)?;
+    let stored = solver.stored_curves(&free, &curves, req.curve_points as usize + 200);
+    assert_eq!(stored.len() + 1, index.len() / 2);
+    for (i, curve) in stored.iter().enumerate() {
+        assert_eq!(
+            bits(&curve.q, &curve.h),
+            native(i + 1)
+                .iter()
+                .map(|q| q.to_bits())
+                .collect::<Vec<_>>(),
+            "submerged curve {}",
+            i + 1
+        );
     }
     Ok(())
 }

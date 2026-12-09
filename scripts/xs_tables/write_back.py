@@ -58,9 +58,10 @@ XS = "Geometry/Cross Sections"
 PROPERTY_TABLES = f"{XS}/Property Tables"
 FLOW = f"{XS}/Flow Distribution"
 XSEC_PROPERTIES = "Geometry/GeomPreprocess/XSEC Properties"
-STRUCTURE_ATTRIBUTES = "Geometry/Structures/Attributes"
-STRUCTURE_TABLES = "Geometry/Structures/Property Tables"
-CULVERT_ATTRIBUTES = "Geometry/Structures/Culvert Groups/Attributes"
+STRUCTURES = "Geometry/Structures"
+STRUCTURE_ATTRIBUTES = f"{STRUCTURES}/Attributes"
+STRUCTURE_TABLES = f"{STRUCTURES}/Property Tables"
+CULVERT_ATTRIBUTES = f"{STRUCTURES}/Culvert Groups/Attributes"
 SLICES = ("Area", "Conveyance", "Flow Normalized Velocity Factor",
           "Flow Normalized Shear Factor", "Top Width", "Wetted Perimeter")
 PROPERTIES_F4 = ("ELV", "Priessman Elevation", "Priessman Width", "SLGCH", "SLGV",
@@ -85,6 +86,12 @@ AUTHORED = (
     "Geometry/Storage Areas/Polygon Points", "Geometry/2D Flow Areas/Attributes",
     "Geometry/Pump Stations/Attributes", "Geometry/Pumps/Attributes",
     "Geometry/SA Connections/Attributes", "Geometry/Pipe Networks/Attributes",
+)
+# Only bridge bundles depend on these authored datasets.
+BRIDGE_AUTHORED = (
+    f"{STRUCTURES}/Bridge Coefficient Attributes",
+    f"{STRUCTURES}/Pier Attributes",
+    f"{STRUCTURES}/Pier Data",
 )
 NODE_FIELDS = (("River", 16), ("Reach", 16), ("Station", 8), ("Name", 16), ("Type", 16))
 HTAB_VARIABLES = (
@@ -461,10 +468,11 @@ def input_fingerprint(d: h5py.Dataset | None) -> dict | None:
 
 def check_source_inputs(f: h5py.File, manifest: dict, role: str) -> None:
     recorded = manifest.get("source_inputs")
+    authored = AUTHORED + (BRIDGE_AUTHORED if manifest.get("bridge") is not None else ())
     _check(isinstance(recorded, dict) and "units_system" in recorded
            and isinstance(recorded.get("datasets"), dict),
            "bundle is missing authored input fingerprints; regenerate the bundle")
-    paths = set(AUTHORED)
+    paths = set(authored)
     if not storage_rating_entries(manifest) and CULVERT_ATTRIBUTES not in recorded["datasets"]:
         paths.remove(CULVERT_ATTRIBUTES)
     _check(recorded["datasets"].keys() == paths,
@@ -636,9 +644,84 @@ def write(f: h5py.File, manifest: dict, arrays: dict[str, np.ndarray]) -> None:
         f.attrs[CORRECTIONS_ATTRIBUTE] = np.bytes_(";".join(c["id"] for c in manifest["corrections"]))
 
 
+def load_bridge(bundle: Path, manifest: dict, conn_arrays: dict) -> tuple | None:
+    spec = manifest.get("bridge")
+    if spec is None:
+        return None
+    name = spec["structure"]
+    _check(isinstance(name, str) and name and "/" not in name and "\x00" not in name
+           and name not in {".", ".."}, "invalid bridge group")
+    for leaf, field in (("IBCIX", "internal_boundary"), ("N2IBC", "solver_station")):
+        table = conn_arrays[f"{GEOM_PREPROCESS}/IBC_CON/{leaf}"]
+        _check(table.shape == (1,) and int(table[0]) == spec[field] and int(table[0]) > 0,
+               f"bridge {field} differs from generated connectivity")
+    packed = []
+    for leaf, dtype in (("info", "<i4"), ("values", "<f4")):
+        dataset = spec[leaf]
+        _check(dataset["file"] == f"bridge-{leaf}.bin" and dataset["dtype"] == dtype,
+               f"invalid bridge {leaf} file or type")
+        shape = tuple(dataset["shape"])
+        _check(len(shape) == 2 and type(shape[0]) is int and shape[0] > 0 and shape[1] == 2,
+               f"invalid bridge {leaf} shape")
+        packed.append(np.fromfile(bundle / dataset["file"], dtype=dtype).reshape(shape))
+    info, values = packed
+    _check(info.shape[0] >= 2 and np.isfinite(values).all(), "incomplete bridge family")
+    _packed(info, values.shape[0], "bridge Info")
+    return spec, info, values
+
+
+def write_bridge(f: h5py.File, family: tuple) -> dict:
+    spec, info, values = family
+    name = spec["structure"]
+    rows = f[STRUCTURE_ATTRIBUTES][:]
+    _check(len(rows) == 1 and rows[0]["Type"].strip() == b"Bridge"
+           and rows[0]["Groupname"].decode().strip() == name,
+           "bridge family must correspond to the single authored bridge")
+    group = f.require_group(STRUCTURE_TABLES)
+    _check(all(key == name for key in group), "unexpected structure rating family in target")
+    if name in group:
+        del group[name]
+    group.attrs["NRCF"] = np.int32(1)
+    table = group.create_group(name)
+    for leaf, array in (("Info", info), ("Values", values)):
+        table.create_dataset(leaf, data=array)
+    edited_date = rows[0]["Last Edited"].strip()
+    for key, val, dtype in (
+        ("Edited Date/Time", edited_date, "S18"),
+        ("Friction Slope Method", b"Average Conveyance", "S18"),
+        ("Encroachment", b"False", "S5"),
+    ):
+        create_attr(table, key, np.array(val, dtype=dtype))
+    for key, val in (
+        ("Free Flow points", info[0, 1]),
+        ("IB Curve Number", spec["internal_boundary"]),
+        ("Max number Submerged points", info[1:, 1].max()),
+        ("Number Curves", len(info)),
+        ("SSN ID", spec["solver_station"]),
+        ("Total number points", len(values)),
+    ):
+        table.attrs[key] = np.int32(val)
+    return {f"{table.name.lstrip('/')}/{leaf}": array
+            for leaf, array in (("Info", info), ("Values", values))}
+
+
+def check_bridge_plan(spec: dict) -> None:
+    plan = spec.get("plan")
+    _check(isinstance(plan, dict) and isinstance(plan.get("path"), str)
+           and isinstance(plan.get("sha256"), str),
+           "bridge bundle is missing the qualified plan fingerprint; regenerate the bundle")
+    path = Path(plan["path"])
+    _check(path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == plan["sha256"],
+           "qualified bridge plan differs from the bundle-time input; regenerate the bundle")
+
+
 def write_back(target: Path, bundle: Path, output: Path, check_source: bool = True) -> dict:
     manifest, arrays = load_bundle(bundle)
     conn, conn_arrays = load_connectivity(bundle, manifest)
+    bridge = load_bridge(bundle, manifest, conn_arrays)
+    if bridge is not None:
+        check_bridge_plan(bridge[0])
+    bridge_arrays = {}
     if output.exists():
         raise FileExistsError(output)
     source = Path(manifest["geometry_hdf"]) if check_source else None
@@ -661,6 +744,8 @@ def write_back(target: Path, bundle: Path, output: Path, check_source: bool = Tr
             write(f, manifest, arrays)
             if conn:
                 write_connectivity(f, conn, conn_arrays)
+            if bridge is not None:
+                bridge_arrays = write_bridge(f, bridge)
         with h5py.File(tmp, "r") as f:
             ratings = storage_rating_entries(manifest)
             if manifest.get("inline_count", 0) and not ratings:
@@ -676,7 +761,7 @@ def write_back(target: Path, bundle: Path, output: Path, check_source: bool = Tr
                     for attr, value in expected.items():
                         if family.attrs[attr] != value:
                             raise RuntimeError(f"{group}@{attr} failed readback")
-            for name, a in arrays.items():
+            for name, a in (arrays | bridge_arrays).items():
                 d = f[name]
                 if d.shape != a.shape or d[()].tobytes() != a.astype(d.dtype).tobytes():
                     raise RuntimeError(f"{name} failed exact readback")
@@ -689,14 +774,14 @@ def write_back(target: Path, bundle: Path, output: Path, check_source: bool = Tr
                     raise RuntimeError(f"{group}@{attr} failed readback")
         after = dataset_hashes(tmp)
         changed = sorted(k for k in before.keys() | after.keys() if before.get(k) != after.get(k))
-        untouched = [k for k in changed if k not in arrays and k not in conn_arrays]
+        untouched = [k for k in changed if k not in arrays and k not in conn_arrays and k not in bridge_arrays]
         if untouched:
             raise RuntimeError(f"datasets outside the bundle changed: {untouched[:5]}")
         with open(output, "xb") as out, open(tmp, "rb") as src:
             shutil.copyfileobj(src, out, 1 << 20)
     finally:
         tmp.unlink(missing_ok=True)
-    rec["datasets_written"] = sorted(arrays) + sorted(conn_arrays)
+    rec["datasets_written"] = sorted(arrays) + sorted(conn_arrays) + sorted(bridge_arrays)
     rec["connectivity_groups_replaced"] = conn.get("groups", [])
     rec["datasets_changed_values"] = changed
     rec["datasets_tracked"] = len(after)

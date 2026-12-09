@@ -37,6 +37,7 @@ mod culvert_htab;
 mod inspect;
 mod notices;
 mod pipes;
+mod qualified_bridges;
 mod qualified_culverts;
 mod scope;
 mod stage1;

@@ -173,7 +173,7 @@ pub struct Args {
     /// HDF's sibling without the `.hdf` extension.
     #[arg(long)]
     text_geometry: Option<PathBuf>,
-    /// Authored .p## unsteady plan for the qualified culvert path. Defaults to its unique sibling.
+    /// Authored .p## unsteady plan for qualified bridge or culvert preprocessing. Defaults to its unique sibling.
     #[arg(long)]
     plan: Option<PathBuf>,
 }
@@ -386,14 +386,27 @@ fn run_impl(
     let culvert = qualify_culverts(common, || {
         qualified_culverts::qualify(&g, args.plan.as_deref(), "all", args.report.as_deref())
     })?;
-    let scope = crate::scope::enforce(
+    let bridge = if common.allow_unqualified.is_empty() {
+        crate::qualified_bridges::qualify(
+            &g,
+            args.plan.as_deref(),
+            args.power_body,
+            args.report.as_deref(),
+        )?
+    } else {
+        None
+    };
+    let scope = crate::scope::enforce_with_structures(
         &g,
         &args.g_hdf,
         "all",
         common,
         &version,
         args.report.as_deref(),
-        culvert.is_some(),
+        crate::scope::QualifiedStructures {
+            culverts: culvert.is_some(),
+            bridge: bridge.is_some(),
+        },
     )?;
     if args.mixed_river_replay {
         validate_mixed_river_replay(&g, &scope, args, &version)?;
@@ -475,6 +488,9 @@ fn run_impl(
     } else {
         None
     };
+    if let Some(bridge) = &bridge {
+        bridge.check_inputs(&g)?;
+    }
     // In mixed Storage Area + 2D geometries (no 1D river reaches), compute
     // `Geometry/Storage Areas/Polygon Area` before writing anything so an absent or unreadable
     // storage-area table fails closed rather than silently omitting Polygon Area.
@@ -1101,8 +1117,11 @@ fn run_impl(
     if let Some(t) = &one_d {
         report["one_d"] = match &bundle {
             Some(b) => {
-                let mut summary =
-                    t.write(&b.dir.join(ONE_D_BUNDLE), args.storage_association_replay)?;
+                let mut summary = t.write_with_bridge(
+                    &b.dir.join(ONE_D_BUNDLE),
+                    args.storage_association_replay,
+                    bridge.as_ref(),
+                )?;
                 summary["bundle"] = json!(ONE_D_BUNDLE);
                 summary
             }
@@ -1114,6 +1133,9 @@ fn run_impl(
             Some(bundle) => culvert.write_bundle(&bundle.dir.join("culverts"), &args.g_hdf)?,
             None => json!({"structure": culvert.name, "curves": culvert.family.info.len()}),
         };
+    }
+    if let Some(bridge) = &bridge {
+        report["bridge"] = bridge.summary();
     }
     if let Some(b) = bundle {
         if let Some(pipes) = rebuilt_pipes {

@@ -66,6 +66,15 @@ impl WeirSection {
             .map(|m| m[0])
             .filter(|&x| x < banks[0] || x > banks[1])
             .collect();
+        Self::with_cuts(points, manning_cuts, blocks, submergence_power)
+    }
+
+    fn with_cuts(
+        points: Vec<[f32; 2]>,
+        manning_cuts: Vec<f32>,
+        blocks: &[crate::IneffectiveBlock],
+        submergence_power: f32,
+    ) -> Self {
         let moved = blocks
             .iter()
             .map(|b| {
@@ -206,12 +215,12 @@ fn submergence(z: f32, head: f32, receiving_energy: f32, receiving_stage: f32) -
 }
 
 impl Roadway {
-    /// Spans from the face's ground and deck: breaks at the Manning stations,
+    /// Spans from the face's ground and deck: breaks at the supplied stations,
     /// the deck stations, the ground ends and where the ground crosses the
     /// deck. Crest = max(deck, ground) at each end.
     pub fn build(
         ground: &[[f32; 2]],
-        manning: &[[f32; 2]],
+        breakpoints: &[[f32; 2]],
         deck: &[[f32; 2]],
         banks: [f32; 2],
         coefficient: f32,
@@ -231,15 +240,24 @@ impl Roadway {
                 (None, None) => f32::NAN,
             }
         };
-        let mut stations: Vec<f32> = manning.iter().map(|m| m[0]).collect();
+        let mut stations: Vec<f32> = breakpoints.iter().map(|p| p[0]).collect();
         stations.extend(deck.iter().map(|p| p[0]));
         stations.push(first);
         stations.push(last);
         // Ground points above the deck, and the crossings of the two.
-        for pair in ground.windows(2) {
+        for (i, pair) in ground.windows(2).enumerate() {
             let ([x1, z1], [x2, z2]) = (pair[0], pair[1]);
             let d1 = at(deck, x1);
-            if z1 > d1 {
+            // A deck crossing can occur at an existing ground vertex.
+            // Keep that contact when an adjacent segment contributes ground
+            // above the deck. A vertex along a flat crest adds no break.
+            let crest_contact = z1 == d1
+                && (z2 > at(deck, x2)
+                    || i.checked_sub(1).is_some_and(|j| {
+                        let [x, z] = ground[j];
+                        z > at(deck, x)
+                    }));
+            if z1 > d1 || crest_contact {
                 stations.push(x1);
             }
             if x2 <= x1 {
@@ -294,6 +312,36 @@ impl Roadway {
             coefficient,
             section: None,
         }
+    }
+
+    /// The automatic discharge range integrates the authored roadway panels.
+    /// The lid retains station breaks where the deck profile collapses collinear points.
+    pub(super) fn for_range(
+        &self,
+        ground: &[[f32; 2]],
+        deck: &[[f32; 2]],
+        lid: &[[f32; 2]],
+    ) -> Option<Self> {
+        let mut roadway = Self::build(ground, lid, deck, self.banks, self.coefficient);
+        if roadway.spans == self.spans {
+            return None;
+        }
+        if let Some(section) = &self.section {
+            let mut points = Vec::new();
+            for span in &roadway.spans {
+                if points.last() != Some(&[span.left, span.crest_left]) {
+                    points.push([span.left, span.crest_left]);
+                }
+                points.push([span.right, span.crest_right]);
+            }
+            roadway.section = Some(WeirSection::with_cuts(
+                points,
+                section.manning_cuts.clone(),
+                &section.blocks,
+                section.submergence_power,
+            ));
+        }
+        Some(roadway)
     }
 
     /// The roadway of a culvert: the weir core receives the upstream
@@ -581,20 +629,38 @@ struct State {
     el_streak: u32,
     fu: bool,
     fl: bool,
-    /// The last opening trial evaluated the weir (it passed both early
-    /// energy tests).
-    weired: bool,
 }
 
-/// Bracket changes from the pressure-plus-weir initialiser the native routine
-///
-/// the opening bound Q - W at the tested break. The energy fields
-/// are for experiments; native leaves the energy bounds unchanged.
+/// Optional split bounds from an ineffective-flow break.
+/// The flow bound is the total discharge less the roadway discharge.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct SplitInit {
+    pub ql: Option<f32>,
     pub qu: Option<f32>,
     pub el: Option<f32>,
     pub eu: Option<f32>,
+}
+
+impl SplitInit {
+    /// Tighten the split bracket using the opening flow evaluated at
+    /// the roadway discharge corresponding to a break elevation.
+    pub(super) fn at_roadway_break(opening: f32, break_energy: f32, opening_energy: f32) -> Self {
+        if opening_energy <= break_energy {
+            Self {
+                ql: Some(opening),
+                el: Some(opening_energy),
+                eu: Some(break_energy + 0.05),
+                ..Self::default()
+            }
+        } else {
+            Self {
+                qu: Some(opening),
+                el: Some(break_energy - 0.05),
+                eu: Some(opening_energy),
+                ..Self::default()
+            }
+        }
+    }
 }
 
 /// Opening-Q trial. Returns true when accepted.
@@ -613,7 +679,6 @@ fn opening_trial(
     weir: &mut dyn FnMut(f32) -> WeirFlow,
 ) -> bool {
     let e_o = opening(qo);
-    s.weired = false;
     if e_o <= face_high || (5.0 * base_tol) + e_o <= s.el {
         s.ql = qo;
         s.su = 0;
@@ -637,7 +702,6 @@ fn opening_trial(
         return false;
     }
     let w = weir(e_o);
-    s.weired = true;
     split.trials.push(SplitTrial::Opening {
         flow: qo,
         energy: e_o,
@@ -728,8 +792,10 @@ pub fn pressure_weir_split(
         el_streak: 0,
         fu: false,
         fl: false,
-        weired: false,
     };
+    if let Some(ql) = init.ql {
+        s.ql = ql;
+    }
     if let Some(qu) = init.qu {
         s.qu = qu;
     }
@@ -744,13 +810,15 @@ pub fn pressure_weir_split(
     let mut half = tol / 2.0;
 
     // Preparatory trials.
-    let saved = warm.filter(|(o, w)| near(o + w, flow, 0.5 * flow));
-    let mut qo = match saved {
-        Some((o, w)) => (o / (o + w)) * flow,
-        None => (s.qu + s.ql) * 0.5,
-    };
+    let saved = warm
+        .filter(|(o, w)| near(o + w, flow, 0.5 * flow))
+        .map(|(o, w)| ((o / (o + w)) * flow, o + w))
+        .filter(|&(qo, _)| s.ql < qo && qo < s.qu);
+    // The saved split can seed the first trial over a wider range than it
+    // can limit the second trial.
+    let limit_step = saved.is_some_and(|(_, total)| near(total, flow, 0.2 * flow));
+    let mut qo = saved.map_or_else(|| (s.qu + s.ql) * 0.5, |(qo, _)| qo);
     for trial in 0..2 {
-        let before = (s.ql, s.qu);
         let done = opening_trial(
             &mut s,
             &mut split,
@@ -770,13 +838,11 @@ pub fn pressure_weir_split(
         }
         if trial == 0 {
             let mid = (s.qu + s.ql) / 2.0;
-            // After an early energy failure the second trial is the midpoint.
-            qo = if saved.is_some() && s.weired {
-                if s.qu != before.1 {
-                    mid.max(qo - (qo - s.ql) * 0.1)
-                } else {
-                    mid.min((s.qu - qo) * 0.1 + qo)
-                }
+            // Limit the step only when the first trial established an energy bound.
+            qo = if limit_step && s.fl {
+                keep_min((s.qu - qo) * 0.1 + qo, mid)
+            } else if limit_step && s.fu {
+                keep_max(qo - (qo - s.ql) * 0.1, mid)
             } else {
                 mid
             };
@@ -1067,7 +1133,36 @@ pub fn stage_from_energy_within(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn roadway_break_tightens_the_opening_and_energy_bounds() {
+        let below = super::SplitInit::at_roadway_break(500.0, 15.0, 14.0);
+        assert_eq!((below.ql, below.qu), (Some(500.0), None));
+        assert_eq!((below.el, below.eu), (Some(14.0), Some(15.05)));
+
+        let above = super::SplitInit::at_roadway_break(500.0, 15.0, 16.0);
+        assert_eq!((above.ql, above.qu), (None, Some(500.0)));
+        assert_eq!((above.el, above.eu), (Some(14.95), Some(16.0)));
+    }
+
     use super::*;
+
+    #[test]
+    fn automatic_range_retains_authored_panels() {
+        let ground = [[0.0, 10.0], [20.0, 6.0], [80.0, 6.0], [100.0, 10.0]];
+        let deck = [[0.0, 8.0], [100.0, 8.0]];
+        let lid = [[0.0, 5.0], [30.0, 5.0], [30.0, 7.0], [100.0, 7.0]];
+        let roughness = [[0.0, 0.03], [30.0, 0.04], [50.0, 0.035]];
+        let road = Roadway::build(&ground, &roughness, &deck, [30.0, 50.0], 2.6);
+        let seed = road.for_range(&ground, &deck, &lid).unwrap();
+        assert_eq!(
+            seed.spans
+                .iter()
+                .map(|span| [span.left, span.right])
+                .collect::<Vec<_>>(),
+            [[0.0, 10.0], [10.0, 30.0], [30.0, 90.0], [90.0, 100.0]],
+        );
+        assert!(seed.for_range(&ground, &deck, &lid).is_none());
+    }
 
     /// Beaver downstream face spans with the native crossing station.
     fn beaver() -> Roadway {
@@ -1113,6 +1208,17 @@ mod tests {
         let deck = [[1723.0f32, 216.93], [1824.0, 216.93]];
         let road = Roadway::build(&ground, &[], &deck, [0.0, 0.0], 2.6);
         assert_eq!(road.spans[0].right.to_bits(), 1813.89905f32.to_bits());
+    }
+
+    #[test]
+    fn roadway_keeps_ground_contact_at_a_vertex() {
+        let ground = [[0.0, 9.0], [1.0, 5.0], [2.0, 5.0], [4.0, 3.0]];
+        let deck = [[0.0, 5.0], [4.0, 5.0]];
+        let road = Roadway::build(&ground, &[], &deck, [0.0, 4.0], 2.6);
+        assert_eq!(road.spans.len(), 2);
+        assert_eq!(road.spans[0].right, 1.0);
+        assert_eq!(road.spans[0].crest_right, 5.0);
+        assert_eq!(road.spans[1].left, 1.0);
     }
 
     /// Bald Eagle 58780 upstream face: the deck
@@ -1178,6 +1284,133 @@ mod tests {
         );
     }
 
+    #[test]
+    fn sluice_update_weights_the_trial_depth_before_the_discharge_correction() {
+        let stage = next_sluice_stage(20.0, 10.0, 0.653, 1.2);
+        assert_eq!(stage.to_bits(), 0x41d7_1092);
+    }
+
+    #[test]
+    fn automatic_sluice_coefficient_uses_the_stage_ratio() {
+        let s = Sluice {
+            coefficient_area: f32::NAN,
+            reference: 70.0,
+            opening_top: 80.0,
+            bed: 68.0,
+            low_chord: 80.0,
+            critical: 76.0,
+        };
+        assert_eq!(inlet_discharge_coefficient(1.05), 0.27);
+        assert_eq!(inlet_discharge_coefficient(1.078), 0.338);
+        assert_eq!(inlet_discharge_coefficient(1.7), 0.5);
+        let coefficient = inlet_discharge_coefficient(1.2);
+        let area = 200.0;
+        let stage = 82.0;
+        let hv = 1.25;
+        let fixed = Sluice {
+            coefficient_area: area * coefficient,
+            ..s
+        };
+        assert_eq!(
+            inlet_flow(&s, stage, hv, Some(area)),
+            sluice_flow(&fixed, stage, hv)
+        );
+    }
+
+    #[test]
+    fn range_roadway_preserves_blocks_with_extra_lid_panels() {
+        let ground = [[0.0, 0.0], [10.0, 0.0]];
+        let deck = [[0.0, 2.0], [10.0, 2.0]];
+        let lid = [[0.0, 1.0], [6.0, 1.0], [10.0, 1.0]];
+        let banks = [0.0, 10.0];
+        let blocks = [crate::IneffectiveBlock {
+            left: 0.0,
+            right: 4.0,
+            elevation: 4.0,
+            permanent: false,
+        }];
+        let roadway = Roadway::from_section(
+            WeirSection::new(deck.to_vec(), &[], banks, &blocks, 1.0),
+            banks,
+            1.0,
+        );
+        let range = roadway.for_range(&ground, &deck, &lid).unwrap();
+        let section = range.section.as_ref().unwrap();
+        assert_eq!(
+            section.intervals(3.0),
+            [(4.0, 6.0, None), (6.0, 10.0, None)]
+        );
+        assert_eq!(range.flow(3.0, 0.0, 0.0).total, 6.0);
+    }
+
+    #[test]
+    fn first_warm_trial_stays_strictly_inside_initialized_flow_bracket() {
+        for (warm, expected) in [
+            (20.0, 50.0),
+            (25.0, 50.0),
+            (40.0, 40.0),
+            (75.0, 50.0),
+            (80.0, 50.0),
+        ] {
+            let split = pressure_weir_split(
+                100.0,
+                100.0,
+                0.0,
+                0.0,
+                SplitControl {
+                    tol: 0.01,
+                    flow_tol: 0.001,
+                    cap: 0,
+                },
+                Some((warm, 100.0 - warm)),
+                SplitInit {
+                    ql: Some(25.0),
+                    qu: Some(75.0),
+                    ..SplitInit::default()
+                },
+                |_| 50.0,
+                |_| WeirFlow::default(),
+            );
+            let SplitTrial::Opening { flow, .. } = split.trials[0] else {
+                panic!("expected first opening trial");
+            };
+            assert_eq!(flow, expected);
+        }
+    }
+
+    #[test]
+    fn scheduler_limits_the_second_trial_only_for_a_close_saved_split() {
+        for (warm, energy, weir_flow, expected) in [
+            ((40.0, 40.0), 50.0, 0.0, 55.0),
+            ((25.0, 25.0), 50.0, 0.0, 75.0),
+            ((40.0, 40.0), 0.0, 0.0, 75.0),
+            ((40.0, 40.0), 50.0, 60.0, 45.0),
+        ] {
+            let split = pressure_weir_split(
+                100.0,
+                100.0,
+                0.0,
+                0.0,
+                SplitControl {
+                    tol: 0.01,
+                    flow_tol: 0.001,
+                    cap: 0,
+                },
+                Some(warm),
+                SplitInit::default(),
+                |_| energy,
+                |_| WeirFlow {
+                    total: weir_flow,
+                    ..WeirFlow::default()
+                },
+            );
+            let SplitTrial::Opening { flow, .. } = split.trials[1] else {
+                panic!("expected two opening trials");
+            };
+            assert_eq!(flow, expected, "saved split {warm:?}, energy {energy}");
+        }
+    }
+
     /// The Qmax window of the range search: two preparatory trials and nine
     /// scheduler trials, converging on the ninth.
     #[test]
@@ -1226,16 +1459,59 @@ pub struct Sluice {
     pub critical: f32,
 }
 
+/// Discharge coefficient as a function of upstream depth divided by the
+/// opening depth (the sluice-gate curve in the HEC-RAS Hydraulic Reference
+/// Manual). HEC-RAS 7.0.2 clamps the coefficient outside the interpolation
+/// interval.
+fn inlet_discharge_coefficient(depth_ratio: f32) -> f32 {
+    const CURVE: [(f32, f32); 13] = [
+        (1.0, 0.1),
+        (1.024, 0.2),
+        (1.058, 0.3),
+        (1.078, 0.338),
+        (1.1, 0.37),
+        (1.128, 0.4),
+        (1.163, 0.425),
+        (1.2, 0.443),
+        (1.245, 0.46),
+        (1.3, 0.474),
+        (1.4, 0.485),
+        (1.5, 0.494),
+        (1.7, 0.5),
+    ];
+    if depth_ratio <= 1.05 {
+        return 0.27;
+    }
+    if depth_ratio >= 1.7 {
+        return 0.5;
+    }
+    if depth_ratio.is_nan() {
+        return f32::NAN;
+    }
+    let i = CURVE.partition_point(|&(depth, _)| depth < depth_ratio);
+    let (x1, y1) = CURVE[i - 1];
+    let (x2, y2) = CURVE[i];
+    super::table::ip(x1, y1, x2, y2, depth_ratio)
+}
+
 /// Sluice discharge at a trial stage: `hv` is the upstream
 /// section's velocity head there at the total discharge.
 pub fn sluice_flow(s: &Sluice, stage: f32, hv: f32) -> f32 {
+    inlet_flow(s, stage, hv, None)
+}
+
+fn inlet_flow(s: &Sluice, stage: f32, hv: f32, automatic_area: Option<f32>) -> f32 {
     let d = stage - s.reference;
     let h = s.opening_top - s.reference;
     let radicand = ((d - h / 2.0) + hv) * TWICE_GRAVITY;
     if radicand <= 0.0 {
         return 0.01;
     }
-    (f64::from(radicand).powf(0.5) as f32) * s.coefficient_area
+    let coefficient_area = match automatic_area {
+        Some(area) => area * inlet_discharge_coefficient(d / h),
+        None => s.coefficient_area,
+    };
+    (f64::from(radicand).powf(0.5) as f32) * coefficient_area
 }
 
 /// Result of one B_PR_SL call.
@@ -1263,8 +1539,30 @@ pub fn sluice_stage(
     tol: f32,
     flow_tol: f32,
     cap: u32,
+    hv: impl FnMut(f32) -> f32,
+) -> SluiceStage {
+    sluice_stage_with_area(s, flow, start, ineffective, tol, flow_tol, cap, None, hv)
+}
+
+// Weight the trial depth before applying the discharge correction.
+fn next_sluice_stage(stage: f32, bed: f32, discharge_ratio: f32, weight: f32) -> f32 {
+    let weighted_depth = (stage - bed) * weight;
+    (1.0 - discharge_ratio * discharge_ratio) * weighted_depth + stage
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn sluice_stage_with_area(
+    s: &Sluice,
+    flow: f32,
+    start: f32,
+    ineffective: Option<f32>,
+    tol: f32,
+    flow_tol: f32,
+    cap: u32,
+    automatic_area: Option<f32>,
     mut hv: impl FnMut(f32) -> f32,
 ) -> SluiceStage {
+    let mut discharge = |stage| inlet_flow(s, stage, hv(stage), automatic_area);
     let bed = s.bed;
     let floor = ((s.opening_top - bed) / 2.0 + bed)
         .max(s.low_chord)
@@ -1293,7 +1591,7 @@ pub fn sluice_stage(
     loop {
         i += 1;
         z = z.max(lo);
-        let q = sluice_flow(s, z, hv(z));
+        let q = discharge(z);
         let r = q / flow;
         if (1.0 - r).abs() <= flow_tol {
             return SluiceStage {
@@ -1321,7 +1619,7 @@ pub fn sluice_stage(
         let mut next = match skip {
             Some(v) => v,
             None => {
-                let v = ((1.0 - r * r) * (z - bed)) * weight + z;
+                let v = next_sluice_stage(z, bed, r, weight);
                 weight += 0.1;
                 v
             }
@@ -1342,7 +1640,7 @@ pub fn sluice_stage(
     loop {
         k += 1;
         z = (lo + hi) / 2.0;
-        let q = sluice_flow(s, z, hv(z));
+        let q = discharge(z);
         let r = q / flow;
         if (1.0 - r).abs() <= flow_tol || hi - lo <= tol {
             return SluiceStage {

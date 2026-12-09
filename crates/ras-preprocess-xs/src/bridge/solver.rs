@@ -11,11 +11,12 @@ use anyhow::Result;
 
 use anyhow::{Context, ensure};
 
+use super::momentum::{momentum_profile_with_control, momentum_reference_stages};
 use super::pressure::{
     Sluice, SplitControl, SplitInit, WeirFlow, energy_root, orifice_energy, pressure_weir_split,
-    select_face, sluice_stage,
+    select_face, sluice_stage_with_area,
 };
-use super::{BridgeGeometry, EnergyBridge, YarnellReading, momentum_profile, yarnell_stage};
+use super::{BridgeGeometry, EnergyBridge, YarnellReading, yarnell_stage};
 
 /// Native method codes (bridge-methods specification Section 9).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,7 +40,7 @@ pub struct PressureSolution {
     pub pressure_energy: f32,
     pub split: Option<super::pressure::Split>,
     pub face: u8,
-    /// Submergence veto or a failed split.
+    /// The roadway flow exceeds the bridge's maximum weir submergence.
     pub vetoed: bool,
     /// The last sluice iteration failed.
     pub failed: bool,
@@ -96,11 +97,28 @@ pub struct BridgeSolver<'a> {
     /// end-rule solve's own method code on its point. Native (false, the
     /// default) leaves slot i + 1's previous code there.
     pub correct_transition_codes: bool,
-    /// run field D: set when a computed momentum answer fails its validity
-    /// test. It is not cleared between calls, so
-    /// every later momentum answer of the run is invalid too
-    ///.
+    /// Whether the run has rejected a subcritical momentum result. A
+    /// critical-control profile has its own validity check.
     pub momentum_invalid: bool,
+}
+
+fn roadway_coupling_elevation(
+    [(low_ds, high_ds), (low_us, high_us)]: [(f32, f32); 2],
+    [road_ds, road_us]: [f32; 2],
+    tailwater: Option<f32>,
+) -> f32 {
+    // When the imposed tailwater covers both roadway crests below the
+    // low chords, roadway flow can bypass the pressurized bridge opening.
+    let roadway = road_ds.max(road_us);
+    let crest = match tailwater {
+        Some(stage) if roadway < low_ds.min(low_us) && stage > roadway => roadway,
+        _ => high_ds.max(high_us),
+    };
+    crest + 0.01
+}
+
+pub(super) fn pressure_criterion_level(stage: f32, energy: f32, fraction: f32) -> f32 {
+    (energy - stage) * fraction + stage
 }
 
 impl<'a> BridgeSolver<'a> {
@@ -147,13 +165,23 @@ impl<'a> BridgeSolver<'a> {
     ) -> Result<PressureSolution> {
         let g = self.geometry;
         let high = &g.high_flow;
-        let tailwater = self.energy.start_stage(flow, tailwater)?;
-        // run field C: the exact-geometry energy of the downstream section.
+        let [(lc_ds, hc_ds), (lc_us, _)] = g.chords;
+        let explicit_tailwater = tailwater.is_some();
+        let mut tailwater = self.energy.start_stage(flow, tailwater)?;
+        if !explicit_tailwater && tailwater >= lc_ds {
+            // A drowned opening uses the minimum-energy receiving depth.
+            let inputs = &mut self.energy.critical[0];
+            let original = std::mem::replace(&mut inputs.lowest_energy, true);
+            let receiving = self.energy.critical(0, flow);
+            self.energy.critical[0].lowest_energy = original;
+            if receiving.stage >= lc_ds && receiving.stage.is_finite() {
+                tailwater = receiving.stage;
+            }
+        }
         let downstream_energy = self.energy.exact_energy(0, tailwater, flow)?;
         let beds = g.sections().each_ref().map(|s| s.invert() + 0.01);
-        let [(lc_ds, hc_ds), (lc_us, hc_us)] = g.chords;
-        let a_us = self.energy.path_area(2, lc_us.max(beds[2]))?;
-        let a_ds = self.energy.path_area(1, lc_ds.max(beds[1]))?;
+        let a_us = self.energy.pressure_opening_area(2, lc_us.max(beds[2]))?;
+        let a_ds = self.energy.pressure_opening_area(1, lc_ds.max(beds[1]))?;
         let opening_area = a_us.min(a_ds);
         ensure!(
             (0.001..3.0e38).contains(&high.cd_pressure),
@@ -185,7 +213,7 @@ impl<'a> BridgeSolver<'a> {
             .filter(|b| !b.permanent)
             .map(|b| b.elevation)
             .fold(None, |m: Option<f32>, e| Some(m.map_or(e, |m| m.max(e))));
-        let mut first_call = true;
+        let released = std::cell::Cell::new(false);
         let debug = std::env::var("B1_PR_DEBUG").is_ok_and(|v| {
             v.split(',')
                 .any(|f| f.parse::<f32>().is_ok_and(|f| f == flow))
@@ -195,15 +223,16 @@ impl<'a> BridgeSolver<'a> {
         // the native routine: the opening energy at an opening discharge. On the sluice
         // path it is the upstream section's energy (total discharge) at the
         // last evaluated sluice stage.
-        let mut opening = |energy: &mut EnergyBridge<'_>, q: f32| -> f32 {
+        let opening = |energy: &mut EnergyBridge<'_>, q: f32| -> f32 {
             let ep = orifice_energy(q, cd, opening_area, tailwater);
             let Some(s) = sluice.as_ref() else { return ep };
-            let start = if std::mem::take(&mut first_call) {
-                ineffective
-            } else {
+            let start = if released.get() {
                 ineffective.map(|_| s.bed)
+            } else {
+                ineffective
             };
-            let r = sluice_stage(s, q, ep, start, 0.01, 0.001, 20, |z| {
+            let automatic_area = high.cd_sluice.is_nan().then_some(a_us);
+            let r = sluice_stage_with_area(s, q, ep, start, 0.01, 0.001, 20, automatic_area, |z| {
                 energy.path_velocity_head(3, z, flow).unwrap_or(f32::NAN)
             });
             last_sluice.set(Some((r.stage, r.failed)));
@@ -216,7 +245,11 @@ impl<'a> BridgeSolver<'a> {
             energy.path_energy(3, r.last, flow).unwrap_or(f32::NAN)
         };
         let pressure_energy = opening(&mut self.energy, flow);
-        let d4 = hc_ds.max(hc_us) + 0.01;
+        let d4 = roadway_coupling_elevation(
+            g.chords,
+            high.roadways.each_ref().map(|road| road.lowest_crest()),
+            explicit_tailwater.then_some(tailwater),
+        );
         let convert = |energy: &mut EnergyBridge<'_>, target: f32| -> Result<(f32, f32)> {
             let entry = match std::env::var("B1_CONVERT_ENTRY").as_deref() {
                 Ok("energy") => energy.last_stages().map_or(f32::INFINITY, |s| s[3]),
@@ -240,7 +273,7 @@ impl<'a> BridgeSolver<'a> {
                     // (no sluice): the native routine overwrites the working
                     // record before z1 is formed, so z1 = Et - the critical
                     // velocity head.
-                    let (z, e) = if env_flag!("B1_CONVERT_EA630_ONLY") {
+                    let (z, _) = if env_flag!("B1_CONVERT_EA630_ONLY") {
                         convert(&mut self.energy, pressure_energy)?
                     } else {
                         let hv_c = self.energy.exact_velocity_head(3, critical.stage, flow)?;
@@ -259,7 +292,9 @@ impl<'a> BridgeSolver<'a> {
                             hv_c,
                         )?
                     };
-                    (z, e, false)
+                    // The orifice relation supplies the energy of the pressure
+                    // solution. The stage search converges to a tolerance.
+                    (z, pressure_energy, false)
                 }
             };
             return Ok(PressureSolution {
@@ -276,15 +311,40 @@ impl<'a> BridgeSolver<'a> {
                 failed,
             });
         }
+        // The drowned roadway uses the downstream approach's interpolated
+        // energy in its weir submergence correction. Below the downstream high
+        // chord the correction uses the exact receiving section energy.
+        let receiving_energy = if tailwater >= hc_ds {
+            self.energy.path_energy(0, tailwater, flow)?
+        } else {
+            downstream_energy
+        };
         let roads = &high.roadways;
+        let roadway = |face: usize, energy: f32| {
+            let road = &roads[face];
+            // Once the upstream blocks release, integrate the authored crest panels.
+            if face == 0
+                && let Some(authored) = &g.authored_upstream_roadway
+                && road.section.as_ref().is_none_or(|section| {
+                    section
+                        .blocks
+                        .iter()
+                        .all(|block| !block.permanent && energy > block.elevation)
+                })
+            {
+                authored
+            } else {
+                road
+            }
+        };
         let top = g.top_ground[1].max(g.top_ground[2]);
         let face = select_face(d4, top, |f, e| {
-            roads[f].flow(e, downstream_energy, tailwater).total
+            roadway(f, e).flow(e, downstream_energy, tailwater).total
         });
 
         let weir = |e: f32| -> WeirFlow {
-            let us = || roads[0].flow(e, downstream_energy, tailwater);
-            let ds = || roads[1].flow(e, downstream_energy, tailwater);
+            let us = || roadway(0, e).flow(e, receiving_energy, tailwater);
+            let ds = || roads[1].flow(e, receiving_energy, tailwater);
             match face {
                 2 => us(),
                 3 => ds(),
@@ -312,16 +372,14 @@ impl<'a> BridgeSolver<'a> {
             pressure_energy >= lower,
             "combined method fails: upper energy below the lower bound"
         );
-        // the native routine: the release test at the upstream
-        // face's breaks, from the highest down.
         let mut init = SplitInit::default();
-        // Either release lowers the blocks only for the native own tests; they
-        // are restored before the conversion, which sets its own forced
-        // states.
+        // Check breaks from highest to lowest to initialize the
+        // coupled opening and roadway flow brackets.
         if self.pressure_weir_bracket {
             let mut breaks = self.energy.critical_real[2].breaks.clone();
             breaks.reverse();
             let z_open = last_sluice.get().map(|(z, _)| z);
+            let mut retained_break = None;
             for b in breaks {
                 let mut z = b + 0.01;
                 if z == b {
@@ -334,30 +392,41 @@ impl<'a> BridgeSolver<'a> {
                     );
                 }
                 if eg <= lower && z_open.is_none_or(|zo| b < zo) {
+                    released.set(true);
                     break;
                 }
                 let w = weir(eg).total;
                 if w < flow {
                     let q_r = flow - w;
                     let e_r = opening(&mut self.energy, q_r);
-                    // Only the opening bound changes: the energy bounds stay
-                    // (calls 52 to 60 of beaver-slope-1 match with QU alone).
                     if debug {
                         eprintln!(
                             "  pressure-weir bracket break {b} z {z} eg {eg} lower {lower} weir {w} q_r {q_r} e_r {e_r} z_open {z_open:?}"
                         );
                     }
                     let z_r = last_sluice.get().map(|(z, _)| z);
-                    let released = eg <= e_r && z_r.is_none_or(|zr| b < zr);
-                    // The bound comes from the release branch only
-                    // Junction 9.55 call 4 (no release at break 83)
-                    // is bitwise only without it.
-                    if released {
-                        init = SplitInit {
-                            qu: Some(q_r),
-                            ..SplitInit::default()
-                        };
+                    let opens = eg <= e_r && z_r.is_none_or(|zr| b < zr);
+                    if opens {
+                        released.set(true);
+                        init = SplitInit::at_roadway_break(q_r, eg, e_r);
                         break;
+                    }
+                }
+                retained_break = Some(b);
+            }
+            if let Some(b) = retained_break
+                && !released.get()
+            {
+                // Evaluate with the ineffective blocks still active at the break.
+                // The velocity head can change when the blocks release.
+                let break_energy = self.energy.path_energy(3, b, flow)?;
+                if break_energy > lower {
+                    let roadway_flow = weir(break_energy).total;
+                    if roadway_flow < flow {
+                        let opening_flow = flow - roadway_flow;
+                        let opening_energy = opening(&mut self.energy, opening_flow);
+                        init =
+                            SplitInit::at_roadway_break(opening_flow, break_energy, opening_energy);
                     }
                 }
             }
@@ -390,7 +459,7 @@ impl<'a> BridgeSolver<'a> {
             None if split.converged => convert(&mut self.energy, split.energy)?,
             None => (f32::NAN, split.energy),
         };
-        let vetoed = split.weir.submergence >= high.max_submergence;
+        let vetoed = split.weir.submergence > high.max_submergence;
         Ok(PressureSolution {
             method: MethodCode::PressureWeir,
             stage,
@@ -419,7 +488,7 @@ impl<'a> BridgeSolver<'a> {
         };
         let [(lc_ds, _), (lc_us, _)] = g.chords;
         let k = g.high_flow.eg_criteria;
-        let tried = !g.methods.high_energy && (eg - ws) * k + ws >= lc_us;
+        let tried = !g.methods.high_energy && pressure_criterion_level(ws, eg, k) >= lc_us;
         let mut result = Call {
             flow,
             method: low.method,
@@ -443,7 +512,11 @@ impl<'a> BridgeSolver<'a> {
                 tailwater, result.low.method, energy_stages, self.saved_split
             );
         }
-        let pressure = self.pressure(flow, Some(result.low.tailwater), self.saved_split);
+        let pressure = self.pressure(
+            flow,
+            tailwater.map(|_| result.low.tailwater),
+            self.saved_split,
+        );
         if std::env::var("B1_PR_DEBUG").is_ok_and(|v| {
             v.split(',')
                 .any(|f| f.parse::<f32>().is_ok_and(|f| f == flow))
@@ -478,7 +551,7 @@ impl<'a> BridgeSolver<'a> {
             self.saved_split = Some((split.opening, flow - split.opening));
         }
         result.failed = p.failed;
-        if !p.failed {
+        if !p.failed && !p.vetoed {
             // run field H is cleared once the energy answer's faces reach
             // their low chords, or its
             // energy is above the upstream face's deck top field I
@@ -486,7 +559,13 @@ impl<'a> BridgeSolver<'a> {
             // outright.
             let reached = energy_stages.is_some_and(|s| s[2] >= lc_us || s[1] >= lc_ds)
                 || energy_energy > g.deck_low[1];
-            if reached || ws < p.stage {
+            let below_roadway = p.method == MethodCode::PressureWeir
+                && p.tailwater < lc_ds
+                && p.stage < g.deck_low[1];
+            // Below the roadway, the combined result must raise the
+            // headwater to displace the open-channel solution.
+            let pressure_controls = reached && !below_roadway;
+            if pressure_controls || ws < p.stage {
                 result.method = p.method;
                 result.headwater = p.stage;
                 result.energy = p.energy;
@@ -498,6 +577,14 @@ impl<'a> BridgeSolver<'a> {
                 result.energy = eg;
             }
         }
+        // The combined method reports the energy that balances the opening
+        // and roadway flows. The section energy from the stage solve remains
+        // on the pressure solution and is used in the downstream-energy check.
+        if result.method == MethodCode::PressureWeir
+            && let Some(split) = &p.split
+        {
+            result.energy = split.energy;
+        }
         result.pressure = Some(p);
         Ok(result)
     }
@@ -505,8 +592,11 @@ impl<'a> BridgeSolver<'a> {
     /// Headwater for a flow and optional tailwater (absent: critical start).
     pub fn solve(&mut self, flow: f32, tailwater: Option<f32>) -> Result<Headwater> {
         let methods = self.geometry.methods;
+        let automatic_boundary = tailwater.is_none();
         let tailwater = self.energy.start_stage(flow, tailwater)?;
-        let energy = self.energy.solve(flow, Some(tailwater));
+        let energy = self
+            .energy
+            .solve_profile(flow, Some(tailwater), automatic_boundary);
         let energy_profile = energy.as_ref().ok().map(|p| p.stages);
         let mut result = Headwater {
             stage: f32::NAN,
@@ -546,10 +636,14 @@ impl<'a> BridgeSolver<'a> {
         }
         // Section-array field F.
         let deck_top = self.geometry.upstream_deck_floor();
+        let mut controlled_momentum = false;
         if let Some(cd) = methods.momentum_cd {
             let critical = self.energy.critical_stages(flow)?;
             let lengths = self.energy.reach_lengths();
-            let attempt = momentum_profile(
+            let reference_stages = methods
+                .momentum_weight
+                .then(|| momentum_reference_stages(&mut self.energy, flow, critical));
+            let attempt = momentum_profile_with_control(
                 self.geometry,
                 flow,
                 tailwater,
@@ -558,6 +652,7 @@ impl<'a> BridgeSolver<'a> {
                 methods.momentum_friction,
                 lengths,
                 energy_profile,
+                reference_stages,
             );
             if let Err(e) = &attempt {
                 result.momentum_error = Some(format!("{e:#}"));
@@ -568,7 +663,8 @@ impl<'a> BridgeSolver<'a> {
                     self.momentum_invalid = true;
                 }
             }
-            if let Ok(stages) = attempt {
+            if let Ok(profile) = attempt {
+                let stages = profile.stages;
                 result.momentum_stage = Some(stages[3]);
                 // Run field D:
                 // momentum is invalid when its word-1 (upstream face) stage
@@ -577,12 +673,13 @@ impl<'a> BridgeSolver<'a> {
                 // energy exceeds section field F.
                 let e_mom = self.energy.path_energy(3, stages[3], flow)?;
                 let sticky = self.momentum_invalid && !env_flag!("B1_MOM_NOT_STICKY");
-                result.momentum_valid = !sticky
+                result.momentum_valid = (!sticky || profile.downstream_face_controls)
                     && stages[1..3]
                         .iter()
                         .zip(&self.geometry.ceilings()[1..3])
                         .all(|(s, c)| s < c)
                     && e_mom <= deck_top;
+                controlled_momentum = profile.downstream_face_controls && result.momentum_valid;
                 if !result.momentum_valid {
                     self.momentum_invalid = true;
                 }
@@ -596,11 +693,15 @@ impl<'a> BridgeSolver<'a> {
         }
         if methods.selected == 0 {
             let candidate = |stage: Option<f32>, valid: bool| stage.filter(|_| valid);
-            let chosen = select_highest(
-                candidate(result.momentum_stage, result.momentum_valid),
-                candidate(result.yarnell_stage, result.yarnell_valid),
-                (methods.energy && energy_error.is_none()).then_some(result.energy_stage),
-            );
+            let chosen = if controlled_momentum {
+                MethodCode::Momentum
+            } else {
+                select_highest(
+                    candidate(result.momentum_stage, result.momentum_valid),
+                    candidate(result.yarnell_stage, result.yarnell_valid),
+                    (methods.energy && energy_error.is_none()).then_some(result.energy_stage),
+                )
+            };
             result.method = chosen;
             result.stage = match chosen {
                 MethodCode::Momentum => result.momentum_stage.unwrap_or(f32::NAN),
@@ -649,7 +750,26 @@ pub fn select_highest(
 
 #[cfg(test)]
 mod tests {
-    use super::{MethodCode, select_highest};
+    use super::{MethodCode, roadway_coupling_elevation, select_highest};
+
+    #[test]
+    fn wetted_roadway_below_both_low_chords_starts_coupling_earlier() {
+        let chords = [(100.0, 108.0), (101.0, 109.0)];
+        let roadways = [98.0, 99.0];
+        assert_eq!(
+            roadway_coupling_elevation(chords, roadways, Some(99.5)),
+            99.01
+        );
+        assert_eq!(
+            roadway_coupling_elevation(chords, roadways, Some(99.0)),
+            109.01
+        );
+        assert_eq!(roadway_coupling_elevation(chords, roadways, None), 109.01);
+        assert_eq!(
+            roadway_coupling_elevation(chords, [98.0, 102.0], Some(103.0)),
+            109.01
+        );
+    }
 
     /// Round 9, Q6: momentum first, then Yarnell or energy only when
     /// strictly higher; ties keep the earlier method; none gives 5.
@@ -674,11 +794,11 @@ mod tests {
 /// With one break b, the driver compares the
 /// target with the section's energy at b with the blocks active (E_act) and
 /// released (E_rel):
-/// - target >= E_act: one root solve in the original state;
+/// - target outside (E_rel, E_act): one root solve in the original state;
 /// - otherwise the intervals, each on a forced-state copy sharing one result
 ///   record: [z_c, b] with the blocks active, then [b, inf) with the blocks
-///   released if target > E_rel. A failed interval leaves its the native routine stage
-///   in the record, which is the next interval's first trial. The stored
+///   released. If the critical energy exceeds the target in the first
+///   interval, the next interval starts from that critical stage. The stored
 ///   stage is the highest successful one; its energy is the real section's.
 ///
 /// `record_hv` is word 3 of the working record when the driver forms z1 =
@@ -728,7 +848,10 @@ fn convert_energy(
                 "convert Q {flow} T {target} hv {hv} b {b} E_act {e_act} E_rel {e_rel} z_c {real:?}"
             );
         }
-        if target >= e_act {
+        // Both branches can contain a root only between their energies at the
+        // break. Outside that interval, search the real section using the
+        // target energy as the upper stage bound.
+        if target >= e_act || target <= e_rel {
             return plain(energy);
         }
         let mut record = entry;
@@ -768,9 +891,7 @@ fn convert_energy(
             }
         };
         attempt(energy, FORCED_ACTIVE, (z_c, b), z_c <= b);
-        if target > e_rel {
-            attempt(energy, FORCED_RELEASED, (b, 3.4e38), b < z_c);
-        }
+        attempt(energy, FORCED_RELEASED, (b, 3.4e38), b < z_c);
         if let Some(z) = best {
             return Ok((z, energy.exact_energy(3, z, flow)?));
         }

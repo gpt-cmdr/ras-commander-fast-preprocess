@@ -19,10 +19,41 @@
 
 use anyhow::{Result, ensure};
 
-use super::BridgeGeometry;
+use super::{BridgeGeometry, EnergyBridge};
 use crate::{PreparedSection, Section};
 
 const GRAVITY: f32 = 32.174;
+
+fn prismatic_weight_force(known_area: f32, trial_area: f32, bed_rise: f32) -> f32 {
+    ((known_area + trial_area) / 2.0) * bed_rise
+}
+
+/// Reference elevation used for the weight of the water between the two
+/// open bridge faces. Prefer the effective main channel where it has width.
+fn hydraulic_reference(section: &Section, prepared: &PreparedSection<'_>, stage: f32) -> f32 {
+    let row = prepared.at_unpacked(stage);
+    let [left_bank, right_bank] = section.banks;
+    let channel_width = if section.ineffective.is_empty() {
+        row[18]
+    } else {
+        prepared
+            .wet_edges(stage)
+            .iter()
+            .filter(|edge| !edge.ineffective)
+            .map(|edge| (edge.right.min(right_bank) - edge.left.max(left_bank)).max(0.0))
+            .sum()
+    };
+    let (area, width) = if channel_width > 0.1 && channel_width < 3.0e38 {
+        (row[2], channel_width)
+    } else {
+        ((row[1] + row[2]) + row[3], row[16])
+    };
+    if width > 0.0001 {
+        stage - area / width
+    } else {
+        stage
+    }
+}
 
 /// First moment of the wet area about the water surface (A x ybar), with
 /// the native edge rule: for each wet edge with
@@ -120,6 +151,27 @@ impl MomentumTable {
             })
             .collect();
         Ok(Self { table, moment })
+    }
+
+    fn moment_at(&self, stage: f32) -> Option<f32> {
+        use super::table::ip;
+        let t = &self.table;
+        if stage <= t.z[0] {
+            return None;
+        }
+        let i = t.z.partition_point(|&r| r < stage);
+        if i < t.z.len() && t.z[i] == stage {
+            Some(self.moment[i])
+        } else {
+            let i = i.min(t.z.len() - 1);
+            Some(ip(
+                t.z[i - 1],
+                self.moment[i - 1],
+                t.z[i],
+                self.moment[i],
+                stage,
+            ))
+        }
     }
 
     /// The table-mode base term at `stage`, or `None` at or below row 0.
@@ -394,6 +446,58 @@ pub fn momentum_profile(
     lengths: [f32; 3],
     start: Option<[f32; 4]>,
 ) -> Result<[f32; 4]> {
+    let reference_stages = if bridge.methods.momentum_weight {
+        Some(momentum_reference_stages(
+            &mut bridge.energy_solver(false)?,
+            flow,
+            critical,
+        ))
+    } else {
+        None
+    };
+    momentum_profile_with_control(
+        bridge,
+        flow,
+        downstream,
+        cd,
+        critical,
+        friction,
+        lengths,
+        start,
+        reference_stages,
+    )
+    .map(|profile| profile.stages)
+}
+
+pub(super) fn momentum_reference_stages(
+    energy: &mut EnergyBridge<'_>,
+    flow: f32,
+    critical: [f32; 4],
+) -> [f32; 2] {
+    [1, 2].map(|face| {
+        energy
+            .real_critical(face, flow)
+            .map_or(critical[face], |(stage, _)| stage)
+    })
+}
+
+pub(super) struct MomentumProfile {
+    pub(super) stages: [f32; 4],
+    pub(super) downstream_face_controls: bool,
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn momentum_profile_with_control(
+    bridge: &BridgeGeometry,
+    flow: f32,
+    downstream: f32,
+    cd: f32,
+    critical: [f32; 4],
+    friction: bool,
+    lengths: [f32; 3],
+    start: Option<[f32; 4]>,
+    reference_stages: Option<[f32; 2]>,
+) -> Result<MomentumProfile> {
     let sections = bridge.sections();
     let prepared: Vec<PreparedSection<'_>> = sections
         .iter()
@@ -408,18 +512,45 @@ pub fn momentum_profile(
     // Table mode: the target and each trial's base term come
     // from the section's property table above its row 0. `B1_MOM_EXACT`
     // restores the exact evaluation throughout.
-    let tables: Option<Vec<MomentumTable>> =
-        if bridge.uses_direct_opening_sections() || env_flag!("B1_MOM_EXACT") {
-            None
-        } else {
-            let specs = bridge.table_specs();
-            sections
-                .iter()
-                .zip(&specs)
-                .map(|(s, spec)| MomentumTable::build(s, spec))
-                .collect::<Result<_>>()
-                .ok()
+    let exact = bridge.uses_direct_opening_sections() || env_flag!("B1_MOM_EXACT");
+    let tables: Option<Vec<MomentumTable>> = if exact {
+        None
+    } else {
+        let specs = bridge.table_specs();
+        sections
+            .iter()
+            .zip(&specs)
+            .map(|(s, spec)| MomentumTable::build(s, spec))
+            .collect::<Result<_>>()
+            .ok()
+    };
+    let open_tables: Option<Vec<MomentumTable>> = if exact {
+        None
+    } else {
+        let specs = bridge.table_specs();
+        bridge
+            .open_faces()
+            .iter()
+            .zip(&specs[1..3])
+            .map(|(s, spec)| {
+                let mut sp = spec.clone();
+                sp.face = None;
+                MomentumTable::build(s, &sp)
+            })
+            .collect::<Result<_>>()
+            .ok()
+    };
+    let pier_moment = |face: usize, stage: f32| {
+        let moment = |table: Option<&MomentumTable>, section: &Section| {
+            table
+                .and_then(|t| t.moment_at(stage))
+                .unwrap_or_else(|| hydrostatic_moment(section, stage))
         };
+        moment(
+            open_tables.as_ref().map(|t| &t[face]),
+            &bridge.open_faces()[face],
+        ) - moment(tables.as_ref().map(|t| &t[face + 1]), &sections[face + 1])
+    };
     let point = |k: usize, stage: f32| -> Point {
         if let Some(base) = tables.as_ref().and_then(|t| t[k].base(stage, flow)) {
             return Point {
@@ -433,11 +564,42 @@ pub fn momentum_profile(
         }
         Point::at(&prepared[k], &sections[k], stage, flow)
     };
+    let upstream_pier_area = pier_drag_table(bridge.tables.enabled, exact, || {
+        super::table::PierTable::build(
+            &sections[2],
+            &bridge.open_faces()[1],
+            sections[2].invert() + 0.01,
+            bridge.chords[1].0,
+        )
+    })?;
     let losses = bridge.losses();
+    let bed_rises = if let Some(reference_stages) = reference_stages {
+        let reference: [f32; 2] = std::array::from_fn(|face| {
+            hydraulic_reference(
+                &bridge.open_faces()[face],
+                &open[face],
+                reference_stages[face],
+            )
+        });
+        [
+            sections[1].invert() - sections[0].invert(),
+            reference[1] - reference[0],
+            sections[3].invert() - sections[2].invert(),
+        ]
+    } else {
+        [0.0; 3]
+    };
     let mut stages = [downstream, 0.0, 0.0, 0.0];
     let mut known = point(0, downstream);
+    let mut downstream_face_controls = false;
     for trial in 1..4 {
         let known_stage = stages[trial - 1];
+        // A subcritical crossing uses the flowing geometry at both bridge
+        // faces. A crossing that starts from critical depth at the downstream
+        // face retains the critical-stage weight references.
+        let downstream_weight_reference =
+            (trial == 2 && !downstream_face_controls && reference_stages.is_some())
+                .then(|| hydraulic_reference(&bridge.open_faces()[0], &open[0], known_stage));
         let target = known.specific_force(flow);
         let (known_index, known_point) = (trial - 1, known);
         let force = |stage: f32| -> f32 {
@@ -471,21 +633,26 @@ pub fn momentum_profile(
             }
             // p12, the trial's base term field A.
             let p12 = p.specific_force(flow);
-            // p6 weight: not authored on the fixtures.
-            let p6 = 0.0f32;
+            // The reach length cancels between the water volume and the
+            // mean bed slope. An upward bed step adds force on this march.
+            let bed_rise = downstream_weight_reference.map_or(bed_rises[trial - 1], |reference| {
+                hydraulic_reference(&bridge.open_faces()[1], &open[1], stage) - reference
+            });
+            let p6 = prismatic_weight_force(known_point.area, p.area, bed_rise);
             let (mut p7, p8, mut p9, mut p10) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
-            // p11: field C of the downstream section
-            // (table) minus that of the bridge-internal section (exact) at
-            // min(known, trial), clipped at 0. The internal section is not
-            // identified, so the term is left at 0.
-            let p11 = 0.0f32;
+            let mut embankment_pressure = 0.0f32;
             match trial {
                 // Downstream face (native pair (3, 4)): the pier hydrostatic
                 // term p9 at the trial stage.
                 1 => {
                     let s = stage;
-                    p9 = hydrostatic_moment(&bridge.open_faces()[0], s)
-                        - hydrostatic_moment(&sections[1], s);
+                    p9 = pier_moment(0, s);
+                    // The receiving water surface loads the downstream
+                    // embankment. Compare the active section with the
+                    // pier-free opening so the pier moment stays separate.
+                    embankment_pressure = (effective_hydrostatic_moment(&sections[0], known_stage)
+                        - effective_hydrostatic_moment(&bridge.open_faces()[0], known_stage))
+                    .max(0.0);
                 }
                 // Upstream approach (native current index 1): drag p7 and
                 // the upstream pier hydrostatic term p10, both flipped.
@@ -493,18 +660,22 @@ pub fn momentum_profile(
                     let s = known_stage;
                     let face = open[1].at_unpacked(s);
                     let net = prepared[2].at_unpacked(s);
-                    let piers = (face[1] + face[2] + face[3]) - (net[1] + net[2] + net[3]);
+                    // The trial surface sets the projected area for drag.
+                    let piers = upstream_pier_area.as_ref().map_or_else(
+                        || (face[1] + face[2] + face[3]) - (net[1] + net[2] + net[3]),
+                        |table| table.area_at(stage),
+                    );
                     let drag =
                         (((flow * flow) * piers) * (0.5 * cd)) / ((p.area * p.area) * GRAVITY);
-                    let pier_moment = hydrostatic_moment(&bridge.open_faces()[1], s)
-                        - hydrostatic_moment(&sections[2], s);
                     p7 = -drag;
-                    p10 = -pier_moment;
+                    // Only the water column common to both sections acts on
+                    // the upstream obstruction.
+                    p10 = -pier_moment(1, stage.min(known_stage));
                 }
                 _ => {}
             }
             // the native summation order.
-            ((((((p5 + p12) + p6) + p7) + p8) + p9) + p10) + p11
+            ((((((p5 + p12) + p6) + p7) + p8) + p9) + p10) + embankment_pressure
         };
         let _ = known_index;
         let lower = critical[trial];
@@ -513,6 +684,15 @@ pub fn momentum_profile(
         let residual = |stage: f32| force(stage) / target - 1.0;
         let (mut lo, mut hi) = (lower, upper);
         let (mut r_lo, mut r_hi) = (residual(lo), residual(hi));
+        if trial == 1 && r_lo > 0.0 {
+            // The approach's force cannot sustain subcritical flow at the
+            // downstream face. Start the upstream profile at critical depth
+            // there and solve the upstream face and approach normally.
+            downstream_face_controls = true;
+            stages[trial] = lower;
+            known = point(trial, lower);
+            continue;
+        }
         ensure!(
             r_lo <= 0.0,
             "insufficient momentum: critical force exceeds target"
@@ -532,6 +712,12 @@ pub fn momentum_profile(
             }
             best = (r.abs(), z);
             if r.abs() < 0.001 {
+                // The upstream approach does not supply another reach.
+                // Keep its guide when it already satisfies the force tolerance.
+                if trial == 3 {
+                    stages[trial] = z;
+                    break;
+                }
                 // The 1 ft bracket about the accepted start.
                 if r > 0.0 {
                     lo = (z - 1.0).max(lower);
@@ -544,29 +730,30 @@ pub fn momentum_profile(
                 }
             }
         }
-        let mut count = 0;
-        loop {
-            count += 1;
-            if hi - lo <= 0.01 || count > 99 {
-                break;
-            }
-            let mut next = if r_hi.abs() > 0.5 || count > 20 {
-                (lo + hi) / 2.0
-            } else {
-                hi - (hi - lo) * (r_hi / (r_hi - r_lo))
-            };
-            if next <= lo || next >= hi {
-                next = (lo + hi) / 2.0;
-            }
+        let mut next = start
+            .map(|s| s[trial])
+            .filter(|&z| lo < z && z < hi)
+            .unwrap_or((lo + hi) * 0.5);
+        // Keep tightening the bracket after the first near balance.
+        let mut refine = false;
+        for count in 1..=100 {
             let r = residual(next);
             if env_flag!("B1_MOM_DEBUG") {
                 eprintln!("  trial {next} force {} r {r}", force(next));
             }
-            if r.abs() < best.0 {
-                best = (r.abs(), next);
+            let error = r.abs();
+            if error < best.0 {
+                best = (error, next);
             }
-            if r.abs() < 0.001 && (hi - lo <= 0.02 || count > 70) {
+            let width = hi - lo;
+            if width < 0.01 {
                 break;
+            }
+            if error < 0.001 {
+                if width < 0.02 || count > 70 {
+                    break;
+                }
+                refine = true;
             }
             if r > 0.0 {
                 hi = next;
@@ -575,12 +762,100 @@ pub fn momentum_profile(
                 lo = next;
                 r_lo = r;
             }
-            if r == 0.0 {
-                break;
+            let mid = (hi + lo) * 0.5;
+            if error <= 0.5 && count <= 20 {
+                next = hi - (hi - lo) * (r_hi / (r_hi - r_lo));
+                if next <= lo || next >= hi {
+                    next = mid;
+                }
+                if refine {
+                    next = (next + mid) * 0.5;
+                }
+            } else {
+                next = if refine { (mid + lo) * 0.5 } else { mid };
             }
         }
         stages[trial] = best.1;
         known = point(trial, best.1);
     }
-    Ok(stages)
+    Ok(MomentumProfile {
+        stages,
+        downstream_face_controls,
+    })
+}
+
+fn pier_drag_table(
+    tables_enabled: bool,
+    exact: bool,
+    build: impl FnOnce() -> Result<super::table::PierTable>,
+) -> Result<Option<super::table::PierTable>> {
+    (tables_enabled && !exact).then(build).transpose()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{PreparedSection, Section, hydraulic_reference, prismatic_weight_force};
+    use crate::ElevationGrid;
+
+    #[test]
+    fn hydraulic_reference_uses_open_main_channel_depth() {
+        let section = Section {
+            id: String::new(),
+            reach: [String::new(), String::new()],
+            rs: String::new(),
+            points: vec![[0.0, 12.0], [0.0, 10.0], [10.0, 10.0], [10.0, 12.0]],
+            manning: vec![[0.0, 0.03]],
+            banks: [0.0, 10.0],
+            flow_slices: [0; 3],
+            levees: [None; 2],
+            grid: ElevationGrid {
+                start: 10.0,
+                increment: 1.0,
+                count: 3,
+            },
+            lengths: [1.0; 3],
+            ineffective: Vec::new(),
+            obstructions: Vec::new(),
+            unsupported: Vec::new(),
+            manning_irregular: None,
+            pilot: None,
+            inline_auxiliary: false,
+            lid: None,
+            walls_above_both_ends: false,
+        };
+        let prepared = PreparedSection::new(&section).unwrap();
+        assert_eq!(hydraulic_reference(&section, &prepared, 11.0), 10.0);
+
+        let triangle = Section {
+            points: vec![[0.0, 11.0], [5.0, 10.0], [10.0, 11.0]],
+            ..section
+        };
+        let prepared = PreparedSection::new(&triangle).unwrap();
+        assert_eq!(hydraulic_reference(&triangle, &prepared, 11.0), 10.5);
+    }
+
+    #[test]
+    fn upstream_pier_drag_uses_table_only_in_table_mode() -> anyhow::Result<()> {
+        use super::{super::table::PierTable, pier_drag_table};
+        for (enabled, exact) in [(false, false), (true, true), (true, false)] {
+            let mut built = false;
+            let table = pier_drag_table(enabled, exact, || {
+                built = true;
+                Ok(PierTable {
+                    z: vec![0.0, 2.0],
+                    area: vec![0.0, 4.0],
+                })
+            })?;
+            assert_eq!(built, enabled && !exact);
+            assert_eq!(table.map(|table| table.area_at(1.0)), built.then_some(2.0));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn prismatic_weight_follows_the_signed_bed_rise() {
+        assert_eq!(prismatic_weight_force(40.0, 20.0, 1.5), 45.0);
+        assert_eq!(prismatic_weight_force(40.0, 20.0, -1.5), -45.0);
+        assert_eq!(prismatic_weight_force(40.0, 20.0, 0.0), 0.0);
+    }
 }
