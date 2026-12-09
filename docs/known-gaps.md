@@ -20,7 +20,7 @@ no table for the unqualified component.
 
 | Class (component id) | Refused where | Reason |
 |---|---|---|
-| 1D bridges (`bridges`) | Every geometry | The bridge family of curves (pressure, weir, WSPRO, sloped low chords, submerged curves) is not complete, and no structure table is bitwise against native HEC-RAS 7.0.2. The `bridge-htab` and `bridge-energy` subcommands are comparison diagnostics only and write no tables. |
+| 1D bridges (`bridges`) | Outside the qualified standalone 7.0.2 flat-soffit layout | `all` admits only the single-reach unsteady layout with one rectangular opening, a flat broad-crested roadway, standard-step and pressure-weir flow (`Use High Standard Step = 0`), and Average Conveyance bridge friction (`validate_flat_bridge` + `qualified_bridges::qualify`). Other bridge modes remain refused for production; `bridge-htab` stays available as a diagnostic comparison mode (`mode: "diagnostic-comparison"`, `status: "unqualified"`). The Kentwood Average Friction Slope control matches all 51 free-flow rows and all 50 stored submerged curves bitwise in `bridge-htab` and still awaits write-back and solver qualification before production admission. Butte Creek matches the automatic maximum discharge and still differs in low flow and the pressure transition. Canal's widening pier caps match the retained face profiles and still differ in the rating curves. Baxter, WSPRO, stepped piers/abutments, and [sloped-soffit decks](#sloped-soffit-1d-bridges-and-roadway-overtopping-band) remain refused in production. [Bridge validation](validation.md#121-b1-bridge-family-of-curves) |
 | 1D culverts (`culverts`) | Outside qualified US-customary, single-reach 7.0.2 unsteady layouts | The authored single box group and ordered box plus circular pipe groups qualify at the supported inlet chart and scale settings. Broad-crested weirs, uniform barrel roughness and no rating or connectivity overrides define the qualified options. The Fall River geometries include bridges; the two with retained run files match 49/51 curves, with two headwaters one binary32 step above native; their barrel layout is outside the qualified layouts and is refused independently of the bridges. Diamond matches the culvert arrays and has an independent bridge refusal. West Fork Calcasieu has unmatched families. [Unsteady corpus evidence](validation.md#unsteady-702-corpus-refusals). |
 | Multiple openings (`multiple-openings`) | Every geometry | Not implemented: their tables depend on the bridge and culvert families above. |
 | Inline structures (`inline-structures`) | Outside 1D-only HEC-RAS 7.0.2 geometry, or when a structure needs a separate rating family | The qualified weir, gated spillway, and unrated inline culvert-group forms produce an auxiliary HTAB, two reach cells and solver connectivity. Rating families, HTAB overrides, and mixed 1D/2D layouts require native preprocessing. [Validation](validation.md#inline-weirs-and-gated-spillways) |
@@ -100,6 +100,7 @@ Processed, but with limited or no native comparison:
 
 - Manning's n region `Internal Cells` matches native 7.0.2 in the Muncie g04 fixture and the strict Bald Eagle baseline. Native 7.0.1 differs in within-bin row order on Bald Eagle g01, g02, g03, g09 and g13, and Muncie g04. Bin order and membership agree in each case. See the [Windows baseline](validation.md#windows-baseline-at-93bf5bf).
 - Muncie g02 and g04 pass the mixed-river `all` path and HEC-RAS 7.0.2 solver handoff. Stage-only commands and mixed 7.0.1 remain guarded. Bald Eagle g06, g08 and g10 reproduce the non-bridge preprocessing products in `all --compare --mixed-river-replay`, including the inline auxiliary sections on g06 and g08. Production write-back still requires their bridge rating families. See the [mixed-topology comparison](validation.md#mixed-topology-diagnostics).
+- The Lock Haven RS 103051 deck-only diagnostic reproduces the 7.0.2 free-flow discharge grid. Five of 51 generated headwaters differ by one binary32 step. Seven stored submerged curves differ in length, and nine differ in values at the same length. Differences in the meeting discharge and separation knots affect the packed `Info` and `Values`. The stock bridge's stepped piers and abutments remain refused. [Bridge validation](validation.md#unsteady-702-bridge-corpus).
 
 - Manning's n region `Internal Cells` uses the 7.0.2 order. For 7.0.1 the [region comparison](validation.md#calibration-region-comparison-and-write-back) checks exact membership and bin order while allowing row permutations within each bin. Native HEC-RAS 7.0.2 unconditionally recomputes and overwrites `Internal Cells`, `Internal Faces`, and `External Faces` during geometry completion in the Muncie g04 and Upper Guadalupe 3 canaries, even when the mesh property tables are current. Region parity applies to the staged `.g##.hdf` tables. The solver uses the regenerated membership.
 - LWI Vermilion has six differing long faces and five differing low-elevation centroids. The native-defect record describes the long-face integration race.
@@ -170,3 +171,49 @@ endpoints outside or inside overlapping real cells. It also refuses gate
 groups, rating curves and overridden connection connectivity. This scope
 covers the endpoint-cell products. The full-geometry preprocessing guards
 and hydraulic rating-family scope remain in force.
+
+### Sloped-soffit 1D bridges and roadway-overtopping band
+
+Production admission (`validate_flat_bridge` + `qualified_bridges::qualify`)
+admits only standalone 7.0.2 single-opening flat-soffit bridges using
+low-flow standard step, pressure-weir high flow (`Use High Standard Step = 0`),
+and Average Conveyance friction. Sloped-soffit decks, `Use High Standard Step != 0`,
+and stepped piers or abutments are refused on the production path (`all`);
+`bridge-htab` stays available in diagnostic comparison mode
+(`mode: "diagnostic-comparison"`, `status: "unqualified"`).
+
+On the retained 7.0.2 `be-bar-103051-deck-only` control (Bald Eagle Cr., Lock
+Haven RS 103051 with piers and abutments removed via `GeomBridge`, keeping the
+sloped soffit `650.21 -> 648.1 ft` and `Use High Standard Step = 1`):
+
+- **Generated free flow:** `51/51` discharges bitwise (`Qmax = 700,000`,
+  `Qt = 320,940.28125`, `Qlow = 294,513.40625` cfs) and `46/51` headwaters
+  bitwise. Five rows (`40–42` and `46–47`) remain one binary32 ULP
+  (`-0.000061 ft`) below native; point `47` dips in the raw solve and is
+  flattened to point `46`'s plateau by storage cleanup.
+- **Cold free-flow replay:** `42/49` bitwise. Cold points `1` (`+0.003113 ft`)
+  and `2` (`+0.000061 ft`) lack the range search's stage history; the warm
+  generated sweep reproduces both bitwise.
+- **Stored submerged curves:** `34/50` bitwise (`21/21` below-soffit curves
+  `1–21` bitwise; `32/51` packed `Info` rows bitwise; `862` vs `884` packed
+  `Values` rows). The remaining 16 curves are concentrated in the
+  sloped-soffit + roadway-overtopping tailwater band (`661.2–674.5 ft`):
+
+| Curve | Tailwater (ft) | Native / Rust rows | Max error (ft / ULP) | Diagnosis |
+|---:|---:|---:|---:|---|
+| 32 | 664.536499 | 19 / 18 | 0.071106 / 1,165 | Curve 31 lower headwater prevents the separation knot. |
+| 33 | 666.201172 | 20 / 19 | 1.315308 / 21,550 | Raw headwater dip triggers an earlier meeting. |
+| 34 | 667.865784 | 24 / 20 | 1.316956 / 21,577 | Earlier meeting in the sloped-soffit + roadway band. |
+| 35 | 669.530457 | 23 / 20 | 1.317566 / 21,587 | Earlier meeting in the sloped-soffit + roadway band. |
+| 36 | 671.195068 | 23 / 17 | 1.558105 / 25,528 | Earlier meeting in the sloped-soffit + roadway band. |
+| 37 | 672.859741 | 23 / 17 | 0.593201 / 9,719 | Earlier meeting in the sloped-soffit + roadway band. |
+| 38 | 674.524353 | 21 / 20 | 0.268433 / 4,398 | Missing separation knot after curve 37 ends early. |
+| 22 | 647.890137 | 18 / 18 | 0.000061 / 1 | One-ULP headwater residual on the same discharge grid. |
+| 27 | 656.213318 | 15 / 15 | 0.000061 / 1 | One-ULP headwater residual on the same discharge grid. |
+| 28 | 657.877991 | 14 / 14 | 0.000000 / 0 | Terminal discharge differs by about 0.22 cfs. |
+| 29 | 659.542603 | 15 / 15 | 0.000061 / 1 | Interior one-ULP headwater and terminal discharge differ. |
+| 30 | 661.207275 | 16 / 16 | 0.002563 / 42 | Interior headwater and terminal discharge differ in the sloped-soffit + roadway band. |
+| 31 | 662.871887 | 17 / 17 | 0.075867 / 1,243 | Lower headwater at 479,631.6 cfs on the same grid. |
+| 40 | 677.853638 | 18 / 18 | 0.000061 / 1 | One-ULP headwater residual on the same discharge grid. |
+| 41 | 679.518250 | 18 / 18 | 0.000061 / 1 | One-ULP headwater residual on the same discharge grid. |
+| 44 | 684.512207 | 19 / 19 | 0.000061 / 1 | One-ULP headwater residual on the same discharge grid. |

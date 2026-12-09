@@ -65,6 +65,7 @@ impl CriticalInputs {
             .collect();
         breaks.sort_by(f32::total_cmp);
         breaks.dedup();
+        let no_breaks = breaks.is_empty();
         Self {
             bed,
             top,
@@ -75,7 +76,7 @@ impl CriticalInputs {
             forty: false,
             invalid_near: None,
             lowest_energy: false,
-            no_breaks: false,
+            no_breaks,
         }
     }
 }
@@ -823,4 +824,118 @@ pub fn parabolic_critical<E: CriticalEnergy>(
         stage: None,
         evaluated,
     }
+}
+
+/// Native parabolic critical search for an ordinary cross section whose
+/// ineffective-flow areas are all permanent (or absent), seeded from the
+/// running last critical depth (`last_depth`). Returns `Some(Critical)` when
+/// converged with velocity head <= 15 ft; otherwise returns `None` so the
+/// caller falls back to the grid-and-secant search.
+pub(super) fn parabolic_approach_critical<E: CriticalEnergy>(
+    section: &Section,
+    energy: &mut E,
+    flow: f32,
+    tol: f32,
+    last_depth: &mut f32,
+    cache: Option<(f32, f32)>,
+) -> Option<Critical> {
+    let z_b = section.invert();
+    let z_lo = z_b + 0.01;
+    let mut z_top = section
+        .points
+        .iter()
+        .map(|p| p[1])
+        .fold(f32::NEG_INFINITY, f32::max);
+    let bank = ground_at(&section.points, section.banks[0])
+        .min(ground_at(&section.points, section.banks[1]));
+    let floor = minimum_depth(flow);
+    let usable = cache.filter(|&(_, cached_flow)| (cached_flow - flow).abs() <= 0.1 * flow);
+    let mut s;
+    if let Some((sc, cached_flow)) = usable {
+        if cached_flow == flow && sc > z_lo + 0.1 {
+            let lower = energy.energy(sc - 0.05, false);
+            let upper = energy.energy(sc + 0.05, false);
+            let centre = energy.energy(sc, false);
+            if centre < lower && centre < upper {
+                return (centre - sc <= 15.0).then_some(Critical {
+                    stage: sc,
+                    energy: centre,
+                    converged: true,
+                });
+            }
+        }
+        let x = (2.0 * (sc.min(z_top) - z_b)).max(floor);
+        let d = x / 2.0 - 0.05 * x;
+        s = z_lo + d;
+    } else {
+        let h = (2.0 * (bank - z_b)).max(floor) / 2.0;
+        let d = (*last_depth).max(0.2 * h).min(0.9 * h);
+        if z_top < z_lo + h {
+            z_top += h;
+        }
+        s = z_lo + d;
+    }
+    if s <= z_lo + 1.0 || s >= z_top {
+        s = (z_top + z_lo) / 2.0;
+    }
+    let mut evaluations = 0usize;
+    let mut first = true;
+    'triple: while evaluations < 40 {
+        let delta = (s - z_lo) * 0.05;
+        let clamp = first;
+        first = false;
+        if clamp && s + (2.0 * delta + 0.01) > z_top {
+            s = z_top - (2.0 * delta + 0.01);
+        }
+        let s1 = s;
+        let e1 = energy.energy(s1, false);
+        let delta = (s1 - z_lo) * 0.05;
+        let s2 = s1 + delta;
+        let e2 = energy.energy(s2, false);
+        let s3 = s2 + delta;
+        let e3 = energy.energy(s3, false);
+        evaluations += 3;
+        let a = e3 - e2;
+        let c = e2 - e1;
+        let lower = 0.5 * (s1 - z_lo) + z_lo;
+        let upper = 1.5 * (s1 - z_lo) + z_lo;
+        if a == 0.0 && c == 0.0 {
+            *last_depth = s1 - z_b;
+            return (e1 - s1 <= 15.0).then_some(Critical {
+                stage: s1,
+                energy: e1,
+                converged: true,
+            });
+        }
+        s = if a - c <= 0.0 {
+            if c < 0.0 { upper } else { lower }
+        } else {
+            ((s1 + 0.5 * delta) - (delta * c) / (a - c)).clamp(lower, upper)
+        };
+        let mut e = energy.energy(s, false);
+        evaluations += 1;
+        let mut states = 0;
+        loop {
+            let near = (s - s1).abs() <= 2.0 * tol;
+            if near && e <= e1 + 0.01 {
+                *last_depth = s - z_b;
+                return (e - s <= 15.0).then_some(Critical {
+                    stage: s,
+                    energy: e,
+                    converged: true,
+                });
+            }
+            if near || e > e1 {
+                s = 0.3 * s + 0.7 * s1;
+                e = energy.energy(s, false);
+                evaluations += 1;
+                states += 1;
+                if states < 15 {
+                    continue;
+                }
+            }
+            continue 'triple;
+        }
+    }
+    None
 }

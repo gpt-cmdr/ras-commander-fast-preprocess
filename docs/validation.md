@@ -89,14 +89,14 @@ Summary of the 29 real and example 2D geometries:
 | CT | T | 2 (two-area region; 120 ft land cover) | Bald Eagle g11, g09 | 7.0.1 Mapper and plan compute | g11 2D tables bitwise. lc120 bitwise with D-8 | [4.7](#47-workstream-t-region-scope-and-coarse-land-cover) |
 | CW | W | 3 (`w_rot`, `w_edge`, `w_multi`) | Muncie g02 | 7.0.2 Mapper, 2 runs each | bitwise | [4.8](#48-workstream-w-rotated-ellipses) |
 | D1 | D1 | 5 geometry and plan pairs, 4 constructed geometries (6 runs), 12 S2 geometries | Bridge Hydraulics, Bald Eagle Creek, Junction Hydraulics, Beaver Creek obstruction, West Fork Calcasieu; round-3, round-4, round-5 (two runs) and round-6 (two runs) constructed Junction Hydraulics g03; inline, lidded, pilot and end-walled S2 fixtures | 7.0.2, 2 runs each (constructed: 1 run each) | Since the round-6 rules, every computed element of every fixture is bitwise and nothing is pinned: closed lids (Orleans, 284 sections) and pilot channels (Canal, 66) are computed; Canal writes every table; partial lids, soffits touching the ground and Manning's n Calibration's 6 obstruction layouts stay refused; write-back and HEC-RAS checks as before | [4.11](#411-d1-cross-section-hydraulic-property-tables) |
-| B1 | B1 | 7 Bridge Hydraulics variants, Bald Eagle Creek (10 bridges), 3 Bald Eagle steady runs; D1 Junction and West Fork reused | Bridge Hydraulics, Bald Eagle Creek | 7.0.2, 2 runs each on I: | no structure table bitwise; free-flow headwater bitwise at 0 to 23 points per structure (all 23 Yarnell points); free-flow discharge grid bitwise on 59 native tables; pressure, weir and WSPRO not implemented | [12.1](#121-b1-bridge-family-of-curves) |
+| B1 | B1 | 15 unsteady stock geometries and Kentwood controls | Bridge Hydraulics, Junction Hydraulics, and the unsteady corpus | 7.0.2 Windows | Kentwood stock and the 90% control match complete geometry and solver outputs; supported through the one-reach flat-soffit scope | [12.1](#121-b1-bridge-family-of-curves) |
 | SV | A, F, PR #6 | 4 solver runs (`SV-01`–`SV-04`) | Ether Hollow p01, Bald Eagle p03, Scott AFB p07 | 7.0.1 (all 4) & 7.0.2 (`SV-04`) plan compute | results bitwise with native tables | [4.10](#410-solver-handoff-workstreams-a-and-f) |
 | CR | R2 | 3 (`be-g02-clc`, Muncie g04 7.0.2 regions, `be701-ga-starter` input) plus 20 D-4 worker runs on `clc`, g01, g02 | Bald Eagle g02, g09, g01; Muncie g04 | 7.0.2 Mapper and plan-compute preprocess | D-4 rule bitwise with all 20 runs; regions 7/8 bitwise; D-2 correction behaviour | [4.12](#412-workstream-r2-d-4-workers-regions-d-2) |
 | H | ras-commander harness | 5 runs | Muncie g02 | 7.0.1, 7.0.2 | equivalent verdict in all 5 | [9](#9-ras-commander-harness-runs) |
 
 ### 1.3 Geometry scope
 
-Since 2026-11-29 the engine refuses geometry with unqualified components (exit code 3; [README, Geometry scope](../README.md#geometry-scope)). The scope guard qualifies 2D/2D connections (their own `2DBR *` and `Default Weir Connectivity` tables are kept as stored and checked by `structures`, [S1](#s1-2d-structure-connectivity-tables)); since 2026-11-30 pipe networks, conduits and nodes in HEC-RAS 7.0.2 ([P1](#p1-pipe-networks)); river reaches, cross sections and junctions in 1D-only HEC-RAS 7.0.2 geometry ([D1](#411-d1-cross-section-hydraulic-property-tables)); since 2026-12-01 storage areas, lateral structures and SA/SA connections in the same 1D-only scope ([S2](#13-1d-storage-areas-structures-and-solver-connectivity-workstream-s2)) and pump stations inside a 7.0.2 pipe geometry; and since 2026-12-05 (issue #2) mixed Storage Area + 2D geometries without 1D river reaches in HEC-RAS 7.0.1 and 7.0.2 (`all` computes the 2D tables and `Geometry/Storage Areas/Polygon Area`, keeping authored storage curves, `Default Weir Connectivity`, and `GeomPreprocess` as stored, and refusing storage-area association tables outside the [qualified layout](#33-lwi-east-louisiana-coastal-lwi-elc-g03), unsupported storage modes, and SA connections with culverts, `Use RC Family` rating families, or bridge modes with `reason: "sa-2d-refused"`, subject to the [single storage-to-2D weir exception](#storage-connection-and-internal-2d-bridge-rating-families)). A pipe component under any other File Version is refused with reason `pipe-network-file-version`, even under the validation override. Bridges, unqualified culvert layouts, multiple openings, and pump stations outside qualified 7.0.2 pipe and 1D-only layouts are refused by default. The 1D-only 7.0.2 scope includes inline weirs and gated spillways without a separate rating family. The [1D culvert qualification](#122-c1-culvert-family-of-curves) covers the supported 7.0.2 unsteady layouts. See [native inline examples](#inline-weirs-and-gated-spillways). See [Mixed topology diagnostics](#mixed-topology-diagnostics) for the qualified mixed-river layout.
+Since 2026-11-29 the engine refuses geometry with unqualified components (exit code 3; [README, Geometry scope](../README.md#geometry-scope)). The scope guard qualifies 2D/2D connections (their own `2DBR *` and `Default Weir Connectivity` tables are kept as stored and checked by `structures`, [S1](#s1-2d-structure-connectivity-tables)); since 2026-11-30 pipe networks, conduits and nodes in HEC-RAS 7.0.2 ([P1](#p1-pipe-networks)); river reaches, cross sections and junctions in 1D-only HEC-RAS 7.0.2 geometry ([D1](#411-d1-cross-section-hydraulic-property-tables)); since 2026-12-01 storage areas, lateral structures and SA/SA connections in the same 1D-only scope ([S2](#13-1d-storage-areas-structures-and-solver-connectivity-workstream-s2)) and pump stations inside a 7.0.2 pipe geometry; and since 2026-12-05 (issue #2) mixed Storage Area + 2D geometries without 1D river reaches in HEC-RAS 7.0.1 and 7.0.2 (`all` computes the 2D tables and `Geometry/Storage Areas/Polygon Area`, keeping authored storage curves, `Default Weir Connectivity`, and `GeomPreprocess` as stored, and refusing storage-area association tables outside the [qualified layout](#33-lwi-east-louisiana-coastal-lwi-elc-g03), unsupported storage modes, and SA connections with culverts, `Use RC Family` rating families, or bridge modes with `reason: "sa-2d-refused"`, subject to the [single storage-to-2D weir exception](#storage-connection-and-internal-2d-bridge-rating-families)). A pipe component under any other File Version is refused with reason `pipe-network-file-version`, even under the validation override. Bridges outside the [qualified flat-soffit layout](#flat-soffit-bridge-preprocessing), unqualified culvert layouts, multiple openings, and pump stations outside qualified 7.0.2 pipe and 1D-only layouts are refused by default. The 1D-only 7.0.2 scope includes inline weirs and gated spillways without a separate rating family. The [1D culvert qualification](#122-c1-culvert-family-of-curves) covers the supported 7.0.2 unsteady layouts. See [native inline examples](#inline-weirs-and-gated-spillways). See [Mixed topology diagnostics](#mixed-topology-diagnostics) for the qualified mixed-river layout.
 
 | Scope | Cases | Components found |
 |---|---|---|
@@ -887,7 +887,7 @@ What has **not** been validated against native output:
 
 **2D structures (S1).** Coverage gaps include 2D-bridge families of curves, skewed, multi-segment and non-georeferenced 2D bridges, and IBC field rules with more than one SA/2D connection. The Muncie laterals have a 7.0.2 solver handoff in [Mixed topology diagnostics](#mixed-topology-diagnostics).
 
-**Geometry scope.** Mixed river geometries outside the qualified 7.0.2 single-reach and single-mesh layout and pre-7.0.2 1D tables are unqualified, as are inline structures with culverts, HTAB overrides or rating families, bridges, culverts and multiple openings, SA connections with culverts, `Use RC Family` rating families, or bridge modes, storage-area association tables outside the [qualified layout](#33-lwi-east-louisiana-coastal-lwi-elc-g03), storage-area-only geometries without cross sections or 2D flow areas, pump stations outside qualified 7.0.2 pipe and 1D-only layouts, pipe networks in 7.0.1 or 6.x layouts, pumps with a 2D-area end but no stored centerline, and pipe-node sampling on ground-line or ellipse terrain modifications. The engine refuses these outside the qualified [storage-to-storage box culvert](#storage-to-storage-box-culvert-rating-family) and [single storage-to-2D weir](#storage-connection-and-internal-2d-bridge-rating-families) forms. The stage-C pump records (`GeomPreprocess`) are verified but not written. Scope detection uses HDF tables or, where supported, plain-text records; its detection is checked against HEC-RAS 6.2 to 7.0.1 example geometry HDFs, the plain-text fallback only against synthetic text. Pipe networks have no plain-text form, so a pipe network is not detected in an HDF without its tables.
+**Geometry scope.** Mixed river geometries outside the qualified 7.0.2 single-reach and single-mesh layout and pre-7.0.2 1D tables are unqualified, as are inline structures with culverts, HTAB overrides or rating families, bridges outside the [flat-soffit scope](#flat-soffit-bridge-preprocessing), unqualified culverts and multiple openings, SA connections with culverts, `Use RC Family` rating families, or bridge modes, storage-area association tables outside the [qualified layout](#33-lwi-east-louisiana-coastal-lwi-elc-g03), storage-area-only geometries without cross sections or 2D flow areas, pump stations outside qualified 7.0.2 pipe and 1D-only layouts, pipe networks in 7.0.1 or 6.x layouts, pumps with a 2D-area end but no stored centerline, and pipe-node sampling on ground-line or ellipse terrain modifications. The engine refuses these outside the qualified [storage-to-storage box culvert](#storage-to-storage-box-culvert-rating-family) and [single storage-to-2D weir](#storage-connection-and-internal-2d-bridge-rating-families) forms. The stage-C pump records (`GeomPreprocess`) are verified but not written. Scope detection uses HDF tables or, where supported, plain-text records; its detection is checked against HEC-RAS 6.2 to 7.0.1 example geometry HDFs, the plain-text fallback only against synthetic text. Pipe networks have no plain-text form, so a pipe network is not detected in an HDF without its tables.
 
 **Versions.**
 - HEC-RAS versions other than 7.0.1 and 7.0.2. The 6.6 lane was dropped by maintainer decision (2026-11-28); 6.6 geometry HDFs store no face profiles, so Stage 1 cannot be compared there. Geometry with another `File Version` is processed with a warning.
@@ -1213,26 +1213,276 @@ dataset coverage, residuals, and write-back boundary.
 
 ### 12.1 B1 bridge family of curves
 
-`ras-preprocess bridge-htab` solves bridge headwater on the native 7.0.2
-free-flow discharges with the per-bridge property tables and the
-first-trial carry, and compares it point by point. No structure table is
-bitwise. Pressure, weir, WSPRO, sloped low chords and the submerged curves
-are not implemented, so Rust does not produce full tables. See the
-B1 status for fixtures, refusals and
-open questions.
+For a retained native 7.0.2 geometry with bridge tables, run
+`ras-preprocess bridge-htab <geometry.gNN.hdf> --generate --submerged --brief`.
+The command regenerates free-flow and submerged curves from bridge geometry
+and reports bitwise matches in the stored flow and headwater rows. It opens
+the HDF read-only. This comparison covers curve rows. Qualifying geometry
+preprocessing also requires matching the complete structure table layout and
+attributes and verifying write-back in HEC-RAS.
 
-| Fixture | Structure | Bitwise / compared (native solved) | Maximum headwater difference (ft) |
-|---|---|---:|---:|
-| Bridge Hydraulics, friction mode 1 | Kentwood 5.4 | 5/29 (49); 7/29 with the traced seed | 0.0065 |
-| Bridge Hydraulics, friction mode 2 | Kentwood 5.4 | 12/34 (49) | 0.0051 |
-| Bridge Hydraulics, friction mode 3 | Kentwood 5.4 | 6/29 (49) | 0.0051 |
-| Bridge Hydraulics, friction mode 4 | Kentwood 5.4 | 9/29 (49) | 0.0032 |
-| Bridge Hydraulics, momentum only | Kentwood 5.4 | 10/29 (49) | 0.0036 |
-| Bridge Hydraulics, Yarnell only | Kentwood 5.4 | 23/29 (49) | 0.0027 |
-| Bridge Hydraulics, pressure/weir high flow | Kentwood 5.4 | 5/29 (49) | 0.0065 |
-| Bald Eagle Creek | 36713 | 12/29 (42) | 0.0079 |
-| Bald Eagle Creek | 58780 | 4/33 (48) | 0.0513 |
-| Junction Hydraulics (D1) | Fall River, Lower Reach 9.55 | 0/24 (49) | 0.0127 |
+The Bridge Hydraulics plan 03 variants each have 50 stored submerged curves
+for Beaver Creek, Kentwood 5.4. The repeatability fixtures each use two
+Windows 7.0.2 runs with identical structure tables. Their folders contain the
+geometry HDF and its `native.json` receipt.
+
+Bridge qualification and solver handoff use Windows HEC-RAS 7.0.2 references.
+Native captures require an explicit completion receipt and a generous timeout;
+a timed-out capture remains unresolved.
+The Wine captures below are retained for historical comparisons.
+
+| Case | Bitwise curves after the submergence fallback | Bitwise curves with the terminal discharge limit |
+|---|---:|---:|
+| `beaver-slope-1` (Average Conveyance) | 40 | 45 |
+| `beaver-slope-2` (Average Friction Slope) | 40 | 42 |
+| `beaver-slope-3` (Geometric Mean Friction Slope) | 39 | 41 |
+| `beaver-slope-4` (Harmonic Friction Slope) | 35 | 45 |
+| `beaver-pressure-weir` | 40 | 45 |
+| `beaver-momentum` | 38 | 38 |
+| Kentwood with 90% maximum weir submergence (Slurm job 82508) | 40 | 46 |
+
+The pressure-weir solver can reuse the preceding split to seed the first
+opening-flow trial when its combined discharge is within 50% of the new
+discharge. The 10% step limit on the second trial requires agreement within
+20% and an energy bound established by the first trial. A fixture-free test
+covers both bounds, the 20% threshold, and an early energy rejection.
+
+When the roadway reaches the authored maximum weir submergence, the
+selector keeps the energy solution. Applying the submergence check
+increased bitwise stored-curve counts on four of the six Kentwood variants.
+[HEC-RAS 7.0 Hydraulic Reference Manual, high-flow computations](https://www.hec.usace.army.mil/confluence/rasdocs/ras1dtechref/7.0/modeling-bridges/hydraulic-computations-through-the-bridge/high-flow-computations).
+
+For tailwaters above the last solved free-flow tailwater, the submerged
+grid uses the terminal free-flow discharge as its limit. This includes the
+free-flow extension point when present. Both the Average Friction Slope and
+90% weir submergence cases retained all 51 bitwise free-flow rows.
+
+The Windows HEC-RAS 7.0.2 Kentwood controls slope both soffits from
+215.50 ft to 215.90 ft over 197 ft. One retains the nine authored piers.
+The other removes the piers. Native stores 51 free-flow rows and 50
+submerged curves in each case. In the pier control, each wall meets the
+lower of the local soffit and the authored pier top. That rule
+reproduces all 36 pier-edge elevations in the retained native run file
+after the eight-character text round trip. The diagnostic integrates
+wetted area and perimeter below the straight soffit and counts free
+surface width only where the water lies below it. Both sloped Kentwood
+controls produce 51 free-flow rows and 50 submerged curves. Each has
+two bitwise free-flow rows and zero bitwise submerged curves.
+
+`bridge-htab --generate --submerged` reports `Info` and `Values` separately
+for each generated bridge. The `Info` comparison checks the curve lengths
+and their contiguous offsets. The `Values` comparison checks the packed
+flow and headwater rows in storage order. Supply `--plan <file.p##>` to
+check the authored unsteady bridge friction method against the native
+table and apply the plan encroachment check.
+
+#### Unsteady 7.0.2 bridge corpus
+
+The 1D bridge cohort contains 15 geometries. The original replay recorded
+14 refusals against Windows references. A Windows 7.0.2 capture of
+`3Reach_with_Lat.g01` from plan `p01` completes the reference set. Each row
+identifies one geometry and its archived unsteady plans. Baxter g02 also
+serves a steady plan. Mixed 1D/2D geometries have a separate qualification
+lane.
+
+| HEC example | Geometry | Unsteady plans | Baseline refused components |
+| --- | --- | --- | --- |
+| Balde Eagle Creek | `BaldEagle.g01` | `p01` | Bridges and inline structures |
+| Baxter RAS Mapper | `Baxter.g02` | `p02` | Bridges |
+| Bridge Hydraulics | `beaver.g01` | `p03` | Bridges |
+| Dam Breaching | `BaldEagleDamBrk.g01` | `p04`, `p05`, `p11` | Bridges and inline structures |
+| Dam Breaching | `BaldEagleDamBrk.g02` | `p02`, `p03`, `p06`, `p07`, `p09`, `p10` | Bridges and inline structures |
+| Dam Breaching | `BaldEagleDamBrk.g03` | `p08` | Bridges and inline structures |
+| Example 17 - Unsteady Flow Application | `Diamond.g01` | `p01` | Bridges and culverts |
+| Example 22 - Groundwater Interflow | `GroundwaterInterac.g02` | `p02` | Bridges and culverts |
+| JunctionHydraulics | `JunctionHydraulics.g01` | `p01` | Bridges and culverts |
+| JunctionHydraulics | `JunctionHydraulics.g02` | `p02` | Bridges and culverts |
+| Lateral Structure connected to a River Reach | `3Reach_with_Lat.g01` | `p01` | Bridges and culverts |
+| Multiple Reaches with Hydraulic Structures | `3ReachUnsteady.g01` | `p01` | Bridges and culverts |
+| Rule Operations | `Canal.g01` | `p01` | Bridges and inline structures |
+| Simplified Physical Breaching | `BaldEDmbrk.g02` | `p01` | Bridges and inline structures |
+| Unsteady Flow Encroachment Analysis | `UnsteadyEncroachment.g01` | `p02`, `p03` | Bridges |
+
+All 23 archived unsteady plans in this cohort select Average Conveyance
+for bridges. The Windows geometries contain 63 bridge instances,
+counting a bridge once per geometry. The delivered geometry records
+include standard step and pressure-weir high-flow modes. The WSPRO-only
+Kentwood variant is a separate diagnostic fixture.
+
+| Soffit shape across the two faces | Bridge instances | Examples |
+| --- | ---: | --- |
+| Rectangular opening with vertical ends | 18 | Kentwood 5.4, Fall River 9.55, Diamond 1.895 |
+| Horizontal two-point soffit | 9 | Butte Creek 0.22, Baxter 44367 and 4514, Canal |
+| Sloped two-point soffit | 2 | Baxter Upper Reach 77737 and 63211 |
+| Sloped soffit with vertical ends | 4 | Bald Eagle Creek 103245 and Lock Haven 103051 |
+| Other profiles, including compound soffits and sloped abutments | 30 | Bald Eagle, Baxter 45360 |
+
+Simple sloped soffits occur on six bridges across five stock geometries.
+The sloped and compound profile categories together affect 36 bridges
+across six geometries. None of the 63 stock bridge instances enables
+WSPRO.
+
+The straight-soffit diagnostic generates complete curve families for
+Baxter Upper Reach 77737 and 63211 and Baxter Lower Reach 45360. The
+bitwise free-flow and submerged counts are 16/51 and 8/50, 13/51 and
+5/50, and 38/51 and 18/50, respectively. The other sloped stock cases
+contain compound soffits, variable-width piers, levees, or more than
+one bridge coefficient record. The diagnostic refuses those inputs.
+
+The `be-bar-103051-deck-only` diagnostic fixture isolates the sloped
+soffit with vertical ends on `BaldEagleDamBrk.g08` at Lock Haven RS 103051.
+The retained 7.0.2 reference uses a 650.21-to-648.1 ft soffit and was
+prepared with the stepped piers and abutments removed. The original
+bridge with those features remains refused. The diagnostic reproduces
+the transition and low-chord discharges of 320,940.28125 and
+294,513.40625 cfs, respectively, and the prescribed 700,000 cfs maximum.
+The initial maximum-discharge trial uses an open profile for the
+provisional critical-depth guard on this deck-only layout. The face
+property tables and the real critical-depth record use the roof profile.
+
+| RS 103051 comparison | 7.0.2 parity |
+| --- | --- |
+| Cold replay at native flows | 42/49 raw solved headwaters bitwise. The largest raw difference is 0.299255 ft at the dip. Applying the table's dip cleanup reduces the maximum difference to 0.003113 ft. |
+| Generated free flow, including the zero and extension rows | 51/51 discharges and 46/51 headwaters bitwise. The five remaining headwaters differ by one binary32 step (0.000061 ft). |
+| Stored submerged curves | 34/50 curves bitwise. Curves 32–38 differ in row count, and nine curves differ at equal row count. |
+| Packed `Info` | 32/51 rows bitwise. |
+| Packed `Values` | 862 generated rows and 884 native rows. |
+
+The generated curve carries the range search's standard-step state into
+the low-flow solves. Starting the native-discharge replay after the range
+search reproduces the first two native headwaters. At the first discharge
+the downstream stage is the same in the cold and range-seeded runs, and
+the carried initial trials change the face stages and upstream headwater.
+Reusing the start-of-call critical record for the unbroken upstream face
+changes the trial sequence at solved point 4. Its upstream face stage
+changes from 617.606079 to 617.610291 ft, and its headwater reaches the
+native 620.041992 ft in both replays. Seven more submerged curves match
+bitwise after this change.
+The generated curve also flattens the dip at solved point 47. The preceding
+headwater still differs by one binary32 step, so both stored points retain
+that difference.
+
+In the submerged family, Rust first reports a meeting at 553,394.6875 cfs
+on curve 33 and takes no further hydraulic samples on that curve. The
+native table retains later grid knots at about 590,316 and 627,211 cfs.
+Curves 34–37 also end earlier in Rust. The curve separation pass propagates
+differences from preceding curves. On curve 32, the native headwater at
+479,631.59375 cfs is 0.01 ft above curve 31's headwater at the same flow.
+Rust's curve 31 is 0.075867 ft lower there, and curve 32 has no inserted
+separation knot at that crossing. The five generated free-flow headwater
+differences and the earlier submerged meetings remain unresolved.
+
+All ten Simplified Physical Breaching bridges have four coefficient
+records per bridge, with differing method settings. The diagnostic
+stops at coefficient selection for those bridges.
+
+For a horizontal two-point soffit, the diagnostic clips the approach
+ground to the part of the opening below the soffit and applies the
+pier geometry inside that interval. Multiple ground openings and
+piers ending below the soffit still require separate treatment.
+Windows HEC-RAS 7.0.2 comparisons give 40 of 51 bitwise free-flow rows
+and 10 of 50 bitwise submerged curves for Baxter Lower Reach 44367.
+Diamond South 1.895 uses the standard-step energy grade for the low
+chord bracket. The predicted low-flow limit is 3,357.6240234375 cfs
+against 3,357.6279296875 cfs in Windows, and six submerged curves
+match bitwise.
+The roadway crest keeps ground vertices at deck crossings, including
+the 220 ft contact at Butte Creek 0.22. The automatic discharge search
+reproduces the initial trial's discharge and headwater and the maximum
+discharge of 7,824.9619140625 cfs. When the downstream bridge face
+controls at critical depth, the momentum profile marches from that face
+to the upstream approach. The momentum solve switches between
+interpolation and bisection using the current force residual and
+continues refining after a near balance. On Butte Creek the pressure
+transition is 622.64453125 cfs against 622.961669921875 cfs in Windows
+7.0.2. Using the provisional Yarnell stage for the upper low-flow
+bracket gives 302.80322265625 cfs against 302.799072265625 cfs in Windows.
+The diagnostic generates 50 free-flow rows with one bitwise match.
+All 50 stored submerged curves differ.
+
+At the 1,814 cfs pressure bracket trial, the downstream section has
+two critical-depth candidates. Starting from the lower-energy candidate
+at 82.667 ft gives a pressure transition of 622.9634399414062 cfs.
+The low-flow limit in the same experiment moves to 295.1199951171875 cfs.
+The bridge remains outside the qualified scope.
+
+Both Canal bridges have horizontal soffits and pier caps that widen
+from 1.5 ft to 3 ft. The diagnostic constructs the stem as part of
+the ground profile and the widening cap as part of the soffit. The
+four faces reproduce 418 ground vertices and 288 soffit vertices
+bitwise against the retained Windows run file. Both bridges use
+standard step throughout, so the diagnostic skips the pressure
+transition and low-chord discharge searches. The first positive
+free-flow discharges are within 0.0023 cfs of Windows. Each bridge
+reproduces one of 51 free-flow rows bitwise. All 50 submerged curves
+still differ on each bridge.
+
+Baxter Lower Reach 44367 has computed ground elevations at three
+authored soffit-end stations. Applying the same eight-character
+round trip used for pier-edge elevations reproduces all 145
+face vertices in the retained run file. Butte Creek 0.22 reproduces
+all 16 face vertices. Both bridges still differ in stored curves.
+
+A blank sluice discharge coefficient uses the upstream water-surface
+depth divided by the hydraulic depth of the opening. The submerged grid
+starts with the downstream bed at zero discharge. When a first pass
+reaches the headwater limit, its terminal discharge bounds the next
+tailwater grid, and the current grid remains eligible for refinement.
+All five stock occurrences of Fall River 9.55 reproduce the packed
+`Info` and `Values` datasets, including all 51 free-flow rows and all
+50 submerged curves. Once tailwater reaches the downstream high chord,
+the weir submergence correction uses energy interpolated from the
+receiving approach table. The face selection and initial pressure
+search still use the exact downstream energy. When pressure energy is
+below both energies at an ineffective-flow break, the stage search uses
+the real section and limits the search to the pressure energy. The
+pressure-weir calculation remains eligible at the configured maximum
+weir submergence. The standard-step switch applies above that limit.
+[HEC-RAS 7.0 User's Manual, bridge data](https://www.hec.usace.army.mil/confluence/rasdocs/rasum/7.0/entering-and-editing-geometric-data/bridges-and-culverts/entering-and-editing-bridge-data).
+[HEC-RAS Hydraulic Reference Manual, pressure flow](https://www.hec.usace.army.mil/confluence/rasdocs/ras1dtechref/7.0/modeling-bridges/hydraulic-computations-through-the-bridge/high-flow-computations).
+
+Kentwood 5.4 reproduces all 51 free-flow rows and all 50 stored submerged
+curves in the stock geometry and both controls. On the retained 7.0.2
+Kentwood Average Conveyance, pressure-weir, and Average Friction Slope
+fixtures, the generated free-flow rows, submerged curves, and packed `Info`
+and `Values` datasets are bitwise equal to native 7.0.2; rejecting upper
+break-interval copy solutions at or below the real-section critical water
+surface closes the 1-ULP residual on curve 42 row 1 of Average Friction
+Slope and raises `beaver-momentum` from 38 to 46 of 50 bitwise submerged
+curves. Read-only cross-section and connectivity comparisons are bitwise on
+all 64 evaluated datasets across these three Kentwood geometries.
+
+#### Flat-soffit bridge preprocessing
+
+`all` supports one bridge on one unsteady 1D reach in US customary units
+with Windows 7.0.2 reference coverage. The qualified layout uses matching
+rectangular openings, a level broad-crested roadway, standard-step low
+flow, pressure-weir high flow, specified pressure coefficients, and
+Average Conveyance bridge friction. It uses the standard 50 free-flow
+points, 50 submerged curves, and 20 points per submerged curve as its
+authored requests. The bridge guard checks the geometry and plan inputs.
+
+```text
+ras-preprocess all model.g01.hdf --plan model.p03 --out bundle
+python scripts/xs_tables/write_back.py model.g01.hdf bundle/1d output.g01.hdf
+```
+
+The plan defaults to the unique sibling unsteady plan that references
+the geometry. The 1D bundle includes the cross-section and connectivity
+products alongside the bridge `Info` and `Values` arrays. The Python
+writer creates the complete rating family in a new HDF. Use the
+`bridge-htab` diagnostic to compare supported curve families to native
+data.
+
+The production bundle and writer regenerated both Kentwood controls
+from renamed copies after removing their bridge rating-table groups.
+Both regenerated files match Windows 7.0.2 across 104 unique geometry
+datasets and 101 attribute paths. Four additional paths are hard links
+to regenerated cross-section tables. Paired plan 03 solver runs with
+retained geometry tables match all 111 non-diagnostic result datasets.
+
+Other bridge layouts still require native preprocessing. HEC-RAS 6.6
+and 6.4.1 bridge equivalence remains unverified.
 
 The free-flow discharge grid follows the native generator rules on 59 of
 63 native structure tables (Beaver, Bald Eagle, Junction, West Fork;

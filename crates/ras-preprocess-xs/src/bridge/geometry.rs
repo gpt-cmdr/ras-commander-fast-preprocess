@@ -52,6 +52,8 @@ pub struct BridgeGeometry {
     pub tables: TableOptions,
     /// Pressure and roadway-weir inputs.
     pub high_flow: HighFlow,
+    /// The upstream roadway crest with authored panel boundaries for automatic ranges.
+    pub(super) authored_upstream_roadway: Option<super::pressure::Roadway>,
     /// Downstream and upstream face profiles above the low chord.
     pub faces_above: [FaceAbove; 2],
     /// Lowest lid-profile elevation of each face.
@@ -113,8 +115,17 @@ impl BridgeGeometry {
     }
 
     pub fn energy_solver(&self, cache: bool) -> Result<EnergyBridge<'_>> {
+        ensure!(
+            !self.has_pier_caps()
+                || (self.tables.enabled
+                    && self.methods.momentum_cd.is_none()
+                    && self.methods.yarnell_k.is_none()
+                    && !self.methods.wspro),
+            "widening pier caps require the tabulated standard-step method"
+        );
         let mut bridge =
             EnergyBridge::new(self.sections.each_ref(), self.ceilings, self.losses, cache)?;
+        bridge.reuse_upstream_face_critical = self.is_sloped_deck_standard_step();
         bridge.pier_ground = [
             Vec::new(),
             self.pier_ground[0].clone(),
@@ -150,6 +161,24 @@ impl BridgeGeometry {
             bridge.carry = true;
         }
         Ok(bridge)
+    }
+
+    /// Whether either face has a pier cap that lowers the soffit.
+    pub fn has_pier_caps(&self) -> bool {
+        self.faces_above.iter().any(FaceAbove::has_pier_caps)
+    }
+
+    pub(super) fn is_sloped_deck_standard_step(&self) -> bool {
+        let methods = self.methods;
+        methods.high_energy
+            && methods.energy
+            && methods.yarnell_k.is_none()
+            && methods.momentum_cd.is_none()
+            && !methods.wspro
+            && self
+                .faces_above
+                .iter()
+                .all(FaceAbove::is_single_sloped_opening)
     }
 
     pub fn sections(&self) -> &[Section; 4] {
@@ -190,7 +219,8 @@ impl BridgeGeometry {
     /// Row-elevation inputs of the four property tables.
     pub fn table_specs(&self) -> [TableSpec; 4] {
         std::array::from_fn(|slot| {
-            let face = (slot == 1 || slot == 2).then(|| self.chords[slot - 1]);
+            let face = (slot == 1 || slot == 2)
+                .then(|| (self.chords[slot - 1].0, self.deck_low[slot - 1]));
             let is_face = face.is_some();
             TableSpec {
                 top: self.hw_max,
@@ -244,6 +274,239 @@ pub fn htab_requests(hdf: &GeometryHdf) -> Result<Vec<HtabRequest>> {
             })
         })
         .collect()
+}
+
+/// Check the authored bridge inputs of the qualified single-opening class.
+pub fn validate_flat_bridge(hdf: &GeometryHdf) -> Result<()> {
+    let file = hdf.file();
+    let attrs = records(&file.dataset(&format!("{STRUCTURES}/Attributes"))?)?;
+    let info = records(&file.dataset(&format!("{STRUCTURES}/Table Info"))?)?;
+    let coefs = records(&file.dataset(&format!("{STRUCTURES}/Bridge Coefficient Attributes"))?)?;
+    let ([row], [info], [coef]) = (attrs.as_slice(), info.as_slice(), coefs.as_slice()) else {
+        anyhow::bail!("expected one bridge and one set of bridge coefficients");
+    };
+    validate_flat_bridge_records(hdf, row, info, coef)
+}
+
+/// Check one named bridge structure against the qualified single-opening flat-bridge
+/// admission rules, even when the parent geometry also contains other structures.
+pub fn validate_flat_bridge_structure(hdf: &GeometryHdf, name: &str) -> Result<()> {
+    let file = hdf.file();
+    let attrs = records(&file.dataset(&format!("{STRUCTURES}/Attributes"))?)?;
+    let infos = records(&file.dataset(&format!("{STRUCTURES}/Table Info"))?)?;
+    let coefs = records(&file.dataset(&format!("{STRUCTURES}/Bridge Coefficient Attributes"))?)?;
+    ensure!(
+        attrs.len() == infos.len(),
+        "structure attributes and table info row counts differ"
+    );
+    let mut bridge_idx = 0usize;
+    for (row, info) in attrs.iter().zip(&infos) {
+        if text(row, "Type")? != "Bridge" {
+            continue;
+        }
+        let id = format!(
+            "{}, {} ({})",
+            text(row, "River")?.trim(),
+            text(row, "Reach")?.trim(),
+            text(row, "RS")?.trim(),
+        );
+        let coef = coefs
+            .get(bridge_idx)
+            .with_context(|| format!("missing bridge coefficients for {id}"))?;
+        bridge_idx += 1;
+        if id == name {
+            return validate_flat_bridge_records(hdf, row, info, coef);
+        }
+    }
+    anyhow::bail!("bridge {name} not found")
+}
+
+fn validate_flat_bridge_records(
+    hdf: &GeometryHdf,
+    row: &Record,
+    info: &Record,
+    coef: &Record,
+) -> Result<()> {
+    ensure!(text(row, "Type")? == "Bridge", "expected a 1D bridge");
+    let mut unsupported: Vec<&str> = Vec::new();
+    for (record, flags) in [
+        (
+            row,
+            &[
+                "Culvert Groups",
+                "Gate Groups",
+                "Ice Option",
+                "Use EG for Pressure Criteria",
+                "Use WS for Weir Reference",
+                "Use Override HW Connectivity",
+                "Use Override TW Connectivity",
+                "Use Override HTabIBCurves",
+                "Use RC Family",
+            ][..],
+        ),
+        (
+            coef,
+            &[
+                "Use High Standard Step",
+                "Use Momentum",
+                "Use Yarnell",
+                "Use WSPro",
+            ][..],
+        ),
+    ] {
+        for flag in flags {
+            if integer(record, flag)? != 0 {
+                unsupported.push(flag);
+            }
+        }
+    }
+    let profiles = pairs(hdf.file(), "Profile Data")?;
+    let ds = profile(&profiles, info, "DS BR Lid Profile")?;
+    let us = profile(&profiles, info, "US BR Lid Profile")?;
+    if has_sloped_soffit(ds) || has_sloped_soffit(us) {
+        unsupported.push("sloped soffit");
+    }
+    ensure!(
+        unsupported.is_empty(),
+        "unsupported bridge setting(s): {}",
+        unsupported.join(", ")
+    );
+    ensure!(
+        integer(row, "Use Critical US")? == 1
+            && integer(coef, "Method")? == 1
+            && integer(coef, "Low Standard Step")? == 1,
+        "expected standard step with critical-depth checking and pressure-weir flow"
+    );
+    for flag in [
+        "Weir Skew",
+        "Pier Skew",
+        "BR Struct Mann",
+        "BR Contraction",
+        "BR Expansion",
+    ] {
+        ensure!(
+            floats(row, flag)? == 0.0,
+            "unsupported bridge setting {flag}"
+        );
+    }
+    let submergence = floats(row, "Weir Max Submergence")?;
+    ensure!(
+        (0.9..=0.95).contains(&submergence)
+            && floats(row, "Weir Min Elevation")?.is_nan()
+            && floats(row, "Weir Coef")? > 0.0
+            && text(row, "Weir Shape")? == "Broad Crested",
+        "expected a broad-crested roadway with a 90–95% submergence limit"
+    );
+    for field in ["Submerged Inlet Cd", "Submerged Inlet-Outlet Cd"] {
+        let coefficient = floats(coef, field)?;
+        ensure!(
+            coefficient.is_finite() && coefficient > 0.0,
+            "invalid {field}"
+        );
+    }
+    let hw = floats(row, "HTAB HW Max")?;
+    let tw = floats(row, "HTAB TW Max")?;
+    let q = floats(row, "HTAB Max Flow")?;
+    ensure!(
+        hw.is_finite()
+            && tw.is_finite()
+            && hw >= tw
+            && q.is_finite()
+            && q > 0.0
+            && integer(row, "HTAB FF Points")? == 50
+            && integer(row, "HTAB RC Count")? == 50
+            && integer(row, "HTAB RC Points")? == 20,
+        "expected finite HTAB limits and the standard 50/50/20 table sizes"
+    );
+    let ds_road = profile(&profiles, info, "DS BR Weir Profile")?;
+    let us_road = profile(&profiles, info, "US BR Weir Profile")?;
+    validate_flat_deck_profiles(ds, us, ds_road, us_road, tw)?;
+    let sections = read_geometry(hdf)?.sections;
+    let [ds_index, us_index] = approach_indices(row, &sections)?;
+    validate_flat_deck_ground(ds, &sections[ds_index].points, &sections[us_index].points)
+}
+
+fn approach_indices(row: &Record, sections: &[Section]) -> Result<[usize; 2]> {
+    let mut indices = [0; 2];
+    for (slot, face) in ["DS", "US"].into_iter().enumerate() {
+        let id = format!(
+            "{}, {} ({})",
+            text(row, &format!("{face} River"))?,
+            text(row, &format!("{face} Reach"))?,
+            text(row, &format!("{face} RS"))?,
+        );
+        indices[slot] = sections
+            .iter()
+            .position(|section| section.id == id)
+            .with_context(|| format!("missing approach {id}"))?;
+    }
+    Ok(indices)
+}
+
+fn validate_flat_deck_ground(
+    lid: &[[f32; 2]],
+    downstream: &[[f32; 2]],
+    upstream: &[[f32; 2]],
+) -> Result<()> {
+    for (face, ground) in [("downstream", downstream), ("upstream", upstream)] {
+        ground_clipped_opening(ground, lid[2], lid[3])
+            .with_context(|| format!("{face} approach ground under the flat bridge lid"))?;
+    }
+    Ok(())
+}
+
+fn has_sloped_soffit(profile: &[[f32; 2]]) -> bool {
+    let interior = match profile {
+        [_, _, mid @ .., _, _] if mid.len() >= 2 => mid,
+        _ => return false,
+    };
+    interior.windows(2).any(|w| w[0][1] != w[1][1])
+}
+
+fn validate_flat_deck_profiles(
+    ds: &[[f32; 2]],
+    us: &[[f32; 2]],
+    ds_road: &[[f32; 2]],
+    us_road: &[[f32; 2]],
+    tw: f32,
+) -> Result<()> {
+    ensure!(
+        !has_sloped_soffit(ds) && !has_sloped_soffit(us),
+        "sloped soffits are outside the qualified flat-bridge scope"
+    );
+    ensure!(
+        symmetric_flat_deck(ds, us, ds_road, us_road) && ds_road[0][1] < tw,
+        "expected matching rectangular openings and a level roadway on both faces"
+    );
+    Ok(())
+}
+
+fn symmetric_flat_deck(
+    ds: &[[f32; 2]],
+    us: &[[f32; 2]],
+    ds_road: &[[f32; 2]],
+    us_road: &[[f32; 2]],
+) -> bool {
+    let ([start, left, roof_left, roof_right, right, end], [r0, r1]) = (ds, ds_road) else {
+        return false;
+    };
+    ds == us
+        && ds_road == us_road
+        && ds.iter().chain(ds_road).flatten().all(|v| v.is_finite())
+        && start[0] < left[0]
+        && left[0] == roof_left[0]
+        && roof_left[0] < roof_right[0]
+        && roof_right[0] == right[0]
+        && right[0] < end[0]
+        && start[1] == left[1]
+        && left[1] == right[1]
+        && right[1] == end[1]
+        && left[1] < roof_left[1]
+        && roof_left[1] == roof_right[1]
+        && r0[0] == start[0]
+        && r1[0] == end[0]
+        && roof_left[1] < r0[1]
+        && r0[1] == r1[1]
 }
 
 pub fn read_bridges(
@@ -318,21 +581,7 @@ pub fn read_bridges(
                     momentum_weight: integer(row, "Use Weight in Momentum")? != 0,
                 };
                 ensure!(!methods.wspro, "WSPRO method is not implemented");
-                let mut indices = [0; 2];
-                for (slot, face) in ["DS", "US"].into_iter().enumerate() {
-                    let section_id = format!(
-                        "{}, {} ({})",
-                        text(row, &format!("{face} River"))?,
-                        text(row, &format!("{face} Reach"))?,
-                        text(row, &format!("{face} RS"))?,
-                    );
-                    indices[slot] = geometry
-                        .sections
-                        .iter()
-                        .position(|section| section.id == section_id)
-                        .with_context(|| format!("missing approach {section_id}"))?;
-                }
-                let [ds, us] = indices;
+                let [ds, us] = approach_indices(row, &geometry.sections)?;
                 let [downstream, upstream] =
                     [geometry.sections[ds].clone(), geometry.sections[us].clone()];
                 let local_piers = piers.iter().filter(|pier| {
@@ -353,9 +602,8 @@ pub fn read_bridges(
                 let pier_ground = [ds_face.pier_ground.clone(), us_face.pier_ground.clone()];
                 let upstream_distance = floats(row, "Upstream Distance")?;
                 let deck_width = floats(row, "Weir Width")?;
-                let downstream_lengths = upstream
-                    .lengths
-                    .map(|length| length - upstream_distance - deck_width);
+                let downstream_length = upstream.lengths[1] - upstream_distance - deck_width;
+                let downstream_lengths = [downstream_length; 3];
                 let outer_loss = |lengths, section: usize| -> Result<ReachLoss> {
                     Ok(ReachLoss {
                         lengths,
@@ -418,16 +666,39 @@ pub fn read_bridges(
                     text(row, "Weir Shape")? == "Broad Crested",
                     "ogee roadway is not implemented"
                 );
+                let max_flow = floats(row, "HTAB Max Flow")?;
+                let us_deck = deck("US")?;
                 let high_flow = HighFlow {
                     cd_pressure: floats(c, "Submerged Inlet-Outlet Cd")?,
                     cd_sluice: floats(c, "Submerged Inlet Cd")?,
                     max_submergence: floats(row, "Weir Max Submergence")?,
-                    roadways: [
-                        super::pressure::Roadway::build(&upstream.points, &upstream.manning, &deck("US")?, us_face.section.banks, weir_c),
-                        super::pressure::Roadway::build(&downstream.points, &downstream.manning, &deck("DS")?, ds_face.section.banks, weir_c),
-                    ],
-                    max_flow: floats(row, "HTAB Max Flow")?,
+                    roadways: {
+                        let mut us_r = super::pressure::Roadway::build(&upstream.points, &upstream.manning, &us_deck, us_face.section.banks, weir_c);
+                        let mut ds_r = super::pressure::Roadway::build(&downstream.points, &downstream.manning, &deck("DS")?, ds_face.section.banks, weir_c);
+                        let attach = |r: &mut super::pressure::Roadway, manning: &[[f32; 2]], banks: [f32; 2], ineff: &[crate::IneffectiveBlock]| {
+                            if !ineff.is_empty() {
+                                let mut pts: Vec<[f32; 2]> = Vec::new();
+                                for sp in &r.spans {
+                                    if pts.last() != Some(&[sp.left, sp.crest_left]) {
+                                        pts.push([sp.left, sp.crest_left]);
+                                    }
+                                    pts.push([sp.right, sp.crest_right]);
+                                }
+                                r.section = Some(super::pressure::WeirSection::new(pts, manning, banks, ineff, 1.0));
+                            }
+                        };
+                        attach(&mut us_r, &upstream.manning, us_face.section.banks, &upstream.ineffective);
+                        attach(&mut ds_r, &downstream.manning, ds_face.section.banks, &downstream.ineffective);
+                        [us_r, ds_r]
+                    },
+                    max_flow,
                     eg_criteria: if integer(row, "Use EG for Pressure Criteria")? != 0 { 1.0 } else { 0.0 },
+                };
+                let authored_upstream_roadway = if max_flow.is_finite() && max_flow > 0.0 {
+                    None
+                } else {
+                    let lid = profile(&profiles, info, "US BR Lid Profile")?;
+                    high_flow.roadways[0].for_range(&upstream.points, &us_deck, lid)
                 };
                 let (ds_high, us_high) = (high("DS")?, high("US")?);
                 // field F of each face: the lowest deck elevation above the
@@ -437,20 +708,26 @@ pub fn read_bridges(
                     super::pressure::Roadway::deck_low(&upstream.points, &deck("US")?),
                 ];
                 let faces_above = [
-                    FaceAbove::new(
+                    FaceAbove::with_banks(
                         ds_face.tall.clone(),
                         ds_face.openings.clone(),
                         ds_soffit,
                         ds_high,
                         high_flow.roadways[1].spans.clone(),
-                    ),
-                    FaceAbove::new(
+                        downstream.banks,
+                    )
+                    .with_sloped_soffit(&ds_face.section, ds_face.sloped_soffit)
+                    .with_pier_caps(&ds_face.section, ds_face.cap_roof),
+                    FaceAbove::with_banks(
                         us_face.tall.clone(),
                         us_face.openings.clone(),
                         us_soffit,
                         us_high,
                         high_flow.roadways[0].spans.clone(),
-                    ),
+                        upstream.banks,
+                    )
+                    .with_sloped_soffit(&us_face.section, us_face.sloped_soffit)
+                    .with_pier_caps(&us_face.section, us_face.cap_roof),
                 ];
                 let authored_check = floats(c, "Low Cord Weir Check")?;
                 ensure!(
@@ -463,6 +740,7 @@ pub fn read_bridges(
                     lid_min,
                     faces_above,
                     high_flow,
+                    authored_upstream_roadway,
                     hw_max: floats(row, "HTAB HW Max")?,
                     chords: [(ds_soffit, high("DS")?), (us_soffit, high("US")?)],
                     bank_ground,
@@ -525,18 +803,37 @@ fn interior<'a>(
         "bridge face has an explicit ground profile"
     );
     let lid = profile(profiles, info, &format!("{face} BR Lid Profile"))?;
-    ensure!(
-        lid.len() == 6
-            && lid[1][0] == lid[2][0]
-            && lid[3][0] == lid[4][0]
-            && lid[2][1] == lid[3][1]
-            && lid[1][1] < lid[2][1]
-            && lid[4][1] < lid[3][1],
-        "bridge face does not have a single rectangular deck opening"
-    );
-    let left = lid[2][0];
-    let right = lid[3][0];
-    let soffit = lid[2][1];
+    let (left_edge, right_edge, roof, ground_clipped) = match lid {
+        [_, a, b, c, d, _] if a[0] == b[0] && c[0] == d[0] && a[1] < b[1] && d[1] < c[1] => {
+            (*a, *d, [*b, *c], false)
+        }
+        [a, b] if a[1].is_finite() && b[1].is_finite() => {
+            let (left, right) = ground_clipped_opening(&approach.points, *a, *b)?;
+            let elevation = |x| super::table::ip(a[0], a[1], b[0], b[1], x);
+            (
+                left,
+                right,
+                [
+                    [left[0], elevation(left[0])],
+                    [right[0], elevation(right[0])],
+                ],
+                true,
+            )
+        }
+        [a, b, c, d, _] if a[0] == b[0] && c[0] == d[0] && a[1] < b[1] && d[1] < c[1] => {
+            (*a, *d, [*b, *c], false)
+        }
+        [_, a, b, c, d] if a[0] == b[0] && c[0] == d[0] && a[1] < b[1] && d[1] < c[1] => {
+            (*a, *d, [*b, *c], false)
+        }
+        _ => anyhow::bail!("bridge face requires a single straight soffit"),
+    };
+    let left = left_edge[0];
+    let right = right_edge[0];
+    let [a, b] = roof;
+    let soffit = a[1].max(b[1]);
+    let sloped = a[1] != b[1];
+    let roof_at = |x: f32| a[1] + (x - a[0]) * (b[1] - a[1]) / (b[0] - a[0]);
     ensure!(
         left < right
             && approach.points.first().is_some_and(|p| p[0] <= left)
@@ -548,26 +845,40 @@ fn interior<'a>(
         "bridge face has levee inputs"
     );
 
+    if sloped {
+        let inside = |a: f32, b: f32| left < b && a < right;
+        ensure!(
+            approach
+                .ineffective
+                .iter()
+                .all(|b| !inside(b.left, b.right))
+                && approach
+                    .obstructions
+                    .iter()
+                    .all(|b| !inside(b.left, b.right))
+                && approach.pilot.is_none(),
+            "sloped soffit has an ineffective-flow area, obstruction, or pilot channel in the opening"
+        );
+    }
     let mut openings = Vec::new();
-    let mut pile_limits = Vec::new();
+    let mut piles = Vec::new();
     for pier in piers {
         ensure!(integer(pier, "Use Debris")? == 0, "pier debris");
         let points = profile(pier_data, pier, &format!("{face} Profile"))?;
-        ensure!(
-            points.len() == 2
-                && points[0][0] == points[1][0]
-                && points[0][0] > 0.0
-                && points[1][1] >= soffit,
-            "pier does not extend to the soffit at a constant width"
-        );
         let center = floats(pier, &format!("{face} Station"))?;
-        let half = points[0][0] / 2.0;
-        pile_limits.push((center - half, center + half, points[0][1]));
+        let pile = PierFace::from_profile(center, points, soffit, sloped)?;
+        if let Some(cap) = &pile.cap
+            && (cap.right <= left || cap.left >= right)
+        {
+            continue;
+        }
+        piles.push(pile);
     }
-    pile_limits.sort_by(|a, b| a.0.total_cmp(&b.0));
+    piles.sort_by(|a, b| a.left.total_cmp(&b.left));
     let mut start = left;
     let mut pier_ground = Vec::new();
-    for &(a, b, _) in &pile_limits {
+    for pier in &piles {
+        let (a, b) = (pier.left, pier.right);
         let mut line = vec![[a, ground_at(&approach.points, a)?]];
         line.extend(
             approach
@@ -579,12 +890,28 @@ fn interior<'a>(
         line.push([b, ground_at(&approach.points, b)?]);
         pier_ground.push(line);
     }
-    for (a, b, base) in pile_limits {
+    let mut cap_roof = vec![[left, soffit]];
+    let mut cap_end = left;
+    for pier in &piles {
+        let PierFace {
+            left: a,
+            right: b,
+            base,
+            top,
+            cap,
+        } = pier;
+        let (a, b, base, top) = (*a, *b, *base, *top);
         ensure!(
             a > start && b < right,
             "overlapping or out-of-opening piers"
         );
-        let bed = ground_at(&approach.points, a)?.min(ground_at(&approach.points, b)?);
+        let a_ground = ground_at(&approach.points, a)?;
+        let b_ground = ground_at(&approach.points, b)?;
+        ensure!(
+            !sloped || (top >= a_ground && top >= b_ground),
+            "sloped-soffit pier ends below the face ground"
+        );
+        let bed = a_ground.min(b_ground);
         let lowest = approach
             .points
             .iter()
@@ -592,19 +919,43 @@ fn interior<'a>(
             .map(|p| p[1])
             .fold(bed, f32::min);
         ensure!(base <= lowest, "pier is suspended above ground");
+        if let Some(cap) = cap {
+            ensure!(
+                cap.left > cap_end && cap.right < right,
+                "pier cap overlaps another pier or the opening ends"
+            );
+            let highest = approach
+                .points
+                .iter()
+                .filter(|p| cap.left < p[0] && p[0] < cap.right)
+                .map(|p| p[1])
+                .fold(
+                    ground_at(&approach.points, cap.left)?
+                        .max(ground_at(&approach.points, cap.right)?),
+                    f32::max,
+                );
+            ensure!(top > highest, "pier cap intersects the ground");
+            cap_roof.extend(cap.vertices.iter().copied());
+            cap_end = cap.right;
+        } else {
+            ensure!(a > cap_end, "pier cap overlaps another pier");
+            cap_end = b;
+        }
         openings.push((start, a));
         start = b;
     }
     openings.push((start, right));
+    if cap_roof.len() == 1 {
+        cap_roof.clear();
+    } else {
+        cap_roof.push([right, soffit]);
+    }
 
     let build = |openings: &[(f32, f32)], label: &str, wall_top: f32| -> Result<Section> {
         let mut result = approach.clone();
         result.id = format!("{} {face} bridge face{label}", approach.id);
         // The faces keep the approach bank stations, limited to the opening.
-        result.banks = [
-            approach.banks[0].clamp(left, right),
-            approach.banks[1].clamp(left, right),
-        ];
+        result.banks = approach.banks.map(|bank| bank.clamp(left, right));
         result.points.clear();
         // The opening ends are not walls in the record: the face is the
         // clipped ground, and its terminal walls stand only once the water
@@ -612,19 +963,38 @@ fn interior<'a>(
         // `beaver-slope-1` free flow 29 of 29 bitwise with this). Interior
         // pier edges are walls to the soffit.
         result.walls_above_both_ends = true;
+        let pier_wall = |x: f32, i: usize| {
+            if wall_top == soffit && sloped {
+                text8(roof_at(x).min(piles[i].top))
+            } else if wall_top == soffit && piles[i].cap.is_some() {
+                piles[i].top
+            } else {
+                wall_top
+            }
+        };
         for (k, &(a, b)) in openings.iter().enumerate() {
             if k > 0 {
-                result.points.push([a, wall_top]);
+                result.points.push([a, pier_wall(a, k - 1)]);
             }
-            result.points.push([a, edge_ground(&approach.points, a)?]);
+            let bed = if ground_clipped && a == left_edge[0] {
+                left_edge[1]
+            } else {
+                edge_ground(&approach.points, a)?
+            };
+            result.points.push([a, bed]);
             let first = approach.points.partition_point(|p| p[0] <= a);
             let last = approach.points.partition_point(|p| p[0] < b);
             result
                 .points
                 .extend_from_slice(&approach.points[first..last]);
-            result.points.push([b, edge_ground(&approach.points, b)?]);
+            let bed = if ground_clipped && b == right_edge[0] {
+                right_edge[1]
+            } else {
+                edge_ground(&approach.points, b)?
+            };
+            result.points.push([b, bed]);
             if k + 1 < openings.len() {
-                result.points.push([b, wall_top]);
+                result.points.push([b, pier_wall(b, k)]);
             }
         }
         Ok(result)
@@ -636,17 +1006,154 @@ fn interior<'a>(
         tall: build(&openings, " pier columns", 1.0e6)?,
         openings,
         soffit,
+        sloped_soffit: sloped.then_some(roof),
+        cap_roof,
         pier_ground,
         // field G: the lid's walls stand on the ground at the opening ends,
         // so the lid acts from the higher end (213.5 on both Beaver faces,
         //).
-        lid_min: lid[1][1]
-            .max(ground_at(&approach.points, left)?)
-            .max(lid[4][1].max(ground_at(&approach.points, right)?))
+        lid_min: left_edge[1]
+            .max(inward_ground(&approach.points, left, ground_clipped)?)
+            .max(right_edge[1].max(ground_at(&approach.points, right)?))
             .min(soffit),
     })
 }
 
+struct PierFace {
+    left: f32,
+    right: f32,
+    base: f32,
+    top: f32,
+    cap: Option<PierCap>,
+}
+
+struct PierCap {
+    left: f32,
+    right: f32,
+    vertices: Vec<[f32; 2]>,
+}
+
+impl PierFace {
+    fn from_profile(center: f32, points: &[[f32; 2]], soffit: f32, sloped: bool) -> Result<Self> {
+        let [first, .., last] = points else {
+            anyhow::bail!("pier profile requires two elevations");
+        };
+        let width = first[0];
+        ensure!(
+            center.is_finite() && width.is_finite() && width > 0.0,
+            "invalid pier station or width"
+        );
+        let mut pier = Self {
+            left: center - width / 2.0,
+            right: center + width / 2.0,
+            base: first[1],
+            top: last[1],
+            cap: None,
+        };
+        if points.len() == 2 && first[0] == last[0] && (sloped || last[1] >= soffit) {
+            return Ok(pier);
+        }
+
+        let mut profile = points.to_vec();
+        profile.dedup();
+        ensure!(
+            !sloped
+                && last[1] >= soffit
+                && profile.iter().flatten().all(|value| value.is_finite())
+                && profile
+                    .windows(2)
+                    .all(|p| p[0][1] < p[1][1] && p[0][0] <= p[1][0]),
+            "pier requires a prismatic stem and a widening cap under a horizontal soffit"
+        );
+        let flare = profile
+            .iter()
+            .position(|p| p[0] > width)
+            .context("pier profile does not widen")?;
+        pier.top = profile[flare - 1][1];
+        ensure!(pier.top < soffit, "pier widens above the soffit");
+        let limit = profile.partition_point(|p| p[1] < soffit);
+        let before = profile[limit - 1];
+        let after = profile[limit];
+        let soffit_width = if after[1] == soffit {
+            after[0]
+        } else {
+            super::table::ip(before[1], before[0], after[1], after[0], soffit)
+        };
+        let mut cap = profile[flare - 1..limit].to_vec();
+        cap.push([soffit_width, soffit]);
+        ensure!(
+            cap.windows(2).all(|p| p[0][0] < p[1][0]),
+            "pier cap requires a strictly widening outline up to the soffit"
+        );
+        let vertices = cap
+            .iter()
+            .rev()
+            .map(|&[w, z]| [center - w / 2.0, z])
+            .chain(cap.iter().map(|&[w, z]| [center + w / 2.0, z]))
+            .collect();
+        pier.cap = Some(PierCap {
+            left: center - soffit_width / 2.0,
+            right: center + soffit_width / 2.0,
+            vertices,
+        });
+        Ok(pier)
+    }
+}
+
+/// Find the contiguous part of a horizontal bridge lid over the channel.
+fn ground_clipped_opening(
+    ground: &[[f32; 2]],
+    a: [f32; 2],
+    b: [f32; 2],
+) -> Result<([f32; 2], [f32; 2])> {
+    let flat = a[1] == b[1];
+    let lid = |x| super::table::ip(a[0], a[1], b[0], b[1], x);
+    let clearance = |p: [f32; 2]| lid(p[0]) - p[1];
+    let left = a[0].max(ground.first().context("empty bridge approach")?[0]);
+    let right = b[0].min(ground.last().context("empty bridge approach")?[0]);
+    ensure!(
+        left < right,
+        "bridge lid does not overlap the ground profile"
+    );
+    let left_ground = inward_ground(ground, left, true)?;
+    let right_ground = inward_ground(ground, right, false)?;
+    let mut profile = vec![[left, left_ground]];
+    profile.extend(ground.iter().filter(|p| left < p[0] && p[0] < right));
+    profile.push([right, right_ground]);
+    let start = profile
+        .iter()
+        .position(|&p| clearance(p) > 0.0)
+        .context("no opening below the bridge lid")?;
+    let end = start
+        + profile[start..]
+            .iter()
+            .rposition(|&p| clearance(p) > 0.0)
+            .unwrap_or(0);
+    ensure!(
+        profile[start..=end].iter().all(|&p| clearance(p) > 0.0),
+        "bridge lid has more than one ground-clipped opening"
+    );
+    let intersection = |p: [f32; 2], q: [f32; 2]| {
+        use super::table::ip;
+        if flat {
+            [text8(ip(p[1], p[0], q[1], q[0], a[1])), a[1]]
+        } else {
+            let x = text8(ip(clearance(p), p[0], clearance(q), q[0], 0.0));
+            [x, text8(lid(x))]
+        }
+    };
+    let left = if start == 0 {
+        [left, rounded_edge_ground(ground, left, left_ground)]
+    } else {
+        intersection(profile[start - 1], profile[start])
+    };
+    let right = if end + 1 == profile.len() {
+        [right, rounded_edge_ground(ground, right, right_ground)]
+    } else {
+        intersection(profile[end], profile[end + 1])
+    };
+    Ok((left, right))
+}
 /// A bridge face section, the same opening without piers, and its soffit.
 pub(super) struct Face {
     pub(super) section: Section,
@@ -654,6 +1161,8 @@ pub(super) struct Face {
     pub(super) openings: Vec<(f32, f32)>,
     pub(super) open: Section,
     pub(super) soffit: f32,
+    sloped_soffit: Option<[[f32; 2]; 2]>,
+    cap_roof: Vec<[f32; 2]>,
     pub(super) lid_min: f32,
     /// Ground under each pier, from its left to its right edge.
     pub(super) pier_ground: Vec<Vec<[f32; 2]>>,
@@ -664,11 +1173,29 @@ pub(super) struct Face {
 /// file as 8-character text, and the preprocessor parses them back
 /// so a computed elevation is text-rounded.
 fn edge_ground(profile: &[[f32; 2]], station: f32) -> Result<f32> {
-    let g = ground_at(profile, station)?;
+    Ok(rounded_edge_ground(
+        profile,
+        station,
+        ground_at(profile, station)?,
+    ))
+}
+
+fn rounded_edge_ground(profile: &[[f32; 2]], station: f32, ground: f32) -> f32 {
     if profile.iter().any(|p| p[0] == station) {
-        return Ok(g);
+        ground
+    } else {
+        text8(ground)
     }
-    Ok(text8(g))
+}
+
+fn inward_ground(profile: &[[f32; 2]], station: f32, left_edge: bool) -> Result<f32> {
+    if left_edge {
+        let end = profile.partition_point(|p| p[0] <= station);
+        if end > 0 && profile[end - 1][0] == station {
+            return Ok(profile[end - 1][1]);
+        }
+    }
+    ground_at(profile, station)
 }
 
 /// The `.x01` round trip of one value: the most decimals that fit in 8
@@ -705,4 +1232,137 @@ fn ground_at(profile: &[[f32; 2]], station: f32) -> Result<f32> {
     Ok(Point::from(*previous)
         .at_station(Point::from(next), station)
         .elevation)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ground_clipped_opening, symmetric_flat_deck};
+
+    #[test]
+    fn production_deck_requires_matching_flat_faces() {
+        let lid = [
+            [0.0, 0.0],
+            [2.0, 0.0],
+            [2.0, 3.0],
+            [5.0, 3.0],
+            [5.0, 0.0],
+            [6.0, 0.0],
+        ];
+        let road = [[0.0, 4.0], [6.0, 4.0]];
+        assert!(symmetric_flat_deck(&lid, &lid, &road, &road));
+        let mut slope = lid;
+        slope[3][1] += 0.1;
+        assert!(!symmetric_flat_deck(&slope, &slope, &road, &road));
+        assert!(!symmetric_flat_deck(&lid, &slope, &road, &road));
+        assert!(!symmetric_flat_deck(
+            &lid,
+            &lid,
+            &road,
+            &[[0.0, 4.0], [6.0, 4.2]]
+        ));
+    }
+
+    #[test]
+    fn horizontal_soffit_clips_to_ground_intersections() {
+        let ground = [[10.0, 9.0], [12.0, 3.0], [18.0, 3.0], [20.0, 9.0]];
+        assert_eq!(
+            ground_clipped_opening(&ground, [8.0, 6.0], [21.0, 6.0]).unwrap(),
+            ([11.0, 6.0], [19.0, 6.0])
+        );
+    }
+
+    #[test]
+    fn horizontal_soffit_honors_authored_end_with_submerged_ground() {
+        let ground = [[10.0, 9.0], [12.0, 3.0], [18.0, 3.0], [20.0, 9.0]];
+        assert_eq!(
+            ground_clipped_opening(&ground, [14.0, 6.0], [21.0, 6.0]).unwrap(),
+            ([14.0, 3.0], [19.0, 6.0])
+        );
+    }
+
+    #[test]
+    fn horizontal_soffit_rounds_the_ground_at_an_authored_end() {
+        let ground = [[0.0, 73.613716], [1.0, 73.613716], [2.0, 73.613716]];
+        assert_eq!(
+            ground_clipped_opening(&ground, [0.5, 80.0], [1.5, 80.0]).unwrap(),
+            ([0.5, 73.61372], [1.5, 73.61372])
+        );
+    }
+
+    #[test]
+    fn horizontal_soffit_refuses_two_disjoint_openings() {
+        let ground = [
+            [10.0, 9.0],
+            [12.0, 3.0],
+            [15.0, 6.0],
+            [18.0, 3.0],
+            [20.0, 9.0],
+        ];
+        assert!(ground_clipped_opening(&ground, [10.0, 6.0], [20.0, 6.0]).is_err());
+    }
+
+    #[test]
+    fn production_flat_deck_refuses_interior_ground_ridge_on_either_face() {
+        let lid = [
+            [0.0, 0.0],
+            [1.0, 0.0],
+            [1.0, 4.0],
+            [9.0, 4.0],
+            [9.0, 0.0],
+            [10.0, 0.0],
+        ];
+        let road = [[0.0, 5.0], [10.0, 5.0]];
+        assert!(symmetric_flat_deck(&lid, &lid, &road, &road));
+        let continuous = [[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]];
+        let split = [[0.0, 0.0], [5.0, 5.0], [10.0, 0.0]];
+        assert!(super::validate_flat_deck_ground(&lid, &continuous, &continuous).is_ok());
+        for (downstream, upstream) in [(&split, &continuous), (&continuous, &split)] {
+            let error = super::validate_flat_deck_ground(&lid, downstream, upstream).unwrap_err();
+            assert!(format!("{error:#}").contains("more than one ground-clipped opening"));
+        }
+    }
+
+    #[test]
+    fn clipped_lid_uses_channel_sides_of_vertical_ground_edges() {
+        let ground = [
+            [0.0, 8.0],
+            [2.0, 8.0],
+            [2.0, 1.0],
+            [8.0, 2.0],
+            [8.0, 9.0],
+            [10.0, 9.0],
+        ];
+        assert_eq!(
+            ground_clipped_opening(&ground, [2.0, 5.0], [8.0, 5.0]).unwrap(),
+            ([2.0, 1.0], [8.0, 2.0])
+        );
+    }
+
+    #[test]
+    fn validate_flat_deck_profiles_refuses_sloped_soffit() {
+        let flat = [
+            [0.0, 600.0],
+            [100.0, 600.0],
+            [100.0, 648.1],
+            [400.0, 648.1],
+            [400.0, 600.0],
+            [500.0, 600.0],
+        ];
+        let sloped = [
+            [0.0, 600.0],
+            [100.0, 600.0],
+            [100.0, 650.21],
+            [400.0, 648.1],
+            [400.0, 600.0],
+            [500.0, 600.0],
+        ];
+        let road = [[0.0, 655.0], [500.0, 655.0]];
+        assert!(super::validate_flat_deck_profiles(&flat, &flat, &road, &road, 670.0).is_ok());
+        let err =
+            super::validate_flat_deck_profiles(&sloped, &sloped, &road, &road, 670.0).unwrap_err();
+        assert!(
+            err.to_string().contains("sloped soffit"),
+            "unexpected error: {err:#}"
+        );
+    }
 }

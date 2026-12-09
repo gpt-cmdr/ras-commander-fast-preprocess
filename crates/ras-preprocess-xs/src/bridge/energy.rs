@@ -140,6 +140,16 @@ impl HydraulicPoint {
         self
     }
 
+    /// Make velocity and velocity head consistent with the accepted discharge.
+    pub(super) fn with_exact_discharge(mut self) -> Self {
+        if self.flow_word != self.flow {
+            let area = (self.area[1] + self.area[0]) + self.area[2];
+            self.velocity = self.flow / area;
+            self.velocity_head = ((self.velocity * self.velocity) * self.alpha) / TWICE_GRAVITY;
+        }
+        self.with_exact_flow_word()
+    }
+
     /// Froude number V / sqrt(g A / T) (the round-4 reading).
     pub(super) fn froude_simple(self) -> f32 {
         let area = self.total_area();
@@ -205,6 +215,32 @@ impl HydraulicPoint {
         }
     }
 
+    /// Rank interval solutions by the velocity-head change in a common
+    /// flowing subsection when one is available.
+    pub(super) fn interval_velocity_head_delta(self, trial: Self, order: u8) -> f32 {
+        let velocity = |point: Self, zone: usize| {
+            let area = point.area[zone];
+            let flow = point.zone_flow(zone, order);
+            (area > 0.0 && flow > 0.0)
+                .then(|| flow / area)
+                .filter(|&speed| speed < 3.0e38)
+        };
+        let paired = |zone| velocity(self, zone).zip(velocity(trial, zone));
+        let (known, trial) = if let Some(channel) = paired(1) {
+            channel
+        } else if velocity(trial, 1).is_none()
+            && velocity(trial, 0).is_some()
+            && velocity(trial, 2).is_some()
+        {
+            (self.velocity, trial.velocity)
+        } else {
+            paired(0)
+                .or_else(|| paired(2))
+                .unwrap_or((self.velocity, trial.velocity))
+        };
+        (square(known) / TWICE_GRAVITY - square(trial) / TWICE_GRAVITY).abs()
+    }
+
     fn radius(self, zone: usize) -> f32 {
         if self.perimeter[zone] > 0.0 {
             self.area[zone] / self.perimeter[zone]
@@ -230,7 +266,7 @@ impl ReachLoss {
             weighted += a.zone_flow(zone, rule.zone_flow) * length;
             weighted += b.zone_flow(zone, rule.zone_flow) * length;
         }
-        let length = weighted / (a.flow + b.flow);
+        let length = weighted / (a.flow_word + b.flow_word);
         if length.is_nan() {
             self.lengths[1]
         } else {
@@ -517,6 +553,8 @@ impl<F: FnMut(f32) -> Result<HydraulicPoint>> StepSection for F {
     }
 }
 
+const CRITICAL_RESTART_LIMIT: u32 = 6;
+
 /// State of the critical guard for one step
 /// Subcritical regime only: the bridge steps march upstream.
 struct Guard {
@@ -541,6 +579,14 @@ impl Guard {
         } else {
             trial.froude_simple()
         }
+    }
+
+    fn fallback_stage(&self, best_stage: Option<f32>, excessive_residual: bool) -> Option<f32> {
+        let (stage, _) = self.critical?;
+        (self.restarts >= CRITICAL_RESTART_LIMIT
+            || best_stage.is_none_or(|best| best < stage)
+            || excessive_residual)
+            .then_some(stage)
     }
 
     /// Not converged: returns the guarded WA_next.
@@ -823,7 +869,7 @@ pub(super) fn upstream_step(
                 } else {
                     computed
                 };
-                if guard.restarts > 5 {
+                if guard.restarts >= CRITICAL_RESTART_LIMIT {
                     break;
                 }
                 continue;
@@ -959,7 +1005,7 @@ pub(super) fn upstream_step(
         } else {
             next
         };
-        if guard.restarts > 5 {
+        if guard.restarts >= CRITICAL_RESTART_LIMIT {
             break;
         }
         let next = next.clamp(floor, ceiling);
@@ -968,16 +1014,13 @@ pub(super) fn upstream_step(
         }
         stage = next;
     }
-    // Unconverged below a valid critical stage: the native best stage (word
-    // 3) is undefined and the answer is the critical stage. The same holds
-    // when the smallest residual exceeds the maximum-difference tolerance
-    // (the first word of the native tolerance argument, 0.3): Junction 9.55
-    // call 1 step 1 ends at the face's critical stage 92.7431717 with the
-    // minimum residual 0.695.
+    // Exhausting the critical-depth restarts selects critical depth. An
+    // ordinary iteration-limit exit can still use the best computed stage.
     if guarded
-        && let Some((zc, _)) = guard.critical
-        && (best_computed.is_none_or(|(_, stage)| stage < zc)
-            || (!env_flag!("B1_NO_MAX_DIFFERENCE") && best_abs > MAX_DIFFERENCE))
+        && let Some(zc) = guard.fallback_stage(
+            best_computed.map(|(_, stage)| stage),
+            !env_flag!("B1_NO_MAX_DIFFERENCE") && best_abs > MAX_DIFFERENCE,
+        )
     {
         let point = section.at(zc)?;
         let best = best.expect("at least one iteration");
@@ -1074,4 +1117,96 @@ fn native_next(t: NativeTrial) -> (f32, bool) {
         s = lower;
     }
     (s, true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn exhausted_critical_restarts_discard_a_usable_best_stage() {
+        let mut guard = Guard {
+            critical: Some((12.5, 2.5)),
+            latch: None,
+            restarts: CRITICAL_RESTART_LIMIT - 1,
+            power: 0,
+            blend: false,
+            native_froude: true,
+        };
+
+        assert_eq!(guard.fallback_stage(Some(12.75), false), None);
+        guard.restarts += 1;
+        assert_eq!(guard.fallback_stage(Some(12.75), false), Some(12.5));
+    }
+
+    #[test]
+    fn exact_discharge_refreshes_table_velocity_and_head() -> Result<()> {
+        let discharge = 123.45_f32;
+        let area = 125.0_f32;
+        let point =
+            HydraulicPoint::from_table([0.0, area, 0.0], [0.0, 1500.1, 0.0], 20.0, 4.0, discharge)?;
+        assert_ne!(point.flow_word.to_bits(), discharge.to_bits());
+
+        let updated = point.with_exact_discharge();
+        let velocity = discharge / area;
+        let velocity_head = ((velocity * velocity) * point.alpha) / TWICE_GRAVITY;
+        assert_eq!(updated.flow_word.to_bits(), discharge.to_bits());
+        assert_eq!(updated.velocity.to_bits(), velocity.to_bits());
+        assert_eq!(updated.velocity_head.to_bits(), velocity_head.to_bits());
+        assert_ne!(
+            updated.velocity_head.to_bits(),
+            point.velocity_head.to_bits()
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn interval_ranking_uses_channel_velocity_head_when_both_sections_have_flow() -> Result<()> {
+        let known = HydraulicPoint::from_table([5.0, 10.0, 5.0], [1.0, 8.0, 1.0], 20.0, 1.0, 10.0)?;
+        let trial = HydraulicPoint::from_table([4.0, 8.0, 20.0], [2.0, 6.0, 2.0], 32.0, 1.0, 10.0)?;
+        let channel_delta = (square(0.8) / TWICE_GRAVITY - square(0.75) / TWICE_GRAVITY).abs();
+        assert_eq!(
+            known.interval_velocity_head_delta(trial, 1).to_bits(),
+            channel_delta.to_bits()
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn interval_ranking_uses_total_velocity_head_when_trial_has_two_overbanks_only() -> Result<()> {
+        let known = HydraulicPoint::from_table([5.0, 10.0, 5.0], [1.0, 8.0, 1.0], 20.0, 1.0, 10.0)?;
+        let trial = HydraulicPoint::from_table([4.0, 0.0, 20.0], [2.0, 0.0, 8.0], 24.0, 1.0, 10.0)?;
+        let total_delta = (square(0.5) / TWICE_GRAVITY - square(10.0 / 24.0) / TWICE_GRAVITY).abs();
+        assert_eq!(
+            known.interval_velocity_head_delta(trial, 1).to_bits(),
+            total_delta.to_bits()
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn interval_ranking_uses_shared_overbank_when_only_trial_has_channel_flow() -> Result<()> {
+        let known = HydraulicPoint::from_table([5.0, 2.0, 5.0], [8.0, 0.0, 2.0], 12.0, 1.0, 10.0)?;
+        let trial = HydraulicPoint::from_table([4.0, 8.0, 20.0], [2.0, 6.0, 2.0], 32.0, 1.0, 10.0)?;
+        let overbank_delta = (square(1.6) / TWICE_GRAVITY - square(0.5) / TWICE_GRAVITY).abs();
+        assert_eq!(
+            known.interval_velocity_head_delta(trial, 1).to_bits(),
+            overbank_delta.to_bits()
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn reach_length_uses_the_evaluated_section_discharge() -> Result<()> {
+        let point = HydraulicPoint::from_table([0.0, 1.0, 0.0], [0.0, 55.12, 0.0], 1.0, 1.0, 0.3)?;
+        let loss = ReachLoss {
+            lengths: [3.0, 1.0, 19.0],
+            contraction: 0.1,
+            expansion: 0.3,
+            friction: Friction::AverageConveyance,
+        };
+        assert_ne!(point.flow_word.to_bits(), point.flow.to_bits());
+        assert_eq!(loss.effective_length(point, point, TrialRule::B1), 1.0);
+        Ok(())
+    }
 }
