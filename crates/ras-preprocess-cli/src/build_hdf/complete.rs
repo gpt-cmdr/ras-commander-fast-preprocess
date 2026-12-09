@@ -16,8 +16,8 @@ use ras_commander_fast_preprocess_xs::PROPERTY_TABLES;
 
 use super::dates::{DATE_FORMAT, RASTER_LAYERS, RasterDates, local_zone};
 use super::{
-    Args, directory, mixed, one_d, placeholder, prepare_geometry, products, refusal, stages,
-    storage,
+    Args, directory, mixed, one_d, placeholder, prepare_geometry, products, project_hdf_path,
+    refusal, stages, storage,
 };
 use crate::Common;
 
@@ -91,7 +91,8 @@ fn build(args: &Args, common: &Common, zone: &TimeZone) -> Result<File> {
         Ok::<_, anyhow::Error>((input, storage_name))
     };
     let (input, storage_name) = assemble().map_err(|error| refusal(format!("{error:#}")))?;
-    let raster_dates = RasterDates::read(&input.hdf, &args.out_hdf, zone, args.timestamp.is_some())
+    let binding_hdf = project_hdf_path(args);
+    let raster_dates = RasterDates::read(&input.hdf, &binding_hdf, zone, args.timestamp.is_some())
         .map_err(|error| refusal(format!("{error:#}")))?;
     let result = finish(
         args,
@@ -227,7 +228,13 @@ fn finish(
         .collect::<Vec<_>>();
     products::append(&mut input.hdf, &bundle, metric, &regions)?;
     if let Some((river, authored)) = river {
-        mixed::append(&mut input.hdf, &args.out_hdf, &areas, river, authored)?;
+        mixed::append(
+            &mut input.hdf,
+            &project_hdf_path(args),
+            &areas,
+            river,
+            authored,
+        )?;
     } else {
         placeholder::append(
             &mut input.hdf,
