@@ -1119,9 +1119,59 @@ solves. `read_authored_crossing` assembles the inputs from authored geometry. On
 retained 7.0.1 authored Kentwood geometry, points at 1,000 to 30,000 cfs conserve
 discharge and balance within 0.05 ft. Below the 216.4 ft ineffective areas at RS 5.41,
 which cover both upstream overlaps, the stagnation points stay at a limit. At
-30,000 cfs (headwater 217.84 ft) the main/relief point moves inside its overlap. These
-points have not been compared with native results. The culvert opening has no local
-roadway segment yet, and each bridge opening still uses the crossing's whole roadway.
+30,000 cfs (headwater 217.84 ft) the main/relief point moves inside its overlap. The
+culvert opening has no local roadway segment yet, and each bridge opening still uses the
+crossing's whole roadway.
+
+**Comparison with the retained 7.0.2 rating families.** `CrossingEvaluator` was compared
+with the retained 7.0.2 families for `beaver.g02.hdf` (`Info` 51 x 2, `Values` 1,137 x 2) and its
+215 ft headwater-limit variant `beaver-hw215.g02.hdf` (`Values` 800 x 2). The comparison ran the pure Rust evaluator
+on the native free-flow discharge grid and the generated submerged tailwater requests. The
+positive-discharge grid of each submerged curve was taken from the native table, because
+the per-tailwater range search is not implemented. Counts are bitwise headwater matches.
+
+| Family | Free-flow rows (of 49) | Submerged rows (of positive-flow rows) | Submerged curves (of 50) | Packed rows (of total) | Largest free-flow error | Largest submerged error |
+|---|---|---|---|---|---|---|
+| `beaver.g02.hdf` | 0 | 23 of 1,037 | 0 | 74 of 1,137 | 2.04 ft | 1.92 ft |
+| `beaver-hw215.g02.hdf` | 2 | 34 of 700 | 0 | 87 of 800 | 0.36 ft | 0.27 ft |
+
+The packed count adds the zero-flow free-flow row (bitwise)
+and the 50 zero-flow submerged tailwater labels (bitwise) to the matched rows. The free-flow
+discharge grids and tailwater labels match bitwise. The headwaters do not, so neither family
+is reproduced.
+
+Where the differences begin:
+
+- **Single main bridge (free-flow rows 1 to 9 of the stock family, rows 1 to 16 of the 215 ft
+  variant).** Only the main bridge flows. The headwater is within 0.003 ft (stock) and
+  0.002 ft (215 ft variant) of native, and rows 4 and 12 of the 215 ft variant are bitwise.
+  The 215 ft opening energies differ from the energies implied by the native headwaters by up
+  to 0.007 ft with no consistent sign, while the headwater conversion on the whole approach
+  holds a flat band, so only some of those energies land on the native bits. Varying the
+  stagnation placement, the receiving stage, the friction method, the critical state of the
+  stage conversion, and carrying the bridge standard-step seeds between calls produced no further bitwise rows. Below 216.4 ft the
+  ineffective areas make the strips irrelevant to the result, which rules the stagnation
+  stations out for these rows.
+- **Culvert and relief bridge activation (stock rows 11 to 29, 215 ft variant rows 17 to 49).**
+  The headwater differs by 0.03 to 0.36 ft. Moving the stagnation stations between their
+  limits, or ignoring ineffective areas, leaves the error unchanged to four decimals, so the
+  difference lies in the opening laws or the discharge allocation, not in the partition.
+- **Pressure flow and roadway overflow (stock rows 30 to 49).** The native headwater jumps from
+  215.02 ft to 216.64 ft between rows 30 and 31. The bridge solves are discontinuous at the
+  pressure transition, the opening balance does not converge on five of those rows, and the
+  evaluator plateaus near 214.7 ft. Clipping each bridge's roadway to its own stagnation strip
+  improved some rows and worsened others, so it was not adopted.
+
+Stock free-flow row 10 (4,721 cfs) previously ended with `no eligible multiple-opening
+allocation`: the relief bridge's invert (211.60 ft) lies barely below the main bridge energy
+(211.601 ft), so the balance never accepted a trial. The balance now falls back to the trial
+with the smallest energy spread, and the activation check settles the flowing set. That row
+now solves (headwater error 0.002 ft), and four submerged solves of the 215 ft variant that
+failed the same way now complete. The `native_tables` tests
+`multiple_opening_free_flow_parity_is_pinned` and
+`multiple_opening_submerged_parity_is_pinned_for_the_first_curves` pin these counts by
+default. The whole-family tests are `#[ignore]`d because each takes several minutes in a debug
+build (`cargo test --test native_tables -- --ignored`).
 
 The `multiple-openings` refusal remains in effect. Full qualification requires generating the
 combined rating family from authored geometry, including its hydraulic range, flow allocation

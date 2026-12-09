@@ -519,6 +519,234 @@ fn multiple_opening_authored_crossing_balances_real_openings() -> Result<()> {
     Ok(())
 }
 
+/// Bitwise comparison of the whole-crossing evaluator with one native 7.0.2
+/// multiple-opening rating family. Discharge coordinates of the free-flow
+/// grid are generated from the native range endpoints. The submerged curves
+/// use the generated tailwater requests and the native positive-discharge
+/// grids, because the per-tailwater range search is not implemented.
+#[derive(Debug, PartialEq)]
+struct RatingParity {
+    zero_flow_bitwise: bool,
+    free_rows: usize,
+    free_bitwise: usize,
+    free_max_error: f32,
+    submerged_labels_bitwise: usize,
+    submerged_rows: usize,
+    submerged_bitwise: usize,
+    submerged_curves_bitwise: usize,
+    submerged_max_error: f32,
+}
+
+fn multiple_opening_rating_parity(
+    path: &std::path::Path,
+    lower: Option<f32>,
+    maximum: f32,
+    curves: usize,
+) -> Result<RatingParity> {
+    use ras_commander_fast_preprocess_xs::bridge::{Friction, SectionHydraulics};
+    use ras_commander_fast_preprocess_xs::multiple_openings::{
+        CrossingSettings, default_submerged_tailwaters, free_flow_discharges,
+        read_authored_crossing,
+    };
+
+    set_power_body(PowerBody::L9);
+    let hdf = GeometryHdf::open(path)?;
+    let family = "Geometry/Structures/Property Tables/Beaver Creek, Kentwood (5.4)";
+    let values = hdf
+        .file()
+        .dataset(&format!("{family}/Values"))?
+        .read_array::<f32>()?;
+    let info = hdf
+        .file()
+        .dataset(&format!("{family}/Info"))?
+        .read_array::<i32>()?;
+    assert_eq!(info.shape(), [51, 2]);
+    let free_count = usize::try_from(info[[0, 1]])?;
+    assert_eq!((info[[0, 0]], free_count), (0, 50));
+
+    let authored = read_authored_crossing(&hdf, 0, Friction::AverageConveyance)?;
+    let mut evaluator = authored.evaluator(CrossingSettings::default())?;
+    let downstream = SectionHydraulics::new(&authored.approaches[1])?;
+    let upstream_invert = SectionHydraulics::new(&authored.approaches[0])?
+        .section()
+        .invert();
+    let flows = free_flow_discharges(50, lower, maximum)?;
+
+    let mut parity = RatingParity {
+        zero_flow_bitwise: values[[0, 0]].to_bits() == 0
+            && values[[0, 1]].to_bits() == (upstream_invert + 0.01).to_bits(),
+        free_rows: free_count - 1,
+        free_bitwise: 0,
+        free_max_error: 0.0,
+        submerged_labels_bitwise: 0,
+        submerged_rows: 0,
+        submerged_bitwise: 0,
+        submerged_curves_bitwise: 0,
+        submerged_max_error: 0.0,
+    };
+    for row in 1..free_count {
+        assert_eq!(flows[row].to_bits(), values[[row, 0]].to_bits());
+        let headwater = evaluator.solve(flows[row], None)?.point.headwater;
+        let native = values[[row, 1]];
+        parity.free_bitwise += usize::from(headwater.to_bits() == native.to_bits());
+        parity.free_max_error = parity.free_max_error.max((headwater - native).abs());
+    }
+
+    let last_headwater = values[[free_count - 1, 1]];
+    let requests = default_submerged_tailwaters(&downstream, flows[1], last_headwater, 50)?;
+    for (curve, &request) in requests
+        .iter()
+        .enumerate()
+        .map(|(i, r)| (i + 1, r))
+        .take(curves)
+    {
+        let start = usize::try_from(info[[curve, 0]])?;
+        let count = usize::try_from(info[[curve, 1]])?;
+        let label = values[[start, 1]];
+        assert_eq!(values[[start, 0]].to_bits(), 0);
+        parity.submerged_labels_bitwise += usize::from(request.to_bits() == label.to_bits());
+        let discharges: Vec<f32> = (1..count).map(|k| values[[start + k, 0]]).collect();
+        let sampled = evaluator.submerged_curve(request, label, &discharges)?;
+        assert_eq!(sampled.len(), count);
+        let mut curve_bitwise = true;
+        for (k, point) in sampled.iter().enumerate().skip(1) {
+            let native = values[[start + k, 1]];
+            let same = point[1].to_bits() == native.to_bits();
+            curve_bitwise &= same;
+            parity.submerged_rows += 1;
+            parity.submerged_bitwise += usize::from(same);
+            parity.submerged_max_error = parity.submerged_max_error.max((point[1] - native).abs());
+        }
+        parity.submerged_curves_bitwise += usize::from(curve_bitwise);
+    }
+    Ok(parity)
+}
+
+const BEAVER_LOWER: u32 = 0x46938a0d;
+const BEAVER_MAXIMUM: u32 = 0x4786c4cc;
+const HW215_MAXIMUM: u32 = 0x466e146a;
+
+// The evaluator is not yet bitwise with the native rating family. These
+// tests pin what it reproduces today so that a change in either direction
+// is visible. The retained submerged curves 1 to 3 are the cheap subset; the
+// whole family is pinned by the ignored tests below (about ten minutes in a
+// debug build: `cargo test --test native_tables -- --ignored`).
+#[test]
+fn multiple_opening_free_flow_parity_is_pinned() -> Result<()> {
+    for (file, lower, maximum, bitwise, bound) in [
+        (
+            "beaver.g02.hdf",
+            Some(f32::from_bits(BEAVER_LOWER)),
+            f32::from_bits(BEAVER_MAXIMUM),
+            0,
+            2.04,
+        ),
+        (
+            "beaver-hw215.g02.hdf",
+            None,
+            f32::from_bits(HW215_MAXIMUM),
+            2,
+            0.36,
+        ),
+    ] {
+        let Some(path) = multiple_opening_fixture(file) else {
+            return Ok(());
+        };
+        let parity = multiple_opening_rating_parity(&path, lower, maximum, 0)?;
+        assert!(parity.zero_flow_bitwise, "{file}");
+        assert_eq!(parity.free_rows, 49, "{file}");
+        assert_eq!(parity.free_bitwise, bitwise, "{file}: {parity:?}");
+        assert!(parity.free_max_error < bound, "{file}: {parity:?}");
+    }
+    Ok(())
+}
+
+#[test]
+fn multiple_opening_submerged_parity_is_pinned_for_the_first_curves() -> Result<()> {
+    let Some(path) = multiple_opening_fixture("beaver.g02.hdf") else {
+        return Ok(());
+    };
+    let parity = multiple_opening_rating_parity(
+        &path,
+        Some(f32::from_bits(BEAVER_LOWER)),
+        f32::from_bits(BEAVER_MAXIMUM),
+        3,
+    )?;
+    assert_eq!(parity.submerged_labels_bitwise, 3, "{parity:?}");
+    assert_eq!(
+        (
+            parity.submerged_rows,
+            parity.submerged_bitwise,
+            parity.submerged_curves_bitwise
+        ),
+        (44, 4, 0),
+        "{parity:?}"
+    );
+    assert!(parity.submerged_max_error < 0.08, "{parity:?}");
+    Ok(())
+}
+
+#[test]
+#[ignore = "about ten minutes in a debug build"]
+fn multiple_opening_beaver_rating_family_parity_is_pinned() -> Result<()> {
+    let Some(path) = multiple_opening_fixture("beaver.g02.hdf") else {
+        return Ok(());
+    };
+    let parity = multiple_opening_rating_parity(
+        &path,
+        Some(f32::from_bits(BEAVER_LOWER)),
+        f32::from_bits(BEAVER_MAXIMUM),
+        50,
+    )?;
+    assert!(parity.zero_flow_bitwise, "{parity:?}");
+    assert_eq!(
+        (parity.free_rows, parity.free_bitwise),
+        (49, 0),
+        "{parity:?}"
+    );
+    assert_eq!(parity.submerged_labels_bitwise, 50, "{parity:?}");
+    assert_eq!(
+        (
+            parity.submerged_rows,
+            parity.submerged_bitwise,
+            parity.submerged_curves_bitwise
+        ),
+        (1037, 23, 0),
+        "{parity:?}"
+    );
+    assert!(parity.free_max_error < 2.04, "{parity:?}");
+    assert!(parity.submerged_max_error < 1.93, "{parity:?}");
+    Ok(())
+}
+
+#[test]
+#[ignore = "about five minutes in a debug build"]
+fn multiple_opening_hw215_rating_family_parity_is_pinned() -> Result<()> {
+    let Some(path) = multiple_opening_fixture("beaver-hw215.g02.hdf") else {
+        return Ok(());
+    };
+    let parity = multiple_opening_rating_parity(&path, None, f32::from_bits(HW215_MAXIMUM), 50)?;
+    assert!(parity.zero_flow_bitwise, "{parity:?}");
+    assert_eq!(
+        (parity.free_rows, parity.free_bitwise),
+        (49, 2),
+        "{parity:?}"
+    );
+    assert_eq!(parity.submerged_labels_bitwise, 50, "{parity:?}");
+    assert_eq!(
+        (
+            parity.submerged_rows,
+            parity.submerged_bitwise,
+            parity.submerged_curves_bitwise
+        ),
+        (700, 34, 0),
+        "{parity:?}"
+    );
+    assert!(parity.free_max_error < 0.36, "{parity:?}");
+    assert!(parity.submerged_max_error < 0.27, "{parity:?}");
+    Ok(())
+}
+
 #[test]
 fn beaver_creek_obstruction_writes_every_native_table() -> Result<()> {
     assert_native("obstruction", "beaver.g01.hdf", None)

@@ -212,6 +212,10 @@ fn balance_trials(
     let mut bounds = FastBounds::new(&floors, total);
     let mut discharges = current.to_vec();
     let mut best: Option<(f32, Vec<f32>)> = None;
+    // The smallest spread seen, even while a dry opening still looks eligible
+    // by its invert. A dry opening whose measured initiation energy is above
+    // the balanced head never wakes up, so the loop would otherwise end empty.
+    let mut fallback: Option<(f32, Vec<f32>)> = None;
     let mut history_pass = false;
     let mut evaluate_trial = |flows: &[f32]| {
         let energies = evaluate(flows)?;
@@ -245,8 +249,17 @@ fn balance_trials(
             });
         }
         remember_best(&mut best, &discharges, &energies, &floors, stats);
+        let spread = stats.max - stats.min;
+        if fallback
+            .as_ref()
+            .is_none_or(|(smallest, _)| spread < *smallest)
+        {
+            fallback = Some((spread, discharges.clone()));
+        }
         if iteration == ceiling {
-            let (_, discharges) = best.context("no eligible multiple-opening allocation")?;
+            let (_, discharges) = best
+                .or(fallback)
+                .context("no eligible multiple-opening allocation")?;
             let energies = evaluate_trial(&discharges)?;
             return Ok(OpeningBalance {
                 discharges,
@@ -618,6 +631,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_dry_opening_above_its_invert_ends_the_balance_unconverged() -> Result<()> {
+        // The second invert lies below the first opening's energy, but the
+        // opening never flows (its measured initiation energy is higher).
+        // Without a converged trial the balance returns the closest one and
+        // leaves the activation check to settle the flowing set.
+        let limits = [
+            OpeningBalanceLimits { dry_energy: 10.0 },
+            OpeningBalanceLimits { dry_energy: 10.02 },
+        ];
+        let evaluate =
+            |flows: &[f32]| Ok(vec![(flows[0] > MIN_ACTIVE_FLOW).then_some(10.05), None]);
+        let balance = balance_opening_flows(&limits, 100.0, &[100.0, 0.0], 20, evaluate)?;
+        assert!(!balance.converged);
+        assert_eq!(balance.discharges, [100.0, 0.0]);
+        assert_eq!(balance.energies, [Some(10.05), None]);
+        Ok(())
+    }
+
+    #[test]
     fn initiation_energy_can_keep_an_opening_dry_above_its_invert() -> Result<()> {
         let limits = [OpeningBalanceLimits { dry_energy: 100.0 }; 2];
         let initial = OpeningBalance {
@@ -757,8 +789,12 @@ mod tests {
             assert_eq!(q.iter().sum::<f32>(), 12.0);
             Ok(vec![Some(9.0), None])
         });
-        assert_eq!(trials, 2);
-        assert!(result.is_err());
+        // The dry opening's invert (5.0) lies below the flowing energy (9.0),
+        // so the first trial is not accepted and another one is made. The
+        // opening never wets, so the balance ends with the closest trial
+        // (unconverged) instead of failing outright.
+        assert!(trials >= 2);
+        assert!(!result?.converged);
         Ok(())
     }
 
