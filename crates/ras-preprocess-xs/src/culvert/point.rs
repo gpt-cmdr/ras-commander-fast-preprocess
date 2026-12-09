@@ -61,6 +61,21 @@ pub fn upstream_stage(
     upstream_stage_with_receiving_critical(upstream, energy, flow, None)
 }
 
+/// The stored headwater for the non-weir-only energy-to-stage step of
+/// [`solve_crossing`]: converts an accepted upstream energy to approach stage
+/// using the downstream receiving section's critical point at `flow` (the
+/// weir-only branch of `solve_crossing` returns earlier using an upstream
+/// critical record instead).
+pub fn crossing_headwater(
+    downstream: &SectionHydraulics<'_>,
+    upstream: &SectionHydraulics<'_>,
+    energy: f32,
+    flow: f32,
+) -> Result<f32> {
+    let receiving = super::approach::critical_stage_energy(downstream, flow, CRITICAL_TOLERANCE);
+    Ok(upstream_stage_with_receiving_critical(upstream, energy, flow, Some(receiving))?.0)
+}
+
 fn upstream_stage_with_receiving_critical(
     upstream: &SectionHydraulics<'_>,
     energy: f32,

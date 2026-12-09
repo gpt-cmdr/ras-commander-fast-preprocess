@@ -230,7 +230,7 @@ pub fn refused(
         "status": "refused", "command": command, "geometry": path, "wrote": false,
         "refused": {
             "reason": "1d-culverts-refused", "message": message,
-            "components": [{"id": "culverts"}],
+            "components": [{"id": "culverts", "count": 1}],
         },
     });
     if let Some(path) = report_path
