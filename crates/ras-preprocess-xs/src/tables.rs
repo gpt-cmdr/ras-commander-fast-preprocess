@@ -542,12 +542,24 @@ mod tests {
             vec![[0.0, 0.04], [250.0, 0.04], [400.0, 0.04]],
         );
         assert!(full_width.unqualified_hydraulics().is_none());
-        // A different roughness across the interior breakpoint.
+        // A different roughness across the interior breakpoint, even if the
+        // station row is duplicated in the authored Manning table.
         let distinct = valley(
             [100.0, 300.0],
             vec![[0.0, 0.075], [100.0, 0.065], [250.0, 0.055], [300.0, 0.074]],
         );
         assert!(distinct.unqualified_hydraulics().is_none());
+        let duplicate_station = valley(
+            [100.0, 300.0],
+            vec![
+                [0.0, 0.075],
+                [100.0, 0.065],
+                [250.0, 0.055],
+                [250.0, 0.055],
+                [300.0, 0.074],
+            ],
+        );
+        assert!(duplicate_station.unqualified_hydraulics().is_none());
         // A breakpoint on a bank station is not interior to the channel.
         let on_bank = valley(
             [100.0, 300.0],
@@ -562,7 +574,7 @@ mod tests {
             elevation: 5.0,
         });
         assert!(obstructed.unqualified_hydraulics().is_none());
-        for section in [full_width, distinct, on_bank, obstructed] {
+        for section in [full_width, distinct, duplicate_station, on_bank, obstructed] {
             let reasons = refusal_reasons(&geometry(section));
             assert!(
                 reasons

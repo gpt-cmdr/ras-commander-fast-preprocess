@@ -251,9 +251,21 @@ impl Section {
 
     /// Whether an interior Manning's n breakpoint repeats the roughness of the
     /// interval before it inside the channel (strictly between the banks).
+    /// Same-station rows are collapsed to their final effective roughness first
+    /// so duplicate rows at one station are not mistaken for two intervals.
     fn has_equal_roughness_channel_break(&self) -> bool {
         let [left, right] = self.banks;
-        self.manning
+        let mut effective: Vec<[f32; 2]> = Vec::with_capacity(self.manning.len());
+        for &row in &self.manning {
+            if let Some(last) = effective.last_mut() {
+                if last[0] == row[0] {
+                    last[1] = row[1];
+                    continue;
+                }
+            }
+            effective.push(row);
+        }
+        effective
             .windows(2)
             .any(|pair| left < pair[1][0] && pair[1][0] < right && pair[0][1] == pair[1][1])
     }
