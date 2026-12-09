@@ -223,6 +223,13 @@ fn assemble(
         .map(|u| format!("geometry: {u}"))
         .collect();
     let sections = &geometry.sections;
+    // Layouts whose native tables the kernel is known not to reproduce. The
+    // diagnostic comparison still evaluates them; production never writes them.
+    for section in htab_sections(geometry) {
+        if let Some((code, detail)) = section.unqualified_hydraulics() {
+            reasons.push(format!("{code}: {}: {detail}", section.id));
+        }
+    }
     let evaluated: Vec<Result<SectionTables>> = sections.par_iter().map(section_tables).collect();
     for result in &evaluated {
         if let Err(error) = result {
@@ -447,6 +454,136 @@ fn assemble(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{EQUAL_ROUGHNESS_CHANNEL_BREAK, ElevationGrid, ObstructionBlock};
+
+    /// A V-shaped valley 600 stations wide with the channel between 100 and 300.
+    fn valley(banks: [f32; 2], manning: Vec<[f32; 2]>) -> Section {
+        Section {
+            id: "River, Reach (1)".into(),
+            reach: ["River".into(), "Reach".into()],
+            rs: "1".into(),
+            points: vec![[0.0, 100.0], [200.0, 0.0], [400.0, 0.0], [600.0, 100.0]],
+            manning,
+            banks,
+            flow_slices: [1, 1, 1],
+            levees: [None, None],
+            grid: ElevationGrid {
+                start: 0.5,
+                increment: 1.0,
+                count: 20,
+            },
+            lengths: [100.0; 3],
+            ineffective: Vec::new(),
+            obstructions: Vec::new(),
+            unsupported: Vec::new(),
+            manning_irregular: None,
+            pilot: None,
+            inline_auxiliary: false,
+            lid: None,
+            walls_above_both_ends: false,
+        }
+    }
+
+    fn geometry(section: Section) -> Geometry {
+        Geometry {
+            sections: vec![section],
+            unsupported: Vec::new(),
+            reaches: Vec::new(),
+            junctions: Vec::new(),
+            inline: Vec::new(),
+        }
+    }
+
+    fn refusal_reasons(geometry: &Geometry) -> Vec<String> {
+        match tables(geometry, None) {
+            Ok(_) => Vec::new(),
+            Err(error) => error.downcast_ref::<Refused>().unwrap().reasons.clone(),
+        }
+    }
+
+    /// The Rio Toro Negro layout: banks inside the section, equal roughness on
+    /// both sides of an interior channel breakpoint, no obstruction.
+    fn repeated_roughness() -> Vec<[f32; 2]> {
+        vec![[0.0, 0.075], [100.0, 0.065], [250.0, 0.065], [300.0, 0.074]]
+    }
+
+    #[test]
+    fn equal_roughness_channel_break_with_overbanks_is_refused() {
+        let section = valley([100.0, 300.0], repeated_roughness());
+        // The diagnostic comparison still evaluates the section.
+        assert!(crate::cross_section_rows(&section).is_ok());
+        let reasons = refusal_reasons(&geometry(section));
+        assert_eq!(reasons.len(), 1, "{reasons:?}");
+        assert!(
+            reasons[0].starts_with(&format!(
+                "{EQUAL_ROUGHNESS_CHANNEL_BREAK}: River, Reach (1): "
+            )),
+            "{}",
+            reasons[0]
+        );
+    }
+
+    #[test]
+    fn refusal_names_a_breakpoint_beside_one_overbank_only() {
+        // Banks end on the right-hand ground end; the left overbank remains.
+        let section = valley(
+            [100.0, 600.0],
+            vec![[0.0, 0.075], [100.0, 0.065], [250.0, 0.065]],
+        );
+        assert!(section.unqualified_hydraulics().is_some());
+    }
+
+    #[test]
+    fn qualified_channel_layouts_are_admitted() {
+        // A full-width channel (no overbank), as in the Simplified Physical
+        // Breaching levee geometry.
+        let full_width = valley(
+            [0.0, 600.0],
+            vec![[0.0, 0.04], [250.0, 0.04], [400.0, 0.04]],
+        );
+        assert!(full_width.unqualified_hydraulics().is_none());
+        // A different roughness across the interior breakpoint, even if the
+        // station row is duplicated in the authored Manning table.
+        let distinct = valley(
+            [100.0, 300.0],
+            vec![[0.0, 0.075], [100.0, 0.065], [250.0, 0.055], [300.0, 0.074]],
+        );
+        assert!(distinct.unqualified_hydraulics().is_none());
+        let duplicate_station = valley(
+            [100.0, 300.0],
+            vec![
+                [0.0, 0.075],
+                [100.0, 0.065],
+                [250.0, 0.055],
+                [250.0, 0.055],
+                [300.0, 0.074],
+            ],
+        );
+        assert!(duplicate_station.unqualified_hydraulics().is_none());
+        // A breakpoint on a bank station is not interior to the channel.
+        let on_bank = valley(
+            [100.0, 300.0],
+            vec![[0.0, 0.065], [100.0, 0.065], [300.0, 0.065]],
+        );
+        assert!(on_bank.unqualified_hydraulics().is_none());
+        // Obstruction blocks (the navigation-dam pools) are retained evidence.
+        let mut obstructed = valley([100.0, 300.0], repeated_roughness());
+        obstructed.obstructions.push(ObstructionBlock {
+            left: 120.0,
+            right: 140.0,
+            elevation: 5.0,
+        });
+        assert!(obstructed.unqualified_hydraulics().is_none());
+        for section in [full_width, distinct, duplicate_station, on_bank, obstructed] {
+            let reasons = refusal_reasons(&geometry(section));
+            assert!(
+                reasons
+                    .iter()
+                    .all(|r| !r.contains(EQUAL_ROUGHNESS_CHANNEL_BREAK)),
+                "{reasons:?}"
+            );
+        }
+    }
 
     #[test]
     fn refuses_multiple_inline_structures_in_one_reach_cell() {

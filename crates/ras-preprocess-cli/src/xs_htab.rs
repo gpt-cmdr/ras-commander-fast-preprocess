@@ -268,11 +268,13 @@ pub fn run(args: &Args) -> Result<()> {
                     json!({"section": section.id, "native_rows": native_index[1],
                     "rust_rows": rows.len(), "hydraulic_values": stats,
                     "features": feature_classes,
+                    "production_refusal": section.unqualified_hydraulics().map(|(code, _)| code),
                     "unequal_by_hydraulic_column": columns_by_section.map(|column| column.unequal)}),
                 );
             }
             Err(error) => section_reports.push(json!({
                 "section": section.id, "features": section_features(section),
+                "production_refusal": section.unqualified_hydraulics().map(|(code, _)| code),
                 "refused": format!("{error:#}")
             })),
         }

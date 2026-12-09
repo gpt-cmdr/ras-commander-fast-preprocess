@@ -237,7 +237,68 @@ impl Section {
             .map(|p| p[1])
             .fold(f32::INFINITY, f32::min)
     }
+
+    /// Whether the left and right bank stations lie strictly inside the
+    /// station range of the ground profile, so that at least one overbank
+    /// exists.
+    fn has_overbank(&self) -> bool {
+        let [left, right] = self.banks;
+        match (self.points.first(), self.points.last()) {
+            (Some(first), Some(last)) => left > first[0] || right < last[0],
+            _ => false,
+        }
+    }
+
+    /// Whether an interior Manning's n breakpoint repeats the roughness of the
+    /// interval before it inside the channel (strictly between the banks).
+    /// Same-station rows are collapsed to their final effective roughness first
+    /// so duplicate rows at one station are not mistaken for two intervals.
+    fn has_equal_roughness_channel_break(&self) -> bool {
+        let [left, right] = self.banks;
+        let mut effective: Vec<[f32; 2]> = Vec::with_capacity(self.manning.len());
+        for &row in &self.manning {
+            if let Some(last) = effective.last_mut() {
+                if last[0] == row[0] {
+                    last[1] = row[1];
+                    continue;
+                }
+            }
+            effective.push(row);
+        }
+        effective
+            .windows(2)
+            .any(|pair| left < pair[1][0] && pair[1][0] < right && pair[0][1] == pair[1][1])
+    }
+
+    /// The reason the production path refuses this section, as a typed code
+    /// and a detail, or `None` when the section is admitted.
+    ///
+    /// The retained comparisons admit a channel subdivided by an equal-roughness
+    /// breakpoint in two layouts only: a full-width channel (no overbank, the
+    /// Simplified Physical Breaching levee geometry) and a section with
+    /// obstruction blocks (Mississippi navigation-dam pools). Native 7.0.2
+    /// reports an undivided channel conveyance for the same breakpoint on a
+    /// section with overbanks and no obstruction (Rio Toro Negro: 23 sections,
+    /// channel conveyance differing by up to 5 %), which this kernel does not
+    /// reproduce. Diagnostic comparison ([`cross_section_rows`]) still
+    /// evaluates such a section.
+    pub fn unqualified_hydraulics(&self) -> Option<(&'static str, &'static str)> {
+        (self.obstructions.is_empty()
+            && self.has_overbank()
+            && self.has_equal_roughness_channel_break())
+        .then_some((
+            EQUAL_ROUGHNESS_CHANNEL_BREAK,
+            "an interior Manning's n breakpoint repeats the neighbouring roughness inside \
+             a channel with overbanks; the native channel conveyance for this layout is \
+             not reproduced",
+        ))
+    }
 }
+
+/// Typed refusal code of a cross section whose channel is subdivided by a
+/// Manning's n breakpoint that repeats the neighbouring roughness, on a
+/// section with overbanks and no obstruction blocks.
+pub const EQUAL_ROUGHNESS_CHANNEL_BREAK: &str = "xs-equal-roughness-channel-break";
 
 pub fn cross_section_rows(section: &Section) -> Result<Vec<[f32; VALUE_COLUMNS]>> {
     make_rows(section)

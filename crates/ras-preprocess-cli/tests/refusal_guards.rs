@@ -1,8 +1,11 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use ras_commander_fast_preprocess_stage4::h5write::{Attr, Dataset, File, H5Type, Storage, encode};
 use serde_json::{Value, json};
+
+#[path = "../../../test-support/fixture_policy.rs"]
+mod fixture_policy;
 
 const XS: &str = "Geometry/Cross Sections";
 const STRUCTURES: &str = "Geometry/Structures";
@@ -889,4 +892,188 @@ fn explicit_barrel_cell_scope_refuses_without_mutating_input_or_writing_bundle()
         assert!(!bundle.exists());
         assert_eq!(std::fs::read(&input).unwrap(), original);
     }
+}
+
+/// A two-section reach with a valley ground profile, the given bank stations
+/// and one Manning's n table shared by both sections.
+fn two_section_reach(banks: [f32; 2], manning: &[[f32; 2]]) -> Synthetic {
+    let mut g = Synthetic::default();
+    g.compound(
+        "Geometry/River Centerlines/Attributes",
+        &[
+            ("River Name", Text(&["Synthetic"])),
+            ("Reach Name", Text(&["Reach"])),
+            ("US Type", Text(&["External"])),
+            ("US Name", Text(&[""])),
+            ("DS Type", Text(&["External"])),
+            ("DS Name", Text(&[""])),
+            ("Junction to US XS", Float(&[0.])),
+            ("DS XS to Junction", Float(&[0.])),
+        ],
+    );
+    g.compound(
+        &format!("{XS}/Attributes"),
+        &[
+            ("River", Text(&["Synthetic"; 2])),
+            ("Reach", Text(&["Reach"; 2])),
+            ("RS", Text(&["3", "2"])),
+            ("Name", Text(&["Upstream", "Downstream"])),
+            ("Left Bank", Float(&[banks[0]; 2])),
+            ("Right Bank", Float(&[banks[1]; 2])),
+            ("HP LOB Slices", Int(&[1; 2])),
+            ("HP Chan Slices", Int(&[3; 2])),
+            ("HP ROB Slices", Int(&[1; 2])),
+            ("HP Start Elev", Float(&[10.5; 2])),
+            ("HP Vert Incr", Float(&[1.; 2])),
+            ("HP Count", Int(&[30; 2])),
+            ("Friction Mode", Text(&["Horiz Mann n"; 2])),
+            ("Obstr Block Mode", Int(&[0; 2])),
+            ("Ineff Block Mode", Int(&[0; 2])),
+            ("Len Left", Float(&[100.; 2])),
+            ("Len Channel", Float(&[100.; 2])),
+            ("Len Right", Float(&[100.; 2])),
+        ],
+    );
+    g.integer_pairs(&format!("{XS}/Station Elevation Info"), &[[0, 4], [4, 4]]);
+    let ground = [[0., 30.], [20., 10.], [40., 10.], [60., 30.]];
+    g.float_pairs(
+        &format!("{XS}/Station Elevation Values"),
+        &[ground, ground].concat(),
+    );
+    let count = manning.len() as i32;
+    g.integer_pairs(
+        &format!("{XS}/Manning's n Info"),
+        &[[0, count], [count, count]],
+    );
+    g.float_pairs(
+        &format!("{XS}/Manning's n Values"),
+        &[manning, manning].concat(),
+    );
+    g
+}
+
+/// Run `all --out` and return the exit code, the parsed report and whether the bundle exists.
+fn run_all(geometry: Synthetic) -> (Option<i32>, Value, bool) {
+    let temp = tempfile::tempdir().unwrap();
+    let input = temp.path().join("Synthetic.g01.hdf");
+    let bundle = temp.path().join("bundle");
+    geometry.write(&input);
+    let out = Command::new(env!("CARGO_BIN_EXE_ras-preprocess"))
+        .env_remove("RAS_PREPROCESS_ALLOW_UNQUALIFIED_COMPONENTS")
+        .arg("all")
+        .arg(&input)
+        .arg("--out")
+        .arg(&bundle)
+        .output()
+        .unwrap();
+    let report = serde_json::from_slice(&out.stdout)
+        .unwrap_or_else(|_| panic!("no JSON report: {}", String::from_utf8_lossy(&out.stderr)));
+    (out.status.code(), report, bundle.exists())
+}
+
+/// An interior Manning's n breakpoint that repeats the neighbouring roughness,
+/// inside a channel with overbanks and no obstruction, is refused before anything is written.
+#[test]
+fn equal_roughness_channel_break_with_overbanks_refuses_without_a_bundle() {
+    // Banks 20..40 inside the 0..60 ground; the break at 30 repeats 0.065.
+    let manning = [[0., 0.075], [20., 0.065], [30., 0.065], [40., 0.074]];
+    assert_refusal(
+        two_section_reach([20., 40.], &manning),
+        "xs-equal-roughness-channel-break: Synthetic, Reach (3):",
+    );
+}
+
+/// The retained bitwise layouts of a repeated-roughness channel break are admitted:
+/// a full-width channel, and a different roughness across the break.
+#[test]
+fn qualified_channel_roughness_layouts_are_written() {
+    let full_width = two_section_reach([0., 60.], &[[0., 0.04], [30., 0.04]]);
+    let distinct = two_section_reach(
+        [20., 40.],
+        &[[0., 0.075], [20., 0.065], [30., 0.055], [40., 0.074]],
+    );
+    for geometry in [full_width, distinct] {
+        let (code, report, bundle) = run_all(geometry);
+        assert_eq!(code, Some(0), "{report}");
+        assert!(bundle, "{report}");
+        assert_ne!(report["status"], "refused", "{report}");
+    }
+}
+
+/// The ScienceBase Rio Toro Negro upper reach geometry: set
+/// `RAS_PREPROCESS_TU05_FIXTURE` to its `.g01.hdf`.
+fn tu05() -> Option<PathBuf> {
+    let Some(path) = std::env::var_os("RAS_PREPROCESS_TU05_FIXTURE").map(PathBuf::from) else {
+        fixture_policy::missing(format_args!("RAS_PREPROCESS_TU05_FIXTURE is not set"));
+        return None;
+    };
+    if !path.is_file() {
+        fixture_policy::missing(format_args!("TU05 fixture {}", path.display()));
+        return None;
+    }
+    Some(path)
+}
+
+/// Native 7.0.2 stores an undivided channel conveyance for 26 of its 295 sections
+/// (23 of them differ from this kernel by up to 5 %). `all` refuses the geometry
+/// whole, naming each section, and writes nothing.
+#[test]
+fn rio_toro_negro_equal_roughness_channel_breaks_refuse_without_a_bundle() {
+    let Some(input) = tu05() else {
+        return;
+    };
+    let temp = tempfile::tempdir().unwrap();
+    let bundle = temp.path().join("bundle");
+    let out = Command::new(env!("CARGO_BIN_EXE_ras-preprocess"))
+        .env_remove("RAS_PREPROCESS_ALLOW_UNQUALIFIED_COMPONENTS")
+        .args(["all", "--compare", "--power-body", "l9", "--out"])
+        .arg(&bundle)
+        .arg(&input)
+        .output()
+        .unwrap();
+    assert_eq!(
+        out.status.code(),
+        Some(3),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(report["status"], "refused");
+    assert_eq!(report["wrote"], Value::Bool(false));
+    assert_eq!(report["refused"]["reason"], "1d-tables-refused");
+    let items: Vec<&str> = report["refused"]["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item.as_str().unwrap())
+        .collect();
+    assert_eq!(items.len(), 26, "{items:?}");
+    assert!(
+        items
+            .iter()
+            .all(|item| item.starts_with("xs-equal-roughness-channel-break: Rio Toro Negro, ")),
+        "{items:?}"
+    );
+    assert!(items.iter().any(|item| item.contains("(28.9375*)")));
+    assert!(!bundle.exists());
+
+    // The diagnostic comparison still evaluates the geometry and marks the same sections.
+    let out = Command::new(env!("CARGO_BIN_EXE_ras-preprocess"))
+        .args(["xs-htab", "--compare", "--power-body", "l9"])
+        .arg(&input)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let compare: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let marked = compare["sections"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|section| section["production_refusal"] == "xs-equal-roughness-channel-break")
+        .count();
+    assert_eq!(marked, 26);
 }
