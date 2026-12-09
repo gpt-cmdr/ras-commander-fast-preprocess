@@ -46,8 +46,8 @@ pub use storage_rating::{StorageRatingFamily, StorageRatingInput, StorageRatingR
 pub use table::{Family, generate as generate_family};
 
 pub use point::{
-    PointSolve, downstream_boundary, inlet_area_sum, lower_range, solve_crossing, solve_point,
-    upstream_stage, weir_only_point,
+    PointSolve, crossing_headwater, downstream_boundary, inlet_area_sum, lower_range,
+    solve_crossing, solve_point, upstream_stage, weir_only_point,
 };
 
 thread_local! {
