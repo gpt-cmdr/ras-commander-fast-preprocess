@@ -364,36 +364,42 @@ fn beaver_sluice_weir_points() -> Result<()> {
 #[test]
 fn generated_stored_curves() -> Result<()> {
     let mut failures = Vec::new();
-    for (case, friction, expected) in [
+    for (case, friction, expected, packed_bitwise) in [
         (
             "beaver-slope-1",
             Friction::AverageConveyance,
             "11111111111111111111111111111111111111111111111111",
+            true,
         ),
         (
             "beaver-slope-2",
             Friction::AverageSlope,
-            "11111111111111111111111111111111111111111v11111111",
+            "11111111111111111111111111111111111111111111111111",
+            true,
         ),
         (
             "beaver-slope-3",
             Friction::GeometricMean,
             "11111111111111111111111111111111111111v11v11vvvvvv",
+            false,
         ),
         (
             "beaver-slope-4",
             Friction::HarmonicMean,
             "11111111111111111111111111111111111111111111111111",
+            false,
         ),
         (
             "beaver-pressure-weir",
             Friction::AverageConveyance,
             "11111111111111111111111111111111111111111111111111",
+            true,
         ),
         (
             "beaver-momentum",
             Friction::AverageConveyance,
-            "1111111111111111111111111111111111vvv111v100000000",
+            "1111111111111111111111111111111111vvv111v111111111",
+            false,
         ),
     ] {
         let path = root().join(case).join("beaver.g01.hdf");
@@ -433,6 +439,33 @@ fn generated_stored_curves() -> Result<()> {
         eprintln!("B1 stored {case}: {pattern}");
         if pattern != expected {
             failures.push(format!("{case}: {pattern} (expected {expected})"));
+        }
+        if packed_bitwise {
+            let mut packed_info = Vec::with_capacity(2 * (stored.len() + 1));
+            let mut packed_values = Vec::with_capacity(values.len());
+            let mut offset = 0i32;
+            packed_info.push(offset);
+            packed_info.push(i32::try_from(free.flow.len())?);
+            offset += i32::try_from(free.flow.len())?;
+            for (&q, &h) in free.flow.iter().zip(&free.headwater) {
+                packed_values.push(q.to_bits());
+                packed_values.push(h.to_bits());
+            }
+            for curve in &stored {
+                packed_info.push(offset);
+                packed_info.push(i32::try_from(curve.q.len())?);
+                offset += i32::try_from(curve.q.len())?;
+                for (&q, &h) in curve.q.iter().zip(&curve.h) {
+                    packed_values.push(q.to_bits());
+                    packed_values.push(h.to_bits());
+                }
+            }
+            assert_eq!(packed_info, info, "{case}: packed Info");
+            assert_eq!(
+                packed_values,
+                values.iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
+                "{case}: packed Values"
+            );
         }
     }
     assert!(failures.is_empty(), "{failures:#?}");

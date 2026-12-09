@@ -570,7 +570,8 @@ impl<'a> EnergyBridge<'a> {
             }
         }
         // 3. Last interval (above Bn): always considered in the subcritical
-        // regime.
+        // regime. Reject a copy solve at or below the real-section critical
+        // stage so the caller falls back to the guarded real-record solve.
         let p = probe(self, breaks[n - 1]);
         if debug {
             eprintln!(
@@ -581,6 +582,7 @@ impl<'a> EnergyBridge<'a> {
         }
         if p == Some(Greater)
             && let Ok(step) = solve_step(self, StepInit::default())
+            && z_c < step.point.stage
         {
             let flag = step.converged && step.point.stage > breaks[n - 1];
             rank(step, flag, true, &mut retained, &mut sticky, &mut count);
@@ -991,4 +993,79 @@ fn pier_base_adjust(row: &mut [f32; VALUE_COLUMNS], piers: &[Vec<[f32; 2]>], sta
 /// Exact-geometry evaluator row of one section (diagnostics).
 pub fn section_row(section: &Section, stage: f32) -> Result<[f32; VALUE_COLUMNS]> {
     Ok(PreparedSection::new(section)?.at_unpacked(stage))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ElevationGrid;
+
+    #[test]
+    fn upper_break_interval_rejects_copy_stage_at_or_below_critical() -> Result<()> {
+        let section = Section {
+            id: "rect".into(),
+            reach: ["R".into(), "1".into()],
+            rs: "1".into(),
+            points: vec![[0.0, 20.0], [0.0, 10.0], [10.0, 10.0], [10.0, 20.0]],
+            manning: vec![[0.0, 0.03]],
+            banks: [0.0, 10.0],
+            flow_slices: [0; 3],
+            levees: [None; 2],
+            grid: ElevationGrid {
+                start: 10.0,
+                increment: 1.0,
+                count: 11,
+            },
+            lengths: [10.0; 3],
+            ineffective: Vec::new(),
+            obstructions: Vec::new(),
+            unsupported: Vec::new(),
+            manning_irregular: None,
+            pilot: None,
+            inline_auxiliary: false,
+            lid: None,
+            walls_above_both_ends: false,
+        };
+        let loss = ReachLoss {
+            lengths: [10.0; 3],
+            contraction: 0.1,
+            expansion: 0.3,
+            friction: Friction::AverageSlope,
+        };
+        let mut bridge = EnergyBridge::new([&section; 4], [20.0; 4], [loss; 3], false)?;
+        let flow = 100.0;
+        let known = bridge.at(0, 15.0, flow)?;
+        let candidate = bridge.at(1, 14.0, flow)?;
+        let solve_step = |_bridge: &mut EnergyBridge<'_>, _init: StepInit| {
+            Ok(energy::Step {
+                point: candidate,
+                residual: 0.0,
+                iterations: 2,
+                converged: true,
+                first: 14.0,
+                slope: 0.0,
+            })
+        };
+
+        let subcritical =
+            bridge.standard_step_intervals(1, flow, known, &[12.0], Some((13.0, 3.0)), &solve_step);
+        assert_eq!(subcritical.map(|s| s.point.stage), Some(14.0));
+
+        assert!(
+            bridge
+                .standard_step_intervals(1, flow, known, &[12.0], Some((15.0, 5.0)), &solve_step)
+                .is_none()
+        );
+        assert!(
+            bridge
+                .standard_step_intervals(1, flow, known, &[12.0], Some((14.0, 4.0)), &solve_step)
+                .is_none()
+        );
+        assert!(
+            bridge
+                .standard_step_intervals(1, flow, known, &[12.0], None, &solve_step)
+                .is_none()
+        );
+        Ok(())
+    }
 }

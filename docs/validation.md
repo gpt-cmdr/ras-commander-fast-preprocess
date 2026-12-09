@@ -1398,12 +1398,16 @@ weir submergence. The standard-step switch applies above that limit.
 [HEC-RAS 7.0 User's Manual, bridge data](https://www.hec.usace.army.mil/confluence/rasdocs/rasum/7.0/entering-and-editing-geometric-data/bridges-and-culverts/entering-and-editing-bridge-data).
 [HEC-RAS Hydraulic Reference Manual, pressure flow](https://www.hec.usace.army.mil/confluence/rasdocs/ras1dtechref/7.0/modeling-bridges/hydraulic-computations-through-the-bridge/high-flow-computations).
 
-Kentwood 5.4 reproduces all 51 free-flow rows in the stock geometry and
-both controls. The stock and 90% weir-submergence control also reproduce
-all 50 stored submerged curves. The Average Friction Slope control
-reproduces 49 of 50, with a residual in curve 42. Read-only
-cross-section and connectivity comparisons are bitwise on all 64
-evaluated datasets across these three Kentwood geometries.
+Kentwood 5.4 reproduces all 51 free-flow rows and all 50 stored submerged
+curves in the stock geometry and both controls. On the retained 7.0.2
+Kentwood Average Conveyance, pressure-weir, and Average Friction Slope
+fixtures, the generated free-flow rows, submerged curves, and packed `Info`
+and `Values` datasets are bitwise equal to native 7.0.2; rejecting upper
+break-interval copy solutions at or below the real-section critical water
+surface closes the 1-ULP residual on curve 42 row 1 of Average Friction
+Slope and raises `beaver-momentum` from 38 to 46 of 50 bitwise submerged
+curves. Read-only cross-section and connectivity comparisons are bitwise on
+all 64 evaluated datasets across these three Kentwood geometries.
 
 #### Flat-soffit bridge preprocessing
 
