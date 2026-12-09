@@ -4,6 +4,15 @@ All notable changes to ras-commander-fast-preprocess are recorded here. The proj
 [Semantic Versioning](https://semver.org/); while the version is 0.x, any release may change
 behaviour or the command-line interface.
 
+## [Unreleased]
+
+### Fixed
+
+- Cross sections whose interior Manning's n breakpoint repeats the neighbouring roughness inside a
+  channel with overbanks (no obstructions) are now refused with `xs-equal-roughness-channel-break`
+  instead of being written with a channel conveyance that differs from HEC-RAS. `xs-htab --compare`
+  still compares them and reports `production_refusal`.
+
 ## [0.1.0] - 2026-12-03 (experimental)
 
 First public release — **experimental and not for regulatory use**.
