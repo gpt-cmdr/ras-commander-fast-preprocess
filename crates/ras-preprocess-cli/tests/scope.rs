@@ -857,6 +857,13 @@ fn real_geometries_refused_per_component() {
                 "{case}"
             );
             assert_eq!(refused_ids(&report), want[..3].to_vec(), "{case}");
+        } else if *case == "culvert-beav-g01" {
+            assert_eq!(report["refused"]["reason"], "1d-culverts-refused", "{case}");
+            assert_eq!(
+                refused_ids(&report),
+                vec![("culverts".to_string(), 1)],
+                "{case}"
+            );
         } else {
             assert_eq!(refused_ids(&report), want, "{case}");
         }
@@ -1883,7 +1890,12 @@ fn unverified_culvert_layout_refuses_production_output() {
         let report = json(&result);
         assert_eq!(report["wrote"], false, "{tag}: {report}");
         assert_eq!(
-            report["refused"]["components"][0]["id"], "culverts",
+            report["refused"]["reason"], "1d-culverts-refused",
+            "{tag}: {report}"
+        );
+        assert_eq!(
+            refused_ids(&report),
+            vec![("culverts".to_string(), 1)],
             "{tag}: {report}"
         );
         assert!(!bundle.exists(), "{tag}: bundle written");
