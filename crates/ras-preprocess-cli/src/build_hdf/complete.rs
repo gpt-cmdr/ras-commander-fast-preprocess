@@ -10,6 +10,7 @@ use ras_commander_fast_preprocess_hdf::{
         Project, Units, authored_text, native_timestamp_month, storage_area::StorageArea,
     },
     features,
+    one_d_writeback::{BUILD_HDF_PRODUCER_ATTR, BUILD_HDF_PRODUCER_VALUE},
 };
 use ras_commander_fast_preprocess_stage4::h5write::{self, Attr, File, H5Type, Values};
 use ras_commander_fast_preprocess_xs::PROPERTY_TABLES;
@@ -289,6 +290,16 @@ pub(super) fn append_metadata(
     timestamp: &str,
     raster_dates: &RasterDates,
 ) -> Result<()> {
+    if !file
+        .attrs
+        .iter()
+        .any(|attr| attr.name == BUILD_HDF_PRODUCER_ATTR)
+    {
+        file.attrs.push(Attr::text(
+            BUILD_HDF_PRODUCER_ATTR,
+            BUILD_HDF_PRODUCER_VALUE,
+        ));
+    }
     let upper_timestamp = timestamp.to_ascii_uppercase();
     let mut groups = Vec::new();
     for (path, attrs) in &mut file.group_attrs {
@@ -1042,6 +1053,33 @@ mod tests {
                 "{extra}"
             );
         }
+        Ok(())
+    }
+
+    #[test]
+    fn append_metadata_stamps_build_hdf_producer_attribute() -> Result<()> {
+        let mut file = File {
+            group_attrs: vec![("Geometry".into(), Vec::new())],
+            ..File::default()
+        };
+        append_metadata(
+            &mut file,
+            &[],
+            0,
+            0,
+            &[],
+            "08Dec2026 12:00:00",
+            &RasterDates::default(),
+        )?;
+        let producer = file
+            .attrs
+            .iter()
+            .find(|attr| attr.name == BUILD_HDF_PRODUCER_ATTR)
+            .expect("producer attribute");
+        let Values::Bytes(bytes) = &producer.values else {
+            panic!("non-text producer attribute");
+        };
+        assert_eq!(bytes.as_slice(), BUILD_HDF_PRODUCER_VALUE.as_bytes());
         Ok(())
     }
 

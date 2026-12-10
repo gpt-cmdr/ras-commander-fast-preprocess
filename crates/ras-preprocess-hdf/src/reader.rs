@@ -132,6 +132,10 @@ pub struct RootAttributes {
     /// `ras-commander Corrections`: the `;`-separated ids of the opt-in native-defect corrections
     /// that changed a file written by ras-commander's preprocessor (absent on native output).
     pub ras_commander_corrections: Option<String>,
+    /// `ras-commander Producer`: provenance marker stamped on geometries assembled by
+    /// `ras-preprocess build-hdf` (absent on native HEC-RAS output).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ras_commander_producer: Option<String>,
 }
 
 impl RootAttributes {
@@ -602,6 +606,7 @@ impl GeometryHdf {
             units_system: s("Units System"),
             projection: s("Projection"),
             ras_commander_corrections: s("ras-commander Corrections"),
+            ras_commander_producer: s(crate::one_d_writeback::BUILD_HDF_PRODUCER_ATTR),
         })
     }
 

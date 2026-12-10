@@ -8,6 +8,12 @@ behaviour or the command-line interface.
 
 ### Fixed
 
+- `build-hdf` now stamps root attribute `ras-commander Producer = "ras-preprocess build-hdf"` on
+  every generated geometry, and `write-back-1d` (as well as `scripts/xs_tables/write_back.py`)
+  refuses targets carrying that provenance marker and restricts the `Cell Value` column-2 `+inf`
+  allowance strictly to reach-cell terminal rows (`start + count - 1` from `Cell Info`) matching
+  native HEC-RAS 7.0.2 bytes, so a cold-chain `build-hdf` target or non-terminal row cannot mask a
+  non-finite Rust value.
 - Environment-variable overrides `RAS_PREPROCESS_ALLOW_UNQUALIFIED_COMPONENTS` and
   `RAS_PREPROCESS_D4_SCHEDULE` now emit structured notices (`env-allow-unqualified-components` and
   `env-d4-schedule-override`) to stderr, JSON reports, and `all --out` bundle manifests whenever

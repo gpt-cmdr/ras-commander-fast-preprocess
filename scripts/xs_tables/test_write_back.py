@@ -20,17 +20,35 @@ MANNING = f"{xs.XS}/Manning's n Values"
 class ValidateTablesTest(unittest.TestCase):
     def test_nonfinite_values_require_matching_native_surface_area_overflow(self):
         name = f"{xs.PROPERTY_TABLES}/Cell Value"
+        info_name = f"{xs.PROPERTY_TABLES}/Cell Info"
         native = np.array([[0, 0, 1], [1, 1, np.inf]], dtype="<f4")
+        cell_info = np.array([[0, 2]], dtype="<i4")
         with h5py.File("reach-cell-validation.h5", "w", driver="core", backing_store=False) as target:
             target[name] = native
-            xs._check_finite_table(name, native.copy(), target)
+            target[info_name] = cell_info
+            xs._check_finite_table(name, native.copy(), target, cell_info)
+            # Non-terminal row +inf is refused even when present in target bytes.
+            non_terminal = np.array([[0, 0, np.inf], [1, 1, 2]], dtype="<f4")
+            target[name][...] = non_terminal
+            with self.assertRaisesRegex(ValueError, "non-finite values"):
+                xs._check_finite_table(name, non_terminal.copy(), target, cell_info)
+            target[name][...] = native
+            # build-hdf provenance marker refuses stale terminal +inf.
+            target.attrs[xs.PRODUCER_ATTRIBUTE] = "ras-preprocess build-hdf"
+            with self.assertRaisesRegex(ValueError, "non-finite values"):
+                xs._check_finite_table(name, native.copy(), target, cell_info)
+            del target.attrs[xs.PRODUCER_ATTRIBUTE]
             for row, column, value in ((0, 2, np.inf), (1, 0, np.inf), (1, 1, np.inf),
                                        (1, 2, -np.inf), (1, 2, np.nan)):
                 with self.subTest(row=row, column=column, value=value):
                     candidate = native.copy()
                     candidate[row, column] = value
                     with self.assertRaisesRegex(ValueError, "non-finite values"):
-                        xs._check_finite_table(name, candidate, target)
+                        xs._check_finite_table(name, candidate, target, cell_info)
+            del target[info_name]
+            with self.assertRaisesRegex(ValueError, "non-finite values"):
+                xs._check_finite_table(name, native, target)
+            target[info_name] = cell_info
             del target[name]
             with self.assertRaisesRegex(ValueError, "non-finite values"):
                 xs._check_finite_table(name, native, target)
@@ -135,6 +153,15 @@ class CheckTargetTest(unittest.TestCase):
             open_hdf.assert_not_called()
         self.assertFalse(output.exists())
         self.assertEqual(self.target.read_bytes(), original)
+
+    def test_build_hdf_producer_target_is_refused(self):
+        bundle, _ = self.write_bundle()
+        with h5py.File(self.target, "r+") as f:
+            f.attrs[xs.PRODUCER_ATTRIBUTE] = "ras-preprocess build-hdf"
+        output = self.target.parent / "refused.hdf"
+        with self.assertRaisesRegex(ValueError, xs.PRODUCER_ATTRIBUTE):
+            xs.write_back(self.target, bundle, output)
+        self.assertFalse(output.exists())
 
     def test_ordinary_sub_bundle_writes_tables_and_connectivity(self):
         bundle, manifest = self.write_bundle()

@@ -20,6 +20,13 @@ use tempfile::{Builder, NamedTempFile};
 use crate::{AttrValue, GeometryHdf, attrs::decode_attributes};
 
 pub const FILE_VERSION: &str = "HEC-RAS 7.0.2 October 2026";
+/// Root attribute stamped on geometries assembled by `ras-preprocess build-hdf`.
+pub const BUILD_HDF_PRODUCER_ATTR: &str = "ras-commander Producer";
+/// Root attribute value stamped on geometries assembled by `ras-preprocess build-hdf`.
+pub const BUILD_HDF_PRODUCER_VALUE: &str = "ras-preprocess build-hdf";
+
+const CELL_INFO_PATH: &str = "Geometry/Cross Sections/Property Tables/Cell Info";
+const CELL_VALUE_PATH: &str = "Geometry/Cross Sections/Property Tables/Cell Value";
 
 /// One qualified HTAB dataset in row-major little-endian order.
 pub struct Table {
@@ -52,9 +59,19 @@ pub struct Receipt {
 }
 
 pub fn check_geometry(hdf: &GeometryHdf) -> Result<()> {
-    let version = hdf.root_attributes()?.file_version;
+    let root = hdf.file().root_group()?;
+    let root_attrs = decode_attributes(&root.attributes()?);
     ensure!(
-        version.as_deref() == Some(FILE_VERSION),
+        !root_attrs.contains_key(BUILD_HDF_PRODUCER_ATTR),
+        "1D write-back requires a native HEC-RAS geometry; refusing target marked with {BUILD_HDF_PRODUCER_ATTR:?} ({:?})",
+        root_attrs
+            .get(BUILD_HDF_PRODUCER_ATTR)
+            .and_then(AttrValue::as_str)
+            .unwrap_or("<non-string>")
+    );
+    let version = root_attrs.get("File Version").and_then(AttrValue::as_str);
+    ensure!(
+        version == Some(FILE_VERSION),
         "1D write-back requires root File Version {FILE_VERSION:?}; found {version:?}"
     );
     let geometry = hdf.file().group("Geometry")?;
@@ -148,12 +165,100 @@ fn expected_schema(path: &str) -> Option<(&'static str, Option<u64>)> {
     Some(schema)
 }
 
+struct CellValueContext<'a> {
+    native_bytes: &'a [u8],
+    terminal_rows: BTreeSet<usize>,
+}
+
+fn parse_terminal_cell_rows(bytes: &[u8], cell_value_rows: u64) -> Option<BTreeSet<usize>> {
+    if !bytes.len().is_multiple_of(8) {
+        return None;
+    }
+    let mut terminals = BTreeSet::new();
+    for pair in bytes.as_chunks::<8>().0 {
+        let start = i32::from_le_bytes([pair[0], pair[1], pair[2], pair[3]]);
+        let count = i32::from_le_bytes([pair[4], pair[5], pair[6], pair[7]]);
+        if start < 0 || count < 0 {
+            return None;
+        }
+        let start = u64::try_from(start).ok()?;
+        let count = u64::try_from(count).ok()?;
+        let end = start.checked_add(count)?;
+        if end > cell_value_rows {
+            return None;
+        }
+        if count > 0 {
+            terminals.insert(usize::try_from(end - 1).ok()?);
+        }
+    }
+    Some(terminals)
+}
+
+fn read_cell_value_context(
+    hdf: &GeometryHdf,
+    table: &Table,
+    ds: &Dataset,
+    written: &BTreeMap<&str, &Table>,
+) -> Result<Option<(Vec<u8>, BTreeSet<usize>)>> {
+    if table.path != CELL_VALUE_PATH
+        || table.dtype != "<f4"
+        || ds.shape() != table.shape.as_slice()
+        || *ds.dtype()
+            != (Datatype::FloatingPoint {
+                size: 4,
+                byte_order: ByteOrder::LittleEndian,
+            })
+    {
+        return Ok(None);
+    }
+    let &[cell_rows, 3] = table.shape.as_slice() else {
+        return Ok(None);
+    };
+    let native_bytes = ds
+        .read_raw_bytes()
+        .with_context(|| format!("reading existing {}", table.path))?;
+    let Ok(info_ds) = hdf.file().dataset(CELL_INFO_PATH) else {
+        return Ok(None);
+    };
+    if info_ds.shape().len() != 2
+        || info_ds.shape()[1] != 2
+        || *info_ds.dtype()
+            != (Datatype::FixedPoint {
+                size: 4,
+                signed: true,
+                byte_order: ByteOrder::LittleEndian,
+            })
+    {
+        return Ok(None);
+    }
+    let native_info_bytes = info_ds
+        .read_raw_bytes()
+        .with_context(|| format!("reading existing {CELL_INFO_PATH}"))?;
+    let Some(mut terminal_rows) = parse_terminal_cell_rows(&native_info_bytes, cell_rows) else {
+        return Ok(None);
+    };
+    if let Some(written_info) = written.get(CELL_INFO_PATH) {
+        if written_info.dtype != "<i4"
+            || written_info.shape.len() != 2
+            || written_info.shape[1] != 2
+        {
+            return Ok(None);
+        }
+        let Some(written_terminals) = parse_terminal_cell_rows(&written_info.bytes, cell_rows)
+        else {
+            return Ok(None);
+        };
+        terminal_rows.retain(|row| written_terminals.contains(row));
+    }
+    Ok(Some((native_bytes, terminal_rows)))
+}
+
 fn check_table(
     table: &Table,
     current: &[u64],
     max: &[u64],
     chunked: bool,
-    native_bytes: Option<&[u8]>,
+    cell_context: Option<&CellValueContext<'_>>,
 ) -> Result<()> {
     let (dtype, cols) = expected_schema(&table.path)
         .with_context(|| format!("unqualified 1D dataset {}", table.path))?;
@@ -192,10 +297,9 @@ fn check_table(
     if dtype == "<f4" {
         let nan_allowed = table.path.ends_with("/Priessman Elevation")
             || table.path.ends_with("/Top of Pilot Channel");
-        let allow_native_cell_area_posinf = table.path
-            == "Geometry/Cross Sections/Property Tables/Cell Value"
-            && native_bytes.is_some_and(|bytes| bytes.len() == table.bytes.len());
-        let native_chunks = native_bytes.map(|bytes| bytes.as_chunks::<4>().0);
+        let allow_native_cell_area_posinf = table.path == CELL_VALUE_PATH
+            && cell_context.is_some_and(|ctx| ctx.native_bytes.len() == table.bytes.len());
+        let native_chunks = cell_context.map(|ctx| ctx.native_bytes.as_chunks::<4>().0);
         ensure!(
             table
                 .bytes
@@ -205,10 +309,13 @@ fn check_table(
                 .enumerate()
                 .all(|(index, &raw)| {
                     let value = f32::from_le_bytes(raw);
+                    let row = index / 3;
+                    let col = index % 3;
                     value.is_finite()
                         || (nan_allowed && value.is_nan())
                         || (allow_native_cell_area_posinf
-                            && index % 3 == 2
+                            && col == 2
+                            && cell_context.is_some_and(|ctx| ctx.terminal_rows.contains(&row))
                             && value.is_infinite()
                             && value.is_sign_positive()
                             && native_chunks.is_some_and(|native| {
@@ -456,34 +563,14 @@ fn publish(
     Ok(())
 }
 
-/// Replace existing 1D HTAB datasets in a completed, staged geometry.
-///
-/// Pass only coherently generated tables for this geometry. The source digest
-/// binds the products to the original bytes. The shared library must be a
-/// trusted HDF5 1.10+ library for the current process architecture.
-///
-/// # Safety
-/// The library and its dependencies must implement the HDF5 1.10+ C ABI.
-pub unsafe fn write_back(
-    target: &Path,
-    source_sha256: &str,
-    tables: &[Table],
-    library: &Path,
-    restore_mtime: bool,
-) -> Result<Receipt> {
-    let metadata = fs::symlink_metadata(target)?;
-    ensure!(
-        metadata.is_file() && !metadata.permissions().readonly(),
-        "target must be a writable regular file"
-    );
-    let target = std::path::absolute(target)?;
-    let _lock = Lock::acquire(&target)?;
-    ensure!(
-        file_sha256(&target)? == source_sha256,
-        "target changed since tables were generated"
-    );
-    let modified = metadata.modified()?;
-
+fn validate_tables_internal<'a>(
+    hdf: &GeometryHdf,
+    tables: &'a [Table],
+) -> Result<(
+    BTreeMap<&'a str, &'a Table>,
+    Vec<bool>,
+    BTreeMap<u64, &'a Table>,
+)> {
     ensure!(!tables.is_empty(), "no 1D tables to write");
     let mut written = BTreeMap::new();
     for table in tables {
@@ -493,8 +580,7 @@ pub unsafe fn write_back(
             table.path
         );
     }
-    let hdf = GeometryHdf::open(&target)?;
-    check_geometry(&hdf)?;
+    check_geometry(hdf)?;
     let mut resize = Vec::with_capacity(tables.len());
     let mut by_address = BTreeMap::new();
     for table in tables {
@@ -510,29 +596,24 @@ pub unsafe fn write_back(
                 .rsplit_once('/')
                 .context("invalid structure rating dataset path")?;
             ensure!(
-                structure_rating_group_exists(&hdf, name)?,
+                structure_rating_group_exists(hdf, name)?,
                 "{}: structure is not a qualified 1D culvert or storage-area connection rating family",
                 table.path
             );
         }
-        let native_cell_bytes = (table.path
-            == "Geometry/Cross Sections/Property Tables/Cell Value"
-            && table.dtype == "<f4"
-            && ds.shape() == table.shape.as_slice()
-            && *ds.dtype()
-                == Datatype::FloatingPoint {
-                    size: 4,
-                    byte_order: ByteOrder::LittleEndian,
-                })
-        .then(|| ds.read_raw_bytes())
-        .transpose()
-        .with_context(|| format!("reading existing {}", table.path))?;
+        let cell_context_owned = read_cell_value_context(hdf, table, &ds, &written)?;
+        let cell_context = cell_context_owned
+            .as_ref()
+            .map(|(native_bytes, terminal_rows)| CellValueContext {
+                native_bytes: native_bytes.as_slice(),
+                terminal_rows: terminal_rows.clone(),
+            });
         check_table(
             table,
             ds.shape(),
             ds.max_dims().unwrap_or(ds.shape()),
             ds.chunks().is_some(),
-            native_cell_bytes.as_deref(),
+            cell_context.as_ref(),
         )?;
         let native_type = match table.dtype {
             "<i4" => Datatype::FixedPoint {
@@ -563,6 +644,46 @@ pub unsafe fn write_back(
         );
         resize.push(table.shape != ds.shape());
     }
+    Ok((written, resize, by_address))
+}
+
+/// Validate provenance, schema compatibility, finiteness, and target layout for a
+/// 1D write-back payload without modifying the file or loading a C HDF5 runtime.
+pub fn validate_write_back(hdf: &GeometryHdf, tables: &[Table]) -> Result<()> {
+    validate_tables_internal(hdf, tables)?;
+    Ok(())
+}
+
+/// Replace existing 1D HTAB datasets in a completed, staged geometry.
+///
+/// Pass only coherently generated tables for this geometry. The source digest
+/// binds the products to the original bytes. The shared library must be a
+/// trusted HDF5 1.10+ library for the current process architecture.
+///
+/// # Safety
+/// The library and its dependencies must implement the HDF5 1.10+ C ABI.
+pub unsafe fn write_back(
+    target: &Path,
+    source_sha256: &str,
+    tables: &[Table],
+    library: &Path,
+    restore_mtime: bool,
+) -> Result<Receipt> {
+    let metadata = fs::symlink_metadata(target)?;
+    ensure!(
+        metadata.is_file() && !metadata.permissions().readonly(),
+        "target must be a writable regular file"
+    );
+    let target = std::path::absolute(target)?;
+    let _lock = Lock::acquire(&target)?;
+    ensure!(
+        file_sha256(&target)? == source_sha256,
+        "target changed since tables were generated"
+    );
+    let modified = metadata.modified()?;
+
+    let hdf = GeometryHdf::open(&target)?;
+    let (mut written, resize, by_address) = validate_tables_internal(&hdf, tables)?;
     let before = dataset_hashes(&hdf, &BTreeMap::new())?;
     drop(hdf);
     for path in written.keys() {
@@ -654,17 +775,76 @@ mod tests {
     }
 
     #[test]
-    fn cell_value_allows_positive_infinity_only_matching_native_surface_area() {
+    fn cell_value_allows_positive_infinity_only_matching_native_terminal_surface_area() {
         let mut input = table();
         let finite_native = input.bytes.clone();
-        // Put +inf in row 1, col 2 (surface area).
+        let terminal_row_1 = BTreeSet::from([1usize]);
+        // Put +inf in row 1, col 2 (terminal surface area of a [0, 2] reach cell).
         input.bytes[20..24].copy_from_slice(&f32::INFINITY.to_le_bytes());
         assert!(check_table(&input, &[2, 3], &[2, 3], false, None).is_err());
-        assert!(check_table(&input, &[2, 3], &[2, 3], false, Some(&finite_native)).is_err());
+        assert!(
+            check_table(
+                &input,
+                &[2, 3],
+                &[2, 3],
+                false,
+                Some(&CellValueContext {
+                    native_bytes: &finite_native,
+                    terminal_rows: terminal_row_1.clone(),
+                }),
+            )
+            .is_err()
+        );
 
         let mut matching_native = finite_native.clone();
         matching_native[20..24].copy_from_slice(&f32::INFINITY.to_le_bytes());
-        assert!(check_table(&input, &[2, 3], &[2, 3], false, Some(&matching_native)).is_ok());
+        assert!(
+            check_table(
+                &input,
+                &[2, 3],
+                &[2, 3],
+                false,
+                Some(&CellValueContext {
+                    native_bytes: &matching_native,
+                    terminal_rows: terminal_row_1.clone(),
+                }),
+            )
+            .is_ok()
+        );
+
+        // Non-terminal row +inf in col 2 stays refused even when matching native bytes.
+        let mut non_terminal_input = table();
+        non_terminal_input.bytes[8..12].copy_from_slice(&f32::INFINITY.to_le_bytes());
+        let mut non_terminal_native = finite_native.clone();
+        non_terminal_native[8..12].copy_from_slice(&f32::INFINITY.to_le_bytes());
+        assert!(
+            check_table(
+                &non_terminal_input,
+                &[2, 3],
+                &[2, 3],
+                false,
+                Some(&CellValueContext {
+                    native_bytes: &non_terminal_native,
+                    terminal_rows: terminal_row_1.clone(),
+                }),
+            )
+            .is_err()
+        );
+
+        // Empty terminal-row set refuses terminal +inf even when matching native bytes.
+        assert!(
+            check_table(
+                &input,
+                &[2, 3],
+                &[2, 3],
+                false,
+                Some(&CellValueContext {
+                    native_bytes: &matching_native,
+                    terminal_rows: BTreeSet::new(),
+                }),
+            )
+            .is_err()
+        );
 
         // -inf and NaN in col 2 stay refused even if present in native bytes.
         for bad in [f32::NEG_INFINITY, f32::NAN] {
@@ -672,7 +852,19 @@ mod tests {
             bad_input.bytes[20..24].copy_from_slice(&bad.to_le_bytes());
             let mut bad_native = finite_native.clone();
             bad_native[20..24].copy_from_slice(&bad.to_le_bytes());
-            assert!(check_table(&bad_input, &[2, 3], &[2, 3], false, Some(&bad_native)).is_err());
+            assert!(
+                check_table(
+                    &bad_input,
+                    &[2, 3],
+                    &[2, 3],
+                    false,
+                    Some(&CellValueContext {
+                        native_bytes: &bad_native,
+                        terminal_rows: terminal_row_1.clone(),
+                    }),
+                )
+                .is_err()
+            );
         }
 
         // +inf in col 0 or col 1 stays refused even if present in native bytes.
@@ -681,8 +873,39 @@ mod tests {
             bad_input.bytes[offset..offset + 4].copy_from_slice(&f32::INFINITY.to_le_bytes());
             let mut bad_native = finite_native.clone();
             bad_native[offset..offset + 4].copy_from_slice(&f32::INFINITY.to_le_bytes());
-            assert!(check_table(&bad_input, &[2, 3], &[2, 3], false, Some(&bad_native)).is_err());
+            assert!(
+                check_table(
+                    &bad_input,
+                    &[2, 3],
+                    &[2, 3],
+                    false,
+                    Some(&CellValueContext {
+                        native_bytes: &bad_native,
+                        terminal_rows: terminal_row_1.clone(),
+                    }),
+                )
+                .is_err()
+            );
         }
+    }
+
+    #[test]
+    fn parse_terminal_cell_rows_extracts_reach_cell_ends_only() {
+        let info = |pairs: &[[i32; 2]]| -> Vec<u8> {
+            pairs
+                .iter()
+                .flat_map(|pair| pair.iter().flat_map(|v| v.to_le_bytes()))
+                .collect()
+        };
+        assert_eq!(
+            parse_terminal_cell_rows(&info(&[[0, 2], [2, 3], [5, 1]]), 6),
+            Some(BTreeSet::from([1, 4, 5]))
+        );
+        // Out-of-bounds or negative Cell Info rows are rejected.
+        assert_eq!(parse_terminal_cell_rows(&info(&[[0, 7]]), 6), None);
+        assert_eq!(parse_terminal_cell_rows(&info(&[[-1, 2]]), 6), None);
+        assert_eq!(parse_terminal_cell_rows(&info(&[[0, -1]]), 6), None);
+        assert_eq!(parse_terminal_cell_rows(&[0u8; 7], 6), None);
     }
 
     #[test]
