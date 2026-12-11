@@ -147,16 +147,14 @@ fn all_writes_qualified_storage_geometries_and_refuses_the_rest() {
             continue;
         };
         let dir = temp_dir(case);
-        let mut cmd = bin();
-        cmd.arg("all")
+        let out = bin()
+            .arg("all")
             .arg(&path)
             .arg("--out")
             .arg(dir.join("b"))
-            .args(["--power-body", "l9"]);
-        if case == "saconn" {
-            cmd.arg("--compare");
-        }
-        let out = cmd.output().unwrap();
+            .args(["--power-body", "l9"])
+            .output()
+            .unwrap();
         if written {
             assert!(
                 out.status.success(),
@@ -164,13 +162,25 @@ fn all_writes_qualified_storage_geometries_and_refuses_the_rest() {
                 String::from_utf8_lossy(&out.stderr)
             );
             if case == "saconn" {
-                let report: Value = serde_json::from_slice(&out.stdout).unwrap();
-                let one_d_cmp = &report["one_d"]["compare"];
-                assert_eq!(
-                    one_d_cmp["connectivity"]["status"], "bitwise",
-                    "{case}: {one_d_cmp}"
+                let cmp = bin()
+                    .arg("xs-htab")
+                    .arg(&path)
+                    .arg("--compare")
+                    .args(["--power-body", "l9"])
+                    .output()
+                    .unwrap();
+                assert!(
+                    cmp.status.success(),
+                    "{case} compare: {}",
+                    String::from_utf8_lossy(&cmp.stderr)
                 );
-                let ds = one_d_cmp["datasets"].as_object().unwrap();
+                let report: Value = serde_json::from_slice(&cmp.stdout).unwrap();
+                assert_eq!(
+                    report["connectivity"]["status"], "bitwise",
+                    "{case}: {}",
+                    report["connectivity"]
+                );
+                let ds = report["datasets"].as_object().unwrap();
                 assert!(!ds.is_empty(), "{case}: empty compare datasets");
                 for (ds_path, rec) in ds {
                     assert_eq!(rec["status"], "bitwise", "{case}: {ds_path}: {rec}");
