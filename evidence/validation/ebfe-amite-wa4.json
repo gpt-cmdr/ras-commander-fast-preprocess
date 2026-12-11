@@ -1,28 +1,28 @@
 {
   "case": "ebfe-amite-wa4",
-  "source": "<ebfe-root>/Amite_08070202/RAS Model/WA4",
+  "source": null,
   "geometry": "WA4.g01",
   "prep_done": {
     "case": "ebfe-amite-wa4",
     "step": "prep",
-    "source": "<ebfe-root>/Amite_08070202/RAS Model/WA4",
+    "source": null,
     "features_note": "",
     "copy": {
       "mode": "targeted",
-      "root": "<ebfe-root>/Amite_08070202/RAS Model/WA4",
+      "root": null,
       "proj_rel": ".",
       "files": 40,
       "copied_bytes": 2148686896,
       "seconds": 10.3,
       "missing": [],
       "layers": {
-        "a network share eBFE\\Organized\\Amite_08070202\\RAS Model\\WA4\\Land Cover\\LandCover.tif": "geometry reference .\\Land Cover\\LandCover.tif",
-        "a network share eBFE\\Organized\\Amite_08070202\\RAS Model\\WA4\\Land Cover\\LandCover.hdf": "same-stem HDF of LandCover.tif (legacy raster reference)",
-        "a network share eBFE\\Organized\\Amite_08070202\\RAS Model\\WA4\\Terrain\\Terrain.hdf": "geometry reference .\\Terrain\\Terrain.hdf",
-        "a network share eBFE\\Organized\\Amite_08070202\\RAS Model\\WA4\\Terrain\\Terrain.vrt": "sibling of Terrain.hdf",
-        "a network share eBFE\\Organized\\Amite_08070202\\RAS Model\\WA4\\Terrain\\Terrain.DEM_10ft.tif": "terrain source Terrain.DEM_10ft of Terrain.hdf"
+        "Land Cover/LandCover.tif": "geometry reference .\\Land Cover\\LandCover.tif",
+        "Land Cover/LandCover.hdf": "same-stem HDF of LandCover.tif (legacy raster reference)",
+        "Terrain/Terrain.hdf": "geometry reference .\\Terrain\\Terrain.hdf",
+        "Terrain/Terrain.vrt": "sibling of Terrain.hdf",
+        "Terrain/Terrain.DEM_10ft.tif": "terrain source Terrain.DEM_10ft of Terrain.hdf"
       },
-      "delivered_hdf": "a local work folder",
+      "delivered_hdf": null,
       "delivered_sha256": "2f11c08641c154275cd8724204ebba426c0ae48174e9bf1d43f94b9707f0a729"
     },
     "delivered_inventory": {

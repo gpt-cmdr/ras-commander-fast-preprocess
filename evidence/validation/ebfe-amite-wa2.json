@@ -1,17 +1,17 @@
 {
   "case": "ebfe-amite-wa2",
-  "source": "<ebfe-root>/Amite_08070202/RAS Model/WA2",
+  "source": null,
   "geometry": "WA2.g01",
   "prep_done": {
     "case": "ebfe-amite-wa2",
     "step": "prep",
-    "source": "<ebfe-root>/Amite_08070202/RAS Model/WA2",
+    "source": null,
     "features_note": "",
     "copy": {
       "robocopy_rc": 1,
       "seconds": 18.7,
       "copied_bytes": 7055238089,
-      "delivered_hdf": "a local work folder",
+      "delivered_hdf": null,
       "delivered_sha256": "60ecd5c354beba7bfeff3378867a3d070f9c2eb4415e098fa33a44f42e45d9f2"
     },
     "delivered_inventory": {

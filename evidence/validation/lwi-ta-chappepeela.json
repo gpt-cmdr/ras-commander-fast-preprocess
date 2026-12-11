@@ -1,36 +1,36 @@
 {
   "case": "lwi-ta-chappepeela",
-  "source": "L:\\USB_Archive\\Region 7\\Tangipahoa\\Models\\RAS\\TA_ChappepeelaCreek",
+  "source": "<lwi-archive>/Region 7/Tangipahoa/Models/RAS/TA_ChappepeelaCreek",
   "geometry": "TA_ChappepeelaCreek.g01",
   "prep_done": {
     "case": "lwi-ta-chappepeela",
     "step": "prep",
-    "source": "L:\\USB_Archive\\Region 7\\Tangipahoa\\Models\\RAS\\TA_ChappepeelaCreek",
+    "source": "<lwi-archive>/Region 7/Tangipahoa/Models/RAS/TA_ChappepeelaCreek",
     "features_note": "",
     "copy": {
       "mode": "targeted",
-      "root": "L:\\USB_Archive\\Region 7\\Tangipahoa\\Models\\RAS\\TA_ChappepeelaCreek",
+      "root": "<lwi-archive>/Region 7/Tangipahoa/Models/RAS/TA_ChappepeelaCreek",
       "proj_rel": ".",
       "files": 53,
       "copied_bytes": 5848118147,
       "seconds": 55.2,
       "missing": [
         {
-          "base": "L:\\USB_Archive\\Region 7\\Tangipahoa\\Models\\RAS\\TA_ChappepeelaCreek",
+          "base": "<lwi-archive>/Region 7/Tangipahoa/Models/RAS/TA_ChappepeelaCreek",
           "ref": ".\\Land Classification\\Landcover_Tangipahoa.hdf",
-          "resolved": "L:\\USB_Archive\\Region 7\\Tangipahoa\\Models\\RAS\\TA_ChappepeelaCreek\\Land Classification\\Landcover_Tangipahoa.hdf"
+          "resolved": "<lwi-archive>/Region 7/Tangipahoa/Models/RAS/TA_ChappepeelaCreek/Land Classification/Landcover_Tangipahoa.hdf"
         }
       ],
       "layers": {
-        "a network share 7\\Tangipahoa\\Models\\RAS\\TA_ChappepeelaCreek\\Terrain\\bathy_draft10\\bathy_draft10.hdf": "geometry reference .\\Terrain\\bathy_draft10\\bathy_draft10.hdf",
-        "a network share 7\\Tangipahoa\\Models\\RAS\\TA_ChappepeelaCreek\\Terrain\\bathy_draft10\\bathy_draft10.vrt": "sibling of bathy_draft10.hdf",
-        "a network share 7\\Tangipahoa\\Models\\RAS\\TA_ChappepeelaCreek\\Terrain\\bathy_draft10\\bathy_draft10.T2_culverts1.tif": "terrain source bathy_draft10.T2_culverts1 of bathy_draft10.hdf",
-        "a network share 7\\Tangipahoa\\Models\\RAS\\TA_ChappepeelaCreek\\Terrain\\bathy_draft10\\bathy_draft10.T3_culverts1.tif": "terrain source bathy_draft10.T3_culverts1 of bathy_draft10.hdf",
-        "a network share 7\\Tangipahoa\\Models\\RAS\\TA_ChappepeelaCreek\\Terrain\\bathy_draft10\\bathy_draft10.Terrain.Tangipahoa_05092022_LASTP_5x5_Prelim.tif": "terrain source bathy_draft10.Terrain.Tangipahoa_05092022_LASTP_5x5_Prelim of bathy_draft10.hdf",
-        "a network share 7\\Tangipahoa\\Models\\RAS\\TA_ChappepeelaCreek\\Terrain\\bathy_draft10\\bathy_draft10.bridge_test11.tif": "terrain source bathy_draft10.bridge_test11 of bathy_draft10.hdf",
-        "a network share 7\\Tangipahoa\\Models\\RAS\\TA_ChappepeelaCreek\\Terrain\\bathy_draft10\\bathy_draft10.channel1.tif": "terrain source bathy_draft10.channel1 of bathy_draft10.hdf",
-        "a network share 7\\Tangipahoa\\Models\\RAS\\TA_ChappepeelaCreek\\Terrain\\bathy_draft10\\bathy_draft10.chapcr.tif": "terrain source bathy_draft10.chapcr of bathy_draft10.hdf",
-        "a network share 7\\Tangipahoa\\Models\\RAS\\TA_ChappepeelaCreek\\Terrain\\bathy_draft10\\bathy_draft10.tribs2.tif": "terrain source bathy_draft10.tribs2 of bathy_draft10.hdf"
+        "<lwi-archive>/Region 7/Tangipahoa/Models/RAS/TA_ChappepeelaCreek/Terrain/bathy_draft10/bathy_draft10.hdf": "geometry reference .\\Terrain\\bathy_draft10\\bathy_draft10.hdf",
+        "<lwi-archive>/Region 7/Tangipahoa/Models/RAS/TA_ChappepeelaCreek/Terrain/bathy_draft10/bathy_draft10.vrt": "sibling of bathy_draft10.hdf",
+        "<lwi-archive>/Region 7/Tangipahoa/Models/RAS/TA_ChappepeelaCreek/Terrain/bathy_draft10/bathy_draft10.T2_culverts1.tif": "terrain source bathy_draft10.T2_culverts1 of bathy_draft10.hdf",
+        "<lwi-archive>/Region 7/Tangipahoa/Models/RAS/TA_ChappepeelaCreek/Terrain/bathy_draft10/bathy_draft10.T3_culverts1.tif": "terrain source bathy_draft10.T3_culverts1 of bathy_draft10.hdf",
+        "<lwi-archive>/Region 7/Tangipahoa/Models/RAS/TA_ChappepeelaCreek/Terrain/bathy_draft10/bathy_draft10.Terrain.Tangipahoa_05092022_LASTP_5x5_Prelim.tif": "terrain source bathy_draft10.Terrain.Tangipahoa_05092022_LASTP_5x5_Prelim of bathy_draft10.hdf",
+        "<lwi-archive>/Region 7/Tangipahoa/Models/RAS/TA_ChappepeelaCreek/Terrain/bathy_draft10/bathy_draft10.bridge_test11.tif": "terrain source bathy_draft10.bridge_test11 of bathy_draft10.hdf",
+        "<lwi-archive>/Region 7/Tangipahoa/Models/RAS/TA_ChappepeelaCreek/Terrain/bathy_draft10/bathy_draft10.channel1.tif": "terrain source bathy_draft10.channel1 of bathy_draft10.hdf",
+        "<lwi-archive>/Region 7/Tangipahoa/Models/RAS/TA_ChappepeelaCreek/Terrain/bathy_draft10/bathy_draft10.chapcr.tif": "terrain source bathy_draft10.chapcr of bathy_draft10.hdf",
+        "<lwi-archive>/Region 7/Tangipahoa/Models/RAS/TA_ChappepeelaCreek/Terrain/bathy_draft10/bathy_draft10.tribs2.tif": "terrain source bathy_draft10.tribs2 of bathy_draft10.hdf"
       },
       "delivered_hdf": "a local work folder",
       "delivered_sha256": "a9ce4dab1ea4ac528373236335cc952451fd56683f3e51557db3d2c4d0a4a908"

@@ -153,7 +153,7 @@ CASE_STYLES: List[Dict[str, Any]] = [
 # Embedded verified dataset from win-bench-a quiet-host benchmark (2026-12-05).
 # Units: wall time in seconds; peak memory in GiB (1 GiB = 1,024 MiB = 2^30 bytes).
 # Generated directly from summary.json + records.jsonl.
-EMBEDDED_CLB04_20261205: Dict[str, Any] = {
+EMBEDDED_WIN_BENCH_20261205: Dict[str, Any] = {
     "cases": {
         "be_g09": {
             "cells_real": 18066,
@@ -312,7 +312,7 @@ def load_data(summary_path: Optional[Path], records_path: Optional[Path]) -> Dic
     if summary_path is None:
         if records_path is not None:
             raise ValueError("--records requires --summary so summary and stage records come from the same run.")
-        return EMBEDDED_CLB04_20261205
+        return EMBEDDED_WIN_BENCH_20261205
 
     if not summary_path.is_file():
         raise FileNotFoundError(f"Supplied summary file does not exist: {summary_path}")

@@ -1,6 +1,6 @@
 {
   "case": "lwi-ve-g01",
-  "source": "L:\\USB_Archive\\Region 5\\TO4_Final_Deliverables\\Vermilion\\R05_VE_HEC-RAS\\Final Design Storm",
+  "source": "<lwi-archive>/Region 5/TO4_Final_Deliverables/Vermilion/R05_VE_HEC-RAS/Final Design Storm",
   "geometry": "VE_VermilionRiver.g01",
   "prep_error": {
     "case": "lwi-ve-g01",

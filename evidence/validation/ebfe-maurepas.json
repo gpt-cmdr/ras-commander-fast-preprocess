@@ -1,11 +1,11 @@
 {
   "case": "ebfe-maurepas",
-  "source": "<ebfe-root>/LakeMaurepas_08070204/RAS Model/Hydraulics",
+  "source": null,
   "geometry": "Lake_Maurepas.g01",
   "prep_done": {
     "case": "ebfe-maurepas",
     "step": "prep",
-    "source": "<ebfe-root>/LakeMaurepas_08070204/RAS Model/Hydraulics",
+    "source": null,
     "features_note": "",
     "copy": {
       "robocopy_rc": 1,

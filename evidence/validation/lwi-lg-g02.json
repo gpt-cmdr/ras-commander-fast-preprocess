@@ -1,6 +1,6 @@
 {
   "case": "lwi-lg-g02",
-  "source": "L:\\USB_Archive\\Region 6\\LG_Design_Storm_20250628\\HUC8_08070300\\LG_RAS",
+  "source": "<lwi-archive>/Region 6/LG_Design_Storm_20250628/HUC8_08070300/LG_RAS",
   "geometry": "LG_08070300.g02",
   "prep_error": {
     "case": "lwi-lg-g02",

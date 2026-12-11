@@ -173,7 +173,7 @@ Oracle root: `FAST_PREPROCESS_ORACLE_ROOT`, default a local work folder (moved f
 
 | Item | Record |
 |---|---|
-| Source | USGS ScienceBase Silver Creek `SAFB_RAS2D.g01`, authored 6.4.1; terrains copied from a local work folder Sciencebase Models\…` |
+| Source | USGS ScienceBase Silver Creek `SAFB_RAS2D.g01`, authored 6.4.1; terrains copied from the USGS ScienceBase archive |
 | Native | 7.0.1 Mapper on the converted mesh, 84 s (`usgs-safb\src\SAFB_RAS2D.g01.L.oracle.hdf`); a repeat and a tolerance-0 recompute (`Lt0`) identical. 7.0.2: 3 Mapper runs, identical to each other and to both 7.0.1 oracles in 28/28 datasets |
 | Exercises | 13 modification layers (channels, high ground, bent ground lines, polygon layer `Chan_mods` with control points); 5 terrain sources; clone terrain reached through two HDF5 external links; stitch TIN (2,077 stitch-TIN cells, one order-sensitive: 7808) |
 | History | J: 7.0.1 conversion stalled (the clone targets were missing). K: refused. L: 3 faces, 1 face table, cell 7808 (0.096 ft, 134 ft³). M: all but 2 face stations (1 ulp). N: bitwise in all 9 acceptance datasets |
@@ -185,7 +185,7 @@ Oracle root: `FAST_PREPROCESS_ORACLE_ROOT`, default a local work folder (moved f
 
 | Item | Record |
 |---|---|
-| Source | eBFE UPGU3, authored 6.3.1 (a local work folder Model Organization`) |
+| Source | eBFE UPGU3, authored 6.3.1 (Upper Guadalupe eBFE archive) |
 | Native | 7.0.1 conversion timed out at 7,200 s (J). Oracle: legacy invalidation (11 datasets) of the delivered 6.3.1 `UPGU3.g01.hdf`, then Mapper, 534 s (`ebfe-upgu3\src\UPGU3.g01.L.oracle.hdf`; label stays `HEC-RAS 6.3.1 September 2022`). 7.0.2: 4 Mapper runs |
 | Exercises | 806 RAS Mapper channels (130 without a profile; many bent); SCS infiltration; multi-tile faces with binary32 station ties (477200, 524293, 567582) |
 | History | J: release binary ignored the modifications; against the stored 6.3.1 tables 2,424 cells differed, every one within 152 ft of a modification. L: 637,471 / 637,473 faces, cells bitwise. M: face 567582 (tile order) and 618300 (merge state) fixed. N onward: bitwise |
@@ -1621,8 +1621,8 @@ packed endpoints. Curve 50 keeps its computed point at that discharge.
 Both BeaverSALeak arrays match Windows bitwise on both input routes.
 
 Windows HEC-RAS 7.0.2 supplies the reference for culvert rating tables
-and solver handoff. The retained Slurm Wine captures from jobs 82503,
-82522, 82562, and 82586 support cross-runtime comparisons. The Windows
+and solver handoff. Retained Linux Wine captures support cross-runtime
+comparisons. The Windows
 and Wine `Info` and `Values` arrays match bitwise on Multiple Culverts,
 Beaver, the authored-maximum arch, Diamond, BeaverSALeak, normalized
 GroundwaterInterac, Junction Hydraulics `g01` and `g02`,
