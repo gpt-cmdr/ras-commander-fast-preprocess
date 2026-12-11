@@ -53,6 +53,9 @@ jobs:
     name: verify draft release assets
     runs-on: [self-hosted, Linux, X64, clb-ci-linux]
     timeout-minutes: 20
+    # GitHub hides draft releases from read-only tokens.
+    permissions:
+      contents: write
     outputs:
       release_id: ${{ steps.fetch.outputs.release_id }}
       tag_commit: ${{ steps.version.outputs.tag_commit }}
@@ -60,6 +63,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           ref: ${{ env.RELEASE_TAG }}
+          persist-credentials: false
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
@@ -305,9 +309,10 @@ jobs:
           RELEASE_ID: ${{ needs.verify-draft.outputs.release_id }}
         run: |
           set -euo pipefail
+          payload=$(python3 -c 'import json, os; print(json.dumps({"tag_name": os.environ["RELEASE_TAG"].strip(), "draft": False, "prerelease": True}))')
           curl -fsS -X PATCH \
             -H "Authorization: Bearer $GITHUB_TOKEN" \
             -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/$REPO/releases/$RELEASE_ID" \
-            -d '{"draft": false, "prerelease": true}' > /dev/null
+            -d "$payload" > /dev/null
           echo "Published GitHub prerelease id=$RELEASE_ID for $RELEASE_TAG"
