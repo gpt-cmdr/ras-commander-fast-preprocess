@@ -26,6 +26,9 @@ pub struct Args {
     /// Write the regenerated tables to a new bundle directory.
     #[arg(long, value_name = "DIR")]
     out: Option<PathBuf>,
+    /// Report the clipped bridge-face profiles used as rating-curve inputs.
+    #[arg(long)]
+    bridge_profiles: bool,
     /// Also write the 2DBR tables that are not bitwise on every native fixture (validation only).
     #[arg(long)]
     include_unqualified: bool,
@@ -68,6 +71,10 @@ pub fn run(args: &Args, common: &crate::Common) -> Result<()> {
         return Ok(());
     };
     report["structures"] = outcome.report;
+    if args.bridge_profiles {
+        report["structures"]["bridge_rating_profiles"] =
+            ras_commander_fast_preprocess_structures::rating_geometry::report(geom.file())?;
+    }
     if let Some(dir) = &args.out {
         let written = write_bundle(
             dir,
