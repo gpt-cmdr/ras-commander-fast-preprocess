@@ -12,12 +12,12 @@
     "sha256": "7daecb377d832387da391b68d058eb1daa6f48bd00dca14f11b85fa09462ab24"
   },
   "counts": {
-    "total": 69,
-    "bitwise": 52,
+    "total": 70,
+    "bitwise": 53,
     "refused": 17,
-    "published_geometry_references": 52,
-    "published_2d_references": 9,
-    "published_2d_mesh_date_matches_text": 1,
+    "published_geometry_references": 53,
+    "published_2d_references": 10,
+    "published_2d_mesh_date_matches_text": 2,
     "published_2d_mesh_date_mismatches_text": 8
   },
   "rows": [
@@ -1657,6 +1657,37 @@
           "hdf_data_date": "01Dec2026 07:09:49",
           "text_points_perimeter_time": "08Dec2022 21:17:11",
           "matches": false
+        }
+      }
+    },
+    {
+      "key": "eBFE/Amite_WA3/Amite_WA3.prj/g01",
+      "case_id": "ebfe-amite-wa3-g01",
+      "model": "Amite_WA3",
+      "source": "FEMA eBFE",
+      "archive": "eBFE-Amite",
+      "project": "eBFE/Amite_WA3/Amite_WA3.prj",
+      "geometry": "g01",
+      "plan": "p01",
+      "hec_ras_version": "7.0.2",
+      "status": "bitwise",
+      "result": "bitwise \u2014 12/12 emitted datasets",
+      "reason": null,
+      "compared_datasets": 12,
+      "bitwise_datasets": 12,
+      "windows_hdf_sha256": "60aaf1e6e1aade33eb2e8deb09b91c60b7a6fc4f33de5eca5320f7d0fc2dc6c1",
+      "geometry_reference": {
+        "path": "retained-ref/ebfe-amite-wa3/a3/Amite_WA3.g01.hdf",
+        "sha256": "60aaf1e6e1aade33eb2e8deb09b91c60b7a6fc4f33de5eca5320f7d0fc2dc6c1",
+        "source_host": "FPC-CORES-901",
+        "fp_commit": "1e7ddd0ed11f1addf0d18a0599d6c7f6fdaa31c1"
+      },
+      "mesh_date_matches_text": true,
+      "mesh_dates": {
+        "WA3": {
+          "hdf_data_date": "20Jan2017 14:48:18",
+          "text_points_perimeter_time": "20Jan2017 14:48:18",
+          "matches": true
         }
       }
     }

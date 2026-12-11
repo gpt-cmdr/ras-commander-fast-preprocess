@@ -1,12 +1,12 @@
 # HEC example geometry equivalence on current main
 
 Rust engine commit `0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e`. The native reference is Windows HEC-RAS 7.0.2.
-Of 69 replays, 52 matched all 3,123 emitted datasets and 17 returned exit code 3 with `wrote: false` and no bundle.
+Of 69 stock HEC example replays on `0ab5254d`, 52 matched all 3,123 emitted datasets and 17 returned exit code 3 with `wrote: false` and no bundle. One additional FEMA eBFE 2D reference (`Amite_WA3`, `g01`, `p01`, Windows HEC-RAS 7.0.2 one-core capture on `FPC-CORES-901`) was verified bitwise (`12/12` emitted datasets) on `1e7ddd0ed11f1addf0d18a0599d6c7f6fdaa31c1`, bringing the machine-readable ledger to 70 rows (53 bitwise, 17 refused).
 All 17 refusals cite bridges, including three mixed 1D/2D cases. Six also cite culverts.
-The replay used 44 original HDFs, 12 alternate retained Windows captures and 13 same-plan Windows recaptures. It launched no native runs.
+The stock replay used 44 original HDFs, 12 alternate retained Windows captures and 13 same-plan Windows recaptures. It launched no native runs.
 The evidence gives the SHA-256 of the HDF actually used for each comparison.
-[Dataset and receipt evidence](stock-702-windows-main.json) · [Machine-readable ledger JSON with NAS geometry references](stock-702-windows-ledger.json).
-Frozen-pin date audit across all 52 published references: 43 have no 2D flow areas (`mesh_date_matches_text: null`); 1 of 9 published 2D references (`BaldEagleDamBrk.prj/g01`) matches the stock `.g##` `PointsPerimeterTime`; 8 of 9 (`BaldEagleDamBrk.prj/g03,g09,g11,g12,g13`, `Muncie.prj/g02,g04`, `Weise.prj/g08`) carry newer HDF `Data Date` values (`01Dec2026`) than the stock text cards (`2015`–`2022`) and require explicit date alignment before staging for 7.0.2 reuse.
+[Dataset and receipt evidence](stock-702-windows-main.json) · [Machine-readable ledger JSON with retained geometry references](stock-702-windows-ledger.json).
+Frozen-pin date audit across all 53 published references: 43 have no 2D flow areas (`mesh_date_matches_text: null`); 2 of 10 published 2D references (`BaldEagleDamBrk.prj/g01`, `Amite_WA3.prj/g01`) match the `.g##` `PointsPerimeterTime`; 8 of 10 (`BaldEagleDamBrk.prj/g03,g09,g11,g12,g13`, `Muncie.prj/g02,g04`, `Weise.prj/g08`) carry newer HDF `Data Date` values (`01Dec2026`) than the stock text cards (`2015`–`2022`) and require explicit date alignment before staging for 7.0.2 reuse.
 
 
 | Model | Source | Geometry | Plan | Case | HEC-RAS version | Engine | Geometry preprocess | Plan pre-compute | Unsteady solve | Missing features | Evidence |
@@ -80,6 +80,7 @@ Frozen-pin date audit across all 52 published references: 43 have no 2D flow are
 | Unsteady Flow Encroachment Analysis | HEC example | g01 | — | Geometry dataset comparison (7.0 / 1D Unsteady Flow Hydraulics/Unsteady Flow Encroachment Analysis/UnsteadyEncroachment.g01) | 7.0.2 | ras-preprocess 0ab5254 | refused — production scope guard | not run | not run | 1D bridges | [Dataset evidence](stock-702-windows-main.json) · native HDF SHA-256 `9aa864900bc484f471aa6fe9a2c2225027d916fc2551334a58e3d7695476f71c` |
 | Unsteady Sediment with Concentration Rules | HEC example | g03 | — | Geometry dataset comparison (7.0 / 1D Sediment Transport/Unsteady Sediment with Concentration Rules/SedRuleLat.g03) | 7.0.2 | ras-preprocess 0ab5254 | bitwise — 66/66 emitted datasets | not run | not run | — | [Dataset evidence](stock-702-windows-main.json) · native HDF SHA-256 `835f350ab4f02a4e583b849f0be86335956201c2254dbccff0a33fe5e6778f7b` |
 | Weise_2D | HEC example | g08 | — | Geometry dataset comparison (7.0 / 2D Sediment Transport/Weise_2D/Weise.g08) | 7.0.2 | ras-preprocess 0ab5254 | bitwise — 22/22 emitted datasets | not run | not run | — | [Dataset evidence](stock-702-windows-main.json) · native HDF SHA-256 `68f59eb34746cfc5efc500984251e375ea94e20c3b3e07d3781187901802c055` |
+| Amite_WA3 | FEMA eBFE | g01 | p01 | Geometry dataset comparison (eBFE/Amite_WA3/Amite_WA3.g01, 303,690 cells / 630,263 faces, 1-core Windows 7.0.2 on `FPC-CORES-901`) | 7.0.2 | ras-preprocess 1e7ddd0 | bitwise — 12/12 emitted datasets | not run | not run | — | [Ledger JSON](stock-702-windows-ledger.json) · native HDF SHA-256 `60aaf1e6e1aade33eb2e8deb09b91c60b7a6fc4f33de5eca5320f7d0fc2dc6c1` |
 
 ## Outside the comparison and refusal counts
 
