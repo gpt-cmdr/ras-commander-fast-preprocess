@@ -1,0 +1,313 @@
+name: Publish Verified Release
+
+# Stage 2 of the two-stage release pipeline: manual dispatch ONLY.
+#
+# Takes a tag whose DRAFT GitHub prerelease has already been built by `.github/workflows/release.yml`
+# and verified by replaying the actual downloaded Windows and Linux release binaries, together with
+# the expected SHA-256 of the draft release's `SHA256SUMS` asset.
+#
+# Downloads the draft's attached assets, verifies `SHA256SUMS` against `expected_sha256sums_sha256`
+# and every downloaded file against `SHA256SUMS`, uploads EXACTLY those downloaded wheels and sdist
+# to PyPI (never rebuilding), publishes workspace crates in dependency order to crates.io from the
+# verified tag commit, and un-drafts the GitHub prerelease.
+#
+# Every job runs on CLB's self-hosted Linux runner using curl/python3 (no gh CLI or Docker).
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag with a verified DRAFT prerelease (for example v0.2.0)
+        required: true
+        type: string
+      expected_sha256sums_sha256:
+        description: Expected 64-hex SHA-256 digest of the draft release SHA256SUMS asset
+        required: true
+        type: string
+      publish_pypi:
+        description: Upload verified draft wheels and sdist to PyPI (also gated by vars.PUBLISH_PYPI)
+        required: false
+        default: true
+        type: boolean
+      publish_crates:
+        description: Publish workspace crates to crates.io (also gated by vars.PUBLISH_CRATES)
+        required: false
+        default: true
+        type: boolean
+      undraft_release:
+        description: Publish (un-draft) the verified GitHub prerelease after uploads succeed
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RELEASE_TAG: ${{ inputs.tag }}
+  EXPECTED_SUMS_SHA256: ${{ inputs.expected_sha256sums_sha256 }}
+
+jobs:
+  verify-draft:
+    name: verify draft release assets
+    runs-on: [self-hosted, Linux, X64, clb-ci-linux]
+    timeout-minutes: 20
+    outputs:
+      release_id: ${{ steps.fetch.outputs.release_id }}
+      tag_commit: ${{ steps.version.outputs.tag_commit }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Tag, workspace and wheel versions agree
+        id: version
+        run: |
+          python - <<'PY'
+          import os, pathlib, re, tomllib
+          workspace = tomllib.loads(pathlib.Path('Cargo.toml').read_text())['workspace']['package']['version']
+          wheel = tomllib.loads(pathlib.Path('pyproject.toml').read_text())['project']['version']
+          tag = os.environ['RELEASE_TAG'].strip()
+          expected = os.environ['EXPECTED_SUMS_SHA256'].strip().lower()
+          assert workspace == wheel, (workspace, wheel)
+          assert tag == 'v' + workspace, (tag, workspace)
+          assert re.fullmatch(r'[0-9a-f]{64}', expected), f"expected_sha256sums_sha256 must be 64 hex chars, got {expected!r}"
+          print('verified tag', tag, 'expected SHA256SUMS sha256', expected)
+          PY
+          echo "tag_commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Download and verify draft release assets (never rebuild)
+        id: fetch
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, sys, urllib.error, urllib.request
+
+          repo = os.environ["REPO"]
+          tag = os.environ["RELEASE_TAG"].strip()
+          expected_sums_sha = os.environ["EXPECTED_SUMS_SHA256"].strip().lower()
+          token = os.environ["GITHUB_TOKEN"]
+          out_dir = pathlib.Path("dist")
+
+          class StripAuthOnCrossHostRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  new_req = super().redirect_request(req, fp, code, msg, headers, newurl)
+                  if new_req is not None and new_req.host != req.host:
+                      new_req.remove_header("Authorization")
+                  return new_req
+
+          opener = urllib.request.build_opener(StripAuthOnCrossHostRedirect)
+
+          def api_json(url):
+              req = urllib.request.Request(
+                  url,
+                  headers={
+                      "Authorization": f"Bearer {token}",
+                      "Accept": "application/vnd.github+json",
+                      "User-Agent": "ras-commander-publish-release",
+                  },
+              )
+              with opener.open(req, timeout=60) as resp:
+                  return json.loads(resp.read().decode("utf-8"))
+
+          def download_asset(asset_url, dest):
+              req = urllib.request.Request(
+                  asset_url,
+                  headers={
+                      "Authorization": f"Bearer {token}",
+                      "Accept": "application/octet-stream",
+                      "User-Agent": "ras-commander-publish-release",
+                  },
+              )
+              with opener.open(req, timeout=300) as resp, open(dest, "wb") as f:
+                  while True:
+                      chunk = resp.read(1 << 20)
+                      if not chunk:
+                          break
+                      f.write(chunk)
+
+          drafts = []
+          for page in range(1, 11):
+              items = api_json(f"https://api.github.com/repos/{repo}/releases?per_page=100&page={page}")
+              if not items:
+                  break
+              for rel in items:
+                  if rel.get("tag_name") == tag and rel.get("draft") is True:
+                      drafts.append(rel)
+              if len(items) < 100:
+                  break
+
+          if len(drafts) != 1:
+              sys.exit(f"Expected exactly 1 DRAFT release for tag {tag!r}, found {len(drafts)}")
+
+          rel = drafts[0]
+          rel_id = rel["id"]
+          assets = rel.get("assets", [])
+          by_name = {a["name"]: a for a in assets}
+          if "SHA256SUMS" not in by_name:
+              sys.exit(f"Draft release {rel_id} is missing SHA256SUMS asset")
+
+          sums_path = out_dir / "SHA256SUMS"
+          download_asset(by_name["SHA256SUMS"]["url"], sums_path)
+          actual_sums_sha = hashlib.sha256(sums_path.read_bytes()).hexdigest()
+          if actual_sums_sha != expected_sums_sha:
+              sys.exit(
+                  f"SHA256SUMS digest mismatch: expected {expected_sums_sha}, got {actual_sums_sha}"
+              )
+          print(f"Verified SHA256SUMS digest: {actual_sums_sha}")
+
+          expected_files = {}
+          for line in sums_path.read_text(encoding="utf-8").splitlines():
+              line = line.strip()
+              if not line:
+                  continue
+              digest, fname = line.split(None, 1)
+              fname = fname.lstrip("*").strip()
+              if "/" in fname or "\\" in fname or fname in ("", ".", ".."):
+                  sys.exit(f"Unsafe filename in SHA256SUMS: {fname!r}")
+              expected_files[fname] = digest.lower()
+
+          if not expected_files:
+              sys.exit("SHA256SUMS is empty")
+
+          attached_non_sums = set(by_name) - {"SHA256SUMS"}
+          if set(expected_files) != attached_non_sums:
+              sys.exit(
+                  f"Asset list mismatch between draft release {sorted(attached_non_sums)} and SHA256SUMS {sorted(expected_files)}"
+              )
+
+          for fname, expected_hex in sorted(expected_files.items()):
+              dest = out_dir / fname
+              download_asset(by_name[fname]["url"], dest)
+              got_hex = hashlib.sha256(dest.read_bytes()).hexdigest()
+              if got_hex != expected_hex:
+                  sys.exit(f"Checksum mismatch for {fname}: expected {expected_hex}, got {got_hex}")
+              print(f"Verified asset {fname}: {got_hex}")
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as gh_out:
+              gh_out.write(f"release_id={rel_id}\n")
+          PY
+          (cd dist && sha256sum -c SHA256SUMS)
+      - name: Strict twine metadata check on downloaded distributions
+        run: |
+          python -m pip install --disable-pip-version-check twine==7.0.0
+          python -m twine check --strict dist/ras_commander_fast_preprocess-*.whl dist/ras_commander_fast_preprocess-*.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-release-assets
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  pypi:
+    name: PyPI (from verified draft)
+    needs: verify-draft
+    if: ${{ inputs.publish_pypi && vars.PUBLISH_PYPI == 'true' }}
+    runs-on: [self-hosted, Linux, X64, clb-ci-linux]
+    timeout-minutes: 20
+    environment: pypi
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-release-assets
+          path: dist
+      - name: Re-verify SHA256SUMS before upload
+        run: |
+          set -euo pipefail
+          actual=$(sha256sum dist/SHA256SUMS | awk '{print $1}')
+          expected=$(printf '%s' "$EXPECTED_SUMS_SHA256" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')
+          test "$actual" = "$expected"
+          (cd dist && sha256sum -c SHA256SUMS)
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Upload verified wheels and sdist
+        env:
+          TWINE_USERNAME: __token__
+          TWINE_PASSWORD: ${{ secrets.PYPI_API_TOKEN }}
+        run: |
+          python -m pip install --disable-pip-version-check twine==7.0.0
+          python -m twine check --strict dist/ras_commander_fast_preprocess-*.whl dist/ras_commander_fast_preprocess-*.tar.gz
+          python -m twine upload --non-interactive dist/ras_commander_fast_preprocess-*.whl dist/ras_commander_fast_preprocess-*.tar.gz
+
+  crates:
+    name: crates.io (from verified tag)
+    needs: verify-draft
+    if: ${{ inputs.publish_crates && vars.PUBLISH_CRATES == 'true' }}
+    runs-on: [self-hosted, Linux, X64, clb-ci-linux]
+    timeout-minutes: 90
+    environment: crates-io
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.verify-draft.outputs.tag_commit }}
+      - uses: dtolnay/rust-toolchain@1.99.1
+      - name: Publish in dependency order
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: |
+          set -euo pipefail
+          for crate in \
+            ras-commander-fast-preprocess-hdf \
+            ras-commander-fast-preprocess-core \
+            ras-commander-fast-preprocess-terrain \
+            ras-commander-fast-preprocess-stage4 \
+            ras-commander-fast-preprocess-xs \
+            ras-commander-fast-preprocess-pipes \
+            ras-commander-fast-preprocess-structures \
+            ras-commander-fast-preprocess-cli \
+            ras-commander-fast-preprocess; do
+            echo "=== Publishing $crate ==="
+            attempt=1
+            while true; do
+              out=$(cargo publish --locked -p "$crate" 2>&1) && { echo "$out"; break; }
+              echo "$out"
+              if printf '%s' "$out" | grep -qi "already exists on crates.io\|already uploaded"; then
+                echo "$crate already published; continuing"
+                break
+              fi
+              if printf '%s' "$out" | grep -qi "429\|too many\|try again after"; then
+                echo "Rate-limited by crates.io on $crate (attempt $attempt); sleeping 90s..."
+                sleep 90
+              elif printf '%s' "$out" | grep -qi "no matching package named\|failed to select a version"; then
+                echo "Waiting 20s for crates.io index propagation (attempt $attempt)..."
+                sleep 20
+              else
+                exit 1
+              fi
+              attempt=$((attempt + 1))
+              if [ "$attempt" -gt 30 ]; then
+                echo "Too many retries publishing $crate"
+                exit 1
+              fi
+            done
+          done
+
+  undraft:
+    name: Publish GitHub Prerelease (un-draft)
+    needs: [verify-draft, pypi, crates]
+    if: ${{ always() && needs.verify-draft.result == 'success' && (needs.pypi.result == 'success' || needs.pypi.result == 'skipped') && (needs.crates.result == 'success' || needs.crates.result == 'skipped') && inputs.undraft_release }}
+    runs-on: [self-hosted, Linux, X64, clb-ci-linux]
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Un-draft verified GitHub prerelease
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RELEASE_ID: ${{ needs.verify-draft.outputs.release_id }}
+        run: |
+          set -euo pipefail
+          curl -fsS -X PATCH \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$REPO/releases/$RELEASE_ID" \
+            -d '{"draft": false, "prerelease": true}' > /dev/null
+          echo "Published GitHub prerelease id=$RELEASE_ID for $RELEASE_TAG"

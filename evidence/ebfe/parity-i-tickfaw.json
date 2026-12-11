@@ -1773,7 +1773,7 @@
   "stage2": {
     "rc": 0,
     "wall_s": 58.387,
-    "log": "   Compiling ras-preprocess-core v0.1.0 (\\a network share)\n   Compiling ras-preprocess-terrain v0.1.0 (\\a network share)\n    Finished `release` profile [optimized] target(s) in 42.22s\n     Running tests\\stage2_parity.rs (a local work folder)\nweise-701 Cells Center Manning's n                                     512675/512675 bitwise 100.0000%  max ulp 0\nweise-701 face single-n (Faces Area Elevation Values[:,3])             1098094/1098094 bitwise 100.0000%  max ulp 0\nweise-701 single-n -> Stage 3: {\"compared_faces\": 1098094, \"excluded_long_faces\": 0, \"bitwise_faces\": 1098094, \"bitwise_rate\": 1.000000, \"within_1ulp_faces\": 1098094, \"row_count_differences\": 0, \"max_ulp\": 0, \"first_bad_faces\": []}\nvariants run: 1; all datasets bitwise: [(\"weise-701\", true)]\n",
+    "log": "   Compiling ras-preprocess-core v0.1.0 (<workspace>)\n   Compiling ras-preprocess-terrain v0.1.0 (<workspace>)\n    Finished `release` profile [optimized] target(s) in 42.22s\n     Running tests\\stage2_parity.rs (a local work folder)\nweise-701 Cells Center Manning's n                                     512675/512675 bitwise 100.0000%  max ulp 0\nweise-701 face single-n (Faces Area Elevation Values[:,3])             1098094/1098094 bitwise 100.0000%  max ulp 0\nweise-701 single-n -> Stage 3: {\"compared_faces\": 1098094, \"excluded_long_faces\": 0, \"bitwise_faces\": 1098094, \"bitwise_rate\": 1.000000, \"within_1ulp_faces\": 1098094, \"row_count_differences\": 0, \"max_ulp\": 0, \"first_bad_faces\": []}\nvariants run: 1; all datasets bitwise: [(\"weise-701\", true)]\n",
     "report": {
       "variant": "weise-701",
       "hdf": "a local work folder",

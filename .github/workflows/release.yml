@@ -1,19 +1,22 @@
 name: Release
 
-# Tag pushes (v*) and manual dispatch only: this workflow never runs on a branch push or a
-# pull request, so no fork guard is needed. Every job runs on CLB's self-hosted runners;
-# there is no GitHub-hosted job. The CLB Linux runner has no gh CLI or Docker: the GitHub
-# Release is created through the REST API with curl, and Linux wheels are linked through
-# zig against glibc 2.28.
+# Stage 1 of the two-stage release pipeline: tag pushes (v*) and manual dispatch build all
+# release artifacts, smoke-test the wheels, compute SHA256SUMS, and create a DRAFT GitHub
+# prerelease — and STOP THERE. Nothing is published to PyPI, crates.io, or a public GitHub
+# Release by this workflow.
 #
-# Publication is opt-in per registry: crates.io needs the repository variable
-# PUBLISH_CRATES=true and the crates-io environment (CARGO_REGISTRY_TOKEN); PyPI needs
-# PUBLISH_PYPI=true and the pypi environment (PYPI_API_TOKEN). While every crate has
-# `publish = false`, the crates job fails by design.
+# After this workflow creates the draft prerelease, replay the 70-row frozen-geometry ledger
+# with the ACTUAL downloaded Windows and Linux release binaries, record the receipts, and
+# then manually dispatch `.github/workflows/publish-release.yml` with the tag and the exact
+# SHA-256 of the draft release's `SHA256SUMS` asset.
 #
-# Before tagging, run the fixture-backed qualification suite on a CLB workstation
+# Every job runs on CLB's self-hosted runners; there is no GitHub-hosted job. The CLB Linux
+# runner has no gh CLI or Docker: the GitHub Release is created through the REST API with
+# curl, and Linux wheels are linked through zig against glibc 2.28.
+#
+# Before tagging, run the fixture-backed qualification suite on an allowed host
 # (RAS_PREPROCESS_REQUIRE_FIXTURES=1 cargo test --workspace --release) and record its
-# counts in the release pull request; CI runners do not mount the fixtures.
+# counts and receipt SHA; CI runners do not mount the fixtures.
 
 on:
   push:
@@ -21,7 +24,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing tag to build (for example v0.1.0)
+        description: Existing tag to build into a DRAFT prerelease (for example v0.2.0)
         required: true
         type: string
 
@@ -134,7 +137,7 @@ jobs:
           python -m venv "$RUNNER_TEMP/smoke"
           if [ "$RUNNER_OS" = "Windows" ]; then py="$RUNNER_TEMP/smoke/Scripts/python"; else py="$RUNNER_TEMP/smoke/bin/python"; fi
           "$py" -m pip install --no-deps --no-index --find-links dist ras-commander-fast-preprocess
-          "$py" -c "import shutil, subprocess, sys, sysconfig, os; exe = shutil.which('ras-preprocess', path=sysconfig.get_path('scripts')); subprocess.run([exe, '--version'], check=True)"
+          "$py" -c "import shutil, subprocess, sysconfig; exe = shutil.which('ras-preprocess', path=sysconfig.get_path('scripts')); assert exe; subprocess.run([exe, '--version'], check=True); subprocess.run([exe, 'inspect', '--help'], check=True, stdout=subprocess.DEVNULL); subprocess.run([exe, 'all', '--help'], check=True, stdout=subprocess.DEVNULL)"
       - uses: actions/upload-artifact@v4
         with:
           name: dist-${{ matrix.platform }}
@@ -163,7 +166,7 @@ jobs:
           if-no-files-found: error
 
   github-release:
-    name: GitHub Release
+    name: Draft GitHub Prerelease
     needs: [build, sdist]
     runs-on: [self-hosted, Linux, X64, clb-ci-linux]
     timeout-minutes: 20
@@ -179,8 +182,27 @@ jobs:
           merge-multiple: true
           path: dist
       - name: Checksums
-        run: cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS
-      - name: Create the release and attach the assets (prerelease)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          files=(*)
+          sha256sum "${files[@]}" > SHA256SUMS
+          cat SHA256SUMS
+          sums_sha=$(sha256sum SHA256SUMS | awk '{print $1}')
+          echo "SHA256SUMS_SHA256=${sums_sha}"
+          {
+            echo "### Draft release ${RELEASE_TAG}"
+            echo ""
+            echo "- \`SHA256SUMS\` SHA-256: \`${sums_sha}\`"
+            echo ""
+            echo '```text'
+            cat SHA256SUMS
+            echo '```'
+            echo ""
+            echo "Verify the downloaded Windows and Linux release binaries, then run **Publish Verified Release** with \`tag=${RELEASE_TAG}\` and \`expected_sha256sums_sha256=${sums_sha}\`."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Create DRAFT prerelease and attach assets
         env:
           GITHUB_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -196,6 +218,7 @@ jobs:
           print(json.dumps({
               "tag_name": tag,
               "name": f"{tag} (experimental)",
+              "draft": True,
               "prerelease": True,
               "body": notes,
           }))
@@ -205,87 +228,11 @@ jobs:
             -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/$REPO/releases" -d "$body")
           upload=$(printf '%s' "$release" | python3 -c "import json, sys; print(json.load(sys.stdin)['upload_url'].split('{')[0])")
+          rel_id=$(printf '%s' "$release" | python3 -c "import json, sys; print(json.load(sys.stdin)['id'])")
+          echo "created DRAFT prerelease id=$rel_id for $RELEASE_TAG"
           for f in dist/*; do
             curl -fsS -X POST -H "Authorization: Bearer $GITHUB_TOKEN" \
               -H "Content-Type: application/octet-stream" \
               --data-binary @"$f" "$upload?name=$(basename "$f")" > /dev/null
             echo "attached $(basename "$f")"
           done
-
-  crates:
-    name: crates.io
-    needs: [version, github-release]
-    if: vars.PUBLISH_CRATES == 'true'
-    runs-on: [self-hosted, Linux, X64, clb-ci-linux]
-    timeout-minutes: 90
-    environment: crates-io
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ env.RELEASE_TAG }}
-      - uses: dtolnay/rust-toolchain@1.99.1
-      - name: Publish in dependency order
-        env:
-          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
-        run: |
-          set -euo pipefail
-          for crate in \
-            ras-commander-fast-preprocess-hdf \
-            ras-commander-fast-preprocess-core \
-            ras-commander-fast-preprocess-terrain \
-            ras-commander-fast-preprocess-stage4 \
-            ras-commander-fast-preprocess-xs \
-            ras-commander-fast-preprocess-pipes \
-            ras-commander-fast-preprocess-structures \
-            ras-commander-fast-preprocess-cli \
-            ras-commander-fast-preprocess; do
-            echo "=== Publishing $crate ==="
-            attempt=1
-            while true; do
-              out=$(cargo publish --locked -p "$crate" 2>&1) && { echo "$out"; break; }
-              echo "$out"
-              if printf '%s' "$out" | grep -qi "already exists on crates.io\|already uploaded"; then
-                echo "$crate already published; continuing"
-                break
-              fi
-              if printf '%s' "$out" | grep -qi "429\|too many\|try again after"; then
-                echo "Rate-limited by crates.io on $crate (attempt $attempt); sleeping 90s..."
-                sleep 90
-              elif printf '%s' "$out" | grep -qi "no matching package named\|failed to select a version"; then
-                echo "Waiting 20s for crates.io index propagation (attempt $attempt)..."
-                sleep 20
-              else
-                exit 1
-              fi
-              attempt=$((attempt + 1))
-              if [ "$attempt" -gt 30 ]; then
-                echo "Too many retries publishing $crate"
-                exit 1
-              fi
-            done
-          done
-
-  pypi:
-    name: PyPI
-    needs: [version, github-release]
-    if: vars.PUBLISH_PYPI == 'true'
-    runs-on: [self-hosted, Linux, X64, clb-ci-linux]
-    timeout-minutes: 20
-    environment: pypi
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: dist-*
-          merge-multiple: true
-          path: dist
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.13'
-      - name: Upload wheels and sdist
-        env:
-          TWINE_USERNAME: __token__
-          TWINE_PASSWORD: ${{ secrets.PYPI_API_TOKEN }}
-        run: |
-          python -m pip install --disable-pip-version-check twine==7.0.0
-          python -m twine check --strict dist/ras_commander_fast_preprocess-*.whl dist/ras_commander_fast_preprocess-*.tar.gz
-          python -m twine upload --non-interactive dist/ras_commander_fast_preprocess-*.whl dist/ras_commander_fast_preprocess-*.tar.gz
