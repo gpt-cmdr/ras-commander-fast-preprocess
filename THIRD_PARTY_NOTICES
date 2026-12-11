@@ -197,7 +197,7 @@ other projects.
   ordered-float 5.5.1          MIT
   parking_lot 0.12.5           MIT OR Apache-2.0
   parking_lot_core 0.9.12      MIT OR Apache-2.0
-  pin-project-lite 0.2.18      Apache-2.0 OR MIT
+  pin-project-lite 0.2.19      Apache-2.0 OR MIT
   png 0.17.16                  MIT OR Apache-2.0
   png 0.18.1                   MIT OR Apache-2.0
   proc-macro2 1.0.107          MIT OR Apache-2.0
@@ -218,9 +218,9 @@ other projects.
   safe_arch 1.2.0              Zlib OR Apache-2.0 OR MIT
   same-file 1.0.6              Unlicense/MIT
   scopeguard 1.2.0             MIT OR Apache-2.0
-  serde 1.0.229                MIT OR Apache-2.0
-  serde_core 1.0.229           MIT OR Apache-2.0
-  serde_derive 1.0.229         MIT OR Apache-2.0
+  serde 1.0.230                MIT OR Apache-2.0
+  serde_core 1.0.230           MIT OR Apache-2.0
+  serde_derive 1.0.230         MIT OR Apache-2.0
   serde_json 1.0.154           MIT OR Apache-2.0
   shlex 2.0.1                  MIT OR Apache-2.0
   sif-itree 0.4.1              MIT OR Apache-2.0
