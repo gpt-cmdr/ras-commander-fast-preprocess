@@ -1,16 +1,16 @@
-   Compiling ras-preprocess-terrain v0.1.0 (/scratch/75077/final/ras-commander-fast-preprocess/crates/ras-preprocess-terrain)
-   Compiling ras-preprocess-stage4 v0.1.0 (/scratch/75077/final/ras-commander-fast-preprocess/crates/ras-preprocess-stage4)
-   Compiling ras-preprocess-cli v0.1.0 (/scratch/75077/final/ras-commander-fast-preprocess/crates/ras-preprocess-cli)
-   Compiling ras-preprocess-hdf v0.1.0 (/scratch/75077/final/ras-commander-fast-preprocess/crates/ras-preprocess-hdf)
-   Compiling ras-preprocess-core v0.1.0 (/scratch/75077/final/ras-commander-fast-preprocess/crates/ras-preprocess-core)
+   Compiling ras-preprocess-terrain v0.1.0 (<scratch>/final/ras-commander-fast-preprocess/crates/ras-preprocess-terrain)
+   Compiling ras-preprocess-stage4 v0.1.0 (<scratch>/final/ras-commander-fast-preprocess/crates/ras-preprocess-stage4)
+   Compiling ras-preprocess-cli v0.1.0 (<scratch>/final/ras-commander-fast-preprocess/crates/ras-preprocess-cli)
+   Compiling ras-preprocess-hdf v0.1.0 (<scratch>/final/ras-commander-fast-preprocess/crates/ras-preprocess-hdf)
+   Compiling ras-preprocess-core v0.1.0 (<scratch>/final/ras-commander-fast-preprocess/crates/ras-preprocess-core)
     Finished `release` profile [optimized] target(s) in 4.46s
-     Running unittests src/main.rs (/scratch/75077/target-final/release/deps/ras_preprocess-08b766a8539febb6)
+     Running unittests src/main.rs (<scratch>/target-final/release/deps/ras_preprocess-08b766a8539febb6)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests/cli.rs (/scratch/75077/target-final/release/deps/cli-f33aff11876fcd8a)
+     Running tests/cli.rs (<scratch>/target-final/release/deps/cli-f33aff11876fcd8a)
 
 running 4 tests
 SKIPPED: fixture not found at a local work folder
@@ -21,7 +21,7 @@ test all_sweep_matches_separate_stages ... ok
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.54s
 
-     Running unittests src/lib.rs (/scratch/75077/target-final/release/deps/ras_preprocess_core-ba0331a6b040ecc3)
+     Running unittests src/lib.rs (<scratch>/target-final/release/deps/ras_preprocess_core-ba0331a6b040ecc3)
 
 running 34 tests
 test cell_volume::tests::douglas_peucker_keeps_corner ... ok
@@ -61,7 +61,7 @@ test classification::composite_reference::fused_kernel_matches_separate_passes_b
 
 test result: ok. 34 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests/face_table_analytic.rs (/scratch/75077/target-final/release/deps/face_table_analytic-b0a5bb0c914b29fb)
+     Running tests/face_table_analytic.rs (<scratch>/target-final/release/deps/face_table_analytic-b0a5bb0c914b29fb)
 
 running 9 tests
 test flat_profile_with_laminar_depth_adds_rectangle_row ... ok
@@ -76,7 +76,7 @@ test batch_is_bit_identical_across_thread_counts ... ok
 
 test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
 
-     Running tests/long_faces.rs (/scratch/75077/target-final/release/deps/long_faces-1e06da6bbdf408a7)
+     Running tests/long_faces.rs (<scratch>/target-final/release/deps/long_faces-1e06da6bbdf408a7)
 
 running 3 tests
 test threshold_matches_native_smart_for ... ok
@@ -91,7 +91,7 @@ test long_faces_are_identical_across_thread_counts ... ok
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
 
-     Running tests/native_parity.rs (/scratch/75077/target-final/release/deps/native_parity-a8224f40c1b2730c)
+     Running tests/native_parity.rs (<scratch>/target-final/release/deps/native_parity-a8224f40c1b2730c)
 
 running 1 test
 SKIP: no Stage 3 native fixture dumps found
@@ -99,7 +99,7 @@ test stage3_parity_against_native_701 ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src/lib.rs (/scratch/75077/target-final/release/deps/ras_preprocess_hdf-ce4aa99f8e76b857)
+     Running unittests src/lib.rs (<scratch>/target-final/release/deps/ras_preprocess_hdf-ce4aa99f8e76b857)
 
 running 6 tests
 test attrs::tests::f32_keeps_bits ... ok
@@ -111,7 +111,7 @@ test packed::tests::rows_and_stats ... ok
 
 test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests/fixtures.rs (/scratch/75077/target-final/release/deps/fixtures-d3e052e5b9c646cb)
+     Running tests/fixtures.rs (<scratch>/target-final/release/deps/fixtures-d3e052e5b9c646cb)
 
 running 3 tests
 SKIPPED: fixture not found at a local work folder (set RAS_PREPROCESS_CUMMINS_G01)
@@ -123,7 +123,7 @@ test ether_hollow_terrain_sources ... ok
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src/lib.rs (/scratch/75077/target-final/release/deps/ras_preprocess_stage4-c02e14b7074c6df9)
+     Running unittests src/lib.rs (<scratch>/target-final/release/deps/ras_preprocess_stage4-c02e14b7074c6df9)
 
 running 4 tests
 test resample::tests::bucket_fills_gaps_and_buffers ... ok
@@ -133,35 +133,35 @@ test h5write::tests::reads_back_with_hdf5_reader ... ok
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests/native_parity.rs (/scratch/75077/target-final/release/deps/native_parity-1b854c146963fb7f)
+     Running tests/native_parity.rs (<scratch>/target-final/release/deps/native_parity-1b854c146963fb7f)
 
 running 2 tests
-skip ether_hollow_701: /scratch/75077/fxroot/fixtures-c/ether_hollow_701/EtherHollow.g01.hdf not present
-skip: /scratch/75077/fxroot/fixtures-c/ether_hollow_701/EtherHollow.g01.hdf not present
+skip ether_hollow_701: <scratch>/fxroot/fixtures-c/ether_hollow_701/EtherHollow.g01.hdf not present
+skip: <scratch>/fxroot/fixtures-c/ether_hollow_701/EtherHollow.g01.hdf not present
 test stage4_thread_count_invariant ... ok
 cummins_ebfe_701/Cummins2D: cells 194186 (2.6773095529999997 s), stitch-TIN cells excluded 0, volume bitwise 1.000000 (all 1.000000), row-count mismatches 0, max ulp 0; min elev 1.000000 max ulp 0; surface area 1.000000 max ulp 0; facepoints Some((1.0, 0))
-skip weise_701: /scratch/75077/fxroot/fixtures-c/weise_701/Weise.g08.hdf not present
-skip bald_eagle_701: /scratch/75077/fxroot/fixtures-c/bald_eagle_701/BaldEagleDamBrk.g09.hdf not present
+skip weise_701: <scratch>/fxroot/fixtures-c/weise_701/Weise.g08.hdf not present
+skip bald_eagle_701: <scratch>/fxroot/fixtures-c/bald_eagle_701/BaldEagleDamBrk.g09.hdf not present
 test stage4_native_parity ... ok
 
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.23s
 
-     Running tests/stage1_parity.rs (/scratch/75077/target-final/release/deps/stage1_parity-34d23228d5dc3135)
+     Running tests/stage1_parity.rs (<scratch>/target-final/release/deps/stage1_parity-34d23228d5dc3135)
 
 running 2 tests
-skipping ether_hollow_701 (/scratch/75077/fxroot/fixtures-c/ether_hollow_701/EtherHollow.g01.hdf)
+skipping ether_hollow_701 (<scratch>/fxroot/fixtures-c/ether_hollow_701/EtherHollow.g01.hdf)
 test stage1_thread_count_invariance ... ok
 cummins_ebfe_701/Cummins2D: faces 429628 bitwise 429628 (1.000000), all incl. stitch-TIN 429628 (1.000000), TIN faces 0, other sort 0.997509; stage3 chain 1.000000 (all 1.000000); 0.506 s
-skipping weise_701_archive (/scratch/75077/fxroot/fixtures-c/weise_701/Weise.g08.hdf)
-skipping weise_701_mapper (/scratch/75077/fxroot/weise-fresh/mapper-1/Weise.g08.hdf)
-skipping weise_701_plancompute (/scratch/75077/fxroot/weise-fresh/plancompute-1/Weise.g08.hdf)
-skipping bald_eagle_701 (/scratch/75077/fxroot/fixtures-c/bald_eagle_701/BaldEagleDamBrk.g09.hdf)
+skipping weise_701_archive (<scratch>/fxroot/fixtures-c/weise_701/Weise.g08.hdf)
+skipping weise_701_mapper (<scratch>/fxroot/weise-fresh/mapper-1/Weise.g08.hdf)
+skipping weise_701_plancompute (<scratch>/fxroot/weise-fresh/plancompute-1/Weise.g08.hdf)
+skipping bald_eagle_701 (<scratch>/fxroot/fixtures-c/bald_eagle_701/BaldEagleDamBrk.g09.hdf)
 stage1 parity: 1 fixtures run
 test stage1_native_parity ... ok
 
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.78s
 
-     Running unittests src/lib.rs (/scratch/75077/target-final/release/deps/ras_preprocess_terrain-bef65bfab53def31)
+     Running unittests src/lib.rs (<scratch>/target-final/release/deps/ras_preprocess_terrain-bef65bfab53def31)
 
 running 3 tests
 test cache::tests::failed_load_is_not_cached ... ok
@@ -170,7 +170,7 @@ test cache::tests::concurrent_requests_all_succeed_and_keep_one_copy ... ok
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
 
-     Running tests/class_raster_fast.rs (/scratch/75077/target-final/release/deps/class_raster_fast-fd7baee2813f7929)
+     Running tests/class_raster_fast.rs (<scratch>/target-final/release/deps/class_raster_fast-fd7baee2813f7929)
 
 running 1 test
 SKIPPED: no Bald Eagle Stage 2 fixture found
@@ -178,7 +178,7 @@ test fast_block_decode_matches_terrio ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests/ether_hollow.rs (/scratch/75077/target-final/release/deps/ether_hollow-03c5730e4cda228d)
+     Running tests/ether_hollow.rs (<scratch>/target-final/release/deps/ether_hollow-03c5730e4cda228d)
 
 running 1 test
 SKIPPED: fixture not found at a local work folder
@@ -186,17 +186,25 @@ test ether_hollow_terrain_window ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests/stage2_parity.rs (/scratch/75077/target-final/release/deps/stage2_parity-9df37bf7701856a4)
+     Running tests/stage2_parity.rs (<scratch>/target-final/release/deps/stage2_parity-9df37bf7701856a4)
 
 running 1 test
-SKIPPED base: be701-baseun1 not found under ["a local work folder", "a local work folder", "a local work folder"]
-SKIPPED clc: be701-clcun1 not found under ["a local work folder", "a local work folder", "a local work folder"]
-SKIPPED mfn: be701-mfnun1 not found under ["a local work folder", "a local work folder", "a local work folder"]
-SKIPPED both: be701-bothun1 not found under ["a local work folder", "a local work folder", "a local work folder"]
-SKIPPED dc: be701-dcun1 not found under ["a local work folder", "a local work folder", "a local work folder"]
-SKIPPED ga-full: be701-ga-fullun1 not found under ["a local work folder", "a local work folder", "a local work folder"]
-SKIPPED ga-full-clc: be701-ga-full-clcun1 not found under ["a local work folder", "a local work folder", "a local work folder"]
-SKIPPED weise-701: be701-weise-701un1 not found under ["a local work folder", "a local work folder", "a local work folder"]
+SKIPPED base: be701-base
+un1 not found under ["a local work folder", "a local work folder", "a local work folder"]
+SKIPPED clc: be701-clc
+un1 not found under ["a local work folder", "a local work folder", "a local work folder"]
+SKIPPED mfn: be701-mfn
+un1 not found under ["a local work folder", "a local work folder", "a local work folder"]
+SKIPPED both: be701-both
+un1 not found under ["a local work folder", "a local work folder", "a local work folder"]
+SKIPPED dc: be701-dc
+un1 not found under ["a local work folder", "a local work folder", "a local work folder"]
+SKIPPED ga-full: be701-ga-full
+un1 not found under ["a local work folder", "a local work folder", "a local work folder"]
+SKIPPED ga-full-clc: be701-ga-full-clc
+un1 not found under ["a local work folder", "a local work folder", "a local work folder"]
+SKIPPED weise-701: be701-weise-701
+un1 not found under ["a local work folder", "a local work folder", "a local work folder"]
 variants run: 0; all datasets bitwise: []
 test stage2_bald_eagle_parity ... ok
 

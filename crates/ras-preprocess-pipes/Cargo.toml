@@ -17,4 +17,4 @@ anyhow.workspace = true
 hdf5-reader.workspace = true
 ras-commander-fast-preprocess-hdf.workspace = true
 serde_json.workspace = true
-ras-commander-fast-preprocess-stage4 = { path = "../ras-preprocess-stage4", version = "0.1.0" }
+ras-commander-fast-preprocess-stage4 = { path = "../ras-preprocess-stage4", version = "0.2.0" }

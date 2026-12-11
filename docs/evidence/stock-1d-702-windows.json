@@ -2,7 +2,7 @@
   "archive_release": "7.0",
   "archive_sha256": "fac04f071e624c841b20e943e3b68f351b4531f565a0c24ab7d885cf9e38d523",
   "reference": "Windows HEC-RAS 7.0.2",
-  "native_host": "CLB-06",
+  "native_host": "win702-a",
   "native_api": "RAS Commander GeomPreprocessor.run_geometry_preprocessor",
   "rust_commit": "102ecdd77651bd70f19950342242706ad0a78e89",
   "rust_binary_sha256": "b62eea46bf8443522acaae2a9294dead669be03d6449e95022e44fb5008c93c7",

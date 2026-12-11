@@ -1238,7 +1238,7 @@ dependencies = [
 
 [[package]]
 name = "ras-commander-fast-preprocess"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ras-commander-fast-preprocess-core",
  "ras-commander-fast-preprocess-hdf",
@@ -1251,7 +1251,7 @@ dependencies = [
 
 [[package]]
 name = "ras-commander-fast-preprocess-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -1272,14 +1272,14 @@ dependencies = [
 
 [[package]]
 name = "ras-commander-fast-preprocess-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rayon",
 ]
 
 [[package]]
 name = "ras-commander-fast-preprocess-hdf"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "hdf5-reader",
@@ -1295,7 +1295,7 @@ dependencies = [
 
 [[package]]
 name = "ras-commander-fast-preprocess-pipes"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "hdf5-reader",
@@ -1306,7 +1306,7 @@ dependencies = [
 
 [[package]]
 name = "ras-commander-fast-preprocess-stage4"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "flate2",
  "hdf5-reader",
@@ -1324,7 +1324,7 @@ dependencies = [
 
 [[package]]
 name = "ras-commander-fast-preprocess-structures"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "hdf5-reader",
@@ -1334,7 +1334,7 @@ dependencies = [
 
 [[package]]
 name = "ras-commander-fast-preprocess-terrain"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ras-commander-fast-preprocess-core",
  "ras-commander-fast-preprocess-hdf",
@@ -1346,7 +1346,7 @@ dependencies = [
 
 [[package]]
 name = "ras-commander-fast-preprocess-xs"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "hdf5-reader",

@@ -94,7 +94,7 @@
    "cpu_count": 8
   },
   {
-   "file": "T:\\FEMA eBFE\\Organized\\Tickfaw_08070203\\RAS Model\\Tickfaw\\Terrain\\Terrain_Repaired.WS1_Repaired3.tif",
+   "file": "<ebfe-root>/Tickfaw_08070203/RAS Model/Tickfaw/Terrain\\Terrain_Repaired.WS1_Repaired3.tif",
    "size_bytes": 2857598009,
    "drive": "T:",
    "seq_unbuffered": {

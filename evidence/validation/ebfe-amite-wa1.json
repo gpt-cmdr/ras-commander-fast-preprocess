@@ -1,11 +1,11 @@
 {
   "case": "ebfe-amite-wa1",
-  "source": "T:\\FEMA eBFE\\Organized\\Amite_08070202\\RAS Model\\WA1",
+  "source": "<ebfe-root>/Amite_08070202/RAS Model/WA1",
   "geometry": "WA1_LA.g01",
   "prep_done": {
     "case": "ebfe-amite-wa1",
     "step": "prep",
-    "source": "T:\\FEMA eBFE\\Organized\\Amite_08070202\\RAS Model\\WA1",
+    "source": "<ebfe-root>/Amite_08070202/RAS Model/WA1",
     "features_note": "",
     "copy": {
       "robocopy_rc": 1,

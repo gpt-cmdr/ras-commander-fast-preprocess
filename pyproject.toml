@@ -6,7 +6,7 @@ build-backend = "maturin"
 # module. The version must equal the Cargo workspace version (release.yml checks it).
 [project]
 name = "ras-commander-fast-preprocess"
-version = "0.1.0"
+version = "0.2.0"
 description = "Experimental HEC-RAS geometry preprocessor in Rust (the ras-preprocess command-line tool); not for regulatory use"
 readme = "README.md"
 license = "MIT"

@@ -1,15 +1,15 @@
 {
   "case": "ebfe-amite-wa4",
-  "source": "T:\\FEMA eBFE\\Organized\\Amite_08070202\\RAS Model\\WA4",
+  "source": "<ebfe-root>/Amite_08070202/RAS Model/WA4",
   "geometry": "WA4.g01",
   "prep_done": {
     "case": "ebfe-amite-wa4",
     "step": "prep",
-    "source": "T:\\FEMA eBFE\\Organized\\Amite_08070202\\RAS Model\\WA4",
+    "source": "<ebfe-root>/Amite_08070202/RAS Model/WA4",
     "features_note": "",
     "copy": {
       "mode": "targeted",
-      "root": "T:\\FEMA eBFE\\Organized\\Amite_08070202\\RAS Model\\WA4",
+      "root": "<ebfe-root>/Amite_08070202/RAS Model/WA4",
       "proj_rel": ".",
       "files": 40,
       "copied_bytes": 2148686896,

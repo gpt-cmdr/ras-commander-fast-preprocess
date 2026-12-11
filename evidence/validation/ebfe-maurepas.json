@@ -1,11 +1,11 @@
 {
   "case": "ebfe-maurepas",
-  "source": "T:\\FEMA eBFE\\Organized\\LakeMaurepas_08070204\\RAS Model\\Hydraulics",
+  "source": "<ebfe-root>/LakeMaurepas_08070204/RAS Model/Hydraulics",
   "geometry": "Lake_Maurepas.g01",
   "prep_done": {
     "case": "ebfe-maurepas",
     "step": "prep",
-    "source": "T:\\FEMA eBFE\\Organized\\LakeMaurepas_08070204\\RAS Model\\Hydraulics",
+    "source": "<ebfe-root>/LakeMaurepas_08070204/RAS Model/Hydraulics",
     "features_note": "",
     "copy": {
       "robocopy_rc": 1,

@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.90"
 license = "MIT"
@@ -30,8 +30,8 @@ thiserror = "2"
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 
-ras-commander-fast-preprocess-hdf = { path = "crates/ras-preprocess-hdf", version = "0.1.0" }
-ras-commander-fast-preprocess-terrain = { path = "crates/ras-preprocess-terrain", version = "0.1.0" }
+ras-commander-fast-preprocess-hdf = { path = "crates/ras-preprocess-hdf", version = "0.2.0" }
+ras-commander-fast-preprocess-terrain = { path = "crates/ras-preprocess-terrain", version = "0.2.0" }
 
 # Decoding deflate chunks and GeoTIFF tiles unoptimized makes fixture tests slow; optimize
 # dependencies in dev/test builds while keeping workspace crates quick to compile.

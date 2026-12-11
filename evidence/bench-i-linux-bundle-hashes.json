@@ -1,5 +1,5 @@
 {
- "description": "SHA-256 of every raw dataset of `ras-preprocess all --out` (manifest.json excluded). linux-*: clb03-slurm job 75077; windows-final-8: a CLB host, workstream I Windows binary i-final (9bb7acfa...), staged D: copies.",
+ "description": "SHA-256 of every raw dataset of `ras-preprocess all --out` (manifest.json excluded). linux-*: linux-node-a replay; windows-final-8: a CLB host, workstream I Windows binary i-final (9bb7acfa...), staged D: copies.",
  "bundles": {
   "bald-eagle": {
    "linux-baseline-8": {

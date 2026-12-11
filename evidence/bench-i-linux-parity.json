@@ -1,5 +1,5 @@
 {
-  "description": "Workstream I Linux parity on clb03-slurm (job 75077): final `ras-preprocess all --compare --sort legacy --threads 8` (Cummins 10 m --units us), each stage fed by the Rust stage before it, against the native HEC-RAS 7.0.1 tables in each geometry HDF; and SHA-256 of every raw dataset of `all --out` (manifest.json excluded: it records paths) for Linux baseline (6380ce7) at 8 threads, Linux final at 8 and 1 threads, and the Windows final binary (i-final, 9bb7acfa) at 8 threads on a CLB host.",
+  "description": "Workstream I Linux parity on linux-node-a replay: final `ras-preprocess all --compare --sort legacy --threads 8` (Cummins 10 m --units us), each stage fed by the Rust stage before it, against the native HEC-RAS 7.0.1 tables in each geometry HDF; and SHA-256 of every raw dataset of `all --out` (manifest.json excluded: it records paths) for Linux baseline (6380ce7) at 8 threads, Linux final at 8 and 1 threads, and the Windows final binary (i-final, 9bb7acfa) at 8 threads on a CLB host.",
   "compare": {
     "bald-eagle": [
       {

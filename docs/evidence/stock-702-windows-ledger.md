@@ -1,7 +1,7 @@
 # HEC example geometry equivalence on current main
 
 Rust engine commit `0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e`. The native reference is Windows HEC-RAS 7.0.2.
-Of 69 stock HEC example replays on `0ab5254d`, 52 matched all 3,123 emitted datasets and 17 returned exit code 3 with `wrote: false` and no bundle. One additional FEMA eBFE 2D reference (`Amite_WA3`, `g01`, `p01`, Windows HEC-RAS 7.0.2 one-core capture on `FPC-CORES-901`) was verified bitwise (`12/12` emitted datasets) on `1e7ddd0ed11f1addf0d18a0599d6c7f6fdaa31c1`, bringing the machine-readable ledger to 70 rows (53 bitwise, 17 refused).
+Of 69 stock HEC example replays on `0ab5254d`, 52 matched all 3,123 emitted datasets and 17 returned exit code 3 with `wrote: false` and no bundle. One additional FEMA eBFE 2D reference (`Amite_WA3`, `g01`, `p01`, Windows HEC-RAS 7.0.2 one-core capture on `win702-b`) was verified bitwise (`12/12` emitted datasets) on `1e7ddd0ed11f1addf0d18a0599d6c7f6fdaa31c1`, bringing the machine-readable ledger to 70 rows (53 bitwise, 17 refused). All 70 rows were re-verified on the `0.2.0` release candidate (`Linux x86_64`, binary SHA-256 `9d1a3931`, receipt `d014062e`: 53 bitwise, 17 refused, 0 changed vs baseline); see [docs/equivalence.md](../equivalence.md).
 All 17 refusals cite bridges, including three mixed 1D/2D cases. Six also cite culverts.
 The stock replay used 44 original HDFs, 12 alternate retained Windows captures and 13 same-plan Windows recaptures. It launched no native runs.
 The evidence gives the SHA-256 of the HDF actually used for each comparison.
@@ -80,7 +80,7 @@ Frozen-pin date audit across all 53 published references: 43 have no 2D flow are
 | Unsteady Flow Encroachment Analysis | HEC example | g01 | — | Geometry dataset comparison (7.0 / 1D Unsteady Flow Hydraulics/Unsteady Flow Encroachment Analysis/UnsteadyEncroachment.g01) | 7.0.2 | ras-preprocess 0ab5254 | refused — production scope guard | not run | not run | 1D bridges | [Dataset evidence](stock-702-windows-main.json) · native HDF SHA-256 `9aa864900bc484f471aa6fe9a2c2225027d916fc2551334a58e3d7695476f71c` |
 | Unsteady Sediment with Concentration Rules | HEC example | g03 | — | Geometry dataset comparison (7.0 / 1D Sediment Transport/Unsteady Sediment with Concentration Rules/SedRuleLat.g03) | 7.0.2 | ras-preprocess 0ab5254 | bitwise — 66/66 emitted datasets | not run | not run | — | [Dataset evidence](stock-702-windows-main.json) · native HDF SHA-256 `835f350ab4f02a4e583b849f0be86335956201c2254dbccff0a33fe5e6778f7b` |
 | Weise_2D | HEC example | g08 | — | Geometry dataset comparison (7.0 / 2D Sediment Transport/Weise_2D/Weise.g08) | 7.0.2 | ras-preprocess 0ab5254 | bitwise — 22/22 emitted datasets | not run | not run | — | [Dataset evidence](stock-702-windows-main.json) · native HDF SHA-256 `68f59eb34746cfc5efc500984251e375ea94e20c3b3e07d3781187901802c055` |
-| Amite_WA3 | FEMA eBFE | g01 | p01 | Geometry dataset comparison (eBFE/Amite_WA3/Amite_WA3.g01, 303,690 cells / 630,263 faces, 1-core Windows 7.0.2 on `FPC-CORES-901`) | 7.0.2 | ras-preprocess 1e7ddd0 | bitwise — 12/12 emitted datasets | not run | not run | — | [Ledger JSON](stock-702-windows-ledger.json) · native HDF SHA-256 `60aaf1e6e1aade33eb2e8deb09b91c60b7a6fc4f33de5eca5320f7d0fc2dc6c1` |
+| Amite_WA3 | FEMA eBFE | g01 | p01 | Geometry dataset comparison (eBFE/Amite_WA3/Amite_WA3.g01, 303,690 cells / 630,263 faces, 1-core Windows 7.0.2 on `win702-b`) | 7.0.2 | ras-preprocess 1e7ddd0 | bitwise — 12/12 emitted datasets | not run | not run | — | [Ledger JSON](stock-702-windows-ledger.json) · native HDF SHA-256 `60aaf1e6e1aade33eb2e8deb09b91c60b7a6fc4f33de5eca5320f7d0fc2dc6c1` |
 
 ## Outside the comparison and refusal counts
 
@@ -95,5 +95,5 @@ Frozen-pin date audit across all 53 published references: 43 have no 2D flow are
 
 Both archived plans specify `UNET Convert EG Bridges= 1`. The JunctionHydraulics samples are consistent with a possible
 Session 0 bridge-conversion prompt. The samples recorded neither a dialog nor a Windows session ID.
-CLB06 released the ticket after stopping that retry. The Multiple Reaches retry never started.
+win702-a released the ticket after stopping that retry. The Multiple Reaches retry never started.
 [CPU samples and queue evidence](stock-702-session0-modal.json).

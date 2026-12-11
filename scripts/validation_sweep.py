@@ -38,6 +38,7 @@ import hashlib
 import json
 import logging
 import os
+EBFE_ROOT = Path(os.environ.get("RAS_COMMANDER_EBFE_ROOT", "."))
 import re
 import shutil
 import subprocess
@@ -117,13 +118,13 @@ CASES = {c["id"]: c for c in [
     case("lwi-ta-chappepeela", L / r"Region 7\Tangipahoa\Models\RAS\TA_ChappepeelaCreek", "TA_ChappepeelaCreek",
          "g01", copy="targeted"),
     # --- eBFE / BLE and other public models ---
-    case("ebfe-amite-wa1", r"T:\FEMA eBFE\Organized\Amite_08070202\RAS Model\WA1", "WA1_LA", "g01",
+    case("ebfe-amite-wa1", str(EBFE_ROOT / "Amite_08070202/RAS Model/WA1"), "WA1_LA", "g01",
          xd=["SOURCE"]),
-    case("ebfe-amite-wa2", r"T:\FEMA eBFE\Organized\Amite_08070202\RAS Model\WA2", "WA2", "g01",
+    case("ebfe-amite-wa2", str(EBFE_ROOT / "Amite_08070202/RAS Model/WA2"), "WA2", "g01",
          xd=["SOURCE"], variants=LARGE_VARIANTS),
-    case("ebfe-amite-wa4", r"T:\FEMA eBFE\Organized\Amite_08070202\RAS Model\WA4", "WA4", "g01", copy="targeted",
+    case("ebfe-amite-wa4", str(EBFE_ROOT / "Amite_08070202/RAS Model/WA4"), "WA4", "g01", copy="targeted",
          xd=["SOURCE"], variants=LARGE_VARIANTS, timeout=14400, max_wait=14400),
-    case("ebfe-maurepas", r"T:\FEMA eBFE\Organized\LakeMaurepas_08070204\RAS Model\Hydraulics",
+    case("ebfe-maurepas", str(EBFE_ROOT / "LakeMaurepas_08070204/RAS Model/Hydraulics"),
          "Lake_Maurepas", "g01", max_wait=7200),
     case("ebfe-upgu3", r"a local work folder Model Organization\Organized\UpperGuadalupe_12100201\RAS Model\UPGU3",
          "UPGU3", "g01", variants=LARGE_VARIANTS, timeout=14400, max_wait=14400),

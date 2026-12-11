@@ -478,7 +478,7 @@ def main() -> None:
                 shutil.rmtree(rdir, ignore_errors=True)
 
         if args.include_smb_compare and "bald-eagle-701" in args.fixtures:
-            print("\n=== SMB storage comparison on bald-eagle-701 (H:\\, workers=1) ===", flush=True)
+            print("\n=== SMB storage comparison on bald-eagle-701 (network share, workers=1) ===", flush=True)
             smb_root.mkdir(parents=True, exist_ok=True)
             rec_smb, _ = run_one(
                 "bald-eagle-701",

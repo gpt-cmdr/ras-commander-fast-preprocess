@@ -6,6 +6,75 @@ behaviour or the command-line interface.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-11 (experimental)
+
+Second public release — **experimental and not for regulatory use**.
+
+RAS Commander and `ras-commander-fast-preprocess` are independent open source work. They are
+not affiliated with, endorsed by, or supported by the U.S. Army Corps of Engineers Hydrologic
+Engineering Center (HEC).
+
+### Added
+
+- **Public equivalence record ([docs/equivalence.md](docs/equivalence.md)):** receipt-backed
+  equivalence matrix for public HEC-RAS 7.0 examples, public USGS ScienceBase 1D models, and
+  public 2D / SA+2D / pipe models, recording HEC-RAS version, equivalence tier (`bitwise` / `L2` /
+  `refused` / `unmeasured`), reference core count, replay platform, and evidence SHA-256.
+- **Qualified 1D bridges (standalone flat-soffit, HEC-RAS 7.0.2):** `all` and `write-back-1d` now
+  admit standalone single-reach flat-soffit 1D bridges (one rectangular opening, flat broad-crested
+  roadway, low-flow standard step, pressure-weir high flow `Use High Standard Step = 0`, Average
+  Conveyance friction) with plan-fingerprint verification on write-back; all other bridge modes
+  remain refused fail-closed (`bridge-htab` stays available in diagnostic comparison mode).
+- **Qualified 1D culverts and SA/SA rating families (HEC-RAS 7.0.2):** admitted single-reach box
+  culvert groups and ordered box + circular pipe groups at qualified chart/scale settings,
+  broad-crested weir-only SA/SA rating families (single or multiple), single-box SA/SA culvert
+  rating families, and single storage-to-2D weir rating families.
+- **Qualified 1D inline structures and 1D pumps (HEC-RAS 7.0.2):** admitted inline weirs, gated
+  spillways, and unrated inline culvert groups (including coincident vertical faces and
+  shared-endpoint crest clipping), plus 1D pump stations (cross-section outlet with storage-area or
+  same-reach cross-section inlet) and legacy horizontal roughness tables.
+- **Expanded 1D cross-section and plan-geometry support (HEC-RAS 7.0.2):** admitted Mode 0 normal
+  and Mode 1 multiple blocked obstructions (up to two non-overlapping or abutting blocks),
+  out-of-order Manning breakpoints, Horton-Einstein composite channel roughness (`Composite Channel
+  Slope = 5H:1V`), ungaged area lateral inflows with `--plan` selection, and the L40 simplified
+  physical breach storage-area connection layout.
+- **Mixed SA + 2D and mixed single-reach 1D/2D geometries:** admitted mixed Storage Area + 2D
+  geometries (HEC-RAS 7.0.1 and 7.0.2, computing `Geometry/Storage Areas/Polygon Area` and
+  qualified 7.0.2 storage-area Deficit & Constant, single-soils Green-Ampt, two-dependency SCS
+  Curve Number, and Percent Impervious association tables) and qualified 7.0.2 mixed single-reach
+  1D/2D geometries with weir-only laterals (`Muncie g02`/`g04`), plus `--mixed-river-replay`
+  diagnostic comparison.
+- **Guarded pure-Rust 1D write-back (`write-back-1d`):** writes qualified 1D cross-section,
+  structure, culvert, bridge, and SA-connection rating tables directly into a staged 7.0.2 HDF
+  copy via a prebuilt HDF5 shared library.
+- **Carrier-free standalone geometry HDF builder (`build-hdf`):** builds standalone HEC-RAS 7.0.2
+  `.g##.hdf` files without a native geometry carrier for qualified 2D, SA+2D (including gated
+  storage outlets and ungated internal 2D weirs), structure-free/lateral/inline 1D reaches, and
+  mixed single-reach 1D/2D geometries, validating `.mesh.hdf` envelopes, stamping source-mtime
+  raster dates (`--local-tz`, `--timestamp`), preserving `.rasmap`-relative raster filenames, and
+  recording `ras-commander Producer = "ras-preprocess build-hdf"`.
+- **Phase 2 & Phase 3 2D terrain modifications and regions:** qualified polygon sub-forms,
+  rectangles, triangles, piers, trees, singleton `SetIfHigher` cached `Encroachment Polygon` and
+  native-free `Levee1` TINs, `--stitch-tin-type-id`, and Manning's n calibration-region write-back.
+- **Explicit 2D culvert endpoint connectivity:** added `structures` support for rebuilding explicit
+  7.0.2 2D culvert barrel endpoint cell tables.
+
+### Changed
+
+- `--plan` is now honoured consistently across `all`, `write-back-1d`, `xs-htab`, and `inspect` so
+  a clean selected `.p##` plan is not falsely refused because of an unrelated sibling plan
+  referencing the same `.g##.hdf`, while refused selected plans, mismatched plans, and
+  HDF-embedded `UF` records remain fail-closed.
+- Environment-variable overrides `RAS_PREPROCESS_ALLOW_UNQUALIFIED_COMPONENTS` and
+  `RAS_PREPROCESS_D4_SCHEDULE` now emit structured notices (`env-allow-unqualified-components` and
+  `env-d4-schedule-override`) to stderr, JSON reports, and `all --out` bundle manifests whenever
+  active.
+- Matched HEC-RAS 7.0.2 authored decimal conversion and added explicit reporting of the native
+  long-face integration race (`L-1`, `hecras-long-face-integration-race`).
+- Sanitized internal workstation hostnames, local drive paths, and cluster job IDs from the public
+  repository and frozen-geometry ledger (`win702-a` / `win702-b` host labels, preserving all
+  SHA-256 fingerprints and ledger keys).
+
 ### Fixed
 
 - `build-hdf` now stamps root attribute `ras-commander Producer = "ras-preprocess build-hdf"` on
@@ -14,31 +83,33 @@ behaviour or the command-line interface.
   allowance strictly to reach-cell terminal rows (`start + count - 1` from `Cell Info`) matching
   native HEC-RAS 7.0.2 bytes, so a cold-chain `build-hdf` target or non-terminal row cannot mask a
   non-finite Rust value.
-- Environment-variable overrides `RAS_PREPROCESS_ALLOW_UNQUALIFIED_COMPONENTS` and
-  `RAS_PREPROCESS_D4_SCHEDULE` now emit structured notices (`env-allow-unqualified-components` and
-  `env-d4-schedule-override`) to stderr, JSON reports, and `all --out` bundle manifests whenever
-  active, so environment overrides cannot silently alter admission or Stage 2 Composite LC results.
 - `write-back-1d` now accepts qualified 1D storage-area connection rating families (`Type=Connection`,
   `Mode=Weir/Gate/Culverts`, `SA` to `SA`, `Use RC Family=1`, keyed on `Connection`) alongside 1D
   culverts under `Geometry/Structures/Property Tables/`, and preserves matching native `+inf`
-  terminal surface-area values in column 2 of `Geometry/Cross Sections/Property Tables/Cell Value`
-  (matching `scripts/xs_tables/write_back.py`). This unblocks `write-back-1d` on `Beaver_LS_SAConn`,
-  `Manning'snCalibra`, `PumpRule`, and `OrleansEx`.
+  terminal surface-area values in column 2 of `Geometry/Cross Sections/Property Tables/Cell Value`.
 - `plan_scope::plan_geometry_for_plan` now refuses plans carrying active `Unsteady Encroach`
   cards (`Unsteady Encroach Base Plan File=` / `Unsteady Encroach RS=`) with
   `1d-plan-geometry-refused`, and `qualified_bridges` no longer falsely refuses unencroached base
   plans whose `Encroach Param=-1` disables steady encroachments and carries no method-1 bridge
   node (while active `Encroach Param`, method-1 bridge nodes, and `Unsteady Encroach` cards
   remain refused).
+- Restored stored cross-section left-wall perimeter order (`BeforeEdges`) to match native
+  HEC-RAS 7.0.2 bitwise across cross-section and inline auxiliary tables.
 - Cross sections with interior main-channel Manning's n breakpoints now apply HEC-RAS's composite
   channel roughness rule (`Composite Channel Slope = 5H:1V`, Horton-Einstein composite `n_c` when
   any main-channel roughness sub-interval has side slope strictly steeper than `5H:1V`), matching
   native HEC-RAS 7.0.2 bitwise on Rio Toro Negro (`TU05`, 103/103 full HDF) and Rio Grande de
-  Manati (`MN01`/`MN02`) and lifting the temporary `xs-equal-roughness-channel-break` refusal.
-- `plan_scope::plan_geometry_for_plan` now honours `--plan` across `all`, `write-back-1d`,
-  `xs-htab`, and `inspect` so a clean selected `.p##` plan is no longer refused because of an
-  unrelated sibling plan referencing the same `.g##.hdf`, while refused selected plans, mismatched
-  plans, and HDF-embedded `UF` records remain fail-closed.
+  Manati (`MN01`/`MN02`).
+- Retained receiving critical depth in culvert approach solves.
+
+### Refused scope (exit code 3, no files written)
+
+All unqualified component classes remain refused before writing anything; see
+[docs/known-gaps.md](docs/known-gaps.md) and [docs/equivalence.md](docs/equivalence.md) for the
+complete list of refused classes and items deferred to a later release (including non-flat /
+momentum / Yarnell / WSPRO / stepped-pier 1D bridges, Fall River and West Fork culverts, multiple
+openings, mixed 1D/2D geometries with bridges, Kalamazoo 8-face Manning's n tie-break, and
+stored-mesh structure/weir recomputation).
 
 ## [0.1.0] - 2026-12-03 (experimental)
 
