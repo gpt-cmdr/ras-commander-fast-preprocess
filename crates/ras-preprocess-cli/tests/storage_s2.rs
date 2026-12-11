@@ -166,7 +166,10 @@ fn all_writes_qualified_storage_geometries_and_refuses_the_rest() {
             if case == "saconn" {
                 let report: Value = serde_json::from_slice(&out.stdout).unwrap();
                 let one_d_cmp = &report["one_d"]["compare"];
-                assert_eq!(one_d_cmp["connectivity"]["status"], "bitwise", "{case}: {one_d_cmp}");
+                assert_eq!(
+                    one_d_cmp["connectivity"]["status"], "bitwise",
+                    "{case}: {one_d_cmp}"
+                );
                 let ds = one_d_cmp["datasets"].as_object().unwrap();
                 assert!(!ds.is_empty(), "{case}: empty compare datasets");
                 for (ds_path, rec) in ds {
