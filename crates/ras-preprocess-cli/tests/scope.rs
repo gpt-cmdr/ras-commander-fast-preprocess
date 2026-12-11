@@ -1028,6 +1028,45 @@ fn scope_fixture(case: &str) -> Option<PathBuf> {
     found
 }
 
+#[test]
+fn reads_real_multiple_opening_layout() {
+    let Some(path) = scope_fixture("multopen-g02") else {
+        return;
+    };
+    use ras_commander_fast_preprocess_hdf::GeometryHdf;
+    use ras_commander_fast_preprocess_xs::multiple_openings::{
+        OpeningKind, StagnationLimits, read_multiple_openings,
+    };
+
+    let hdf = GeometryHdf::open(&path).unwrap();
+    let openings = read_multiple_openings(&hdf).unwrap();
+    let [crossing] = openings.as_slice() else {
+        panic!("expected one multiple-opening crossing");
+    };
+    assert_eq!(crossing.structure_index, 0);
+    assert_eq!(crossing.name, "Beaver Creek, Kentwood (5.4)");
+    let [culvert, bridge, relief] = crossing.openings.as_slice() else {
+        panic!("expected one culvert and two bridge openings");
+    };
+    assert_eq!(culvert.kind, OpeningKind::Culvert);
+    assert_eq!(bridge.kind, OpeningKind::Bridge);
+    assert_eq!(relief.kind, OpeningKind::Bridge);
+    assert_eq!(
+        relief.upstream,
+        StagnationLimits {
+            left: 700.0,
+            right: 1850.0
+        }
+    );
+    assert_eq!(
+        relief.downstream,
+        StagnationLimits {
+            left: 700.0,
+            right: 1824.0
+        }
+    );
+}
+
 /// Each component class on a real example geometry: `inspect` counts, and `all` refuses with
 /// exactly the unqualified ones.
 #[test]

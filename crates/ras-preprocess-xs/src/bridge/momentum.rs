@@ -512,7 +512,7 @@ pub(super) fn momentum_profile_with_control(
     // Table mode: the target and each trial's base term come
     // from the section's property table above its row 0. `B1_MOM_EXACT`
     // restores the exact evaluation throughout.
-    let exact = env_flag!("B1_MOM_EXACT");
+    let exact = bridge.uses_direct_opening_sections() || env_flag!("B1_MOM_EXACT");
     let tables: Option<Vec<MomentumTable>> = if exact {
         None
     } else {

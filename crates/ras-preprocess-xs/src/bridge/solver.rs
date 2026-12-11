@@ -551,7 +551,9 @@ impl<'a> BridgeSolver<'a> {
             self.saved_split = Some((split.opening, flow - split.opening));
         }
         result.failed = p.failed;
-        if !p.failed && !p.vetoed {
+        // An opening in a crossing keeps its candidate energy for the
+        // discharge balance. Standalone bridge tables enforce the weir submergence limit.
+        if !p.failed && (!p.vetoed || g.uses_direct_opening_sections()) {
             // run field H is cleared once the energy answer's faces reach
             // their low chords, or its
             // energy is above the upstream face's deck top field I

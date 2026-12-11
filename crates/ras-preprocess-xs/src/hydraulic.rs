@@ -630,8 +630,14 @@ impl<'a> PreparedSection<'a> {
             "invalid station/elevation profile"
         );
         let [left, right] = section.banks;
+        let first = points[0][0];
+        let last = points[points.len() - 1][0];
+        let overbank_face = section.walls_above_both_ends && (right <= first || last <= left);
         ensure!(
-            points[0][0] <= left && left < right && right <= points[points.len() - 1][0],
+            left.is_finite()
+                && right.is_finite()
+                && left < right
+                && ((first <= left && right <= last) || overbank_face),
             "invalid bank stations"
         );
         ensure!(
@@ -1858,6 +1864,21 @@ mod tests {
             rs: String::new(),
             inline_auxiliary: false,
             lid: None,
+        }
+    }
+
+    #[test]
+    fn bridge_face_outside_both_banks_keeps_its_overbank_conveyance() {
+        let points = [[10.0, 0.0], [20.0, 0.0]];
+        for (banks, zone) in [([0.0, 5.0], 2), ([25.0, 30.0], 0)] {
+            let mut s = section(&points, banks);
+            assert!(PreparedSection::new(&s).is_err());
+            s.walls_above_both_ends = true;
+            let row = PreparedSection::new(&s).unwrap().at(1.0);
+            let mut area = [0.0; 3];
+            area[zone] = 10.0;
+            assert_eq!(row[4..7], area);
+            assert!(row[7 + zone] > 0.0);
         }
     }
 

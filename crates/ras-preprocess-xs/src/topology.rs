@@ -632,6 +632,7 @@ enum Class {
     Ls,
     Br,
     Cv,
+    Mo,
     Wr,
     Pd,
     Uf,
@@ -645,6 +646,7 @@ impl Class {
             Self::Ls => "LS",
             Self::Br => "BR",
             Self::Cv => "CV",
+            Self::Mo => "MO",
             Self::Wr => "WR",
             Self::Pd => "PD",
             Self::Uf => "UF",
@@ -918,6 +920,7 @@ pub fn compile_unchecked(input: &TopologyInput, junctions: &[JunctionLayout]) ->
                     "Lateral" => ("Lateral Struct", 6),
                     "Bridge" => ("Bridge", 3),
                     "Culvert" => ("Culvert", 2),
+                    "Multiple Opening" => ("Multiple Opening", 4),
                     other => bail!("structure type {other:?} is not qualified"),
                 };
                 nodes.push(Node {
@@ -975,13 +978,13 @@ pub fn compile_unchecked(input: &TopologyInput, junctions: &[JunctionLayout]) ->
                         format!("{} Inl Struct", structure.station),
                         Coupling::None,
                     )),
-                    "Bridge" | "Culvert" => {
+                    kind @ ("Bridge" | "Culvert" | "Multiple Opening") => {
                         families += 1;
                         node2nrc[k] = families;
-                        let class = if structure.kind == "Bridge" {
-                            Class::Br
-                        } else {
-                            Class::Cv
+                        let class = match kind {
+                            "Bridge" => Class::Br,
+                            "Culvert" => Class::Cv,
+                            _ => Class::Mo,
                         };
                         Some((
                             class,
@@ -1134,7 +1137,7 @@ pub fn compile_unchecked(input: &TopologyInput, junctions: &[JunctionLayout]) ->
                 tp_la += 1;
                 (ix_spla, tp_la, 0)
             }
-            Class::Br | Class::Cv => {
+            Class::Br | Class::Cv | Class::Mo => {
                 ix_cross += 1;
                 (ix_cross, 0, 0)
             }

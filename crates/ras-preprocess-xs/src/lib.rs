@@ -20,6 +20,7 @@ mod flow;
 mod geometry;
 mod inline;
 mod lid;
+pub mod multiple_openings;
 mod pilot;
 mod plan_scope;
 pub use plan_scope::{PlanGeometry, plan_geometry, plan_geometry_for_plan};

@@ -23,12 +23,16 @@ pub mod weir_only;
 pub use family::{
     FreeFlowRow, interpolate, intersect, pack, seed_grid, seed_grid_capped, solve_curve,
 };
+pub(crate) use geometry::read_group;
 pub use geometry::{
     Culvert, read_culverts, read_culverts_from_plan, read_culverts_run, read_culverts_with,
     validate_authored_scope,
 };
 pub use grid::{
     FreeFlowPoint, discharge_grid, free_flow_curve, generate_free_flow, submerged_tailwaters,
+};
+pub(crate) use group_solver::{
+    FlowEnergyHistory, assign_reference_discharge, history_flow_balance, reference_discharge_bounds,
 };
 pub use group_solver::{GroupProblem, GroupSolution, reset_group_state, solve_groups};
 pub use groups::{
@@ -44,6 +48,7 @@ pub use replay::{GridReplay, NativeFamily, replay_grid};
 pub use shape::{Barrel, BarrelProperties, ConSpanRow, Shape};
 pub use storage_rating::{StorageRatingFamily, StorageRatingInput, StorageRatingRequest};
 pub use table::{Family, generate as generate_family};
+pub(crate) use table::{RatingRangeInputs, find_rating_range};
 
 pub use point::{
     PointSolve, crossing_headwater, downstream_boundary, inlet_area_sum, lower_range,

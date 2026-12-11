@@ -20,6 +20,55 @@ const CEILING: usize = 20;
 const HISTORY: usize = 20;
 const NEAR: f32 = 0.01;
 
+pub(crate) fn reference_discharge_bounds(
+    flow: f32,
+    iteration: usize,
+    [lower, upper]: [f32; 2],
+    active_count_changed: bool,
+) -> [f32; 2] {
+    let (mut up, mut down) = if iteration < 5 {
+        (1.8 * flow, flow * 0.5)
+    } else if iteration < 9 {
+        (1.5 * flow, flow * 0.7)
+    } else {
+        (1.3 * flow, flow * 0.8)
+    };
+    if active_count_changed {
+        up *= 1.5;
+        down *= 0.7;
+    }
+    [down.max(lower), up.min(upper)]
+}
+
+/// Finish a split by assigning the residual discharge to the reference
+/// opening. If it lies outside the trial bounds, adjust the other openings
+/// in authored order before computing the residual again.
+pub(crate) fn assign_reference_discharge(
+    flows: &mut [f32],
+    reference: usize,
+    total: f32,
+    other_total: f32,
+    [down, up]: [f32; 2],
+) {
+    let rest = total - other_total;
+    if rest >= down && rest <= up {
+        flows[reference] = rest;
+        return;
+    }
+    let bound = if rest > up { up } else { down };
+    let mut others = 0.0f32;
+    for (index, flow) in flows.iter_mut().enumerate() {
+        if index == reference || *flow >= LIMIT {
+            continue;
+        }
+        if other_total > 0.0 {
+            *flow = ((*flow / other_total) * (bound - other_total)) + *flow;
+        }
+        others += *flow;
+    }
+    flows[reference] = total - others;
+}
+
 /// The old head and regime of each group. leaves them untouched for
 /// a group that did not flow, so they carry over from the previous point
 /// solve; this map keeps them per group slice.
@@ -40,21 +89,25 @@ pub fn reset_group_state() {
 
 /// A group's (q, E) history.
 #[derive(Clone, Debug)]
-struct History {
+pub(crate) struct FlowEnergyHistory {
     points: Vec<(f32, f32)>,
     /// One-based index of the latest insertion or bracket.
     last: usize,
 }
 
-impl History {
-    fn new(dry: f32) -> Self {
+impl FlowEnergyHistory {
+    pub(crate) fn new(dry: f32) -> Self {
         Self {
             points: vec![(0.0, dry)],
             last: 1,
         }
     }
 
-    fn push(&mut self, q: f32, e: f32) {
+    pub(crate) fn has_flowing_sample(&self) -> bool {
+        self.points.len() > 1
+    }
+
+    pub(crate) fn push(&mut self, q: f32, e: f32) {
         if self.points.len() >= HISTORY {
             return;
         }
@@ -79,7 +132,7 @@ impl History {
 
     /// the discharge at energy `e`, with the upper and lower
     /// energies it reports.
-    fn at(&mut self, e: f32) -> (f32, f32, f32) {
+    pub(crate) fn at(&mut self, e: f32) -> (f32, f32, f32) {
         let p = &self.points;
         let n = p.len();
         let energy = |i: usize| p[i - 1].1;
@@ -143,6 +196,8 @@ impl History {
                 energy(lo)
             };
         }
+        // The smallest positive stored flow controls the return value even
+        // when the target lies inside the interval above the dry anchor.
         let q2 = flow(2);
         if q < q2 {
             q = q2 / 2.0;
@@ -248,7 +303,8 @@ pub fn solve_groups(
     let rise: Vec<f32> = groups.iter().map(|g| g.run.barrel.rise()).collect();
     let mut upper = vec![total; n];
     let mut lower = vec![0.0f32; n];
-    let mut history: Vec<History> = z_f.iter().map(|&z| History::new(z)).collect();
+    let mut history: Vec<FlowEnergyHistory> =
+        z_f.iter().map(|&z| FlowEnergyHistory::new(z)).collect();
     let mut evaluated = Vec::new();
     let debug = std::env::var("C1_DEBUG_GROUP_Q")
         .ok()
@@ -293,7 +349,7 @@ pub fn solve_groups(
         }
         (s, balanced)
     };
-    let push = |history: &mut [History], q: &[f32], e: &[f32]| {
+    let push = |history: &mut [FlowEnergyHistory], q: &[f32], e: &[f32]| {
         for j in 0..n {
             if e[j] < LIMIT {
                 history[j].push(q[j], e[j]);
@@ -446,43 +502,19 @@ pub fn solve_groups(
                 q[j] = next;
                 sum = next + sum;
             }
-            let r = q[reference];
-            let (mut up, mut down) = if k < 5 {
-                (1.8 * r, r * 0.5)
-            } else if k < 9 {
-                (1.5 * r, r * 0.7)
-            } else {
-                (1.3 * r, r * 0.8)
-            };
-            if eligible.len() != flowing {
-                up *= 1.5;
-                down *= 0.7;
-            }
-            up = up.min(upper[reference]);
-            down = down.max(lower[reference]);
-            let rest = total - sum;
+            let [down, up] = reference_discharge_bounds(
+                q[reference],
+                k,
+                [lower[reference], upper[reference]],
+                eligible.len() != flowing,
+            );
             if debug {
+                let rest = total - sum;
                 eprintln!(
                     "    ref {reference} q {q:?} sum {sum} rest {rest} up {up} down {down} U {upper:?} L {lower:?}"
                 );
             }
-            if rest >= down && rest <= up {
-                q[reference] = rest;
-            } else {
-                // The 6.1 defect: the others approach the reference's bound.
-                let b = if rest > up { up } else { down };
-                let mut others = 0.0f32;
-                for j in 0..n {
-                    if j == reference || q[j] >= LIMIT {
-                        continue;
-                    }
-                    if sum > 0.0 {
-                        q[j] = ((q[j] / sum) * (b - sum)) + q[j];
-                    }
-                    others += q[j];
-                }
-                q[reference] = total - others;
-            }
+            assign_reference_discharge(&mut q, reference, total, sum, [down, up]);
         }
         e = eval(&q, &mut evaluated)?;
         max_energy = record(&q, &e, &mut best).0.max;
@@ -493,7 +525,7 @@ pub fn solve_groups(
     // 4. Fallback.
     let mut e0 = z;
     loop {
-        let (dagger, next) = fallback(&mut history, &z_f, &q, total, e0, k);
+        let (dagger, next) = history_flow_balance(&mut history, &z_f, &q, total, e0, k);
         q = next;
         e = eval(&q, &mut evaluated)?;
         let (s, balanced) = record(&q, &e, &mut best);
@@ -526,7 +558,7 @@ struct GroupSum {
     count: usize,
 }
 
-fn group_sum(history: &mut [History], z_f: &[f32], q: &[f32], e: f32) -> GroupSum {
+fn group_sum(history: &mut [FlowEnergyHistory], z_f: &[f32], q: &[f32], e: f32) -> GroupSum {
     let n = q.len();
     let mut flows = q.to_vec();
     let mut sum = 0.0f32;
@@ -572,8 +604,8 @@ fn group_sum(history: &mut [History], z_f: &[f32], q: &[f32], e: f32) -> GroupSu
     }
 }
 
-fn fallback(
-    history: &mut [History],
+pub(crate) fn history_flow_balance(
+    history: &mut [FlowEnergyHistory],
     z_f: &[f32],
     q: &[f32],
     total: f32,
@@ -643,8 +675,19 @@ mod tests {
     use super::*;
 
     #[test]
+    fn dry_anchor_bracket_returns_half_the_first_positive_flow() {
+        let mut history = FlowEnergyHistory::new(20.0);
+        history.push(32.0, 24.0);
+
+        assert_eq!(history.at(21.0).0, 16.0);
+        assert_eq!(history.at(23.5).0, 16.0);
+        assert_eq!(history.at(24.0).0, 32.0);
+        assert_eq!(history.at(25.0).0, 62.5);
+    }
+
+    #[test]
     fn history_walk_keeps_an_exact_interior_point() {
-        let mut history = History {
+        let mut history = FlowEnergyHistory {
             points: vec![
                 (0.0, 0.0),
                 (10.0, 1.0),

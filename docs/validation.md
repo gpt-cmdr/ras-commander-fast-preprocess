@@ -987,6 +987,197 @@ this qualification. Earlier HEC-RAS releases provide supplementary evidence.
 
 **Regression currency.** The last full sweep (41 K/L, 19 J, 22 families, 8 O, four real models) was on the workstream T binary. V, W and X reran only subsets. The one-mask D-4 build was checked on the 13-case X set, both J Composite LC cases and the full test suite. It changes output only where Composite LC is on and a 4,000-cell boundary changes a cell; among the recorded cases that is be-g01-clcmfn alone.
 
+### Multiple-opening authored geometry
+
+The cross-section crate reads `Geometry/Structures/Multiple Opening Attributes` in authored
+order and resolves its `Structure ID` to the parent structure. Each opening has its own upstream
+and downstream stagnation limits. Adjacent ranges can overlap. `MULTOPEN.g02` contains a
+five-barrel culvert opening and two bridge openings at Beaver Creek, Kentwood, river station 5.4.
+The geometry bytes in the 6.6 and 7.0 example archives are identical.
+[HEC-RAS Applications Guide, Multiple Openings](https://www.hec.usace.army.mil/confluence/rasdocs/rasappguide/latest/multiple-openings-example-5)
+
+Two independent HEC-RAS 7.0.2 preprocessing runs used RAS Commander with the pinned Wine image
+and a staged unsteady plan referencing the stock geometry. Both runs generated the 1D tables
+from scratch. The 70 compared geometry datasets matched bitwise across the runs. The native
+structure output has one rating family with 50 free-flow points, 50 submerged curves and
+1,137 stored rows. The crossing adds one solver node and no auxiliary cross-section row.
+
+The Rust diagnostics compare the solver connectivity and eight internal bridge-face profiles
+with native output. The bridge candidate reader pairs each face with its authored opening
+and method coefficients. The experimental reader also accepts level lid panels
+separated by gaps in the lid profile. A single-crossing candidate read isolates
+the selected bridge records from other structures in the geometry.
+The candidates initially use the crossing's whole approaches and
+roadway. Combining them requires partitioning those sections at the trial stagnation stations.
+The free-flow grid comparison uses discharge endpoints from the native
+reference. For the stock example, all 50 submerged tailwaters match with the lower endpoint
+computed from the downstream geometry and first nonzero free-flow discharge. The upper
+endpoint uses the last native free-flow headwater. Reducing the authored headwater limit
+from 220.5 ft to 215.0 ft produced a single-segment discharge grid and an 800-row family. That
+variant generated its tables before the unsteady solver exceeded the reduced rating range.
+The experimental submerged curve sampler starts each curve at its zero-flow tailwater.
+Each positive-discharge headwater is the greater of the hydraulic result and the preceding
+stored headwater plus 0.01 ft, with the increment evaluated in binary32. Free-flow curves
+use dip cleanup and retain their plateaus.
+All cross-section property, flow distribution, and reach-cell datasets match the stock
+reference bitwise. Reach-cell grids start at the lowest ground at either endpoint.
+A levee can raise the section table's invert above that ground without raising the
+reach-cell floor. A levee that truncates the evaluated profile also ends the wet run
+below its crest, even when the next authored point beyond the levee is lower.
+
+For an experimental frozen partition, call `reconcile_opening_activation` after
+the opening balance to check whether any opening can start to flow at the
+combined upstream energy. It probes each opening at the smallest flow
+supported by the balance evaluator and uses the supplied invert energy when
+that probe is unavailable. It returns a replacement allocation only when the
+set of flowing openings changes, total discharge is conserved, and the
+opening energies balance. The evaluator supplies the receiving state and
+keeps the masks and roadway geometry fixed during the check.
+
+The initial opening-flow calculation uses wetted areas at the projected stage.
+Kentwood's main bridge receives all the initial flow at 207 ft, and all three
+openings receive flow at 214 ft. The headwater calculation uses the full upstream
+approach and the flow-weighted opening energies. Its inversion test uses an
+unsteady reference stage and synthetic opening energies with the same mean.
+[HEC-RAS computational procedure](https://www.hec.usace.army.mil/confluence/rasdocs/ras1dtechref/6.1/modeling-multiple-bridge-and-culvert-openings/multiple-opening-approach/computational-procedure-for-multiple-openings)
+
+The relief bridge face lies entirely in the right overbank. Its hydraulic
+evaluation retains the authored bank stations so conveyance stays in the right
+overbank. The trial flow adjustment shares the culvert solver's reference-opening
+discharge limits and recomputes the residual after adjusting the other openings.
+
+The combined range diagnostic shares the culvert range search. It takes
+the combined opening area, roadway discharge at trial elevations, and the
+crossing's stage and energy at trial discharges. Trials used for the upper
+headwater limit also contribute to the lower energy bracket. The Kentwood
+discharge endpoints still come from the reference in the grid comparison.
+
+The requested free-flow point count defines the discharge grid. When a trial
+headwater reaches the maximum headwater, the stored curve ends before that
+trial. The retained points keep their original discharge coordinates. Headwater dips
+are flattened to the preceding level after this cutoff.
+
+The experimental pier reader retains the upstream and downstream width profiles,
+including shoulders defined by two widths at the same elevation. The hydraulic
+face builder still requires piers with constant width through the soffit.
+
+The balance starts with a trial elevation that wets all eligible openings.
+If a second, lower elevation is needed, the higher trial seeds the flow–energy
+history before the lower split is evaluated. At culvert-only crossings,
+the seed sums the wetted area one barrel at a time in binary32. It divides
+the total discharge by the combined inlet area, then multiplies that velocity
+by each group's inlet area.
+
+The experimental discharge balance checks whether a dry opening can carry
+flow. The fast update accepts an energy spread at or below 0.05 ft and uses
+the requested discharge when weighting the target energy. The history
+fallback requires a spread below 0.05 ft. Before each history update it
+weights the latest evaluated opening energies by their participating
+discharges to set the next starting energy. For a fresh rating point, the controller
+checks the wetting split before entering the history pass. The balance assigns
+the reference opening the residual discharge and keeps the best eligible trial, including the
+initial wetting trials. Retained unsteady Kentwood replays at free-flow rows 42 and 49
+met the energy-spread criterion with diagnostic opening sections. Both
+headwaters still differ from the reference. The roadway and receiving-state
+inputs remain under qualification.
+
+The final sectional projection uses a separate discharge-weighted reduction
+in opening order. It uses binary32 arithmetic and excludes dry openings and
+discharges at or below 0.01 cfs. The projection takes the accepted discharges
+as inputs and uses the combined energy as its starting value.
+
+The experimental single-active-opening partition uses the authored bounds
+on each interior side of the opening and the surveyed section end on each
+exterior side. With only one authored opening, both ends are exterior.
+The approach profiles retain their surveyed stations and banks. Ground
+outside the partition is ineffective, and existing ineffective blocks are
+clipped to the retained interval.
+When adjacent opening limits meet on both approaches, the experimental
+fixed partition can prepare every opening using those shared interior
+stations before evaluating trial discharges.
+
+When adjacent limits overlap, as at Kentwood (culvert and main bridge share
+310–390 ft, main and relief bridges share 700–880 ft on both approaches), the
+experimental stagnation search lets each interior stagnation point float inside the
+overlap. At a trial water surface it places the point where the approach's conveyance
+from its left end, divided by the whole section's conveyance, equals the discharge
+fraction of the openings to its left. A bisection on station finds the point to
+0.01 ft. If the residual does not change sign across the overlap, the point stays at
+the nearer limit. Gaps between limits, and overlaps that would cover a whole opening,
+are refused. Meeting limits reproduce the fixed partition.
+
+`CrossingEvaluator::solve` composes one whole-crossing point. It computes the
+receiving state (critical, or a tailwater above critical), the wetting trials, the
+stagnation partition, and per-opening solves on the partitioned strips. Culvert
+openings use their barrels and an optional local roadway; bridge openings use the
+bridge solver on direct opening approaches. It then runs the energy balance, the
+activation check and the combined headwater on the whole upstream approach. The
+stagnation points are relocated for the balanced split (upstream at the headwater,
+downstream at the receiving stage), and the passes repeat until no station moves more
+than 0.1 ft. The range search, free-flow sampler and submerged sampler can run on these
+solves. `read_authored_crossing` assembles the inputs from authored geometry. On the
+retained 7.0.1 authored Kentwood geometry, points at 1,000 to 30,000 cfs conserve
+discharge and balance within 0.05 ft. Below the 216.4 ft ineffective areas at RS 5.41,
+which cover both upstream overlaps, the stagnation points stay at a limit. At
+30,000 cfs (headwater 217.84 ft) the main/relief point moves inside its overlap. The
+culvert opening has no local roadway segment yet, and each bridge opening still uses the
+crossing's whole roadway.
+
+**Comparison with the retained 7.0.2 rating families.** `CrossingEvaluator` was compared
+with the retained 7.0.2 families for `beaver.g02.hdf` (`Info` 51 x 2, `Values` 1,137 x 2) and its
+215 ft headwater-limit variant `beaver-hw215.g02.hdf` (`Values` 800 x 2). The comparison ran the pure Rust evaluator
+on the native free-flow discharge grid and the generated submerged tailwater requests. The
+positive-discharge grid of each submerged curve was taken from the native table, because
+the per-tailwater range search is not implemented. Counts are bitwise headwater matches.
+
+| Family | Free-flow rows (of 49) | Submerged rows (of positive-flow rows) | Submerged curves (of 50) | Packed rows (of total) | Largest free-flow error | Largest submerged error |
+|---|---|---|---|---|---|---|
+| `beaver.g02.hdf` | 0 | 23 of 1,037 | 0 | 74 of 1,137 | 2.04 ft | 1.92 ft |
+| `beaver-hw215.g02.hdf` | 2 | 34 of 700 | 0 | 87 of 800 | 0.36 ft | 0.27 ft |
+
+The packed count adds the zero-flow free-flow row (bitwise)
+and the 50 zero-flow submerged tailwater labels (bitwise) to the matched rows. The free-flow
+discharge grids and tailwater labels match bitwise. The headwaters do not, so neither family
+is reproduced.
+
+Where the differences begin:
+
+- **Single main bridge (free-flow rows 1 to 9 of the stock family, rows 1 to 16 of the 215 ft
+  variant).** Only the main bridge flows. The headwater is within 0.003 ft (stock) and
+  0.002 ft (215 ft variant) of native, and rows 4 and 12 of the 215 ft variant are bitwise.
+  The 215 ft opening energies differ from the energies implied by the native headwaters by up
+  to 0.007 ft with no consistent sign, while the headwater conversion on the whole approach
+  holds a flat band, so only some of those energies land on the native bits. Varying the
+  stagnation placement, the receiving stage, the friction method, the critical state of the
+  stage conversion, and carrying the bridge standard-step seeds between calls produced no further bitwise rows. Below 216.4 ft the
+  ineffective areas make the strips irrelevant to the result, which rules the stagnation
+  stations out for these rows.
+- **Culvert and relief bridge activation (stock rows 11 to 29, 215 ft variant rows 17 to 49).**
+  The headwater differs by 0.03 to 0.36 ft. Moving the stagnation stations between their
+  limits, or ignoring ineffective areas, leaves the error unchanged to four decimals, so the
+  difference lies in the opening laws or the discharge allocation, not in the partition.
+- **Pressure flow and roadway overflow (stock rows 30 to 49).** The native headwater jumps from
+  215.02 ft to 216.64 ft between rows 30 and 31. The bridge solves are discontinuous at the
+  pressure transition, the opening balance does not converge on five of those rows, and the
+  evaluator plateaus near 214.7 ft. Clipping each bridge's roadway to its own stagnation strip
+  improved some rows and worsened others, so it was not adopted.
+
+Stock free-flow row 10 (4,721 cfs) previously ended with `no eligible multiple-opening
+allocation`: the relief bridge's invert (211.60 ft) lies barely below the main bridge energy
+(211.601 ft), so the balance never accepted a trial. The balance now falls back to the trial
+with the smallest energy spread, and the activation check settles the flowing set. That row
+now solves (headwater error 0.002 ft), and four submerged solves of the 215 ft variant that
+failed the same way now complete. The `native_tables` tests
+`multiple_opening_free_flow_parity_is_pinned` and
+`multiple_opening_submerged_parity_is_pinned_for_the_first_curves` pin these counts by
+default. The whole-family tests are `#[ignore]`d because each takes several minutes in a debug
+build (`cargo test --test native_tables -- --ignored`).
+
+The `multiple-openings` refusal remains in effect. Full qualification requires generating the
+combined rating family from authored geometry, including its hydraulic range, flow allocation
+among openings, and headwater at each free-flow and submerged point. It also requires a solver
+run using the generated tables. Native 6.6 and 6.4.1 equivalence remains open.
+
 ## 9. ras-commander harness runs
 
 `GeomPreprocessor.validate_rust_equivalence` (ras-commander commit `245d71bc0`, branch at a local work folder; not in the shared a local work folder checkout at the time of workstream U) runs native HEC-RAS and the engine on the same geometry through RAS Commander and compares 28 datasets. Live runs on Muncie g02, reported by the maintainer. Engine binaries: `f0a8b24` and `45a5804`, both clean builds.
@@ -1051,6 +1242,7 @@ Resolved on 2026-11-29 and removed from this list: the X regression count (12 ca
 | `RAS_PREPROCESS_TERRAIN_MODS_O_FIXTURES` | a local work folder | O cases | `terrain_mods` |
 | `RAS_PREPROCESS_TERRAIN_MODS_ELLIPSE_FIXTURES` | a local work folder | W cases, l1, l1t (7.0.2) | `terrain_mods` |
 | `RAS_PREPROCESS_XS_FIXTURES` | a local work folder | D1 cross-section geometry and plan pairs (7.0.2) | `native_grid`, `native_bitwise`, `native_tables`, `one_d` |
+| `RAS_PREPROCESS_MULTIPLE_OPENING_FIXTURE` | `<RAS_PREPROCESS_XS_FIXTURES>/multiple-openings` | 7.0.2 native `beaver.g02.hdf` and `beaver.x02` for `MULTOPEN.g02`, plus `beaver-hw215.g02.hdf` for its 215 ft headwater-limit variant | `native_tables` (tests matching `multiple_opening`) |
 | `RAS_PREPROCESS_S2_FIXTURES` | a local work folder | S2 geometries: inline, lidded, pilot and end-walled sections (7.0.2) | `native_bitwise`, `native_tables` (and S2's `storage_s2`) |
 | `RAS_PREPROCESS_D4_FIXTURES` | a local work folder | `clc` native 7.0.2 runs at 7 worker limits | `stage2_corrections` |
 | `RAS_PREPROCESS_D2_FIXTURE` | a local work folder | ga-full with the two Green-Ampt optional variables blanked | `stage2_corrections` |
@@ -1080,7 +1272,7 @@ Fixture tests covered by the shared policy print `FIXTURE_SKIP` when an input is
 | `stage2_corrections` (9 tests) | cli | native default bitwise with the D-4 notice; D-4 correction and D-5 share approximation; `--hecras-workers`; the D-4 rule against native 7.0.2 at 4–16 workers; the D-2 correction; `--mode` alias; manifest; be-g01-clcmfn bitwise at 1 and 4 workers |
 | `regions` | cli | Muncie g04 `Geometry/Land Cover (Manning's n)` against native 7.0.2 |
 | `terrain_modifications` (6 tests) | stage4 | refusal of unsupported forms with the form named |
-| `scope` (8 tests) | cli | geometry scope check: exit code 3, `refused` record, nothing written, placeholders, plain-text fallback, `--allow-unqualified-component`; each component class on the `fixtures-scope` example geometries (`RAS_PREPROCESS_SCOPE_FIXTURES`); the in-scope oracles not refused |
+| `scope` | cli | retained multiple-opening layout and geometry scope check: exit code 3, `refused` record, nothing written, placeholders, plain-text fallback, `--allow-unqualified-component`; each component class on the `fixtures-scope` example geometries (`RAS_PREPROCESS_SCOPE_FIXTURES`); the in-scope oracles not refused |
 | `features` unit tests | hdf | structure classification, plain-text record counts, text-file lookup |
 | `native` (5 tests), unit tests (3) | structures | weir-map face points on every Bald Eagle connection; exact-or-refused stations; laterals refused; p05 2DBR tables (five bitwise, the US Cells residual pinned); RasGeomPreprocess inventory rules |
 
