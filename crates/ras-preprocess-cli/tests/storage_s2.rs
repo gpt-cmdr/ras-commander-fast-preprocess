@@ -48,8 +48,7 @@ const CASES: &[(&str, &str, u64, u64, u64, bool)] = &[
     ("latreach", "3Reach_with_Lat.g01.hdf", 24, 4, 40, true),
     ("latgates", "TwoGateGrps.g01.hdf", 59, 1, 115, true),
     ("latculv", "Beav_Lateral.g01.hdf", 59, 1, 115, true),
-    // Two end sections start their HTAB at the authored HP start: a D1 kernel gap.
-    ("saconn", "Beaver_LS_SAConn.g01.hdf", 18, 2, 30, false),
+    ("saconn", "Beaver_LS_SAConn.g01.hdf", 18, 2, 30, true),
     ("diamond", "Diamond.g01.hdf", 87, 6, 158, true),
     ("dam-g03", "BaldEagleDamBrk.g03.hdf", 133, 19, 221, true),
     ("canal", "Canal.g01.hdf", 779, 4, 1550, false),
@@ -139,7 +138,8 @@ fn all_writes_qualified_storage_geometries_and_refuses_the_rest() {
         ("overflow-g02", "Overflow.g02.hdf", true),
         ("canal", "Canal.g01.hdf", false),
         ("inline", "Inline_3Gates.g01.hdf", true),
-        ("saconn", "Beaver_LS_SAConn.g01.hdf", false),
+        // Broad-crested weir-only SA/SA connections are qualified and bitwise.
+        ("saconn", "Beaver_LS_SAConn.g01.hdf", true),
         ("dam-g03", "BaldEagleDamBrk.g03.hdf", false),
         ("diamond", "Diamond.g01.hdf", false),
     ] {
@@ -147,20 +147,32 @@ fn all_writes_qualified_storage_geometries_and_refuses_the_rest() {
             continue;
         };
         let dir = temp_dir(case);
-        let out = bin()
-            .arg("all")
+        let mut cmd = bin();
+        cmd.arg("all")
             .arg(&path)
             .arg("--out")
             .arg(dir.join("b"))
-            .args(["--power-body", "l9"])
-            .output()
-            .unwrap();
+            .args(["--power-body", "l9"]);
+        if case == "saconn" {
+            cmd.arg("--compare");
+        }
+        let out = cmd.output().unwrap();
         if written {
             assert!(
                 out.status.success(),
                 "{case}: {}",
                 String::from_utf8_lossy(&out.stderr)
             );
+            if case == "saconn" {
+                let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+                let one_d_cmp = &report["one_d"]["compare"];
+                assert_eq!(one_d_cmp["connectivity"]["status"], "bitwise", "{case}: {one_d_cmp}");
+                let ds = one_d_cmp["datasets"].as_object().unwrap();
+                assert!(!ds.is_empty(), "{case}: empty compare datasets");
+                for (ds_path, rec) in ds {
+                    assert_eq!(rec["status"], "bitwise", "{case}: {ds_path}: {rec}");
+                }
+            }
             let one_d: Value = serde_json::from_slice(
                 &std::fs::read(dir.join("b").join("1d").join("manifest.json")).unwrap(),
             )
@@ -175,6 +187,7 @@ fn all_writes_qualified_storage_geometries_and_refuses_the_rest() {
                     | "orleans"
                     | "mannings"
                     | "ruleandtimeseries"
+                    | "saconn"
             );
             let inline_count = if case == "mannings" {
                 2
