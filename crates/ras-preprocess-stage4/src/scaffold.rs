@@ -1134,9 +1134,7 @@ mod review_tests {
         let wkt = r#"PROJCS["Sample",UNIT["Foot_US",0.3048006096012192]]"#;
 
         let mut locked_mesh = sample_standalone_mesh_file(Some(wkt));
-        locked_mesh
-            .datasets
-            .retain(|d| d.name != FLOW_AREAS_TABLE);
+        locked_mesh.datasets.retain(|d| d.name != FLOW_AREAS_TABLE);
         locked_mesh
             .datasets
             .push(sample_attributes_dataset_with_locked("AreaA", 0.04, 1, 1));

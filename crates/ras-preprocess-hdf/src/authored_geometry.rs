@@ -503,15 +503,11 @@ Storage Area Surface Line= 5
         .unwrap();
         assert!(locked.areas[0].locked);
 
-        let unlocked = Geometry::parse(
-            &minimal_2d_geometry_text("2D Locked=0"),
-            Units::UsCustomary,
-        )
-        .unwrap();
+        let unlocked =
+            Geometry::parse(&minimal_2d_geometry_text("2D Locked=0"), Units::UsCustomary).unwrap();
         assert!(!unlocked.areas[0].locked);
 
-        let omitted =
-            Geometry::parse(&minimal_2d_geometry_text(""), Units::UsCustomary).unwrap();
+        let omitted = Geometry::parse(&minimal_2d_geometry_text(""), Units::UsCustomary).unwrap();
         assert!(!omitted.areas[0].locked);
     }
 }
