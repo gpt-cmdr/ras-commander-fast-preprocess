@@ -600,7 +600,12 @@ mod review_tests {
         (project, geometry)
     }
 
-    fn sample_attributes_dataset(name: &str, mann: f32, cell_count: i32) -> Dataset {
+    fn sample_attributes_dataset_with_locked(
+        name: &str,
+        mann: f32,
+        cell_count: i32,
+        locked: u8,
+    ) -> Dataset {
         let mut fields = vec![
             ("Name", 16, H5Type::Str { len: 16 }),
             ("Locked", 1, U8),
@@ -620,7 +625,7 @@ mod review_tests {
         let net_nan = f32::from_bits(0xffc0_0000);
         let mut row = Vec::with_capacity(71);
         text_field(&mut row, name, 16).unwrap();
-        row.push(0);
+        row.push(locked);
         row.extend(mann.to_le_bytes());
         row.extend([0, 0]);
         for v in [
@@ -630,6 +635,10 @@ mod review_tests {
         }
         row.extend(cell_count.to_le_bytes());
         compound(FLOW_AREAS_TABLE, &fields, 1, row)
+    }
+
+    fn sample_attributes_dataset(name: &str, mann: f32, cell_count: i32) -> Dataset {
+        sample_attributes_dataset_with_locked(name, mann, cell_count, 0)
     }
 
     fn sample_bare_mesh_file() -> File {
@@ -914,7 +923,7 @@ mod review_tests {
             // Item 2: File Version
             (
                 "mutated File Version",
-                "File Version",
+                "--profile hec702-exact",
                 Box::new(|f| {
                     f.attrs.retain(|a| a.name != "File Version");
                     f.attrs
@@ -1117,5 +1126,48 @@ mod review_tests {
             .push(sample_attributes_dataset("AreaA", 0.04, 1));
         let err = run_compile(&bare_with_attrs, &project, &geometry, Some(wkt)).unwrap_err();
         assert!(err.contains("File Type"), "unexpected err: {err}");
+    }
+
+    #[test]
+    fn locked_2d_area_matches_locked_standalone_fast_mesh_envelope() {
+        let (project, mut geometry) = sample_authored();
+        let wkt = r#"PROJCS["Sample",UNIT["Foot_US",0.3048006096012192]]"#;
+
+        let mut locked_mesh = sample_standalone_mesh_file(Some(wkt));
+        locked_mesh.datasets.retain(|d| d.name != FLOW_AREAS_TABLE);
+        locked_mesh
+            .datasets
+            .push(sample_attributes_dataset_with_locked("AreaA", 0.04, 1, 1));
+
+        // Unlocked authored text against a locked mesh envelope must still refuse.
+        let err = run_compile(&locked_mesh, &project, &geometry, Some(wkt)).unwrap_err();
+        assert!(
+            err.contains("2D Flow Areas/Attributes differs from authored geometry attributes"),
+            "unexpected err: {err}"
+        );
+
+        // Authored text carrying `2D Locked=-1` matches the locked mesh envelope.
+        let parsed = ras_commander_fast_preprocess_hdf::authored_geometry::Geometry::parse(
+            "\
+Geom Title=SampleGeom
+Program Version=7.0.2
+Viewing Rectangle= 0 , 10 , 10 , 0
+Storage Area=AreaA          ,5,5
+Storage Area Is2D=-1
+Storage Area 2D PointsPerimeterTime=01Jan2026 00:00:00
+Storage Area Point Generation Data= , , 10, 10
+Storage Area Mannings=0.04
+2D Locked=-1
+Storage Area Surface Line= 5
+               0               0              10               0
+              10              10               0              10
+               0               0
+",
+            ras_commander_fast_preprocess_hdf::authored_geometry::Units::UsCustomary,
+        )
+        .unwrap();
+        assert!(parsed.areas[0].locked);
+        geometry.areas[0].locked = parsed.areas[0].locked;
+        run_compile(&locked_mesh, &project, &geometry, Some(wkt)).unwrap();
     }
 }
