@@ -38,7 +38,6 @@ import hashlib
 import json
 import logging
 import os
-EBFE_ROOT = Path(os.environ.get("RAS_COMMANDER_EBFE_ROOT", "."))
 import re
 import shutil
 import subprocess
@@ -57,6 +56,7 @@ from ebfe_inventory import inventory  # noqa: E402
 from data_roots import ORACLE_ROOT, require_local, stage_tree  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
+EBFE_ROOT = Path(os.environ.get("RAS_COMMANDER_EBFE_ROOT", "."))
 ROOT = Path(os.environ.get("VALIDATION_ROOT", r"a local work folder"))
 CLI = Path(os.environ.get("RAS_PREPROCESS_BIN", r"a local work folder"))
 EVIDENCE = REPO / "evidence" / "validation"
