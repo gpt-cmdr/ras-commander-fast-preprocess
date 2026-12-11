@@ -2,7 +2,7 @@
   "schema": "ras-preprocess-stage-profile/v1",
   "hecras_version": "7.0.1",
   "host_logical_cpus": 8,
-  "local_staging_drive": "C:\\",
+  "local_staging_drive": null,
   "generated_at_epoch": 1795388074.0152082,
   "fixtures": {
     "weise-701": {

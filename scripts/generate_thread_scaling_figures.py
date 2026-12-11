@@ -18,7 +18,7 @@ Renders:
    outside the repository.
 
 All values are measured medians recorded during the 2026-12-04 EST / 2026-12-05 UTC
-quiet-host session on Windows 11 host CLB-04 (Intel Xeon W-1370P, 8C/8T @ 3.60 GHz,
+quiet-host session on Windows 11 host win-bench-a (Intel Xeon W-1370P, 8C/8T @ 3.60 GHz,
 24 GiB RAM, B: virtio-SCSI NVMe) comparing published PyPI
 ``ras-commander-fast-preprocess 0.1.0`` (``ras-preprocess.exe``, SHA-256 ``48f6052c...``)
 at ``--threads`` = 1, 2, 4, 6, 8 against native HEC-RAS 7.0.1 full terrain-backed 2D
@@ -28,7 +28,7 @@ property-table preprocessing launched through RAS Commander
 
 Every plotted metric, speedup, efficiency, and annotation is computed dynamically
 from the loaded dataset (either from explicitly supplied ``summary.json`` +
-``records.jsonl``, or from the embedded verified CLB-04 dataset when no input path
+``records.jsonl``, or from the embedded verified win-bench-a dataset when no input path
 is passed).
 """
 from __future__ import annotations
@@ -150,10 +150,10 @@ CASE_STYLES: List[Dict[str, Any]] = [
 ]
 
 
-# Embedded verified dataset from CLB-04 quiet-host benchmark (2026-12-05).
+# Embedded verified dataset from win-bench-a quiet-host benchmark (2026-12-05).
 # Units: wall time in seconds; peak memory in GiB (1 GiB = 1,024 MiB = 2^30 bytes).
 # Generated directly from summary.json + records.jsonl.
-EMBEDDED_CLB04_20261205: Dict[str, Any] = {
+EMBEDDED_WIN_BENCH_20261205: Dict[str, Any] = {
     "cases": {
         "be_g09": {
             "cells_real": 18066,
@@ -304,7 +304,7 @@ EMBEDDED_CLB04_20261205: Dict[str, Any] = {
 
 def load_data(summary_path: Optional[Path], records_path: Optional[Path]) -> Dict[str, Any]:
     """Load exact medians and per-stage timings from raw JSONL + summary.json,
-    or return the verified embedded CLB-04 dataset when no input files are given.
+    or return the verified embedded win-bench-a dataset when no input files are given.
 
     When ``summary_path`` (or ``records_path``) is explicitly provided, inputs are
     validated strictly and never mixed with embedded fallback data.
@@ -312,7 +312,7 @@ def load_data(summary_path: Optional[Path], records_path: Optional[Path]) -> Dic
     if summary_path is None:
         if records_path is not None:
             raise ValueError("--records requires --summary so summary and stage records come from the same run.")
-        return EMBEDDED_CLB04_20261205
+        return EMBEDDED_WIN_BENCH_20261205
 
     if not summary_path.is_file():
         raise FileNotFoundError(f"Supplied summary file does not exist: {summary_path}")
@@ -640,7 +640,7 @@ def render_main_4panel(data: Dict[str, Any], out_path: Path) -> int:
     fig.text(
         0.07,
         0.014,
-        f"Source: CLB-04 quiet-host benchmark (2026-12-04 EST / 2026-12-05 UTC; n=5 interleaved rounds, n=7 adaptive on be_g09/cummins1m, n=3 native on DMF3/DMF2, n=1 completed native on Cummins2D 1m). 1 GiB = 1,024 MiB.\n"
+        f"Source: win-bench-a quiet-host benchmark (2026-12-04 EST / 2026-12-05 UTC; n=5 interleaved rounds, n=7 adaptive on be_g09/cummins1m, n=3 native on DMF3/DMF2, n=1 completed native on Cummins2D 1m). 1 GiB = 1,024 MiB.\n"
         f"fast-preprocess 0.1.0 is {min(sp6_ebfe6):.1f}–{max(sp6_ebfe6):.1f}× faster at 6T ({min(sp8_ebfe6):.1f}–{max(sp8_ebfe6):.1f}× at 8T) across the 6 standard 2D eBFE models ({min(sp6_terr5):.1f}–{max(sp6_terr5):.1f}× at 6T excluding Stage 2-heavy DMF3),\n"
         f"uses {abs(max(ram_deltas)):.0f}–{abs(min(ram_deltas)):.0f}% less peak RAM across all 8 models, and is 100% cross-thread byte-deterministic (1–8T). HDF write-back measured separately (0.4–49.0 s).",
         fontsize=7.0,
@@ -909,7 +909,7 @@ def render_social_pngs(data: Dict[str, Any], out_dir: Path) -> Dict[str, Tuple[P
         fig.text(
             0.5,
             0.025,
-            "Experimental open-source Rust engine (MIT) • Quiet 8C/8T Windows 11 host (CLB-04) • Not affiliated with or endorsed by HEC/USACE • rascommander.info",
+            "Experimental open-source Rust engine (MIT) • Quiet 8C/8T Windows 11 host (win-bench-a) • Not affiliated with or endorsed by HEC/USACE • rascommander.info",
             ha="center",
             fontsize=sub_fs * 0.72,
             color=SLATE_MUTED,

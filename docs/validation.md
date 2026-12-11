@@ -71,9 +71,9 @@ Summary of the 29 real and example 2D geometries:
 | RM-23 | Ether Hollow (`ether-hollow-701`) | scope-accepted | retained 7.0.1 debris-flow fixture | 7.0.1 archive and Mapper replay | 10,647 / 20,797 | bitwise, all stages; solver run bitwise | none | [3.12](#312-ether-hollow) |
 | RM-24 | Chippewa_2D g01 | scope-accepted | HEC-RAS example project, 6.4; Composite LC, Multiple Face Mann n, sediment | 7.0.1 (11 native runs for layer lookup) | 433 / 814 | bitwise as shipped | none | [3.13](#313-chippewa_2d) |
 | RM-25 | Davis g02 | scope-accepted (7.0.2); refused as delivered (6.7b5) | HEC-RAS example project DavisStormSystem, 6.7b5 | 7.0.1 (2D); 7.0.2 (converted, 2D + pipes) | 2,977 / 5,590 (2 areas) | bitwise (2D and 7.0.2 pipes) | none once converted to 7.0.2 (delivered 6.7b5 refused by pipe File Version rule) | [3.14](#314-davis) |
-| RM-26 | Texas eBFE C (`DMF3 g01`, HUC8 `12050004`) | scope-accepted | public FEMA eBFE S3 (`12050004`), 1 2D/2D connection | 7.0.1 Mapper (`n=3`, CLB-04) | 440,086 real cells | bitwise, 17/17 datasets | none | [benchmark](benchmarks/2026-12-04-thread-scaling.md) |
-| RM-27 | Texas eBFE D (`DMF2 g01`, HUC8 `12050004`) | scope-accepted | public FEMA eBFE S3 (`12050004`), 4 2D/2D connections, clone terrain mod | 7.0.1 Mapper (CLB01; `n=3` CLB-04) | 460,815 real cells / 979,858 faces | bitwise 17/17 on CLB01 native; CLB-04 native differed on 1/979,858 faces (2/188.6M profile floats, max 2.4e-4 ft; 1 centroid, 7.2e-4 ft) | native N-2 binary32 station-tie nondeterminism between native runs | [benchmark](benchmarks/2026-12-04-thread-scaling.md) |
-| RM-28 | Texas eBFE Area A (`LBSG_505 g06`, HUC8 `12070205`) | scope-accepted (incomplete public terrain archive) | public FEMA eBFE archive `12070205_Models.zip` (omits original `Terrain.hdf` and 3 mod layers); diagnostic 3-TIFF 10 ft HDEM mosaic | 7.0.1 Mapper on diagnostic 3-TIFF mosaic (CLB01) | 295,350 / 663,778 | excluded from `0.1.0` benchmark; diagnostic 3-TIFF mosaic under default `K(9)` / `--sort introsort` differed on `2,457` cell-volume curves and `6` Stage 1 faces (`2,685` N-3 order-sensitive cells across 203,468 stitch triangles) | `--stitch-tin-type-id 175` reduces cell-volume diffs to `39` vertical equal-hash seam cells (`295,311/295,350`, 99.987%; `295,350/295,350` minima & surface area); `--sort legacy` resolves the `6` Stage 1 faces (`663,778/663,778`, 100% bitwise); original terrain + mods absent from public archive | [benchmark](benchmarks/2026-12-04-thread-scaling.md), [native-defects.md](native-defects.md) |
+| RM-26 | Texas eBFE C (`DMF3 g01`, HUC8 `12050004`) | scope-accepted | public FEMA eBFE S3 (`12050004`), 1 2D/2D connection | 7.0.1 Mapper (`n=3`, win-bench-a) | 440,086 real cells | bitwise, 17/17 datasets | none | [benchmark](benchmarks/2026-12-04-thread-scaling.md) |
+| RM-27 | Texas eBFE D (`DMF2 g01`, HUC8 `12050004`) | scope-accepted | public FEMA eBFE S3 (`12050004`), 4 2D/2D connections, clone terrain mod | 7.0.1 Mapper (win-ref-a; `n=3` win-bench-a) | 460,815 real cells / 979,858 faces | bitwise 17/17 on win-ref-a native; win-bench-a native differed on 1/979,858 faces (2/188.6M profile floats, max 2.4e-4 ft; 1 centroid, 7.2e-4 ft) | native N-2 binary32 station-tie nondeterminism between native runs | [benchmark](benchmarks/2026-12-04-thread-scaling.md) |
+| RM-28 | Texas eBFE Area A (`LBSG_505 g06`, HUC8 `12070205`) | scope-accepted (incomplete public terrain archive) | public FEMA eBFE archive `12070205_Models.zip` (omits original `Terrain.hdf` and 3 mod layers); diagnostic 3-TIFF 10 ft HDEM mosaic | 7.0.1 Mapper on diagnostic 3-TIFF mosaic (win-ref-a) | 295,350 / 663,778 | excluded from `0.1.0` benchmark; diagnostic 3-TIFF mosaic under default `K(9)` / `--sort introsort` differed on `2,457` cell-volume curves and `6` Stage 1 faces (`2,685` N-3 order-sensitive cells across 203,468 stitch triangles) | `--stitch-tin-type-id 175` reduces cell-volume diffs to `39` vertical equal-hash seam cells (`295,311/295,350`, 99.987%; `295,350/295,350` minima & surface area); `--sort legacy` resolves the `6` Stage 1 faces (`663,778/663,778`, 100% bitwise); original terrain + mods absent from public archive | [benchmark](benchmarks/2026-12-04-thread-scaling.md), [native-defects.md](native-defects.md) |
 | RM-29 | Texas eBFE Area B (`LBSG_504 g05`, HUC8 `12070205`) | scope-accepted (incomplete public terrain archive; not run) | public FEMA eBFE archive `12070205_Models.zip` (omits original `Terrain.hdf` and mod layers) | not run | — | excluded from `0.1.0` benchmark; not run (not included in parity claim) | original terrain + mods absent from public archive | [benchmark](benchmarks/2026-12-04-thread-scaling.md) |
 
 ### 1.2 Controlled cases
@@ -173,7 +173,7 @@ Oracle root: `FAST_PREPROCESS_ORACLE_ROOT`, default a local work folder (moved f
 
 | Item | Record |
 |---|---|
-| Source | USGS ScienceBase Silver Creek `SAFB_RAS2D.g01`, authored 6.4.1; terrains copied from a local work folder Sciencebase Models\…` |
+| Source | USGS ScienceBase Silver Creek `SAFB_RAS2D.g01`, authored 6.4.1; terrains copied from the USGS ScienceBase archive |
 | Native | 7.0.1 Mapper on the converted mesh, 84 s (`usgs-safb\src\SAFB_RAS2D.g01.L.oracle.hdf`); a repeat and a tolerance-0 recompute (`Lt0`) identical. 7.0.2: 3 Mapper runs, identical to each other and to both 7.0.1 oracles in 28/28 datasets |
 | Exercises | 13 modification layers (channels, high ground, bent ground lines, polygon layer `Chan_mods` with control points); 5 terrain sources; clone terrain reached through two HDF5 external links; stitch TIN (2,077 stitch-TIN cells, one order-sensitive: 7808) |
 | History | J: 7.0.1 conversion stalled (the clone targets were missing). K: refused. L: 3 faces, 1 face table, cell 7808 (0.096 ft, 134 ft³). M: all but 2 face stations (1 ulp). N: bitwise in all 9 acceptance datasets |
@@ -185,7 +185,7 @@ Oracle root: `FAST_PREPROCESS_ORACLE_ROOT`, default a local work folder (moved f
 
 | Item | Record |
 |---|---|
-| Source | eBFE UPGU3, authored 6.3.1 (a local work folder Model Organization`) |
+| Source | eBFE UPGU3, authored 6.3.1 (Upper Guadalupe eBFE archive) |
 | Native | 7.0.1 conversion timed out at 7,200 s (J). Oracle: legacy invalidation (11 datasets) of the delivered 6.3.1 `UPGU3.g01.hdf`, then Mapper, 534 s (`ebfe-upgu3\src\UPGU3.g01.L.oracle.hdf`; label stays `HEC-RAS 6.3.1 September 2022`). 7.0.2: 4 Mapper runs |
 | Exercises | 806 RAS Mapper channels (130 without a profile; many bent); SCS infiltration; multi-tile faces with binary32 station ties (477200, 524293, 567582) |
 | History | J: release binary ignored the modifications; against the stored 6.3.1 tables 2,424 cells differed, every one within 152 ft of a modification. L: 637,471 / 637,473 faces, cells bitwise. M: face 567582 (tile order) and 618300 (merge state) fixed. N onward: bitwise |
@@ -293,7 +293,7 @@ are at faces 47150, 233562, 241568, 244975 and 246105. Face 246133 also varies i
 
 | Item | Record |
 |---|---|
-| Source | `T:\FEMA eBFE\Organized\Tickfaw_08070203`, authored 5.0.3; legacy `.tif` land cover reference (R-1) |
+| Source | `<ebfe-root>/Tickfaw_08070203`, authored 5.0.3; legacy `.tif` land cover reference (R-1) |
 | Native | 7.0.1 PC conversion (475 s; faces rebuilt 1,103,693 → 1,098,094), then Mapper; 3 one-worker runs identical; oracle a local work folder, manifest [oracles/ebfe-tickfaw-701.json](../oracles/ebfe-tickfaw-701.json) |
 | Exercises | 512,675 cells; 40 pyramid-level cells; the legacy raster reference rule (fixed in H: the `.tif` reference resolves to the same-stem `.hdf`) |
 | Result | bitwise at every stage, max ulp 0, on the oracle itself since H (G used an `lcref-hdf` copy); with introsort 4 faces differ |
@@ -303,8 +303,8 @@ are at faces 47150, 233562, 241568, 244975 and 246105. Face 246133 also varies i
 
 | Case | Source | Native | Result |
 |---|---|---|---|
-| Lake Maurepas (`ebfe-maurepas`) | `T:\FEMA eBFE\Organized\LakeMaurepas_08070204`, 5.03 text geometry meshed by 7.0.1; 2,746 breaklines | 7.0.1 PC (372 s) and Mapper (289 s) | bitwise at every stage, 597,635 cells (J); in every later J regression |
-| Amite WA2 (`ebfe-amite-wa2`) | `T:\FEMA eBFE\Organized\Amite_08070202\RAS Model\WA2`, 5.0.3; 113 breaklines | PC only (no `.rasmap`, so no Mapper oracle) | bitwise at every stage (J); not in the 19-case J regression set used from M on |
+| Lake Maurepas (`ebfe-maurepas`) | `<ebfe-root>/LakeMaurepas_08070204`, 5.03 text geometry meshed by 7.0.1; 2,746 breaklines | 7.0.1 PC (372 s) and Mapper (289 s) | bitwise at every stage, 597,635 cells (J); in every later J regression |
+| Amite WA2 (`ebfe-amite-wa2`) | `<ebfe-root>/Amite_08070202/RAS Model/WA2`, 5.0.3; 113 breaklines | PC only (no `.rasmap`, so no Mapper oracle) | bitwise at every stage (J); not in the 19-case J regression set used from M on |
 | Bosque, Amite WA1, WA3, WA4, WA5 | eBFE | no oracle: WA1 and WA3 "Error generating Mesh"; WA4, WA5 and Bosque stalled or exceeded the 2 h limit | not validated |
 
 ### 3.9 Bald Eagle dam-break geometries
@@ -416,7 +416,7 @@ tables in one copy and verifies the retained solver connectivity and land-cover
 region tables byte for byte before replacing it.
 
 HEC-RAS 7.0.2 completed Muncie g02/p03 and g04/p04 through
-`RasCmdr.compute_plan` on CLB04 with `Run HTab=-1` and `UNET Use Existing IB Tables=-1`. The
+`RasCmdr.compute_plan` on win-bench-a with `Run HTab=-1` and `UNET Use Existing IB Tables=-1`. The
 input geometry products retained their bytes. The plan HDFs reproduced all 78
 checked geometry datasets for g02 and all 86 for g04. Results matched across
 257 datasets for p03 and 277 for p04. In each plan, the two compute-message
@@ -667,7 +667,7 @@ D1 status record.
 
 The guarded Rust writer was checked on the public **Lateral Structure Overflow Weir**
 example (`LatMultXS.g01.hdf`, unsteady plan `01`) using HEC-RAS 7.0.2 through
-RAS Commander on CLB01. The staged copy had one changed value and one extra
+RAS Commander on win-ref-a. The staged copy had one changed value and one extra
 row in `Cell Value`. The writer restored the native 1,282 rows, verified 26
 written datasets and four native alias paths, and matched the digests of all
 75 untouched dataset paths. The backup matched the staged input byte for byte.
@@ -1239,7 +1239,7 @@ The Wine captures below are retained for historical comparisons.
 | `beaver-slope-4` (Harmonic Friction Slope) | 35 | 45 |
 | `beaver-pressure-weir` | 40 | 45 |
 | `beaver-momentum` | 38 | 38 |
-| Kentwood with 90% maximum weir submergence (Slurm job 82508) | 40 | 46 |
+| Kentwood with 90% maximum weir submergence (cluster replay) | 40 | 46 |
 
 The pressure-weir solver can reuse the preceding split to seed the first
 opening-flow trial when its combined discharge is within 50% of the new
@@ -1621,8 +1621,8 @@ packed endpoints. Curve 50 keeps its computed point at that discharge.
 Both BeaverSALeak arrays match Windows bitwise on both input routes.
 
 Windows HEC-RAS 7.0.2 supplies the reference for culvert rating tables
-and solver handoff. The retained Slurm Wine captures from jobs 82503,
-82522, 82562, and 82586 support cross-runtime comparisons. The Windows
+and solver handoff. Retained Linux Wine captures support cross-runtime
+comparisons. The Windows
 and Wine `Info` and `Values` arrays match bitwise on Multiple Culverts,
 Beaver, the authored-maximum arch, Diamond, BeaverSALeak, normalized
 GroundwaterInterac, Junction Hydraulics `g01` and `g02`,
@@ -1767,7 +1767,7 @@ PumpRule `g01` qualifies the case where the crest and ground share an end statio
 
 The 7.0.2 US-customary 1D scope admits one SA/SA rating family with a level single box barrel, uniform roughness, and a level broad-crested overflow weir. The qualified table uses 50 free-flow rows and 50 submerged curves with 20 requested rows per curve. The compiler brackets the culvert discharge at each pair of stages and alternates linear interpolation and bisection using a 0.001 ft headwater tolerance. Overflow is evaluated at the same stages and added to the barrel discharge. Use the all command with a bundle output and the 1D bundle writer to create the rating datasets and attributes.
 
-The Windows HEC-RAS 7.0.2 Storage Area Hydraulic Connection example (`Beaver_LS_SAConn` g01, plan p01) matched all 51 packed `Info` rows and 714 `Values` rows for `Clv Bayou-Ramden`. Write-back matched all 115 geometry datasets and all 114 geometry attributes. Paired Windows 7.0.2 precompiled solver runs on CLB06 matched all 100 `Results/Unsteady` datasets and all 115 solver-output geometry datasets.
+The Windows HEC-RAS 7.0.2 Storage Area Hydraulic Connection example (`Beaver_LS_SAConn` g01, plan p01) matched all 51 packed `Info` rows and 714 `Values` rows for `Clv Bayou-Ramden`. Write-back matched all 115 geometry datasets and all 114 geometry attributes. Paired Windows 7.0.2 precompiled solver runs on win702-a matched all 100 `Results/Unsteady` datasets and all 115 solver-output geometry datasets.
 
 ### Storage-connection and internal 2D bridge rating families
 
@@ -1822,7 +1822,7 @@ release scope.
 
 ### 13.2 Stock 1D examples on Windows HEC-RAS 7.0.2
 
-RAS Commander rebuilt twelve geometries from the 7.0 example archive on CLB06.
+RAS Commander rebuilt twelve geometries from the 7.0 example archive on win702-a.
 Each capture used the same authored geometry and plan as its earlier Wine run.
 The Rust CLI at `102ecdd77651bd70f19950342242706ad0a78e89` used the strict
 `all --compare --out` path. Nine geometries matched all 568 emitted datasets.

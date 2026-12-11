@@ -72,7 +72,7 @@ MODELS = {
     },
     "tickfaw": {
         "workspace": Path(r"a local work folder"),
-        "source": Path(r"T:\FEMA eBFE\Organized\Tickfaw_08070203\RAS Model\Tickfaw"),
+        "source": Path(os.environ.get("RAS_COMMANDER_EBFE_ROOT", ".")) / "Tickfaw_08070203" / "RAS Model" / "Tickfaw",
         "project_dir": "src", "project": "TickfawRASLSModel", "geom": "g05", "plan": "13",
         "delivered_version": "5.0.3",
         "dependencies": ["Terrain/Terrain_Repaired.hdf"],

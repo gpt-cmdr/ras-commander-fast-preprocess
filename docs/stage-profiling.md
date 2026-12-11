@@ -8,7 +8,7 @@ Machine-readable results: [evidence/stage-profile-701.json](../evidence/stage-pr
 
 [scripts/profile_stages.py](../scripts/profile_stages.py) calls the public RAS Commander API `RasMap.recompute_property_tables()` with `hecras_version="7.0.1"` on a fresh disposable copy of each fixture for every run. HEC-RAS was not modified or invoked by any other route.
 
-- **Staging.** Each run copies the geometry HDF, authored geometry, project, `.rasmap`, the oracle manifest's declared dependencies and the terrain/classification companion files (`.vrt`, `.tif`, `.hdf`, `.prj`) into a new folder. Primary runs use a temporary folder on local NVMe (`C:\`). One comparison run stages `bald-eagle-701` under `working\` on the SMB-backed `H:\` drive. The staged geometry HDF must match the oracle's full-file SHA-256 before the run starts. All staged copies are deleted after the run.
+- **Staging.** Each run copies the geometry HDF, authored geometry, project, `.rasmap`, the oracle manifest's declared dependencies and the terrain/classification companion files (`.vrt`, `.tif`, `.hdf`, `.prj`) into a new folder. Primary runs use a temporary folder on local NVMe. One comparison run stages `bald-eagle-701` under `working\` on an SMB-backed network share. The staged geometry HDF must match the oracle's full-file SHA-256 before the run starts. All staged copies are deleted after the run.
 - **Stage timing.** Stage times are parsed from the native Mapper log lines `LAYER=2D Face Profiles Time (1/4)`, `LAYER=2D Manning's n layer time (2/4)`, `LAYER=2D Face Tables time (3/4)`, `LAYER=2D Cell Tables time (4/4)` and `2D Flow Area '<name>' tables complete`. HEC-RAS reports them at 0.01 s resolution. "Other" is the 2D total minus the four stages (finalization inside the area pass). The timers include any I/O performed within each phase.
 - **Wall and startup.** Wall time is measured around the API call only; staging, workload inspection and oracle capture are outside the timer. Startup/teardown is wall time minus the native 2D total: worker launch, HDF runtime verification, file open/close and any work outside the 2D area pass.
 - **Worker limit.** The script patches `_native_worker_environment.worker_environment` so the child receives the chosen managed worker limit (1 for primary runs, 4 for the scaling check). As noted in the [native worker sweep](native-worker-sweep.md), this limits CLR pool workers, not the invoking thread or other OS threads.
@@ -107,9 +107,9 @@ Stage 1 scales with the worker limit; Stages 2–4 change little. At four worker
 
 ## SMB comparison
 
-`bald-eagle-701`, one worker; one SMB run (`H:\`) compared with the local NVMe median.
+`bald-eagle-701`, one worker; one SMB run compared with the local NVMe median.
 
-| Metric | Local NVMe (median) | SMB `H:\` | Difference |
+| Metric | Local NVMe (median) | SMB share | Difference |
 |---|---:|---:|---:|
 | Wall (s) | 14.49 | 14.79 | +0.30 s (+2.0%) |
 | Startup/teardown (s) | 1.98 | 2.39 | +0.41 s |

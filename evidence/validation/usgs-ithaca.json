@@ -1,17 +1,17 @@
 {
   "case": "usgs-ithaca",
-  "source": "a local work folder Sciencebase Models\\Cayuga Inlet NY\\IthacaInun_HECRAS_Model",
+  "source": null,
   "geometry": "IthacaInun.g01",
   "prep_done": {
     "case": "usgs-ithaca",
     "step": "prep",
-    "source": "a local work folder Sciencebase Models\\Cayuga Inlet NY\\IthacaInun_HECRAS_Model",
+    "source": null,
     "features_note": "",
     "copy": {
       "robocopy_rc": 1,
       "seconds": 0.5,
       "copied_bytes": 120810605,
-      "delivered_hdf": "a local work folder",
+      "delivered_hdf": null,
       "delivered_sha256": "3aa0ca298a65e94e5f25dd9bad3e4061403136027055502eb232a22942ccf094"
     },
     "delivered_inventory": {

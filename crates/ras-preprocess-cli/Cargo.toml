@@ -17,11 +17,11 @@ name = "ras-preprocess"
 path = "src/main.rs"
 
 [dependencies]
-ras-commander-fast-preprocess-xs = { path = "../ras-preprocess-xs", version = "0.1.0" }
+ras-commander-fast-preprocess-xs = { path = "../ras-preprocess-xs", version = "0.2.0" }
 ras-commander-fast-preprocess-hdf.workspace = true
 ras-commander-fast-preprocess-terrain.workspace = true
-ras-commander-fast-preprocess-stage4 = { path = "../ras-preprocess-stage4", version = "0.1.0" }
-ras-commander-fast-preprocess-core = { path = "../ras-preprocess-core", version = "0.1.0", features = ["rayon"] }
+ras-commander-fast-preprocess-stage4 = { path = "../ras-preprocess-stage4", version = "0.2.0" }
+ras-commander-fast-preprocess-core = { path = "../ras-preprocess-core", version = "0.2.0", features = ["rayon"] }
 rayon.workspace = true
 anyhow.workspace = true
 clap.workspace = true
@@ -30,5 +30,5 @@ serde_json.workspace = true
 tempfile = "3"
 jiff = "1.1"
 sha2 = "0.10"
-ras-commander-fast-preprocess-pipes = { path = "../ras-preprocess-pipes", version = "0.1.0" }
-ras-commander-fast-preprocess-structures = { path = "../ras-preprocess-structures", version = "0.1.0" }
+ras-commander-fast-preprocess-pipes = { path = "../ras-preprocess-pipes", version = "0.2.0" }
+ras-commander-fast-preprocess-structures = { path = "../ras-preprocess-structures", version = "0.2.0" }

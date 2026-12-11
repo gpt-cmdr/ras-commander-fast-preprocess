@@ -1,11 +1,11 @@
 {
   "case": "lwi-elc-g03",
-  "source": "L:\\USB_Archive\\Region 6\\ELC_Design_Storm_20250628\\Model\\EC_RAS",
+  "source": "<lwi-archive>/Region 6/ELC_Design_Storm_20250628/Model/EC_RAS",
   "geometry": "EC_ELouisianaCoastal.g03",
   "prep_done": {
     "case": "lwi-elc-g03",
     "step": "prep",
-    "source": "L:\\USB_Archive\\Region 6\\ELC_Design_Storm_20250628\\Model\\EC_RAS",
+    "source": "<lwi-archive>/Region 6/ELC_Design_Storm_20250628/Model/EC_RAS",
     "features_note": "",
     "copy": {
       "robocopy_rc": 1,

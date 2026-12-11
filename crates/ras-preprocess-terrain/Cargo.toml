@@ -16,7 +16,7 @@ categories.workspace = true
 terrio.workspace = true
 thiserror.workspace = true
 # Stage 2 (classification layers): workstream B.
-ras-commander-fast-preprocess-core = { path = "../ras-preprocess-core", version = "0.1.0", features = ["rayon"] }
+ras-commander-fast-preprocess-core = { path = "../ras-preprocess-core", version = "0.2.0", features = ["rayon"] }
 ras-commander-fast-preprocess-hdf.workspace = true
 rayon.workspace = true
 # Fast classification-tile decode (workstream E); the version terrio already builds.

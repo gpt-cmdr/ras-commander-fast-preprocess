@@ -6,12 +6,24 @@
   "binary_sha256": "e6885d166937527245f6d25b1de256302ea570442dcc07a64e4b50f71b7a7012",
   "reference": "7.0.2",
   "reference_platform": "Windows",
-  "reference_root": "H:\\Testing\\fp-geometry-refs",
+  "reference_root": null,
   "receipt": {
     "name": "sweep-69-receipt-0ab5254.json",
     "sha256": "7daecb377d832387da391b68d058eb1daa6f48bd00dca14f11b85fa09462ab24"
   },
-  "provenance_scope": "Top-level engine, binary_sha256, reference_root, and receipt describe the 69 stock HEC example rows. Non-stock rows carry row-level replay_engine and replay_binary_sha256 and are retained outside reference_root by geometry_reference.sha256 and source_host.",
+  "provenance_scope": "Top-level engine, binary_sha256, and receipt describe the 69 stock HEC example rows verified in the baseline sweep (re-verified on the 0.2.0 release candidate; see docs/equivalence.md). Non-stock rows carry row-level replay_engine and replay_binary_sha256. Local reference paths are omitted from the public ledger; references are identified by geometry_reference.sha256 and source_host.",
+  "release_reverification": {
+    "version": "0.2.0-rc",
+    "platform": "Linux x86_64",
+    "reference_platform": "Windows HEC-RAS 7.0.2",
+    "binary_sha256": "9d1a3931e78cbff37115ca5a04160cbeee6e1b2964312272c4afa0137af5fb68",
+    "receipt_name": "rc020-replay70-receipt.json",
+    "receipt_sha256": "d014062e05225ef556b730136bf40e57273a5f437bd49b6c2ca1af8e247b48b8",
+    "total": 70,
+    "bitwise": 53,
+    "refused": 17,
+    "changed_vs_baseline": 0
+  },
   "counts": {
     "total": 70,
     "bitwise": 53,
@@ -39,9 +51,9 @@
       "bitwise_datasets": 21,
       "windows_hdf_sha256": "51728ee1c480a0c534e4cbf360703d2d77147a6a8005aa6776c28fbc03295f93",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\baldeaglecrkmulti2d\\BaldEagleDamBrk.g01.hdf",
+        "path": null,
         "sha256": "51728ee1c480a0c534e4cbf360703d2d77147a6a8005aa6776c28fbc03295f93",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": true,
@@ -70,9 +82,9 @@
       "bitwise_datasets": 20,
       "windows_hdf_sha256": "4edc05de677c9d961a6c999797bec73fce8277d0574a6cb154dd6dc3ed4f4b1a",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\baldeaglecrkmulti2d\\BaldEagleDamBrk.g03.hdf",
+        "path": null,
         "sha256": "4edc05de677c9d961a6c999797bec73fce8277d0574a6cb154dd6dc3ed4f4b1a",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": false,
@@ -139,9 +151,9 @@
       "bitwise_datasets": 28,
       "windows_hdf_sha256": "81b05041688362b86e41a0b862236018d26d883e18f9cfec820e24c497715771",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\baldeaglecrkmulti2d\\BaldEagleDamBrk.g09.hdf",
+        "path": null,
         "sha256": "81b05041688362b86e41a0b862236018d26d883e18f9cfec820e24c497715771",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": false,
@@ -189,9 +201,9 @@
       "bitwise_datasets": 24,
       "windows_hdf_sha256": "b808e3a08be0d1b79b31ea6bd8bd8db1aa702194cf38b195da5e453f8c107bf9",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\baldeaglecrkmulti2d\\BaldEagleDamBrk.g11.hdf",
+        "path": null,
         "sha256": "b808e3a08be0d1b79b31ea6bd8bd8db1aa702194cf38b195da5e453f8c107bf9",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": false,
@@ -225,9 +237,9 @@
       "bitwise_datasets": 13,
       "windows_hdf_sha256": "fd7c5c5401d264e61e12398d6389e7d656e2a16848789174c8a7f196d31a1762",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\baldeaglecrkmulti2d\\BaldEagleDamBrk.g12.hdf",
+        "path": null,
         "sha256": "fd7c5c5401d264e61e12398d6389e7d656e2a16848789174c8a7f196d31a1762",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": false,
@@ -256,9 +268,9 @@
       "bitwise_datasets": 21,
       "windows_hdf_sha256": "49e4901fda12d987f4489b2ca6b34248e502cdcc50ce20df4967fdb2173a8f96",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\baldeaglecrkmulti2d\\BaldEagleDamBrk.g13.hdf",
+        "path": null,
         "sha256": "49e4901fda12d987f4489b2ca6b34248e502cdcc50ce20df4967fdb2173a8f96",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": false,
@@ -325,9 +337,9 @@
       "bitwise_datasets": 64,
       "windows_hdf_sha256": "d35ae73d44032da7c8d6e53ea9dbcb84864f1bcc0d742474d6bb991c9b80380d",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\contractionexpansionminorlosses\\ContExp.g01.hdf",
+        "path": null,
         "sha256": "d35ae73d44032da7c8d6e53ea9dbcb84864f1bcc0d742474d6bb991c9b80380d",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -349,9 +361,9 @@
       "bitwise_datasets": 64,
       "windows_hdf_sha256": "9452f95fa122d32f4fc6a225c96d79990794e55578d28ab4e00365a0f7a7027f",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\contractionexpansionminorlosses\\ContExp.g02.hdf",
+        "path": null,
         "sha256": "9452f95fa122d32f4fc6a225c96d79990794e55578d28ab4e00365a0f7a7027f",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -373,9 +385,9 @@
       "bitwise_datasets": 64,
       "windows_hdf_sha256": "29ccb0f1987829013aa311a5c9feeecc69d169bc635d2f974ec27609b72e193e",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\contractionexpansionminorlosses\\ContExp.g03.hdf",
+        "path": null,
         "sha256": "29ccb0f1987829013aa311a5c9feeecc69d169bc635d2f974ec27609b72e193e",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -397,9 +409,9 @@
       "bitwise_datasets": 66,
       "windows_hdf_sha256": "213ce6f634a07a5791ef075624c35ca99d7e505d24a397cf399ded00b620a4f2",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\culvert-hydraulics\\Beav_Culvert.g01.hdf",
+        "path": null,
         "sha256": "213ce6f634a07a5791ef075624c35ca99d7e505d24a397cf399ded00b620a4f2",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -421,9 +433,9 @@
       "bitwise_datasets": 66,
       "windows_hdf_sha256": "652a4c8dc2d3e26c36b1090dc51e2d08a3571fa94311258bfd2442be92f904db",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\culverts-with-flap-gates\\CulvertFlap.g01.hdf",
+        "path": null,
         "sha256": "652a4c8dc2d3e26c36b1090dc51e2d08a3571fa94311258bfd2442be92f904db",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -502,9 +514,9 @@
       "bitwise_datasets": 64,
       "windows_hdf_sha256": "a0b2487c66371d7d39c5c0b9226ab17d3992b8f4e74007c2a6992ba490f6b682",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\elevation-controled-gates\\ElevControledGates.g01.hdf",
+        "path": null,
         "sha256": "a0b2487c66371d7d39c5c0b9226ab17d3992b8f4e74007c2a6992ba490f6b682",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -545,9 +557,9 @@
       "bitwise_datasets": 66,
       "windows_hdf_sha256": "201ce37f61a2376b968f5321a955230afe1ad53db56151caf6ce0811861e724a",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\example-18-advanced-inline-structure\\InlineStructureE.g01.hdf",
+        "path": null,
         "sha256": "201ce37f61a2376b968f5321a955230afe1ad53db56151caf6ce0811861e724a",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -569,9 +581,9 @@
       "bitwise_datasets": 51,
       "windows_hdf_sha256": "77088f04b69b5d9777f6f48be4847acd35677e6dce3916853357a9e8217c3b7b",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\example-19-hydrologic-routing-modpuls\\ModPulsRoutingTes.g02.hdf",
+        "path": null,
         "sha256": "77088f04b69b5d9777f6f48be4847acd35677e6dce3916853357a9e8217c3b7b",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -593,9 +605,9 @@
       "bitwise_datasets": 51,
       "windows_hdf_sha256": "ec32dc474b5ee38429b167629f70c95176eaed730243fcefb613a9444cb702c5",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\example-19-hydrologic-routing-modpuls\\ModPulsRoutingTes.g03.hdf",
+        "path": null,
         "sha256": "ec32dc474b5ee38429b167629f70c95176eaed730243fcefb613a9444cb702c5",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -617,9 +629,9 @@
       "bitwise_datasets": 64,
       "windows_hdf_sha256": "ea7de6b51df96a6b769b4fb2491e541283067d403d0ec4544633e3288b73018f",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\example-20-hagerlatweir\\HagerLatWeir.g02.hdf",
+        "path": null,
         "sha256": "ea7de6b51df96a6b769b4fb2491e541283067d403d0ec4544633e3288b73018f",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -641,9 +653,9 @@
       "bitwise_datasets": 64,
       "windows_hdf_sha256": "c78f36f295d4890db6f5427c2a329bade51b266bcb036757a84d8751f9a19f75",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\example-20-hagerlatweir\\HagerLatWeir.g04.hdf",
+        "path": null,
         "sha256": "c78f36f295d4890db6f5427c2a329bade51b266bcb036757a84d8751f9a19f75",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -665,9 +677,9 @@
       "bitwise_datasets": 64,
       "windows_hdf_sha256": "6649117af37bda9221c33870457b52ae4db43c9b2621b0cadab790b5ab4dfc90",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\example-20-hagerlatweir\\HagerLatWeir.g05.hdf",
+        "path": null,
         "sha256": "6649117af37bda9221c33870457b52ae4db43c9b2621b0cadab790b5ab4dfc90",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -689,9 +701,9 @@
       "bitwise_datasets": 64,
       "windows_hdf_sha256": "f19a1505256af057700453ef079b1bb2b5dfcad4e153e8279069f7a2d064410c",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\example-21-overflow-gates\\Overflow.g01.hdf",
+        "path": null,
         "sha256": "f19a1505256af057700453ef079b1bb2b5dfcad4e153e8279069f7a2d064410c",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -713,9 +725,9 @@
       "bitwise_datasets": 64,
       "windows_hdf_sha256": "cfa95f06280df98d19bfafda5e0101785455ae7daf51f36b7fe39e1a11d8b2f8",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\example-21-overflow-gates\\Overflow.g02.hdf",
+        "path": null,
         "sha256": "cfa95f06280df98d19bfafda5e0101785455ae7daf51f36b7fe39e1a11d8b2f8",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -737,9 +749,9 @@
       "bitwise_datasets": 67,
       "windows_hdf_sha256": "ee9f0a3616a59f663205e67d06649da851372b61ce88f79f3b7e4926292f8136",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\example-21-overflow-gates\\Overflow.g03.hdf",
+        "path": null,
         "sha256": "ee9f0a3616a59f663205e67d06649da851372b61ce88f79f3b7e4926292f8136",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -761,9 +773,9 @@
       "bitwise_datasets": 64,
       "windows_hdf_sha256": "90d7cd01bc9af608348bfbdfe9351d759a556da600381424e64350d18d70b7a7",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\example-21-overflow-gates\\Overflow.g04.hdf",
+        "path": null,
         "sha256": "90d7cd01bc9af608348bfbdfe9351d759a556da600381424e64350d18d70b7a7",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -785,9 +797,9 @@
       "bitwise_datasets": 64,
       "windows_hdf_sha256": "49d80f1b43121561d030f92f45701c67addba0efea15d829d609f218bfdd5126",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\example-21-overflow-gates\\Overflow.g05.hdf",
+        "path": null,
         "sha256": "49d80f1b43121561d030f92f45701c67addba0efea15d829d609f218bfdd5126",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -809,9 +821,9 @@
       "bitwise_datasets": 68,
       "windows_hdf_sha256": "3ed3f1d682dc5db8303e2bb8281953a9462421da9c849a541e3f5147f41e4bee",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\example-22-groundwater-interflow\\BeaverSALeak.g01.hdf",
+        "path": null,
         "sha256": "3ed3f1d682dc5db8303e2bb8281953a9462421da9c849a541e3f5147f41e4bee",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -833,9 +845,9 @@
       "bitwise_datasets": 68,
       "windows_hdf_sha256": "b9e87e0a0271284676fcff1d34eda272eeb6c16a6da0869399b71d37c3d04fb1",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\example-22-groundwater-interflow\\GroundwaterInterac.g01.hdf",
+        "path": null,
         "sha256": "b9e87e0a0271284676fcff1d34eda272eeb6c16a6da0869399b71d37c3d04fb1",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -876,9 +888,9 @@
       "bitwise_datasets": 69,
       "windows_hdf_sha256": "02e70a114fe6294e68d42a39d23f0757b48b5bf5e48c7ad9a182715231649e3e",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\example-23-urban-modeling\\OrleansEx.g04.hdf",
+        "path": null,
         "sha256": "02e70a114fe6294e68d42a39d23f0757b48b5bf5e48c7ad9a182715231649e3e",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -900,9 +912,9 @@
       "bitwise_datasets": 105,
       "windows_hdf_sha256": "b8aa46bb4b923dd17d821b29e2c4f1925fc2ae674642cd62ab213edc07516e37",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\example-24-mannings-n-calibration\\Manning'snCalibra.g01.hdf",
+        "path": null,
         "sha256": "b8aa46bb4b923dd17d821b29e2c4f1925fc2ae674642cd62ab213edc07516e37",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -924,9 +936,9 @@
       "bitwise_datasets": 64,
       "windows_hdf_sha256": "ae26550c11ee5f5a7f279c35b6ffe203502e58a3b3a2c298f326ea969bf27287",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\inline-structure-with-gated-spillways\\Inline_3Gates.g01.hdf",
+        "path": null,
         "sha256": "ae26550c11ee5f5a7f279c35b6ffe203502e58a3b3a2c298f326ea969bf27287",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -948,9 +960,9 @@
       "bitwise_datasets": 64,
       "windows_hdf_sha256": "32c9894de82c77bc1352867ce26dd4e103bc5e4fa2f182db783dd96703cd0a9b",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\internal-stage-and-flow-boundary-condition\\IBStageFlowTest.g01.hdf",
+        "path": null,
         "sha256": "32c9894de82c77bc1352867ce26dd4e103bc5e4fa2f182db783dd96703cd0a9b",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -1010,9 +1022,9 @@
       "bitwise_datasets": 66,
       "windows_hdf_sha256": "ef525ff160015d76bad194b4dcb828b2fbaf4b7505109f672b51355885648c2b",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\lateral-strcuture-with-gates\\TwoGateGrps.g01.hdf",
+        "path": null,
         "sha256": "ef525ff160015d76bad194b4dcb828b2fbaf4b7505109f672b51355885648c2b",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -1053,9 +1065,9 @@
       "bitwise_datasets": 66,
       "windows_hdf_sha256": "116c90c7e9f9673b355f0205aef9e23929a11590cef9601c63b50a3638125f9c",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\lateral-structure-overflow-weir\\LatMultXS.g01.hdf",
+        "path": null,
         "sha256": "116c90c7e9f9673b355f0205aef9e23929a11590cef9601c63b50a3638125f9c",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -1077,9 +1089,9 @@
       "bitwise_datasets": 66,
       "windows_hdf_sha256": "b6716ee4f5b84b2e29e3097fa7dd91ce2f9407dc3049e77f96e71583dac413cf",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\lateral-structure-with-culverts\\LatWeirCulverts.g01.hdf",
+        "path": null,
         "sha256": "b6716ee4f5b84b2e29e3097fa7dd91ce2f9407dc3049e77f96e71583dac413cf",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -1101,9 +1113,9 @@
       "bitwise_datasets": 66,
       "windows_hdf_sha256": "7ce2d363c02e762c0090c7384ffe2d8ce16b30150d7101e40420763f84fc6a80",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\lateral-structure-with-culverts-and-gates\\Beav_Lateral.g01.hdf",
+        "path": null,
         "sha256": "7ce2d363c02e762c0090c7384ffe2d8ce16b30150d7101e40420763f84fc6a80",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -1125,9 +1137,9 @@
       "bitwise_datasets": 66,
       "windows_hdf_sha256": "8ac2e39bf221bee3acec153a6f9348491572b63497f3479879f6e8c7b8245db9",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\levee-breaching\\LeveeBreach.g01.hdf",
+        "path": null,
         "sha256": "8ac2e39bf221bee3acec153a6f9348491572b63497f3479879f6e8c7b8245db9",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -1149,9 +1161,9 @@
       "bitwise_datasets": 51,
       "windows_hdf_sha256": "9d523c76074811bcf4b7e66d1a620a7fb9f7d7e406a1b70aba9bdc093113a6fc",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\mixed-flow-regime\\MixedFlow.g01.hdf",
+        "path": null,
         "sha256": "9d523c76074811bcf4b7e66d1a620a7fb9f7d7e406a1b70aba9bdc093113a6fc",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -1192,9 +1204,9 @@
       "bitwise_datasets": 67,
       "windows_hdf_sha256": "44410b32d44d03ff9c655154f55b6378e1a16796060d216514be0b8c8ad42835",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\muncie\\Muncie.g01.hdf",
+        "path": null,
         "sha256": "44410b32d44d03ff9c655154f55b6378e1a16796060d216514be0b8c8ad42835",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -1216,9 +1228,9 @@
       "bitwise_datasets": 78,
       "windows_hdf_sha256": "e393ffbe364fc9792efc2914782d589cca74c0ae0b95a3186fb6d40f9d83c9ed",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\muncie\\Muncie.g02.hdf",
+        "path": null,
         "sha256": "e393ffbe364fc9792efc2914782d589cca74c0ae0b95a3186fb6d40f9d83c9ed",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": false,
@@ -1247,9 +1259,9 @@
       "bitwise_datasets": 86,
       "windows_hdf_sha256": "4beab591c1fe7cc56ac08b71465875e0351c1f83646d7f9d9f402b59a1ac1c94",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\muncie\\Muncie.g04.hdf",
+        "path": null,
         "sha256": "4beab591c1fe7cc56ac08b71465875e0351c1f83646d7f9d9f402b59a1ac1c94",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": false,
@@ -1278,9 +1290,9 @@
       "bitwise_datasets": 64,
       "windows_hdf_sha256": "8e52fed39918830e3f836a3dbd2e506de8bb8776ba1c6f471ad2113ded7b694e",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\navigationdam\\ROCK_TEST.g02.hdf",
+        "path": null,
         "sha256": "8e52fed39918830e3f836a3dbd2e506de8bb8776ba1c6f471ad2113ded7b694e",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -1302,9 +1314,9 @@
       "bitwise_datasets": 64,
       "windows_hdf_sha256": "b93e26a878cb1599ebb0f0e98ad711c6e5ef1c43b155ac7d886ba2e94f1c7224",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\navigationdam\\StPaul.g02.hdf",
+        "path": null,
         "sha256": "b93e26a878cb1599ebb0f0e98ad711c6e5ef1c43b155ac7d886ba2e94f1c7224",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -1326,9 +1338,9 @@
       "bitwise_datasets": 67,
       "windows_hdf_sha256": "80ce86c8b40c791b75efd0a011d41c5bbb154887739b4ea0820a27fe2420758f",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\pumping-station\\Pumps.g01.hdf",
+        "path": null,
         "sha256": "80ce86c8b40c791b75efd0a011d41c5bbb154887739b4ea0820a27fe2420758f",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -1350,9 +1362,9 @@
       "bitwise_datasets": 65,
       "windows_hdf_sha256": "e9ad4e03a9adbaf8cf386168cbbc8d29dd5eb63b92a36382622efc96510b2518",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\pumping-station-with-rules\\PumpRule.g01.hdf",
+        "path": null,
         "sha256": "e9ad4e03a9adbaf8cf386168cbbc8d29dd5eb63b92a36382622efc96510b2518",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -1374,9 +1386,9 @@
       "bitwise_datasets": 67,
       "windows_hdf_sha256": "e19332c82e1960988b7d2225bca3ba6dd2effee9c681ef1eca4533f7efd2034f",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\pumping-station-with-rules\\Pumps.g01.hdf",
+        "path": null,
         "sha256": "e19332c82e1960988b7d2225bca3ba6dd2effee9c681ef1eca4533f7efd2034f",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -1417,9 +1429,9 @@
       "bitwise_datasets": 67,
       "windows_hdf_sha256": "a9f9db74101abd9629067c333ec7a6fa90911c42e3a9a8e3eb51ade920f14914",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\rule-operations\\RuleAndTimeSeries.g01.hdf",
+        "path": null,
         "sha256": "a9f9db74101abd9629067c333ec7a6fa90911c42e3a9a8e3eb51ade920f14914",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -1441,9 +1453,9 @@
       "bitwise_datasets": 64,
       "windows_hdf_sha256": "e19855982320a1674788e071b8665b6eab39af8d280b35df5e8c14d69d3eaf33",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\rule-operations\\RulePoolAndLat.g01.hdf",
+        "path": null,
         "sha256": "e19855982320a1674788e071b8665b6eab39af8d280b35df5e8c14d69d3eaf33",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -1465,9 +1477,9 @@
       "bitwise_datasets": 64,
       "windows_hdf_sha256": "3996256dec85fe37423ffab5d570e2b80ef0337b96530b44744967db60ae48be",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\rule-operations\\RuleTimeofDay.g01.hdf",
+        "path": null,
         "sha256": "3996256dec85fe37423ffab5d570e2b80ef0337b96530b44744967db60ae48be",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -1489,9 +1501,9 @@
       "bitwise_datasets": 66,
       "windows_hdf_sha256": "2cec29b36223ed3ec50f46855b5a83b80de47930137731428b690f7e821085e3",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\simplified-physical-breaching\\LeveeBreachErosion.g01.hdf",
+        "path": null,
         "sha256": "2cec29b36223ed3ec50f46855b5a83b80de47930137731428b690f7e821085e3",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -1532,9 +1544,9 @@
       "bitwise_datasets": 67,
       "windows_hdf_sha256": "c9a3b54b4d6d0368f8c9dbb7b2fb1f13247331d8bf6950d69cf111a5d260f4c6",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\simplified-physical-breaching\\L40_Levee_Outflow_H.g02.hdf",
+        "path": null,
         "sha256": "c9a3b54b4d6d0368f8c9dbb7b2fb1f13247331d8bf6950d69cf111a5d260f4c6",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -1556,9 +1568,9 @@
       "bitwise_datasets": 69,
       "windows_hdf_sha256": "94c5bfce9984e9a4ff9ba9a24de99e40e8617cc2b72be46c997bc433fb7d33d7",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\storage-area-hydraulic-connection\\Beaver_LS_SAConn.g01.hdf",
+        "path": null,
         "sha256": "94c5bfce9984e9a4ff9ba9a24de99e40e8617cc2b72be46c997bc433fb7d33d7",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -1580,9 +1592,9 @@
       "bitwise_datasets": 63,
       "windows_hdf_sha256": "df02fa41189cc74beb6eab989debe0e09fa79dbc75af6ef19de095ac092ef84b",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\ungagedareainflows\\Ungaged_area.g02.hdf",
+        "path": null,
         "sha256": "df02fa41189cc74beb6eab989debe0e09fa79dbc75af6ef19de095ac092ef84b",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -1623,9 +1635,9 @@
       "bitwise_datasets": 66,
       "windows_hdf_sha256": "835f350ab4f02a4e583b849f0be86335956201c2254dbccff0a33fe5e6778f7b",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\unsteady-sediment-with-concentration-rules\\SedRuleLat.g03.hdf",
+        "path": null,
         "sha256": "835f350ab4f02a4e583b849f0be86335956201c2254dbccff0a33fe5e6778f7b",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": null
@@ -1647,9 +1659,9 @@
       "bitwise_datasets": 22,
       "windows_hdf_sha256": "68f59eb34746cfc5efc500984251e375ea94e20c3b3e07d3781187901802c055",
       "geometry_reference": {
-        "path": "H:\\Testing\\fp-geometry-refs\\weise-2d\\Weise.g08.hdf",
+        "path": null,
         "sha256": "68f59eb34746cfc5efc500984251e375ea94e20c3b3e07d3781187901802c055",
-        "source_host": "CLB-06",
+        "source_host": "win702-a",
         "fp_commit": "0ab5254d0ae7b4b0d2bad7477364d88f24ca0f0e"
       },
       "mesh_date_matches_text": false,
@@ -1680,7 +1692,7 @@
       "geometry_reference": {
         "path": null,
         "sha256": "60aaf1e6e1aade33eb2e8deb09b91c60b7a6fc4f33de5eca5320f7d0fc2dc6c1",
-        "source_host": "FPC-CORES-901",
+        "source_host": "win702-b",
         "fp_commit": "1e7ddd0ed11f1addf0d18a0599d6c7f6fdaa31c1"
       },
       "mesh_date_matches_text": true,

@@ -56,6 +56,7 @@ from ebfe_inventory import inventory  # noqa: E402
 from data_roots import ORACLE_ROOT, require_local, stage_tree  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
+EBFE_ROOT = Path(os.environ.get("RAS_COMMANDER_EBFE_ROOT", "."))
 ROOT = Path(os.environ.get("VALIDATION_ROOT", r"a local work folder"))
 CLI = Path(os.environ.get("RAS_PREPROCESS_BIN", r"a local work folder"))
 EVIDENCE = REPO / "evidence" / "validation"
@@ -83,7 +84,8 @@ SI_VARIANTS = SMALL_VARIANTS + [{"name": "introsort-us", "sort": "introsort", "u
 CLC_VARIANTS = SMALL_VARIANTS + [{"name": "corrected", "sort": "introsort", "mode": "corrected"}]
 LARGE_VARIANTS = [{"name": "introsort", "sort": "introsort", "primary": True}]
 
-L = Path(r"L:\USB_Archive")
+L = Path(os.environ.get("LWI_ARCHIVE_ROOT", "<lwi-archive>"))
+SCIENCEBASE_ROOT = Path(os.environ.get("RAS_SCIENCEBASE_ROOT", "<sciencebase-root>"))
 CASES = {c["id"]: c for c in [
     # --- RasExamples (7.0 example set) ---
     case("be-g01", BE, "BaldEagleDamBrk", "g01", "01"),
@@ -107,33 +109,33 @@ CASES = {c["id"]: c for c in [
     case("be-g09-clcmfn", BE, "BaldEagleDamBrk", "g09", "03", variants=CLC_VARIANTS,
          settings={"spatially_varied_mann_on_faces": True, "composite_classification": True}),
     # --- LWI ---
-    case("lwi-elc-g03", L / r"Region 6\ELC_Design_Storm_20250628\Model\EC_RAS", "EC_ELouisianaCoastal", "g03"),
-    case("lwi-bt-g17", L / r"Region 5\TO4_Final_Deliverables\BayouTeche\Models\HEC-RAS\DesignStorm",
+    case("lwi-elc-g03", L / "Region 6/ELC_Design_Storm_20250628/Model/EC_RAS", "EC_ELouisianaCoastal", "g03"),
+    case("lwi-bt-g17", L / "Region 5/TO4_Final_Deliverables/BayouTeche/Models/HEC-RAS/DesignStorm",
          "BT_BayouTeche", "g17", variants=LARGE_VARIANTS, copy="targeted", timeout=14400, max_wait=14400),
-    case("lwi-lg-g02", L / r"Region 6\LG_Design_Storm_20250628\HUC8_08070300\LG_RAS", "LG_08070300", "g02", copy="targeted",
+    case("lwi-lg-g02", L / "Region 6/LG_Design_Storm_20250628/HUC8_08070300/LG_RAS", "LG_08070300", "g02", copy="targeted",
          variants=LARGE_VARIANTS, timeout=14400, max_wait=14400),
-    case("lwi-ve-g01", L / r"Region 5\TO4_Final_Deliverables\Vermilion\R05_VE_HEC-RAS\Final Design Storm",
+    case("lwi-ve-g01", L / "Region 5/TO4_Final_Deliverables/Vermilion/R05_VE_HEC-RAS/Final Design Storm",
          "VE_VermilionRiver", "g01", variants=LARGE_VARIANTS, copy="targeted", timeout=14400, max_wait=14400),
-    case("lwi-ta-chappepeela", L / r"Region 7\Tangipahoa\Models\RAS\TA_ChappepeelaCreek", "TA_ChappepeelaCreek",
+    case("lwi-ta-chappepeela", L / "Region 7/Tangipahoa/Models/RAS/TA_ChappepeelaCreek", "TA_ChappepeelaCreek",
          "g01", copy="targeted"),
     # --- eBFE / BLE and other public models ---
-    case("ebfe-amite-wa1", r"T:\FEMA eBFE\Organized\Amite_08070202\RAS Model\WA1", "WA1_LA", "g01",
+    case("ebfe-amite-wa1", str(EBFE_ROOT / "Amite_08070202/RAS Model/WA1"), "WA1_LA", "g01",
          xd=["SOURCE"]),
-    case("ebfe-amite-wa2", r"T:\FEMA eBFE\Organized\Amite_08070202\RAS Model\WA2", "WA2", "g01",
+    case("ebfe-amite-wa2", str(EBFE_ROOT / "Amite_08070202/RAS Model/WA2"), "WA2", "g01",
          xd=["SOURCE"], variants=LARGE_VARIANTS),
-    case("ebfe-amite-wa4", r"T:\FEMA eBFE\Organized\Amite_08070202\RAS Model\WA4", "WA4", "g01", copy="targeted",
+    case("ebfe-amite-wa4", str(EBFE_ROOT / "Amite_08070202/RAS Model/WA4"), "WA4", "g01", copy="targeted",
          xd=["SOURCE"], variants=LARGE_VARIANTS, timeout=14400, max_wait=14400),
-    case("ebfe-maurepas", r"T:\FEMA eBFE\Organized\LakeMaurepas_08070204\RAS Model\Hydraulics",
+    case("ebfe-maurepas", str(EBFE_ROOT / "LakeMaurepas_08070204/RAS Model/Hydraulics"),
          "Lake_Maurepas", "g01", max_wait=7200),
-    case("ebfe-upgu3", r"a local work folder Model Organization\Organized\UpperGuadalupe_12100201\RAS Model\UPGU3",
+    case("ebfe-upgu3", str(EBFE_ROOT / "UpperGuadalupe_12100201/RAS Model/UPGU3"),
          "UPGU3", "g01", variants=LARGE_VARIANTS, timeout=14400, max_wait=14400),
-    case("ebfe-cummins10m", r"a local work folder", "Cummins2D", "g01", "01",
+    case("ebfe-cummins10m", str(EBFE_ROOT / "Cummins2D"), "Cummins2D", "g01", "01",
          delivered="7.0.1", xd=["breakline_stage_20261106T215125Z", "breakline_stage_20261106T215504Z",
                                 "breakline_stage_20261106T215841Z", "polygon_repair_20261106T221512Z"],
          variants=SI_VARIANTS),
-    case("usgs-ithaca", r"a local work folder Sciencebase Models\Cayuga Inlet NY\IthacaInun_HECRAS_Model",
+    case("usgs-ithaca", str(SCIENCEBASE_ROOT / "Cayuga Inlet NY/IthacaInun_HECRAS_Model"),
          "IthacaInun", "g01"),
-    case("usgs-safb", r"a local work folder Sciencebase Models\ScienceBase Downloads\silver-creek-safb\model_run_files\HEC-RAS_model",
+    case("usgs-safb", str(SCIENCEBASE_ROOT / "silver-creek-safb/model_run_files/HEC-RAS_model"),
          "SAFB_RAS2D", "g01", copy="targeted"),
 ]}
 

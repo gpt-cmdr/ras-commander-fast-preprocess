@@ -1,18 +1,18 @@
 {
  "description": "Workstream I Linux benchmark: `ras-preprocess all --out <bundle> --sort legacy` (Cummins 10 m --units us), baseline (commit 6380ce7) vs final (workstream I working tree), medians of 3 serial processes, warm page cache (one untimed warm-up per fixture), baseline/final interleaved per repetition.",
  "node": {
-  "name": "clb03-slurm",
-  "guest": "a CLB host a container, unprivileged Rocky 9.8 LXC, 8 CPUs, 47 GiB job RAM",
+  "name": "linux-node-a",
+  "guest": "unprivileged Rocky 9.8 LXC, 8 CPUs, 47 GiB job RAM",
   "cpu": "11th Gen Intel(R) Core(TM) i7-11700K @ 3.60GHz, 8 cores / 8 threads",
-  "scratch": "/scratch on a CLB host Samsung 2 TB ZFS (clb03-samsung)",
-  "allocation": "--exclusive (Exclusive=NODE, OverSubscribe=NO), cpu=8, mem=44G, partition clb, account ras-commander",
-  "other_jobs_on_node": "none before or after (squeue -w)"
+  "scratch": "/scratch on local Samsung 2 TB ZFS NVMe",
+  "allocation": "--exclusive (Exclusive=NODE, OverSubscribe=NO), cpu=8, mem=44G",
+  "other_jobs_on_node": "none before or after"
  },
  "jobs": {
-  "75073": "Rust SIF build (clb14-slurm)",
-  "75077": "build + cargo test + Linux parity (clb03, exclusive)",
-  "75082": "benchmark Tickfaw, Cummins 1 m (1/8 threads), Bald Eagle and Cummins 10 m final 8 threads",
-  "75119": "supplementary: Bald Eagle and Cummins 10 m baseline/final at 1 and 8 threads"
+  "container-build": "Rust SIF build (linux-node-b)",
+  "parity-run": "build + cargo test + Linux parity (linux-node-a, exclusive)",
+  "benchmark-run-1": "benchmark Tickfaw, Cummins 1 m (1/8 threads), Bald Eagle and Cummins 10 m final 8 threads",
+  "benchmark-run-2": "supplementary: Bald Eagle and Cummins 10 m baseline/final at 1 and 8 threads"
  },
  "image": {
   "source": "docker.io/library/rust:1.99.1-bookworm",

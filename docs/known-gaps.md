@@ -1,8 +1,8 @@
 # Known gaps
 
-ras-commander-fast-preprocess 0.1.0 is an **experimental** release. It ships only the
+ras-commander-fast-preprocess 0.2.0 is an **experimental** release. It ships only the
 component classes whose products have been shown equal to native HEC-RAS output (see the
-[validation record](validation.md)). Every other class is **refused**: `stage1`, `stage4` and
+[equivalence record](equivalence.md) and [validation record](validation.md)). Every other class is **refused**: `stage1`, `stage4` and
 `all` stop with exit code 3 and a `refused` record **before they write anything**, and the
 geometry must be preprocessed by native HEC-RAS. Refusing is deliberate: the engine does not
 approximate a component it has not qualified.
@@ -61,7 +61,7 @@ A geometry that holds one of these is refused as a whole, before anything is wri
 
 ### Deferred terrain-modification qualification
 
-The CLB-06 audit replayed the public Chippewa fixture and the retained Floodway
+The win702-a audit replayed the public Chippewa fixture and the retained Floodway
 references. The controlled Muncie series has documented parity results. Its
 optional external CLI fixture bundle was absent from this host.
 
@@ -79,12 +79,33 @@ optional external CLI fixture bundle was absent from this host.
 | Other layer layouts | Unknown types and modern ground-line subtypes, multipart ground-line features, finite reach with missing top width, invalid attributes or point ranges, and unsupported TIN topology fail at admission. | Valid authored examples for unknown supported layouts and native validation output for incomplete or malformed inputs. |
 | Results-driven encroachment | The retained Floodway oracle covers a single cached `SetIfHigher` TIN with unavailable results references. Live or inaccessible result sources and other cached layouts are refused. | Results-present refresh before and after changing results and comparison with a stale cache. |
 
-The Windows 7.0.2 example corpus replay at `0ab5254` matched all 3,123 emitted
-datasets across 52 of 69 geometries. Each of the 17 refusals cites a 1D bridge
-guard, including the mixed Bald Eagle g06, g08 and g10 cases. Six also cite a
-culvert guard. The six exclusions are outside those totals. The JunctionHydraulics
-retry was stopped without observed progress, and the Multiple Reaches retry
-never started. [Corpus replay and exclusion evidence](validation.md#133-windows-example-corpus-replay-on-current-main).
+The Windows 7.0.2 example corpus ledger (re-verified on the `0.2.0` release candidate;
+see [docs/equivalence.md](equivalence.md)) matches all 52 admitted stock geometries
+bitwise and refuses 17 geometries fail-closed before writing anything. Each of the 17
+refusals cites a 1D bridge guard, including the mixed Bald Eagle `g06`, `g08`, and `g10`
+cases; six also cite a culvert guard. The post-`#68` unified 74-case 1D full-HDF audit
+(`59` bitwise / `15` refused / `0` silent mismatches) covers stock 1D examples plus
+public USGS ScienceBase Puerto Rico models. [Corpus replay and exclusion evidence](validation.md#133-windows-example-corpus-replay-on-current-main).
+
+## Unproven items deferred to a later release (0.2.0 feature freeze)
+
+The following items are under active investigation or in draft PRs and are **not**
+admitted or claimed at parity in `0.2.0`:
+
+- **1D Momentum bridges and Fall River 5-plan cluster (Position 4):** `Butte Cr. 0.22`
+  momentum low-flow / pressure-weir transition, `beaver-momentum` curves `34, 35, 36, 40`,
+  and `Fall River 10.1` culvert rows `531` and `757` (`830/832` rows bitwise; two rows one
+  binary32 ULP above native). `3ReachUnsteady g01`, `3Reach_with_Lat g01`,
+  `JunctionHydraulics g01`/`g02`, and `GroundwaterInterac g02` remain refused.
+- **Additional refused 1D bridge classes (Position 5):**
+  - `Diamond g01` (`pt 33` divergence at the upstream ineffective-flow break; refused).
+  - `UnsteadyEncroachment g01` (`Use Momentum`, `Use Yarnell`, `Use EG for Pressure Criteria`; refused).
+  - `Rio Grande de Manati` (`MN01`/`MN02`/`MN03`/`MN06`/`MN07`/`MN09`: compound soffits and pier caps; refused).
+  - `Canal g01` (widening pier caps; refused).
+  - `Kentwood` multiple openings (draft `#17`: zero-flow, grid, and tailwater tables bitwise, rating rows still open; refused).
+- **2D Manning's n tie-break (`Kalamazoo g03`):** 8 faces (`9609, 18485, 25705, 35434, 50978, 73449, 74114, 74126`) where deterministic native 7.0.2 resolves land-cover/Manning's n ties differently from the current implementation; deferred to the next version.
+- **Stored-mesh 5.x/6.x to 7.0.2 structure and weir recomputation:** 2D flow-area property tables on the refreshed `Amite_WA3 g01` 7.0.2 reference match `12/12` emitted datasets bitwise; native 7.0.2 stored-mesh structure/weir recomputation and cell minimum-elevation shifts from a 5.0.1 source mesh remain outside `0.2.0` scope.
+- **Internal 2D bridge rating profiles and standalone 2D pump cell tables:** internal 2D bridge geometry profile reconstruction (drafts `#38`, `#41`, no hydraulic rating solver yet) and standalone pipe-free 2D pump inlet/outlet cell tables (`pipes --pump-cells-only`, draft `#60`) are deferred to a later release.
 
 ## Not validated
 

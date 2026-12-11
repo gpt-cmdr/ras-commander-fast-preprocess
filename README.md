@@ -22,8 +22,9 @@ budget, and it is the preprocessing engine behind
 "Qualified" means the component class is accepted by the scope guard without overrides and its
 tables are verified bit for bit against native HEC-RAS on the compared models in scope (with any
 known open residuals, native-nondeterminism caveats, or unrun/incomplete-archive models separated
-explicitly). The [validation record](docs/validation.md) lists every model, its scope status,
-source, and result.
+explicitly). The [equivalence record](docs/equivalence.md) summarizes every public model and
+receipt SHA, and the [validation record](docs/validation.md) records the detailed per-workstream
+evidence.
 
 | Component | HEC-RAS version | Evidence |
 |---|---|---|
@@ -201,8 +202,9 @@ geometry, for example with RAS Commander's side-by-side harness
 ## Documentation
 
 - [Usage](docs/usage.md): subcommands, scope rules, version handling, reports and data locations.
+- [Equivalence record](docs/equivalence.md): public-model equivalence ledger (HEC-RAS version, tier, reference core count, replay platform, evidence SHA-256).
 - [Thread-scaling & peak-memory benchmark (2026-12-04 EST / 2026-12-05 UTC)](docs/benchmarks/2026-12-04-thread-scaling.md): 1–8 thread scaling, per-stage breakdown, peak RAM, and model-set notes across 10 public models.
-- [Known gaps](docs/known-gaps.md): refused classes and why.
+- [Known gaps](docs/known-gaps.md): refused classes, unproven deferred items, and why.
 - [Validation record](docs/validation.md) and [native defects](docs/native-defects.md).
 - [Specification](docs/specification.md).
 - [Changelog](CHANGELOG.md), [contributing](CONTRIBUTING.md), [security](SECURITY.md).

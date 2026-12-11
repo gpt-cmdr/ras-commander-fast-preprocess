@@ -1,32 +1,32 @@
 {
   "case": "usgs-safb",
-  "source": "a local work folder Sciencebase Models\\ScienceBase Downloads\\silver-creek-safb\\model_run_files\\HEC-RAS_model",
+  "source": null,
   "geometry": "SAFB_RAS2D.g01",
   "prep_done": {
     "case": "usgs-safb",
     "step": "prep",
-    "source": "a local work folder Sciencebase Models\\ScienceBase Downloads\\silver-creek-safb\\model_run_files\\HEC-RAS_model",
+    "source": null,
     "features_note": "",
     "copy": {
       "mode": "targeted",
-      "root": "a local work folder Sciencebase Models\\ScienceBase Downloads\\silver-creek-safb\\model_run_files\\HEC-RAS_model",
+      "root": null,
       "proj_rel": ".",
       "files": 143,
       "copied_bytes": 1133961364,
       "seconds": 8.7,
       "missing": [],
       "layers": {
-        "a network share Sciencebase Models\\ScienceBase Downloads\\silver-creek-safb\\model_run_files\\HEC-RAS_model\\Land Classification\\LandCover.hdf": "geometry reference .\\Land Classification\\LandCover.hdf",
-        "a network share Sciencebase Models\\ScienceBase Downloads\\silver-creek-safb\\model_run_files\\HEC-RAS_model\\Land Classification\\LandCover.tif": "raster of LandCover.hdf",
-        "a network share Sciencebase Models\\ScienceBase Downloads\\silver-creek-safb\\model_run_files\\HEC-RAS_model\\Terrain\\Terrain_without_detention.hdf": "geometry reference .\\Terrain\\Terrain_without_detention.hdf",
-        "a network share Sciencebase Models\\ScienceBase Downloads\\silver-creek-safb\\model_run_files\\HEC-RAS_model\\Terrain\\Terrain_without_detention.vrt": "sibling of Terrain_without_detention.hdf",
-        "a network share Sciencebase Models\\ScienceBase Downloads\\silver-creek-safb\\model_run_files\\HEC-RAS_model\\Terrain\\Terrain_existing_conditions.Little_SilverCk.tif": "terrain source Terrain_existing_conditions.Little_SilverCk of Terrain_without_detention.hdf",
-        "a network share Sciencebase Models\\ScienceBase Downloads\\silver-creek-safb\\model_run_files\\HEC-RAS_model\\Terrain\\Terrain_existing_conditions.SilverCk_I64toTaxiway.tif": "terrain source Terrain_existing_conditions.SilverCk_I64toTaxiway of Terrain_without_detention.hdf",
-        "a network share Sciencebase Models\\ScienceBase Downloads\\silver-creek-safb\\model_run_files\\HEC-RAS_model\\Terrain\\Terrain_existing_conditions.SilverCk_RRtoHwy161.tif": "terrain source Terrain_existing_conditions.SilverCk_RRtoHwy161 of Terrain_without_detention.hdf",
-        "a network share Sciencebase Models\\ScienceBase Downloads\\silver-creek-safb\\model_run_files\\HEC-RAS_model\\Terrain\\Terrain_existing_conditions.SilverCk_taxiwaytoRR.SilverCk_RRtoHwy161.tif": "terrain source Terrain_existing_conditions.SilverCk_taxiwaytoRR.SilverCk_RRtoHwy161 of Terrain_without_detention.hdf",
-        "a network share Sciencebase Models\\ScienceBase Downloads\\silver-creek-safb\\model_run_files\\HEC-RAS_model\\Terrain\\Terrain_existing_conditions.Terrain.Scott_AFB_30mar2020_nad83_2011_spcs_IL_W_navd88_1ft_dem_1of3.tif": "terrain source Terrain_existing_conditions.Terrain.Scott_AFB_30mar2020_nad83_2011_spcs_IL_W_navd88_1ft_dem_1of3 of Terrain_without_detention.hdf"
+        "Land Classification/LandCover.hdf": "geometry reference .\\Land Classification\\LandCover.hdf",
+        "Land Classification/LandCover.tif": "raster of LandCover.hdf",
+        "Terrain/Terrain_without_detention.hdf": "geometry reference .\\Terrain\\Terrain_without_detention.hdf",
+        "Terrain/Terrain_without_detention.vrt": "sibling of Terrain_without_detention.hdf",
+        "Terrain/Terrain_existing_conditions.Little_SilverCk.tif": "terrain source Terrain_existing_conditions.Little_SilverCk of Terrain_without_detention.hdf",
+        "Terrain/Terrain_existing_conditions.SilverCk_I64toTaxiway.tif": "terrain source Terrain_existing_conditions.SilverCk_I64toTaxiway of Terrain_without_detention.hdf",
+        "Terrain/Terrain_existing_conditions.SilverCk_RRtoHwy161.tif": "terrain source Terrain_existing_conditions.SilverCk_RRtoHwy161 of Terrain_without_detention.hdf",
+        "Terrain/Terrain_existing_conditions.SilverCk_taxiwaytoRR.SilverCk_RRtoHwy161.tif": "terrain source Terrain_existing_conditions.SilverCk_taxiwaytoRR.SilverCk_RRtoHwy161 of Terrain_without_detention.hdf",
+        "Terrain/Terrain_existing_conditions.Terrain.Scott_AFB_30mar2020_nad83_2011_spcs_IL_W_navd88_1ft_dem_1of3.tif": "terrain source Terrain_existing_conditions.Terrain.Scott_AFB_30mar2020_nad83_2011_spcs_IL_W_navd88_1ft_dem_1of3 of Terrain_without_detention.hdf"
       },
-      "delivered_hdf": "a local work folder",
+      "delivered_hdf": null,
       "delivered_sha256": "bf0b1de185817daa70040bf69d22ab1cfacf3791b81599cc420cd1a99a16eeec"
     },
     "delivered_inventory": {

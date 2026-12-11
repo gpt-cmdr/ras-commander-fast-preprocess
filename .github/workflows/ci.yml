@@ -18,6 +18,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      build_release_artifacts:
+        description: Build Windows and Linux wheels, sdist, and CLI archives and run wheel install smoke tests (no tag or publish)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -116,7 +121,7 @@ jobs:
         run: printf 'RUSTUP_HOME=%s\n' "$(cygpath -w "$RUNNER_TEMP/rustup")" >> "$GITHUB_ENV"
       - if: steps.filter.outputs.run_rust == 'true'
         uses: dtolnay/rust-toolchain@1.99.1
-      # The self-hosted Windows image keeps CARGO_HOME at C:\rust\cargo without rustup
+      # The self-hosted Windows image keeps CARGO_HOME in a system directory without rustup
       # proxies; put the selected toolchain's cargo first on PATH.
       - name: Put the toolchain's cargo on PATH
         if: steps.filter.outputs.run_rust == 'true' && runner.os == 'Windows'
@@ -140,3 +145,152 @@ jobs:
         run: |
           cargo build --release --locked -p ras-commander-fast-preprocess-cli
           ./target/release/ras-preprocess --version
+
+  release-candidate-gate:
+    name: release artifacts gate
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, Linux, X64, clb-ci-linux]
+    timeout-minutes: 10
+    outputs:
+      build_artifacts: ${{ steps.detect.outputs.build_artifacts }}
+      version: ${{ steps.detect.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Detect release PR or manual artifact build
+        id: detect
+        shell: bash
+        run: |
+          python - <<'PY'
+          import os, pathlib, subprocess, tomllib
+          ver = tomllib.loads(pathlib.Path('Cargo.toml').read_text())['workspace']['package']['version']
+          wheel = tomllib.loads(pathlib.Path('pyproject.toml').read_text())['project']['version']
+          assert ver == wheel, (ver, wheel)
+          build = False
+          ev = os.environ['GITHUB_EVENT_NAME']
+          if ev == 'workflow_dispatch' and os.environ.get('INPUT_BUILD_ARTIFACTS') == 'true':
+              build = True
+          elif ev == 'pull_request':
+              base = os.environ['BASE_SHA']
+              base_toml = subprocess.check_output(['git', 'show', f'{base}:Cargo.toml'], text=True)
+              base_ver = tomllib.loads(base_toml)['workspace']['package']['version']
+              build = (base_ver != ver)
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              f.write(f'build_artifacts={"true" if build else "false"}\n')
+              f.write(f'version={ver}\n')
+          print('version:', ver, 'build_artifacts:', build)
+          PY
+        env:
+          INPUT_BUILD_ARTIFACTS: ${{ inputs.build_release_artifacts }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+
+  release-artifacts:
+    name: wheel smoke (${{ matrix.platform }})
+    needs: [lint, test, release-candidate-gate]
+    if: needs.release-candidate-gate.outputs.build_artifacts == 'true'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-x86_64
+            runner: [self-hosted, Windows, X64, clb-ci-windows]
+            target: x86_64-pc-windows-msvc
+            exe: ras-preprocess.exe
+          - platform: linux-x86_64
+            runner: [self-hosted, Linux, X64, clb-ci-linux]
+            target: x86_64-unknown-linux-gnu
+            exe: ras-preprocess
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Isolate Windows Rustup state
+        if: runner.os == 'Windows'
+        shell: bash
+        run: printf 'RUSTUP_HOME=%s\n' "$(cygpath -w "$RUNNER_TEMP/rustup")" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@1.99.1
+        with:
+          targets: ${{ matrix.target }}
+      - name: Put the toolchain's cargo on PATH
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          cargo_exe="$(rustup which cargo)"
+          cargo_exe="${cargo_exe//\\//}"
+          echo "${cargo_exe%/*}" >> "$GITHUB_PATH"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release-smoke-${{ matrix.platform }}
+          cache-on-failure: true
+      - name: Command-line archive
+        shell: bash
+        env:
+          VER: ${{ needs.release-candidate-gate.outputs.version }}
+        run: |
+          cargo build --release --locked -p ras-commander-fast-preprocess-cli --target "${{ matrix.target }}"
+          name="ras-preprocess-v${VER}-${{ matrix.platform }}"
+          mkdir -p "dist/$name"
+          cp "target/${{ matrix.target }}/release/${{ matrix.exe }}" "dist/$name/"
+          cp LICENSE THIRD_PARTY_NOTICES README.md CHANGELOG.md "dist/$name/"
+          "dist/$name/${{ matrix.exe }}" --version
+          cd dist
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            python -c "import shutil, sys; shutil.make_archive(sys.argv[1], 'zip', '.', sys.argv[1])" "$name"
+          else
+            tar -czf "$name.tar.gz" "$name"
+          fi
+          rm -rf "$name"
+      - name: Wheel (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          python -m pip install maturin==1.15.0
+          python -m maturin build --release --locked --out dist --target "${{ matrix.target }}"
+      - name: Wheel (Linux, manylinux_2_28 through zig) and sdist
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          python -m pip install maturin==1.15.0 ziglang==0.15.2
+          export PATH="$(python -c "import os, ziglang; print(os.path.dirname(ziglang.__file__))"):$PATH"
+          python -m maturin build --release --locked --out dist --target "${{ matrix.target }}" \
+            --zig --compatibility manylinux_2_28
+          python -m maturin sdist --out dist
+      - name: Installed wheel smoke test
+        shell: bash
+        env:
+          VER: ${{ needs.release-candidate-gate.outputs.version }}
+        run: |
+          python -m venv "$RUNNER_TEMP/smoke"
+          if [ "$RUNNER_OS" = "Windows" ]; then py="$RUNNER_TEMP/smoke/Scripts/python"; else py="$RUNNER_TEMP/smoke/bin/python"; fi
+          "$py" -m pip install --no-deps --no-index --find-links dist ras-commander-fast-preprocess
+          "$py" - <<'PY'
+          import os, shutil, subprocess, sysconfig
+          ver = os.environ['VER']
+          exe = shutil.which('ras-preprocess', path=sysconfig.get_path('scripts'))
+          assert exe, 'ras-preprocess not found in venv scripts'
+          out = subprocess.check_output([exe, '--version'], text=True).strip()
+          print('installed wheel --version:', out)
+          assert ver in out, f'expected {ver} in {out!r}'
+          subprocess.run([exe, 'inspect', '--help'], check=True, stdout=subprocess.DEVNULL)
+          subprocess.run([exe, 'all', '--help'], check=True, stdout=subprocess.DEVNULL)
+          print('wheel smoke test PASSED:', exe)
+          PY
+      - name: Artifact SHA-256 hashes
+        shell: bash
+        run: |
+          cd dist
+          files=(*)
+          sha256sum "${files[@]}" | tee SHA256SUMS-${{ matrix.platform }}.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rc-dist-${{ matrix.platform }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30

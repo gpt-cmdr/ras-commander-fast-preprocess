@@ -1,5 +1,5 @@
 {
-  "native_host": "CLB-06",
+  "native_host": "win702-a",
   "reference_runtime": "Windows HEC-RAS 7.0.2",
   "ras_commander_api": "GeomPreprocessor.run_geometry_preprocessor",
   "first_attempt_task_override_max_wait_seconds": 190,
