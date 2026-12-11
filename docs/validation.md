@@ -1800,6 +1800,27 @@ The default barrel also compares bitwise on the combined g12 variant in native 6
 Both versions use an earlier structure layout without `Default Weir Connectivity`.
 The write-back qualification requires the 7.0.2 layout and version label.
 
+
+### Standalone 2D pump cell tables
+
+Use `ras-preprocess pipes <geometry.hdf> --pump-cells-only --out <bundle>`
+to regenerate pump-end cell tables in a HEC-RAS 7.0.2 geometry with 2D flow areas.
+Apply the bundle to a new HDF with `scripts/pipe_networks/write_back.py`.
+The pump bundle contains cell tables. Native preprocessing supplies the solver
+connectivity in `GeomPreprocess`.
+
+A Windows 7.0.2 Mapper run regenerated one inlet and one outlet row for a pump
+connecting the two flow areas in the Bald Eagle g11 control. Both rows matched
+bitwise. A native Muncie g04 control with a river cross-section inlet and
+a 2D-area outlet matched its one outlet cell row and the absent inlet table.
+The paired Bald Eagle control without a centerline failed native pump-segment
+generation, and the Rust command refuses it before creating a bundle.
+
+Set `RAS_PREPROCESS_2D_PUMP_FIXTURES` to the folder holding `route.hdf`,
+`no-route.hdf`, and `mixed.hdf`, then run the `pump_cells` CLI integration test. The route
+fixture is the completed Mapper output. The no-route fixture is the authored
+7.0.2 conversion used for the paired refusal.
+
 ### 13.1 Provisional stock 1D examples on HEC-RAS 7.0.2 under Wine
 
 The 1D runtime check compared CulvertFlap g01 with independent Windows HEC-RAS
