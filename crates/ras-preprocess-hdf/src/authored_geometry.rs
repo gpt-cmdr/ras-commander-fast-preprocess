@@ -252,7 +252,7 @@ impl FlowArea {
             manning,
             multiple_face_manning: flag(lines, "2D Multiple Face Mann n=")?,
             composite_land_cover: flag(lines, "2D Composite LC=")?,
-            locked: flag(lines, "Storage Area 2D Locked=")?,
+            locked: flag(lines, "2D Locked=")?,
         })
     }
 }
@@ -468,4 +468,50 @@ fn coords(lines: &[&str], key: &str, minimum: usize) -> Result<Vec<[f64; 2]>> {
         "{key}: expected {count} coordinates, found {}",
         points.len()
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn minimal_2d_geometry_text(extra_area_line: &str) -> String {
+        format!(
+            "\
+Geom Title=SampleGeom
+Program Version=7.0.2
+Viewing Rectangle= 0 , 10 , 10 , 0
+Storage Area=AreaA          ,5,5
+Storage Area Is2D=-1
+Storage Area 2D PointsPerimeterTime=01Jan2026 00:00:00
+Storage Area Point Generation Data= , , 10, 10
+Storage Area Mannings=0.04
+{extra_area_line}
+Storage Area Surface Line= 5
+               0               0              10               0
+              10              10               0              10
+               0               0
+"
+        )
+    }
+
+    #[test]
+    fn flow_area_reads_native_2d_locked_key() {
+        let locked = Geometry::parse(
+            &minimal_2d_geometry_text("2D Locked=-1"),
+            Units::UsCustomary,
+        )
+        .unwrap();
+        assert!(locked.areas[0].locked);
+
+        let unlocked = Geometry::parse(
+            &minimal_2d_geometry_text("2D Locked=0"),
+            Units::UsCustomary,
+        )
+        .unwrap();
+        assert!(!unlocked.areas[0].locked);
+
+        let omitted =
+            Geometry::parse(&minimal_2d_geometry_text(""), Units::UsCustomary).unwrap();
+        assert!(!omitted.areas[0].locked);
+    }
 }

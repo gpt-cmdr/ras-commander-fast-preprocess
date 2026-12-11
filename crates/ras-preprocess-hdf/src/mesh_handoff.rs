@@ -873,7 +873,8 @@ fn validate_standalone_envelope(
                 let text = exact_ascii_attr(attr)?;
                 ensure!(
                     text == FILE_VERSION,
-                    "/: unexpected mesh envelope File Version {text:?}"
+                    "/: unexpected mesh envelope File Version {text:?} (expected {FILE_VERSION:?}; \
+                     regenerate the mesh with fast-mesh --profile hec702-exact, newer than 0.1.1)"
                 );
                 file_version = Some(text);
             }
