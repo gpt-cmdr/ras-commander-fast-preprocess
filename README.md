@@ -211,6 +211,8 @@ geometry, for example with RAS Commander's side-by-side harness
 
 ## Documentation
 
+- [Documentation site](https://rascommander.info/fastpreprocess/) (published from `docs/`): overview, usage, qualification records, known gaps, and benchmarks.
+- [RAS Commander user guide](https://rascommander.info/ras/user-guide/experimental-rust-geometry-preprocessing/): Python API, opt-in controls, and `GeomPreprocessor.validate_rust_equivalence()`.
 - [Usage](docs/usage.md): subcommands, scope rules, version handling, reports and data locations.
 - [Equivalence record](docs/equivalence.md): public-model equivalence ledger (HEC-RAS version, tier, reference core count, replay platform, evidence SHA-256).
 - [Thread-scaling & peak-memory benchmark (2026-12-04 EST / 2026-12-05 UTC)](docs/benchmarks/2026-12-04-thread-scaling.md): 1–8 thread scaling, per-stage breakdown, peak RAM, and model-set notes across 10 public models.

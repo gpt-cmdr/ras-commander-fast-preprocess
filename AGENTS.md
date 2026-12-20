@@ -26,3 +26,9 @@ Canonical instructions for coding agents working in `gpt-cmdr/ras-commander-fast
 
 - Work in isolated clones or worktrees on dedicated branches; never edit shared canonical repository checkouts directly.
 - Run `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked`, and `cargo test --workspace --locked` before opening or updating a PR.
+
+## Documentation site
+
+- The docs in `docs/` publish to https://rascommander.info/fastpreprocess/ on every push to `main`. The build infrastructure is in `CLB-Engineering-Corporation/ras-commander-docs`. A broken `mkdocs.yml` or a missing nav page fails the live build.
+- The site build adds the shared cross-product theme (product switcher, `stylesheets/clb-branding.css`) into `docs/overrides/` at publish time. Keep `theme.custom_dir: docs/overrides` and the `extra_css` entry in `mkdocs.yml`, and do not copy the shared theme into this repository.
+- User-facing guidance for ras-commander users stays on the ras-commander site (https://rascommander.info/ras/native-engine/#preprocess-engine); link to it rather than duplicating it here.
