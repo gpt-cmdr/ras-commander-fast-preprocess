@@ -1,11 +1,21 @@
 # ras-commander-fast-preprocess
 
-> **Experimental. Not for regulatory use.** This is a 0.x release of a HEC-RAS geometry
-> preprocessor written in Rust. It reproduces native HEC-RAS output only for the component
-> classes listed under [What is qualified](#what-is-qualified), and refuses everything else.
-> Check every model you use it on against native HEC-RAS
-> ([Verification](#verification-against-hec-ras)). Floodplain studies, permits and other
-> regulatory work must use native HEC-RAS preprocessing.
+<p align="center"><img src="docs/images/logo/ras-commander-fast-preprocess_logo.svg" alt="RAS Commander Fast-Preprocess: Experimental Rust Geometry Preprocessor (Opt-In)" width="450"></p>
+
+![status: experimental](https://img.shields.io/badge/status-experimental-orange)
+![mode: opt-in only](https://img.shields.io/badge/mode-opt--in%20only-blue)
+![license: MIT](https://img.shields.io/badge/license-MIT-green)
+
+> **Experimental · Opt-In Only · Not for Regulatory Use.** This is a 0.x release of a HEC-RAS
+> geometry preprocessor written in Rust. In [RAS Commander](https://rascommander.info/ras/native-engine/#preprocess-engine),
+> native HEC-RAS stays the default and `fast-preprocess` is strictly **opt-in** per call. It
+> reproduces native HEC-RAS output only for the component classes listed under
+> [What is qualified](#what-is-qualified), and refuses everything else before writing output.
+> Use the built-in side-by-side comparison harness (`GeomPreprocessor.validate_rust_equivalence()`
+> and `ras-preprocess all --compare`; see [Verification](#verification-against-hec-ras)) to compare
+> native HEC-RAS against `fast-preprocess` on your own model so you can decide whether its outputs
+> are appropriate for your **research and non-regulatory** workflows. Floodplain studies, permits,
+> and other regulatory work must use native HEC-RAS preprocessing.
 
 `ras-preprocess` computes the hydraulic property tables that HEC-RAS writes into a geometry
 HDF (`.g##.hdf`) when it preprocesses a geometry: 2D face profiles, classification layers,
