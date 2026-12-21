@@ -388,15 +388,15 @@ fn run_impl(
     let culvert = qualify_culverts(common, || {
         qualified_culverts::qualify(&g, args.plan.as_deref(), "all", args.report.as_deref())
     })?;
-    let bridge = if common.allow_unqualified.is_empty() {
-        crate::qualified_bridges::qualify(
+    let bridges = if common.allow_unqualified.is_empty() {
+        crate::qualified_bridges::qualify_all(
             &g,
             args.plan.as_deref(),
             args.power_body,
             args.report.as_deref(),
         )?
     } else {
-        None
+        Vec::new()
     };
     let scope = crate::scope::enforce_with_structures(
         &g,
@@ -407,7 +407,7 @@ fn run_impl(
         args.report.as_deref(),
         crate::scope::QualifiedStructures {
             culverts: culvert.is_some(),
-            bridge: bridge.is_some(),
+            bridge: !bridges.is_empty(),
         },
     )?;
     if args.mixed_river_replay {
@@ -448,6 +448,8 @@ fn run_impl(
                 args.power_body,
                 if args.mixed_river_replay {
                     crate::xs_htab::MixedMode::Comparison
+                } else if let [bridge] = bridges.as_slice() {
+                    crate::xs_htab::MixedMode::QualifiedBridge(&bridge.name)
                 } else {
                     crate::xs_htab::MixedMode::Qualified
                 },
@@ -490,18 +492,22 @@ fn run_impl(
     } else {
         None
     };
-    if let Some(bridge) = &bridge {
+    for bridge in &bridges {
         bridge.check_inputs(&g)?;
     }
-    // In mixed Storage Area + 2D geometries (no 1D river reaches), compute
+    // In mixed Storage Area + 2D or mixed 1D/2D + SA geometries, compute
     // `Geometry/Storage Areas/Polygon Area` before writing anything so an absent or unreadable
     // storage-area table fails closed rather than silently omitting Polygon Area.
     let sa_count = scope
         .features
         .count(ras_commander_fast_preprocess_hdf::Component::StorageAreas);
+    let one_d_has_polygon_area = one_d
+        .as_ref()
+        .is_some_and(|computed| computed.polygon_area.is_some());
     let storage_polygon_area = if sa_count > 0
         && ((one_d.is_none() && scope.sa_2d_qualified())
-            || !scope.storage_associations.datasets.is_empty())
+            || !scope.storage_associations.datasets.is_empty()
+            || (one_d.is_some() && one_d_has_polygon_area && mixed_river))
     {
         let product = ras_commander_fast_preprocess_xs::polygon_areas(&g)?.ok_or_else(|| {
             anyhow::anyhow!(
@@ -620,12 +626,28 @@ fn run_impl(
         let mut area = pool.install(|| g.read_area_parts(Some(name), parts))?;
         lap(&mut sec, "geometry_read");
 
-        let tf = area
+        let geom_tf = g
+            .file()
+            .group("Geometry")
+            .ok()
+            .and_then(|grp| grp.attributes().ok())
+            .and_then(|a| {
+                ras_commander_fast_preprocess_hdf::attrs::decode_attributes(&a)
+                    .get("Terrain Filename")
+                    .and_then(|v| v.as_str().map(str::to_owned))
+            })
+            .filter(|s| !s.trim().is_empty());
+        let area_tf = area
             .attributes
             .terrain_filename
-            .clone()
-            .with_context(|| format!("{name}: no Terrain Filename"))?;
-        let terrain_hdf = resolve_terrain_hdf(&args.g_hdf, &tf)?;
+            .as_deref()
+            .filter(|s| !s.trim().is_empty());
+        let terrain_hdf = match (geom_tf.as_deref(), area_tf) {
+            (Some(gtf), Some(atf)) => resolve_terrain_hdf(&args.g_hdf, gtf)
+                .or_else(|_| resolve_terrain_hdf(&args.g_hdf, atf))?,
+            (Some(tf), None) | (None, Some(tf)) => resolve_terrain_hdf(&args.g_hdf, tf)?,
+            (None, None) => anyhow::bail!("{name}: no Terrain Filename"),
+        };
         let terrain = scope.terrain_result(
             Terrain::open_with(
                 &terrain_hdf,
@@ -746,14 +768,20 @@ fn run_impl(
             !legacy_corrected,
             area.root.is_us_customary(),
         );
+        let default_elev_tol = if area.root.is_us_customary() != Some(false) {
+            0.01f32
+        } else {
+            0.003f32
+        };
+        let default_laminar = if area.root.is_us_customary() != Some(false) {
+            0.2f32
+        } else {
+            0.06f32
+        };
         let s3_params = FaceTableParams {
-            elev_tol: tolr
-                .face_area_elevation
-                .context("Face Area Elevation Tolerance")?,
-            conveyance_ratio_tol: tolr
-                .face_conveyance_ratio
-                .context("Face Area Conveyance Ratio")?,
-            laminar_depth: tolr.laminar_depth.context("Laminar Depth")?,
+            elev_tol: tolr.face_area_elevation.unwrap_or(default_elev_tol),
+            conveyance_ratio_tol: tolr.face_conveyance_ratio.unwrap_or(0.02f32),
+            laminar_depth: tolr.laminar_depth.unwrap_or(default_laminar),
             units,
         };
         let packed;
@@ -1128,10 +1156,10 @@ fn run_impl(
     if let Some(t) = &one_d {
         report["one_d"] = match &bundle {
             Some(b) => {
-                let mut summary = t.write_with_bridge(
+                let mut summary = t.write_with_bridges(
                     &b.dir.join(ONE_D_BUNDLE),
                     args.storage_association_replay,
-                    bridge.as_ref(),
+                    &bridges,
                 )?;
                 summary["bundle"] = json!(ONE_D_BUNDLE);
                 summary
@@ -1145,8 +1173,10 @@ fn run_impl(
             None => json!({"structure": culvert.name, "curves": culvert.family.info.len()}),
         };
     }
-    if let Some(bridge) = &bridge {
-        report["bridge"] = bridge.summary();
+    if bridges.len() == 1 {
+        report["bridge"] = bridges[0].summary();
+    } else if !bridges.is_empty() {
+        report["bridges"] = json!(bridges.iter().map(|b| b.summary()).collect::<Vec<_>>());
     }
     if let Some(b) = bundle {
         if let Some(pipes) = rebuilt_pipes {

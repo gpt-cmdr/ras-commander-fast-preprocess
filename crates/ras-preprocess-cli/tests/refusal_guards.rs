@@ -897,6 +897,10 @@ fn explicit_barrel_cell_scope_refuses_without_mutating_input_or_writing_bundle()
 /// A two-section reach with a valley ground profile, the given bank stations
 /// and one Manning's n table shared by both sections.
 fn two_section_reach(banks: [f32; 2], manning: &[[f32; 2]]) -> Synthetic {
+    two_section_reach_with_mode(banks, manning, "Horiz Mann n")
+}
+
+fn two_section_reach_with_mode(banks: [f32; 2], manning: &[[f32; 2]], mode: &str) -> Synthetic {
     let mut g = Synthetic::default();
     g.compound(
         "Geometry/River Centerlines/Attributes",
@@ -926,7 +930,7 @@ fn two_section_reach(banks: [f32; 2], manning: &[[f32; 2]]) -> Synthetic {
             ("HP Start Elev", Float(&[10.5; 2])),
             ("HP Vert Incr", Float(&[1.; 2])),
             ("HP Count", Int(&[30; 2])),
-            ("Friction Mode", Text(&["Horiz Mann n"; 2])),
+            ("Friction Mode", Text(&[mode; 2])),
             ("Obstr Block Mode", Int(&[0; 2])),
             ("Ineff Block Mode", Int(&[0; 2])),
             ("Len Left", Float(&[100.; 2])),
@@ -958,6 +962,7 @@ fn run_all(geometry: Synthetic) -> (Option<i32>, Value, bool) {
     let input = temp.path().join("Synthetic.g01.hdf");
     let bundle = temp.path().join("bundle");
     geometry.write(&input);
+    let original = std::fs::read(&input).unwrap();
     let out = Command::new(env!("CARGO_BIN_EXE_ras-preprocess"))
         .env_remove("RAS_PREPROCESS_ALLOW_UNQUALIFIED_COMPONENTS")
         .arg("all")
@@ -968,6 +973,7 @@ fn run_all(geometry: Synthetic) -> (Option<i32>, Value, bool) {
         .unwrap();
     let report = serde_json::from_slice(&out.stdout)
         .unwrap_or_else(|_| panic!("no JSON report: {}", String::from_utf8_lossy(&out.stderr)));
+    assert_eq!(std::fs::read(&input).unwrap(), original);
     (out.status.code(), report, bundle.exists())
 }
 
@@ -1067,5 +1073,524 @@ fn rio_toro_negro_composite_channel_sections_match_native_bitwise() {
             .filter(|section| section["hydraulic_values"]["unequal"].as_u64() != Some(0))
             .count(),
         0
+    );
+}
+
+fn write_plan_case(geometry: Synthetic, plan: &str) -> (tempfile::TempDir, PathBuf, PathBuf) {
+    let temp = tempfile::tempdir().unwrap();
+    let input = temp.path().join("Synthetic.g01.hdf");
+    let selected = temp.path().join("Synthetic.p01");
+    geometry.write(&input);
+    std::fs::write(&selected, format!("Geom File=g01\n{plan}")).unwrap();
+    (temp, input, selected)
+}
+
+fn plan_case_refusals(geometry: Synthetic, plan: &str) -> Vec<&'static str> {
+    use ras_commander_fast_preprocess_hdf::GeometryHdf;
+    use ras_commander_fast_preprocess_xs::plan_geometry_for_plan;
+    let (_temp, input, selected) = write_plan_case(geometry, plan);
+    let hdf = GeometryHdf::open(&input).unwrap();
+    plan_geometry_for_plan(&hdf, Some(&selected))
+        .unwrap()
+        .refusals
+}
+
+#[test]
+fn horizontal_manning_cap_ignores_unused_terminal_placeholders() {
+    let mut rows = (0..20).map(|i| [3. * i as f32, 0.04]).collect::<Vec<_>>();
+    let (code, report, bundle) = run_all(two_section_reach([20., 40.], &rows));
+    assert_eq!(code, Some(0), "{report}");
+    assert!(bundle);
+    rows.push([60., 0.]);
+    for placeholder in [0., -1.] {
+        rows[20][1] = placeholder;
+        let (code, report, bundle) = run_all(two_section_reach([20., 40.], &rows));
+        assert_eq!(code, Some(0), "{report}");
+        assert!(bundle);
+    }
+    rows[20][1] = 0.04;
+    let (code, report, bundle) = run_all(two_section_reach([20., 40.], &rows));
+    assert_eq!(code, Some(3), "{report}");
+    assert!(!bundle);
+    assert!(
+        report
+            .to_string()
+            .contains("more than 20 authored horizontal Manning"),
+        "{report}"
+    );
+}
+
+#[test]
+fn absent_manning_table_is_a_no_write_authored_error() {
+    for removed in [false, true] {
+        let mut input = two_section_reach([20., 40.], &[]);
+        if removed {
+            input.datasets.retain(|ds| !ds.name.contains("Manning's n"));
+        }
+        let (code, report, bundle) = run_all(input);
+        assert_eq!(code, Some(3), "{report}");
+        assert!(!bundle);
+        assert!(
+            report
+                .to_string()
+                .contains("missing Manning's n and friction-height data"),
+            "{report}"
+        );
+    }
+}
+
+#[test]
+fn blank_basic_manning_slots_are_relevant_only_with_active_width() {
+    let manning = [[0., 0.05], [20., 0.035], [40., 0.06]];
+    for (slot, region) in ["left overbank", "channel", "right overbank"]
+        .into_iter()
+        .enumerate()
+    {
+        let absent: Vec<_> = manning
+            .iter()
+            .enumerate()
+            .filter_map(|(index, &row)| (index != slot).then_some(row))
+            .collect();
+        for rows in [absent, {
+            let mut blank = manning;
+            blank[slot][1] = f32::MAX;
+            blank.to_vec()
+        }] {
+            let (code, report, bundle) = run_all(two_section_reach_with_mode(
+                [20., 40.],
+                &rows,
+                "Basic Mann n",
+            ));
+            assert_eq!(code, Some(3), "{report}");
+            assert!(!bundle);
+            assert!(
+                report
+                    .to_string()
+                    .contains(&format!("missing Basic Manning's n for the {region}")),
+                "{report}"
+            );
+        }
+    }
+    for (banks, rows) in [
+        ([0., 40.], [[0., f32::NAN], [0., 0.035], [40., 0.06]]),
+        ([20., 60.], [[0., 0.05], [20., 0.035], [60., f32::NAN]]),
+    ] {
+        let (code, report, bundle) =
+            run_all(two_section_reach_with_mode(banks, &rows, "Basic Mann n"));
+        assert_eq!(code, Some(0), "{report}");
+        assert!(bundle);
+    }
+}
+
+#[test]
+fn friction_height_mode_validates_the_stored_authored_ranges() {
+    for mode in ["Roughness Height K", "fRICTION hEIGHT"] {
+        for (start, rows, terminal, reason) in [
+            (0., 20, true, None),
+            (
+                1.,
+                20,
+                false,
+                Some("friction-height table must start at the first ground station"),
+            ),
+            (
+                0.,
+                21,
+                false,
+                Some("more than 20 authored friction-height rows"),
+            ),
+        ] {
+            let mut heights = (0..rows)
+                .map(|i| [start + 3. * i as f32, 0.2])
+                .collect::<Vec<_>>();
+            if terminal {
+                heights.push([60., 0.]);
+            }
+            let geometry = if mode == "Roughness Height K" {
+                two_section_reach_with_mode([20., 40.], &heights, mode)
+            } else {
+                let mut g = two_section_reach_with_mode([20., 40.], &[], mode);
+                let count = heights.len() as i32;
+                g.integer_pairs(
+                    &format!("{XS}/Friction Height Info"),
+                    &[[0, count], [0, count]],
+                );
+                g.float_pairs(&format!("{XS}/Friction Height Values"), &heights);
+                g
+            };
+            let (code, report, bundle) = run_all(geometry);
+            assert_eq!(code, Some(3), "{report}");
+            assert!(!bundle);
+            let msg = report.to_string();
+            assert!(msg.contains("Manning's n friction mode"), "{report}");
+            if let Some(reason) = reason {
+                assert!(msg.contains(reason), "{report}");
+            } else {
+                assert!(
+                    !msg.contains("friction-height table must")
+                        && !msg.contains("friction-height rows"),
+                    "{report}"
+                );
+            }
+        }
+    }
+}
+
+fn vertical_reach(
+    mode: &str,
+    native: bool,
+    flow: bool,
+    stations: &[f32],
+    levels: &[f32],
+    coefficients: &[f32],
+) -> Synthetic {
+    let mut g = two_section_reach_with_mode([20., 40.], &[], mode);
+    let dtype = H5Type::Float { size: 4 };
+    let bytes = |v: &[f32]| v.iter().flat_map(|f| f.to_le_bytes()).collect();
+    if native {
+        let prefix = format!("{XS}/Vertical Mannings Data");
+        let names = ["Synthetic, Reach (2)", "Synthetic, Reach (3)"];
+        g.compound(
+            &format!("{prefix}/Attributes"),
+            &[("Dataset Name", Text(&names))],
+        );
+        for name in names {
+            g.dataset(
+                &format!("{prefix}/{name}"),
+                dtype.clone(),
+                vec![levels.len() as u64, stations.len() as u64],
+                bytes(coefficients),
+                vec![0; 4],
+            );
+            g.datasets.last_mut().unwrap().attrs = vec![
+                Attr::numbers("Stations", dtype.clone(), stations.len(), bytes(stations)),
+                Attr::numbers(
+                    if flow { "Flows" } else { "Elevations" },
+                    dtype.clone(),
+                    levels.len(),
+                    bytes(levels),
+                ),
+            ];
+        }
+    } else {
+        let level = if flow { "Flow" } else { "Elevation" };
+        for (name, values) in [
+            ("Stations", stations),
+            (level, levels),
+            ("Manning's n", coefficients),
+        ] {
+            let count = values.len() as i32;
+            g.integer_pairs(
+                &format!("{XS}/Vertical Variation {name} Info"),
+                &[[0, count], [0, count]],
+            );
+            g.dataset(
+                &format!("{XS}/Vertical Variation {name} Values"),
+                dtype.clone(),
+                vec![count as u64],
+                bytes(values),
+                vec![0; 4],
+            );
+        }
+    }
+    g
+}
+
+#[test]
+fn vertical_roughness_reads_named_datasets_and_flat_fallbacks() {
+    for (mode, native, flow) in [
+        ("Mann n by Elev", true, false),
+        ("Mann n by Flow", true, true),
+        ("vERTICAL variation by elevation", false, false),
+        ("vERTICAL variation by flow", false, true),
+    ] {
+        for (start, mismatch) in [(0., false), (1., true)] {
+            let (code, report, bundle) = run_all(vertical_reach(
+                mode,
+                native,
+                flow,
+                &[start, 20., 60.],
+                &[2., 5.],
+                &[0.04; 6],
+            ));
+            assert_eq!(code, Some(3), "{report}");
+            assert!(!bundle);
+            let msg = report.to_string();
+            assert!(msg.contains("Manning's n friction mode"), "{msg}");
+            assert!(!msg.contains("missing vertical-variation"), "{msg}");
+            assert!(
+                !msg.contains("missing or mismatched vertical-variation"),
+                "{msg}"
+            );
+            assert_eq!(
+                msg.contains("vertical-variation table must start"),
+                mismatch,
+                "{msg}"
+            );
+        }
+    }
+}
+
+#[test]
+fn vertical_roughness_reports_blank_cells_in_complete_tables() {
+    for (mode, native, flow) in [
+        ("Mann n by Elev", true, false),
+        ("Mann n by Flow", true, true),
+        ("Vertical Variation by Elevation", false, false),
+        ("Vertical Variation by Flow", false, true),
+    ] {
+        let missing_level = if flow {
+            "missing vertical-variation flow table"
+        } else {
+            "missing vertical-variation elevation table"
+        };
+        let missing_station = "missing vertical-variation station table";
+        let missing_coefficient = "missing or mismatched vertical-variation Manning's n table";
+        for blank in [f32::MAX, f32::NAN, f32::INFINITY] {
+            for (stations, levels, coefficients, expected) in [
+                ([0., 20., 60.], [2., blank], [0.04; 6], missing_level),
+                ([0., blank, 60.], [2., 5.], [0.04; 6], missing_station),
+                ([blank, 20., 60.], [2., 5.], [0.04; 6], missing_station),
+                (
+                    [0., 20., 60.],
+                    [2., 5.],
+                    [0.04, 0.04, 0.04, 0.04, 0.04, blank],
+                    missing_coefficient,
+                ),
+            ] {
+                let (code, report, bundle) = run_all(vertical_reach(
+                    mode,
+                    native,
+                    flow,
+                    &stations,
+                    &levels,
+                    &coefficients,
+                ));
+                assert_eq!(code, Some(3), "{report}");
+                assert!(!bundle);
+                let msg = report.to_string();
+                for reason in [missing_level, missing_station, missing_coefficient] {
+                    assert_eq!(msg.contains(reason), reason == expected, "{msg}");
+                }
+                assert!(
+                    !msg.contains("vertical-variation table must start"),
+                    "{msg}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn plan_context_reports_only_flow_axis_vertical_roughness_under_unsteady_flow() {
+    for (mode, native, flow) in [
+        ("Mann n by Flow", true, true),
+        ("Mann n by Elev", true, false),
+        ("Vertical Variation by Flow", false, true),
+        ("Vertical Variation by Elevation", false, false),
+    ] {
+        let geometry =
+            || vertical_reach(mode, native, flow, &[0., 20., 60.], &[2., 5.], &[0.04; 6]);
+        assert!(plan_case_refusals(geometry(), "Flow File=f01\n").is_empty());
+        let expected = if flow {
+            &["vertical-variation Manning's n under an unsteady plan"][..]
+        } else {
+            &[]
+        };
+        assert_eq!(plan_case_refusals(geometry(), "Flow File=u01\n"), expected);
+    }
+    assert!(
+        plan_case_refusals(
+            two_section_reach([20., 40.], &[[0., 0.04]]),
+            "Flow File=u01\n"
+        )
+        .is_empty()
+    );
+}
+
+#[test]
+fn plan_encroachment_reports_bad_cards_and_unresolved_targets() {
+    let guard = "Unsteady Encroachments need native 1D preprocessing";
+    let check = |river, reach, section| {
+        plan_case_refusals(
+            two_section_reach([20., 40.], &[[0., 0.04]]),
+            &format!(
+                "Flow File=u01\nUnsteady Encroach River={river}\nUnsteady Encroach Reach={reach}\nUnsteady Encroach RS={section}\n"
+            ),
+        )
+    };
+    assert_eq!(check("Synthetic", "Reach", "3.0*,10,50,1"), [guard]);
+    assert_eq!(
+        check("Missing", "Reach", "3,10,50,1"),
+        [guard, "unsteady encroachment river could not be resolved"]
+    );
+    assert_eq!(
+        check("Synthetic", "Missing", "3,10,50,1"),
+        [guard, "unsteady encroachment reach could not be resolved"]
+    );
+    assert_eq!(
+        check("Synthetic", "Reach", "4,10,50,1"),
+        [
+            guard,
+            "unsteady encroachment section station could not be resolved"
+        ]
+    );
+    for card in ["3", "3,bad,50,1", "3,10,50", "3,10,50,"] {
+        assert_eq!(
+            check("Synthetic", "Reach", card),
+            [
+                guard,
+                "malformed or incomplete unsteady encroachment section card"
+            ]
+        );
+    }
+    for card in [
+        "3,,50,1",
+        "3,10,,1",
+        "3,30,30,1",
+        "3,50,10,1",
+        "3,NaN,50,1",
+        "3,10,inf,1",
+    ] {
+        assert_eq!(
+            check("Synthetic", "Reach", card),
+            [guard, "invalid fixed unsteady encroachment limits"]
+        );
+    }
+    assert_eq!(check("Synthetic", "Reach", "3,10,50,5"), [guard]);
+    for card in [
+        "Unsteady Encroach Base Plan File= \n",
+        "Unsteady Encroach RS= \n",
+        "Unsteady Encroach Base Plan File= \nUnsteady Encroach RS= \n",
+    ] {
+        assert!(plan_case_refusals(two_section_reach([20., 40.], &[[0., 0.04]]), card).is_empty());
+    }
+}
+
+#[test]
+fn saved_encroachment_requires_1d_sections_and_is_refused_by_presence() {
+    let guard = "Unsteady Encroachments need native 1D preprocessing";
+    let plan = "Unsteady Encroach Base Plan File=p02\n";
+    assert!(plan_case_refusals(Synthetic::default(), plan).is_empty());
+    let mut empty = Synthetic::default();
+    empty.compound(&format!("{XS}/Attributes"), &[("RS", Int(&[]))]);
+    assert!(plan_case_refusals(empty, plan).is_empty());
+    let existing = || two_section_reach([20., 40.], &[[0., 0.04]]);
+    assert_eq!(plan_case_refusals(existing(), plan), [guard]);
+    assert!(plan_case_refusals(existing(), "").is_empty());
+    for rows in [&[][..], &[[f32::MAX; 2]; 2], &[[10., 50.], [f32::MAX; 2]]] {
+        let mut g = existing();
+        g.float_pairs(&format!("{XS}/Encroachment_L_R"), rows);
+        assert_eq!(plan_case_refusals(g, ""), [guard]);
+    }
+}
+
+#[test]
+fn census_ungaged_plan_and_saved_routing_hints_require_matching_gages() {
+    let geometry = || two_section_reach([20., 40.], &[[0., 0.04]]);
+    const GUARD: &str = "Ungaged Area Lateral Inflow needs native 1D preprocessing";
+    assert!(plan_case_refusals(geometry(), "").is_empty());
+    for text in [
+        "Ungaged Area Lateral Inflow=Synthetic,Reach,3\n",
+        "Ungaged Area Lateral Inflow=Synthetic,Reach,3\nUngaged Area Gage Location=A,Synthetic,Reach,9\n",
+        "Ungaged Area Lateral Inflow=Synthetic,Reach,3\nUngaged Area Gage Location=A,Synthetic,Reach,\n",
+    ] {
+        assert_eq!(plan_case_refusals(geometry(), text), [GUARD]);
+    }
+    let mut g = geometry();
+    g.dataset(
+        "Geometry/GeomPreprocess/IBC_CON/CIBCTYP",
+        H5Type::Str { len: 2 },
+        vec![1],
+        b"UF".to_vec(),
+        vec![0; 2],
+    );
+    assert_eq!(plan_case_refusals(g, ""), [GUARD]);
+}
+
+#[test]
+fn census_physical_breach_requires_shared_headwater_storage() {
+    let plan =
+        "Breach Loc=,,,True,Storage\nBreach Method=1\nSimplified Physical Breach Downcutting=11\n";
+    let ordinary = || two_section_reach([20., 40.], &[[0., 0.04]]);
+    let reason =
+        "Simplified Physical Breach at a storage-area connection needs native 1D preprocessing";
+    assert_eq!(plan_case_refusals(ordinary(), plan), [reason]);
+    assert!(
+        plan_case_refusals(ordinary(), &format!("{plan}Disregard all Breaches=-1\n")).is_empty()
+    );
+}
+
+#[test]
+fn census_metric_cross_sections_keep_the_units_refusal() {
+    use ras_commander_fast_preprocess_hdf::GeometryHdf;
+    use ras_commander_fast_preprocess_xs::read_geometry;
+
+    let temp = tempfile::tempdir().unwrap();
+    let input = temp.path().join("Synthetic.g01.hdf");
+    two_section_reach([20., 40.], &[[0., 0.04]]).write(&input);
+    let hdf = GeometryHdf::open(&input).unwrap();
+    assert!(read_geometry(&hdf).unwrap().unsupported.is_empty());
+    drop(hdf);
+
+    let mut g = two_section_reach([6.096, 12.192], &[[0., 0.04]]);
+    g.units = Some("SI");
+    let ground = [
+        [0., 9.144],
+        [6.096, 3.048],
+        [12.192, 3.048],
+        [18.288, 9.144],
+    ];
+    let stations = format!("{XS}/Station Elevation Values");
+    g.datasets.retain(|d| d.name != stations);
+    g.float_pairs(&stations, &[ground, ground].concat());
+    g.write(&input);
+    let hdf = GeometryHdf::open(&input).unwrap();
+    assert!(
+        read_geometry(&hdf)
+            .unwrap()
+            .unsupported
+            .contains(&"units other than US Customary")
+    );
+}
+
+#[test]
+fn census_combined_blocks_fail_after_authored_checks_and_write_no_bundle() {
+    let make = |ineffective| {
+        let mut g = two_section_reach([20., 40.], &[[0., 0.04]]);
+        g.integer_pairs(&format!("{XS}/Obstruction Info"), &[[0, 1], [0, 0]]);
+        g.compound(
+            &format!("{XS}/Obstruction Blocks"),
+            &[
+                ("Left Sta", Float(&[22.])),
+                ("Right Sta", Float(&[24.])),
+                ("Elevation", Float(&[12.])),
+            ],
+        );
+        if ineffective {
+            g.integer_pairs(&format!("{XS}/Ineffective Info"), &[[0, 1], [0, 0]]);
+            g.compound(
+                &format!("{XS}/Ineffective Blocks"),
+                &[
+                    ("Left Sta", Float(&[48.])),
+                    ("Right Sta", Float(&[60.])),
+                    ("Elevation", Float(&[15.])),
+                    ("Permanent", Int(&[0])),
+                ],
+            );
+        }
+        g
+    };
+    let (code, report, bundle) = run_all(make(false));
+    assert_eq!(code, Some(0), "{report}");
+    assert!(bundle);
+    let (code, report, bundle) = run_all(make(true));
+    assert_eq!(code, Some(3), "{report}");
+    assert!(!bundle);
+    assert!(
+        report
+            .to_string()
+            .contains("blocked obstructions combined with other flow limits"),
+        "{report}"
     );
 }

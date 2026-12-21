@@ -359,3 +359,31 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod fixed_field_padding_tests {
+    use super::*;
+
+    #[test]
+    fn fixed_string_padding_and_decoded_trailing_space_are_distinct() {
+        let decode = |bytes: &[u8], padding| {
+            decode_scalar(
+                bytes,
+                &Datatype::String {
+                    size: StringSize::Fixed(8),
+                    encoding: hdf5_reader::StringEncoding::Ascii,
+                    padding,
+                },
+            )
+            .unwrap()
+        };
+        assert_eq!(
+            decode(b"Forest  ", StringPadding::SpacePad).as_str(),
+            Some("Forest")
+        );
+        assert_eq!(
+            decode(b"Forest \0", StringPadding::NullPad).as_str(),
+            Some("Forest ")
+        );
+    }
+}

@@ -362,13 +362,28 @@ impl Area2D {
         }
     }
 
+    /// Infer real (non-ghost) cell count when `2D Flow Areas/Attributes` is absent (5.0.x HDFs).
+    /// Scans from the front up to the first one-face virtual/ghost cell, matching native.
+    pub fn infer_real_cell_count(&self) -> Option<usize> {
+        let info = &self.cells_face_and_orientation.info;
+        if info.is_empty() {
+            return None;
+        }
+        Some(
+            info.iter()
+                .position(|&[_, count]| count == 1)
+                .unwrap_or(info.len()),
+        )
+    }
+
     pub fn counts(&self) -> AreaCounts {
         let cells_total = self.cells_center_coordinate.len();
         let cells_real = self
             .record
             .as_ref()
             .and_then(|r| r.cell_count)
-            .and_then(|c| usize::try_from(c).ok());
+            .and_then(|c| usize::try_from(c).ok())
+            .or_else(|| self.infer_real_cell_count());
         let nonempty = |s: Option<PackedStats>| s.map(|s| s.nonempty_rows);
         AreaCounts {
             cells_total,

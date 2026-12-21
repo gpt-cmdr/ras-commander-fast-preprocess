@@ -3,7 +3,7 @@
 //! search, the discharge search and the bracket update
 //! All arithmetic is binary32 in the native order.
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result};
 
 use super::Control;
 
@@ -440,7 +440,13 @@ fn discharge_search(st: &mut State, bounds: &Bounds, budget: usize) -> Result<bo
         } else {
             b.q_hi = q_c;
             if q_c < 0.01 {
-                bail!("roadway balance: culvert discharge below 0.01");
+                // Does not abort; stores downstream_energy as final energy
+                // and terminates the discharge search cleanly (unaccepted).
+                if let Some(last) = st.last.as_mut() {
+                    last.energy = st.inputs.downstream_energy;
+                }
+                st.trace.last_energy = st.inputs.downstream_energy;
+                return Ok(false);
             }
         }
         if trial + 1 == budget {
@@ -687,9 +693,7 @@ pub fn balance(inputs: &mut Inputs<'_>) -> Result<(Split, Vec<PassTrace>)> {
             return Ok((split, traces));
         }
     }
-    // Every pass failed: the point keeps the last culvert solve (inferred
-    // from `qmax-beaver` curve 50, whose stored terminal row implies the
-    // upper-branch energy at 3,358.75 cfs; round 4 question).
+    // Every pass failed: the point keeps the last culvert solve's energy.
     let last = st
         .last
         .context("the culvert/roadway balance made no culvert solve")?;
@@ -737,4 +741,49 @@ pub fn balance_groups(inputs: &mut Inputs<'_>) -> Result<(Split, Vec<PassTrace>)
         },
         vec![st.trace],
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn discharge_search_below_0_01_returns_unaccepted_with_downstream_energy() {
+        let mut solve = |q: f32, _: Option<Control>| -> Result<CulvertSolve> {
+            Ok(CulvertSolve {
+                energy: 150.0,
+                inlet: 150.0,
+                outlet: 150.0,
+                flow: q,
+            })
+        };
+        let weir = |_e: f32| 0.0;
+        let mut inputs = Inputs {
+            total: 1.0,
+            downstream_energy: 102.25,
+            weir_minimum: 100.0,
+            cap: 120.0,
+            profile_minimum: 100.0,
+            undivided: 150.0,
+            native_update: false,
+            culvert: &mut solve,
+            weir: &weir,
+        };
+        let mut st = State {
+            inputs: &mut inputs,
+            forced: None,
+            last: None,
+            trace: PassTrace::default(),
+        };
+        let bounds = Bounds {
+            e_hi: 110.0,
+            e_lo: 100.0,
+            q_hi: 0.015,
+            q_lo: 0.0,
+        };
+        let accepted = discharge_search(&mut st, &bounds, 5).unwrap();
+        assert!(!accepted);
+        assert_eq!(st.last.unwrap().energy, 102.25);
+        assert_eq!(st.trace.last_energy, 102.25);
+    }
 }

@@ -300,7 +300,7 @@ impl Source {
         } else {
             // `read_rows_columns_chunked` descends the chunk B-tree only into the nodes that can
             // hold the row (a bounded `read_slice` walks every leaf: 19-40 ms per row on the
-            // 61k/175k-chunk eBFE terrains) and decodes each chunk once through the file's
+            // 61k/175k-chunk BLE terrains) and decodes each chunk once through the file's
             // chunk cache.
             let h5 = |e: hdf5_reader::error::Error| TerrainError::Hdf5(label(), e.to_string());
             let row = (tile as u64, tile as u64 + 1, 1);
@@ -760,7 +760,7 @@ impl Terrain {
         names.sort();
         // A `Terrain/<name>` group without a `File` attribute that is named like a modification
         // layer is refused too (older layouts); a raster source whose name merely contains
-        // "modification" (LWI West Fork: `…WF_Terrain_Modifications`) is an ordinary source.
+        // "modification" (West Fork: `…WF_Terrain_Modifications`) is an ordinary source.
         for n in names
             .iter()
             .filter(|n| n.to_ascii_lowercase().contains("modification"))

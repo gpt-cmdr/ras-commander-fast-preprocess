@@ -203,7 +203,7 @@ fn native_mode_defaults_to_us_conveyance_constant() {
     let path = std::env::var_os("RAS_PREPROCESS_SI_FIXTURE")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
-            oracle_root::oracle_path(r"ebfe-cummins10m\src\Cummins2D.g01.oracle.hdf")
+            oracle_root::oracle_path(r"ble-cummins10m\src\Cummins2D.g01.oracle.hdf")
         });
     if !path.is_file() {
         fixture_policy::missing(format_args!("{} not found", path.display()));

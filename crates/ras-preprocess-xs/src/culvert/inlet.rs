@@ -73,9 +73,9 @@ const FORM_1: &[Row] = &[
     (8, 1, 0.026, 1.0, 0.0347, 0.81),
     (8, 2, 0.061, 0.75, 0.0400, 0.80),
     (8, 3, 0.061, 0.75, 0.0423, 0.82),
-    (16, 2, 0.0083, 2.0, 0.0379, 0.69),
-    (16, 3, 0.0145, 1.75, 0.0419, 0.64),
-    (16, 5, 0.0340, 1.5, 0.0496, 0.57),
+    (16, 1, 0.0083, 2.0, 0.0379, 0.69),
+    (16, 2, 0.0145, 1.75, 0.0419, 0.64),
+    (16, 3, 0.0340, 1.5, 0.0496, 0.57),
     (29, 1, 0.0100, 2.0, 0.0398, 0.67),
     (29, 2, 0.0018, 2.5, 0.0292, 0.74),
     (29, 3, 0.0045, 2.0, 0.0317, 0.69),
@@ -89,7 +89,7 @@ const FORM_1: &[Row] = &[
     (35, 2, 0.0088, 2.0, 0.0368, 0.68),
     (35, 3, 0.0030, 2.0, 0.0269, 0.77),
     (41, 1, 0.0083, 2.0, 0.0379, 0.69),
-    (41, 2, 0.0300, 1.0, 0.0473, 0.75),
+    (41, 2, 0.0300, 1.0, 0.0463, 0.75),
     (41, 3, 0.0340, 1.5, 0.0496, 0.57),
 ];
 
@@ -152,6 +152,8 @@ pub fn coefficients(
     let slope_factor = match (form, canonical, scale) {
         (Form::PowerLaw, _, _) => 0.0,
         (_, 2 | 34 | 41, 2) => 0.7,
+        // Chart 36 scale 3 uses a +0.7 slope factor, while chart 35 scale 3 uses -0.5.
+        _ if chart == 36 && scale == 3 => 0.7,
         _ => -0.5,
     };
     let correction = match (chart, scale) {
@@ -237,7 +239,7 @@ pub fn inlet_head(
     };
     // (c Qn) Qn + Y is formed first, then the slope term.
     let submerged = || (slope_term + ((coefficients.c * x) * x + coefficients.y)) * rise;
-    let equation_head = if x < 3.5 {
+    let equation_head = if x <= 3.5 {
         unsubmerged()
     } else if x < 4.0 {
         interpolate(3.5, unsubmerged(), 4.0, submerged(), x)
@@ -335,5 +337,53 @@ mod tests {
                 (expected_default, None)
             );
         }
+    }
+
+    #[test]
+    fn inlet_table_matches_native_chart_16_36_and_41_rows() {
+        let (c41, _) = coefficients(41, 2, &[]).unwrap();
+        assert_eq!(c41.c, 0.0463);
+
+        let (c36, _) = coefficients(36, 3, &[]).unwrap();
+        assert_eq!(c36.slope_factor, 0.7);
+        let (c35, _) = coefficients(35, 3, &[]).unwrap();
+        assert_eq!(c35.slope_factor, -0.5);
+
+        let (c16_1, _) = coefficients(16, 1, &[]).unwrap();
+        let (c16_2, _) = coefficients(16, 2, &[]).unwrap();
+        let (c16_3, _) = coefficients(16, 3, &[]).unwrap();
+        assert_eq!(c16_1.c, 0.0379);
+        assert_eq!(c16_2.c, 0.0419);
+        assert_eq!(c16_3.c, 0.0496);
+        assert!(coefficients(16, 5, &[]).is_err());
+    }
+
+    #[test]
+    fn inlet_head_returns_unsubmerged_at_exact_transition_lower_bound() {
+        crate::set_power_body(crate::PowerBody::L9);
+        let barrel = Barrel::new(super::super::Shape::Box, 3.0625, 1.0).unwrap();
+        let flow = 2401.0_f32 / 128.0_f32;
+        let (coeffs, _) = coefficients(8, 1, &[]).unwrap();
+        let rise = barrel.rise();
+        let x = flow / (rise.sqrt() * barrel.at(rise).area);
+        assert_eq!(x, 3.5_f32);
+
+        let yc = barrel.critical_depth(flow).unwrap();
+        let v = flow / barrel.at(yc).area;
+        let hv = (v * v) / super::super::shape::TWO_G;
+        let mut saw_interp_ulp_diff = false;
+        for step in 0..16 {
+            let slope = 2.35_f32 + (step as f32) * 0.005_f32;
+            let result = inlet_head(&barrel, flow, slope, 0.5, coeffs).unwrap();
+            let slope_term = coeffs.slope_factor * slope;
+            let unsub = ((slope_term + native_powf(x, coeffs.m) * coeffs.k) * rise + yc) + hv;
+            let sub = (slope_term + ((coeffs.c * x) * x + coeffs.y)) * rise;
+            let interp = interpolate(3.5, unsub, 4.0, sub, x);
+            if unsub.to_bits() != interp.to_bits() {
+                saw_interp_ulp_diff = true;
+            }
+            assert_eq!(result.equation_head.to_bits(), unsub.to_bits());
+        }
+        assert!(saw_interp_ulp_diff);
     }
 }

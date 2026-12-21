@@ -17,6 +17,7 @@ pub mod bridge;
 mod cells;
 pub mod culvert;
 mod flow;
+mod friction;
 mod geometry;
 mod inline;
 mod lid;
@@ -51,15 +52,20 @@ pub use tables::{
     tables_with_mesh,
 };
 
-pub use geometry::{Geometry, Reach, htab_sections, read_geometry};
+pub use geometry::{
+    Geometry, Reach, htab_sections, read_geometry, read_geometry_with_roughness_omissions,
+};
 pub use hydraulic::{ElevationGrid, VALUE_COLUMNS};
 pub use storage::{STORAGE_AREAS, polygon_area, polygon_areas, polygon_inputs_sha256};
 pub use topology::{
-    Element, GEOM_PREPROCESS, GroupAttribute, Product, TOPOLOGY_GROUPS, Topology, TopologyInput,
-    apply_ungaged_inflows, compare as compare_topology, compile as compile_topology,
-    compile_unchecked as compile_topology_unchecked, compile_with_mesh_laterals,
+    Element, GEOM_PREPROCESS, GroupAttribute, Product, TOPOLOGY_GROUPS, Topology,
+    TopologyAdmission, TopologyInput, apply_ungaged_inflows, compare as compare_topology,
+    compile as compile_topology, compile_unchecked as compile_topology_unchecked,
+    compile_with_mesh_laterals, compile_with_policy as compile_topology_with_policy,
     read_topology_input, refusal_reasons as topology_refusals,
 };
+
+use std::borrow::Cow;
 
 use anyhow::{Context, Result};
 use hydraulic::PreparedSection;
@@ -130,13 +136,23 @@ pub struct Section {
 }
 
 impl Section {
+    pub(crate) fn elevation_profile(&self) -> Cow<'_, [[f32; 2]]> {
+        if self.points.len() < 2 {
+            return Cow::Borrowed(&self.points);
+        }
+        match hydraulic::stamp_obstructions(&self.points, &self.obstructions) {
+            Ok(Some(points)) => Cow::Owned(points),
+            _ => Cow::Borrowed(&self.points),
+        }
+    }
+
     /// Row 0 of the HTAB: the minimum bed elevation inside the levee limits
     /// Points left of a left levee or right of a right
     /// levee are excluded; a point on a levee station counts as inside.
     /// This is also `ZMN` − 0.01 and the reach-cell z₀.
     pub fn invert(&self) -> f32 {
         let [left, right] = self.levees;
-        self.points
+        self.elevation_profile()
             .iter()
             .filter(|p| {
                 left.is_none_or(|levee| p[0] >= levee.station)
@@ -163,7 +179,7 @@ impl Section {
             left.is_none_or(|levee| x >= levee.station)
                 && right.is_none_or(|levee| x <= levee.station)
         };
-        let points = &self.points;
+        let points = self.elevation_profile();
         let edge_ground = |edge: f32| {
             let i = points.partition_point(|p| p[0] < edge);
             if i == 0 || i == points.len() || points[i][0] == edge {
@@ -189,19 +205,22 @@ impl Section {
                 block.elevation.is_nan() || block.elevation > bed
             })
             .collect();
+        let exposed = |x: f32| {
+            let blocked_interior = excluding
+                .iter()
+                .any(|block| block.left < x && x < block.right);
+            let blocked_seam = excluding.iter().any(|block| block.right == x)
+                && excluding.iter().any(|block| block.left == x);
+            inside_levees(x) && !(blocked_interior || blocked_seam)
+        };
         let mut minimum = points
             .iter()
-            .filter(|p| inside_levees(p[0]))
-            .filter(|p| {
-                !excluding
-                    .iter()
-                    .any(|block| block.left < p[0] && p[0] < block.right)
-            })
+            .filter(|p| exposed(p[0]))
             .map(|p| p[1])
             .fold(f32::INFINITY, f32::min);
         for block in &excluding {
             for edge in [block.left, block.right] {
-                if let Some(ground) = edge_ground(edge).filter(|_| inside_levees(edge)) {
+                if let Some(ground) = edge_ground(edge).filter(|_| exposed(edge)) {
                     minimum = minimum.min(ground);
                 }
             }

@@ -1,5 +1,5 @@
-//! Affine terrain modifications (`Type = Rectangle`, `Triangle`, `Pier`, `Tree`): native
-//! `RasMapperLib.AffineFeature` geometry, containment, and Stage 1 / Stage 4 obstruction rules.
+//! Affine terrain modifications (`Type = Rectangle`, `Triangle`, `Pier`, `Tree`):
+//! geometry, containment, and Stage 1 / Stage 4 obstruction rules.
 
 use ras_commander_fast_preprocess_core::face_profile::{Seg, intersect_xy};
 
@@ -7,7 +7,7 @@ use super::contain::{Rings, TOL};
 use super::ellipse::{EllipseSection, EllipseShape, EllipseTangent};
 use super::gdip::GdiMatrix;
 
-/// `RasMapperLib.AffineFeature::RotatePointsAroundCenterPoint`.
+/// Rotate points in place around `center` by `angle`.
 pub fn rotate_points_around_center(pts: &mut [[f64; 2]], center: [f64; 2], angle: f64) {
     if angle == 0.0 {
         return;
@@ -19,15 +19,14 @@ pub fn rotate_points_around_center(pts: &mut [[f64; 2]], center: [f64; 2], angle
     }
 }
 
-/// `RasMapperLib.AffineFeature::ComputePointOnModificationBoundingBox`.
+/// Rotate one bounding-box point around `center` by `angle`.
 pub fn rotate_point_around_center(pt: [f64; 2], center: [f64; 2], angle: f64) -> [f64; 2] {
     let mut pts = [pt];
     rotate_points_around_center(&mut pts, center, angle);
     pts[0]
 }
 
-/// `RasMapperLib.AffineFeature::MakeModificationBoundingBox`: builds the closed 9-point
-/// clockwise ring `[UL, UM, UR, RM, LR, LM, LL, LeftMid, UL]` from `unrot_bbox`
+/// Build the closed 9-point modification bounding box ring `[UL, UM, UR, RM, LR, LM, LL, LeftMid, UL]` from `unrot_bbox`
 /// (`[min_x, min_y, max_x, max_y]`) and rotates it around `center` by `angle` degrees.
 pub fn make_modification_bounding_box(unrot_bbox: [f64; 4], center: [f64; 2], angle: f64) -> Rings {
     let [x0, y0, x1, y1] = unrot_bbox;
@@ -48,7 +47,7 @@ pub fn make_modification_bounding_box(unrot_bbox: [f64; 4], center: [f64; 2], an
     Rings::new(vec![ring])
 }
 
-/// `Extent::Overlaps(Polyline)` (inclusive, binary64).
+/// Whether bounding box `b` overlaps a polyline (inclusive, binary64).
 pub fn overlaps_polyline(b: [f64; 4], pts: &[[f64; 2]]) -> bool {
     if pts.is_empty() {
         return false;
@@ -71,12 +70,12 @@ pub fn overlaps_polyline(b: [f64; 4], pts: &[[f64; 2]]) -> bool {
     !(b[2] < mnx || b[0] > mxx || b[1] > mxy || b[3] < mny)
 }
 
-/// `Extent::Overlaps(Extent)` (inclusive, binary64).
+/// Whether two bounding boxes overlap (inclusive, binary64).
 pub fn extents_overlap(a: [f64; 4], b: [f64; 4]) -> bool {
     !(a[2] < b[0] || a[0] > b[2] || a[1] > b[3] || a[3] < b[1])
 }
 
-/// `Extent::UnionXY`.
+/// Union of two 2D bounding boxes.
 pub fn union_extent(a: [f64; 4], b: [f64; 4]) -> [f64; 4] {
     [
         a[0].min(b[0]),
@@ -86,7 +85,7 @@ pub fn union_extent(a: [f64; 4], b: [f64; 4]) -> [f64; 4] {
     ]
 }
 
-/// `Extent::Contains(PointM)` (inclusive, binary64).
+/// Whether bounding box `b` contains `(x, y)` (inclusive, binary64).
 pub fn extent_contains_point(b: [f64; 4], x: f64, y: f64) -> bool {
     x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]
 }
@@ -118,7 +117,7 @@ fn rings_intersect_polyline(rings: &Rings, pts: &[[f64; 2]]) -> bool {
     false
 }
 
-/// `RasMapperLib.RectangleFeature`.
+/// Oriented rectangular terrain modification shape.
 #[derive(Debug, Clone)]
 pub struct RectangleShape {
     pub center: [f64; 2],
@@ -170,7 +169,7 @@ impl RectangleShape {
         self.mbb.contains(x, y)
     }
 
-    /// `RectangleFeature::Contains(Polyline)` -> `ModificationBoundingBox.Contains(pline)`.
+    /// Whether the polyline lies inside the rectangle's modification bounding box.
     pub fn contains_polyline(&self, pts: &[[f64; 2]]) -> bool {
         if pts.len() < 2 || !overlaps_polyline(self.mbb.bbox, pts) {
             return false;
@@ -179,7 +178,7 @@ impl RectangleShape {
             && !rings_intersect_polyline(&self.mbb, pts)
     }
 
-    /// `RectangleFeature::GetContainedSubsegments(Polyline)`.
+    /// Station intervals along the polyline contained inside this rectangle.
     pub fn contained_subsegments(
         &self,
         pts: &[[f64; 2]],
@@ -190,7 +189,7 @@ impl RectangleShape {
     }
 }
 
-/// `RasMapperLib.Triangle`.
+/// Oriented triangular terrain modification shape.
 #[derive(Debug, Clone)]
 pub struct TriangleShape {
     pub center: [f64; 2],
@@ -209,7 +208,7 @@ pub struct TriangleShape {
 }
 
 impl TriangleShape {
-    /// `Triangle::Initialize(center, ptA, ptB, ptC, angleRotation)`.
+    /// Construct a triangle from three unrotated vertices, a rotation center, and an angle.
     pub fn from_points(
         center: [f64; 2],
         pt_a: [f64; 2],
@@ -241,7 +240,7 @@ impl TriangleShape {
         }
     }
 
-    /// `Triangle::Initialize(center, width, height, angleRotation, rotateOnAB)`.
+    /// Construct an isosceles triangle from center, width, height, rotation angle, and pivot mode.
     pub fn from_wh(
         center: [f64; 2],
         width: f64,
@@ -282,7 +281,7 @@ impl TriangleShape {
         }
     }
 
-    /// `Triangle::GetRotatedPoints()`: always executes GDI+ `RotateAt(-angle, (0, 0))` in f32
+    /// Rotated triangle vertices: always executes binary32 GDI+ rotation by `-angle` about `(0, 0)`
     /// relative to `center`, even when `angle == 0`.
     fn rotated_points(
         center: [f64; 2],
@@ -321,7 +320,7 @@ impl TriangleShape {
         ]
     }
 
-    /// `Triangle::Contains(PointM)` -> `TriangleShape::Contains` with `tolerance = 1e-6`.
+    /// Point-in-triangle test using barycentric coordinates with `tolerance = 1e-6`.
     pub fn contains_point(&self, x: f64, y: f64) -> bool {
         let (pt0, pt1, pt2) = (self.pt_a_rot, self.pt_b_rot, self.pt_c_rot);
         let a = pt1[1] - pt2[1];
@@ -343,7 +342,7 @@ impl TriangleShape {
             && l2 <= 1.0 + tol
     }
 
-    /// `Triangle::Contains(Polyline)`.
+    /// Whether every vertex of the polyline lies inside this triangle.
     pub fn contains_polyline(&self, pts: &[[f64; 2]]) -> bool {
         if pts.len() < 2 || !overlaps_polyline(self.mbb.bbox, pts) {
             return false;
@@ -351,7 +350,7 @@ impl TriangleShape {
         pts.iter().all(|p| self.contains_point(p[0], p[1]))
     }
 
-    /// `Triangle::DistanceToPoint(PointM)` (uses unrotated `_segA/_segB/_segC`, matching native).
+    /// Distance from point `p` to the unrotated triangle edges (matching native).
     fn distance_to_point(&self, p: [f64; 2]) -> f64 {
         let da = point_seg_distance(p, self.pt_a, self.pt_b);
         let db = point_seg_distance(p, self.pt_b, self.pt_c);
@@ -359,7 +358,7 @@ impl TriangleShape {
         da.min(db).min(dc)
     }
 
-    /// `Triangle::GetContainedSubsegments(Polyline)`.
+    /// Station intervals along the polyline contained inside this triangle.
     pub fn contained_subsegments(
         &self,
         pts: &[[f64; 2]],
@@ -465,7 +464,7 @@ impl TriangleShape {
     }
 }
 
-/// Nose cap shape on a [`PierShape`] (`RasMapperLib.Pier.IntToCapType`).
+/// Nose cap shape on a [`PierShape`].
 #[derive(Debug, Clone)]
 pub enum PierCap {
     Ellipse {
@@ -522,7 +521,7 @@ impl PierCap {
     }
 }
 
-/// `RasMapperLib.Pier`.
+/// Bridge-pier terrain modification shape (body plus optional top and bottom nose caps).
 #[derive(Debug, Clone)]
 pub struct PierShape {
     pub center: [f64; 2],
@@ -534,7 +533,7 @@ pub struct PierShape {
 }
 
 impl PierShape {
-    /// `Pier::MakePierFromParams`. `top_type` and `bot_type`: `0 = Ellipse`, `1 = Triangle`.
+    /// Build a pier shape from authored parameters (`top_type` and `bot_type`: `0 = Ellipse`, `1 = Triangle`).
     #[allow(clippy::too_many_arguments)]
     pub fn from_params(
         center: [f64; 2],
@@ -670,7 +669,7 @@ impl PierShape {
         })
     }
 
-    /// `Pier::GetUnrotatedBoundingBox`.
+    /// Compute the combined unrotated bounding box of the pier body and caps.
     fn compute_unrotated_bbox(
         body: &Option<RectangleShape>,
         top_cap: &Option<PierCap>,
@@ -754,7 +753,7 @@ impl PierShape {
         ext.unwrap_or([f64::NAN, f64::NAN, f64::NAN, f64::NAN])
     }
 
-    /// `Pier::IsValid`.
+    /// Whether the pier has finite geometry and at least one valid component.
     pub fn is_valid(&self) -> bool {
         let bad_coords = self.center[0].is_nan() || self.center[1].is_nan() || self.angle.is_nan();
         let has_part = self.body.is_some() || self.top_cap.is_some() || self.bottom_cap.is_some();
@@ -780,7 +779,7 @@ impl PierShape {
         false
     }
 
-    /// `Pier::ContainsRotatedPt` (called by `PierElevationModificationLayer::ObstructRaster`).
+    /// Point containment using pre-rotated coordinates (used during raster obstruction).
     pub fn contains_rotated_pt(
         &self,
         orig_x: f64,
@@ -821,7 +820,7 @@ impl PierShape {
         false
     }
 
-    /// `Pier::Contains(Polyline)`.
+    /// Whether the polyline lies inside any component of the pier.
     pub fn contains_polyline(&self, pts: &[[f64; 2]]) -> bool {
         self.body.as_ref().is_some_and(|b| b.contains_polyline(pts))
             || self
@@ -834,7 +833,7 @@ impl PierShape {
                 .is_some_and(|bc| bc.contains_polyline(pts))
     }
 
-    /// `Pier::GetContainedSubsegments(Polyline)`.
+    /// Station intervals along the polyline contained inside this pier.
     pub fn contained_subsegments(
         &self,
         pts: &[[f64; 2]],
@@ -855,7 +854,7 @@ impl PierShape {
     }
 }
 
-/// Trunk shape on a [`TreeShape`] (`RasMapperLib.TreeFeature+TrunkType`).
+/// Trunk shape on a [`TreeShape`].
 #[derive(Debug, Clone)]
 pub enum TreeTrunk {
     Rectangular(RectangleShape),
@@ -904,7 +903,7 @@ impl TreeTrunk {
     }
 }
 
-/// `RasMapperLib.TreeFeature`.
+/// Fallen-tree terrain modification shape (trunk plus optional root wad).
 #[derive(Debug, Clone)]
 pub struct TreeShape {
     pub center: [f64; 2],
@@ -919,7 +918,7 @@ pub struct TreeShape {
 }
 
 impl TreeShape {
-    /// `TreeFeature::MakeTreeFromParams`. `trunk_type`: `0 = Rectangular`, `1 = Sharp`.
+    /// Build a tree shape from authored parameters (`trunk_type`: `0 = Rectangular`, `1 = Sharp`).
     #[allow(clippy::too_many_arguments)]
     pub fn from_params(
         center: [f64; 2],
@@ -953,7 +952,7 @@ impl TreeShape {
             rotate_point_around_center([lm_x, lm_y - root_wad_thickness / 2.0], center, angle);
         let root_wad = RectangleShape::new(rw_center, root_wad_diameter, root_wad_thickness, angle);
 
-        // `TreeFeature::GetUnrotatedBoundingBox` (note native subtracts `root_wad.width / 2.0`
+        // Unrotated bounding box (note native subtracts `root_wad.width / 2.0`
         // rather than `root_wad.height / 2.0` when positioning the unrotated root-wad proxy).
         let rw_proxy_center = [lm_x, lm_y - root_wad_diameter / 2.0];
         let rw_proxy_box = [
@@ -982,7 +981,7 @@ impl TreeShape {
         !self.center[0].is_nan() && !self.center[1].is_nan() && !self.angle.is_nan()
     }
 
-    /// `TreeFeature::Contains(PointM, out rootWadContains, out trunkContains)`.
+    /// Point containment test against the tree's root wad and trunk.
     /// Returns `(any_hit, root_wad_hit, trunk_hit)`.
     pub fn contains_point_parts(&self, x: f64, y: f64) -> (bool, bool, bool) {
         let trunk_hit = self.trunk.contains_point(x, y);
@@ -994,7 +993,7 @@ impl TreeShape {
         self.trunk.contains_polyline(pts) || self.root_wad.contains_polyline(pts)
     }
 
-    /// `TreeFeature::GetContainedSubsegments(Polyline)`.
+    /// Station intervals along the polyline contained inside this tree.
     pub fn contained_subsegments(
         &self,
         pts: &[[f64; 2]],

@@ -41,7 +41,13 @@ pub fn run(args: &Args) -> Result<()> {
         crate::scope::enforce_1d_plan_geometry(&hdf, args.plan.as_deref(), "write-back-1d")?;
     let culvert =
         crate::qualified_culverts::qualify(&hdf, args.plan.as_deref(), "write-back-1d", None)?;
-    let scope = crate::scope::enforce(
+    let bridges = crate::qualified_bridges::qualify_all(
+        &hdf,
+        args.plan.as_deref(),
+        xs::PowerBody::host(),
+        None,
+    )?;
+    let scope = crate::scope::enforce_with_structures(
         &hdf,
         target,
         "write-back-1d",
@@ -53,7 +59,10 @@ pub fn run(args: &Args) -> Result<()> {
         },
         &crate::version::check(&hdf, true)?,
         None,
-        culvert.is_some(),
+        crate::scope::QualifiedStructures {
+            culverts: culvert.is_some(),
+            bridge: !bridges.is_empty(),
+        },
     )?;
     writer::check_geometry(&hdf)?;
     let active = || scope.features.features.iter().filter(|f| f.count > 0);
@@ -64,6 +73,7 @@ pub fn run(args: &Args) -> Result<()> {
                 crate::scope::XS_COMPONENTS.contains(&f.component)
                     || f.component == Component::PumpStations
                     || (f.component == Component::Culverts && culvert.is_some())
+                    || (f.component == Component::Bridges && !bridges.is_empty())
             }),
         "write-back requires qualified 1D-only geometry"
     );
@@ -110,6 +120,12 @@ pub fn run(args: &Args) -> Result<()> {
     }
     if let Some(culvert) = &culvert {
         tables.extend(culvert.tables());
+    }
+    for bridge in &bridges {
+        tables.extend(bridge.tables());
+    }
+    for bridge in &bridges {
+        bridge.check_inputs(&hdf)?;
     }
     drop(hdf);
     if let Some(culvert) = &culvert {

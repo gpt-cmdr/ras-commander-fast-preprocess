@@ -1,4 +1,4 @@
-//! D-7: the containment TIN of LWI Vermilion's `Barren Land` infiltration
+//! D-7: the containment TIN of Vermilion's `Barren Land` infiltration
 //! region (two parts, 81,428 + 13 points) holds the centre of cell 68803 natively, because a
 //! split of an already-flagged edge flags all four spokes of the new vertex; one spurious spoke
 //! (TIN points 39 and 84401) seals the cell's pocket. Native's TIN, read as a black box through

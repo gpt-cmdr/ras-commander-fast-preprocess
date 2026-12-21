@@ -86,6 +86,10 @@ pub struct YarnellResult {
     pub upstream_energy: f32,
     /// Energy at section 1 at the downstream stage.
     pub downstream_energy: f32,
+    /// True when the Yarnell stage did not exceed upstream critical depth.
+    pub critical_invalid: bool,
+    /// True when Yarnell's internal Class-A/B momentum check exceeds full-bridge momentum.
+    pub momentum_check_exceeded: bool,
 }
 
 /// Upstream stage from a downstream stage at section 1.
@@ -136,12 +140,17 @@ pub fn yarnell_stage(
     } else {
         ((a * a) * a) * a
     };
-    let shape = (k + 10.0 * w) - 0.6;
-    let blockage = a + 15.0 * a4;
+    let shape = (10.0 * w + k) - 0.6;
+    let blockage = ((((15.0 * a) * a) * a) * a) + a;
     let loss = if reading.left_to_right {
-        (((2.0 * k) * shape) * blockage) * head
+        ((shape * (2.0 * k)) * blockage) * head
     } else {
-        (2.0 * k) * (shape * (blockage * head))
+        let blk = if reading.power {
+            a + 15.0 * a4
+        } else {
+            blockage
+        };
+        ((shape * (2.0 * k)) * blk) * head
     };
     let stage = downstream + loss;
     let energy = |section: &crate::Section, stage: f32| -> Result<f32> {
@@ -154,6 +163,8 @@ pub fn yarnell_stage(
         loss,
         upstream_energy: energy(&sections[3], stage)?,
         downstream_energy: downstream + with_alpha,
+        critical_invalid: false,
+        momentum_check_exceeded: false,
     })
 }
 
@@ -183,18 +194,21 @@ pub fn yarnell_htab(
         .ok_or_else(|| anyhow::anyhow!("no pier tables"))?;
     let face = energy.path_area(2, downstream)?;
     let a = piers / (face + piers);
-    let a4 = ((a * a) * a) * a;
-    let shape = (k + 10.0 * w) - 0.6;
-    let blockage = a + 15.0 * a4;
-    let loss = (2.0 * k) * (shape * (blockage * plain));
+    let shape = (10.0 * w + k) - 0.6;
+    let blockage = ((((15.0 * a) * a) * a) * a) + a;
+    let loss = ((shape * (2.0 * k)) * blockage) * plain;
     let mut stage = downstream + loss;
     if stage < floor {
         stage = floor;
     }
+    let critical_invalid = floor >= stage;
+    let momentum_check_exceeded = super::momentum::yarnell_class_b(bridge, energy, flow, stage, k)?;
     Ok(YarnellResult {
         stage,
         loss,
         upstream_energy: energy.path_energy(3, stage, flow)?,
         downstream_energy: downstream + with_alpha,
+        critical_invalid,
+        momentum_check_exceeded,
     })
 }

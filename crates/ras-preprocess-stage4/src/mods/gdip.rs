@@ -76,7 +76,7 @@ pub struct GdiMatrix {
 }
 
 impl GdiMatrix {
-    /// `new Matrix(); Rotate(angle, MatrixOrder.Append)`: a rotation only (dx = dy = 0).
+    /// Pure rotation matrix about the origin (`dx = dy = 0`).
     pub fn rotate(angle: f32) -> Self {
         let (c, s) = rotation(angle);
         Self {
@@ -84,8 +84,8 @@ impl GdiMatrix {
         }
     }
 
-    /// `new Matrix(); RotateAt(angle, PointF(cx, cy))` (default order Prepend): translate(+c),
-    /// rotate(angle), translate(-c), each prepended. The translation is
+    /// Rotation matrix about `(cx, cy)` (prepend order: translate `+c`, rotate `angle`,
+    /// translate `-c`). The translation is
     /// `dx = RD(RD(RD(-cx·m11) + RD(-cy·m21)) + cx)`, `dy = RD(RD(RD(-cx·m12) + RD(-cy·m22)) + cy)`.
     pub fn rotate_at(angle: f32, cx: f32, cy: f32) -> Self {
         let (c, s) = rotation(angle);

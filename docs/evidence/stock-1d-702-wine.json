@@ -1694,7 +1694,7 @@
       "slurm_job_id": "82494",
       "hdf_version": "HEC-RAS 7.0.2 October 2026",
       "result": "refused",
-      "refusal": "the 1D tables of this geometry require native preprocessing (1 refused item): sa-connections: connection Clv Bayou-Ramden is evaluated through a rating family, which the engine does not compute (nothing was written)"
+      "refusal": "the 1D tables of this geometry require native preprocessing (1 refused item): sa-connections: connection [SA/SA connection] is evaluated through a rating family, which the engine does not compute (nothing was written)"
     }
   ],
   "unavailable_native_geometries": [

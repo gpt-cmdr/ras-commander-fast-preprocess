@@ -44,10 +44,11 @@ pub mod finalize;
 pub mod pressure;
 pub mod quad;
 pub mod submerged;
+mod wspro;
 mod yarnell;
 pub use geometry::{
     BridgeGeometry, HighFlow, HtabRequest, Methods, htab_requests, read_bridges, text8,
-    validate_flat_bridge, validate_flat_bridge_structure,
+    validate_energy_deck_bridge_structure, validate_flat_bridge, validate_flat_bridge_structure,
 };
 pub use replay::{
     CriticalReplay, SectionHydraulics, StepReplay, computed_at, critical_stage_at,
@@ -146,6 +147,9 @@ pub struct EnergyBridge<'a> {
     last_critical_depth: f32,
     /// Per-section cached (stage, flow) from the last parabolic critical hit.
     parabolic_cache: [Option<(f32, f32)>; 4],
+    /// Scoped cutoff elevation below which non-permanent ineffective blocks are
+    /// temporarily released on a section during a coupled pressure-weir solve.
+    ineff_release_cutoff: [Option<f32>; 4],
 }
 
 impl<'a> EnergyBridge<'a> {
@@ -163,7 +167,7 @@ impl<'a> EnergyBridge<'a> {
                 section.unsupported.join(", ")
             );
             ensure!(
-                ceiling.is_finite() && ceiling > section.invert(),
+                ceiling.is_finite() && ceiling > table::profile_invert(section),
                 "{}: invalid ceiling",
                 section.id
             );
@@ -190,7 +194,7 @@ impl<'a> EnergyBridge<'a> {
             inverts: sections.map(Section::invert),
             // field E of the trial window is bed + 0.01 (Junction 9.55 step 2:
             // the window clamps 70.1406937 and 70.0661469 need 68.21).
-            beds: sections.map(|s| s.invert() + 0.01),
+            beds: sections.map(|s| table::profile_invert(s) + 0.01),
             ceilings,
             losses,
             cache: cache.then(|| std::array::from_fn(|_| HashMap::new())),
@@ -217,6 +221,7 @@ impl<'a> EnergyBridge<'a> {
             copy_no_breaks: !env_flag!("B1_COPY_BREAKS"),
             last_critical_depth: f32::INFINITY,
             parabolic_cache: [None; 4],
+            ineff_release_cutoff: [None; 4],
         })
     }
 
@@ -224,7 +229,7 @@ impl<'a> EnergyBridge<'a> {
     pub fn use_tables(&mut self, specs: &[table::TableSpec; 4]) -> Result<()> {
         let mut built = Vec::with_capacity(4);
         for (section, spec) in self.authored.iter().zip(specs) {
-            let r0 = section.invert() + 0.01;
+            let r0 = table::profile_invert(section) + 0.01;
             built.push(table::PropertyTable::build(section, r0, spec)?);
         }
         let tables: [table::PropertyTable; 4] = built.try_into().ok().expect("four tables");
@@ -233,14 +238,22 @@ impl<'a> EnergyBridge<'a> {
     }
 
     /// Build the face pier tables from the faces without piers.
-    pub fn use_pier_tables(&mut self, open: [&Section; 2], low_chords: [f32; 2]) -> Result<()> {
+    pub fn use_pier_tables(
+        &mut self,
+        open: [&Section; 2],
+        with_faces: Option<[&table::FaceAbove; 2]>,
+        without_faces: Option<[&table::FaceAbove; 2]>,
+        low_chords: [f32; 2],
+    ) -> Result<()> {
         let mut built = Vec::with_capacity(2);
         for face in 0..2 {
             let with = self.authored[1 + face];
             built.push(table::PierTable::build(
                 with,
                 open[face],
-                with.invert() + 0.01,
+                with_faces.map(|f| f[face]),
+                without_faces.map(|f| f[face]),
+                table::profile_invert(with) + 0.01,
                 low_chords[face],
             )?);
         }
@@ -286,14 +299,54 @@ impl<'a> EnergyBridge<'a> {
         Ok(self.at(section, stage, flow)?.energy())
     }
 
+    /// Set or clear a scoped non-permanent ineffective-flow release cutoff on a
+    /// section (releasing all non-permanent blocks with elevation <= cutoff).
+    pub fn set_ineff_release_cutoff(&mut self, section: usize, cutoff: Option<f32>) {
+        self.ineff_release_cutoff[section] = cutoff;
+    }
+
+    /// Exact cross-section flow area with over-deck clearing once `stage >= deck_low`.
+    pub fn exact_area_mode4(&mut self, section: usize, stage: f32, deck_low: f32) -> Result<f32> {
+        if let Some(face) = self.face_exact[section].as_deref()
+            && stage >= face.low()
+        {
+            let (area, _, _) = if stage >= deck_low {
+                face.row(stage)
+            } else {
+                face.row_without_roadway(stage)
+            };
+            return Ok((area[1] + area[0]) + area[2]);
+        }
+        let row = self.exact_row(section, stage, stage);
+        Ok((row[1] + row[2]) + row[3])
+    }
+
+    /// Exact cross-section opening area without over-deck roadway flow.
+    pub fn exact_area_mode0(&mut self, section: usize, stage: f32) -> Result<f32> {
+        if let Some(face) = self.face_exact[section].as_deref()
+            && stage >= face.low()
+        {
+            let (area, _, _) = face.row_without_roadway(stage);
+            return Ok((area[1] + area[0]) + area[2]);
+        }
+        let row = self.exact_row(section, stage, stage);
+        Ok((row[1] + row[2]) + row[3])
+    }
+
     /// Exact-geometry row of a section in the ineffective-flow state of
     /// `state` (memoized).
     fn exact_row(&mut self, section: usize, stage: f32, state: f32) -> [f32; VALUE_COLUMNS] {
+        let effective_state = match self.ineff_release_cutoff[section] {
+            Some(cutoff) if state != FORCED_ACTIVE && state != FORCED_RELEASED => {
+                state.max(cutoff.next_up())
+            }
+            _ => state,
+        };
         let sections = &self.sections;
         *self
             .exact_rows
-            .entry((section, stage.to_bits(), state.to_bits()))
-            .or_insert_with(|| sections[section].at_state(stage, state))
+            .entry((section, stage.to_bits(), effective_state.to_bits()))
+            .or_insert_with(|| sections[section].at_state(stage, effective_state))
     }
 
     /// Exact-geometry energy of a section.
@@ -401,6 +454,7 @@ impl<'a> EnergyBridge<'a> {
         let mut inputs = self.critical[section].clone();
         if !breaks {
             inputs.breaks.clear();
+            inputs.no_breaks = true;
         }
         // A forced state (blocks held active or released whatever the
         // stage) is a "simple" section copy: the native no-break grid.
@@ -433,6 +487,32 @@ impl<'a> EnergyBridge<'a> {
         ((row[2] + row[1]) + row[3], row[16])
     }
 
+    /// Exact area and top width of the ground profile with pier-top suppression
+    /// intervals `[a, b]` excluded so dry pier tops do not inflate `A` or `T`.
+    pub fn exact_area_width_suppressed(
+        &mut self,
+        section: usize,
+        stage: f32,
+        suppressed: &[(f32, f32)],
+    ) -> (f32, f32) {
+        if suppressed.is_empty() {
+            return self.exact_area_width(section, stage);
+        }
+        let mut area = 0.0f32;
+        let mut width = 0.0f32;
+        for edge in self.sections[section].wet_edges(stage) {
+            let mid = 0.5 * (edge.left + edge.right);
+            if suppressed.iter().any(|&(a, b)| mid >= a && mid <= b) {
+                continue;
+            }
+            if !edge.ineffective {
+                area += edge.effective_area;
+            }
+            width += edge.right - edge.left;
+        }
+        (area, width)
+    }
+
     /// Velocity head of a section on the table path.
     pub fn path_velocity_head(&mut self, section: usize, stage: f32, flow: f32) -> Result<f32> {
         Ok(self.at(section, stage, flow)?.velocity_head)
@@ -453,6 +533,12 @@ impl<'a> EnergyBridge<'a> {
     }
 
     fn at(&mut self, section: usize, stage: f32, flow: f32) -> Result<HydraulicPoint> {
+        if let Some(cutoff) = self.ineff_release_cutoff[section]
+            && stage <= cutoff
+        {
+            let row = self.exact_row(section, stage, stage);
+            return HydraulicPoint::from_section(row, stage, flow);
+        }
         if let Some(tables) = self.tables.as_deref()
             && let Some(point) = tables[section].point(stage, flow)
         {
@@ -507,7 +593,13 @@ impl<'a> EnergyBridge<'a> {
         let debug = env_flag!("B1_STEP_DEBUG");
         // P(b): the native routine(b) on the copy, then one energy-equation evaluation
         // from the known record; the computed stage against b.
-        let probe = |bridge: &mut Self, b: f32| -> Option<std::cmp::Ordering> {
+        let probe = |bridge: &mut Self, b: f32, above: bool| -> Option<std::cmp::Ordering> {
+            // A tabulated probe on the released side starts just above the break.
+            let b = if above && bridge.tables.is_some() {
+                b + 0.01
+            } else {
+                b
+            };
             let trial = bridge.at(face, b, flow).ok()?;
             let wc = bridge.losses[face - 1].computed_stage(known, trial, true, bridge.rule);
             wc.partial_cmp(&b)
@@ -521,7 +613,7 @@ impl<'a> EnergyBridge<'a> {
         let dv_of = |s: &energy::Step| known.interval_velocity_head_delta(s.point, zone_flow);
         // 1. First interval (below B1): considered when z_c < B1.
         if z_c < breaks[0] {
-            let p = probe(self, breaks[0]);
+            let p = probe(self, breaks[0], false);
             if debug {
                 eprintln!(
                     "    standard_step_bridge first: P({}, 0) {:?}",
@@ -565,8 +657,8 @@ impl<'a> EnergyBridge<'a> {
         // 2. Interior intervals (B_{k-1}, B_k].
         for k in 1..n {
             let (lo, hi) = (breaks[k - 1], breaks[k]);
-            let lower_ok = lo <= z_c || probe(self, lo) == Some(Greater);
-            let upper_ok = !(hi < z_c) && probe(self, hi) == Some(Less);
+            let lower_ok = lo <= z_c || probe(self, lo, true) == Some(Greater);
+            let upper_ok = !(hi < z_c) && probe(self, hi, false) == Some(Less);
             if !(lower_ok && upper_ok) {
                 continue;
             }
@@ -580,7 +672,7 @@ impl<'a> EnergyBridge<'a> {
         // 3. Last interval (above Bn): always considered in the subcritical
         // regime. Reject a copy solve at or below the real-section critical
         // stage so the caller falls back to the guarded real-record solve.
-        let p = probe(self, breaks[n - 1]);
+        let p = probe(self, breaks[n - 1], true);
         if debug {
             eprintln!(
                 "    standard_step_bridge last: P({}, -1) {:?}",
@@ -742,12 +834,33 @@ impl<'a> EnergyBridge<'a> {
             None => self.critical_stage(0, flow)?,
         };
         ensure!(downstream.is_finite(), "invalid bridge tailwater");
-        let mut known = self.at(0, downstream, flow)?;
+        self.march_energy(flow, [downstream, 0.0, 0.0, 0.0], 0, automatic_boundary)
+    }
+
+    pub(super) fn solve_from_downstream_face(
+        &mut self,
+        flow: f32,
+        stages: [f32; 4],
+    ) -> Result<EnergyProfile> {
+        let saved = self.previous;
+        let result = self.march_energy(flow, stages, 1, false);
+        self.previous = saved;
+        result
+    }
+
+    fn march_energy(
+        &mut self,
+        flow: f32,
+        stages: [f32; 4],
+        first_section: usize,
+        automatic_boundary: bool,
+    ) -> Result<EnergyProfile> {
+        let mut known = self.at(first_section, stages[first_section], flow)?;
         if env_flag!("B1_SF_START_EXACT") {
             known = known.with_exact_flow_word();
         }
         let mut stations = EnergyProfile {
-            stages: [downstream, 0.0, 0.0, 0.0],
+            stages,
             residuals: [0.0; 3],
             iterations: [0; 3],
         };
@@ -767,7 +880,7 @@ impl<'a> EnergyBridge<'a> {
             };
         // The friction-slope static of the previous step.
         let mut slope = 0.0f32;
-        for face in 1..4 {
+        for face in first_section + 1..4 {
             let guarded = self.critical_guard;
             let floor = if guarded {
                 f32::MIN
@@ -949,8 +1062,12 @@ impl StepSection for StepAt<'_, '_> {
         self.guarded
     }
 
-    fn froude(&self, point: HydraulicPoint) -> f32 {
-        point.froude_native(self.bridge.lid[self.section])
+    fn froude(&self, point: HydraulicPoint, saved_froude: f32) -> (f32, bool) {
+        point.froude_native(self.bridge.lid[self.section], saved_froude)
+    }
+
+    fn is_open_channel(&self, stage: f32) -> bool {
+        self.bridge.lid[self.section].is_none_or(|(lid_threshold, _, _)| stage < lid_threshold)
     }
 }
 
@@ -1059,7 +1176,7 @@ mod tests {
     use super::*;
     use crate::ElevationGrid;
 
-    fn rectangular_section() -> Section {
+    pub(super) fn rectangular_section() -> Section {
         Section {
             id: "rect".into(),
             reach: ["R".into(), "1".into()],
@@ -1149,6 +1266,65 @@ mod tests {
             )
             .is_none()
         );
+    }
+
+    #[test]
+    fn tabulated_upper_break_probe_checks_released_side() -> Result<()> {
+        let section = rectangular_section();
+        let loss = ReachLoss {
+            lengths: [0.0; 3],
+            contraction: 0.0,
+            expansion: 0.0,
+            friction: Friction::AverageSlope,
+        };
+        let mut bridge = EnergyBridge::new([&section; 4], [20.0; 4], [loss; 3], false)?;
+        let flow = 1.0;
+        let breakpoint = 12.0;
+        let critical = Some((breakpoint, 2.0));
+        let known = bridge.at(0, 12.004, flow)?;
+        let candidate = bridge.at(1, 12.1, flow)?;
+        let solve_step = |_bridge: &mut EnergyBridge<'_>, _init: StepInit| {
+            Ok(energy::Step {
+                point: candidate,
+                residual: 0.0,
+                iterations: 2,
+                converged: true,
+                first: candidate.stage,
+                slope: 0.0,
+            })
+        };
+
+        assert!(
+            bridge
+                .standard_step_intervals(1, flow, known, &[breakpoint], critical, &solve_step)
+                .is_some()
+        );
+        bridge.use_tables(&std::array::from_fn(|_| table::TableSpec {
+            top: 20.0,
+            chords: None,
+            banks: Vec::new(),
+            top_ground: None,
+            face: None,
+        }))?;
+        assert!(
+            bridge
+                .standard_step_intervals(1, flow, known, &[breakpoint], critical, &solve_step)
+                .is_none()
+        );
+        let known_above_release = bridge.at(0, 12.02, flow)?;
+        assert!(
+            bridge
+                .standard_step_intervals(
+                    1,
+                    flow,
+                    known_above_release,
+                    &[breakpoint],
+                    critical,
+                    &solve_step
+                )
+                .is_some()
+        );
+        Ok(())
     }
 
     #[test]

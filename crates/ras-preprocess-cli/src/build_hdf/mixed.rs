@@ -46,12 +46,21 @@ pub(super) fn append(
     river: &River,
     authored: &str,
 ) -> Result<()> {
-    let [area] = area_names else {
-        anyhow::bail!("mixed geometry requires exactly one 2D flow area");
-    };
     ensure!(
-        !river.laterals.is_empty() && river.laterals.iter().all(|l| &l.area == area),
-        "lateral tailwater must reference the authored 2D flow area"
+        !area_names.is_empty(),
+        "mixed geometry requires at least one 2D flow area"
+    );
+    // Staged carrier-free build-hdf gate: keep single-area lateral-only fail-closed
+    // until multi-area/multi-structure carrier-free serializers are verified.
+    ensure!(
+        area_names.len() == 1,
+        "carrier-free build-hdf mixed geometry currently admits one 2D flow area (found {}); \
+         use native carrier + `all --out` write-back for multi-area mixed geometries",
+        area_names.len()
+    );
+    ensure!(
+        !river.laterals.is_empty() && river.laterals.iter().all(|l| area_names.contains(&l.area)),
+        "every lateral tailwater must reference an authored 2D flow area"
     );
     river_hdf::append(file, river)?;
     lateral_hdf::append(file, river)?;

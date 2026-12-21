@@ -91,6 +91,8 @@ AUTHORED = (
 # Only bridge bundles depend on these authored datasets.
 BRIDGE_AUTHORED = (
     f"{STRUCTURES}/Bridge Coefficient Attributes",
+    f"{STRUCTURES}/Abutment Attributes",
+    f"{STRUCTURES}/Abutment Data",
     f"{STRUCTURES}/Pier Attributes",
     f"{STRUCTURES}/Pier Data",
 )
@@ -494,7 +496,7 @@ def input_fingerprint(d: h5py.Dataset | None) -> dict | None:
 
 def check_source_inputs(f: h5py.File, manifest: dict, role: str) -> None:
     recorded = manifest.get("source_inputs")
-    authored = AUTHORED + (BRIDGE_AUTHORED if manifest.get("bridge") is not None else ())
+    authored = AUTHORED + (BRIDGE_AUTHORED if bridge_specs(manifest) else ())
     _check(isinstance(recorded, dict) and "units_system" in recorded
            and isinstance(recorded.get("datasets"), dict),
            "bundle is missing authored input fingerprints; regenerate the bundle")
@@ -534,7 +536,9 @@ def check_target(
         else 0
     )
     _check(target_inline_count == inline_count, "the target's inline structure count differs from the bundle's")
-    expected_rating_names = {meta["name"] for _, meta in storage_rating_entries(manifest)}
+    expected_rating_names = {meta["name"] for _, meta in storage_rating_entries(manifest)} | {
+        spec["structure"] for spec in bridge_specs(manifest)
+    }
     if inline_count:
         families = f.get(STRUCTURE_TABLES)
         _check(families is None or (isinstance(families, h5py.Group) and set(families).issubset(expected_rating_names)),
@@ -651,14 +655,15 @@ def write(f: h5py.File, manifest: dict, arrays: dict[str, np.ndarray]) -> None:
         del props.attrs["ICS"]
     props.attrs.create("ICS", np.int32(n))
     ratings = storage_rating_entries(manifest)
-    if manifest.get("inline_count", 0) and not ratings:
+    bridges = bridge_specs(manifest)
+    if manifest.get("inline_count", 0) and not ratings and not bridges:
         families = f.require_group(STRUCTURE_TABLES)
         families.attrs["NRCF"] = np.int32(0)
     if ratings:
-        parent = f[STRUCTURE_TABLES]
-        _check(set(parent) == {meta["name"] for _, meta in ratings},
-               "unexpected additional structure rating family")
-        parent.attrs["NRCF"] = np.int32(len(ratings))
+        parent = f.require_group(STRUCTURE_TABLES)
+        expected = {meta["name"] for _, meta in ratings} | {b["structure"] for b in bridges}
+        _check(set(parent) <= expected, "unexpected additional structure rating family")
+        parent.attrs["NRCF"] = np.int32(len(expected))
         for idx, (group, metadata) in enumerate(ratings):
             family = f[group]
             for attr, value in storage_rating_attributes(group, metadata, arrays, idx + 1).items():
@@ -672,65 +677,92 @@ def write(f: h5py.File, manifest: dict, arrays: dict[str, np.ndarray]) -> None:
         f.attrs[CORRECTIONS_ATTRIBUTE] = np.bytes_(";".join(c["id"] for c in manifest["corrections"]))
 
 
-def load_bridge(bundle: Path, manifest: dict, conn_arrays: dict) -> tuple | None:
-    spec = manifest.get("bridge")
-    if spec is None:
-        return None
-    name = spec["structure"]
-    _check(isinstance(name, str) and name and "/" not in name and "\x00" not in name
-           and name not in {".", ".."}, "invalid bridge group")
-    for leaf, field in (("IBCIX", "internal_boundary"), ("N2IBC", "solver_station")):
-        table = conn_arrays[f"{GEOM_PREPROCESS}/IBC_CON/{leaf}"]
-        _check(table.shape == (1,) and int(table[0]) == spec[field] and int(table[0]) > 0,
-               f"bridge {field} differs from generated connectivity")
-    packed = []
-    for leaf, dtype in (("info", "<i4"), ("values", "<f4")):
-        dataset = spec[leaf]
-        _check(dataset["file"] == f"bridge-{leaf}.bin" and dataset["dtype"] == dtype,
-               f"invalid bridge {leaf} file or type")
-        shape = tuple(dataset["shape"])
-        _check(len(shape) == 2 and type(shape[0]) is int and shape[0] > 0 and shape[1] == 2,
-               f"invalid bridge {leaf} shape")
-        packed.append(np.fromfile(bundle / dataset["file"], dtype=dtype).reshape(shape))
-    info, values = packed
-    _check(info.shape[0] >= 2 and np.isfinite(values).all(), "incomplete bridge family")
-    _packed(info, values.shape[0], "bridge Info")
-    return spec, info, values
+def bridge_specs(manifest: dict) -> list[dict]:
+    if manifest.get("bridges"):
+        return list(manifest["bridges"])
+    return [manifest["bridge"]] if manifest.get("bridge") is not None else []
 
 
-def write_bridge(f: h5py.File, family: tuple) -> dict:
-    spec, info, values = family
-    name = spec["structure"]
-    rows = f[STRUCTURE_ATTRIBUTES][:]
-    _check(len(rows) == 1 and rows[0]["Type"].strip() == b"Bridge"
-           and rows[0]["Groupname"].decode().strip() == name,
-           "bridge family must correspond to the single authored bridge")
+def load_bridges(bundle: Path, manifest: dict, conn_arrays: dict) -> list[tuple]:
+    specs = bridge_specs(manifest)
+    if not specs:
+        return []
+    ibcix = conn_arrays[f"{GEOM_PREPROCESS}/IBC_CON/IBCIX"]
+    node2nrc = conn_arrays[f"{GEOM_PREPROCESS}/NODE2ICS/NODE2NRC"]
+    node2ibc = conn_arrays[f"{GEOM_PREPROCESS}/NODE2ICS/NODE2IBC"]
+    loaded = []
+    for spec in specs:
+        name = spec["structure"]
+        _check(isinstance(name, str) and name and "/" not in name and "\x00" not in name
+               and name not in {".", ".."}, "invalid bridge group")
+        snn = int(spec["solver_station"])
+        ib_num = int(spec["internal_boundary"])
+        _check(1 <= snn <= len(node2nrc) and int(node2nrc[snn - 1]) == ib_num and ib_num > 0,
+               f"bridge {name} internal_boundary {ib_num} differs from NODE2ICS/NODE2NRC[{snn - 1}]")
+        ibc_rec = int(node2ibc[snn - 1]) if 1 <= snn <= len(node2ibc) else 0
+        ibcix_flat = ibcix.ravel()
+        _check(1 <= ibc_rec <= len(ibcix_flat) and int(ibcix_flat[ibc_rec - 1]) == ib_num,
+               f"bridge {name} internal_boundary {ib_num} does not match IBC_CON/IBCIX for NODE2IBC={ibc_rec}")
+        packed = []
+        for leaf, dtype in (("info", "<i4"), ("values", "<f4")):
+            dataset = spec[leaf]
+            _check(dataset["file"].endswith(f"-{leaf}.bin") and dataset["dtype"] == dtype,
+                   f"invalid bridge {leaf} file or type")
+            shape = tuple(dataset["shape"])
+            _check(len(shape) == 2 and type(shape[0]) is int and shape[0] > 0 and shape[1] == 2,
+                   f"invalid bridge {leaf} shape")
+            packed.append(np.fromfile(bundle / dataset["file"], dtype=dtype).reshape(shape))
+        info, values = packed
+        _check(info.shape[0] >= 2 and np.isfinite(values).all(), "incomplete bridge family")
+        _packed(info, values.shape[0], "bridge Info")
+        loaded.append((spec, info, values))
+    return loaded
+
+
+def write_bridges(f: h5py.File, manifest: dict, families: list[tuple]) -> dict:
+    if not families:
+        return {}
+    rows_by_name = {
+        r["Groupname"].decode().strip(): r
+        for r in f[STRUCTURE_ATTRIBUTES][:]
+        if r["Type"].strip() == b"Bridge"
+    }
     group = f.require_group(STRUCTURE_TABLES)
-    _check(all(key == name for key in group), "unexpected structure rating family in target")
-    if name in group:
-        del group[name]
-    group.attrs["NRCF"] = np.int32(1)
-    table = group.create_group(name)
-    for leaf, array in (("Info", info), ("Values", values)):
-        table.create_dataset(leaf, data=array)
-    edited_date = rows[0]["Last Edited"].strip()
-    for key, val, dtype in (
-        ("Edited Date/Time", edited_date, "S18"),
-        ("Friction Slope Method", b"Average Conveyance", "S18"),
-        ("Encroachment", b"False", "S5"),
-    ):
-        create_attr(table, key, np.array(val, dtype=dtype))
-    for key, val in (
-        ("Free Flow points", info[0, 1]),
-        ("IB Curve Number", spec["internal_boundary"]),
-        ("Max number Submerged points", info[1:, 1].max()),
-        ("Number Curves", len(info)),
-        ("SSN ID", spec["solver_station"]),
-        ("Total number points", len(values)),
-    ):
-        table.attrs[key] = np.int32(val)
-    return {f"{table.name.lstrip('/')}/{leaf}": array
-            for leaf, array in (("Info", info), ("Values", values))}
+    ratings = storage_rating_entries(manifest)
+    expected = {meta["name"] for _, meta in ratings} | {spec["structure"] for spec, _, _ in families}
+    _check(set(group) <= expected, "unexpected structure rating family in target")
+    group.attrs["NRCF"] = np.int32(len(expected))
+    written = {}
+    for spec, info, values in families:
+        name = spec["structure"]
+        _check(name in rows_by_name, f"bridge family {name!r} has no authored Bridge row")
+        row = rows_by_name[name]
+        _check(int(row["SNN ID"]) == int(spec["solver_station"]),
+               f"bridge {name!r} SSN ID {spec['solver_station']} != authored SNN ID {int(row['SNN ID'])}")
+        if name in group:
+            del group[name]
+        table = group.create_group(name)
+        for leaf, array in (("Info", info), ("Values", values)):
+            table.create_dataset(leaf, data=array)
+        edited_date = row["Last Edited"].strip()
+        for key, val, dtype in (
+            ("Edited Date/Time", edited_date, "S18"),
+            ("Friction Slope Method", b"Average Conveyance", "S18"),
+            ("Encroachment", b"False", "S5"),
+        ):
+            create_attr(table, key, np.array(val, dtype=dtype))
+        for key, val in (
+            ("Free Flow points", info[0, 1]),
+            ("IB Curve Number", spec["internal_boundary"]),
+            ("Max number Submerged points", info[1:, 1].max()),
+            ("Number Curves", len(info)),
+            ("SSN ID", spec["solver_station"]),
+            ("Total number points", len(values)),
+        ):
+            table.attrs[key] = np.int32(val)
+        written[f"{table.name.lstrip('/')}/Info"] = info
+        written[f"{table.name.lstrip('/')}/Values"] = values
+    return written
 
 
 def check_bridge_plan(spec: dict) -> None:
@@ -746,9 +778,9 @@ def check_bridge_plan(spec: dict) -> None:
 def write_back(target: Path, bundle: Path, output: Path, check_source: bool = True) -> dict:
     manifest, arrays = load_bundle(bundle)
     conn, conn_arrays = load_connectivity(bundle, manifest)
-    bridge = load_bridge(bundle, manifest, conn_arrays)
-    if bridge is not None:
-        check_bridge_plan(bridge[0])
+    bridges = load_bridges(bundle, manifest, conn_arrays)
+    for spec, _, _ in bridges:
+        check_bridge_plan(spec)
     bridge_arrays = {}
     if output.exists():
         raise FileExistsError(output)
@@ -772,17 +804,18 @@ def write_back(target: Path, bundle: Path, output: Path, check_source: bool = Tr
             write(f, manifest, arrays)
             if conn:
                 write_connectivity(f, conn, conn_arrays)
-            if bridge is not None:
-                bridge_arrays = write_bridge(f, bridge)
+            if bridges:
+                bridge_arrays = write_bridges(f, manifest, bridges)
         with h5py.File(tmp, "r") as f:
             ratings = storage_rating_entries(manifest)
-            if manifest.get("inline_count", 0) and not ratings:
+            if manifest.get("inline_count", 0) and not ratings and not bridges:
                 families = f[STRUCTURE_TABLES]
                 if len(families) or families.attrs["NRCF"] != np.int32(0):
                     raise RuntimeError("empty structure rating-family group failed readback")
-            if ratings:
-                if f[STRUCTURE_TABLES].attrs["NRCF"] != np.int32(len(ratings)):
-                    raise RuntimeError("storage rating family count failed readback")
+            if ratings or bridges:
+                expected_nrcf = len(ratings) + len(bridges)
+                if f[STRUCTURE_TABLES].attrs["NRCF"] != np.int32(expected_nrcf):
+                    raise RuntimeError("structure rating family count failed readback")
                 for idx, (group, metadata) in enumerate(ratings):
                     family = f[group]
                     expected = storage_rating_attributes(group, metadata, arrays, idx + 1)

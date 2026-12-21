@@ -48,7 +48,7 @@ pub enum Stage1Error {
 /// Stage 1 settings.
 #[derive(Debug, Clone, Copy)]
 pub struct Stage1Params {
-    /// `Face Profile Tolerance` (`filterTolFaceProfile`); thinning is off when NaN or <= 0.
+    /// `Face Profile Tolerance` attribute; thinning is off when NaN or <= 0.
     pub filter_tol: f32,
     /// .NET sort used at ties ([`SortAlgorithm`]).
     pub sort: SortAlgorithm,
@@ -809,8 +809,8 @@ impl<'a> Stage1Plan<'a> {
                     continue;
                 }
                 face_flags[f] |= flags::STITCH_TIN;
-                // `profilesZ[i] == null` never holds for Stage 1 (every profile exists), so
-                // native always takes the AddRange + the native routine branch.
+                // Every Stage 1 face profile is already initialized, so stitch-TIN points
+                // are always appended and re-sorted in place.
                 caps[f] = add_range_capacity(caps[f], profiles[f].len(), add.len());
                 profiles[f].extend_from_slice(&add);
                 let cap = caps[f];

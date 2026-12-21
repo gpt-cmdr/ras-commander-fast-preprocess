@@ -24,6 +24,8 @@ pub enum Error {
     },
     #[error("{0}: not a GeoTIFF terrio can open lazily")]
     NotGeoTiff(PathBuf),
+    #[error("{path}: {reason}")]
+    ClassificationRaster { path: PathBuf, reason: &'static str },
     #[error("window {window:?} exceeds the {width}x{height} raster")]
     Window {
         window: (usize, usize, usize, usize),

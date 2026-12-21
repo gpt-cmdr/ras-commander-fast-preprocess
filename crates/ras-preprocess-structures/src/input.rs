@@ -123,13 +123,24 @@ impl Structure {
         self.profiles.get(name).map_or(0, |s| s.count)
     }
 
-    /// A connection whose both sides are one 2D flow area in bridge-opening mode.
+    /// A connection whose both sides are one 2D flow area in either bridge-opening mode
+    /// (1D rating-curve family `"Bridge Opening"` or direct 2D `"Bridge Opening (2D)"`).
     pub fn is_2d_bridge(&self) -> bool {
         self.kind == "Connection"
-            && self.mode.starts_with("Bridge Opening")
+            && matches!(self.mode.as_str(), "Bridge Opening" | "Bridge Opening (2D)")
             && self.us.is_2d()
             && self.ds.is_2d()
             && self.us.area == self.ds.area
+    }
+
+    /// A 2D bridge using the 1D four-section rating-curve family (`"Bridge Opening"`).
+    pub fn is_rated_2d_bridge(&self) -> bool {
+        self.is_2d_bridge() && self.mode == "Bridge Opening"
+    }
+
+    /// A direct finite-volume 2D bridge opening (`"Bridge Opening (2D)"`).
+    pub fn is_direct_2d_bridge(&self) -> bool {
+        self.is_2d_bridge() && self.mode == "Bridge Opening (2D)"
     }
 
     /// The single centerline polyline, when the centerline has exactly one part.

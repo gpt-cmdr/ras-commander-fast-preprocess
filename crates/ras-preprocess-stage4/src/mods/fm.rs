@@ -2033,8 +2033,8 @@ pub fn profile_filter(p: &Profile, tol: f32) -> Profile {
     keep.iter().map(|&i| p[i]).collect()
 }
 
-/// `Polyline::MakePolylineZFromProfile` over an explicit segment list (supports both
-/// single-part rings and multi-part polygons whose `_segmentPointAIndex` omits inter-part jumps).
+/// Sample elevations from a station-elevation profile over an explicit segment list
+/// (supports both single-part rings and multi-part polygons without inter-part jumps).
 fn z_from_profile_segments(segs: &[(Pm, Pm)], prof: &[(f32, f32)], total: f64) -> Vec<Pm> {
     if segs.is_empty() {
         return Vec::new();
@@ -2155,7 +2155,6 @@ fn nearest_on_segments(segs: &[(Pm, Pm)], p: Pm) -> (Pop, f64) {
 
 /// The perimeter's points with z from the perimeter profile; vertices before
 /// the first or after the last station interpolate across the ring's start.
-/// Matches `PolygonElevationModificationLayer::ComputePerimeterPointsFromPerimeterProfile`.
 pub fn perimeter_points_segments(segs: &[(Pm, Pm)], prof: &Profile) -> Option<Vec<Pm>> {
     let len0: f64 = segs.iter().map(|&(a, b)| dist(a, b)).sum();
     if prof.len() >= 2 {
@@ -2205,8 +2204,7 @@ pub fn polygon_needs_tin(f: &Polygon, cps: &[ControlPoint]) -> bool {
             .any(|c| !c.elevation.is_nan() && point_in_rings(&f.rings, c.x, c.y))
 }
 
-/// The perimeter TIN of a polygon (single-part or multi-part, matching native
-/// `PolygonElevationModificationLayer::ComputeDevTin`).
+/// The perimeter TIN of a polygon (single-part or multi-part).
 pub fn polygon_tin(
     f: &Polygon,
     cps: &[ControlPoint],
@@ -2217,8 +2215,8 @@ pub fn polygon_tin(
     if f.rings.is_empty() {
         return Ok(None);
     }
-    // Build per-part rings matching `Polygon::EnsureFirstPointEqualsLast` (which closes a
-    // single-part ring if unclosed, and leaves multi-part rings as stored).
+    // Build per-part rings (closing a single-part ring if unclosed, and leaving
+    // multi-part rings as stored).
     let mut parts: Vec<Vec<Pm>> = Vec::with_capacity(f.rings.len());
     if f.rings.len() == 1 {
         let mut ring: Vec<Pm> = f.rings[0].iter().map(|p| Pm::xy(p[0], p[1])).collect();
@@ -2244,7 +2242,7 @@ pub fn polygon_tin(
         if !(a.x == b.x && a.y == b.y) {
             ring.push(a);
         }
-        // `Polygon::IsValid`: closed needs >= 4 points.
+        // A valid closed ring needs at least 4 points.
         if ring.len() < 4 {
             return Ok(None);
         }
@@ -2355,8 +2353,7 @@ pub fn polygon_tin(
         )));
     };
     let mut perim: Vec<[f64; 3]> = pts.iter().map(|p| [p.x, p.y, p.z]).collect();
-    // Native `ComputeDevTin` wraps `pts` in the single-part `new Polygon(pts)` constructor,
-    // which appends `pts[0]` if `pts[0].XY != pts[last].XY`.
+    // Close the flattened perimeter ring by repeating the first vertex if the endpoints differ.
     if let (Some(&first), Some(&last)) = (perim.first(), perim.last())
         && (first[0] != last[0] || first[1] != last[1])
     {

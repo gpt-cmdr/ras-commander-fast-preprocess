@@ -147,6 +147,20 @@ impl FamilyTable {
         let b = self.params.values[p][ci];
         if is_valid_value(b) { b } else { NO_DATA }
     }
+
+    /// Whether calibration region `region_idx` supplies a per-class override for parameter `p`
+    /// and class ID `id`.
+    #[inline]
+    pub fn has_region_value(&self, region_idx: usize, p: usize, id: i32) -> bool {
+        let Some(ci) = self.classification.index_of_id(id) else {
+            return false;
+        };
+        self.regions
+            .get(region_idx)
+            .and_then(|(_, vals)| vals.get(p))
+            .and_then(|col| col.get(ci))
+            .is_some_and(Option::is_some)
+    }
 }
 
 /// Datasets of one family as the native writer emits them.
@@ -315,17 +329,18 @@ pub struct PaintScratch {
 }
 
 /// Paint polygons onto `values` (row-major over `grid`) in ascending priority, so the
-/// highest-priority polygon (index 0) wins: `polygons[k]` paints `value_of(k)`.
-pub fn paint_polygons<T: Copy>(
+/// highest-priority polygon (index 0) wins: `polygons[k]` paints `value_of(k)` only at pixels
+/// where `should_paint(k, px)` holds.
+pub fn paint_polygons_if<T: Copy>(
     grid: &RasterGrid,
     polygons: &[RasterPolygon],
     mut value_of: impl FnMut(usize) -> T,
+    mut should_paint: impl FnMut(usize, usize) -> bool,
     values: &mut [T],
     scratch: &mut PaintScratch,
 ) {
     let n = grid.cell_count();
     for k in (0..polygons.len()).rev() {
-        // A polygon away from the grid marks nothing (the rasterizer's own early exit).
         if !polygons[k]
             .rings
             .iter()
@@ -337,13 +352,25 @@ pub fn paint_polygons<T: Copy>(
         scratch.mask.resize(n, false);
         if polygons[k].rasterize(grid, &mut scratch.mask, &mut scratch.raster) {
             let v = value_of(k);
-            for (dst, m) in values.iter_mut().zip(&scratch.mask) {
-                if *m {
+            for (px, (dst, m)) in values.iter_mut().zip(&scratch.mask).enumerate() {
+                if *m && should_paint(k, px) {
                     *dst = v;
                 }
             }
         }
     }
+}
+
+/// Paint polygons onto `values` (row-major over `grid`) in ascending priority, so the
+/// highest-priority polygon (index 0) wins: `polygons[k]` paints `value_of(k)`.
+pub fn paint_polygons<T: Copy>(
+    grid: &RasterGrid,
+    polygons: &[RasterPolygon],
+    value_of: impl FnMut(usize) -> T,
+    values: &mut [T],
+    scratch: &mut PaintScratch,
+) {
+    paint_polygons_if(grid, polygons, value_of, |_, _| true, values, scratch);
 }
 
 /// `f32` mean of the masked, valid values in row-major order (`sum / count as f32`; NaN when
@@ -414,6 +441,7 @@ pub struct CompositeScratch {
 /// indices (skipping the nodata class); both are accumulated in one pass over the masked
 /// pixels, in row-major order, so every parameter's `f32` sum adds the same values in the same
 /// order as the separate passes would.
+/// Returns the unlisted class ID if a masked pixel has no class entry and is not NoData.
 pub fn composite_cell(
     table: &FamilyTable,
     mask: &[bool],
@@ -421,7 +449,7 @@ pub fn composite_cell(
     pixel_region: Option<&[i16]>,
     scratch: &mut CompositeScratch,
     out: &mut CellComposite,
-) {
+) -> Result<(), i32> {
     let n = pixel_ids.len().min(mask.len());
     let cls = &table.classification;
     let n_params = table.params.names.len();
@@ -456,9 +484,10 @@ pub fn composite_cell(
         }
         let run = e - k;
         k = e;
-        // An unknown class reads NO_DATA for every parameter and is not counted by the mode.
-        let Some(ci) = cls.index_of_id(id) else {
-            continue;
+        let ci = match cls.index_of_id(id) {
+            Some(index) => index,
+            None if id == 0 => continue,
+            None => return Err(id),
         };
         if Some(ci) != skip {
             counts[ci] += run as u32;
@@ -493,6 +522,7 @@ pub fn composite_cell(
         }
     }
     out.class_id = cls.ids.get(best).copied().unwrap_or(0);
+    Ok(())
 }
 
 #[cfg(test)]
@@ -649,13 +679,13 @@ mod composite_reference {
             }
             ids.truncate(n);
             reg.truncate(n);
-            let mask: Vec<bool> = (0..n).map(|_| rnd() % 5 != 0).collect();
+            let mask: Vec<bool> = ids.iter().map(|&id| rnd() % 5 != 0 && id != 99).collect();
             let regions = if rnd() % 2 == 0 {
                 Some(reg.as_slice())
             } else {
                 None
             };
-            composite_cell(&table, &mask, &ids, regions, &mut sc, &mut out);
+            composite_cell(&table, &mask, &ids, regions, &mut sc, &mut out).unwrap();
             let (v, c) = old(&table, &mask, &ids, regions);
             assert_eq!(
                 v.iter().map(|x| x.to_bits()).collect::<Vec<_>>(),
@@ -663,6 +693,188 @@ mod composite_reference {
                 "{ids:?} {mask:?} {regions:?}"
             );
             assert_eq!(c, out.class_id);
+        }
+    }
+
+    #[test]
+    fn composite_lc_higher_priority_region_without_class_value_does_not_mask_lower_region() {
+        let cls = Classification::new([(0, "NoData".into()), (1, "Grass".into())]);
+        let sq = RegionPolygon::new(vec![vec![
+            [0.0, 0.0],
+            [10.0, 0.0],
+            [10.0, 10.0],
+            [0.0, 10.0],
+            [0.0, 0.0],
+        ]]);
+        let table = FamilyTable {
+            classification: cls,
+            params: ParameterTable {
+                names: vec!["ManningsN".into()],
+                values: vec![vec![f32::NAN, 0.040]],
+            },
+            regions: vec![
+                // Region 0 (higher priority) has no override for Grass.
+                (sq.clone(), vec![vec![None, None]]),
+                // Region 1 (lower priority) supplies 0.055 for Grass.
+                (sq.clone(), vec![vec![None, Some(0.055)]]),
+            ],
+        };
+        let grid = RasterGrid {
+            rows: 2,
+            cols: 2,
+            min_x: 0.0,
+            max_x: 10.0,
+            min_y: 0.0,
+            max_y: 10.0,
+            cell_size: 5.0,
+        };
+        let polys = vec![
+            RasterPolygon::from_region(&sq),
+            RasterPolygon::from_region(&sq),
+        ];
+        let ids = [1, 1, 1, 1];
+        let mask = [true; 4];
+        let mut regions = vec![-1i16; 4];
+        let mut paint = PaintScratch::default();
+        paint_polygons_if(
+            &grid,
+            &polys,
+            |k| k as i16,
+            |k, px| table.has_region_value(k, 0, ids[px]),
+            &mut regions,
+            &mut paint,
+        );
+        let mut sc = CompositeScratch::default();
+        let mut out = CellComposite::default();
+        composite_cell(&table, &mask, &ids, Some(&regions), &mut sc, &mut out).unwrap();
+        assert_eq!(out.values, vec![0.055]);
+    }
+}
+
+#[cfg(test)]
+mod composite_boundary_tests {
+    use super::*;
+
+    #[test]
+    fn composite_cell_rejects_only_masked_unlisted_non_nodata_ids() {
+        let table = FamilyTable {
+            classification: Classification::new([(1, "Grass".into())]),
+            params: ParameterTable {
+                names: vec!["ManningsN".into()],
+                values: vec![vec![0.05]],
+            },
+            regions: vec![],
+        };
+        let mut scratch = CompositeScratch::default();
+        let mut out = CellComposite::default();
+        let ids = [7, 1, 0];
+
+        assert_eq!(
+            composite_cell(&table, &[true; 3], &ids, None, &mut scratch, &mut out),
+            Err(7)
+        );
+        composite_cell(
+            &table,
+            &[false, true, true],
+            &ids,
+            None,
+            &mut scratch,
+            &mut out,
+        )
+        .unwrap();
+        assert_eq!(out.class_id, 1);
+        assert_eq!(out.values, [0.05]);
+    }
+
+    #[test]
+    fn composite_mean_filters_missing_values_and_keeps_finite_nonpositive_values() {
+        let cls = Classification::new([(1, "Woods".into())]);
+        let mut scratch = CompositeScratch::default();
+        let mut out = CellComposite::default();
+        for (value, expected) in [
+            (0., Some(0.)),
+            (-0., Some(0.)),
+            (-0.05, Some(-0.05)),
+            (NO_DATA, None),
+            (f32::NAN, None),
+            (f32::MAX, None),
+        ] {
+            let table = FamilyTable {
+                classification: cls.clone(),
+                params: ParameterTable {
+                    names: vec!["ManningsN".into()],
+                    values: vec![vec![value]],
+                },
+                regions: vec![],
+            };
+            composite_cell(&table, &[true; 2], &[1, 1], None, &mut scratch, &mut out).unwrap();
+            assert_eq!(
+                is_valid_value(out.values[0]).then_some(out.values[0].to_bits()),
+                expected.map(f32::to_bits)
+            );
+            composite_cell(&table, &[true; 2], &[0, 0], None, &mut scratch, &mut out).unwrap();
+            assert!(out.values[0].is_nan());
+        }
+    }
+}
+
+#[cfg(test)]
+mod region_paint_boundary_tests {
+    use super::*;
+
+    #[test]
+    fn composite_regions_use_eligible_storage_priority_independently_of_point_walk() {
+        let polygon =
+            RegionPolygon::native(&[vec![[0., 0.], [10., 0.], [10., 10.], [0., 10.], [0., 0.]]]);
+        let grid = RasterGrid::new(2, 2, 10., 0., 10., 0.);
+        let rings = vec![RasterPolygon::from_region(&polygon); 2];
+        let ids = [1; 4];
+        let mut paint = PaintScratch::default();
+        let mut scratch = CompositeScratch::default();
+        let mut output = CellComposite::default();
+        let cls = Classification::new([(1, "Woods".into())]);
+        for (high, low, expected) in [
+            (0., 0.06, 0.06),
+            (-0., 0.06, 0.06),
+            (NO_DATA, 0.06, 0.06),
+            (f32::NAN, 0.06, 0.06),
+            (f32::MAX, 0.06, 0.06),
+            (0.08, 0.06, 0.08),
+            (0.06, 0.08, 0.06),
+        ] {
+            let table = ManningsTable::new_single_n(
+                cls.clone(),
+                vec![0.04],
+                &[true],
+                &[("Woods".into(), 0.04, vec![high, low])],
+                vec![polygon.clone(), polygon.clone()],
+                vec![f32::NAN; 2],
+            );
+            let family = FamilyTable::from_mannings(&table);
+            let before = family.point_value(0, 1, 5., 5.);
+            for point in [[-1., -1.], [1., 1.], [5., 5.], [2., 2.]] {
+                let _ = family.point_value(0, 1, point[0], point[1]);
+            }
+            let mut regions = [-1; 4];
+            paint_polygons_if(
+                &grid,
+                &rings,
+                |i| i as i16,
+                |i, pixel| family.has_region_value(i, 0, ids[pixel]),
+                &mut regions,
+                &mut paint,
+            );
+            composite_cell(
+                &family,
+                &[true; 4],
+                &ids,
+                Some(&regions),
+                &mut scratch,
+                &mut output,
+            )
+            .unwrap();
+            assert_eq!(before, expected);
+            assert_eq!(output.values, [expected]);
         }
     }
 }

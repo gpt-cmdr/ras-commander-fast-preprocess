@@ -38,7 +38,7 @@ pub struct FreeFlow {
     pub calls: Vec<Call>,
 }
 
-fn trial(call: &Call, geometry: &BridgeGeometry) -> RangeTrial {
+fn standard_step_range_envelope(call: &Call, geometry: &BridgeGeometry) -> Option<f32> {
     let mut envelope = [
         Some(call.low.energy_stage),
         call.low.yarnell_stage.filter(|_| call.low.yarnell_valid),
@@ -50,22 +50,18 @@ fn trial(call: &Call, geometry: &BridgeGeometry) -> RangeTrial {
     .reduce(f32::min);
     // A water-surface transition with automatic method selection can use a
     // provisional Yarnell stage below the roadway as the upper bracket once
-    // the low-flow solutions have crossed the low chord. This stage bounds
-    // the search independently of which method supplies the final headwater.
+    // the low-flow solutions have crossed the low chord.
     if geometry.high_flow.eg_criteria == 0.0
         && geometry.methods.selected == 0
-        && let Some(upper) = envelope.filter(|stage| *stage > geometry.chords[1].0)
-        && let Some(stage) = call
-            .low
-            .yarnell_stage
-            .filter(|stage| *stage < geometry.deck_low[1])
+        && let Some(upper) = provisional_yarnell_envelope(
+            envelope,
+            call.low.yarnell_stage,
+            geometry.low_chord_check,
+            geometry.deck_low[1],
+        )
     {
-        envelope = Some(upper.max(stage));
+        envelope = Some(upper);
     }
-    // When Standard Step supplies the low-flow result and pressure flow is
-    // enabled, its energy grade controls the low-chord bracket for an
-    // energy-grade pressure criterion. When high flow is Standard Step
-    // (`high_energy`), the water surface brackets the low chord.
     if !geometry.methods.high_energy
         && geometry.high_flow.eg_criteria > 0.5
         && call.low.method == MethodCode::StandardStep
@@ -73,13 +69,55 @@ fn trial(call: &Call, geometry: &BridgeGeometry) -> RangeTrial {
     {
         envelope = Some(call.energy_energy);
     }
+    envelope
+}
+
+fn provisional_yarnell_envelope(
+    envelope: Option<f32>,
+    yarnell_stage: Option<f32>,
+    transition: f32,
+    deck: f32,
+) -> Option<f32> {
+    let upper = envelope.filter(|stage| *stage > transition)?;
+    let stage = yarnell_stage.filter(|stage| *stage < deck)?;
+    Some(upper.max(stage))
+}
+
+fn trial(call: &Call, geometry: &BridgeGeometry) -> RangeTrial {
+    let finite_level = |level: f32| (level.is_finite() && level < 1.0e38).then_some(level);
+    let methods = geometry.methods;
+    let combined_pressure = !methods.high_energy
+        && methods.selected == 0
+        && methods.momentum_cd.is_some()
+        && methods.yarnell_k.is_some();
+    let standard_step_only =
+        !methods.wspro && methods.momentum_cd.is_none() && methods.yarnell_k.is_none();
+    let envelope = if standard_step_only || combined_pressure {
+        standard_step_range_envelope(call, geometry)
+    } else if methods.high_energy {
+        finite_level(call.headwater)
+    } else if geometry.high_flow.eg_criteria > 0.5 {
+        finite_level(call.envelope_eg).or_else(|| finite_level(call.energy))
+    } else {
+        finite_level(call.envelope_ws).or_else(|| finite_level(call.headwater))
+    };
     RangeTrial {
         flow: call.flow,
         stage: call.headwater,
-        energy: call.energy,
-        // Block 2 compares the pressure-method energy when high
-        // flow was computed.
-        pressure_energy: call.pressure.as_ref().map(|p| p.pressure_energy),
+        // High-flow range trials retain the standard-step energy after
+        // the WSPRO post-selection replaces the reported headwater.
+        energy: if methods.high_energy && call.method == MethodCode::Wspro {
+            call.energy_energy
+        } else {
+            call.energy
+        },
+        // Block 2 compares the pressure-method energy only when pressure flow
+        // ran and succeeded.
+        pressure_energy: call
+            .pressure
+            .as_ref()
+            .filter(|p| !p.pressure_only_failed)
+            .map(|p| p.pressure_energy),
         envelope,
     }
 }
@@ -155,7 +193,11 @@ impl Bracket {
         self.converged = false;
         let mut v = compared_headwater(call, self.use_energy_grade);
         if v >= 1e38 || v.is_nan() {
-            v = call.headwater;
+            v = if self.use_energy_grade {
+                call.energy
+            } else {
+                call.headwater
+            };
         }
         let m = call.method as u8;
         if pressure_side(call.method) {
@@ -163,7 +205,11 @@ impl Bracket {
             if v < self.s_h {
                 (self.s_h, self.q_h, self.rec_h, self.m_h) = (v, call.flow, call.headwater, m);
             }
-        } else {
+        } else if !call
+            .pressure
+            .as_ref()
+            .is_some_and(|p| !p.failed && !p.vetoed)
+        {
             self.non_pressure = true;
             if v > self.s_l {
                 (self.s_l, self.q_l, self.rec_l, self.m_l) = (v, call.flow, call.headwater, m);
@@ -208,6 +254,72 @@ fn transition_target(
     }
 }
 
+/// Apply a shared release elevation when ineffective areas flank the opening.
+/// Distinct release elevations need their own transition validation.
+fn paired_ineffective_crest_target(
+    crest: &[super::pressure::Span],
+    blocks: &[crate::IneffectiveBlock],
+) -> Option<f32> {
+    let [first, second] = blocks else {
+        return None;
+    };
+    let (left, right) = if first.left <= second.left {
+        (first, second)
+    } else {
+        (second, first)
+    };
+    if left.left > crest.first()?.left
+        || right.right < crest.last()?.right
+        || left.permanent
+        || right.permanent
+        || left.right >= right.left
+        || !left.elevation.is_finite()
+        || left.elevation != right.elevation
+    {
+        return None;
+    }
+    let mut authored_min = f32::INFINITY;
+    let mut effective_min = f32::INFINITY;
+    for span in crest.iter().filter(|span| span.left < span.right) {
+        let span_min = span.crest_left.min(span.crest_right);
+        authored_min = authored_min.min(span_min);
+        let effective = if span.right <= left.right || right.left <= span.left {
+            span_min.max(left.elevation)
+        } else {
+            let at = |station| {
+                let fraction = (station - span.left) / (span.right - span.left);
+                span.crest_left + fraction * (span.crest_right - span.crest_left)
+            };
+            let active_min = at(span.left.max(left.right)).min(at(span.right.min(right.left)));
+            span_min.max(left.elevation).min(active_min)
+        };
+        effective_min = effective_min.min(effective);
+    }
+    (effective_min.is_finite() && effective_min > authored_min).then_some(effective_min + 0.01)
+}
+
+fn next_range_probe(flow: f32, factor: f32, maximum: f32) -> Option<f32> {
+    let next = (flow * factor).min(maximum);
+    (next > flow).then_some(next)
+}
+
+fn range_weir_flow(
+    upstream: &super::pressure::Roadway,
+    downstream: &super::pressure::Roadway,
+    energy: f32,
+    stale_receiving: Option<f32>,
+    receiving_stage: f32,
+) -> f32 {
+    let receiving_energy = stale_receiving.unwrap_or(0.0);
+    let upstream_flow = upstream
+        .flow(energy, receiving_energy, receiving_stage)
+        .total;
+    let downstream_flow = downstream
+        .flow(energy, receiving_energy, receiving_stage)
+        .total;
+    upstream_flow.min(downstream_flow)
+}
+
 const MAX_TRIALS: u32 = 20;
 
 impl BridgeSolver<'_> {
@@ -234,14 +346,35 @@ impl BridgeSolver<'_> {
     pub fn range(&mut self) -> Result<Range> {
         let g = self.geometry();
         let [_, (lc_us, _)] = g.chords;
-        let max_flow = g.high_flow.max_flow;
-        let finite = max_flow.is_finite() && max_flow > 0.0;
+        let authored_max = validate_authored_max_flow(g.high_flow.max_flow)?;
+        let finite = authored_max.is_some();
+        let max_flow = authored_max.unwrap_or(f32::NAN);
         let open_seed = g.is_sloped_deck_standard_step();
+        let roadway_floor = g
+            .high_flow
+            .roadways
+            .iter()
+            .map(|r| r.lowest_crest())
+            .reduce(f32::min)
+            .unwrap_or(g.deck_low[1]);
+        let default_target = if g.methods.high_energy {
+            transition_target(lc_us, g.deck_low, roadway_floor, finite)
+        } else {
+            g.upstream_deck_floor()
+        };
+        let upstream = &g.faces_above[1];
+        let target = if g.methods.high_energy {
+            paired_ineffective_crest_target(&upstream.crest, &g.sections()[2].ineffective)
+                .map_or(default_target, |target| target.max(default_target))
+        } else {
+            default_target
+        };
         let mut record = RangeRecord::new(
-            finite.then_some(max_flow),
+            authored_max,
             g.hw_max,
-            transition_target(lc_us, g.deck_low, g.upstream_deck_floor(), finite),
+            target,
             lc_us,
+            !g.methods.high_energy && g.high_flow.eg_criteria > 0.5,
         );
         let mut calls = Vec::new();
         if finite {
@@ -253,42 +386,45 @@ impl BridgeSolver<'_> {
             let first = self.range_call(&mut record, &mut calls, max_flow);
             self.energy_mut().copy_open_channel = copy_open;
             first?;
-        } else {
-            self.nan_start(&mut record, &mut calls)?;
-            record.seed_headwater(|q| self.evaluate_range_trial(&mut calls, q))?;
         }
+        if !record.headwater.done {
+            self.nan_start(&mut record, &mut calls)?;
+        }
+        record.seed_headwater(|q| self.evaluate_range_trial(&mut calls, q))?;
         let mut k = 0;
         while !record.headwater.done && k < MAX_TRIALS {
             k += 1;
             let q = record.headwater.trial(k);
             self.range_call(&mut record, &mut calls, q)?;
         }
-        let maximum = record.maximum();
+        let maximum = require_positive_resolved_maximum(record.maximum())?;
         self.range_call(&mut record, &mut calls, maximum / 100.0)?;
         self.range_call(&mut record, &mut calls, maximum / 1000.0)?;
-        ensure!(
-            record.transition.done
-                || (record.transition.above.1 < 1e38 && record.transition.below.1 > 0.0),
-            "the transition seed stage is not implemented"
-        );
+        // Seed Block 2 (transition) if still open.
+        self.seed_block(&mut record, &mut calls, true)?;
         let mut k = 0;
-        while !record.transition.done && k < MAX_TRIALS {
+        while !record.transition.done
+            && record.transition.above.1 < 1e38
+            && record.transition.below.1 > 0.0
+            && k < MAX_TRIALS
+        {
             k += 1;
             let q = record.transition.trial(k);
             self.range_call(&mut record, &mut calls, q)?;
         }
-        // Block 3 (the low chord), when the earlier trials left it open
-        // (beaver-momentum: native Qlow 13,610.825 is a block-3 trial).
+        // Seed Block 3 (low chord) if still open, then run at most 8 blend iterations.
+        self.seed_block(&mut record, &mut calls, false)?;
         let mut k = 0;
         while !record.low_chord.done
             && record.low_chord.above.1 < 1e38
             && record.low_chord.below.1 > 0.0
-            && k < MAX_TRIALS
+            && k < 8
         {
             k += 1;
             let q = record.low_chord.trial(k);
             self.range_call(&mut record, &mut calls, q)?;
         }
+        record.refine_low_chord(|q| self.evaluate_range_trial(&mut calls, q))?;
         Ok(Range {
             maximum,
             transition: record.transition_flow(),
@@ -302,31 +438,118 @@ impl BridgeSolver<'_> {
         })
     }
 
-    /// `HTAB Max Flow` NaN. X is the upstream
-    /// face's area at the low chord. The roadway terms W7, W1 and W0 use the
-    /// free weir here; native's receiving state for them is not established.
+    /// Area-based bracket seeder for Block 2 (`is_transition = true`) and
+    /// Block 3 (`is_transition = false`) when initial trials left the block open.
+    fn seed_block(
+        &mut self,
+        record: &mut RangeRecord,
+        calls: &mut Vec<Call>,
+        is_transition: bool,
+    ) -> Result<()> {
+        let block = if is_transition {
+            &record.transition
+        } else {
+            &record.low_chord
+        };
+        if block.done || block.absent || (block.above.1 < 1e38 && block.below.1 > 0.0) {
+            return Ok(());
+        }
+        let g = self.geometry();
+        let lc_us = g.chords[1].0;
+        let (stage, m_hi, m_mid, m_lo) = if is_transition {
+            (block.target.max(lc_us), 15.0f32, 10.0f32, 3.0f32)
+        } else {
+            (lc_us, 10.0f32, 5.0f32, 1.0f32)
+        };
+        let area = self.upstream_face_area_mode0(stage)?;
+        if !(area > 0.0) {
+            return Ok(());
+        }
+        let need_above = block.above.1 >= 1e38;
+        let q1 = if need_above { m_hi * area } else { m_lo * area };
+        let t1 = self.evaluate_range_trial(calls, q1)?;
+        let val_of = |t: &RangeTrial| -> f32 {
+            if is_transition {
+                t.pressure_energy.unwrap_or(t.energy)
+            } else {
+                t.envelope.unwrap_or(t.stage)
+            }
+        };
+        let target = if is_transition {
+            record.transition.target
+        } else {
+            record.low_chord.target
+        };
+        let mut above = val_of(&t1) > target;
+        record.classify(t1);
+        let is_closed = |r: &RangeRecord| {
+            let b = if is_transition {
+                &r.transition
+            } else {
+                &r.low_chord
+            };
+            b.done || b.absent || (b.above.1 < 1e38 && b.below.1 > 0.0)
+        };
+        if is_closed(record) {
+            return Ok(());
+        }
+        let mut q = if above {
+            let q2 = m_lo * area;
+            let t2 = self.evaluate_range_trial(calls, q2)?;
+            above = val_of(&t2) > target;
+            record.classify(t2);
+            if is_closed(record) {
+                return Ok(());
+            }
+            if !above {
+                let t3 = self.evaluate_range_trial(calls, m_mid * area)?;
+                record.classify(t3);
+                return Ok(());
+            }
+            q2
+        } else {
+            q1
+        };
+        let (mut factor, factor_step, attempts) = if above {
+            (0.8f32, 0.8f32, 7)
+        } else {
+            (1.25f32, 1.25f32, 6)
+        };
+        for _ in 0..attempts {
+            if is_closed(record) {
+                break;
+            }
+            q *= factor;
+            let t = self.evaluate_range_trial(calls, q)?;
+            let now_above = val_of(&t) > target;
+            record.classify(t);
+            if now_above != above {
+                break;
+            }
+            factor *= factor_step;
+        }
+        Ok(())
+    }
+
+    /// Automatic discharge range start (`HTAB Max Flow` NaN or finite overshoot).
+    /// The first discharge estimate uses the upstream opening at maximum headwater.
     fn nan_start(&mut self, record: &mut RangeRecord, calls: &mut Vec<Call>) -> Result<()> {
         let g = self.geometry();
         let t1 = g.hw_max;
-        let (lc_us, _) = g.chords[1];
-        let x = self.upstream_face_area(lc_us)?;
-        // The weir state is reloaded from run field G (the downstream energy
-        // of the previous the native routine call, possibly another structure's) and
-        // run field H, set to the upstream face's deck top; only the upstream
-        // face is evaluated.
+        let max_q = record.maximum_flow.unwrap_or(3.0e38);
+        // The roadway estimate below accounts for the flow above the deck.
+        let x = self.upstream_face_area_mode0(t1)?;
         let road = g
             .authored_upstream_roadway
             .as_ref()
             .unwrap_or(&g.high_flow.roadways[0]);
         let deck_top = g.deck_low[1];
         let stale = self.stale_receiving;
-        let w = |e: f32| match stale {
-            Some(r) => road.flow(e, r, deck_top).total,
-            None => road.flow(e, f32::MIN, f32::MIN).total,
-        };
+        let downstream = &g.high_flow.roadways[1];
+        let w = |energy| range_weir_flow(road, downstream, energy, stale, deck_top);
         let (w7, w1, w0) = (w(t1 + 7.0), w(t1 + 1.0), w(t1) * 0.7);
         let (a, b) = (8.0 * x, x);
-        let first = 20.0 * x + w7;
+        let first = (20.0 * x + w7).min(max_q);
         if env_flag!("B1_NAN_DEBUG") {
             eprintln!(
                 "nan start: x {x} w7 {w7} w1 {w1} w0 {w0} first {first} stale {stale:?} deck {deck_top} hw {t1} x_hw {:?}",
@@ -337,9 +560,12 @@ impl BridgeSolver<'_> {
             }
         }
         self.range_call(record, calls, first)?;
+        if record.headwater.done {
+            return Ok(());
+        }
         let above = |calls: &Vec<Call>| calls.last().is_some_and(|c| c.headwater > t1);
         if above(calls) {
-            let mut q = 0.5 * w0 + b;
+            let mut q = (0.5 * w0 + b).min(max_q / 4.0);
             for k in 1..=10 {
                 self.range_call(record, calls, q)?;
                 if !above(calls) || record.headwater.done {
@@ -350,7 +576,11 @@ impl BridgeSolver<'_> {
         } else {
             let mut q = first;
             for k in 1..=10 {
-                q *= if k <= 5 { 3.0 } else { 10.0 };
+                let factor = if k <= 5 { 3.0 } else { 10.0 };
+                let Some(next) = next_range_probe(q, factor, max_q) else {
+                    break;
+                };
+                q = next;
                 self.range_call(record, calls, q)?;
                 if above(calls) || record.headwater.done {
                     break;
@@ -360,10 +590,10 @@ impl BridgeSolver<'_> {
         if record.headwater.done {
             return Ok(());
         }
-        // Step 6: W1 + A, adjusted to the bracket.
+        // Step 6: min(W1 + A, max_q / 2.0), adjusted to the bracket.
         let block = &record.headwater;
         let (below, upper) = (block.below.1, block.above.1);
-        let mut q = w1 + a;
+        let mut q = (w1 + a).min(max_q / 2.0);
         if upper >= 1e38 {
             if q <= below {
                 q = 3.0 * below;
@@ -372,10 +602,11 @@ impl BridgeSolver<'_> {
             q = (below + upper) / 2.0;
         }
         self.range_call(record, calls, q)?;
-        // Step 7: midpoints (or 5x the flow below) until above x 0.5 <= below.
+        // Step 7: do-while midpoints (or 5x the flow below) until
+        // headwater.done or above * 0.5 <= below (max 6 iterations).
         for _ in 0..6 {
             let block = &record.headwater;
-            if block.done || block.above.1 * 0.5 <= block.below.1 {
+            if block.done {
                 break;
             }
             let q = if block.above.1 >= 1e38 {
@@ -384,6 +615,10 @@ impl BridgeSolver<'_> {
                 (block.below.1 + block.above.1) / 2.0
             };
             self.range_call(record, calls, q)?;
+            let block = &record.headwater;
+            if block.done || block.above.1 * 0.5 <= block.below.1 {
+                break;
+            }
         }
         Ok(())
     }
@@ -792,16 +1027,40 @@ impl BridgeSolver<'_> {
     }
 }
 
+/// Decode the authored `HTAB Max Flow` at the preprocessor range boundary:
+/// non-finite or sentinel (`>= 1e38`) values route to the automatic seed,
+/// while non-negative finite values (including decoded `+0.0`) enter the
+/// initial prescribed-flow trial before the resolved-maximum probe gate.
+fn validate_authored_max_flow(max_flow: f32) -> Result<Option<f32>> {
+    if !max_flow.is_finite() || max_flow >= 1e38 {
+        return Ok(None);
+    }
+    ensure!(
+        max_flow >= 0.0,
+        "bridge HTAB Max Flow must be non-negative when authored (got {max_flow})"
+    );
+    Ok(Some(max_flow))
+}
+
+/// Native probe gate: resolved block-1 maximum discharge must be positive
+/// before issuing the `Qmax / 100` and `Qmax / 1000` probes.
+fn require_positive_resolved_maximum(maximum: f32) -> Result<f32> {
+    ensure!(
+        maximum.is_finite() && maximum > 0.0,
+        "bridge HTAB resolved maximum discharge must be positive before probes (got {maximum})"
+    );
+    Ok(maximum)
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Bracket, Call, MethodCode};
-    use crate::bridge::solver::Headwater;
+    use crate::bridge::solver::{Headwater, PressureSolution};
 
-    #[test]
-    fn submerged_transition_uses_authored_standard_step_pressure_criterion() {
-        let call = Call {
+    fn sample_call(method: MethodCode, pressure: Option<PressureSolution>) -> Call {
+        Call {
             flow: 250.0,
-            method: MethodCode::Pressure,
+            method,
             headwater: 12.5,
             energy: 14.0,
             low: Headwater {
@@ -814,13 +1073,34 @@ mod tests {
                 yarnell_energy: None,
                 momentum_stage: None,
                 momentum_valid: false,
+                momentum_energy: None,
+                controlled_momentum: false,
+                pressure_trigger_ws: 10.5,
+                pressure_trigger_eg: 11.25,
                 momentum_error: None,
             },
             energy_stages: None,
             energy_energy: 11.25,
-            pressure: None,
+            envelope_ws: 10.5,
+            envelope_eg: 11.25,
+            pressure,
             failed: false,
+        }
+    }
+
+    #[test]
+    fn provisional_yarnell_bracket_uses_the_authored_pressure_transition() {
+        let trial = |transition| {
+            super::provisional_yarnell_envelope(Some(98.5), Some(99.0), transition, 105.0)
         };
+        assert_eq!(trial(98.0), Some(99.0));
+        assert_eq!(trial(98.5), None);
+        assert_eq!(trial(100.0), None);
+    }
+
+    #[test]
+    fn submerged_transition_uses_authored_standard_step_pressure_criterion() {
+        let call = sample_call(MethodCode::Pressure, None);
 
         let mut by_stage = Bracket::new(false);
         by_stage.update(&call);
@@ -832,10 +1112,112 @@ mod tests {
         assert_eq!(by_energy_grade.q_h, 250.0);
         assert_eq!(by_energy_grade.rec_h, 12.5);
     }
+
+    #[test]
+    fn submerged_bracket_keeps_lower_bound_when_pressure_succeeded() {
+        let mut bracket = Bracket::new(true);
+        let mut call = sample_call(MethodCode::StandardStep, None);
+        bracket.update(&call);
+        assert_eq!(bracket.q_l, 250.0);
+        call.flow = 300.0;
+        call.envelope_eg = 12.0;
+        call.energy_energy = 12.0;
+        call.pressure = Some(PressureSolution {
+            method: MethodCode::PressureWeir,
+            stage: 12.0,
+            energy: 13.0,
+            tailwater: 3.0,
+            downstream_energy: 3.5,
+            opening_area: 30.0,
+            pressure_energy: 13.0,
+            critical_stage: 9.0,
+            critical_energy: 10.0,
+            split: None,
+            face: 0,
+            vetoed: false,
+            failed: false,
+            pressure_only_failed: false,
+        });
+        bracket.update(&call);
+        assert_eq!(bracket.q_l, 250.0);
+        call.pressure.as_mut().unwrap().vetoed = true;
+        bracket.update(&call);
+        assert_eq!(bracket.q_l, 300.0);
+    }
+
+    #[test]
+    fn submerged_bracket_eg_fallback_uses_call_energy() {
+        let mut call = sample_call(MethodCode::Pressure, None);
+        call.energy_energy = f32::NAN;
+        let mut bracket = Bracket::new(true);
+        bracket.update(&call);
+        assert_eq!(bracket.s_h, 14.0);
+    }
 }
 
 #[cfg(test)]
 mod transition_target_tests {
+    #[test]
+    fn paired_ineffective_crest_keeps_the_active_crest_and_floors_inactive_areas() {
+        use crate::IneffectiveBlock;
+
+        let crest = [
+            super::super::pressure::Span {
+                left: 0.0,
+                right: 20.0,
+                crest_left: 104.0,
+                crest_right: 106.0,
+            },
+            super::super::pressure::Span {
+                left: 20.0,
+                right: 30.0,
+                crest_left: 106.0,
+                crest_right: 107.0,
+            },
+            super::super::pressure::Span {
+                left: 30.0,
+                right: 40.0,
+                crest_left: 107.0,
+                crest_right: 103.0,
+            },
+        ];
+        let mut blocks = [
+            IneffectiveBlock {
+                left: 0.0,
+                right: 15.0,
+                elevation: 105.0,
+                permanent: false,
+            },
+            IneffectiveBlock {
+                left: 35.0,
+                right: 40.0,
+                elevation: 105.0,
+                permanent: false,
+            },
+        ];
+        assert_eq!(
+            super::paired_ineffective_crest_target(&crest, &blocks),
+            Some(105.01)
+        );
+        blocks[1].elevation = 106.0;
+        assert_eq!(
+            super::paired_ineffective_crest_target(&crest, &blocks),
+            None
+        );
+        blocks[1].elevation = 105.0;
+        blocks[1].permanent = true;
+        assert_eq!(
+            super::paired_ineffective_crest_target(&crest, &blocks),
+            None
+        );
+        blocks[1].permanent = false;
+        blocks[0].left = 1.0;
+        assert_eq!(
+            super::paired_ineffective_crest_target(&crest, &blocks),
+            None
+        );
+    }
+
     use super::*;
 
     #[test]
@@ -845,5 +1227,67 @@ mod transition_target_tests {
         assert_eq!(target, 73.0);
         assert_eq!(transition_target(74.0, deck_low, 73.0, true), 89.0 + 0.01);
         assert_eq!(transition_target(74.0, deck_low, 75.0, false), 89.0 + 0.01);
+    }
+
+    #[test]
+    fn increasing_range_probes_try_the_authored_ceiling_only_once() {
+        assert_eq!(next_range_probe(400.0, 3.0, 1_000.0), Some(1_000.0));
+        assert_eq!(next_range_probe(1_000.0, 3.0, 1_000.0), None);
+        assert_eq!(next_range_probe(200.0, 3.0, 1_000.0), Some(600.0));
+    }
+
+    #[test]
+    fn range_roadway_probe_uses_the_face_with_less_flow() {
+        use super::super::pressure::Roadway;
+
+        let make_roadway = |crest| {
+            let ground = [[0.0, 0.0], [10.0, 0.0]];
+            let deck = [[0.0, crest], [10.0, crest]];
+            Roadway::build(&ground, &[[0.0, 0.04]], &deck, [0.0, 10.0], 2.6)
+        };
+        let low = make_roadway(5.0);
+        let high = make_roadway(7.0);
+        let limited = high.flow(9.0, 3.0, 3.0).total;
+        assert!(limited > 0.0 && limited < low.flow(9.0, 3.0, 3.0).total);
+        assert_eq!(
+            super::range_weir_flow(&low, &high, 9.0, Some(3.0), 3.0),
+            limited
+        );
+        assert_eq!(
+            super::range_weir_flow(&high, &low, 9.0, Some(3.0), 3.0),
+            limited
+        );
+    }
+
+    #[test]
+    fn initial_range_probe_uses_zero_receiving_energy_and_the_deck_stage() {
+        use super::super::pressure::Roadway;
+
+        let ground = [[0.0, -12.0], [10.0, -12.0]];
+        let deck = [[0.0, -7.0], [10.0, -7.0]];
+        let road = Roadway::build(&ground, &[[0.0, 0.04]], &deck, [0.0, 10.0], 2.6);
+        let receiving_stage = -5.0;
+        let energy = -2.0;
+        let expected = road.flow(energy, 0.0, receiving_stage).total;
+        assert_eq!(
+            super::range_weir_flow(&road, &road, energy, None, receiving_stage),
+            expected
+        );
+        assert_ne!(expected, road.flow(energy, f32::MIN, f32::MIN).total);
+    }
+
+    #[test]
+    fn authored_max_flow_routes_zero_to_trial_and_gates_resolved_maximum() {
+        assert_eq!(validate_authored_max_flow(f32::NAN).unwrap(), None);
+        assert_eq!(validate_authored_max_flow(3.0e38).unwrap(), None);
+        assert_eq!(validate_authored_max_flow(1200.0).unwrap(), Some(1200.0));
+        // Decoded authored +0.0 enters the initial trial rather than automatic seeding.
+        assert_eq!(validate_authored_max_flow(0.0).unwrap(), Some(0.0));
+        assert!(validate_authored_max_flow(-5.0).is_err());
+
+        // Positive resolved-maximum gate stops zero/non-positive discharge before /100 probes.
+        assert!(require_positive_resolved_maximum(0.0).is_err());
+        assert!(require_positive_resolved_maximum(f32::NAN).is_err());
+        assert_eq!(require_positive_resolved_maximum(1200.0).unwrap(), 1200.0);
     }
 }

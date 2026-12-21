@@ -4,12 +4,13 @@ use anyhow::{Context, Result, ensure};
 use hdf5_reader::{Dataset, Hdf5File};
 use ras_commander_fast_preprocess_hdf::{AttrValue, GeometryHdf, attrs::decode_compound_records};
 
+use crate::friction::{check_authored_friction, usable_roughness_stations};
 use crate::inline::{InlineSection, auxiliary_section};
 use crate::lid::{clip_ground, closed_lid};
 use crate::text::x_value;
 use crate::{ElevationGrid, IneffectiveBlock, Levee, Lid, ObstructionBlock, Pilot, Section};
 
-const XS: &str = "Geometry/Cross Sections";
+pub(crate) const XS: &str = "Geometry/Cross Sections";
 pub(crate) type Record = BTreeMap<String, AttrValue>;
 
 #[derive(Debug)]
@@ -239,7 +240,7 @@ pub(crate) fn text<'a>(row: &'a Record, key: &str) -> Result<&'a str> {
         .with_context(|| format!("missing text field {key}"))
 }
 
-fn ranges(file: &Hdf5File, name: &str, sections: usize) -> Result<Vec<[i32; 2]>> {
+pub(crate) fn ranges(file: &Hdf5File, name: &str, sections: usize) -> Result<Vec<[i32; 2]>> {
     let ds = file.dataset(&format!("{XS}/{name}"))?;
     ensure!(
         ds.shape() == [sections as u64, 2],
@@ -271,7 +272,7 @@ pub(crate) fn slice<T>(values: &[T], [start, count]: [i32; 2]) -> Result<&[T]> {
         .context("cross-section packed range is outside its values")
 }
 
-fn pairs(file: &Hdf5File, name: &str) -> Result<Vec<[f32; 2]>> {
+pub(crate) fn pairs(file: &Hdf5File, name: &str) -> Result<Vec<[f32; 2]>> {
     let ds = file.dataset(&format!("{XS}/{name}"))?;
     ensure!(
         matches!(ds.shape(), [_, 2]),
@@ -346,13 +347,51 @@ fn drop_unused_manning_rows(rows: Vec<[f32; 2]>, points: &[[f32; 2]]) -> Vec<[f3
                 && next
                     .is_some_and(|next| next[0] == station && next[1].is_finite() && next[1] > 0.0);
             let last_placeholder = station == last[0] && next.is_none() && k > 0;
-            !(blank || n == 0.0 && (first_placeholder || last_placeholder))
+            !(blank
+                || n == 0.0 && first_placeholder
+                || n.is_finite() && n <= 0.0 && last_placeholder)
         })
         .collect();
     rows.into_iter()
         .zip(keep)
         .filter_map(|(row, keep)| keep.then_some(row))
         .collect()
+}
+
+fn legacy_missing_roughness_pair(rows: &[[f32; 2]]) -> Option<usize> {
+    rows.windows(3).position(|window| {
+        matches!(window, [previous, blank, marker]
+            if previous[0].is_finite() && marker[0].is_finite()
+                && previous[0] < blank[0] && blank[0] < marker[0]
+                && previous[1].is_finite() && previous[1] > 0.0
+                && blank[1].is_nan() && marker[1] == -9999.0)
+    })
+}
+
+pub(crate) fn prepare_manning_rows(
+    authored: &[[f32; 2]],
+    rows: &[[f32; 2]],
+    points: &[[f32; 2]],
+    friction_mode: &str,
+) -> (Vec<[f32; 2]>, bool) {
+    let mut manning = drop_unused_manning_rows(manning_values(rows), points);
+    // The retained horizontal table stores a blank coefficient immediately
+    // before the missing-value marker. Both rows inherit the preceding roughness.
+    // Identify the exact marker before text rounding and match the same rows
+    // after normal preparation.
+    if friction_mode == "Horiz Mann n"
+        && let Some(raw_index) = legacy_missing_roughness_pair(authored)
+        && let Some(index) = legacy_missing_roughness_pair(&manning)
+        && manning[index..index + 3]
+            .iter()
+            .zip(&rows[raw_index..raw_index + 3])
+            .all(|(prepared, rounded)| prepared.map(f32::to_bits) == rounded.map(f32::to_bits))
+    {
+        manning.drain(index + 1..index + 3);
+        (manning, true)
+    } else {
+        (manning, false)
+    }
 }
 
 #[cfg(test)]
@@ -406,19 +445,33 @@ mod manning_tests {
 }
 
 pub fn read_geometry(hdf: &GeometryHdf) -> Result<Geometry> {
+    read_geometry_with_roughness_omissions(hdf).map(|(geometry, _)| geometry)
+}
+
+/// Read production geometry and identify the sections whose legacy horizontal
+/// roughness rows were omitted.
+pub fn read_geometry_with_roughness_omissions(
+    hdf: &GeometryHdf,
+) -> Result<(Geometry, Vec<String>)> {
     let file = hdf.file();
     let a = records(&file.dataset(&format!("{XS}/Attributes"))?)?;
     ensure!(!a.is_empty(), "geometry contains no cross sections");
     let station_ranges = ranges(file, "Station Elevation Info", a.len())?;
-    let station_elevation: Vec<[f32; 2]> = pairs(file, "Station Elevation Values")?
-        .into_iter()
-        .map(x_pair)
-        .collect();
-    let manning_ranges = ranges(file, "Manning's n Info", a.len())?;
-    let manning: Vec<[f32; 2]> = pairs(file, "Manning's n Values")?
-        .into_iter()
-        .map(x_pair)
-        .collect();
+    let raw_station_elevation = pairs(file, "Station Elevation Values")?;
+    let station_elevation: Vec<[f32; 2]> =
+        raw_station_elevation.iter().copied().map(x_pair).collect();
+    let (manning_ranges, raw_manning_values) =
+        if file.dataset(&format!("{XS}/Manning's n Info")).is_err()
+            && file.dataset(&format!("{XS}/Manning's n Values")).is_err()
+        {
+            (vec![[0, 0]; a.len()], Vec::new())
+        } else {
+            (
+                ranges(file, "Manning's n Info", a.len())?,
+                pairs(file, "Manning's n Values")?,
+            )
+        };
+    let manning: Vec<[f32; 2]> = raw_manning_values.iter().copied().map(x_pair).collect();
 
     let (ineff_ranges, ineffectives) = if nonempty(file, &format!("{XS}/Ineffective Blocks")) {
         let values = records(&file.dataset(&format!("{XS}/Ineffective Blocks"))?)?;
@@ -485,6 +538,7 @@ pub fn read_geometry(hdf: &GeometryHdf) -> Result<Geometry> {
     let (high_ranges, high_values) = deck("Deck High")?;
 
     let mut sections = Vec::with_capacity(a.len());
+    let mut roughness_omissions = Vec::new();
     for (index, row) in a.iter().enumerate() {
         let reach = [
             text(row, "River")?.to_owned(),
@@ -531,7 +585,7 @@ pub fn read_geometry(hdf: &GeometryHdf) -> Result<Geometry> {
         if has_ice_thickness || has_ice_jam {
             features.push("cross-section ice inputs");
         }
-        let levees = [
+        let raw_levees = [
             ["Left Levee Sta", "Left Levee Elev"],
             ["Right Levee Sta", "Right Levee Elev"],
         ]
@@ -540,49 +594,94 @@ pub fn read_geometry(hdf: &GeometryHdf) -> Result<Geometry> {
                 .and_then(AttrValue::as_f32)
                 .filter(|station| station.is_finite())
                 .map(|station| Levee {
-                    station: x_value(station),
+                    station,
                     elevation: row
                         .get(crest_key)
                         .and_then(AttrValue::as_f32)
-                        .map_or(f32::NAN, x_value),
+                        .unwrap_or(f32::NAN),
                 })
         });
-        let obstructions = slice(&obstruction_blocks, obstruction_ranges[index])?
+        let levees = raw_levees.map(|entry| {
+            entry.map(|levee| Levee {
+                station: x_value(levee.station),
+                elevation: if levee.elevation.is_finite() {
+                    x_value(levee.elevation)
+                } else {
+                    f32::NAN
+                },
+            })
+        });
+        let mut raw_obstructions = slice(&obstruction_blocks, obstruction_ranges[index])?
             .iter()
             .map(|record| {
                 Ok(ObstructionBlock {
-                    left: x_floats(record, "Left Sta")?,
-                    right: x_floats(record, "Right Sta")?,
-                    elevation: x_floats(record, "Elevation")?,
+                    left: floats(record, "Left Sta")?,
+                    right: floats(record, "Right Sta")?,
+                    elevation: floats(record, "Elevation")?,
                 })
             })
             .collect::<Result<Vec<_>>>()?;
-        if !matches!(
-            (integer(row, "Obstr Block Mode")?, obstructions.len()),
-            (0 | 1, 0..=2)
-        ) {
-            features.push("unsupported obstruction block layout");
+        let mut obstructions: Vec<ObstructionBlock> = raw_obstructions
+            .iter()
+            .map(|b| ObstructionBlock {
+                left: x_value(b.left),
+                right: x_value(b.right),
+                elevation: x_value(b.elevation),
+            })
+            .collect();
+        let obstr_mode = integer(row, "Obstr Block Mode")?;
+        if let Some(reason) = obstruction_count_refusal(obstr_mode, raw_obstructions.len()) {
+            features.push(reason);
         }
-        if !matches!(text(row, "Friction Mode")?, "Basic Mann n" | "Horiz Mann n") {
-            features.push("Manning's n friction mode");
+        if let Some(reason) = order_obstructions(obstr_mode, &mut raw_obstructions) {
+            features.push(reason);
+        } else if let Some(reason) = order_obstructions(obstr_mode, &mut obstructions) {
+            features.push(reason);
         }
-        let mut ineffective = slice(&ineffectives, ineff_ranges[index])?
+        let friction_mode = text(row, "Friction Mode").unwrap_or_default();
+
+        let mut raw_ineffective = slice(&ineffectives, ineff_ranges[index])?
             .iter()
             .map(|record| {
                 Ok(IneffectiveBlock {
-                    left: x_floats(record, "Left Sta")?,
-                    right: x_floats(record, "Right Sta")?,
-                    elevation: x_floats(record, "Elevation")?,
+                    left: floats(record, "Left Sta")?,
+                    right: floats(record, "Right Sta")?,
+                    elevation: floats(record, "Elevation")?,
                     permanent: integer(record, "Permanent")? != 0,
                 })
             })
             .collect::<Result<Vec<_>>>()?;
-        if let Some(reason) = order_blocks(&mut ineffective) {
+        let mut ineffective: Vec<IneffectiveBlock> = raw_ineffective
+            .iter()
+            .map(|b| IneffectiveBlock {
+                left: x_value(b.left),
+                right: x_value(b.right),
+                elevation: x_value(b.elevation),
+                permanent: b.permanent,
+            })
+            .collect();
+        if let Some(reason) = order_blocks(&mut raw_ineffective) {
+            features.push(reason);
+        } else if let Some(reason) = order_blocks(&mut ineffective) {
             features.push(reason);
         }
-        if !matches!(integer(row, "Ineff Block Mode")?, 0 | 1) && !ineffective.is_empty() {
+        let ineff_mode = integer(row, "Ineff Block Mode")?;
+        if unsupported_ineffective_mode(ineff_mode, &raw_ineffective) {
             features.push("unsupported ineffective-flow block mode");
         }
+        let rse = slice(&raw_station_elevation, station_ranges[index])?;
+        let raw_banks = ["Left Bank", "Right Bank"]
+            .map(|key| row.get(key).and_then(AttrValue::as_f32).unwrap_or(f32::NAN));
+        let banks = [x_value(raw_banks[0]), x_value(raw_banks[1])];
+        let raw_first_last = rse.first().map(|p| p[0]).zip(rse.last().map(|p| p[0]));
+        check_ineffective_data_errors(
+            ineff_mode,
+            &raw_ineffective,
+            raw_banks,
+            raw_first_last,
+            &mut features,
+        );
+        let raw_manning_authored = slice(&raw_manning_values, manning_ranges[index])?;
         let raw_manning = slice(&manning, manning_ranges[index])?;
         let manning_irregular = if raw_manning.iter().any(|row| row[0].is_nan()) {
             Some("missing Manning's n stations")
@@ -595,7 +694,16 @@ pub fn read_geometry(hdf: &GeometryHdf) -> Result<Geometry> {
         } else {
             None
         };
-        let mut points = slice(&station_elevation, station_ranges[index])?.to_vec();
+        check_authored_friction(
+            file,
+            (a.len(), index, &id),
+            friction_mode,
+            raw_manning_authored,
+            rse,
+            &mut features,
+        );
+        let rounded_se = slice(&station_elevation, station_ranges[index])?;
+        let mut points = rounded_se.to_vec();
         let mut closed = false;
         if let Some(lid) = &lid {
             if !ineffective.is_empty()
@@ -614,15 +722,40 @@ pub fn read_geometry(hdf: &GeometryHdf) -> Result<Geometry> {
                 closed = true;
             }
         }
+        let contr_expan = [
+            row.get("Contr").map(|v| v.as_f32().unwrap_or(f32::NAN)),
+            row.get("Expan").map(|v| v.as_f32().unwrap_or(f32::NAN)),
+        ];
+        // Run GUI-equivalent cross-section data checks on authored binary32 values before
+        // `.x##` 8-character text rounding, and apply the run-file duplicate/vertical-wall
+        // checks to the rounded ground profile before lid clipping or hydraulic stamping.
+        check_section_data_errors(
+            rse,
+            rounded_se,
+            raw_banks,
+            friction_mode,
+            raw_manning_authored,
+            contr_expan,
+            &mut features,
+        );
+        check_levee_and_point_limits(
+            raw_banks,
+            raw_levees,
+            rse.len(),
+            raw_obstructions.len(),
+            &mut features,
+        );
+        let (section_manning, omitted) =
+            prepare_manning_rows(raw_manning_authored, raw_manning, rounded_se, friction_mode);
+        if omitted {
+            roughness_omissions.push(id.clone());
+        }
         let mut section = Section {
             id,
             reach,
             points,
-            manning: drop_unused_manning_rows(
-                manning_values(slice(&manning, manning_ranges[index])?),
-                slice(&station_elevation, station_ranges[index])?,
-            ),
-            banks: [x_floats(row, "Left Bank")?, x_floats(row, "Right Bank")?],
+            manning: section_manning,
+            banks,
             flow_slices: [
                 integer(row, "HP LOB Slices")?,
                 integer(row, "HP Chan Slices")?,
@@ -665,13 +798,16 @@ pub fn read_geometry(hdf: &GeometryHdf) -> Result<Geometry> {
     }
     let (reaches, junctions) = read_reaches(file)?;
     let inline = read_inline(file, &sections, &mut unsupported)?;
-    Ok(Geometry {
-        sections,
-        unsupported,
-        reaches,
-        junctions,
-        inline,
-    })
+    Ok((
+        Geometry {
+            sections,
+            unsupported,
+            reaches,
+            junctions,
+            inline,
+        },
+        roughness_omissions,
+    ))
 }
 
 /// The HTAB request Ras.exe hands to the preprocessor.
@@ -719,6 +855,229 @@ pub(crate) fn order_blocks(blocks: &mut [IneffectiveBlock]) -> Option<&'static s
     }
     blocks.sort_by(|a, b| a.left.total_cmp(&b.left));
     None
+}
+
+fn obstruction_count_refusal(mode: i32, count: usize) -> Option<&'static str> {
+    // The authored editor cap and the qualified production count are independent.
+    match (mode, count) {
+        (1, 21..) => Some("more than 20 Multiple blocked obstructions is a data error"),
+        (0 | 1, 0..=2) => None,
+        _ => Some("unsupported obstruction block layout"),
+    }
+}
+
+fn station_is_set(station: f32) -> bool {
+    station.is_finite() && station != f32::MAX
+}
+
+/// Native geometry data check refuses Normal-mode left/right blocked obstructions
+/// that meet or overlap, and Multiple-mode blocks that overlap (abutting blocks
+/// are accepted).
+pub(crate) fn order_obstructions(
+    mode: i32,
+    blocks: &mut [ObstructionBlock],
+) -> Option<&'static str> {
+    let overlapping = if mode == 0 {
+        matches!(blocks, [l, r] if l.right >= r.left)
+    } else {
+        blocks.iter().enumerate().any(|(i, a)| {
+            blocks[i + 1..]
+                .iter()
+                .any(|b| a.left < b.right && b.left < a.right)
+        })
+    };
+    if overlapping {
+        return Some("overlapping blocked obstructions are a HEC-RAS data error");
+    }
+    blocks.sort_by(|a, b| a.left.total_cmp(&b.left));
+    None
+}
+
+fn unsupported_ineffective_mode(mode: i32, blocks: &[IneffectiveBlock]) -> bool {
+    !matches!(mode, 0 | 1) && !blocks.is_empty()
+}
+
+fn check_ineffective_data_errors(
+    mode: i32,
+    ineffective: &[IneffectiveBlock],
+    banks: [f32; 2],
+    first_last: Option<(f32, f32)>,
+    features: &mut Vec<&'static str>,
+) {
+    if mode == 1 && ineffective.len() > 10 {
+        features.push("more than 10 blocked ineffective areas is a HEC-RAS data error");
+    }
+    if mode == 0
+        && let Some((first, last)) = first_last
+    {
+        if ineffective
+            .iter()
+            .any(|b| b.left <= first && station_is_set(b.right) && b.right >= banks[1])
+        {
+            features.push(
+                "Normal left ineffective-flow limit at or past the right bank is a data error",
+            );
+        }
+        // The right limit is compared with the stored left bank, including its blank marker.
+        if ineffective
+            .iter()
+            .any(|b| b.right >= last && station_is_set(b.left) && b.left <= banks[0])
+        {
+            features.push(
+                "Normal right ineffective-flow limit at or past the left bank is a data error",
+            );
+        }
+        let left = ineffective.iter().find(|b| b.left <= first);
+        let right = ineffective.iter().rev().find(|b| b.right >= last);
+        if let (Some(l), Some(r)) = (left, right)
+            && !std::ptr::eq(l, r)
+            && l.right >= r.left
+        {
+            features.push(
+                "Normal ineffective left limit at or past the right limit is a HEC-RAS data error",
+            );
+        }
+    }
+}
+
+fn has_consecutive_duplicate(se: &[[f32; 2]]) -> bool {
+    se.windows(2)
+        .any(|w| w[0][0] == w[1][0] && w[0][1] == w[1][1])
+}
+
+fn has_zero_width_extremum(se: &[[f32; 2]]) -> bool {
+    se.windows(3).any(|w| {
+        w[0][0] == w[1][0]
+            && w[1][0] == w[2][0]
+            && ((w[1][1] < w[0][1] && w[1][1] < w[2][1])
+                || (w[1][1] > w[0][1] && w[1][1] > w[2][1]))
+    })
+}
+
+fn check_section_data_errors(
+    se: &[[f32; 2]],
+    rounded_se: &[[f32; 2]],
+    banks: [f32; 2],
+    friction_mode: &str,
+    raw_manning: &[[f32; 2]],
+    contr_expan: [Option<f32>; 2],
+    features: &mut Vec<&'static str>,
+) {
+    if se.windows(2).any(|w| w[1][0] < w[0][0]) {
+        features.push("decreasing cross-section stations are a HEC-RAS data error");
+    }
+    if se.is_empty() {
+        features.push("missing cross-section station-elevation profile");
+    }
+    let [left_set, right_set] = banks.map(station_is_set);
+    if !left_set {
+        features.push("unset left bank station is a data error");
+    }
+    if !right_set {
+        features.push("unset right bank station is a data error");
+    }
+    if !se.is_empty()
+        && banks
+            .into_iter()
+            .zip([left_set, right_set])
+            .any(|(bank, set)| set && !se.iter().any(|p| p[0] == bank))
+    {
+        features.push("bank station not in station-elevation data is a HEC-RAS data error");
+    }
+    if left_set && right_set && banks[0] >= banks[1] {
+        features.push("left bank station must precede the right bank station");
+    }
+    if has_consecutive_duplicate(se) || has_consecutive_duplicate(rounded_se) {
+        features.push("consecutive duplicate station-elevation points are a HEC-RAS data error");
+    }
+    if has_zero_width_extremum(se) || has_zero_width_extremum(rounded_se) {
+        features.push("zero-width vertical wall spike or dip is a HEC-RAS data error");
+    }
+    if se.len() >= 2
+        && ((se[0][0] == se[1][0] && se[0][1] < se[1][1])
+            || (se[se.len() - 2][0] == se[se.len() - 1][0]
+                && se[se.len() - 2][1] > se[se.len() - 1][1]))
+    {
+        features
+            .push("vertical rising first segment or falling last segment is a HEC-RAS data error");
+    }
+    for (value, reason) in contr_expan.into_iter().zip([
+        "unset contraction coefficient is a data error",
+        "unset expansion coefficient is a data error",
+    ]) {
+        if value.is_some_and(|x| !x.is_finite() || x == f32::MAX) {
+            features.push(reason);
+        }
+    }
+    if matches!(friction_mode, "Basic Mann n" | "Horiz Mann n" | "") && raw_manning.is_empty() {
+        features.push("missing Manning's n and friction-height data");
+    }
+    if matches!(friction_mode, "Basic Mann n" | "Horiz Mann n")
+        && !raw_manning.is_empty()
+        && let (Some(first), Some(last)) = (se.first(), se.last())
+    {
+        let stations = usable_roughness_stations(raw_manning, first[0], last[0]);
+        if friction_mode == "Horiz Mann n" {
+            if stations.len() > 20 {
+                features.push("more than 20 authored horizontal Manning's n rows is a data error");
+            }
+        } else {
+            let slots = [
+                (
+                    left_set && first[0] < banks[0],
+                    first[0],
+                    "missing Basic Manning's n for the left overbank",
+                ),
+                (
+                    left_set && right_set && banks[0] < banks[1],
+                    banks[0],
+                    "missing Basic Manning's n for the channel",
+                ),
+                (
+                    right_set && banks[1] < last[0],
+                    banks[1],
+                    "missing Basic Manning's n for the right overbank",
+                ),
+            ];
+            for (active, start, reason) in slots {
+                if active && !stations.contains(&start) {
+                    features.push(reason);
+                }
+            }
+        }
+    }
+    if friction_mode == "Horiz Mann n"
+        && let (Some(first_se), Some(first_n)) = (se.first(), raw_manning.first())
+        && first_n[0] != first_se[0]
+    {
+        features.push(
+            "horizontal Manning's n table not starting at first station is a HEC-RAS data error",
+        );
+    }
+}
+
+fn check_levee_and_point_limits(
+    banks: [f32; 2],
+    levees: [Option<Levee>; 2],
+    raw_points: usize,
+    obstruction_count: usize,
+    features: &mut Vec<&'static str>,
+) {
+    let [left, right] = levees.map(|l| l.filter(|l| station_is_set(l.station)));
+    if station_is_set(banks[1]) && left.is_some_and(|l| l.station >= banks[1])
+        || station_is_set(banks[0]) && right.is_some_and(|r| r.station <= banks[0])
+    {
+        features.push("levee station past the opposite bank is a HEC-RAS data error");
+    }
+    if matches!((left, right), (Some(l), Some(r)) if l.station > r.station) {
+        features.push("left levee station exceeds the right levee station");
+    }
+    let levee_points = levees.iter().filter(|levee| levee.is_some()).count();
+    if raw_points + 4 * obstruction_count + levee_points > 500 {
+        features.push(
+            "more than 500 station-elevation, obstruction and levee points is a HEC-RAS data error",
+        );
+    }
 }
 
 #[cfg(test)]
@@ -774,4 +1133,387 @@ mod tests {
         let mut nested = [block(118.0, 170.0, 86.0), block(125.0, 165.0, 85.0)];
         assert!(order_blocks(&mut nested).is_some());
     }
+
+    #[test]
+    fn geometry_data_check_boundaries_d1_through_d5() {
+        let obs = |left: f32, right: f32| ObstructionBlock {
+            left,
+            right,
+            elevation: 100.0,
+        };
+        // D1: Normal mode refuses meeting/overlapping; Multiple mode accepts abutting.
+        let mut normal_touch = [obs(0.0, 50.0), obs(50.0, 100.0)];
+        assert!(order_obstructions(0, &mut normal_touch).is_some());
+        let mut mult_abut = [obs(50.0, 100.0), obs(0.0, 50.0)];
+        assert_eq!(order_obstructions(1, &mut mult_abut), None);
+        assert_eq!(mult_abut[0].left, 0.0);
+        let mut mult_overlap = [obs(0.0, 51.0), obs(50.0, 100.0)];
+        assert!(order_obstructions(1, &mut mult_overlap).is_some());
+
+        // D2: Multiple-mode ineffective count cap is 10 (10 ok, 11 refused).
+        let ten: Vec<_> = (0..10)
+            .map(|i| block(i as f32 * 10.0, i as f32 * 10.0 + 5.0, 90.0))
+            .collect();
+        let mut f_ok = Vec::new();
+        check_ineffective_data_errors(1, &ten, [20.0, 80.0], Some((0.0, 100.0)), &mut f_ok);
+        assert!(f_ok.is_empty());
+        let mut eleven = ten;
+        eleven.push(block(100.0, 105.0, 90.0));
+        let mut f_err = Vec::new();
+        check_ineffective_data_errors(1, &eleven, [20.0, 80.0], Some((0.0, 110.0)), &mut f_err);
+        assert_eq!(f_err.len(), 1);
+
+        // D3: Normal-mode ineffective limit at/past opposite bank is refused.
+        let mut f_norm_ok = Vec::new();
+        check_ineffective_data_errors(
+            0,
+            &[block(0.0, 79.0, 90.0)],
+            [20.0, 80.0],
+            Some((0.0, 100.0)),
+            &mut f_norm_ok,
+        );
+        assert!(f_norm_ok.is_empty());
+        let mut f_norm_err = Vec::new();
+        check_ineffective_data_errors(
+            0,
+            &[block(0.0, 80.0, 90.0)],
+            [20.0, 80.0],
+            Some((0.0, 100.0)),
+            &mut f_norm_err,
+        );
+        assert_eq!(f_norm_err.len(), 1);
+
+        // D4 & D5: Levee past opposite bank and combined 500-point cap.
+        let lv = |station: f32| {
+            Some(Levee {
+                station,
+                elevation: 95.0,
+            })
+        };
+        let mut f_lp_ok = Vec::new();
+        check_levee_and_point_limits([20.0, 80.0], [lv(21.0), lv(79.0)], 490, 2, &mut f_lp_ok);
+        assert!(f_lp_ok.is_empty());
+        let mut f_lp_err = Vec::new();
+        check_levee_and_point_limits([20.0, 80.0], [lv(80.0), None], 496, 1, &mut f_lp_err);
+        assert_eq!(f_lp_err.len(), 2);
+    }
+
+    #[test]
+    fn geometry_data_check_recheck_boundaries() {
+        // DIFF-1: Normal-mode ineffective left == right is refused; strict L < R accepted.
+        let mut f_ok = Vec::new();
+        check_ineffective_data_errors(
+            0,
+            &[block(0.0, 119.0, 20.5), block(120.0, 250.0, 20.5)],
+            [100.0, 145.0],
+            Some((0.0, 250.0)),
+            &mut f_ok,
+        );
+        assert!(f_ok.is_empty());
+        let mut f_eq = Vec::new();
+        check_ineffective_data_errors(
+            0,
+            &[block(0.0, 120.0, 20.5), block(120.0, 250.0, 20.5)],
+            [100.0, 145.0],
+            Some((0.0, 250.0)),
+            &mut f_eq,
+        );
+        assert_eq!(f_eq.len(), 1);
+
+        // Clean baseline passes all section data checks.
+        let clean = [[0.0, 10.0], [10.0, 2.0], [20.0, 2.0], [30.0, 10.0]];
+        let mann = [[0.0, 0.05], [10.0, 0.04], [20.0, 0.03]];
+        let ce = [Some(0.1), Some(0.3)];
+        let mut f = Vec::new();
+        check_section_data_errors(
+            &clean,
+            &clean,
+            [10.0, 20.0],
+            "Horiz Mann n",
+            &mann,
+            ce,
+            &mut f,
+        );
+        assert!(f.is_empty());
+
+        // DIFF-4: Bank not on an exact station point.
+        f.clear();
+        check_section_data_errors(
+            &clean,
+            &clean,
+            [5.0, 25.0],
+            "Basic Mann n",
+            &[[0.0, 0.05], [5.0, 0.04], [25.0, 0.03]],
+            ce,
+            &mut f,
+        );
+        assert_eq!(f.len(), 1);
+
+        // DIFF-5: Consecutive duplicate points.
+        let dup = [[0.0, 10.0], [5.0, 2.0], [5.0, 2.0], [10.0, 10.0]];
+        f.clear();
+        check_section_data_errors(&dup, &dup, [0.0, 10.0], "Basic Mann n", &mann, ce, &mut f);
+        assert_eq!(f.len(), 1);
+
+        // DIFF-6: Zero-width vertical wall spike/dip.
+        let spike = [
+            [0.0, 10.0],
+            [5.0, 2.0],
+            [5.0, 8.0],
+            [5.0, 3.0],
+            [10.0, 10.0],
+        ];
+        f.clear();
+        check_section_data_errors(
+            &spike,
+            &spike,
+            [0.0, 10.0],
+            "Basic Mann n",
+            &mann,
+            ce,
+            &mut f,
+        );
+        assert_eq!(f.len(), 1);
+
+        // DIFF-7: First two points rising vertically, or last two falling vertically.
+        let rise_first = [[0.0, 2.0], [0.0, 10.0], [10.0, 10.0]];
+        f.clear();
+        check_section_data_errors(
+            &rise_first,
+            &rise_first,
+            [0.0, 10.0],
+            "Basic Mann n",
+            &mann,
+            ce,
+            &mut f,
+        );
+        assert_eq!(f.len(), 1);
+        let fall_last = [[0.0, 10.0], [10.0, 10.0], [10.0, 2.0]];
+        f.clear();
+        check_section_data_errors(
+            &fall_last,
+            &fall_last,
+            [0.0, 10.0],
+            "Basic Mann n",
+            &mann,
+            ce,
+            &mut f,
+        );
+        assert_eq!(f.len(), 1);
+        // First two falling vertically and last two rising vertically are allowed.
+        let valid_walls = [[0.0, 10.0], [0.0, 2.0], [10.0, 2.0], [10.0, 10.0]];
+        f.clear();
+        check_section_data_errors(
+            &valid_walls,
+            &valid_walls,
+            [0.0, 10.0],
+            "Basic Mann n",
+            &mann,
+            ce,
+            &mut f,
+        );
+        assert!(f.is_empty());
+
+        // DIFF-8: Unset contraction or expansion coefficient (f32::MAX or NaN).
+        f.clear();
+        let unset_ce = [Some(f32::MAX), Some(0.3)];
+        check_section_data_errors(
+            &clean,
+            &clean,
+            [10.0, 20.0],
+            "Basic Mann n",
+            &mann,
+            unset_ce,
+            &mut f,
+        );
+        assert_eq!(f.len(), 1);
+
+        // DIFF-9: Horizontal Manning's n table not starting at the first ground station.
+        let late_mann = [[10.0, 0.05], [20.0, 0.03]];
+        f.clear();
+        check_section_data_errors(
+            &clean,
+            &clean,
+            [10.0, 20.0],
+            "Horiz Mann n",
+            &late_mann,
+            ce,
+            &mut f,
+        );
+        assert_eq!(f.len(), 1);
+
+        // Recheck #2 Finding 1: authored binary32 values that collapse under `.x##` 8-char
+        // formatting (12_340_000.0 vs 12_340_001.0) still fail raw bank & Horiz Mann checks.
+        let large_se = [
+            [12_340_000.0, 10.0],
+            [12_440_000.0, 2.0],
+            [12_540_000.0, 2.0],
+            [12_640_000.0, 10.0],
+        ];
+        let round_se = |pts: &[[f32; 2]]| -> Vec<[f32; 2]> {
+            pts.iter().map(|p| [x_value(p[0]), x_value(p[1])]).collect()
+        };
+        assert_eq!(x_value(12_340_000.0), x_value(12_340_001.0));
+        let large_se_r = round_se(&large_se);
+        let large_mann_ok = [
+            [12_340_000.0, 0.04],
+            [12_340_001.0, 0.04],
+            [12_540_000.0, 0.03],
+        ];
+        let large_mann_bad = [[12_340_001.0, 0.04], [12_540_000.0, 0.03]];
+        f.clear();
+        check_section_data_errors(
+            &large_se,
+            &large_se_r,
+            [12_340_001.0, 12_540_000.0],
+            "Basic Mann n",
+            &large_mann_ok,
+            ce,
+            &mut f,
+        );
+        assert_eq!(f.len(), 1);
+        f.clear();
+        check_section_data_errors(
+            &large_se,
+            &large_se_r,
+            [12_340_000.0, 12_540_000.0],
+            "Horiz Mann n",
+            &large_mann_bad,
+            ce,
+            &mut f,
+        );
+        assert_eq!(f.len(), 1);
+
+        // Recheck #3 Finding 1: authored decreasing stations that collapse under `.x##`
+        // rounding are refused, while a lawful authored vertical face still passes.
+        let wall_mann = [[12_000_000.0, 0.04], [12_440_000.0, 0.03]];
+        let raw_dec = [
+            [12_000_000.0, 20.0],
+            [12_340_001.0, 10.0],
+            [12_340_000.0, 9.0],
+            [12_440_000.0, 8.0],
+            [12_600_000.0, 20.0],
+        ];
+        let raw_dec_r = round_se(&raw_dec);
+        f.clear();
+        check_section_data_errors(
+            &raw_dec,
+            &raw_dec_r,
+            [12_000_000.0, 12_440_000.0],
+            "Basic Mann n",
+            &wall_mann,
+            ce,
+            &mut f,
+        );
+        assert_eq!(f.len(), 1);
+        let raw_vert = [
+            [12_000_000.0, 20.0],
+            [12_340_000.0, 10.0],
+            [12_340_000.0, 9.0],
+            [12_440_000.0, 8.0],
+            [12_600_000.0, 20.0],
+        ];
+        let raw_vert_r = round_se(&raw_vert);
+        f.clear();
+        check_section_data_errors(
+            &raw_vert,
+            &raw_vert_r,
+            [12_000_000.0, 12_440_000.0],
+            "Basic Mann n",
+            &wall_mann,
+            ce,
+            &mut f,
+        );
+        assert!(f.is_empty());
+
+        // Recheck #3 Finding 2: strictly increasing authored points that collapse under `.x##`
+        // rounding into duplicate points or zero-width spikes/dips are refused, while a
+        // rounded monotone vertical wall passes.
+        let r_dup = [
+            [12_000_000.0, 20.0],
+            [12_340_000.0, 10.0],
+            [12_340_001.0, 10.0],
+            [12_440_000.0, 8.0],
+            [12_600_000.0, 20.0],
+        ];
+        let r_dup_r = round_se(&r_dup);
+        f.clear();
+        check_section_data_errors(
+            &r_dup,
+            &r_dup_r,
+            [12_000_000.0, 12_440_000.0],
+            "Basic Mann n",
+            &wall_mann,
+            ce,
+            &mut f,
+        );
+        assert_eq!(f.len(), 1);
+
+        let r_spike = [
+            [12_000_000.0, 20.0],
+            [12_340_000.0, 10.0],
+            [12_340_001.0, 15.0],
+            [12_340_002.0, 10.0],
+            [12_440_000.0, 8.0],
+            [12_600_000.0, 20.0],
+        ];
+        let r_spike_r = round_se(&r_spike);
+        f.clear();
+        check_section_data_errors(
+            &r_spike,
+            &r_spike_r,
+            [12_000_000.0, 12_440_000.0],
+            "Basic Mann n",
+            &wall_mann,
+            ce,
+            &mut f,
+        );
+        assert_eq!(f.len(), 1);
+
+        let r_dip = [
+            [12_000_000.0, 20.0],
+            [12_340_000.0, 10.0],
+            [12_340_001.0, 5.0],
+            [12_340_002.0, 10.0],
+            [12_440_000.0, 8.0],
+            [12_600_000.0, 20.0],
+        ];
+        let r_dip_r = round_se(&r_dip);
+        f.clear();
+        check_section_data_errors(
+            &r_dip,
+            &r_dip_r,
+            [12_000_000.0, 12_440_000.0],
+            "Basic Mann n",
+            &wall_mann,
+            ce,
+            &mut f,
+        );
+        assert_eq!(f.len(), 1);
+
+        let r_mono = [
+            [12_000_000.0, 20.0],
+            [12_340_000.0, 10.0],
+            [12_340_001.0, 12.0],
+            [12_340_002.0, 15.0],
+            [12_440_000.0, 8.0],
+            [12_600_000.0, 20.0],
+        ];
+        let r_mono_r = round_se(&r_mono);
+        f.clear();
+        check_section_data_errors(
+            &r_mono,
+            &r_mono_r,
+            [12_000_000.0, 12_440_000.0],
+            "Basic Mann n",
+            &wall_mann,
+            ce,
+            &mut f,
+        );
+        assert!(f.is_empty());
+    }
 }
+
+#[cfg(test)]
+#[path = "geometry_census_tests.rs"]
+mod census_tests;

@@ -429,6 +429,11 @@ impl Barrel {
             (area * depth) * 0.5
         } else if self.shape == Shape::Circular && self.fill == 0.0 {
             circle_moment(self.rise * 0.5, depth, area, self.at(depth).top_width)
+        } else if self.shape == Shape::Semicircle && self.fill == 0.0 {
+            let d = 2.0 * self.rise;
+            let w = self.at(depth).top_width;
+            let centroid = ((d * d) * d - (w * w) * w) / (12.0 * area);
+            (depth - centroid) * area
         } else {
             quadrature(0.0, depth, |eta| self.at(eta).top_width * (depth - eta))
         };
@@ -441,13 +446,10 @@ impl Barrel {
     }
 }
 
-/// The circle's (y - y_c) A
+/// The circle's (y - y_c) A:
 /// At or below the centreline y_c = r - w^3/(12 A);
-/// above it, the first moment of the bottom half plus that of the area
-/// above the centreline, over the total area; full, y_c = r. Bitwise on
-/// 130306's two traced momenta;
-/// the operation order above the centreline is inferred (every tried order
-/// gives the same bits there).
+/// above it, computed via the full-circle minus empty-segment first moment;
+/// full, y_c = r.
 fn circle_moment(r: f32, depth: f32, area: f32, w: f32) -> f32 {
     let w3 = (w * w) * w;
     let centroid = if depth >= r + r {
@@ -455,10 +457,9 @@ fn circle_moment(r: f32, depth: f32, area: f32, w: f32) -> f32 {
     } else if depth <= r {
         r - w3 / (12.0 * area)
     } else {
-        let bottom = (r * r * PI) * 0.5;
-        let bottom_centroid = r - (4.0 * r) / (3.0 * PI);
-        let upper = (area - bottom) * r + ((2.0 * r * r * r) / 3.0 - w3 / 12.0);
-        (bottom * bottom_centroid + upper) / area
+        let full = (PI * r) * r;
+        let empty = full - area;
+        ((full * r - w3 / 12.0) - empty * r) / area
     };
     (depth - centroid) * area
 }
@@ -607,5 +608,37 @@ mod tests {
             arch.at(2.0).perimeter,
             8.0 + 0.5 * ellipse.at(4.0).perimeter
         );
+    }
+
+    #[test]
+    fn circle_moment_above_centreline_uses_full_minus_empty_order() {
+        let circle = Barrel::new(Shape::Circular, 6.0, 0.0).unwrap();
+        let r = 3.0f32;
+        for depth in [3.003f32, 4.5, 5.997] {
+            let p = circle.at(depth);
+            let w3 = (p.top_width * p.top_width) * p.top_width;
+            let full = (PI * r) * r;
+            let empty = full - p.area;
+            let expected_centroid = ((full * r - w3 / 12.0) - empty * r) / p.area;
+            let expected = (depth - expected_centroid) * p.area;
+            let got = circle_moment(r, depth, p.area, p.top_width);
+            assert_eq!(got.to_bits(), expected.to_bits());
+        }
+    }
+
+    #[test]
+    fn semicircle_momentum_uses_analytic_centroid() {
+        let semi = Barrel::new(Shape::Semicircle, 3.0, 6.0).unwrap();
+        let depth = 1.8f32;
+        let flow = 50.0f32;
+        let p = semi.at(depth);
+        let d = 6.0f32;
+        let w = p.top_width;
+        let centroid = ((d * d) * d - (w * w) * w) / (12.0 * p.area);
+        let analytic_moment = (depth - centroid) * p.area;
+        let expected = (flow * flow) / (GRAVITY * p.area) + analytic_moment;
+        assert_eq!(semi.momentum(depth, flow).to_bits(), expected.to_bits());
+        let numeric = quadrature(0.0, depth, |eta| semi.at(eta).top_width * (depth - eta));
+        assert!((analytic_moment - numeric).abs() < 1.0e-3);
     }
 }

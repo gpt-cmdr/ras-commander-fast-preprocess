@@ -10,6 +10,7 @@
 //!   `compute_face_table_multi_n`;
 //! - per association family, the parameter datasets and `Cell/Face Center Classifications`.
 
+use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -19,8 +20,8 @@ use rayon::prelude::*;
 use ras_commander_fast_preprocess_core::cell_polygon::MeshTopology;
 use ras_commander_fast_preprocess_core::classification::{
     CellComposite, CompositeScratch, Family, FamilyOutput, FamilyTable, LayerType, PaintScratch,
-    RasterPolygon, composite_cell, paint_polygons, resample_nearest, sample_family_points,
-    write_family,
+    RasterPolygon, composite_cell, paint_polygons, paint_polygons_if, resample_nearest,
+    sample_family_points, write_family,
 };
 use ras_commander_fast_preprocess_core::landcover::{
     ClassLayer, Classification, ManningsTable, MergedClassifier, ParameterTable, RegionPolygon,
@@ -32,7 +33,9 @@ use ras_commander_fast_preprocess_core::roughness::{
     DEFAULT_HORIZONTAL_DECIMAL_PLACES, PolylineInputs, TILE_SIZE, extract_mannings_n_polylines,
     land_cover_tile_grid,
 };
-use ras_commander_fast_preprocess_hdf::landcover::{ClassificationLayerFile, resolve_relative};
+use ras_commander_fast_preprocess_hdf::landcover::{
+    ClassificationLayerFile, LandCoverCalibration, MemberNameCulture, resolve_relative,
+};
 use ras_commander_fast_preprocess_hdf::{AttrValue, GeometryHdf};
 
 use crate::classification_raster::ClassRaster;
@@ -127,6 +130,24 @@ fn valid_polygon_class(name: &str) -> bool {
         || name.trim().eq_ignore_ascii_case("NoData"))
 }
 
+fn open_layer_raster(
+    file: &ClassificationLayerFile,
+    rasters: &RasterRegistry,
+    nodata: i32,
+) -> Stage2Result<Option<Arc<ClassRaster>>> {
+    let tiff = file.tiff_path();
+    if tiff.is_file() {
+        rasters.open(&tiff, nodata).map(Some)
+    } else if file.has_raster_map {
+        Err(Stage2Error(format!(
+            "required classification TIFF is missing or unreadable: {}",
+            tiff.display()
+        )))
+    } else {
+        Ok(None)
+    }
+}
+
 impl PlainLayer {
     pub fn open(path: &Path) -> Stage2Result<Self> {
         Self::open_shared(path, &RasterRegistry::default())
@@ -134,25 +155,39 @@ impl PlainLayer {
 
     /// Open with the raster taken from (or added to) `rasters`.
     pub fn open_shared(path: &Path, rasters: &RasterRegistry) -> Stage2Result<Self> {
+        Self::open_shared_with_walk(path, rasters, None)
+    }
+
+    /// Open with the raster taken from (or added to) `rasters` and optional shared walk memory
+    /// for the layer's classification polygons.
+    pub fn open_shared_with_walk(
+        path: &Path,
+        rasters: &RasterRegistry,
+        walk_memory: Option<&WalkMemory>,
+    ) -> Stage2Result<Self> {
         let file = ClassificationLayerFile::open(path).map_err(err)?;
         let mut classification = Classification::new(file.raster_map.iter().cloned());
         let mut polygons = Vec::new();
+        let layer_key = file_key(path);
         for (name, _) in &file.classification_polygons {
             if valid_polygon_class(name) {
                 classification.add_available(name);
             }
         }
-        for (name, rings) in &file.classification_polygons {
+        for (stored_idx, (name, rings)) in file.classification_polygons.iter().enumerate() {
             if !valid_polygon_class(name) {
                 continue;
             }
             if let Some(id) = classification.id_of_name(name)
                 && id > 0
             {
-                polygons.push((
-                    RegionPolygon::native_unordered(&filtered_classification_polygon(rings)),
-                    id,
-                ));
+                let mut poly = RegionPolygon::native(&filtered_classification_polygon(rings));
+                if let Some(memory) = walk_memory {
+                    poly.share_walk(
+                        memory.start(&format!("ClassLayer/{}/{stored_idx}", layer_key.display())),
+                    );
+                }
+                polygons.push((poly, id));
             }
         }
         // Priority: the *last* stored classification polygon wins where polygons overlap
@@ -161,12 +196,7 @@ impl PlainLayer {
         // index 0 as the highest priority, so the list is reversed once here. Fixtures with a
         // single polygon (Bald Eagle `Main Channel`) are unaffected.
         polygons.reverse();
-        let tiff = file.tiff_path();
-        let raster = if tiff.is_file() {
-            Some(rasters.open(&tiff, classification.nodata_id())?)
-        } else {
-            None
-        };
+        let raster = open_layer_raster(&file, rasters, classification.nodata_id())?;
         let raster_polygons = polygons
             .iter()
             .map(|(p, _)| RasterPolygon::from_region(p))
@@ -188,6 +218,21 @@ impl PlainLayer {
             None => self.layer.classification.nodata_id(),
         };
         Ok(self.layer.classify(id, x, y))
+    }
+
+    /// Classify a batch of points: sample the raster in parallel, then overlay classification
+    /// polygons sequentially from lowest to highest priority with bounding-box gating.
+    pub fn classify_points(&self, points: &[[f64; 2]]) -> Stage2Result<Vec<i32>> {
+        if points.is_empty() {
+            return Ok(Vec::new());
+        }
+        let nodata = self.layer.classification.nodata_id();
+        let mut ids: Vec<i32> = match &self.raster {
+            Some(r) => r.ids_at_batch(points).map_err(err)?,
+            None => vec![nodata; points.len()],
+        };
+        self.layer.apply_polygons_batch(&mut ids, points);
+        Ok(ids)
     }
 
     /// Union of the raster extent and the classification polygons' extent.
@@ -381,7 +426,7 @@ pub fn native_tile_range(
 pub enum AssociationLayer {
     Plain(PlainLayer),
     /// A virtual layer. With two dependencies (land cover x soils) the class is the merged pair;
-    /// with one (`b` is `None`, e.g. LWI ELC's `InfiltrationDeficitConstantLoss` layer over its
+    /// with one (`b` is `None`, e.g. ELC's `InfiltrationDeficitConstantLoss` layer over its
     /// soils only) the class is the dependency class's position in its `Dependency
     /// Classifications` list, whose rows the `Variables` follow.
     Merged {
@@ -400,9 +445,23 @@ impl AssociationLayer {
 
     /// Open with the rasters taken from (or added to) `rasters`.
     pub fn open_shared(path: &Path, rasters: &RasterRegistry) -> Stage2Result<Self> {
+        Self::open_shared_with_walk(path, rasters, None)
+    }
+
+    /// Open with the rasters taken from (or added to) `rasters` and optional shared walk memory
+    /// for classification polygons.
+    pub fn open_shared_with_walk(
+        path: &Path,
+        rasters: &RasterRegistry,
+        walk_memory: Option<&WalkMemory>,
+    ) -> Stage2Result<Self> {
         let file = ClassificationLayerFile::open(path).map_err(err)?;
         if !file.is_virtual() {
-            return Ok(Self::Plain(PlainLayer::open_shared(path, rasters)?));
+            return Ok(Self::Plain(PlainLayer::open_shared_with_walk(
+                path,
+                rasters,
+                walk_memory,
+            )?));
         }
         let deps = file.virtual_dependencies.len();
         if deps != 1 && deps != 2 {
@@ -419,11 +478,16 @@ impl AssociationLayer {
                 lists.len()
             )));
         }
-        let a = PlainLayer::open_shared(&file.virtual_dependencies[0].0, rasters)?;
+        let a = PlainLayer::open_shared_with_walk(
+            &file.virtual_dependencies[0].0,
+            rasters,
+            walk_memory,
+        )?;
         let b = match deps {
-            2 => Some(PlainLayer::open_shared(
+            2 => Some(PlainLayer::open_shared_with_walk(
                 &file.virtual_dependencies[1].0,
                 rasters,
+                walk_memory,
             )?),
             _ => None,
         };
@@ -480,6 +544,27 @@ impl AssociationLayer {
                     None => 0,
                 };
                 Ok(merged.merge(a.classify(x, y)?, bid))
+            }
+        }
+    }
+
+    /// Classify a batch of points, evaluating each dependency layer in batch order before merging.
+    pub fn classify_points(&self, points: &[[f64; 2]]) -> Stage2Result<Vec<i32>> {
+        match self {
+            Self::Plain(p) => p.classify_points(points),
+            Self::Merged { a, b, merged, .. } => {
+                let a_ids = a.classify_points(points)?;
+                match b {
+                    Some(b) => {
+                        let b_ids = b.classify_points(points)?;
+                        Ok(a_ids
+                            .into_iter()
+                            .zip(b_ids)
+                            .map(|(aid, bid)| merged.merge(aid, bid))
+                            .collect())
+                    }
+                    None => Ok(a_ids.into_iter().map(|aid| merged.merge(aid, 0)).collect()),
+                }
             }
         }
     }
@@ -770,7 +855,7 @@ impl Stage2Options {
 /// Overrides` replace the layer's class values, and each region of the geometry (any `2D Area
 /// Name`) overrides, per parameter and class, where its `Variables` value is valid.
 /// Validity is the family rule ([`is_valid_value`]: not NaN, `-9999` or `f32::MAX`), so a 0
-/// percent impervious override applies (LWI Vermilion `VE_CoupledInflows`). Regions are kept in
+/// percent impervious override applies (Vermilion `VE_CoupledInflows`). Regions are kept in
 /// stored order; the first containing region with a valid value wins at a point.
 fn apply_family_calibration(
     table: &mut FamilyTable,
@@ -835,14 +920,15 @@ fn text_attr(map: &std::collections::BTreeMap<String, AttrValue>, key: &str) -> 
 
 /// Native 7.0.1's lookup of a geometry layer association (workstream P, Chippewa_2D, 11
 /// controlled native runs): the reference resolved against the geometry HDF's folder; when that
-/// file does not exist, the file of the same name in `External Dependencies` beside the geometry
+/// file cannot be read, the file of the same name in `External Dependencies` beside the geometry
 /// HDF. Native looks nowhere else: not in the `.rasmap` (a land cover layer removed from it, or
 /// pointing at a moved or renamed file, changes nothing), nor in the project folder or `Land
 /// Classification`; it then writes no tables. When both exist, the referenced path wins. The
-/// returned path may not exist; the caller refuses it.
+/// returned path may be unavailable when neither candidate can be read.
 pub fn resolve_association(dir: &Path, reference: &str) -> PathBuf {
-    let p = resolve_relative(dir, reference);
-    if p.is_file() {
+    let p = layer_hdf_of(resolve_relative(dir, reference));
+    let readable = |path: &Path| path.is_file() && File::open(path).is_ok();
+    if readable(&p) {
         return p;
     }
     let name = reference
@@ -851,31 +937,31 @@ pub fn resolve_association(dir: &Path, reference: &str) -> PathBuf {
         .unwrap_or(reference)
         .trim();
     if !name.is_empty() {
-        let q = dir.join("External Dependencies").join(name);
-        if q.is_file() {
+        let q = layer_hdf_of(dir.join("External Dependencies").join(name));
+        if readable(&q) {
             return q;
         }
     }
     p
 }
 
-/// A layer reference that names a raster (HEC-RAS 5.0 geometry stores
-/// `.\Land Cover\LandCover.tif`) resolves to the layer HDF of the same stem beside it, as native
-/// 7.0.1 does (eBFE Tickfaw, workstream G R-1). Other references are returned unchanged.
+/// Normalize a geometry layer association path to its layer HDF path. References that already end
+/// in `.hdf` or `.h5` (case-insensitive) are preserved; extensionless references and raster
+/// references (`.tif`, `.tiff`, `.img`, `.vrt`, etc.) resolve to the `.hdf` sibling of the same
+/// stem.
 pub fn layer_hdf_of(path: std::path::PathBuf) -> std::path::PathBuf {
-    let raster = path.extension().and_then(|e| e.to_str()).is_some_and(|e| {
-        matches!(
-            e.to_ascii_lowercase().as_str(),
-            "tif" | "tiff" | "img" | "vrt"
-        )
-    });
-    if raster {
-        let h = path.with_extension("hdf");
-        if h.is_file() {
-            return h;
-        }
+    if path.as_os_str().is_empty() || path.file_name().is_none() {
+        return path;
     }
-    path
+    let is_hdf = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| matches!(e.to_ascii_lowercase().as_str(), "hdf" | "h5"));
+    if is_hdf {
+        path
+    } else {
+        path.with_extension("hdf")
+    }
 }
 
 /// Compute Stage 2 for one area of a geometry HDF whose associations (`/Geometry` attributes
@@ -926,7 +1012,7 @@ fn compute_stage2_timed(
         let key = format!("{name} Filename");
         text_attr(&geom_attrs, &key)
             .or_else(|| text_attr(&a.attributes.raw, &key))
-            .map(|r| layer_hdf_of(resolve_association(&dir, &r)))
+            .map(|r| resolve_association(&dir, &r))
     };
 
     let record = a.record.clone();
@@ -941,6 +1027,7 @@ fn compute_stage2_timed(
         .as_ref()
         .and_then(|r| r.cell_count)
         .map(|c| c as usize)
+        .or_else(|| a.infer_real_cell_count())
         .unwrap_or(cells_total);
     let faces = a.faces_facepoint_indexes.len();
     let fp = &a.facepoints_coordinate;
@@ -968,75 +1055,122 @@ fn compute_stage2_timed(
             p => Ok(p),
         }
     };
+    let walk = options.walk_memory.as_deref();
     let lc_layer = match existing("Land Cover", assoc("Land Cover"))? {
-        Some(p) => Some(PlainLayer::open_shared(&p, &rasters)?),
+        Some(p) => Some(PlainLayer::open_shared_with_walk(&p, &rasters, walk)?),
         None => None,
     };
-    let mannings = lc_layer
-        .as_ref()
-        .map(|lc| -> Stage2Result<(ManningsTable, Vec<f32>, bool)> {
-            let cls = lc.layer.classification.clone();
-            let var_n = ParameterTable::from_rows(
-                &cls,
-                lc.file.parameter_names.clone(),
-                &lc.file.variables,
-            );
-            let layer_n = var_n
-                .index_of("ManningsN")
-                .map(|p| var_n.values[p].clone())
-                .unwrap_or_else(|| vec![0.0; cls.len()]);
-            let cal = g.land_cover_calibration().map_err(err)?.unwrap_or_default();
-            // Every calibration region of the geometry, in stored order. `2D Area Name` is not a
-            // filter: native's `NValueResampler` (and the Multiple Face Mann n extraction) holds all
-            // valid regions of the geometry and applies one wherever it contains the point, in any
-            // 2D area.
-            let mut polys = Vec::new();
-            let mut cols = Vec::new();
-            for (i, (name, _)) in cal.regions.iter().enumerate() {
-                if let Some(rings) = cal.region_polygons.get(i) {
-                    let mut polygon = RegionPolygon::native(rings);
-                    if let Some(m) = &options.walk_memory {
-                        polygon.share_walk(m.start(&format!("Land Cover/{i}")));
-                    }
-                    polys.push(polygon);
-                    cols.push(
-                        cal.region_columns
-                            .iter()
-                            .position(|c| c == name)
-                            .unwrap_or(i),
-                    );
+    let mannings = lc_layer.as_ref().map(|lc| -> Stage2Result<ManningsInputs> {
+        let cls = lc.layer.classification.clone();
+        let var_n =
+            ParameterTable::from_rows(&cls, lc.file.parameter_names.clone(), &lc.file.variables);
+        let point_profile = require_mannings_var(&var_n)?;
+        let layer_n = &var_n.values[point_profile];
+        let var_names: std::collections::HashSet<String> = lc
+            .file
+            .variables
+            .iter()
+            .map(|(n, _)| n.to_lowercase())
+            .collect();
+        let layer_has_entry: Vec<bool> = cls
+            .names
+            .iter()
+            .map(|n| var_names.contains(&n.to_lowercase()))
+            .collect();
+        let culture = MemberNameCulture::current();
+        let cal = g
+            .land_cover_calibration_with_culture(culture)
+            .map_err(err)?
+            .unwrap_or_default();
+        // Every calibration region of the geometry, in stored order. `2D Area Name` is not a
+        // filter: native single-n and Multiple Face Mann n extraction hold all valid regions
+        // of the geometry and apply one wherever it contains the point, in any 2D area.
+        let mut polys = Vec::new();
+        let mut cols: Vec<Option<usize>> = Vec::new();
+        for (i, (name, _)) in cal.regions.iter().enumerate() {
+            if let Some(rings) = cal.region_polygons.get(i) {
+                let mut polygon = RegionPolygon::native(rings);
+                let col = bind_calibration_region(&cal, culture, name, &polygon)?;
+                if let Some(m) = &options.walk_memory {
+                    polygon.share_walk(m.start(&format!("Land Cover/{i}")));
                 }
+                polys.push(polygon);
+                cols.push(col);
             }
-            let rows: Vec<(String, f32, Vec<f32>)> = cal
-                .rows
-                .iter()
-                .map(|(n, b, v)| {
-                    (
-                        n.clone(),
-                        *b,
-                        cols.iter()
-                            .map(|&c| v.get(c).copied().unwrap_or(f32::NAN))
-                            .collect(),
-                    )
-                })
-                .collect();
-            let scalar = vec![f32::NAN; polys.len()];
-            let rows_mismatch = cal.rows.len() != cls.len();
-            Ok((
-                ManningsTable::new(cls, layer_n.clone(), &rows, polys, scalar),
-                layer_n,
-                rows_mismatch,
-            ))
-        });
-    let (mannings, layer_n_raw, mfn_calibration_rows_mismatch) = match mannings.transpose()? {
-        Some((t, raw, rows_mismatch)) => (Some(t), Some(raw), rows_mismatch),
-        None => (None, None, false),
-    };
+        }
+        let rows: Vec<(String, f32, Vec<f32>)> = cal
+            .rows
+            .iter()
+            .map(|(n, b, v)| {
+                (
+                    n.clone(),
+                    *b,
+                    cols.iter()
+                        .map(|c| c.and_then(|idx| v.get(idx).copied()).unwrap_or(f32::NAN))
+                        .collect(),
+                )
+            })
+            .collect();
+        let scalar = vec![f32::NAN; polys.len()];
+        let rows_mismatch = cal.rows.len() != cls.len();
+        // Keep the geometry-shared WalkMemory on single_n so walk state persists across
+        // multiple 2D areas; give face_varied an isolated clone.
+        let mfn_polys = polys.clone();
+        let single_n = ManningsTable::new_single_n(
+            cls.clone(),
+            layer_n.clone(),
+            &layer_has_entry,
+            &rows,
+            polys,
+            scalar.clone(),
+        );
+        let composite = record
+            .as_ref()
+            .and_then(|r| r.composite_lc)
+            .unwrap_or(false)
+            .then(|| {
+                let profile = var_n
+                    .names
+                    .iter()
+                    .position(|name| name == "ManningsN")
+                    .unwrap_or(point_profile);
+                let by_profile;
+                let source = if profile == point_profile {
+                    &single_n
+                } else {
+                    by_profile = ManningsTable::new_single_n(
+                        cls.clone(),
+                        var_n.values[profile].clone(),
+                        &layer_has_entry,
+                        &rows,
+                        mfn_polys.clone(),
+                        scalar.clone(),
+                    );
+                    &by_profile
+                };
+                let mut table = FamilyTable::from_mannings(source);
+                table.params.names[0].clone_from(&var_n.names[profile]);
+                table
+            });
+        let face_varied = ManningsTable::new(cls, layer_n.clone(), &rows, mfn_polys, scalar);
+        Ok(ManningsInputs {
+            single_n,
+            face_varied,
+            composite,
+            layer_n: layer_n.clone(),
+            rows_mismatch,
+        })
+    });
+    let mannings = mannings.transpose()?;
+    let mfn_calibration_rows_mismatch = mannings.as_ref().is_some_and(|m| m.rows_mismatch);
 
     let mut layers: Vec<(Family, AssociationLayer)> = Vec::new();
     for fam in &options.families {
         if let Some(p) = existing(fam.association_name(), assoc(fam.association_name()))? {
-            layers.push((*fam, AssociationLayer::open_shared(&p, &rasters)?));
+            layers.push((
+                *fam,
+                AssociationLayer::open_shared_with_walk(&p, &rasters, walk)?,
+            ));
         }
     }
     let mfn = record
@@ -1054,35 +1188,32 @@ fn compute_stage2_timed(
         ..Default::default()
     };
 
-    // Point sampling: face single-n and cell-centre n. The sampled blocks are decoded first, in
-    // parallel; the points are then classified in parallel and fed, in the kernels' own order,
-    // to the serial kernels.
+    // Point sampling: face single-n and cell-centre n. The sampled blocks are decoded first in
+    // parallel; each layer then samples the raster in parallel, overlays its classification
+    // polygons in sequential batch order, and feeds the resulting IDs to the serial kernels.
     let t1 = Instant::now();
     rasters.prefetch_points(&midpoints)?;
     rasters.prefetch_points(centers)?;
-    let classify_all = |classify: &(dyn Fn(f64, f64) -> Stage2Result<i32> + Sync),
-                        pts: &[[f64; 2]]|
-     -> Stage2Result<Vec<i32>> {
-        pts.par_iter()
-            .with_min_len(1024)
-            .map(|p| classify(p[0], p[1]))
-            .collect()
-    };
     let replay = |ids: Vec<i32>| {
         let mut it = ids.into_iter();
         move |_: f64, _: f64| it.next().expect("one class per sampled point")
     };
     let (face_n, mut cell_n) = match (&lc_layer, &mannings) {
-        (Some(lc), Some(table)) => {
+        (Some(lc), Some(mannings)) => {
             // `sample_mannings_n` samples every face, then the cells it does not leave to the
             // composite pass (with Composite LC, the virtual cells only).
             let first_cell = if clc { cells_real.min(cells_total) } else { 0 };
-            let mut ids = classify_all(&|x, y| lc.classify(x, y), &midpoints)?;
-            ids.extend(classify_all(
-                &|x, y| lc.classify(x, y),
-                &centers[first_cell..],
-            )?);
-            sample_mannings_n(table, n0, &midpoints, centers, cells_real, clc, replay(ids))
+            let mut ids = lc.classify_points(&midpoints)?;
+            ids.extend(lc.classify_points(&centers[first_cell..])?);
+            sample_mannings_n(
+                &mannings.single_n,
+                n0,
+                &midpoints,
+                centers,
+                cells_real,
+                clc,
+                replay(ids),
+            )
         }
         _ => (vec![n0; faces], vec![n0; cells_total]),
     };
@@ -1109,8 +1240,8 @@ fn compute_stage2_timed(
         }
         let real_centers = &centers[..cells_real];
         let cell_points = if clc { &[] } else { real_centers };
-        let mut ids = classify_all(&|x, y| layer.classify(x, y), &midpoints)?;
-        ids.extend(classify_all(&|x, y| layer.classify(x, y), cell_points)?);
+        let mut ids = layer.classify_points(&midpoints)?;
+        ids.extend(layer.classify_points(cell_points)?);
         let (values, cell_ids, face_ids) =
             sample_family_points(&table, &midpoints, cell_points, replay(ids));
         tables.push(table);
@@ -1122,14 +1253,15 @@ fn compute_stage2_timed(
     let t2 = Instant::now();
     let mfn_profiles = if mfn {
         let lc = lc_layer.as_ref().unwrap();
-        let table = mannings.as_ref().unwrap();
+        let mannings = mannings.as_ref().unwrap();
+        let table = &mannings.face_varied;
         // D-5 opt-in approximation of the observed Mapper results on the network share.
         let raw_table;
         let table = if mfn_calibration_rows_mismatch
             && options.mfn_base_overrides == MfnBaseOverrides::NetworkShareDropWhenMismatched
         {
             let mut t = table.clone();
-            t.base = layer_n_raw.clone().unwrap_or_default();
+            t.base.clone_from(&mannings.layer_n);
             t.base.resize(t.classification.len(), f32::NAN);
             raw_table = t;
             &raw_table
@@ -1227,11 +1359,12 @@ fn compute_stage2_timed(
             face_perimeter_info: a.faces_perimeter.as_ref().map(|t| t.info.as_slice()),
             face_perimeter_values: a.faces_perimeter.as_ref().map(|t| t.values.as_slice()),
         };
-        let mann_family = mannings.as_ref().map(FamilyTable::from_mannings);
+        let mann_family = mannings.as_ref().and_then(|m| m.composite.as_ref());
         let region_polys: Vec<RasterPolygon> = mannings
             .as_ref()
             .map(|m| {
-                m.regions
+                m.single_n
+                    .regions
                     .iter()
                     .map(|r| RasterPolygon::from_region(&r.polygon))
                     .collect()
@@ -1283,12 +1416,7 @@ fn compute_stage2_timed(
                 s.polygon.assign(s.ring.iter().copied());
                 let p = &s.polygon;
                 let grid = RasterGrid::fit(10_000, p.max_x, p.min_x, p.max_y, p.min_y);
-                if fresh_mask {
-                    s.mask.clear();
-                }
-                // Native rasterizes into a reused 10,000-entry thread-local mask without clearing it.
-                let len = s.mask.len().max(grid.cell_count()).max(10_000);
-                s.mask.resize(len, false);
+                prepare_composite_mask(&mut s.mask, grid.cell_count(), fresh_mask);
                 let polygon = std::mem::take(&mut s.polygon);
                 polygon.rasterize(&grid, &mut s.mask, &mut s.raster);
                 s.polygon = polygon;
@@ -1308,6 +1436,12 @@ fn compute_stage2_timed(
                         tile_drop_pixels.fetch_add(d, std::sync::atomic::Ordering::Relaxed);
                     }
                 }
+                let missing_class = |id| {
+                    Stage2Error(format!(
+                        "{}: Composite LC cell {c} has unlisted class ID {id}",
+                        a.name
+                    ))
+                };
                 let mut fams = Vec::with_capacity(layers.len());
                 for (k, source) in sources.iter().enumerate() {
                     let ids: &[i32] = match source {
@@ -1342,7 +1476,8 @@ fn compute_stage2_timed(
                             None,
                             &mut s.composite,
                             &mut s.out,
-                        );
+                        )
+                        .map_err(missing_class)?;
                     } else {
                         s.regions.clear();
                         s.regions.resize(n_px, -1);
@@ -1361,21 +1496,23 @@ fn compute_stage2_timed(
                             Some(&regions),
                             &mut s.composite,
                             &mut s.out,
-                        );
+                        )
+                        .map_err(missing_class)?;
                         s.regions = regions;
                     }
                     fams.push((s.out.values.clone(), s.out.class_id));
                 }
-                let n = match (lc_source, &mann_family) {
+                let n = match (lc_source, mann_family) {
                     (Some(lc), Some(mf)) => {
                         let ids = &plain_ids[lc];
                         s.regions.clear();
                         s.regions.resize(n_px, -1);
                         let mut regions = std::mem::take(&mut s.regions);
-                        paint_polygons(
+                        paint_polygons_if(
                             &grid,
                             &region_polys,
                             |k| k as i16,
+                            |k, px| mf.has_region_value(k, 0, ids[px]),
                             &mut regions,
                             &mut s.paint,
                         );
@@ -1386,9 +1523,10 @@ fn compute_stage2_timed(
                             Some(&regions),
                             &mut s.composite,
                             &mut s.out,
-                        );
+                        )
+                        .map_err(missing_class)?;
                         s.regions = regions;
-                        Some(s.out.values[0])
+                        composite_mannings_mean(&mf.params.names, &s.out.values)
                     }
                     _ => None,
                 };
@@ -1604,6 +1742,63 @@ fn compute_stage2_timed(
     })
 }
 
+/// Require the `ManningsN` variable on an associated Land Cover layer using exact ordinal
+/// case-insensitive matching (no whitespace trimming), rather than substituting zero defaults.
+fn require_mannings_var(var_n: &ParameterTable) -> Stage2Result<usize> {
+    var_n
+        .names
+        .iter()
+        .position(|n| n.eq_ignore_ascii_case("ManningsN"))
+        .ok_or_else(|| {
+            Stage2Error("associated Land Cover layer is missing the ManningsN variable".into())
+        })
+}
+
+struct ManningsInputs {
+    single_n: ManningsTable,
+    face_varied: ManningsTable,
+    composite: Option<FamilyTable>,
+    layer_n: Vec<f32>,
+    rows_mismatch: bool,
+}
+
+fn bind_calibration_region(
+    calibration: &LandCoverCalibration,
+    culture: MemberNameCulture,
+    name: &str,
+    polygon: &RegionPolygon,
+) -> Stage2Result<Option<usize>> {
+    let col = calibration.region_column(name, culture);
+    if polygon.dev.is_some() {
+        if !calibration.has_calibration_table || calibration.calibration_row_count == 0 {
+            return Err(Stage2Error(format!(
+                "Land Cover calibration region '{name}' requires a populated Calibration Table"
+            )));
+        }
+        if col.is_none() {
+            return Err(Stage2Error(format!(
+                "Land Cover calibration region '{name}' has no matching Float32 column in Calibration Table"
+            )));
+        }
+    }
+    Ok(col)
+}
+
+fn prepare_composite_mask(mask: &mut Vec<bool>, active: usize, fresh: bool) {
+    if fresh {
+        mask.clear();
+    }
+    mask.resize(mask.len().max(active).max(10_000), false);
+}
+
+fn composite_mannings_mean(names: &[String], means: &[f32]) -> Option<f32> {
+    names
+        .iter()
+        .zip(means)
+        .find(|(n, _)| n.as_str() == "ManningsN")
+        .map(|(_, &mean)| mean)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1648,7 +1843,7 @@ mod tests {
         }
     }
 
-    /// LWI Vermilion `Geometry/Infiltration`: -9999 means no override; 1000 and a 0 percent
+    /// Vermilion `Geometry/Infiltration`: -9999 means no override; 1000 and a 0 percent
     /// impervious value apply inside the region; a region named for another 2D area also applies
     /// after the earlier region, where the earlier one has no valid value.
     #[test]
@@ -1716,5 +1911,271 @@ mod tests {
         );
         assert!(!resolve_association(&d, "..\\Elsewhere\\Missing.hdf").is_file());
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn active_calibration_region_requires_an_available_populated_map() {
+        let en = MemberNameCulture::default();
+        let square = vec![vec![[0., 0.], [10., 0.], [10., 10.], [0., 10.], [0., 0.]]];
+        let active = RegionPolygon::native(&square);
+        let inactive = RegionPolygon::native(&[]);
+        let collapsed = RegionPolygon::native(&[vec![[0., 0.], [0., 0.], [0., 0.]]]);
+        assert!(active.dev.is_some());
+        let absent = LandCoverCalibration::default();
+        assert!(bind_calibration_region(&absent, en, "North", &active).is_err());
+        assert_eq!(
+            bind_calibration_region(&absent, en, "North", &inactive).unwrap(),
+            None
+        );
+        assert_eq!(
+            bind_calibration_region(&absent, en, "North", &collapsed).unwrap(),
+            None
+        );
+        let mut present = LandCoverCalibration {
+            has_calibration_table: true,
+            calibration_members: vec!["north".into()],
+            region_columns: vec!["north".into()],
+            ..Default::default()
+        };
+        assert!(bind_calibration_region(&present, en, "North", &active).is_err());
+        present.calibration_row_count = 1;
+        assert_eq!(
+            bind_calibration_region(&present, en, "North", &active).unwrap(),
+            Some(0)
+        );
+        assert!(bind_calibration_region(&present, en, "East", &active).is_err());
+        assert_eq!(
+            bind_calibration_region(&present, en, "East", &collapsed).unwrap(),
+            None
+        );
+        assert_eq!(
+            bind_calibration_region(&present, en, "NORTH", &active).unwrap(),
+            Some(0)
+        );
+    }
+
+    #[test]
+    fn composite_mask_retains_inactive_tail_until_a_fresh_reset() {
+        let mut mask = Vec::new();
+        prepare_composite_mask(&mut mask, 10_000, false);
+        mask[9_900..].fill(true);
+        prepare_composite_mask(&mut mask, 9_900, false);
+        assert_eq!(mask.len(), 10_000);
+        assert!(mask[..9_900].iter().all(|&enabled| !enabled));
+        prepare_composite_mask(&mut mask, 10_000, false);
+        assert!(mask[9_900..].iter().all(|&enabled| enabled));
+        prepare_composite_mask(&mut mask, 10_000, true);
+        assert!(mask.iter().all(|&enabled| !enabled));
+    }
+
+    #[test]
+    fn composite_mannings_uses_exact_profile_spelling() {
+        for names in [vec!["MANNINGSN".into()], vec!["ManningsN".into()]] {
+            let point = ParameterTable {
+                names,
+                values: vec![vec![0.04]],
+            };
+            let index = require_mannings_var(&point).unwrap();
+            assert_eq!(point.values[index][0], 0.04);
+            let mean = composite_mannings_mean(&point.names, &[0.04]).unwrap_or(0.02);
+            assert_eq!(
+                mean,
+                if point.names[0] == "ManningsN" {
+                    0.04
+                } else {
+                    0.02
+                }
+            );
+        }
+        assert_eq!(
+            composite_mannings_mean(&["MANNINGSN".into(), "ManningsN".into()], &[0.08, 0.04]),
+            Some(0.04)
+        );
+        assert_eq!(
+            composite_mannings_mean(&["ManningsN".into(), "MANNINGSN".into()], &[0.04, 0.08]),
+            Some(0.04)
+        );
+    }
+
+    #[test]
+    fn missing_mannings_variable_fails_instead_of_zero_default() {
+        let cls = Classification::new([(0, "NoData".into()), (1, "Forest".into())]);
+        let missing = ParameterTable::from_rows(
+            &cls,
+            vec!["Percent Impervious".into()],
+            &[("Forest".into(), vec![25.0])],
+        );
+        assert!(require_mannings_var(&missing).is_err());
+
+        let trailing_space = ParameterTable::from_rows(
+            &cls,
+            vec!["ManningsN ".into()],
+            &[("Forest".into(), vec![0.08])],
+        );
+        assert!(require_mannings_var(&trailing_space).is_err());
+
+        let present = ParameterTable::from_rows(
+            &cls,
+            vec!["ManningsN".into()],
+            &[("Forest".into(), vec![0.08])],
+        );
+        let vals = &present.values[require_mannings_var(&present).unwrap()];
+        assert_eq!(vals.len(), 2);
+        assert!(vals[0].is_nan());
+        assert_eq!(vals[1], 0.08);
+    }
+
+    #[test]
+    fn shared_walk_memory_persists_on_single_n_across_areas() {
+        use std::sync::atomic::Ordering;
+
+        let ring = vec![vec![
+            [0.0, 0.0],
+            [10.0, 0.0],
+            [10.0, 10.0],
+            [0.0, 10.0],
+            [0.0, 0.0],
+        ]];
+        let mem = WalkMemory::default();
+        let slot = mem.start("Land Cover/0");
+        let mut p1 = RegionPolygon::native(&ring);
+        p1.share_walk(slot.clone());
+        let isolated = p1.clone();
+        assert!(p1.contains(5.0, 5.0));
+        let seed_after_area1 = slot.load(Ordering::Relaxed);
+        // An isolated clone has its own walk state and does not overwrite geometry WalkMemory.
+        slot.store(999, Ordering::Relaxed);
+        assert!(isolated.contains(5.0, 5.0));
+        assert_eq!(slot.load(Ordering::Relaxed), 999);
+        // Area 2 bound to the same geometry slot reads and updates the shared WalkMemory.
+        let mut p2 = RegionPolygon::native(&ring);
+        p2.share_walk(slot.clone());
+        assert!(p2.contains(5.0, 5.0));
+        assert_eq!(slot.load(Ordering::Relaxed), seed_after_area1);
+    }
+}
+
+#[cfg(test)]
+mod association_boundary_tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct TestDir(PathBuf);
+
+    impl TestDir {
+        fn new() -> Self {
+            static SERIAL: AtomicUsize = AtomicUsize::new(0);
+            let path = std::env::temp_dir().join(format!(
+                "layer-association-{}-{}",
+                std::process::id(),
+                SERIAL.fetch_add(1, Ordering::Relaxed),
+            ));
+            std::fs::create_dir_all(path.join("External Dependencies")).unwrap();
+            Self(path)
+        }
+    }
+
+    #[test]
+    fn raster_map_requires_readable_sibling_but_polygon_only_does_not() {
+        let dir = TestDir::new();
+        let mut file = ClassificationLayerFile {
+            path: dir.0.join("layer.hdf"),
+            classification_polygons: vec![("Grass".into(), vec![])],
+            ..Default::default()
+        };
+        let rasters = RasterRegistry::default();
+        assert!(open_layer_raster(&file, &rasters, 0).unwrap().is_none());
+
+        file.has_raster_map = true;
+        let tiff = crate::classification_raster::sample_tests::fixture(
+            (16, 16),
+            (16, 16),
+            8,
+            1,
+            None,
+            |_, _| 7,
+        );
+        std::fs::copy(&tiff.0, file.tiff_path()).unwrap();
+        assert!(open_layer_raster(&file, &rasters, 0).unwrap().is_some());
+
+        std::fs::remove_file(file.tiff_path()).unwrap();
+        assert!(open_layer_raster(&file, &rasters, 0).is_err());
+        std::fs::write(file.tiff_path(), b"invalid TIFF").unwrap();
+        assert!(open_layer_raster(&file, &RasterRegistry::default(), 0).is_err());
+    }
+
+    impl Drop for TestDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn unreadable_direct_layer_uses_readable_fallback() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = TestDir::new();
+        let direct = dir.0.join("LC.hdf");
+        let fallback = dir.0.join("External Dependencies/LC.hdf");
+        std::fs::write(&direct, b"direct").unwrap();
+        std::fs::write(&fallback, b"fallback").unwrap();
+        assert_eq!(resolve_association(&dir.0, "LC.hdf"), direct);
+        std::fs::set_permissions(&direct, std::fs::Permissions::from_mode(0o000)).unwrap();
+        assert!(direct.is_file());
+        // Root can read mode-000 files. A regular user exercises the permission boundary.
+        if File::open(&direct).is_err() {
+            assert_eq!(resolve_association(&dir.0, "LC.hdf"), fallback);
+        }
+    }
+
+    #[test]
+    fn raster_reference_normalizes_before_fallback_resolution() {
+        let dir = TestDir::new();
+        let fallback = dir.0.join("External Dependencies/LC.hdf");
+        std::fs::write(&fallback, b"layer").unwrap();
+        assert_eq!(resolve_association(&dir.0, "missing\\LC.tif"), fallback);
+        let tif = fallback.with_extension("tif");
+        std::fs::write(tif, b"raster").unwrap();
+        assert_eq!(resolve_association(&dir.0, "missing\\LC.tif"), fallback);
+        std::fs::create_dir(dir.0.join("Data")).unwrap();
+        let direct = dir.0.join("Data/LC.hdf");
+        std::fs::write(&direct, b"primary").unwrap();
+        assert_eq!(
+            resolve_association(&dir.0, ".\\Data/../Data\\LC.tif"),
+            direct
+        );
+    }
+
+    #[test]
+    fn extensionless_reference_normalizes_to_hdf() {
+        let dir = TestDir::new();
+        let direct = dir.0.join("LandCover.hdf");
+        std::fs::write(&direct, b"layer").unwrap();
+        std::fs::write(dir.0.join("LandCover.tif"), b"raster").unwrap();
+        assert_eq!(resolve_association(&dir.0, ".\\LandCover"), direct);
+        assert_eq!(resolve_association(&dir.0, "./LandCover"), direct);
+        let h5 = dir.0.join("Alt.H5");
+        std::fs::write(&h5, b"layer").unwrap();
+        assert_eq!(resolve_association(&dir.0, ".\\Alt.H5"), h5);
+    }
+
+    #[test]
+    fn classification_polygon_labels_preserve_reserved_and_invalid_classes() {
+        for rejected in ["", "  ", "nOdAtA", "A/B", "A\\B"] {
+            assert!(!valid_polygon_class(rejected));
+        }
+        assert!(valid_polygon_class("Wooded Area"));
+        let mut classification = Classification::new([(0, "NoData".into()), (5, "Open".into())]);
+        let added = classification.add_available("Wooded Area");
+        let polygon =
+            RegionPolygon::native(&[vec![[0., 0.], [10., 0.], [10., 10.], [0., 10.], [0., 0.]]]);
+        let layer = ClassLayer {
+            classification,
+            polygons: vec![(polygon, added)],
+        };
+        assert_eq!(added, 1);
+        assert_eq!(layer.classify(0, 5., 5.), 1);
+        assert_eq!(layer.classify(5, 15., 5.), 5);
+        assert_eq!(layer.classify(0, 15., 5.), 0);
     }
 }

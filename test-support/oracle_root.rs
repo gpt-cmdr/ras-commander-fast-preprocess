@@ -27,9 +27,10 @@ pub fn oracle_root() -> PathBuf {
     .unwrap_or_else(|| PathBuf::from(DEFAULT_ORACLE_ROOT))
 }
 
-/// `<oracle root>/<rel>`, without checking that it exists.
+/// `<oracle root>/<rel>`, without checking that it exists. `rel` uses neutral case names
+/// ([`fixture_policy::stored_path`] maps them to the store's names).
 pub fn oracle_path(rel: &str) -> PathBuf {
-    join_oracle_path(oracle_root(), rel)
+    join_oracle_path(oracle_root(), &fixture_policy::stored_path(rel))
 }
 
 fn join_oracle_path(root: PathBuf, rel: &str) -> PathBuf {

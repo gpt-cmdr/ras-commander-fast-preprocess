@@ -83,17 +83,60 @@ fn walk_boundary(line: &BoundaryLine, edges: &[Edge]) -> io::Result<(f64, Vec<Fa
     if same_station(edges, start, end) {
         return Err(refuse("coincident projected boundary endpoints"));
     }
-    let mut forward = arc(edges, &by_start, start, end, true)?;
-    let mut reverse = arc(edges, &by_end, start, end, false)?;
-    if forward.0 < reverse.0 {
-        std::mem::swap(&mut forward, &mut reverse);
+    let forward = arc(edges, &by_start, start, end, true)?;
+    let reverse = arc(edges, &by_end, start, end, false)?;
+    // Choose the perimeter arc containing the projected midpoint of the authored
+    // boundary line, matching native boundary binding (resolves longer-side and
+    // equal-length arcs).
+    if let Some(mid_pt) = polyline_midpoint(&line.points)
+        && let Ok(mid) = project(mid_pt, edges)
+        && !same_station(edges, start, mid)
+        && !same_station(edges, end, mid)
+    {
+        let fwd_mid = arc(edges, &by_start, start, mid, true)?.0;
+        let rev_mid = arc(edges, &by_end, start, mid, false)?.0;
+        let on_fwd = forward.0.is_finite() && forward.0 > 0.0 && fwd_mid <= forward.0;
+        let on_rev = reverse.0.is_finite() && reverse.0 > 0.0 && rev_mid <= reverse.0;
+        if on_fwd && !on_rev {
+            return Ok(forward);
+        }
+        if on_rev && !on_fwd {
+            return Ok(reverse);
+        }
     }
-    // The shorter valid mesh arc contains both projected endpoints. Exact ties
-    // provide no authored direction for this external-line layout.
-    if !reverse.0.is_finite() || reverse.0 <= 0.0 || reverse.0 == forward.0 {
+    let (shorter, longer) = if forward.0 < reverse.0 {
+        (forward, reverse)
+    } else {
+        (reverse, forward)
+    };
+    if !shorter.0.is_finite() || shorter.0 <= 0.0 || shorter.0 == longer.0 {
         return Err(refuse("ambiguous exterior boundary arc"));
     }
-    Ok(reverse)
+    Ok(shorter)
+}
+
+fn polyline_midpoint(points: &[Point]) -> Option<Point> {
+    if points.len() < 2 {
+        return None;
+    }
+    let total: f64 = points.windows(2).map(|w| distance(w[0], w[1])).sum();
+    if total <= 0.0 || !total.is_finite() {
+        return None;
+    }
+    let target = 0.5 * total;
+    let mut acc = 0.0;
+    for w in points.windows(2) {
+        let seg = distance(w[0], w[1]);
+        if acc + seg >= target && seg > 0.0 {
+            let t = ((target - acc) / seg).clamp(0.0, 1.0);
+            return Some([
+                w[0][0] + t * (w[1][0] - w[0][0]),
+                w[0][1] + t * (w[1][1] - w[0][1]),
+            ]);
+        }
+        acc += seg;
+    }
+    points.last().copied()
 }
 
 fn refuse(message: &str) -> io::Error {
@@ -396,5 +439,20 @@ mod tests {
         let (_, offset) = walk_boundary(&display, &edges).unwrap();
         assert_eq!(actual.iter().map(|r| r.face).collect::<Vec<_>>(), [3]);
         assert_eq!(offset.iter().map(|r| r.face).collect::<Vec<_>>(), [5]);
+    }
+
+    #[test]
+    fn walk_boundary_selects_arc_closest_to_authored_midpoint() {
+        let edges = edges(&[[0., 0.], [100., 0.], [100., 100.], [0., 100.]]);
+        // Endpoints at (90, 0) and (10, 0) sit 80 ft apart along bottom face 0,
+        // while the authored polyline runs around the top edge (midpoint at (50, 100)).
+        let line = BoundaryLine {
+            name: "Long arc".into(),
+            area: "Area".into(),
+            points: vec![[90., 0.], [100., 100.], [0., 100.], [10., 0.]],
+        };
+        let (_, rows) = walk_boundary(&line, &edges).unwrap();
+        let faces: Vec<i32> = rows.iter().map(|r| r.face).collect();
+        assert!(faces.contains(&2), "expected long top arc, got {faces:?}");
     }
 }

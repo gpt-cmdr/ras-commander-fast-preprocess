@@ -51,7 +51,7 @@ pub fn encroachment_refusal(plan: &str, bridge_id: &str) -> Option<String> {
         format!("{}, {} ({})", n.river, n.reach, n.station) == bridge_id && n.method == 1
     })?;
     Some(format!(
-        "plan encroachment method {} at bridge node {}: sets run +0x274 (bridge +0xe0, +0xec = 1), not implemented",
+        "plan encroachment method {} at bridge node {}: bridge encroachment is not implemented",
         node.method, node.station
     ))
 }

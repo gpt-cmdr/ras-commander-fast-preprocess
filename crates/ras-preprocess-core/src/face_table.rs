@@ -97,12 +97,12 @@ impl Units {
 /// Per-2D-area tolerances (geometry HDF area attributes).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FaceTableParams {
-    /// `Face Area Elevation Tolerance` (`filterTolFaceElevArea`).
+    /// `Face Area Elevation Tolerance` attribute.
     pub elev_tol: f32,
-    /// `Face Area Conveyance Ratio` (`faceAreaConveyanceRatioTol`). `<= 0` or NaN disables
+    /// `Face Area Conveyance Ratio` attribute. `<= 0` or NaN disables
     /// steps 4–7.
     pub conveyance_ratio_tol: f32,
-    /// `Laminar Depth` (`faceLaminarDepth`); 0 disables the laminar knot.
+    /// `Laminar Depth` attribute; 0 disables the laminar knot.
     pub laminar_depth: f32,
     pub units: Units,
 }

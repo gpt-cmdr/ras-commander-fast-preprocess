@@ -19,7 +19,7 @@ Canonical instructions for coding agents working in `gpt-cmdr/ras-commander-fast
 
 - **RAS Commander First:** Drive all native HEC-RAS preprocessing and simulation through `ras-commander` APIs (`RasCmdr`, `RasProcess`, `GeomPreprocessor`, `Hdf*`). Never invoke `Ras.exe` or `RasProcess.exe` directly from ad hoc shell or subprocess glue.
 - **One native job per host:** Serialize native HEC-RAS runs per host with a lock file; reuse retained references before capturing new ones.
-- **Archaeology stays private:** Never commit decompiled IL, vendor assembly names, or private reverse-engineering notes to this public repository.
+- **Clean-room only:** Never commit vendor code, vendor assembly names, material derived from vendor binaries, or private analysis notes to this public repository. Private-only maintainer rules live outside the published tree.
 - **Timings:** Never report benchmark timings from contended or virtualized hosts. Performance timings belong exclusively on the dedicated benchmark host under its booking/lock protocol.
 
 ## Working Discipline

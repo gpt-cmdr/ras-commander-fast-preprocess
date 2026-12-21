@@ -33,6 +33,7 @@ pub use grid::{
 pub use group_solver::{GroupProblem, GroupSolution, reset_group_state, solve_groups};
 pub use groups::{
     Group, GroupBalance, balance, balance_with, group_estimate, initial_split, split_elevation,
+    split_elevations,
 };
 pub use inlet::{Coefficients, Correction, Form, InletHead, coefficients, inlet_head};
 pub use outlet::{

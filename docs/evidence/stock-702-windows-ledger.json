@@ -1674,12 +1674,12 @@
       }
     },
     {
-      "key": "eBFE/Amite_WA3/Amite_WA3.prj/g01",
-      "case_id": "ebfe-amite-wa3-g01",
-      "model": "Amite_WA3",
-      "source": "FEMA eBFE",
-      "archive": "eBFE-Amite",
-      "project": "eBFE/Amite_WA3/Amite_WA3.prj",
+      "key": "BLE/BLE_A3/BLE_A3.prj/g01",
+      "case_id": "ble-a3-g01",
+      "model": "BLE_A3",
+      "source": "FEMA BLE",
+      "archive": "BLE-A",
+      "project": "BLE/BLE_A3/BLE_A3.prj",
       "geometry": "g01",
       "plan": "p01",
       "hec_ras_version": "7.0.2",
@@ -1697,7 +1697,7 @@
       },
       "mesh_date_matches_text": true,
       "mesh_dates": {
-        "WA3": {
+        "A3": {
           "hdf_data_date": "20Jan2017 14:48:18",
           "text_points_perimeter_time": "20Jan2017 14:48:18",
           "matches": true

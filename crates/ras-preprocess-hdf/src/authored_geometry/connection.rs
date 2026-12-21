@@ -114,7 +114,7 @@ impl Connection {
             );
             None
         };
-        let internal_weir = storage.is_some() && !has_storage;
+        let internal_weir = !has_storage && same_area;
         ensure!(
             gate.is_none() == internal_weir,
             "{name}: expected a single gated outlet or an ungated same-area weir"
@@ -138,7 +138,7 @@ impl Connection {
             edited,
             centerline: coords(lines, "Connection Line=", 2)?,
             crest,
-            width: number(required(lines, "Conn Weir WD=")?)?,
+            width: optional(lines, "Conn Weir WD=", super::NET_NAN)?,
             coefficient: number(required(lines, "Conn Weir Coef=")?)?,
             ogee: flag(lines, "Conn Weir Is Ogee=")?,
             design_head: optional(lines, "Conn Weir Design EG=", super::NET_NAN)?,

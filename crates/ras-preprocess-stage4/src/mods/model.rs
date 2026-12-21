@@ -45,7 +45,7 @@ fn parse_et(s: &str) -> Option<ElevationType> {
     }
 }
 
-/// `RasMapperLib.ElevationModificationGroup::GetReplacementValue` (binary32), returning
+/// Merge one modification elevation against an existing terrain value (binary32), returning
 /// `(new_value, used_mod_value)`.
 #[inline]
 pub fn combine_with_flag(base: f32, m: f32, et: ElevationType) -> (f32, bool) {
@@ -149,8 +149,7 @@ pub enum Stage1LayerPlan {
     /// Indexed polygon layer: global feature order from the union of per-face spatial-index queries.
     PolygonOrder(Vec<usize>),
     /// Tree layer: per tree feature, sorted indices of faces that hit that tree (used to mirror
-    /// native `TreeElevationModificationLayer::ObstructProfiles`'s inner `RootWad.ObstructProfiles`
-    /// loop over all faces).
+    /// native's repeated root-wad profile obstruction across all faces).
     TreeHits(Vec<Vec<usize>>),
 }
 
@@ -322,8 +321,7 @@ fn read_f64_rows(file: &Hdf5File, path: &str) -> Result<(Vec<f64>, usize), Strin
     Ok((v, cols.max(1)))
 }
 
-/// Read a 2D `f64` or `f32` dataset as `f64` rows (matching native `HDF5Storage::Read*Features`
-/// accepting both `Double[,]` and `Single[,]`).
+/// Read a 2D `f64` or `f32` dataset as `f64` rows (accepting both binary64 and binary32).
 fn read_float_rows(file: &Hdf5File, path: &str) -> Result<(Vec<f64>, usize), String> {
     let ds = file.dataset(path).map_err(|e| format!("{path}: {e}"))?;
     let cols = ds.shape().get(1).copied().unwrap_or(1) as usize;
@@ -722,8 +720,8 @@ impl RawModifications {
             let et_s = attrs.text(k, "Elevation Type");
             let et = parse_et(&et_s).ok_or_else(|| format!("pier {k}: elevation type {et_s:?}"))?;
             let value = attrs.f32(k, "Elevation Value");
-            // `HDF5Storage::ReadPierFeatures`: pick center & width from Body if non-zero,
-            // else TopCap if non-zero, else (overwriting if both set) BottomCap.
+            // Pier geometry fallback: pick center & width from body if non-zero,
+            // else top cap if non-zero, else (overwriting if both set) bottom cap.
             let (mut center, mut width) = ([0.0, 0.0], 0.0);
             if c[0] != 0.0 && c[1] != 0.0 {
                 center = [c[0], c[1]];
@@ -1105,8 +1103,8 @@ impl RawModifications {
             let shape =
                 TreeShape::from_params([c[0], c[1]], c[7], c[2], c[3], trunk_type, c[5], c[6])
                     .map_err(|e| format!("tree {k}: {e}"))?;
-            // Keep NaN `value` features here because native `ObstructRaster` / `ObstructProfiles`
-            // overwrite `value = 0.0` for `Add` BEFORE testing `Single.IsNaN(value)`.
+            // Keep NaN `value` features here because native raster and profile obstruction
+            // overwrite `value = 0.0` for `Add` before testing for NaN.
             feats.push(TreeFeature {
                 index: k,
                 et,
@@ -1213,8 +1211,8 @@ impl RawModifications {
         let ppath = format!("{base}/Polygon Points");
         let pds = file.dataset(&ppath).map_err(|e| format!("{ppath}: {e}"))?;
         let (pv, pcols) = read_f64_rows(file, &ppath)?;
-        // Match native `HDF5Storage::PointBhwZM`:
-        // 4 cols -> (X, Y, Z, M); 3 cols -> Z if `Column[2] == "Z"`, else M; <3 cols -> XY only.
+        // Decode point-table columns:
+        // 4 cols -> (X, Y, Z, M); 3 cols -> Z if column 2 is named "Z", else M; <3 cols -> XY only.
         let has_z = if pcols == 4 {
             true
         } else if pcols == 3 {
@@ -1738,9 +1736,8 @@ impl Modifications {
                         }
                     }
                 }
-                // Native `TreeElevationModificationLayer::ObstructPoints`: does NOT zero `value`
-                // for `Add`, does NOT add `TrunkDiameter`, and adds `RootWad.Width / 2.0` when
-                // modified and inside the root wad.
+                // Native tree point obstruction does not zero `value` for `Add`, does not add
+                // trunk diameter, and adds half the root-wad width when modified inside the root wad.
                 LayerKind::Trees(trees) => {
                     for tree in trees {
                         if !tree.shape.is_valid() || tree.value.is_nan() {
@@ -1903,10 +1900,9 @@ impl Modifications {
                                 .body
                                 .as_ref()
                                 .is_some_and(|b| extents_overlap(grid_ext, b.mbb.bbox));
-                            // Match native `PierElevationModificationLayer::ObstructRaster`:
-                            // rotates cell centers ONCE using TopCap if TopCap is an Ellipse in
-                            // view, skipping BottomCap rotation even when BottomCap is also an
-                            // Ellipse in view.
+                            // Native pier raster obstruction rotates cell centers once using the
+                            // top cap when it is an ellipse overlapping the raster tile, skipping
+                            // a second rotation for the bottom cap even when it is also an ellipse.
                             let rot_mat = if top_in_view
                                 && let Some(PierCap::Ellipse { shape, .. }) = &f.shape.top_cap
                             {
@@ -2051,8 +2047,7 @@ impl Modifications {
     /// - Indexed polygon layers: global feature order from the union of per-face spatial-index
     ///   queries, faces in index order.
     /// - Tree layers: per tree feature, sorted indices of faces that hit that tree (to reproduce
-    ///   native `TreeElevationModificationLayer::ObstructProfiles`'s inner `RootWad.ObstructProfiles`
-    ///   calls across all faces).
+    ///   native's repeated root-wad profile obstruction across all faces).
     pub fn stage1_orders<'a>(
         &self,
         faces: impl Fn(usize) -> &'a [[f64; 2]],

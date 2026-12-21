@@ -75,6 +75,24 @@ pub fn read_culverts_with(
     let run = super::runfile::sibling(hdf.path())
         .and_then(|path| path.map(|p| super::runfile::RunFile::read(&p)).transpose())
         .map_err(|e| format!("{e:#}"));
+    if let Ok(None) = &run
+        && let Some(geometry) = geometry
+        && let Some(inputs) = AuthoredInputs::read_sibling_geometry(hdf.path())?
+    {
+        return read_culverts_inputs(hdf, corrections, Some(geometry), |key, sections| {
+            let [us, ds] = inputs
+                .decks
+                .get(key)
+                .with_context(|| format!("culvert {key:?} has no authored roadway deck"))?;
+            Ok((
+                [
+                    authored_internal(us, sections[0])?,
+                    authored_internal(ds, sections[1])?,
+                ],
+                inputs.weir_exponent,
+            ))
+        });
+    }
     read_culverts_run(
         hdf,
         corrections,

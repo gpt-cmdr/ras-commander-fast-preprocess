@@ -4,7 +4,7 @@
 //!
 //! Oracles (the tests skip when absent):
 //! - `RAS_PREPROCESS_ENDMC_VE` (default a local work folder),
-//!   the EnDMC LWI Vermilion g09 Mapper recompute;
+//!   the EnDMC Vermilion g09 Mapper recompute;
 //! - `RAS_PREPROCESS_Q_SAFB`, default `usgs-safb/src/SAFB_RAS2D.g01.L.oracle.hdf` under
 //!   `FAST_PREPROCESS_ORACLE_ROOT` (default a local work folder).
 

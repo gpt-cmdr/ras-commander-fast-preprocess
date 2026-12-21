@@ -168,19 +168,33 @@ fn side_parity(ours: &[NativeRow], theirs: &[NativeRow]) -> Value {
 /// Return the default weir connectivity for an authored single-reach,
 /// weir-only lateral layout. This path has no native comparison input.
 pub fn compile_lateral_weir_map(file: &Hdf5File) -> Result<Dataset> {
+    compile_weir_map_with_filter(file, false)
+}
+
+/// Return the default weir connectivity for a mixed 1D/2D multi-structure
+/// geometry (1D crossings, XS->SA laterals, XS->2D laterals, SA/2D and 2D/2D
+/// connections). Structures without a 2D or cross-section weir face map emit
+/// zero rows, matching native `Geometry/Structures/Default Weir Connectivity`.
+pub fn compile_mixed_weir_map(file: &Hdf5File) -> Result<Dataset> {
+    compile_weir_map_with_filter(file, true)
+}
+
+fn compile_weir_map_with_filter(file: &Hdf5File, allow_multi_structure: bool) -> Result<Dataset> {
     use anyhow::{Context, ensure};
 
     let input = Input::read(file)?.context("missing lateral structure inputs")?;
-    ensure!(
-        !input.structures.is_empty()
-            && input
+    ensure!(!input.structures.is_empty(), "missing structure rows");
+    if !allow_multi_structure {
+        ensure!(
+            input
                 .structures
                 .iter()
                 .all(|structure| structure.kind == "Lateral"
                     && structure.us.kind == "XS"
                     && structure.ds.is_2d()),
-        "expected only lateral weirs from a cross section to a 2D flow area"
-    );
+            "expected only lateral weirs from a cross section to a 2D flow area"
+        );
+    }
     let headwater = river::read(file, &input)?;
     let maps = weir::build_with_headwaters(&input, |id| {
         headwater.get(&id).and_then(|row| row.as_ref().ok())
@@ -188,6 +202,20 @@ pub fn compile_lateral_weir_map(file: &Hdf5File) -> Result<Dataset> {
     let mut rows = Vec::new();
     let mut count = 0;
     for map in maps {
+        let structure = &input.structures[map.structure];
+        let one_d_crossing = matches!(structure.kind.as_str(), "Inline" | "Bridge" | "Culvert")
+            && structure.us.kind == "XS"
+            && structure.ds.kind == "XS";
+        if allow_multi_structure && one_d_crossing {
+            continue;
+        }
+        if allow_multi_structure
+            && structure.kind == "Lateral"
+            && structure.us.kind == "XS"
+            && structure.ds.kind == "SA"
+        {
+            continue;
+        }
         ensure!(
             map.refused.is_none() && map.stations_refused.is_none(),
             "lateral {:?} connectivity: {:?} {:?}",
@@ -195,16 +223,16 @@ pub fn compile_lateral_weir_map(file: &Hdf5File) -> Result<Dataset> {
             map.refused,
             map.stations_refused
         );
-        let head = headwater
-            .get(&map.structure)
-            .context("missing lateral headwater")?
-            .as_ref()
-            .map_err(|error| anyhow::anyhow!("{error:#}"))?;
-        rows.extend(
-            head.stations
-                .iter()
-                .map(|(id, station)| (map.structure, "HW", id.clone(), Some(*station))),
-        );
+        if let Some(head) = headwater.get(&map.structure) {
+            let head = head
+                .as_ref()
+                .map_err(|error| anyhow::anyhow!("{error:#}"))?;
+            rows.extend(
+                head.stations
+                    .iter()
+                    .map(|(id, station)| (map.structure, "HW", id.clone(), Some(*station))),
+            );
+        }
         rows.extend(map.rows.into_iter().map(|row| {
             (
                 map.structure,
@@ -216,7 +244,7 @@ pub fn compile_lateral_weir_map(file: &Hdf5File) -> Result<Dataset> {
         count += 1;
     }
     ensure!(
-        count == input.structures.len(),
+        allow_multi_structure || count == input.structures.len(),
         "missing lateral connectivity rows"
     );
     output::weir_product_records(rows).context("could not serialize lateral weir map")

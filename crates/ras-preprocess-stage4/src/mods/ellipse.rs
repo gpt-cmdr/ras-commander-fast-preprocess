@@ -48,7 +48,7 @@ pub struct EllipseTangent {
     pub segment: usize,
 }
 
-/// Which half (or full) ellipse an [`EllipseShape`] covers (`RasMapperLib.Ellipse+EllipseSection`).
+/// Which half (or full) ellipse an [`EllipseShape`] covers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum EllipseSection {
     Top = 0,
@@ -108,8 +108,7 @@ impl EllipseShape {
         ]
     }
 
-    /// Unrotated bounding box `[min_x, min_y, max_x, max_y]` for a given `EllipseSection`
-    /// (`RasMapperLib.Ellipse::GetUnrotatedBoundingBox`).
+    /// Unrotated bounding box `[min_x, min_y, max_x, max_y]` for a given `EllipseSection`.
     pub fn unrotated_bbox_section(&self, section: EllipseSection) -> [f64; 4] {
         let [cx, cy] = self.center;
         match section {
@@ -167,7 +166,7 @@ impl EllipseShape {
         self.modification_box_section(EllipseSection::All)
     }
 
-    /// `RasMapperLib.Ellipse::ContainsRotatedPt(originalPt, rotatedPt)`: checks the section
+    /// Rotated-point containment test: checks the section
     /// half-plane against `rot_y` and then evaluates [`Self::contains`] on `(orig_x, orig_y)`.
     pub fn contains_rotated_pt(
         &self,
@@ -192,7 +191,7 @@ impl EllipseShape {
         self.contains(orig_x, orig_y)
     }
 
-    /// `RasMapperLib.Ellipse::Contains(PointM)` for a given `EllipseSection`.
+    /// Point containment test for a given `EllipseSection`.
     pub fn contains_section(&self, section: EllipseSection, x: f64, y: f64) -> bool {
         match section {
             EllipseSection::All => self.contains(x, y),
@@ -208,7 +207,7 @@ impl EllipseShape {
         }
     }
 
-    /// `RasMapperLib.Ellipse::Contains(Polyline)` for a given `EllipseSection`.
+    /// Polyline containment test for a given `EllipseSection`.
     pub fn contains_polyline_section(&self, section: EllipseSection, pts: &[[f64; 2]]) -> bool {
         if pts.len() < 2 || !Self::overlaps(self.modification_box_section(section), pts) {
             return false;
@@ -367,10 +366,10 @@ impl EllipseShape {
         self.start_inside_section(EllipseSection::All, pts, seg_len)
     }
 
-    /// Direct `RasMapperLib.Ellipse::GetContainedSubsegments(polyline)` for a given section,
-    /// without the caller's `MBROverlaps` filter or whole-face shortcut. Note that native
-    /// `Ellipse::IntersectsSegment` intersects the full ellipse regardless of `section`, while
-    /// `start_inside` uses `Ellipse::Contains` (which checks `section`).
+    /// Direct contained-subsegments query for a given section,
+    /// without the caller's bounding-box filter or whole-face shortcut. Note that native
+    /// segment intersection tests the full ellipse regardless of `section`, while
+    /// `start_inside` uses section-aware point containment.
     pub fn contained_subsegments_section(
         &self,
         section: EllipseSection,

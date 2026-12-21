@@ -185,7 +185,8 @@ pub fn seed_grid_capped(
     let n = points as usize;
     let q_lo = free[1].flow / 4.0;
     let last = free.len() - 1;
-    let limit = if tailwater <= free[last].tailwater {
+    let within_free_flow = tailwater <= free[last].tailwater;
+    let limit = if within_free_flow {
         let i = free
             .iter()
             .position(|r| r.tailwater >= tailwater)
@@ -213,7 +214,12 @@ pub fn seed_grid_capped(
         );
     }
     let mut grid = vec![0.0; n];
-    if limit <= 1.1 * q_lo {
+    let two_point_limit = if within_free_flow {
+        1.1 * q_lo
+    } else {
+        q_lo + 0.1 * q_lo
+    };
+    if limit <= two_point_limit {
         return Ok(vec![0.0, limit]);
     }
     grid[n - 1] = limit;
@@ -790,5 +796,33 @@ mod tests {
             [b(0x42c3_bea3), b(0x4354_c6c1)],
         );
         assert_eq!(p[0].to_bits(), 0x42c1_40c8);
+    }
+}
+
+#[cfg(test)]
+mod seed_limit_tests {
+    use super::{FreeFlowRow, seed_grid_capped};
+
+    #[test]
+    fn seed_above_free_flow_tailwater_uses_the_additive_two_point_limit() {
+        let free = [
+            FreeFlowRow {
+                flow: 0.0,
+                headwater: 10.0,
+                tailwater: 10.0,
+            },
+            FreeFlowRow {
+                flow: 12.0,
+                headwater: 13.0,
+                tailwater: 12.0,
+            },
+        ];
+        let threshold = 3.0f32 + 0.1 * 3.0;
+        assert_eq!(
+            seed_grid_capped(12.5, &free, 5, threshold).unwrap(),
+            vec![0.0, threshold]
+        );
+        let next = f32::from_bits(threshold.to_bits() + 1);
+        assert_eq!(seed_grid_capped(12.5, &free, 5, next).unwrap().len(), 5);
     }
 }

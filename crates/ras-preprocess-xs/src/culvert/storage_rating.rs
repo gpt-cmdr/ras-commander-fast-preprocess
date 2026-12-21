@@ -384,6 +384,7 @@ impl StorageRatingRequest {
                     crest_right: crest,
                 }],
                 coefficient,
+                shape: crate::bridge::pressure::WeirShape::BroadCrested,
                 banks: [left, right],
                 section: None,
             };
@@ -418,6 +419,7 @@ impl StorageRatingRequest {
             let weir = Roadway {
                 spans,
                 coefficient,
+                shape: crate::bridge::pressure::WeirShape::BroadCrested,
                 banks: [profile_pts[0][0], profile_pts[profile_pts.len() - 1][0]],
                 section: None,
             };
@@ -474,6 +476,7 @@ mod tests {
                     },
                 ],
                 coefficient: 2.0,
+                shape: crate::bridge::pressure::WeirShape::BroadCrested,
                 banks: [0.0, 200.0],
                 section: None,
             },

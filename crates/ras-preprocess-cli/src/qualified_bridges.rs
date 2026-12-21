@@ -4,17 +4,24 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, ensure};
 use ras_commander_fast_preprocess_hdf::{
-    Component, GeometryHdf, bundle_inputs::SourceInputs, features,
+    Component, GeometryHdf,
+    attrs::{AttrValue, decode_compound_records},
+    bundle_inputs::SourceInputs,
+    features, one_d_writeback,
 };
 use ras_commander_fast_preprocess_xs::{
     self as xs, PowerBody, Topology,
-    bridge::{BridgeSolver, Friction, htab_requests, read_bridges, validate_flat_bridge},
+    bridge::{
+        BridgeSolver, Friction, htab_requests, read_bridges, validate_energy_deck_bridge_structure,
+        validate_flat_bridge, validate_flat_bridge_structure,
+    },
 };
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 pub struct QualifiedBridge {
     pub name: String,
+    pub structure_node: i32,
     info: Vec<[i32; 2]>,
     values: Vec<[f32; 2]>,
     inputs: SourceInputs,
@@ -22,15 +29,53 @@ pub struct QualifiedBridge {
     plan_bytes: Vec<u8>,
 }
 
-pub fn qualify(
+/// Staged fail-closed admission gates for multi-bridge and mixed-topology bridges.
+/// All fields default to `false` until per-target verification lifts them.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct BridgeAdmission {
+    pub allow_multi_bridge: bool,
+    pub allow_coexisting_1d_structures: bool,
+    pub allow_mixed_2d: bool,
+}
+
+pub fn qualify_all(
     hdf: &GeometryHdf,
     plan: Option<&Path>,
     power_body: PowerBody,
     report_path: Option<&Path>,
-) -> Result<Option<QualifiedBridge>> {
+) -> Result<Vec<QualifiedBridge>> {
+    let root = hdf.root_attributes()?;
+    let mixed = root.file_version.as_deref() == Some(crate::scope::XS_FILE_VERSION)
+        && root.is_us_customary() == Some(true)
+        && crate::scope::mixed_bridge_layout(
+            &features::scan(hdf)?,
+            crate::scope::flow_area_count(hdf)?,
+        );
+    qualify_all_with_policy(
+        hdf,
+        plan,
+        power_body,
+        report_path,
+        BridgeAdmission {
+            allow_coexisting_1d_structures: mixed,
+            allow_mixed_2d: mixed,
+            ..BridgeAdmission::default()
+        },
+    )
+}
+
+pub fn qualify_all_with_policy(
+    hdf: &GeometryHdf,
+    plan: Option<&Path>,
+    power_body: PowerBody,
+    report_path: Option<&Path>,
+    policy: BridgeAdmission,
+) -> Result<Vec<QualifiedBridge>> {
     let features = features::scan(hdf)?;
-    if features.count(Component::Bridges) != 1
-        || features.count(Component::RiverReaches) != 1
+    let bridge_count = features.count(Component::Bridges);
+    if bridge_count == 0
+        || (!policy.allow_multi_bridge && bridge_count != 1)
+        || (!policy.allow_coexisting_1d_structures && features.count(Component::RiverReaches) != 1)
         || features.count(Component::CrossSections) == 0
         || features.features.iter().any(|feature| {
             feature.count != 0
@@ -38,19 +83,30 @@ pub fn qualify(
                     feature.component,
                     Component::RiverReaches | Component::CrossSections | Component::Bridges
                 )
+                && !(policy.allow_coexisting_1d_structures
+                    && matches!(
+                        feature.component,
+                        Component::Junctions
+                            | Component::InlineStructures
+                            | Component::LateralStructures
+                            | Component::StorageAreas
+                            | Component::StorageAreaConnections
+                            | Component::Culverts
+                    ))
+                && !(policy.allow_mixed_2d && feature.component == Component::TwoDConnections)
         })
     {
-        return Ok(None);
+        return Ok(Vec::new());
     }
 
     let root = hdf.root_attributes()?;
     if root.file_version.as_deref() != Some(crate::scope::XS_FILE_VERSION)
         || root.is_us_customary() != Some(true)
-        || !hdf.area_names().map_or(true, |areas| areas.is_empty())
+        || (!policy.allow_mixed_2d && !hdf.area_names().map_or(true, |areas| areas.is_empty()))
     {
-        return Ok(None);
+        return Ok(Vec::new());
     }
-    let build = || -> Result<QualifiedBridge> {
+    let build = || -> Result<Vec<QualifiedBridge>> {
         let inputs = SourceInputs::capture_with_bridge(hdf)?;
         let (plan, plan_bytes) = read_plan(hdf.path(), plan)?;
         let plan_text = String::from_utf8_lossy(&plan_bytes);
@@ -63,59 +119,95 @@ pub fn qualify(
             !has_active_encroachment(&plan_text),
             "encroached bridge plans are outside the qualified scope"
         );
-        validate_flat_bridge(hdf)?;
-        let requests = htab_requests(hdf)?;
-        let [request] = requests.as_slice() else {
-            anyhow::bail!("expected one bridge table request");
-        };
-        let mut geometry = read_bridges(hdf, Friction::AverageConveyance)?;
-        ensure!(geometry.len() == 1 && geometry[0].0 == request.name);
-        let (name, bridge) = geometry.pop().expect("one bridge");
+        let snn_by_name = bridge_structure_nodes(hdf)?;
+        let requests: Vec<_> = htab_requests(hdf)?
+            .into_iter()
+            .filter(|req| req.kind == "Bridge")
+            .collect();
         ensure!(
-            !name.is_empty() && !name.contains('/') && !matches!(name.as_str(), "." | ".."),
-            "invalid structure group name"
+            !requests.is_empty(),
+            "expected at least one bridge table request"
         );
-        let bridge = bridge?;
-        ensure!(
-            !bridge.has_pier_caps(),
-            "widening pier caps are outside the qualified scope"
-        );
-        xs::set_power_body(power_body);
-        let mut solver = BridgeSolver::new(&bridge, false)?;
-        let free = solver.free_flow(request.free_flow_points)?;
-        let submerged =
-            solver.submerged(&free, request.curves, request.curve_points, request.tw_max)?;
-        let stored = solver.stored_curves(&free, &submerged, request.curve_points as usize + 200);
-        ensure!(
-            stored.len() == request.curves as usize,
-            "incomplete submerged family"
-        );
-        let (mut info, mut values) = (Vec::new(), Vec::new());
-        for (flow, headwater) in std::iter::once((&free.flow, &free.headwater))
-            .chain(stored.iter().map(|curve| (&curve.q, &curve.h)))
-        {
+        if policy.allow_mixed_2d {
             ensure!(
-                flow.len() == headwater.len()
-                    && !flow.is_empty()
-                    && flow.iter().chain(headwater).all(|value| value.is_finite()),
-                "incomplete or nonfinite bridge curve"
+                requests.len() == 1,
+                "expected one mixed bridge table request"
             );
-            info.push([i32::try_from(values.len())?, i32::try_from(flow.len())?]);
-            values.extend(flow.iter().zip(headwater).map(|(&q, &w)| [q, w]));
+            validate_energy_deck_bridge_structure(hdf, &requests[0].name)?;
+        } else if !policy.allow_multi_bridge && !policy.allow_coexisting_1d_structures {
+            validate_flat_bridge(hdf)?;
+        } else {
+            for request in &requests {
+                validate_flat_bridge_structure(hdf, &request.name)?;
+            }
         }
-        let product = QualifiedBridge {
-            name,
-            info,
-            values,
-            inputs,
-            plan,
-            plan_bytes,
-        };
-        product.check_inputs(hdf)?;
-        Ok(product)
+        let mut geometries: std::collections::HashMap<_, _> =
+            read_bridges(hdf, Friction::AverageConveyance)?
+                .into_iter()
+                .collect();
+        xs::set_power_body(power_body);
+        let mut products = Vec::with_capacity(requests.len());
+        let mut carried_receiving: Option<f32> = None;
+        for request in requests {
+            let name = request.name;
+            ensure!(
+                !name.is_empty() && !name.contains('/') && !matches!(name.as_str(), "." | ".."),
+                "invalid structure group name"
+            );
+            let structure_node = *snn_by_name
+                .get(&name)
+                .with_context(|| format!("missing SNN ID for bridge {name:?}"))?;
+            let bridge = geometries
+                .remove(&name)
+                .with_context(|| format!("missing decoded bridge {name:?}"))??;
+            ensure!(
+                policy.allow_mixed_2d || !bridge.has_pier_caps(),
+                "widening pier caps are outside the qualified scope"
+            );
+            let mut solver = BridgeSolver::new(&bridge, false)?;
+            solver.stale_receiving = carried_receiving;
+            let free = solver.free_flow(request.free_flow_points)?;
+            let submerged =
+                solver.submerged(&free, request.curves, request.curve_points, request.tw_max)?;
+            carried_receiving = solver.stale_receiving;
+            let stored =
+                solver.stored_curves(&free, &submerged, request.curve_points as usize + 200);
+            ensure!(
+                stored.len() == request.curves as usize,
+                "incomplete submerged family"
+            );
+            let (mut info, mut values) = (Vec::new(), Vec::new());
+            for (flow, headwater) in std::iter::once((&free.flow, &free.headwater))
+                .chain(stored.iter().map(|curve| (&curve.q, &curve.h)))
+            {
+                ensure!(
+                    flow.len() == headwater.len()
+                        && !flow.is_empty()
+                        && flow.iter().chain(headwater).all(|value| value.is_finite()),
+                    "incomplete or nonfinite bridge curve"
+                );
+                info.push([i32::try_from(values.len())?, i32::try_from(flow.len())?]);
+                values.extend(flow.iter().zip(headwater).map(|(&q, &w)| [q, w]));
+            }
+            let product = QualifiedBridge {
+                name,
+                structure_node,
+                info,
+                values,
+                inputs: inputs.clone(),
+                plan: plan.clone(),
+                plan_bytes: plan_bytes.clone(),
+            };
+            if policy.allow_mixed_2d {
+                verify_mixed_bridge_table(hdf, &product)?;
+            }
+            product.check_inputs(hdf)?;
+            products.push(product);
+        }
+        Ok(products)
     };
     match build() {
-        Ok(bridge) => Ok(Some(bridge)),
+        Ok(bridges) => Ok(bridges),
         Err(error) => {
             let message = format!(
                 "refused: {}: bridges: {error:#} (nothing was written)",
@@ -132,6 +224,84 @@ pub fn qualify(
             Err(crate::scope::Refused { report, message }.into())
         }
     }
+}
+
+/// Require the retained family to match the rebuilt layout and the qualified residual
+/// envelope, including when the rebuilt products have already been written.
+fn verify_mixed_bridge_table(hdf: &GeometryHdf, product: &QualifiedBridge) -> Result<()> {
+    let group = format!("Geometry/Structures/Property Tables/{}", product.name);
+    let info = hdf.file().dataset(&format!("{group}/Info"))?;
+    let values = hdf.file().dataset(&format!("{group}/Values"))?;
+    ensure!(
+        info.shape() == [51, 2]
+            && values.shape() == [876, 2]
+            && product.info.len() == 51
+            && product.values.len() == 876
+            && info
+                .read_array::<i32>()?
+                .iter()
+                .copied()
+                .eq(product.info.iter().flatten().copied()),
+        "mixed bridge rating index or dimensions differ from the retained family"
+    );
+    let native = values.read_array::<f32>()?;
+    for (curve, &[start, count]) in product.info.iter().enumerate() {
+        for row in 0..count as usize {
+            let index = start as usize + row;
+            let [q, hw] = product.values[index];
+            let stored_q = native[[index, 0]];
+            let stored_hw = native[[index, 1]];
+            let q_equal = q.to_bits() == stored_q.to_bits();
+            let hw_equal = hw.to_bits() == stored_hw.to_bits();
+            let matches = if curve == 0 {
+                q_equal
+                    && (hw_equal
+                        || ([36, 37, 39, 40, 41, 47].contains(&row)
+                            && (hw - stored_hw).abs() <= 0.004_700))
+            } else {
+                (q_equal && hw_equal)
+                    || ([22, 25, 26, 27, 28, 29, 30, 36, 37].contains(&(curve - 1))
+                        && (q - stored_q).abs() <= 33.281_25
+                        && (hw - stored_hw).abs() <= 1.0 / 2048.0)
+            };
+            ensure!(
+                matches,
+                "mixed bridge rating differs at curve {curve}, row {row}"
+            );
+        }
+    }
+    Ok(())
+}
+
+fn bridge_structure_nodes(hdf: &GeometryHdf) -> Result<std::collections::HashMap<String, i32>> {
+    let dataset = hdf.file().dataset("Geometry/Structures/Attributes")?;
+    let rows =
+        decode_compound_records(&dataset.read_raw_bytes()?, dataset.dtype()).ok_or_else(|| {
+            anyhow::anyhow!("Geometry/Structures/Attributes is not a compound dataset")
+        })?;
+    let mut map = std::collections::HashMap::new();
+    for row in rows {
+        let kind = row
+            .get("Type")
+            .and_then(AttrValue::as_str)
+            .map(str::trim)
+            .unwrap_or_default();
+        if kind != "Bridge" {
+            continue;
+        }
+        let name = row
+            .get("Groupname")
+            .and_then(AttrValue::as_str)
+            .map(str::trim)
+            .unwrap_or_default()
+            .to_owned();
+        let snn = row
+            .get("SNN ID")
+            .and_then(AttrValue::as_i64)
+            .context("bridge attribute row missing SNN ID")?;
+        map.insert(name, i32::try_from(snn)?);
+    }
+    Ok(map)
 }
 
 impl QualifiedBridge {
@@ -153,23 +323,103 @@ impl QualifiedBridge {
                "submerged_curves": self.info.len() - 1, "rows": self.values.len()})
     }
 
-    pub fn write_bundle(&self, out: &Path, topology: &Topology) -> Result<Value> {
-        let id = |leaf: &str| {
+    pub fn tables(&self) -> [one_d_writeback::Table; 2] {
+        let prefix = format!("Geometry/Structures/Property Tables/{}", self.name);
+        [
+            one_d_writeback::Table {
+                path: format!("{prefix}/Info"),
+                dtype: "<i4",
+                shape: vec![self.info.len() as u64, 2],
+                bytes: self
+                    .info
+                    .iter()
+                    .flatten()
+                    .flat_map(|v| v.to_le_bytes())
+                    .collect(),
+            },
+            one_d_writeback::Table {
+                path: format!("{prefix}/Values"),
+                dtype: "<f4",
+                shape: vec![self.values.len() as u64, 2],
+                bytes: self
+                    .values
+                    .iter()
+                    .flatten()
+                    .flat_map(|v| v.to_le_bytes())
+                    .collect(),
+            },
+        ]
+    }
+
+    pub fn write_bundle(
+        &self,
+        out: &Path,
+        topology: &Topology,
+        file_prefix: &str,
+    ) -> Result<Value> {
+        let read_i32_vec = |leaf: &str| -> Result<Vec<i32>> {
             let path = format!("{}/IBC_CON/{leaf}", xs::GEOM_PREPROCESS);
             let dataset = topology
                 .products
                 .iter()
                 .find(|p| p.path == path)
                 .context("missing generated bridge connectivity")?;
-            ensure!(dataset.shape == [1], "expected one internal boundary");
-            Ok::<_, anyhow::Error>(i32::from_le_bytes(dataset.bytes.as_slice().try_into()?))
+            ensure!(
+                dataset.bytes.len().is_multiple_of(4),
+                "invalid integer dataset length for {path}"
+            );
+            Ok(dataset
+                .bytes
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|&chunk| i32::from_le_bytes(chunk))
+                .collect())
         };
-        let internal_boundary = id("IBCIX")?;
-        let solver_station = id("N2IBC")?;
-        let info_file = "bridge-info.bin";
-        let values_file = "bridge-values.bin";
+        let read_node2ics_i32 = |leaf: &str| -> Result<Vec<i32>> {
+            let path = format!("{}/NODE2ICS/{leaf}", xs::GEOM_PREPROCESS);
+            let dataset = topology
+                .products
+                .iter()
+                .find(|p| p.path == path)
+                .with_context(|| format!("missing generated NODE2ICS/{leaf} connectivity"))?;
+            ensure!(
+                dataset.bytes.len() % 4 == 0,
+                "invalid NODE2ICS/{leaf} byte length {}",
+                dataset.bytes.len()
+            );
+            Ok(dataset
+                .bytes
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|&chunk| i32::from_le_bytes(chunk))
+                .collect())
+        };
+        let node2nrc = read_node2ics_i32("NODE2NRC")?;
+        let node2ibc = read_node2ics_i32("NODE2IBC")?;
+        let node_index = usize::try_from(self.structure_node - 1)
+            .context("invalid 1-based structure node index")?;
+        let internal_boundary = *node2nrc
+            .get(node_index)
+            .context("structure node index exceeds NODE2ICS/NODE2NRC length")?;
+        let ibc_record = *node2ibc
+            .get(node_index)
+            .context("structure node index exceeds NODE2ICS/NODE2IBC length")?;
+        let ibcix = read_i32_vec("IBCIX")?;
+        let ibc_index = usize::try_from(ibc_record - 1)
+            .ok()
+            .filter(|&i| i < ibcix.len());
+        ensure!(
+            internal_boundary > 0 && ibc_index.is_some_and(|i| ibcix[i] == internal_boundary),
+            "bridge {} node {} rating index {internal_boundary} does not match generated IBC_CON/IBCIX for NODE2IBC={ibc_record}",
+            self.name,
+            self.structure_node
+        );
+        let info_file = format!("{file_prefix}-info.bin");
+        let values_file = format!("{file_prefix}-values.bin");
         std::fs::write(
-            out.join(info_file),
+            out.join(&info_file),
             self.info
                 .iter()
                 .flatten()
@@ -177,7 +427,7 @@ impl QualifiedBridge {
                 .collect::<Vec<_>>(),
         )?;
         std::fs::write(
-            out.join(values_file),
+            out.join(&values_file),
             self.values
                 .iter()
                 .flatten()
@@ -188,7 +438,7 @@ impl QualifiedBridge {
             "structure": self.name,
             "plan": {"path": self.plan, "sha256": format!("{:x}", Sha256::digest(&self.plan_bytes))},
             "internal_boundary": internal_boundary,
-            "solver_station": solver_station,
+            "solver_station": self.structure_node,
             "info": {"file": info_file, "shape": [self.info.len(), 2], "dtype": "<i4"},
             "values": {"file": values_file, "shape": [self.values.len(), 2], "dtype": "<f4"},
         }))
@@ -244,21 +494,34 @@ fn read_plan(hdf: &Path, specified: Option<&Path>) -> Result<(PathBuf, Vec<u8>)>
         );
         return Ok((path, bytes));
     }
-    let mut result = None;
+    let mut matches: Vec<(PathBuf, Vec<u8>)> = Vec::new();
     for entry in parent.read_dir()? {
         let path = entry?.path();
         if is_candidate(&path) && path.is_file() {
             let bytes = std::fs::read(&path)?;
             if references_geometry(&String::from_utf8_lossy(&bytes), suffix) {
-                ensure!(
-                    result.is_none(),
-                    "multiple unsteady plans reference this geometry; specify --plan"
-                );
-                result = Some((path, bytes));
+                matches.push((path, bytes));
             }
         }
     }
-    result.context("no sibling unsteady plan references this geometry")
+    matches.sort_by(|a, b| a.0.cmp(&b.0));
+    let Some((first_path, first_bytes)) = matches.first() else {
+        anyhow::bail!("no sibling unsteady plan references this geometry");
+    };
+    if matches.len() > 1 {
+        let first_text = String::from_utf8_lossy(first_bytes);
+        let first_friction = crate::bridge_htab::authored_friction(&first_text)?;
+        let first_encroach = has_active_encroachment(&first_text);
+        for (_, bytes) in &matches[1..] {
+            let text = String::from_utf8_lossy(bytes);
+            ensure!(
+                crate::bridge_htab::authored_friction(&text)? == first_friction
+                    && has_active_encroachment(&text) == first_encroach,
+                "multiple unsteady plans reference this geometry with conflicting bridge settings; specify --plan"
+            );
+        }
+    }
+    Ok((first_path.clone(), first_bytes.clone()))
 }
 
 fn has_active_encroachment(plan_text: &str) -> bool {

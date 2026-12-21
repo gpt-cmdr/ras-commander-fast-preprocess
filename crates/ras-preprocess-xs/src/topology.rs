@@ -215,6 +215,10 @@ impl StructureInput {
     fn family_connection(&self) -> bool {
         self.kind == "Connection" && self.mode == "Weir/Gate/Culverts" && self.use_rc_family
     }
+
+    fn mesh_bridge_opening(&self) -> bool {
+        self.mode == "Bridge Opening" && self.us_type == "2D" && self.ds_type == "2D"
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -253,7 +257,9 @@ impl PumpEnd {
             && self.reach.is_empty()
             && self.station.is_empty()
             && self.pipe_node.as_deref() == Some("")
-            && self.distance.is_some_and(|distance| distance.is_nan())
+            && self
+                .distance
+                .is_some_and(|distance| distance == 0.0 || distance.is_nan())
             && input
                 .areas
                 .iter()
@@ -632,6 +638,7 @@ enum Class {
     Ls,
     Br,
     Cv,
+    MeshBridge,
     Wr,
     Pd,
     Uf,
@@ -645,6 +652,7 @@ impl Class {
             Self::Ls => "LS",
             Self::Br => "BR",
             Self::Cv => "CV",
+            Self::MeshBridge => "B2",
             Self::Wr => "WR",
             Self::Pd => "PD",
             Self::Uf => "UF",
@@ -690,9 +698,18 @@ enum Coupling {
     Areas(usize, usize),
 }
 
+/// Staged mixed-topology admission flags for [`compile_with_policy`].
+/// Defaults are all `false`, preserving strict 1D-only refusal behavior.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct TopologyAdmission {
+    pub mesh_laterals: bool,
+    pub sa_2d_connections: bool,
+    pub reach_2d_endpoints: bool,
+}
+
 /// Compile the connectivity tables. Unobserved configurations are refused with a reason.
 pub fn compile(input: &TopologyInput, junctions: &[JunctionLayout]) -> Result<Topology> {
-    compile_with_lateral_tailwater(input, junctions, false)
+    compile_with_policy(input, junctions, TopologyAdmission::default())
 }
 
 /// Compile the 1D solver connectivity of a 7.0.2 mixed geometry with laterals to the mesh.
@@ -700,15 +717,23 @@ pub fn compile_with_mesh_laterals(
     input: &TopologyInput,
     junctions: &[JunctionLayout],
 ) -> Result<Topology> {
-    compile_with_lateral_tailwater(input, junctions, true)
+    compile_with_policy(
+        input,
+        junctions,
+        TopologyAdmission {
+            mesh_laterals: true,
+            ..Default::default()
+        },
+    )
 }
 
-fn compile_with_lateral_tailwater(
+/// Compile the connectivity tables under an explicit staged [`TopologyAdmission`] policy.
+pub fn compile_with_policy(
     input: &TopologyInput,
     junctions: &[JunctionLayout],
-    mesh_laterals: bool,
+    admission: TopologyAdmission,
 ) -> Result<Topology> {
-    let refusals = refusals(input, junctions, mesh_laterals);
+    let refusals = refusals(input, junctions, admission);
     if !refusals.is_empty() {
         return Err(crate::Refused { reasons: refusals }.into());
     }
@@ -717,7 +742,7 @@ fn compile_with_lateral_tailwater(
 
 /// The reasons [compile] would refuse a geometry (empty when it is qualified).
 pub fn refusal_reasons(input: &TopologyInput, junctions: &[JunctionLayout]) -> Vec<String> {
-    refusals(input, junctions, false)
+    refusals(input, junctions, TopologyAdmission::default())
 }
 
 /// Compile without the qualification refusals for comparisons with native output.
@@ -800,7 +825,9 @@ pub fn compile_unchecked(input: &TopologyInput, junctions: &[JunctionLayout]) ->
         let up = area_index(&structure.us_area)?;
         let down = area_index(&structure.ds_area)?;
         let two_d = [up, down].map(|i| input.areas[i].1 == AreaKind::TwoD);
-        let (label, snet) = if two_d.iter().any(|&b| b) {
+        let (label, snet) = if up == down && two_d[0] && structure.mesh_bridge_opening() {
+            ("", 32)
+        } else if two_d.iter().any(|&b| b) {
             ("SA 2D Conn", 6)
         } else if structure.family_connection() {
             ("SA Conn Sp", 11)
@@ -897,17 +924,25 @@ pub fn compile_unchecked(input: &TopologyInput, junctions: &[JunctionLayout]) ->
             for (slot, &s) in in_reach.iter().enumerate() {
                 let value = station_value(&input.structures[s].station)?;
                 if next < value && value < here {
-                    gap.push(s);
+                    gap.push((value, s));
                     placed[slot] = true;
                 }
             }
+            // Order multiple structures between two cross sections in descending
+            // River Station order (upstream to downstream). Multiple cell-splitting
+            // structures in one gap stay refused until split reach lengths are verified.
+            gap.sort_by(|a, b| b.0.total_cmp(&a.0));
+            let splitting = gap
+                .iter()
+                .filter(|(_, s)| input.structures[*s].kind != "Lateral")
+                .count();
             ensure!(
-                gap.len() <= 1,
-                "two structures between the same cross sections of {} {} are not qualified",
+                splitting <= 1 && gap.windows(2).all(|w| w[0].0 != w[1].0),
+                "multiple cell-splitting or coincident structures between the same cross sections of {} {} are not qualified",
                 reach.river,
                 reach.reach
             );
-            for s in gap {
+            for (_, s) in gap {
                 ensure!(
                     k + 1 < ids.len(),
                     "structure after the last section of its reach"
@@ -1075,14 +1110,30 @@ pub fn compile_unchecked(input: &TopologyInput, junctions: &[JunctionLayout]) ->
                 let up = area_index(&structure.us_area)?;
                 let down = area_index(&structure.ds_area)?;
                 let (n1, nl) = (-i32::try_from(up + 1)?, -i32::try_from(down + 1)?);
-                let (a, b) = ("SA Connection".to_owned(), structure.connection.clone());
+                let (a, b) = (
+                    "SA Connection".to_owned(),
+                    truncate(&structure.connection, 16).trim_end().to_owned(),
+                );
                 match node.snet {
-                    6 if input.areas[up].1 == AreaKind::TwoD
-                        && input.areas[down].1 == AreaKind::TwoD =>
-                    {
-                        None
+                    32 => {
+                        families += 1;
+                        node2nrc[k] = families;
+                        Some((
+                            Class::MeshBridge,
+                            32,
+                            0,
+                            0,
+                            0,
+                            0,
+                            "2D Bridge".to_owned(),
+                            b,
+                            Coupling::None,
+                        ))
                     }
-                    6 => Some((Class::La, 3, 1, n1, 0, nl, a, b, Coupling::None)),
+                    // Skip only an internal connection whose two ends are the same area;
+                    // connections between two distinct 2D areas keep an LA/3 IBC record.
+                    6 if up == down => None,
+                    6 => Some((Class::La, 3, 1, n1, 0, nl, a, b, Coupling::Areas(up, down))),
                     11 => {
                         families += 1;
                         node2nrc[k] = families;
@@ -1103,7 +1154,7 @@ pub fn compile_unchecked(input: &TopologyInput, junctions: &[JunctionLayout]) ->
                     0,
                     outlet,
                     " Pump Div".to_owned(),
-                    pump.name.clone(),
+                    truncate(&pump.name, 16).trim_end().to_owned(),
                     Coupling::None,
                 ))
             }
@@ -1134,7 +1185,7 @@ pub fn compile_unchecked(input: &TopologyInput, junctions: &[JunctionLayout]) ->
                 tp_la += 1;
                 (ix_spla, tp_la, 0)
             }
-            Class::Br | Class::Cv => {
+            Class::Br | Class::Cv | Class::MeshBridge => {
                 ix_cross += 1;
                 (ix_cross, 0, 0)
             }
@@ -1263,13 +1314,13 @@ pub fn compile_unchecked(input: &TopologyInput, junctions: &[JunctionLayout]) ->
                 &values,
             ));
         }
-        if records.iter().any(|r| !r.name.trim().is_empty()) {
-            let width = records.iter().map(|r| r.name.len()).max().unwrap_or(1);
-            products.push(Product::text(
-                gp("IBC_CON/NAME"),
-                width,
-                &records.iter().map(|r| r.name.clone()).collect::<Vec<_>>(),
-            ));
+        let names: Vec<String> = records
+            .iter()
+            .map(|r| r.name.trim_end_matches(' ').to_owned())
+            .collect();
+        let width = names.iter().map(String::len).max().unwrap_or(0);
+        if width > 0 {
+            products.push(Product::text(gp("IBC_CON/NAME"), width, &names));
         }
         for (name, values) in [
             (
@@ -1678,7 +1729,7 @@ pub fn compile_unchecked(input: &TopologyInput, junctions: &[JunctionLayout]) ->
 fn refusals(
     input: &TopologyInput,
     junctions: &[JunctionLayout],
-    mesh_laterals: bool,
+    admission: TopologyAdmission,
 ) -> Vec<String> {
     let mut out = Vec::new();
     if input.reaches.is_empty() {
@@ -1696,24 +1747,24 @@ fn refusals(
         });
     }
     if !input.pumps.is_empty() {
-        let qualified = match input.pumps.as_slice() {
-            [pump] => {
-                input
-                    .areas
-                    .iter()
-                    .all(|(_, kind)| *kind == AreaKind::Storage)
-                    && pump.outlet.is_cross_section(input)
-                    && (pump.inlet.is_storage_area(input)
-                        || (pump.inlet.is_cross_section(input)
-                            && pump.inlet.river == pump.outlet.river
-                            && pump.inlet.reach == pump.outlet.reach))
-            }
-            _ => false,
-        };
+        // Pump stations add zero Skyline couplings and zero storage-connection
+        // entries; any number of 1D stations connecting storage areas and/or
+        // zero-offset cross sections across any reach compiles independently.
+        let all_storage = input
+            .areas
+            .iter()
+            .all(|(_, kind)| *kind == AreaKind::Storage);
+        let qualified_end =
+            |end: &PumpEnd| end.is_storage_area(input) || end.is_cross_section(input);
+        let qualified = all_storage
+            && input
+                .pumps
+                .iter()
+                .all(|pump| qualified_end(&pump.inlet) && qualified_end(&pump.outlet));
         if !qualified {
             out.push(
-                "pump-stations: 1D connectivity requires one station with a storage-area \
-                 inlet or a cross-section inlet on the outlet's reach, and a cross-section outlet"
+                "pump-stations: 1D connectivity requires storage-area or zero-offset \
+                 cross-section endpoints without pipe nodes or 2D areas"
                     .to_owned(),
             );
         }
@@ -1734,7 +1785,7 @@ fn refusals(
                     ));
                 }
                 if !matches!(s.ds_type.as_str(), "SA" | "XS" | "--")
-                    && !(mesh_laterals && s.ds_type == "2D")
+                    && !(admission.mesh_laterals && s.ds_type == "2D")
                 {
                     out.push(format!(
                         "lateral structure {label}: tailwater type {:?} is not qualified",
@@ -1756,6 +1807,7 @@ fn refusals(
                     // RuleAndTimeSeries is bitwise.
                     [Some(AreaKind::Storage), Some(AreaKind::Storage)] => {}
                     [Some(AreaKind::TwoD), Some(AreaKind::TwoD)] => {}
+                    [Some(_), Some(_)] if admission.sa_2d_connections => {}
                     [Some(_), Some(_)] => out.push(format!(
                         "storage-area connection {label}: SA/2D connection topology is not qualified on a HEC-RAS 7.0.2 fixture"
                     )),
@@ -1768,7 +1820,9 @@ fn refusals(
         }
     }
     for reach in &input.reaches {
-        if matches!(reach.us, End::FlowArea2D(_)) || matches!(reach.ds, End::FlowArea2D(_)) {
+        if !admission.reach_2d_endpoints
+            && (matches!(reach.us, End::FlowArea2D(_)) || matches!(reach.ds, End::FlowArea2D(_)))
+        {
             out.push(format!(
                 "reach {} {}: 2D flow-area endpoint topology is not qualified",
                 reach.river, reach.reach
@@ -2072,5 +2126,177 @@ mod tests {
         let topology = compile(&input, &[]).unwrap();
         assert_eq!(integers(&topology, "Skyline/IHIGH").last(), Some(&7));
         assert_eq!(integers(&topology, "Skyline/ICSP")[..3], [3, 4, 8]);
+    }
+
+    #[test]
+    fn sa_2d_connection_allocates_storage_area_solver_row_under_policy() {
+        let mut input = external_reach(&["90", "80"]);
+        input.areas = vec![
+            ("Pool".into(), AreaKind::Storage),
+            ("Mesh".into(), AreaKind::TwoD),
+        ];
+        input.structures = vec![StructureInput {
+            kind: "Connection".into(),
+            connection: "Dam".into(),
+            mode: "Weir/Gate/Culverts".into(),
+            us_type: "SA".into(),
+            us_area: "Pool".into(),
+            ds_type: "2D".into(),
+            ds_area: "Mesh".into(),
+            ..Default::default()
+        }];
+        // Default policy stays fail-closed for SA/2D connections.
+        assert!(compile(&input, &[]).is_err());
+        // Enabling sa_2d_connections compiles and assigns a solver row to the SA endpoint only.
+        let topology = compile_with_policy(
+            &input,
+            &[],
+            TopologyAdmission {
+                sa_2d_connections: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let irowzsa = integers(&topology, "Skyline/IROWZSA");
+        assert_eq!(irowzsa.len(), 2);
+        assert!(
+            irowzsa[0] > 0,
+            "storage area must receive a solver row: {irowzsa:?}"
+        );
+        assert_eq!(irowzsa[1], 0, "2D area must not receive a 1D solver row");
+    }
+
+    #[test]
+    fn distinct_2d_connection_emits_ibc_while_internal_2d_skips() {
+        let mut distinct = TopologyInput {
+            areas: vec![
+                ("Upper2D".into(), AreaKind::TwoD),
+                ("Lower2D".into(), AreaKind::TwoD),
+            ],
+            structures: vec![StructureInput {
+                kind: "Connection".into(),
+                connection: "Inter2DWeir".into(),
+                mode: "Weir/Gate/Culverts".into(),
+                us_type: "2D".into(),
+                us_area: "Upper2D".into(),
+                ds_type: "2D".into(),
+                ds_area: "Lower2D".into(),
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let topology = compile_unchecked(&distinct, &[]).unwrap();
+        assert_eq!(integers(&topology, "IBC_CON/IBCTYP"), [3]);
+        assert_eq!(integers(&topology, "IBC_CON/N1IBC"), [-1]);
+        assert_eq!(integers(&topology, "IBC_CON/NLSCON"), [-2]);
+
+        distinct.structures[0].ds_area = "Upper2D".into();
+        let internal = compile_unchecked(&distinct, &[]).unwrap();
+        assert!(
+            !internal
+                .products
+                .iter()
+                .any(|p| p.path.ends_with("/IBC_CON/IBCTYP")),
+            "internal 2D connection within one area must emit no IBC record"
+        );
+    }
+
+    #[test]
+    fn mesh_bridge_opening_consumes_the_first_crossing_rating_slot() {
+        let mut input = external_reach(&["90", "80"]);
+        input.areas = vec![("Mesh".into(), AreaKind::TwoD)];
+        input.structures = vec![
+            StructureInput {
+                kind: "Connection".into(),
+                connection: "Road".into(),
+                mode: "Bridge Opening".into(),
+                us_type: "2D".into(),
+                us_area: "Mesh".into(),
+                ds_type: "2D".into(),
+                ds_area: "Mesh".into(),
+                ..Default::default()
+            },
+            StructureInput {
+                kind: "Culvert".into(),
+                river: "River".into(),
+                reach: "Reach".into(),
+                station: "85".into(),
+                ..Default::default()
+            },
+        ];
+
+        let topology = compile_unchecked(&input, &[]).unwrap();
+        assert_eq!(integers(&topology, "IBC_CON/IBCTYP"), [32, 5]);
+        assert_eq!(integers(&topology, "IBC_CON/IBCIX"), [1, 2]);
+        assert_eq!(integers(&topology, "IBC_CON/N1IBC"), [0, 1]);
+        assert_eq!(integers(&topology, "NODE2ICS/NODE2NRC"), [0, 1, 0, 2, 0]);
+        assert_eq!(integers(&topology, "NODE2ICS/NODE2IBC"), [0, 1, 0, 2, 0]);
+        assert!(
+            refusal_reasons(&input, &[])
+                .iter()
+                .any(|reason| reason.contains("Bridge Opening"))
+        );
+    }
+
+    #[test]
+    fn connection_and_pump_bpart_truncates_to_16_chars_trimmed() {
+        let mut input = external_reach(&["90", "80"]);
+        input.areas = vec![
+            ("A".into(), AreaKind::Storage),
+            ("B".into(), AreaKind::Storage),
+        ];
+        input.structures = vec![StructureInput {
+            kind: "Connection".into(),
+            connection: "Long Connection Name Over 16".into(),
+            mode: "Weir/Gate/Culverts".into(),
+            us_type: "SA".into(),
+            us_area: "A".into(),
+            ds_type: "SA".into(),
+            ds_area: "B".into(),
+            ..Default::default()
+        }];
+        let conn_only = compile_unchecked(&input, &[]).unwrap();
+        let conn_bpart = conn_only
+            .products
+            .iter()
+            .find(|p| p.path.ends_with("/IBC_CON/BPART"))
+            .unwrap();
+        assert_eq!(conn_bpart.element.size(), 15);
+        assert_eq!(conn_bpart.bytes, b"Long Connection");
+        let conn_name = conn_only
+            .products
+            .iter()
+            .find(|p| p.path.ends_with("/IBC_CON/NAME"))
+            .unwrap();
+        assert_eq!(conn_name.element.size(), 15);
+        assert_eq!(conn_name.bytes, b"Long Connection");
+
+        input.pumps = vec![PumpInput {
+            name: "VeryLongPumpStationName".into(),
+            inlet: PumpEnd {
+                river: String::new(),
+                reach: String::new(),
+                station: String::new(),
+                area: "A".into(),
+                pipe_node: Some(String::new()),
+                distance: Some(0.0),
+            },
+            outlet: PumpEnd {
+                river: String::new(),
+                reach: String::new(),
+                station: String::new(),
+                area: "B".into(),
+                pipe_node: Some(String::new()),
+                distance: Some(0.0),
+            },
+        }];
+        let topology = compile_unchecked(&input, &[]).unwrap();
+        let bpart = topology
+            .products
+            .iter()
+            .find(|p| p.path.ends_with("/IBC_CON/BPART"))
+            .unwrap();
+        assert_eq!(bpart.element.size(), 16);
+        assert_eq!(bpart.bytes, b"Long Connection VeryLongPumpStat");
     }
 }

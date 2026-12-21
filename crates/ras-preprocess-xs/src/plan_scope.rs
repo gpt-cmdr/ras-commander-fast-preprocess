@@ -5,6 +5,9 @@ use std::{fs, path::Path};
 use anyhow::{Context, Result};
 use ras_commander_fast_preprocess_hdf::{GeometryHdf, landcover::read_fixed_strings};
 
+use crate::friction::FrictionMode;
+use crate::geometry::{XS, records, text};
+
 const UNGAGED: &str = "Ungaged Area Lateral Inflow needs native 1D preprocessing";
 const SA_BREACH: &str =
     "Simplified Physical Breach at a storage-area connection needs native 1D preprocessing";
@@ -14,15 +17,34 @@ const UNSTEADY_ENCROACHMENT: &str = "Unsteady Encroachments need native 1D prepr
 struct PlanFeatures {
     geometry: Option<String>,
     geometry_count: usize,
+    unsteady_flow: bool,
+    encroachment_targets: Vec<[String; 3]>,
+    encroachment_errors: Vec<&'static str>,
     ungaged: bool,
     unsteady_encroachment: bool,
+    unsteady_encroach_method1_only: bool,
+    unsteady_encroach_stations: Vec<UnsteadyEncroachStation>,
     sa_breaches: Vec<String>,
     gages: Vec<[String; 3]>,
     invalid_gage: bool,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct UnsteadyEncroachStation {
+    pub river: String,
+    pub reach: String,
+    pub station: String,
+    pub left: f32,
+    pub right: f32,
+}
+
 fn parse_plan(text: &str) -> PlanFeatures {
-    let mut features = PlanFeatures::default();
+    let mut features = PlanFeatures {
+        unsteady_encroach_method1_only: true,
+        ..Default::default()
+    };
+    let mut enc_river = String::new();
+    let mut enc_reach = String::new();
     let mut enabled_connection = None;
     let mut physical_method = false;
     let mut disregard_breaches = false;
@@ -32,12 +54,48 @@ fn parse_plan(text: &str) -> PlanFeatures {
         if key.eq_ignore_ascii_case("Geom File") {
             features.geometry_count += 1;
             features.geometry = Some(value.to_ascii_lowercase());
+        } else if key.eq_ignore_ascii_case("Flow File") {
+            features.unsteady_flow |= numbered_extension(value, b'u');
         } else if key.eq_ignore_ascii_case("Ungaged Area Lateral Inflow") {
             features.ungaged |= !value.is_empty();
-        } else if key.eq_ignore_ascii_case("Unsteady Encroach Base Plan File")
-            || key.eq_ignore_ascii_case("Unsteady Encroach RS")
+        } else if key.eq_ignore_ascii_case("Unsteady Encroach River")
+            || key.eq_ignore_ascii_case("Encroach River")
         {
+            enc_river = value.to_owned();
+        } else if key.eq_ignore_ascii_case("Unsteady Encroach Reach")
+            || key.eq_ignore_ascii_case("Encroach Reach")
+        {
+            enc_reach = value.to_owned();
+        } else if key.eq_ignore_ascii_case("Unsteady Encroach Base Plan File") {
             features.unsteady_encroachment |= !value.is_empty();
+        } else if key.eq_ignore_ascii_case("Unsteady Encroach RS") && !value.is_empty() {
+            features.unsteady_encroachment = true;
+            match encroachment_card(value) {
+                Ok((station, limits)) => {
+                    features.encroachment_targets.push([
+                        enc_river.clone(),
+                        enc_reach.clone(),
+                        station.to_owned(),
+                    ]);
+                    if let Some([left, right]) = limits {
+                        features
+                            .unsteady_encroach_stations
+                            .push(UnsteadyEncroachStation {
+                                river: enc_river.clone(),
+                                reach: enc_reach.clone(),
+                                station: station.to_owned(),
+                                left,
+                                right,
+                            });
+                    } else {
+                        features.unsteady_encroach_method1_only = false;
+                    }
+                }
+                Err(reason) => {
+                    add_reason(&mut features.encroachment_errors, reason);
+                    features.unsteady_encroach_method1_only = false;
+                }
+            }
         } else if key.eq_ignore_ascii_case("Ungaged Area Gage Location") {
             let fields: Vec<_> = value.split(',').map(str::trim).collect();
             match fields.as_slice() {
@@ -78,6 +136,63 @@ fn parse_plan(text: &str) -> PlanFeatures {
     }
     features.gages.sort();
     features
+}
+
+fn add_reason(reasons: &mut Vec<&'static str>, reason: &'static str) {
+    if !reasons.contains(&reason) {
+        reasons.push(reason);
+    }
+}
+
+fn encroachment_card(value: &str) -> Result<(&str, Option<[f32; 2]>), &'static str> {
+    const MALFORMED: &str = "malformed or incomplete unsteady encroachment section card";
+    const LIMITS: &str = "invalid fixed unsteady encroachment limits";
+    let mut fields = value.split(',').map(str::trim);
+    let station = fields.next().ok_or(MALFORMED)?.trim_end_matches('*').trim();
+    let left = fields.next().ok_or(MALFORMED)?;
+    let right = fields.next().ok_or(MALFORMED)?;
+    let method = fields.next().ok_or(MALFORMED)?;
+    if station.is_empty() || method.parse::<u32>().is_err() {
+        return Err(MALFORMED);
+    }
+    if method != "1" {
+        return Ok((station, None));
+    }
+    if left.is_empty() || right.is_empty() {
+        return Err(LIMITS);
+    }
+    let left = left.parse::<f32>().map_err(|_| MALFORMED)?;
+    let right = right.parse::<f32>().map_err(|_| MALFORMED)?;
+    if !left.is_finite() || !right.is_finite() || left >= right {
+        return Err(LIMITS);
+    }
+    Ok((station, Some([left, right])))
+}
+
+fn unresolved_encroachment_target(
+    [river, reach, station]: &[String; 3],
+    sections: &[[&str; 3]],
+) -> Option<&'static str> {
+    let rivers = || sections.iter().filter(|row| row[0] == river);
+    let reaches = || rivers().filter(|row| row[1] == reach);
+    if rivers().next().is_none() {
+        return Some("unsteady encroachment river could not be resolved");
+    }
+    if reaches().next().is_none() {
+        return Some("unsteady encroachment reach could not be resolved");
+    }
+    if !reaches().any(|row| {
+        let saved = row[2].trim_end_matches('*').trim();
+        saved == station
+            || saved
+                .parse::<f64>()
+                .ok()
+                .zip(station.parse::<f64>().ok())
+                .is_some_and(|(a, b)| a.is_finite() && a == b)
+    }) {
+        return Some("unsteady encroachment section station could not be resolved");
+    }
+    None
 }
 
 fn numbered_extension(extension: &str, prefix: u8) -> bool {
@@ -186,6 +301,7 @@ fn supported_ungaged_gages<'a>(
 #[derive(Default)]
 pub struct PlanGeometry {
     pub ungaged_gages: Vec<[String; 3]>,
+    pub unsteady_encroach_stations: Vec<UnsteadyEncroachStation>,
     pub refusals: Vec<&'static str>,
 }
 
@@ -278,16 +394,17 @@ pub fn plan_geometry_for_plan(
         .map(|plan_path| selected_plan_features(hdf.path(), plan_path))
         .transpose()?;
     let file = hdf.file();
-    if !file
-        .dataset("Geometry/Cross Sections/Attributes")
-        .is_ok_and(|ds| ds.shape().first().is_some_and(|&count| count > 0))
-    {
+    let Ok(attributes) = file.dataset(&format!("{XS}/Attributes")) else {
+        return Ok(PlanGeometry::default());
+    };
+    if attributes.shape().first().is_none_or(|&count| count == 0) {
         return Ok(PlanGeometry::default());
     }
     let plans = match selected {
         Some(plan) => vec![plan],
         None => associated_plans(hdf.path())?,
     };
+    let has_selected_plan = selected_plan.is_some();
     let ungaged = plans.iter().any(|plan| plan.ungaged)
         || read_fixed_strings(file, "Geometry/GeomPreprocess/IBC_CON/CIBCTYP")?
             .is_some_and(|codes| codes.iter().any(|code| code.trim() == "UF"));
@@ -298,8 +415,63 @@ pub fn plan_geometry_for_plan(
             Err(_) => geometry.refusals.push(UNGAGED),
         }
     }
-    if plans.iter().any(|plan| plan.unsteady_encroachment) {
+    // Keep fail-closed refusal when --plan is omitted and any associated plan enables
+    // unsteady encroachment, while populating parsed Method 1 stations when a single plan
+    // is explicitly selected.
+    let hdf_has_encroachment = file
+        .dataset("Geometry/Cross Sections/Encroachment_L_R")
+        .is_ok();
+    let active_encroachment =
+        hdf_has_encroachment || plans.iter().any(|plan| plan.unsteady_encroachment);
+    if active_encroachment {
+        if has_selected_plan
+            && plans.len() == 1
+            && plans[0].unsteady_encroach_method1_only
+            && !plans[0].unsteady_encroach_stations.is_empty()
+        {
+            geometry.unsteady_encroach_stations = plans[0].unsteady_encroach_stations.clone();
+        }
+        // Keep refusal active for all methods until Method 1 XS vertical-wall clipping and
+        // Encroachment_L_R emission are wired and verified.
         geometry.refusals.push(UNSTEADY_ENCROACHMENT);
+        for reason in plans.iter().flat_map(|plan| &plan.encroachment_errors) {
+            add_reason(&mut geometry.refusals, reason);
+        }
+    }
+    let targets = || plans.iter().flat_map(|plan| &plan.encroachment_targets);
+    let unsteady_flow = plans.iter().any(|plan| plan.unsteady_flow);
+    if (unsteady_flow || targets().next().is_some())
+        && let Ok(rows) = records(&attributes)
+    {
+        if targets().next().is_some() {
+            let sections: Vec<_> = rows
+                .iter()
+                .filter_map(|row| {
+                    Some([
+                        text(row, "River").ok()?,
+                        text(row, "Reach").ok()?,
+                        text(row, "RS").ok()?,
+                    ])
+                })
+                .collect();
+            for target in targets() {
+                if let Some(reason) = unresolved_encroachment_target(target, &sections) {
+                    add_reason(&mut geometry.refusals, reason);
+                }
+            }
+        }
+        if unsteady_flow
+            && rows.iter().any(|row| {
+                text(row, "Friction Mode")
+                    .is_ok_and(|mode| FrictionMode::from_label(mode) == FrictionMode::VerticalFlow)
+            })
+        {
+            // The section is already outside the supported friction modes.
+            add_reason(
+                &mut geometry.refusals,
+                "vertical-variation Manning's n under an unsteady plan",
+            );
+        }
     }
     let mut breach_connections = plans.iter().flat_map(|plan| &plan.sa_breaches);
     if breach_connections.clone().next().is_some()
@@ -437,6 +609,8 @@ mod tests {
 
         assert!(selected_plan_features(&geom, &p03_wrong_geom).is_err());
         assert!(selected_plan_features(&geom, &p04_dup_geom).is_err());
+        fs::write(&p04_dup_geom, "Geom File=g02\nGeom File=g02\n").unwrap();
+        assert!(selected_plan_features(&geom, &p04_dup_geom).is_err());
         assert!(selected_plan_features(&geom, &other_stem).is_err());
         assert!(selected_plan_features(&geom, &outside).is_err());
         assert!(selected_plan_features(&geom, &dir.join("Model.p99")).is_err());
@@ -466,5 +640,13 @@ mod tests {
             .unsteady_encroachment
         );
         assert!(!parse_plan("Unsteady Encroach Base Plan File= \r\n").unsteady_encroachment);
+        let method1 = parse_plan(
+            "Geom File=g01\r\nEncroach River=Beaver Creek\r\nEncroach Reach=Kentwood\r\nUnsteady Encroach RS=5.4     ,440,1148.06, 1 ,,,,,,\r\n",
+        );
+        assert!(method1.unsteady_encroachment);
+        assert!(method1.unsteady_encroach_method1_only);
+        assert_eq!(method1.unsteady_encroach_stations.len(), 1);
+        assert_eq!(method1.unsteady_encroach_stations[0].left, 440.0);
+        assert_eq!(method1.unsteady_encroach_stations[0].right, 1148.06);
     }
 }

@@ -234,18 +234,10 @@ fn bald_eagle_lock_haven_deck_only() -> Result<()> {
     assert_eq!(stored.len(), 50);
     assert_eq!(
         submerged_pattern,
-        "111111111111111111111v1111vvvvv00000001vv11v111111"
+        "111111111111111111111v1111vvvv1vvvvvvv1vv11v111111"
     );
-    assert_eq!(packed_info.len(), native_info.len());
-    assert_eq!(
-        packed_info
-            .iter()
-            .zip(native_info)
-            .filter(|(a, b)| a == b)
-            .count(),
-        32
-    );
-    assert_eq!(packed_values.len(), 862);
+    assert_eq!(packed_info, native_info);
+    assert_eq!(packed_values.len(), native_values.len());
     Ok(())
 }
 
@@ -557,7 +549,7 @@ fn generated_stored_curves() -> Result<()> {
         (
             "beaver-slope-3",
             Friction::GeometricMean,
-            "11111111111111111111111111111111111111v11v11vvvvvv",
+            "11111111111111111111111111111111111111v11111111111",
             false,
         ),
         (
@@ -575,7 +567,7 @@ fn generated_stored_curves() -> Result<()> {
         (
             "beaver-momentum",
             Friction::AverageConveyance,
-            "1111111111111111111111111111111111vvv111v111111111",
+            "11111111111111111111111111111111111111111111111111",
             false,
         ),
     ] {
@@ -918,5 +910,32 @@ fn beaver_momentum_table_target() -> Result<()> {
         .base(f32::from_bits(0x4352_f100), flow)
         .expect("above row 0");
     assert_eq!(base.force.to_bits(), 0x4512_ca48, "face base");
+    Ok(())
+}
+
+#[test]
+fn beaver_wspro_generates_bridge_curves() -> Result<()> {
+    let path = root().join("beaver-wspro").join("beaver.g01.hdf");
+    if !path.is_file() {
+        fixture_policy::missing(format_args!("bridge HTAB {}", path.display()));
+        return Ok(());
+    }
+    let hdf = GeometryHdf::open(&path)?;
+    let bridge = read_bridges(&hdf, Friction::AverageConveyance)?
+        .into_iter()
+        .find(|(id, _)| id == KENTWOOD)
+        .expect("Beaver Creek bridge present")
+        .1?;
+    assert!(bridge.methods.wspro);
+    assert_eq!(bridge.methods.selected, 3);
+    let mut solver = BridgeSolver::new(&bridge, false)?;
+    let free = solver.free_flow(50)?;
+    let curves = solver.submerged(&free, 50, 20, 220.0)?;
+    let (native_info, native_values) = table(&path, KENTWOOD)?;
+    assert_eq!(free.flow.len(), usize::try_from(native_info[1])?);
+    assert_eq!(curves.len() + 1, native_info.len() / 2);
+    assert_eq!(free.headwater[0].to_bits(), native_values[1].to_bits());
+    assert!(free.calls.iter().any(|call| call.method as i32 == 3));
+    assert!(free.headwater.iter().all(|stage| stage.is_finite()));
     Ok(())
 }

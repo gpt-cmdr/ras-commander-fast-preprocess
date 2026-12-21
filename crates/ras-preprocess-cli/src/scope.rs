@@ -60,7 +60,7 @@ pub const SA_2D_REASON: &str = "sa-2d-refused";
 /// - `2d-connections`: an SA/2D connection whose both sides are 2D flow areas (a 2D/2D
 ///   connection, or one inside a single area such as a dam), weir or bridge-opening mode. Its
 ///   line is a mesh breakline; the native 2D tables do not depend on the structure, and the
-///   engine is bitwise on Scott AFB (37), LWI Vermilion (615), Bald Eagle g02, g03, g09 and
+///   engine is bitwise on Scott AFB (37), Vermilion (615), Bald Eagle g02, g03, g09 and
 ///   g11. Its own tables are kept as stored: Ras.exe writes `Default Weir Connectivity` at text
 ///   conversion; for a 2D bridge, RAS Mapper writes the `2DBR *` tables at geometry
 ///   completion and RasGeomPreprocess the family of curves. `structures` regenerates the six
@@ -90,7 +90,7 @@ pub const SA_2D_REASON: &str = "sa-2d-refused";
 ///   [`Scope::sa_2d_qualified`], issue #2): `all` computes the 2D tables and
 ///   `Geometry/Storage Areas/Polygon Area`, keeping authored `Volume Elevation` curves,
 ///   `Default Weir Connectivity`, and `GeomPreprocess` as stored. Validated bitwise on Bald Eagle
-///   g01, g12, and g13 in both HEC-RAS 7.0.1 and 7.0.2 (and LWI ELC 2D tables). Like pure 2D and
+///   g01, g12, and g13 in both HEC-RAS 7.0.1 and 7.0.2 (and the ELC 2D tables). Like pure 2D and
 ///   `2d-connections`, root `File Version` warnings and strict `--require-supported-version`
 ///   enforcement are handled by [`crate::version`]. RAS Mapper recomputes can retain 6.x labels.
 ///   Completed US survey foot geometries can also regenerate Deficit & Constant infiltration
@@ -184,6 +184,17 @@ fn is_mixed_sa_2d(features: &GeometryFeatures, has_2d_areas: bool) -> bool {
     !has_river && has_sa
 }
 
+/// Staged fail-closed admission gates for mixed 1D/2D river geometries.
+/// All fields default to `false` until per-target verification lifts them.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct MixedRiverAdmission {
+    pub allow_multi_2d_areas: bool,
+    pub allow_storage_areas: bool,
+    pub allow_inline_structures: bool,
+    pub allow_qualified_bridges: bool,
+    pub allow_sa_2d_connections: bool,
+}
+
 /// Mixed river write-back is admitted provisionally for the single-reach,
 /// single-mesh 7.0.2 layout. The computed 1D tables and lateral map are then
 /// checked against the completed geometry before any bundle is written.
@@ -191,9 +202,11 @@ fn mixed_river_candidate(
     features: &GeometryFeatures,
     file_version: Option<&str>,
     areas: usize,
+    qualified: QualifiedStructures,
+    policy: MixedRiverAdmission,
 ) -> bool {
     file_version == Some(XS_FILE_VERSION)
-        && areas == 1
+        && (areas == 1 || (policy.allow_multi_2d_areas && areas > 1))
         && features.count(Component::RiverReaches) == 1
         && features.count(Component::CrossSections) > 0
         && features.count(Component::LateralStructures) > 0
@@ -204,6 +217,40 @@ fn mixed_river_candidate(
                     Component::RiverReaches
                         | Component::CrossSections
                         | Component::LateralStructures
+                )
+                || (policy.allow_storage_areas && f.component == Component::StorageAreas)
+                || (policy.allow_inline_structures && f.component == Component::InlineStructures)
+                || (policy.allow_qualified_bridges
+                    && qualified.bridge
+                    && f.component == Component::Bridges)
+                || (policy.allow_sa_2d_connections
+                    && matches!(
+                        f.component,
+                        Component::StorageAreaConnections | Component::TwoDConnections
+                    ))
+        })
+}
+
+/// The proved mixed bridge layout has one mesh, one inline structure, one storage
+/// area and two lateral weirs. Structure and bridge properties are checked separately.
+pub(crate) fn mixed_bridge_layout(features: &GeometryFeatures, areas: usize) -> bool {
+    areas == 1
+        && features.count(Component::RiverReaches) == 1
+        && features.count(Component::CrossSections) > 0
+        && features.count(Component::InlineStructures) == 1
+        && features.count(Component::StorageAreas) == 1
+        && features.count(Component::LateralStructures) == 2
+        && features.count(Component::Bridges) == 1
+        && features.features.iter().all(|f| {
+            f.count == 0
+                || matches!(
+                    f.component,
+                    Component::RiverReaches
+                        | Component::CrossSections
+                        | Component::InlineStructures
+                        | Component::StorageAreas
+                        | Component::LateralStructures
+                        | Component::Bridges
                 )
         })
 }
@@ -915,9 +962,21 @@ impl Scope {
         // The 1D river components are qualified only in a 1D-only 7.0.2 geometry; pure SA + 2D
         // geometries (no 1D river components) are qualified in both 7.0.1 and 7.0.2 subject to
         // `sa_2d_refusals`.
+        let mixed_bridge = accept_mixed
+            && allow.is_empty()
+            && file_version.as_deref() == Some(XS_FILE_VERSION)
+            && qualified.bridge
+            && mixed_bridge_layout(&features, area_count);
         let mixed_river = accept_mixed
             && allow.is_empty()
-            && mixed_river_candidate(&features, file_version.as_deref(), area_count);
+            && (mixed_bridge
+                || mixed_river_candidate(
+                    &features,
+                    file_version.as_deref(),
+                    area_count,
+                    qualified,
+                    MixedRiverAdmission::default(),
+                ));
         let one_d_note = if mixed_river {
             None
         } else {
@@ -963,7 +1022,9 @@ impl Scope {
             && file_version.as_deref() == Some(PIPE_FILE_VERSION);
         let (mut refused, mut allowed) = (Vec::new(), Vec::new());
         for f in &features.features {
-            if qualified.bridge && f.component == Component::Bridges {
+            if (qualified.bridge && f.component == Component::Bridges)
+                || (mixed_bridge && f.component == Component::InlineStructures)
+            {
                 continue;
             }
             let sa_form_refused = all_sa_2d_refusals
@@ -1311,13 +1372,29 @@ mod tests {
             (Component::LateralStructures, 2),
         ];
         let input = features(&supported);
-        assert!(mixed_river_candidate(&input, Some(XS_FILE_VERSION), 1));
+        let default_q = QualifiedStructures::default();
+        let default_p = MixedRiverAdmission::default();
+        assert!(mixed_river_candidate(
+            &input,
+            Some(XS_FILE_VERSION),
+            1,
+            default_q,
+            default_p
+        ));
         assert!(!mixed_river_candidate(
             &input,
             Some("HEC-RAS 7.0.1 June 2026"),
-            1
+            1,
+            default_q,
+            default_p
         ));
-        assert!(!mixed_river_candidate(&input, Some(XS_FILE_VERSION), 2));
+        assert!(!mixed_river_candidate(
+            &input,
+            Some(XS_FILE_VERSION),
+            2,
+            default_q,
+            default_p
+        ));
         for component in [
             Component::Bridges,
             Component::InlineStructures,
@@ -1328,9 +1405,44 @@ mod tests {
             assert!(!mixed_river_candidate(
                 &features(&counts),
                 Some(XS_FILE_VERSION),
-                1
+                1,
+                default_q,
+                default_p
             ));
         }
+    }
+
+    #[test]
+    fn mixed_bridge_layout_requires_one_reach_mesh_and_bridge() {
+        let counts = [
+            (Component::RiverReaches, 1),
+            (Component::CrossSections, 89),
+            (Component::InlineStructures, 1),
+            (Component::StorageAreas, 1),
+            (Component::LateralStructures, 2),
+            (Component::Bridges, 1),
+        ];
+        assert!(mixed_bridge_layout(&features(&counts), 1));
+        assert!(!mixed_bridge_layout(&features(&counts), 2));
+
+        for (component, unsupported) in [
+            (Component::RiverReaches, 2),
+            (Component::Bridges, 2),
+            (Component::Bridges, 8),
+            (Component::InlineStructures, 0),
+            (Component::StorageAreas, 0),
+            (Component::LateralStructures, 1),
+        ] {
+            let mut altered = counts;
+            altered.iter_mut().find(|(c, _)| *c == component).unwrap().1 = unsupported;
+            assert!(
+                !mixed_bridge_layout(&features(&altered), 1),
+                "{component:?}: {unsupported}"
+            );
+        }
+        let mut with_connection = counts.to_vec();
+        with_connection.push((Component::StorageAreaConnections, 1));
+        assert!(!mixed_bridge_layout(&features(&with_connection), 1));
     }
 
     #[test]

@@ -45,24 +45,26 @@ const AUTHORED: &[&str] = &[
 // Separate inventory so existing non-bridge bundles keep their input contract.
 const BRIDGE_AUTHORED: &[&str] = &[
     "Geometry/Structures/Bridge Coefficient Attributes",
+    "Geometry/Structures/Abutment Attributes",
+    "Geometry/Structures/Abutment Data",
     "Geometry/Structures/Pier Attributes",
     "Geometry/Structures/Pier Data",
 ];
 
-#[derive(PartialEq, Eq, Serialize)]
+#[derive(Clone, PartialEq, Eq, Serialize)]
 pub struct SourceInputs {
     units_system: Option<String>,
     datasets: BTreeMap<&'static str, Option<DatasetInput>>,
 }
 
-#[derive(PartialEq, Eq, Serialize)]
+#[derive(Clone, PartialEq, Eq, Serialize)]
 struct DatasetInput {
     shape: Vec<u64>,
     datatype: InputDatatype,
     sha256: String,
 }
 
-#[derive(PartialEq, Eq, Serialize)]
+#[derive(Clone, PartialEq, Eq, Serialize)]
 #[serde(untagged)]
 enum InputDatatype {
     Scalar(String),

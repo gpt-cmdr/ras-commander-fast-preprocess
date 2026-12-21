@@ -26,7 +26,7 @@ use ras_commander_fast_preprocess_stage4::{DEFAULT_CACHE_BYTES, Terrain, run_are
 
 const FIXTURES: &[(&str, &str)] = &[
     ("ether_hollow_701", "EtherHollow.g01.hdf"),
-    ("cummins_ebfe_701", "Cummins2D.g01.hdf"),
+    ("cummins_ble_701", "Cummins2D.g01.hdf"),
     ("weise_701", "Weise.g08.hdf"),
     ("bald_eagle_701", "BaldEagleDamBrk.g09.hdf"),
 ];
@@ -108,7 +108,7 @@ fn stage4_native_parity() {
     let root = root();
     let mut ran = 0;
     for (fixture, geometry) in FIXTURES {
-        let dir = root.join(fixture);
+        let dir = root.join(fixture_policy::stored_path(fixture));
         if !selected(fixture) {
             continue;
         }

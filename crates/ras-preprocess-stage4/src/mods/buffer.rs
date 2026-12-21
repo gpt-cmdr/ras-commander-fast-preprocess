@@ -131,9 +131,8 @@ fn add_path(path: &[IntPoint]) -> Option<(Path, usize)> {
 /// Buffer `rings` (each a list of stored vertices, closed or not) outward by `delta` integer
 /// units. Returns the buffered rings in model coordinates, each closed (first point repeated).
 pub fn buffer_polygon(rings: &[Vec<[f64; 2]>], delta: f64) -> Vec<Vec<[f64; 2]>> {
-    // Native `GeoProcessing::BufferPolygon` calls `ConvertSimplePolygonToClipperPoints`, which
-    // iterates `MultiPoint` from `Count - 1` down to `0` across ALL parts flattened into one
-    // single path, and passes that single path to `ClipperOffset.AddPath(..., jtSquare, etClosedPolygon)`.
+    // Native polygon buffering flattens all parts in reverse vertex order into one single
+    // offset path with square joins.
     let ints: Path = rings
         .iter()
         .flatten()
@@ -213,7 +212,7 @@ mod tests {
 
     #[test]
     fn multipart_flattens_into_single_buffered_path() {
-        // Native `GeoProcessing::BufferPolygon` flattens all parts into a single Clipper path,
+        // Native polygon buffering flattens all parts into a single offset path,
         // producing a zero-width bridge that buffers to a 2e-5 strip connecting the parts.
         let islands = vec![
             vec![

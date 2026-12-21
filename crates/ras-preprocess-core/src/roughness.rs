@@ -993,3 +993,83 @@ mod tests {
         assert_eq!(prof[0], vec![[0.0, 0.03], [156.0, 0.08]]);
     }
 }
+
+#[cfg(test)]
+mod polyline_boundary_tests {
+    use super::*;
+    use crate::landcover::{Classification, face_chord_midpoint};
+
+    fn profiles(polylines: &[Vec<[f64; 2]>]) -> Vec<Vec<[f32; 2]>> {
+        let cls = Classification::new([(1, "Woods".into()), (2, "Soil".into())]);
+        let table = ManningsTable::new(cls, vec![0.03, 0.08], &[], vec![], vec![]);
+        let inputs = PolylineInputs {
+            polylines,
+            tiles: RasterGrid::new(1, 2, 512., 0., 256., 0.),
+            table: &table,
+            regions: &[],
+            replace_nodata: 0.04,
+            horizontal_decimal_places: 1,
+        };
+        extract_mannings_n_polylines(&inputs, |_, col, _, samples| {
+            samples.resize((TILE_SIZE * TILE_SIZE) as usize, col + 1);
+        })
+    }
+
+    #[test]
+    fn perimeter_station_includes_dogleg_and_repeated_vertex_adds_no_length() {
+        let faces = [
+            vec![[100., 100.], [100., 180.], [400., 180.]],
+            vec![[100., 100.], [100., 180.], [100., 180.], [400., 180.]],
+            vec![[100., 100.], [100., 100.]],
+        ];
+        let midpoint = face_chord_midpoint(faces[0][0], faces[0][2]);
+        assert_eq!(midpoint, [250., 140.]);
+        let output = profiles(&faces);
+        assert_eq!(output[0], [[0., 0.03], [236., 0.08]]);
+        assert_eq!(output[1], output[0]);
+        assert_eq!(output[2], [[0., 0.03]]);
+    }
+
+    #[test]
+    fn partial_and_missing_raster_intervals_start_at_zero() {
+        let faces = [
+            vec![[-10., 100.], [-2., 100.]],
+            vec![[-10., 100.], [10., 100.]],
+            vec![[506., 100.], [518., 100.]],
+        ];
+        let output = profiles(&faces);
+        assert_eq!(output[0], [[0., 0.04]]);
+        assert_eq!(output[1], [[0., 0.03]]);
+        assert_eq!(output[2], [[0., 0.08], [6., 0.04]]);
+    }
+
+    #[test]
+    fn corner_ties_visit_the_column_neighbor_first_in_each_direction() {
+        let grid = RasterGrid::new(2, 2, 2., 0., 2., 0.);
+        let cells = |a, b| {
+            let mut result = Vec::new();
+            compute_cells(&grid, Seg { a, b }, |r, c| result.push((r, c)));
+            result
+        };
+        let lower = [0.5, 0.5];
+        let upper = [1.5, 1.5];
+        assert_eq!(cells(lower, upper), [(1, 0), (1, 1), (0, 1)]);
+        assert_eq!(cells(upper, lower), [(0, 1), (0, 0), (1, 0)]);
+        assert_eq!(
+            cells(lower, [1.5, 1.5_f64.next_up()]),
+            [(1, 0), (0, 0), (0, 1)]
+        );
+    }
+
+    #[test]
+    fn equal_start_intervals_keep_their_input_order() {
+        let first = Piece::new(2., 3., 3, 0.07, -1);
+        let second = Piece::new(2., 3., 1, 0.05, -1);
+        let earlier = Piece::new(1., 2., 2, 0.03, -1);
+        for (a, b) in [(first, second), (second, first)] {
+            let mut pieces = [a, earlier, b];
+            sort_by_start(&mut pieces);
+            assert_eq!(pieces, [earlier, a, b]);
+        }
+    }
+}

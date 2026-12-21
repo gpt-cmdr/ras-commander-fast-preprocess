@@ -16,7 +16,8 @@ use anyhow::{Context, Result, bail, ensure};
 use ras_commander_fast_preprocess_hdf::{GeometryHdf, attrs::AttrValue, reader::AreaParts};
 use ras_commander_fast_preprocess_stage4::stage1::FacePolylines;
 
-use crate::input::{distance, records, rows, text};
+use crate::input::{records, rows, text};
+use crate::offset::{plain_sides, pow_length};
 use crate::output::{Dataset, Products, compound};
 use crate::shape::Point;
 use crate::surface::{cell_edges, contains_cell};
@@ -54,18 +55,19 @@ pub fn build(geom: &GeometryHdf) -> Result<Option<Products>> {
         rows::<f64, 2>(file, &format!("{PUMPS}/Centerline Points"))?
     };
     let areas = geom.flow_area_records()?;
-    ensure!(
-        info.is_empty() || pumps.len() == info.len(),
-        "pump centerline count does not match pump count; a mix of pumps with and without centerlines has not been observed"
-    );
     let mut cells = [Vec::new(), Vec::new()];
     for (index, pump) in pumps.iter().enumerate() {
         let pump_name = text(pump, "Name")?;
         // There is no default route: the flag only records a missing centerline, and the
         // managed connectivity reads the stored polyline whatever the flag says.
+        let has_default = pump
+            .get("Default Centerline")
+            .and_then(AttrValue::as_i64)
+            .unwrap_or(0)
+            != 0;
         let centerline = info
             .get(index)
-            .filter(|&&[_, count, ..]| count > 0)
+            .filter(|&&[_, count, ..]| count > 0 && !(has_default && count < 2))
             .copied();
         let group_id = usize::try_from(id(pump, "Pump Group ID")?)?;
         let group = groups.get(group_id).context("invalid Pump Group ID")?;
@@ -100,11 +102,7 @@ pub fn build(geom: &GeometryHdf) -> Result<Option<Products>> {
             let line = points
                 .get(start..start + usize::try_from(count)?)
                 .context("invalid pump centerline point range")?;
-            let (endpoint, next) = match end {
-                0 => (line[0], line[1]),
-                _ => (line[line.len() - 1], line[line.len() - 2]),
-            };
-            let ranges = cell_ranges(geom, &area.name, area.cell_count, endpoint, next, width)
+            let ranges = cell_ranges(geom, &area.name, area.cell_count, line, end == 0, width)
                 .with_context(|| format!("pump {pump_name:?} {side} ({area_name:?})"))?;
             for (cell, stations) in ranges {
                 let ids = [
@@ -196,33 +194,60 @@ fn id(record: &std::collections::BTreeMap<String, AttrValue>, name: &str) -> Res
         .with_context(|| format!("pump attributes missing integer {name:?}"))
 }
 
+fn end_segment(deduped: &[Point], upstream: bool, width: f64) -> Result<[Point; 2]> {
+    let [left, right] = plain_sides(deduped, width)?;
+    let (a, b) = if upstream {
+        (
+            left.first().context("empty left pump offset")?,
+            right.first().context("empty right pump offset")?,
+        )
+    } else {
+        (
+            left.last().context("empty left pump offset")?,
+            right.last().context("empty right pump offset")?,
+        )
+    };
+    Ok([[a[0], a[1]], [b[0], b[1]]])
+}
+
 fn cell_ranges(
     geom: &GeometryHdf,
     area_name: &str,
     real_cells: Option<i64>,
-    endpoint: Point,
-    next: Point,
+    line: &[Point],
+    upstream: bool,
     width: f32,
 ) -> Result<Vec<(i32, [f32; 2])>> {
     let area = geom.read_area_parts(Some(area_name), AreaParts::TOPOLOGY)?;
     let faces = FacePolylines::from_area(&area)?;
-    let count = usize::try_from(real_cells.context("missing real 2D cell count")?)?;
+    let count = usize::try_from(
+        real_cells
+            .or_else(|| {
+                area.infer_real_cell_count()
+                    .and_then(|n| i64::try_from(n).ok())
+            })
+            .context("missing real 2D cell count")?,
+    )?;
     let spans = area
         .cells_face_and_orientation
         .info
         .get(..count)
         .context("2D cell count exceeds topology")?;
-    let length = distance(endpoint, next);
+    let mut deduped = Vec::with_capacity(line.len());
+    for &p in line {
+        if deduped
+            .last()
+            .is_none_or(|&q: &Point| pow_length(p[0] - q[0], p[1] - q[1]) >= f64::from(0.001f32))
+        {
+            deduped.push(p);
+        }
+    }
     ensure!(
-        length.is_finite() && length > 0.0,
-        "invalid pump centerline end segment"
+        deduped.len() >= 2,
+        "invalid pump centerline after deduplication"
     );
-    let radius = f64::from(width) / 2.0;
-    let dx = (next[1] - endpoint[1]) / length * radius;
-    let dy = (endpoint[0] - next[0]) / length * radius;
-    let a = [endpoint[0] - dx, endpoint[1] - dy];
-    let b = [endpoint[0] + dx, endpoint[1] + dy];
-    let length = distance(a, b);
+    let [a, b] = end_segment(&deduped, upstream, f64::from(width))?;
+    let length = pow_length(b[0] - a[0], b[1] - a[1]);
     let ab = sub(b, a);
     ensure!(
         length > 0.0,
@@ -250,13 +275,24 @@ fn cell_ranges(
         cuts.sort_by(f64::total_cmp);
         cuts.dedup();
         let index = i32::try_from(index)?;
+        // Emit at most one station interval per cell using the extremes of
+        // intersecting subintervals, matching native concave-cell clipping.
+        let mut cell_span: Option<[f64; 2]> = None;
         for interval in cuts.windows(2) {
             let [start, finish] = [interval[0], interval[1]];
             let mid = (start + finish) / 2.0;
             let p = [a[0] + mid * ab[0], a[1] + mid * ab[1]];
             if contains_cell(&area, &faces, span, p)? {
-                ranges.push((index, [start * length, finish * length]));
+                let s = start * length;
+                let f = finish * length;
+                cell_span = Some(match cell_span {
+                    Some([lo, hi]) => [lo.min(s), hi.max(f)],
+                    None => [s, f],
+                });
             }
+        }
+        if let Some(span_m) = cell_span {
+            ranges.push((index, span_m));
         }
     }
     let covered: f64 = ranges.iter().map(|(_, [a, b])| b - a).sum();

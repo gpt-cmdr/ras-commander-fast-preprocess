@@ -207,7 +207,7 @@ impl RasterGrid {
         Some((min_row, max_row))
     }
 
-    /// The rows and columns covering a box, clamped to the grid (`limitToRaster`).
+    /// The rows and columns covering a box, clamped to the grid.
     pub fn row_col_range(&self, min_x: f64, max_x: f64, min_y: f64, max_y: f64) -> RowColRange {
         RowColRange {
             min_col: if min_x <= self.min_x {
@@ -277,6 +277,8 @@ impl RasterGrid {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Polygon {
     pub points: Vec<[f64; 2]>,
+    /// Additional rings (extra outer parts or interior holes) for multipart polygons.
+    pub extra_parts: Vec<Vec<[f64; 2]>>,
     pub min_x: f64,
     pub max_x: f64,
     pub min_y: f64,
@@ -294,6 +296,28 @@ impl Polygon {
         }
         let mut p = Self {
             points,
+            extra_parts: Vec::new(),
+            ..Default::default()
+        };
+        p.update_extent();
+        p
+    }
+
+    /// Build a single- or multi-part polygon (outer rings and interior holes).
+    pub fn from_parts(mut parts: Vec<Vec<[f64; 2]>>) -> Self {
+        for ring in &mut parts {
+            if let (Some(&first), Some(&last)) = (ring.first(), ring.last())
+                && first != last
+            {
+                ring.push(first);
+            }
+        }
+        let mut iter = parts.into_iter();
+        let points = iter.next().unwrap_or_default();
+        let extra_parts = iter.collect();
+        let mut p = Self {
+            points,
+            extra_parts,
             ..Default::default()
         };
         p.update_extent();
@@ -303,6 +327,7 @@ impl Polygon {
     /// Reuse the allocation for another ring.
     pub fn assign(&mut self, points: impl IntoIterator<Item = [f64; 2]>) {
         self.points.clear();
+        self.extra_parts.clear();
         self.points.extend(points);
         if let (Some(&first), Some(&last)) = (self.points.first(), self.points.last())
             && first != last
@@ -314,7 +339,11 @@ impl Polygon {
 
     fn update_extent(&mut self) {
         let (mut min_x, mut max_x, mut min_y, mut max_y) = (f64::NAN, f64::NAN, f64::NAN, f64::NAN);
-        for (i, p) in self.points.iter().enumerate() {
+        let all_pts = self
+            .points
+            .iter()
+            .chain(self.extra_parts.iter().flat_map(|r| r.iter()));
+        for (i, p) in all_pts.enumerate() {
             if i == 0 {
                 (min_x, max_x, min_y, max_y) = (p[0], p[0], p[1], p[1]);
                 continue;
@@ -341,39 +370,42 @@ impl Polygon {
     /// Native polygon area: trapezoids against the minimum y, summed in vertex order and halved.
     /// Positive for the clockwise rings native Stage 4 builds.
     pub fn area(&self) -> f64 {
-        let n = self.points.len();
-        if n < 2 {
-            return 0.0;
+        let mut total = 0.0;
+        for ring in std::iter::once(&self.points).chain(self.extra_parts.iter()) {
+            let n = ring.len();
+            if n < 2 {
+                continue;
+            }
+            let mut sum = 0.0;
+            for j in 0..n - 1 {
+                let a = ring[j];
+                let b = ring[j + 1];
+                let dx = b[0] - a[0];
+                sum += ((a[1] - self.min_y) + (b[1] - self.min_y)) * dx;
+            }
+            total += sum * 0.5;
         }
-        let mut sum = 0.0;
-        for j in 0..n - 1 {
-            let a = self.points[j];
-            let b = self.points[j + 1];
-            let dx = b[0] - a[0];
-            sum += ((a[1] - self.min_y) + (b[1] - self.min_y)) * dx;
-        }
-        sum *= 0.5;
-        0.0 + sum
+        0.0 + total
     }
 
-    /// Next vertex along the closed ring; past the closing vertex it wraps to vertex 1.
+    /// Next vertex along a closed ring; past the closing vertex it wraps to vertex 1.
     #[inline]
-    fn next_index(&self, i: usize) -> usize {
-        if i + 1 == self.points.len() { 1 } else { i + 1 }
+    fn ring_next(ring: &[[f64; 2]], i: usize) -> usize {
+        if i + 1 == ring.len() { 1 } else { i + 1 }
     }
 
-    /// Previous vertex; before vertex 0 it wraps to the last distinct vertex.
+    /// Previous vertex along a closed ring; before vertex 0 it wraps to the last distinct vertex.
     #[inline]
-    fn previous_index(&self, i: usize) -> usize {
-        if i == 0 { self.points.len() - 2 } else { i - 1 }
+    fn ring_prev(ring: &[[f64; 2]], i: usize) -> usize {
+        if i == 0 { ring.len() - 2 } else { i - 1 }
     }
 
-    /// Whether the ring passes vertically through vertex `i` (its neighbours lie on opposite
+    /// Whether a ring passes vertically through vertex `i` (its neighbours lie on opposite
     /// sides of its y), with the native tie rules for horizontal neighbours.
-    fn is_vertex_vertically_between_neighbors(&self, i: usize) -> bool {
-        let y = self.points[i][1];
-        let dn = self.points[self.next_index(i)][1] - y;
-        let dp = self.points[self.previous_index(i)][1] - y;
+    fn ring_vertex_between(ring: &[[f64; 2]], i: usize) -> bool {
+        let y = ring[i][1];
+        let dn = ring[Self::ring_next(ring, i)][1] - y;
+        let dp = ring[Self::ring_prev(ring, i)][1] - y;
         if dn == 0.0 && dp == 0.0 {
             return false;
         }
@@ -415,73 +447,79 @@ impl Polygon {
         let max_x = grid.max_x;
         let data = &mut scratch.rows;
 
-        for k in 0..self.points.len() - 1 {
-            let a = self.points[k];
-            let b = self.points[k + 1];
-            let mut dy = b[1] - a[1];
-            if dy == 0.0 {
+        // Accumulate scanline intersections across all parts (outer rings and holes)
+        // into the same row buffers, then sort and apply the even-odd fill rule.
+        for ring in std::iter::once(&self.points).chain(self.extra_parts.iter()) {
+            if ring.len() < 2 {
                 continue;
             }
-            // (y1, x1) is the lower end, vertex `low`; (y2, x2) the upper end, vertex `high`.
-            let (mut y1, x1, mut y2, x2, low, high);
-            if dy > 0.0 {
-                (y1, x1, y2, x2) = (a[1], a[0], b[1], b[0]);
-                low = k;
-                high = self.next_index(low);
-            } else {
-                (y1, x1, y2, x2) = (b[1], b[0], a[1], a[0]);
-                dy = -dy;
-                high = k;
-                low = self.next_index(high);
-            }
-            let Some((min_row, max_row)) = grid.rows_in_range(y1, y2) else {
-                continue;
-            };
-            let slope = (x2 - x1) / dy;
-            let cy = grid.cell_center_y(min_row);
-            if y2 == cy {
-                y2 -= eps;
-            }
-            if y1 == cy {
-                y1 -= eps;
-            }
-            let row = &mut data[min_row as usize];
-            if y2 == cy {
-                if x2 < max_x {
-                    vertex_crossing(row, x2, self.is_vertex_vertically_between_neighbors(high));
+            for k in 0..ring.len() - 1 {
+                let a = ring[k];
+                let b = ring[k + 1];
+                let mut dy = b[1] - a[1];
+                if dy == 0.0 {
+                    continue;
                 }
-            } else if y1 == cy {
-                if x1 < max_x {
-                    vertex_crossing(row, x1, self.is_vertex_vertically_between_neighbors(low));
+                let (mut y1, x1, mut y2, x2, low, high);
+                if dy > 0.0 {
+                    (y1, x1, y2, x2) = (a[1], a[0], b[1], b[0]);
+                    low = k;
+                    high = Self::ring_next(ring, low);
+                } else {
+                    (y1, x1, y2, x2) = (b[1], b[0], a[1], a[0]);
+                    dy = -dy;
+                    high = k;
+                    low = Self::ring_next(ring, high);
                 }
-            } else if y2 > cy && y1 < cy {
-                let x = x1 + (cy - y1) * slope;
-                if x < max_x {
-                    row.push(x);
+                let Some((min_row, max_row)) = grid.rows_in_range(y1, y2) else {
+                    continue;
+                };
+                let slope = (x2 - x1) / dy;
+                let cy = grid.cell_center_y(min_row);
+                if y2 == cy {
+                    y2 -= eps;
                 }
-            }
-            if max_row <= min_row {
-                continue;
-            }
-            let cy = grid.cell_center_y(max_row);
-            if y1 == cy {
-                y1 -= eps;
-            }
-            let row = &mut data[max_row as usize];
-            if y1 == cy {
-                if x1 < max_x {
-                    vertex_crossing(row, x1, self.is_vertex_vertically_between_neighbors(low));
+                if y1 == cy {
+                    y1 -= eps;
                 }
-            } else if y1 < cy {
-                let x = x1 + (cy - y1) * slope;
-                if x < max_x {
-                    row.push(x);
+                let row = &mut data[min_row as usize];
+                if y2 == cy {
+                    if x2 < max_x {
+                        vertex_crossing(row, x2, Self::ring_vertex_between(ring, high));
+                    }
+                } else if y1 == cy {
+                    if x1 < max_x {
+                        vertex_crossing(row, x1, Self::ring_vertex_between(ring, low));
+                    }
+                } else if y2 > cy && y1 < cy {
+                    let x = x1 + (cy - y1) * slope;
+                    if x < max_x {
+                        row.push(x);
+                    }
                 }
-            }
-            for l in min_row + 1..max_row {
-                let x = x1 + (grid.cell_center_y(l) - y1) * slope;
-                if x < max_x {
-                    data[l as usize].push(x);
+                if max_row <= min_row {
+                    continue;
+                }
+                let cy = grid.cell_center_y(max_row);
+                if y1 == cy {
+                    y1 -= eps;
+                }
+                let row = &mut data[max_row as usize];
+                if y1 == cy {
+                    if x1 < max_x {
+                        vertex_crossing(row, x1, Self::ring_vertex_between(ring, low));
+                    }
+                } else if y1 < cy {
+                    let x = x1 + (cy - y1) * slope;
+                    if x < max_x {
+                        row.push(x);
+                    }
+                }
+                for l in min_row + 1..max_row {
+                    let x = x1 + (grid.cell_center_y(l) - y1) * slope;
+                    if x < max_x {
+                        data[l as usize].push(x);
+                    }
                 }
             }
         }
@@ -618,6 +656,96 @@ mod tests {
                 let want = inside(g.cell_center_x(c), g.cell_center_y(r));
                 assert_eq!(mask[g.cell_index(r, c) as usize], want, "({r},{c})");
             }
+        }
+    }
+
+    #[test]
+    fn multipart_polygon_subtracts_hole_and_unites_disjoint_parts() {
+        let with_hole = Polygon::from_parts(vec![
+            vec![
+                [0.0, 0.0],
+                [0.0, 10.0],
+                [10.0, 10.0],
+                [10.0, 0.0],
+                [0.0, 0.0],
+            ],
+            vec![[3.0, 3.0], [7.0, 3.0], [7.0, 7.0], [3.0, 7.0], [3.0, 3.0]],
+        ]);
+        assert!((with_hole.area() - 84.0).abs() < 1e-9);
+        let g = RasterGrid::fit(
+            10_000,
+            with_hole.max_x,
+            with_hole.min_x,
+            with_hole.max_y,
+            with_hole.min_y,
+        );
+        let mut mask = vec![false; g.cell_count()];
+        let mut s = RasterizeScratch::default();
+        assert!(with_hole.rasterize(&g, &mut mask, &mut s));
+        for r in 0..g.rows {
+            for c in 0..g.cols {
+                let (x, y) = (g.cell_center_x(c), g.cell_center_y(r));
+                if x > 3.1 && x < 6.9 && y > 3.1 && y < 6.9 {
+                    assert!(!mask[g.cell_index(r, c) as usize], "hole center ({x},{y})");
+                }
+            }
+        }
+
+        let disjoint = Polygon::from_parts(vec![
+            vec![[0.0, 0.0], [0.0, 4.0], [4.0, 4.0], [4.0, 0.0], [0.0, 0.0]],
+            vec![[6.0, 0.0], [6.0, 4.0], [10.0, 4.0], [10.0, 0.0], [6.0, 0.0]],
+        ]);
+        assert!((disjoint.area() - 32.0).abs() < 1e-9);
+    }
+}
+
+#[cfg(test)]
+mod cell_grid_boundary_tests {
+    use super::*;
+
+    #[test]
+    fn composite_grid_fits_thin_and_transposed_extents() {
+        for (width, height, rows, cols) in [
+            (8., 1., 35, 282),
+            (1., 8., 282, 35),
+            (1., 1., 100, 100),
+            (1e-8, 1., 10_000, 1),
+        ] {
+            let grid = RasterGrid::fit(10_000, width, 0., height, 0.);
+            assert_eq!((grid.rows, grid.cols), (rows, cols));
+            assert!(
+                grid.min_x <= 0. && grid.max_x >= width && grid.min_y <= 0. && grid.max_y >= height
+            );
+        }
+        let half = 1.010025_f64;
+        for width in [half.next_down(), half, half.next_up()] {
+            let grid = RasterGrid::fit(10_000, width, 0., 1., 0.);
+            assert_eq!((grid.rows, grid.cols), (99, 100));
+        }
+    }
+
+    #[test]
+    fn concave_horizontal_edge_uses_the_scanline_vertex_rule() {
+        let grid = RasterGrid::new(4, 4, 4., 0., 4., 0.);
+        let edge = 2.5_f64;
+        for (y, row) in [
+            (edge.next_down(), [true, true, false, false]),
+            (edge, [true, true, false, false]),
+            (edge.next_up(), [true; 4]),
+        ] {
+            let polygon = Polygon::new(vec![
+                [0., 0.],
+                [0., 4.],
+                [2., 4.],
+                [2., y],
+                [4., y],
+                [4., 0.],
+            ]);
+            let mut mask = [false; 16];
+            polygon.rasterize(&grid, &mut mask, &mut RasterizeScratch::default());
+            assert_eq!(&mask[0..4], &[true, true, false, false]);
+            assert_eq!(&mask[4..8], &row);
+            assert_eq!(&mask[8..], &[true; 8]);
         }
     }
 }

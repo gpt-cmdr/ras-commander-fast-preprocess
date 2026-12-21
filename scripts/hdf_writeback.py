@@ -661,6 +661,9 @@ def write_back(
     _check(structure_bundle is None or mixed, "a structure bundle requires a mixed 1D/2D bundle")
     xs_arrays = {}
     verified_tables = {}
+    xs_bridges = []
+    culvert_structures = {}
+    c_manifest = {}
     if one_d:
         if __package__:
             from .xs_tables import write_back as xs
@@ -681,6 +684,9 @@ def write_back(
         _check(Path(xs_manifest["geometry_hdf"]).resolve(strict=True) == source,
                "the nested 1D bundle identifies a different source geometry")
         conn, verified_tables = xs.load_connectivity(xs_bundle, xs_manifest)
+        xs_bridges = xs.load_bridges(xs_bundle, xs_manifest, verified_tables)
+        for bspec, _, _ in xs_bridges:
+            xs.check_bridge_plan(bspec)
         region_tables = _mixed_regions(bundle, manifest) if mixed else {}
         _check(bool(verified_tables), "combined write-back requires compiled 1D connectivity")
         if mixed:
@@ -703,6 +709,16 @@ def write_back(
             _check(set(structure_arrays) == {"Default Weir Connectivity"},
                    "mixed write-back requires only the compiled default weir table")
             verified_tables[WEIR_CONNECTIVITY] = structure_arrays["Default Weir Connectivity"]
+        if manifest.get("culverts"):
+            if __package__:
+                from .xs_tables import structure_write_back as struct_wb
+            else:
+                from xs_tables import structure_write_back as struct_wb
+            culvert_bundle = (bundle / "culverts").resolve(strict=True)
+            _check(culvert_bundle.parent == bundle.resolve(), "culvert bundle must be inside the mixed bundle")
+            c_manifest, culvert_structures = struct_wb.load_bundle(culvert_bundle)
+            _check(Path(c_manifest["geometry_hdf"]).resolve(strict=True) == source,
+                   "culvert bundle identifies a different source geometry")
     with _writeback_lock(g_hdf):
         st = g_hdf.stat()
         rec: dict = {"geometry_hdf": str(g_hdf), "bundle": str(bundle), "mode": manifest.get("mode"), "areas": {}}
@@ -764,9 +780,19 @@ def write_back(
                 for path, a in xs_arrays.items():
                     _check(path in f, f"{path}: the writer never creates datasets")
                     _check_replacement(f[path], a)
+                for bspec, binfo, bvalues in xs_bridges:
+                    bgroup = f"{xs.STRUCTURE_TABLES}/{bspec['structure']}"
+                    for leaf, arr in (("Info", binfo), ("Values", bvalues)):
+                        bpath = f"{bgroup}/{leaf}"
+                        _check(bpath in f, f"{bpath}: the writer never creates bridge datasets")
+                        _check_replacement(f[bpath], arr)
+                if culvert_structures:
+                    struct_wb.check_target(f, culvert_structures, source)
                 rec["one_d"] = {
                     "validation": checks,
                     "datasets": sorted(xs_arrays),
+                    "bridge_structures": [bspec["structure"] for bspec, _, _ in xs_bridges],
+                    "culvert_structures": sorted(culvert_structures),
                     "connectivity_verified": sorted(verified_tables),
                     "region_datasets_verified": sorted(region_tables),
                 }
@@ -861,6 +887,24 @@ def write_back(
                     if d.shape != a.shape:
                         d.resize(a.shape)
                     d[...] = a.astype(d.dtype)
+                bridge_written = {}
+                if xs_bridges:
+                    bridge_written = xs.write_bridges(f, xs_manifest, xs_bridges)
+                culvert_written = {}
+                if culvert_structures:
+                    struct_wb.write(f, c_manifest, culvert_structures)
+                    for cname, (cinfo, cvalues, _) in culvert_structures.items():
+                        culvert_written[f"{xs.STRUCTURE_TABLES}/{cname}/Info"] = cinfo
+                        culvert_written[f"{xs.STRUCTURE_TABLES}/{cname}/Values"] = cvalues
+                if (
+                    one_d
+                    and xs_manifest.get("inline_count", 0)
+                    and not xs_bridges
+                    and not culvert_structures
+                    and not xs.storage_rating_entries(xs_manifest)
+                ):
+                    families = f.require_group(xs.STRUCTURE_TABLES)
+                    families.attrs["NRCF"] = np.int32(0)
                 if WEIR_CONNECTIVITY in verified_tables:
                     d = f[WEIR_CONNECTIVITY]
                     d.id.write(h5py.h5s.ALL, h5py.h5s.ALL, verified_tables[WEIR_CONNECTIVITY],
@@ -883,10 +927,15 @@ def write_back(
                     d = f[path]
                     if d.shape != a.shape or d[()].tobytes() != a.astype(d.dtype).tobytes():
                         raise RuntimeError(f"{path} failed exact readback")
+                for path, a in (bridge_written | culvert_written).items():
+                    d = f[path]
+                    if d.shape != a.shape or d[()].tobytes() != a.astype(d.dtype).tobytes():
+                        raise RuntimeError(f"{path} failed exact readback")
             after = dataset_hashes(staged)
             written = (
                 {f"Geometry/2D Flow Areas/{a}/{ds}" for a, t in by_area.items() for ds in t}
                 | set(geom_arrays) | set(xs_arrays)
+                | set(bridge_written) | set(culvert_written)
             )
             if WEIR_CONNECTIVITY in verified_tables:
                 written.add(WEIR_CONNECTIVITY)

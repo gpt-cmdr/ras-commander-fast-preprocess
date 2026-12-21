@@ -270,8 +270,8 @@ class CheckTargetTest(unittest.TestCase):
         plan = self.target.with_suffix(".p01")
         plan.write_bytes(b"Unsteady Bridges Friction Slope Method=1\n")
         row = np.array(
-            [(b"Bridge", b"R, A (100)", b"17Dec2002 15:45:09")],
-            dtype=[("Type", "S16"), ("Groupname", "S45"), ("Last Edited", "S18")],
+            [(b"Bridge", b"R, A (100)", b"17Dec2002 15:45:09", 2)],
+            dtype=[("Type", "S16"), ("Groupname", "S45"), ("Last Edited", "S18"), ("SNN ID", "<i4")],
         )
         for path in (self.source, self.target):
             with h5py.File(path, "r+") as f:
@@ -286,12 +286,19 @@ class CheckTargetTest(unittest.TestCase):
             "solver_station": 2,
         }
         group = f"{xs.GEOM_PREPROCESS}/IBC_CON"
-        manifest["connectivity"]["groups"].append(group)
+        node2ics = f"{xs.GEOM_PREPROCESS}/NODE2ICS"
+        manifest["connectivity"]["groups"].extend([group, node2ics])
         for leaf, word in (("IBCIX", 1), ("N2IBC", 2)):
             filename = f"{leaf}.bin"
             (bundle / filename).write_bytes(np.array([word], dtype="<i4").tobytes())
             manifest["connectivity"]["datasets"].append(
                 {"dataset": f"{group}/{leaf}", "dtype": "<i4", "shape": [1], "file": filename}
+            )
+        for leaf, arr in (("NODE2NRC", [0, 1]), ("NODE2IBC", [0, 1])):
+            filename = f"{leaf}.bin"
+            (bundle / filename).write_bytes(np.array(arr, dtype="<i4").tobytes())
+            manifest["connectivity"]["datasets"].append(
+                {"dataset": f"{node2ics}/{leaf}", "dtype": "<i4", "shape": [len(arr)], "file": filename}
             )
         for leaf, array in (
             ("info", np.array([[0, 2], [2, 2]], dtype="<i4")),
@@ -325,15 +332,15 @@ class CheckTargetTest(unittest.TestCase):
     def test_bridge_family_can_be_created_without_a_native_table(self):
         with h5py.File(self.target, "r+") as f:
             row = np.array(
-                [(b"Bridge", b"R, A (100)", b"17Dec2002 15:45:09")],
-                dtype=[("Type", "S16"), ("Groupname", "S45"), ("Last Edited", "S18")],
+                [(b"Bridge", b"R, A (100)", b"17Dec2002 15:45:09", 2)],
+                dtype=[("Type", "S16"), ("Groupname", "S45"), ("Last Edited", "S18"), ("SNN ID", "<i4")],
             )
             f.create_dataset(xs.STRUCTURE_ATTRIBUTES, data=row)
             self.assertNotIn(xs.STRUCTURE_TABLES, f)
             spec = {"structure": "R, A (100)", "internal_boundary": 1, "solver_station": 2}
             info = np.array([[0, 2], [2, 2]], dtype="<i4")
             values = np.array([[0, 10], [5, 11], [0, 11], [5, 12]], dtype="<f4")
-            xs.write_bridge(f, (spec, info, values))
+            xs.write_bridges(f, self.manifest, [(spec, info, values)])
             ratings = f[xs.STRUCTURE_TABLES]
             family = ratings["R, A (100)"]
             np.testing.assert_array_equal(family["Values"][:], values)
@@ -416,3 +423,22 @@ class CheckTargetTest(unittest.TestCase):
         ]
         with self.assertRaisesRegex(ValueError, "duplicate storage rating family"):
             xs.storage_rating_entries(bad)
+
+    def test_plural_only_bridges_manifest_checks_bridge_fingerprints(self):
+        bundle, _ = self.write_bridge_bundle()
+        manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
+        bridge = manifest.pop("bridge")
+        second = dict(bridge, structure="R, A (200)", internal_boundary=2, solver_station=4)
+        manifest["bridges"] = [bridge, second]
+
+        # Plural-only two-bridge manifest passes when bridge fingerprints match.
+        with h5py.File(self.target, "r") as f:
+            xs.check_source_inputs(f, manifest, "target")
+
+        # Tampering with a bridge-specific fingerprint still refuses.
+        tampered = json.loads(json.dumps(manifest))
+        bridge_key = xs.BRIDGE_AUTHORED[0]
+        tampered["source_inputs"]["datasets"][bridge_key] = {"sha256": "0" * 64}
+        with h5py.File(self.target, "r") as f:
+            with self.assertRaisesRegex(ValueError, "differs from the bundle-time inputs"):
+                xs.check_source_inputs(f, tampered, "target")

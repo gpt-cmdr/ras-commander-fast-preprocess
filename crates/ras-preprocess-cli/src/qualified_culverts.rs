@@ -139,15 +139,31 @@ fn read_plan(geometry: &Path, specified: Option<&Path>) -> Result<(PathBuf, Stri
     found.context("no authored unsteady plan references this geometry")
 }
 
+/// Staged fail-closed admission gates for multi-reach / coexisting-bridge culvert geometries.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct CulvertAdmission {
+    pub allow_multi_reach_and_bridges: bool,
+}
+
 pub fn qualify(
     hdf: &GeometryHdf,
     plan: Option<&Path>,
     command: &str,
     report_path: Option<&Path>,
 ) -> Result<Option<Qualified>> {
+    qualify_with_policy(hdf, plan, command, report_path, CulvertAdmission::default())
+}
+
+pub fn qualify_with_policy(
+    hdf: &GeometryHdf,
+    plan: Option<&Path>,
+    command: &str,
+    report_path: Option<&Path>,
+    policy: CulvertAdmission,
+) -> Result<Option<Qualified>> {
     let features = features::scan(hdf)?;
     if features.count(Component::Culverts) != 1
-        || features.count(Component::RiverReaches) != 1
+        || (!policy.allow_multi_reach_and_bridges && features.count(Component::RiverReaches) != 1)
         || features.count(Component::CrossSections) == 0
         || !features.features.iter().all(|f| {
             f.count == 0
@@ -160,6 +176,8 @@ pub fn qualify(
                         | Component::LateralStructures
                         | Component::StorageAreaConnections
                 )
+                || (policy.allow_multi_reach_and_bridges
+                    && matches!(f.component, Component::Bridges | Component::Junctions))
         })
     {
         return Ok(None);

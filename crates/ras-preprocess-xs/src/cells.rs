@@ -1,6 +1,6 @@
 use anyhow::{Result, ensure};
 
-use crate::hydraulic::{PreparedSection, sum_f32};
+use crate::hydraulic::{PreparedSection, WET_ELEVATION_TOLERANCE, sum_f32};
 use crate::{Geometry, Section};
 
 /// Native missing-value threshold for evaluated areas.
@@ -8,7 +8,7 @@ const MISSING: f32 = 1.0e38;
 /// The width native reports for a section that is dry at the water surface.
 const DRY_WIDTH: f32 = 3.4e38;
 
-/// A reach-cell grid starts at the lowest authored bed at either endpoint,
+/// A reach-cell grid starts at the lowest processed bed at either endpoint,
 /// including overbanks isolated by levees. An inline auxiliary endpoint
 /// uses its prescribed invert, and a pilot channel can lower the starting
 /// elevation further.
@@ -16,7 +16,11 @@ fn endpoint_bottom(section: &Section) -> f32 {
     let bed = if section.inline_auxiliary {
         section.invert()
     } else {
-        section.profile_minimum()
+        section
+            .elevation_profile()
+            .iter()
+            .map(|point| point[1])
+            .fold(f32::INFINITY, f32::min)
     };
     section.pilot.map_or(bed, |pilot| pilot.invert.min(bed))
 }
@@ -30,7 +34,26 @@ fn endpoint_bottom(section: &Section) -> f32 {
 /// ordinary gross areas, which the slot does not change (cell 69 at
 /// 16.095669, 0.0057 ft above 605168.*'s bed), so the volume can fall from
 /// one row to the next; native stores a negative surface area there.
-fn endpoint_row(section: &Section, prepared: &PreparedSection<'_>, water: f32) -> [f32; 23] {
+fn endpoint_row(
+    section: &Section,
+    prepared: &PreparedSection<'_>,
+    bottom: f32,
+    water: f32,
+) -> [f32; 23] {
+    let depth = water - bottom;
+    if section.pilot.is_none() && 0.0 < depth && depth < WET_ELEVATION_TOLERANCE {
+        // A single shallow wet vertex contributes no reach-cell storage.
+        // A shallow flat bottom still contributes its wetted area.
+        let profile = section.elevation_profile();
+        let mut wet = profile.iter().enumerate().filter(|(_, p)| p[1] < water);
+        if let Some((index, _)) = wet.next()
+            && index > 0
+            && index + 1 < profile.len()
+            && wet.next().is_none()
+        {
+            return [0.0; 23];
+        }
+    }
     let row = prepared.at(water);
     match section.pilot {
         Some(pilot) if sum_f32(row[1..4].iter().copied()) == 0.0 => {
@@ -196,7 +219,9 @@ fn cell_rows(upstream: &Section, downstream: &Section, lengths: [f32; 3]) -> Res
         increment.is_finite() && increment > 0.0,
         "invalid cell elevation increment"
     );
-    let bottom = endpoint_bottom(upstream).min(endpoint_bottom(downstream));
+    let upstream_bottom = endpoint_bottom(upstream);
+    let downstream_bottom = endpoint_bottom(downstream);
+    let bottom = upstream_bottom.min(downstream_bottom);
     let top = endpoint_limit(upstream)?.max(endpoint_limit(downstream)?);
     let span = (top - bottom).max(3.0 * increment);
     let count = cell_row_count(span, increment)?;
@@ -212,8 +237,8 @@ fn cell_rows(upstream: &Section, downstream: &Section, lengths: [f32; 3]) -> Res
     };
     let volume = |w: f32| {
         weighted(
-            endpoint_row(upstream, &up, w),
-            endpoint_row(downstream, &down, w),
+            endpoint_row(upstream, &up, upstream_bottom, w),
+            endpoint_row(downstream, &down, downstream_bottom, w),
             4,
         )
     };
@@ -264,6 +289,43 @@ fn cell_rows(upstream: &Section, downstream: &Section, lengths: [f32; 3]) -> Res
 mod tests {
     use super::*;
     use crate::{ElevationGrid, ObstructionBlock};
+
+    #[test]
+    fn isolated_wet_vertex_and_flat_bed_have_different_storage_at_shallow_depth() {
+        let mut section = Section {
+            id: "shallow endpoint".into(),
+            reach: ["River".into(), "Reach".into()],
+            rs: "1".into(),
+            points: vec![[0.0, 1.0], [20.0, 0.0], [40.0, 1.0]],
+            manning: vec![[0.0, 0.04]],
+            banks: [0.0, 40.0],
+            flow_slices: [1, 1, 1],
+            levees: [None, None],
+            grid: ElevationGrid {
+                start: 0.0,
+                increment: 1.0,
+                count: 2,
+            },
+            lengths: [10.0; 3],
+            ineffective: Vec::new(),
+            obstructions: Vec::new(),
+            unsupported: Vec::new(),
+            manning_irregular: None,
+            pilot: None,
+            inline_auxiliary: false,
+            lid: None,
+            walls_above_both_ends: false,
+        };
+        let shallow = WET_ELEVATION_TOLERANCE.next_down();
+        let pointed = PreparedSection::new(&section).unwrap();
+        assert!(pointed.at(shallow)[5] > 0.0);
+        assert_eq!(endpoint_row(&section, &pointed, 0.0, shallow)[5], 0.0);
+        assert!(endpoint_row(&section, &pointed, 0.0, WET_ELEVATION_TOLERANCE)[5] > 0.0);
+
+        section.points.insert(2, [21.0, 0.0]);
+        let flat = PreparedSection::new(&section).unwrap();
+        assert!(endpoint_row(&section, &flat, 0.0, shallow)[5] > 0.0);
+    }
 
     #[test]
     fn obstruction_elevation_raises_cell_endpoint_limit() {

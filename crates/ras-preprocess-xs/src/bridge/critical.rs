@@ -15,6 +15,8 @@ const DRY: f32 = 3.4e38;
 const TWICE_GRAVITY: f32 = 64.348;
 const MAX_KEPT: usize = 11;
 
+type SelectedCritical = (f32, f32, bool, bool, Option<(f32, f32)>);
+
 /// Static inputs of the search for one section.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CriticalInputs {
@@ -151,6 +153,10 @@ pub struct Critical {
     pub stage: f32,
     pub energy: f32,
     pub converged: bool,
+    /// Alternate (lower-energy) local minimum when the lowest-stage minimum
+    /// was selected ahead of a distinct minimum-energy candidate.
+    pub alt_stage: Option<f32>,
+    pub alt_energy: Option<f32>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -506,9 +512,9 @@ impl<E: CriticalEnergy> Search<'_, E> {
         Pass { grid, kept }
     }
 
-    /// Selection among the kept candidates; (stage, energy, converged, near).
-    fn select(&self, pass: &Pass) -> (f32, f32, bool, bool) {
-        let (stage, energy, converged) = match pass.kept.len() {
+    /// Selection among the kept candidates; (stage, energy, converged, near, alt).
+    fn select(&self, pass: &Pass) -> SelectedCritical {
+        let (stage, energy, converged, alt) = match pass.kept.len() {
             0 => {
                 let mut best = pass.grid[0];
                 for &point in &pass.grid[1..] {
@@ -516,9 +522,9 @@ impl<E: CriticalEnergy> Search<'_, E> {
                         best = point;
                     }
                 }
-                (best.0, best.1, false)
+                (best.0, best.1, false, None)
             }
-            1 => (pass.kept[0].stage, pass.kept[0].energy, true),
+            1 => (pass.kept[0].stage, pass.kept[0].energy, true, None),
             _ => {
                 let floor = self.inputs.bed;
                 let tol = self.tol;
@@ -528,7 +534,14 @@ impl<E: CriticalEnergy> Search<'_, E> {
                     .iter()
                     .copied()
                     .filter(|c| !c.break_induced && c.stage >= floor)
-                    .filter(|c| chord.is_none_or(|b| !((c.stage - b).abs() <= 4.0 * tol)))
+                    .filter(|c| {
+                        chord.is_none_or(|b| {
+                            !matches!(
+                                (c.stage - b).abs().partial_cmp(&(4.0 * tol)),
+                                Some(std::cmp::Ordering::Less | std::cmp::Ordering::Equal)
+                            )
+                        })
+                    })
                     .collect();
                 let pool = if valid.is_empty() { &pass.kept } else { &valid };
                 let mut m = pool[0];
@@ -549,14 +562,16 @@ impl<E: CriticalEnergy> Search<'_, E> {
                     f
                 };
                 let differs = m.stage != f.stage || m.energy != f.energy;
-                let chosen = if self.inputs.lowest_energy && !valid.is_empty() {
-                    m
-                } else if differs && 1.0 + m.energy < f.energy {
+                let chosen = if (self.inputs.lowest_energy && !valid.is_empty())
+                    || (differs && 1.0 + m.energy < f.energy)
+                {
                     m
                 } else {
                     f
                 };
-                (chosen.stage, chosen.energy, true)
+                let alt = (differs && chosen.stage == f.stage && m.energy < f.energy)
+                    .then_some((m.stage, m.energy));
+                (chosen.stage, chosen.energy, true, alt)
             }
         };
         let near = !self.inputs.simple
@@ -565,7 +580,7 @@ impl<E: CriticalEnergy> Search<'_, E> {
                 .breaks
                 .iter()
                 .any(|b| (stage - b).abs() <= 1.5 * self.tol);
-        (stage, energy, converged, near)
+        (stage, energy, converged, near, alt)
     }
 }
 
@@ -644,12 +659,13 @@ pub(super) fn critical_water_surface_with_retries<E: CriticalEnergy>(
     let mut passes = 0;
     let mut retries = 0;
     let mut high_retried = false;
-    let mut first: Option<(f32, f32, bool)> = None;
+    type PassAnswer = (f32, f32, bool, Option<(f32, f32)>);
+    let mut first: Option<PassAnswer> = None;
     let mut answer;
     loop {
         passes += 1;
         let pass = search.pass(&frame);
-        let (z, e, converged, near) = search.select(&pass);
+        let (z, e, converged, near, alt) = search.select(&pass);
         if env_flag!("B1_CRIT_DEBUG") {
             eprintln!(
                 "critical_stage_energy pass {passes}: f4 {} f0 {} deep {} fixed {} grid {} kept {:?} -> {z} {e}",
@@ -665,7 +681,7 @@ pub(super) fn critical_water_surface_with_retries<E: CriticalEnergy>(
             );
         }
         let kept_any = !pass.kept.is_empty();
-        answer = (z, e, converged);
+        answer = (z, e, converged, alt);
         if passes == 1 {
             first = kept_any.then_some(answer);
         } else if !kept_any && let Some(f) = first {
@@ -681,7 +697,7 @@ pub(super) fn critical_water_surface_with_retries<E: CriticalEnergy>(
         let low = ((near && e1 < e2) || e1 < e || z <= z1) && !high_retried;
         if low {
             let within_retry_limit = if culvert { retries <= 2 } else { passes <= 2 };
-            if within_retry_limit && !(z2 <= bed + 0.5) {
+            if within_retry_limit && (z2 > bed + 0.5 || !z2.is_finite() || !bed.is_finite()) {
                 retry = Some(true);
             } else if z <= z2 && !kept_any && first.is_none() {
                 first = Some(answer);
@@ -725,7 +741,7 @@ pub(super) fn critical_water_surface_with_retries<E: CriticalEnergy>(
             }
         }
     }
-    let (mut stage, _, converged) = answer;
+    let (mut stage, _, converged, alt) = answer;
     if stage == bed {
         stage = bed + 0.01;
     }
@@ -734,6 +750,8 @@ pub(super) fn critical_water_surface_with_retries<E: CriticalEnergy>(
         stage,
         energy,
         converged,
+        alt_stage: alt.map(|a| a.0),
+        alt_energy: alt.map(|a| a.1),
     }
 }
 
@@ -861,6 +879,8 @@ pub(super) fn parabolic_approach_critical<E: CriticalEnergy>(
                     stage: sc,
                     energy: centre,
                     converged: true,
+                    alt_stage: None,
+                    alt_energy: None,
                 });
             }
         }
@@ -905,6 +925,8 @@ pub(super) fn parabolic_approach_critical<E: CriticalEnergy>(
                 stage: s1,
                 energy: e1,
                 converged: true,
+                alt_stage: None,
+                alt_energy: None,
             });
         }
         s = if a - c <= 0.0 {
@@ -923,6 +945,8 @@ pub(super) fn parabolic_approach_critical<E: CriticalEnergy>(
                     stage: s,
                     energy: e,
                     converged: true,
+                    alt_stage: None,
+                    alt_energy: None,
                 });
             }
             if near || e > e1 {

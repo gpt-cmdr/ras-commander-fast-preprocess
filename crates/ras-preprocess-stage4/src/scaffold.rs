@@ -146,15 +146,15 @@ pub fn compile(
         let path = format!("{FLOW_AREAS_GROUP}/{}", area.name);
         let group = mesh.geometry().file().group(&path).map_err(invalid)?;
         let attrs = decode_attributes(&group.attributes().map_err(invalid)?);
-        let ratio = attrs
-            .get("Min Face Length Ratio")
-            .and_then(|v| v.as_f64())
-            .ok_or_else(|| invalid(format!("{path}: missing Min Face Length Ratio")))?;
-        let ratio_f32 = ratio_for_attributes(ratio).ok_or_else(|| {
-            invalid(format!(
-                "{path}: Min Face Length Ratio is neither a widened f32 nor the native lower bound"
-            ))
-        })?;
+        let ratio = attrs.get("Min Face Length Ratio").and_then(|v| v.as_f64());
+        let ratio_f32 = match ratio {
+            Some(r) => ratio_for_attributes(r).ok_or_else(|| {
+                invalid(format!(
+                    "{path}: Min Face Length Ratio is neither a widened f32 nor the native lower bound"
+                ))
+            })?,
+            None => 0.05f32,
+        };
         let (_, attrs) = file
             .group_attrs
             .iter_mut()
@@ -258,7 +258,7 @@ pub fn compile(
         )?;
     }
     let imported: Vec<_>;
-    let boundary_lines = if geometry.program_version == "5.03" {
+    let boundary_lines = if geometry.program_version.starts_with("5.0") {
         imported = geometry
             .boundary_lines
             .iter()
@@ -288,7 +288,7 @@ pub fn compile(
         let path = "Geometry/Boundary Condition Lines";
         let mut rows = Vec::new();
         let mut faces = Vec::new();
-        for (id, line) in geometry.boundary_lines.iter().enumerate() {
+        for (id, line) in boundary_lines.iter().enumerate() {
             let index = names
                 .iter()
                 .position(|name| name == &line.area)

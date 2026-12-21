@@ -121,6 +121,17 @@ impl HydraulicPoint {
         self.conveyance
     }
 
+    pub(super) fn wspro_beta(self) -> f32 {
+        let mut weighted = 0.0;
+        for zone in [1, 0, 2] {
+            if self.area[zone] > 0.0 {
+                let k = self.conveyance_by_zone[zone];
+                weighted += (k * k) / self.area[zone];
+            }
+        }
+        (self.total_area() * weighted) / (self.conveyance * self.conveyance)
+    }
+
     pub(super) fn alpha(self) -> f32 {
         self.alpha
     }
@@ -159,27 +170,33 @@ impl HydraulicPoint {
         (self.flow / area) / (32.174 * (area / self.width)).sqrt()
     }
 
-    /// the native Froude number
-    /// `lid` is the face's
-    /// at or above the lid the lid form
-    /// sqrt(max(alpha, 1)) V / sqrt(g d) applies, otherwise the ordinary form
-    /// (((Q Q) alpha) T / (A^3 g))^0.5.
-    pub(super) fn froude_native(self, lid: Option<(f32, f32, f32)>) -> f32 {
+    /// Native Froude number. At or above the lid activation threshold the
+    /// lidded form `sqrt(max(alpha, 1)) * V / sqrt(g * d)` applies; when the
+    /// lidded depth or velocity check fails, native retains the saved Froude
+    /// value instead of recomputing ordinary-channel Froude. Returns
+    /// `(froude, valid)` where `valid` indicates whether the saved Froude
+    /// value should be updated.
+    pub(super) fn froude_native(
+        self,
+        lid: Option<(f32, f32, f32)>,
+        saved_froude: f32,
+    ) -> (f32, bool) {
         const G: f32 = 32.174;
-        if let Some((lid_min, reference, ground)) = lid
-            && self.stage >= lid_min
+        if let Some((lid_threshold, reference, ground)) = lid
+            && self.stage >= lid_threshold
         {
             let mut d = self.stage - reference;
             if d <= 1.0e-4 {
                 d = self.stage - ground;
             }
             if d < 0.0 || d > 1e38 || self.velocity > 1e38 {
-                return self.froude_ordinary();
+                return (saved_froude, false);
             }
-            return (crate::power::powf(self.alpha.max(1.0), 0.5) * self.velocity)
+            let fr = (crate::power::powf(self.alpha.max(1.0), 0.5) * self.velocity)
                 / crate::power::powf(d * G, 0.5);
+            return (fr, true);
         }
-        self.froude_ordinary()
+        (self.froude_ordinary(), true)
     }
 
     fn froude_ordinary(self) -> f32 {
@@ -541,9 +558,15 @@ pub(super) trait StepSection {
     fn guarded(&self) -> bool {
         false
     }
-    /// the native Froude number at a trial point.
-    fn froude(&self, point: HydraulicPoint) -> f32 {
-        point.froude_native(None)
+    /// The native Froude number at a trial point, plus whether it updates the
+    /// saved Froude state (false on invalid lidded depth/velocity fallback).
+    fn froude(&self, point: HydraulicPoint, saved_froude: f32) -> (f32, bool) {
+        point.froude_native(None, saved_froude)
+    }
+    /// Whether `stage` is in the open-channel flow regime (below the lid
+    /// activation threshold on lidded bridge faces).
+    fn is_open_channel(&self, _stage: f32) -> bool {
+        true
     }
 }
 
@@ -570,12 +593,18 @@ struct Guard {
     blend: bool,
     /// the native Froude number instead of V / sqrt(g A / T).
     native_froude: bool,
+    /// Saved Froude value retained when a lidded trial fails depth/velocity checks.
+    saved_froude: f32,
 }
 
 impl Guard {
-    fn froude(&self, section: &dyn StepSection, trial: HydraulicPoint) -> f32 {
+    fn froude(&mut self, section: &dyn StepSection, trial: HydraulicPoint) -> f32 {
         if self.native_froude {
-            section.froude(trial)
+            let (fr, valid) = section.froude(trial, self.saved_froude);
+            if valid {
+                self.saved_froude = fr;
+            }
+            fr
         } else {
             trial.froude_simple()
         }
@@ -626,12 +655,10 @@ impl Guard {
                     next = zc + 0.2 * depth;
                     self.blend = true;
                 } else if r0 == 3 {
-                    // The third restart does not force the blend: Junction
-                    // 9.55 call 1 step 1 takes
-                    // TU's late branch after it, (min(s, upper) + z_c) / 2 =
-                    // z_c at trial 9, where the forced blend gave 98.2257.
+                    // The third critical-depth restart also sets the forced-blend flag;
+                    // the subsequent trial still enters the bracket/late-iteration check.
                     next = zc + 0.4 * depth;
-                    self.blend = env_flag!("B1_RESTART3_BLEND");
+                    self.blend = true;
                 }
             }
             Some(_) => {}
@@ -742,6 +769,7 @@ pub(super) fn upstream_step(
         power: 0,
         blend: false,
         native_froude: rule.native_froude,
+        saved_froude: 0.0,
     };
     let native_init = guarded && rule.native_init;
     // With the guard, the critical stage is not a floor of the trials.
@@ -766,7 +794,10 @@ pub(super) fn upstream_step(
         start.clamp(floor, ceiling)
     };
     let first_trial = stage;
-    let mut previous: Option<(f32, f32)> = None;
+    let mut previous_stage = first_trial;
+    // Confirmation, critical-depth retries after convergence, and the late
+    // energy adjustment advance the stage without recording a secant residual.
+    let mut previous_error = 0.0;
     let mut low: Option<f32> = None;
     let mut high: Option<f32> = None;
     let mut best = None::<Step>;
@@ -774,10 +805,16 @@ pub(super) fn upstream_step(
     let mut pending = false;
     let mut upper = f32::MAX;
     let mut lower = f32::MIN;
-    let mut best_abs = f32::MAX;
     let mut best_computed: Option<(f32, f32)> = None;
     let mut last_slope = 0.0f32;
-    for iteration in 0..max_iterations {
+    // The native standard-step driver evaluates trial 0 plus `max_iterations`
+    // updates (`0..=max_iterations`, i.e., 21 trials when `max_iterations == 20`).
+    let trial_limit = if rule.native_stop {
+        max_iterations + 1
+    } else {
+        max_iterations
+    };
+    for iteration in 0..trial_limit {
         let trial = section.at(stage)?;
         let (computed, head_loss, slope) = loss.computed_loss_slope(known, trial, true, rule);
         last_slope = slope;
@@ -790,7 +827,6 @@ pub(super) fn upstream_step(
             "non-finite standard-step residual at {stage}"
         );
         let residual = error.abs();
-        best_abs = best_abs.min(residual);
         let result = Step {
             point: trial,
             residual,
@@ -802,11 +838,11 @@ pub(super) fn upstream_step(
         if rule.native_stop {
             let tol = rule.tolerance;
             // Flag B: a valid critical record and WA at or above it; without
-            // one (guarded steps), a Froude number below 0.85.
+            // one (guarded steps), open-channel regime and Fr < 0.85.
             let flag_b = if guarded {
                 match guard.critical {
                     Some((zc, _)) => stage >= zc,
-                    None => guard.froude(section, trial) < 0.85,
+                    None => section.is_open_channel(stage) && guard.froude(section, trial) < 0.85,
                 }
             } else {
                 critical.is_some_and(|c| stage >= c)
@@ -819,7 +855,7 @@ pub(super) fn upstream_step(
                 }
             }
             if best_computed.is_none_or(|(a, _)| residual < a)
-                && base < computed
+                && window_bed < computed
                 && known.energy() <= tol / 2.0 + trial.energy()
                 && !pending
             {
@@ -851,14 +887,20 @@ pub(super) fn upstream_step(
                     && let Some(restart) = guard.converged(section, stage, computed, trial, tol)
                 {
                     // The guard clears convergence; the pending flag stays.
-                    previous = Some((stage, error));
+                    previous_stage = stage;
+                    if !rule.native_update {
+                        previous_error = error;
+                    }
                     stage = restart;
                     continue;
                 }
                 return Ok(result);
             }
             if confirm {
-                previous = Some((stage, error));
+                previous_stage = stage;
+                if !rule.native_update {
+                    previous_error = error;
+                }
                 if error > 0.0 {
                     low = Some(low.map_or(stage, |bound| bound.max(stage)));
                 } else {
@@ -898,58 +940,51 @@ pub(super) fn upstream_step(
         }
         let bracket = low.zip(high).filter(|(lo, hi)| lo < hi);
         let blended = rule.blend * computed + (1.0 - rule.blend) * stage;
-        let next = if iteration == 0 {
-            if rule.limit_second {
-                let depth = if rule.known_depth {
-                    known.stage - known_invert
+        let next = if rule.native_update {
+            let (s, candidate) = if iteration == 0 {
+                let s0 = if rule.limit_second {
+                    let depth = if rule.known_depth {
+                        known.stage - known_invert
+                    } else {
+                        stage - base
+                    };
+                    stage + (0.7 * residual.min(5.0).min(0.2 * depth)).copysign(error)
                 } else {
-                    stage - base
+                    stage + 0.7 * error
                 };
-                stage + (0.7 * residual.min(5.0).min(0.2 * depth)).copysign(error)
+                (s0, true)
             } else {
-                stage + 0.7 * error
-            }
-        } else if rule.native_update {
-            let (prior, prior_error) = previous.expect("previous trial");
-            let forced = std::mem::take(&mut guard.blend);
-            // Words 8 and 9: the flag-B bounds.
-            let words = (lower > -1e38 && upper < 1e38).then_some((lower, upper));
-            let (s, candidate) = native_next(NativeTrial {
-                assumed: stage,
-                computed,
-                prior,
-                prior_error,
-                bed: window_bed,
-                bracket: if rule.flag_b_bisect { words } else { bracket },
-                iteration,
-                max_iterations,
-                tol: rule.tolerance,
-                energy_violated: trial.energy() < known.energy(),
-                forced_blend: forced,
-            });
-            if candidate && rule.late_branch {
-                // The late-iteration branch.
-                // A trial at Fr >= 0.93 without a critical record makes the
-                // guard run the native routine first; the flag-B words then restart from
-                // the new record.
-                if guarded
-                    && guard.critical.is_none()
-                    && !env_flag!("B1_NO_GUARD_RESET")
-                    && guard.froude(section, trial) >= 0.93
-                {
-                    guard.critical = section.critical(trial.flow_sum());
-                    if let Some((zc, _)) = guard.critical {
-                        lower = f32::MIN;
-                        upper = f32::MAX;
-                        if stage >= zc {
-                            if computed < stage {
-                                upper = stage;
-                            } else {
-                                lower = stage;
-                            }
-                        }
-                    }
+                let forced = guard.blend;
+                // Words 8 and 9: the flag-B bounds.
+                let words = (lower > -1e38 && upper < 1e38).then_some((lower, upper));
+                let (s_next, is_candidate) = native_next(NativeTrial {
+                    assumed: stage,
+                    computed,
+                    prior: previous_stage,
+                    prior_error: previous_error,
+                    bed: window_bed,
+                    bracket: if rule.flag_b_bisect { words } else { bracket },
+                    iteration,
+                    max_iterations,
+                    tol: rule.tolerance,
+                    energy_violated: trial.energy() < known.energy(),
+                    forced_blend: forced,
+                });
+                // Native leaves the forced-blend flag live across the late
+                // quarter-tolerance early return and clears it on the normal
+                // candidate path.
+                if is_candidate {
+                    guard.blend = false;
+                    previous_error = error;
                 }
+                (s_next, is_candidate)
+            };
+            let best_abs = best_computed.map_or(f32::MAX, |(a, _)| a);
+            if candidate && rule.late_branch {
+                // Late-iteration candidate selection uses the existing flag-B
+                // bounds (searching critical depth inside the one-sided lower
+                // branch), with the ordinary Froude guard running afterward in
+                // `guard.update`.
                 let closed = !(lower <= -1e38 || upper >= 1e38);
                 if !closed {
                     if residual <= 4.0 * best_abs && iteration < max_iterations / 2 {
@@ -968,8 +1003,7 @@ pub(super) fn upstream_step(
                             None => s,
                         }
                     } else {
-                        let s = s.max(lower);
-                        s + (s - window_bed).min(1.0) * 0.1
+                        s + (s.max(lower) - window_bed).min(1.0) * 0.1
                     }
                 } else if lower < s && s < upper {
                     s
@@ -979,27 +1013,43 @@ pub(super) fn upstream_step(
             } else {
                 s
             }
+        } else if iteration == 0 {
+            if rule.limit_second {
+                let depth = if rule.known_depth {
+                    known.stage - known_invert
+                } else {
+                    stage - base
+                };
+                stage + (0.7 * residual.min(5.0).min(0.2 * depth)).copysign(error)
+            } else {
+                stage + 0.7 * error
+            }
         } else if let Some((lo, hi)) = bracket
             && iteration > max_iterations / 2
             && iteration % 2 == 0
         {
             (lo + hi) * 0.5
+        } else if (previous_error - error).abs() < rule.secant_delta {
+            blended
         } else {
-            let (prior, prior_error) = previous.expect("previous trial");
-            if (prior_error - error).abs() < rule.secant_delta {
-                blended
+            let secant = previous_stage
+                - previous_error * (previous_stage - stage) / (previous_error - error);
+            let anchor = if rule.window_previous {
+                previous_stage
             } else {
-                let secant = prior - prior_error * (prior - stage) / (prior_error - error);
-                let anchor = if rule.window_previous { prior } else { stage };
-                let depth = anchor - base;
-                if (depth * 0.5 + base..=depth * 1.5 + base).contains(&secant) {
-                    secant
-                } else {
-                    blended
-                }
+                stage
+            };
+            let depth = anchor - base;
+            if (depth * 0.5 + base..=depth * 1.5 + base).contains(&secant) {
+                secant
+            } else {
+                blended
             }
         };
-        previous = Some((stage, error));
+        previous_stage = stage;
+        if !rule.native_update || iteration == 0 {
+            previous_error = error;
+        }
         let next = if guarded {
             guard.update(section, next, stage, trial, window_bed)
         } else {
@@ -1016,6 +1066,7 @@ pub(super) fn upstream_step(
     }
     // Exhausting the critical-depth restarts selects critical depth. An
     // ordinary iteration-limit exit can still use the best computed stage.
+    let best_abs = best_computed.map_or(f32::MAX, |(a, _)| a);
     if guarded
         && let Some(zc) = guard.fallback_stage(
             best_computed.map(|(_, stage)| stage),
@@ -1059,6 +1110,7 @@ pub(super) fn upstream_step(
     )
 }
 
+#[derive(Clone, Copy)]
 struct NativeTrial {
     assumed: f32,
     computed: f32,
@@ -1088,9 +1140,6 @@ fn native_next(t: NativeTrial) -> (f32, bool) {
     } = t;
     let error = wc - wa;
     let n = t.iteration;
-    if t.forced_blend {
-        return (0.3 * wa + wc * 0.7, false);
-    }
     if error.abs() < t.tol && n + 4 >= t.max_iterations && t.energy_violated {
         return (wa + t.tol / 4.0, false);
     }
@@ -1098,10 +1147,13 @@ fn native_next(t: NativeTrial) -> (f32, bool) {
         && n > t.max_iterations / 2
         && (n / 2) as f32 == n as f32 / 2.0
     {
-        return ((lo + hi) * 0.5, false);
+        return ((lo + hi) * 0.5, true);
     }
     if wc < bed && n < 4 {
         return (prior * 0.7 + 0.3 * wa, true);
+    }
+    if t.forced_blend {
+        return (0.3 * wa + wc * 0.7, true);
     }
     let d = (prior_error - wc) + wa;
     if d.abs() <= 0.01 || d.abs() >= 10.0 {
@@ -1132,6 +1184,7 @@ mod tests {
             power: 0,
             blend: false,
             native_froude: true,
+            saved_froude: 0.0,
         };
 
         assert_eq!(guard.fallback_stage(Some(12.75), false), None);
@@ -1207,6 +1260,212 @@ mod tests {
         };
         assert_ne!(point.flow_word.to_bits(), point.flow.to_bits());
         assert_eq!(loss.effective_length(point, point, TrialRule::B1), 1.0);
+        Ok(())
+    }
+
+    #[test]
+    fn native_next_routes_forced_blend_and_bisection_through_late_branch() {
+        let base = NativeTrial {
+            assumed: 100.0,
+            computed: 102.0,
+            prior: 99.0,
+            prior_error: 3.0,
+            bed: 90.0,
+            bracket: Some((98.0, 104.0)),
+            iteration: 12,
+            max_iterations: 20,
+            tol: 0.01,
+            energy_violated: false,
+            forced_blend: false,
+        };
+        let (mid, candidate) = native_next(base);
+        assert_eq!(mid, 101.0);
+        assert!(candidate);
+
+        let forced = NativeTrial {
+            bracket: None,
+            iteration: 5,
+            forced_blend: true,
+            ..base
+        };
+        let (blended, candidate) = native_next(forced);
+        assert_eq!(blended, 0.3 * 100.0 + 102.0 * 0.7);
+        assert!(candidate);
+
+        let bump = NativeTrial {
+            assumed: 100.0,
+            computed: 100.005,
+            iteration: 16,
+            max_iterations: 20,
+            energy_violated: true,
+            forced_blend: true,
+            ..base
+        };
+        let (step, candidate) = native_next(bump);
+        assert_eq!(step, 100.0 + 0.01 / 4.0);
+        assert!(!candidate);
+    }
+
+    #[test]
+    fn third_critical_restart_sets_forced_blend() {
+        struct Fixed;
+        impl StepSection for Fixed {
+            fn at(&mut self, stage: f32) -> Result<HydraulicPoint> {
+                HydraulicPoint::from_table(
+                    [0.0, 100.0, 0.0],
+                    [0.0, 5000.0, 0.0],
+                    20.0,
+                    stage,
+                    100.0,
+                )
+            }
+        }
+        let mut guard = Guard {
+            critical: Some((10.0, 4.0)),
+            latch: None,
+            restarts: 3,
+            power: 0,
+            blend: false,
+            native_froude: true,
+            saved_froude: 0.0,
+        };
+        let mut section = Fixed;
+        let pt = section.at(10.0).unwrap();
+        let next = guard.update(&mut section, 9.5, 10.5, pt, 6.0);
+        assert_eq!(next, 10.0 + 0.4 * 4.0);
+        assert!(guard.blend);
+    }
+
+    #[test]
+    fn froude_native_uses_lid_threshold_at_lid_min_plus_0_01() -> Result<()> {
+        let lid = Some((648.10_f32 + 0.01_f32, 640.0_f32, 607.35_f32));
+        let below = HydraulicPoint::from_table(
+            [0.0, 1000.0, 0.0],
+            [0.0, 100_000.0, 0.0],
+            100.0,
+            648.105,
+            5000.0,
+        )?;
+        assert_eq!(
+            below.froude_native(lid, 0.0).0.to_bits(),
+            below.froude_ordinary().to_bits()
+        );
+        let at_lid = HydraulicPoint::from_table(
+            [0.0, 1000.0, 0.0],
+            [0.0, 100_000.0, 0.0],
+            100.0,
+            648.11,
+            5000.0,
+        )?;
+        assert_ne!(
+            at_lid.froude_native(lid, 0.0).0.to_bits(),
+            at_lid.froude_ordinary().to_bits()
+        );
+        // Invalid lidded depth (negative after ground fallback) retains saved Froude (0.95)
+        // rather than recomputing ordinary-channel Froude.
+        let bad_lid = Some((648.11_f32, 650.0_f32, 650.0_f32));
+        let (retained, valid) = at_lid.froude_native(bad_lid, 0.95);
+        assert!(!valid);
+        assert_eq!(retained, 0.95);
+        assert!(at_lid.froude_ordinary() < 0.85);
+        Ok(())
+    }
+
+    #[test]
+    fn failed_confirmation_keeps_the_previous_secant_residual() -> Result<()> {
+        let mut known =
+            HydraulicPoint::from_table([0.0, 100.0, 0.0], [0.0, 100.0, 0.0], 10.0, 12.0, 100.0)?;
+        known.velocity_head = 0.0;
+        let loss = ReachLoss {
+            lengths: [0.0; 3],
+            contraction: 0.1,
+            expansion: 0.1,
+            friction: Friction::AverageConveyance,
+        };
+        let mut residuals = [0.2, 0.005, 0.16, -0.5].into_iter();
+        let mut section = |stage: f32| {
+            let Some(residual) = residuals.next() else {
+                bail!("end of test trials");
+            };
+            Ok(HydraulicPoint {
+                stage,
+                velocity_head: (known.stage - (stage + residual)) / 0.9,
+                ..known
+            })
+        };
+        let mut trace = Vec::new();
+        let rule = TrialRule {
+            late_branch: false,
+            ..TrialRule::B1
+        };
+        let _ = upstream_step(
+            known,
+            0.0,
+            loss,
+            0.0,
+            0.0,
+            100.0,
+            20,
+            rule,
+            None,
+            Some(10.0),
+            None,
+            StepInit::default(),
+            Some(&mut trace),
+            &mut section,
+        );
+        assert_eq!(trace.len(), 4);
+        let [first_assumed, first_computed, _] = trace[0];
+        let [prior_assumed, _, _] = trace[1];
+        let [assumed, computed, _] = trace[2];
+        let previous_error = first_computed - first_assumed;
+        let expected = prior_assumed
+            - previous_error * (prior_assumed - assumed) / ((previous_error - computed) + assumed);
+        assert_eq!(trace[3][0].to_bits(), expected.to_bits());
+        Ok(())
+    }
+
+    #[test]
+    fn native_stop_runs_max_iterations_plus_one_trials() -> Result<()> {
+        struct ConvergesOn21st {
+            calls: usize,
+        }
+        impl StepSection for ConvergesOn21st {
+            fn at(&mut self, stage: f32) -> Result<HydraulicPoint> {
+                self.calls += 1;
+                // Keep computed stage well above `stage` so none of the 21 trials converge early.
+                let k = if self.calls % 2 == 1 { 50.0 } else { 40.0 };
+                HydraulicPoint::from_table([0.0, 500.0, 0.0], [0.0, k, 0.0], 50.0, stage, 100.0)
+            }
+        }
+        let known =
+            HydraulicPoint::from_table([0.0, 500.0, 0.0], [0.0, 1.0e8, 0.0], 50.0, 100.0, 100.0)?;
+        let loss = ReachLoss {
+            lengths: [0.0, 100.0, 0.0],
+            contraction: 0.0,
+            expansion: 0.0,
+            friction: Friction::AverageSlope,
+        };
+        let mut sec = ConvergesOn21st { calls: 0 };
+        let step = upstream_step(
+            known,
+            90.0,
+            loss,
+            90.0,
+            0.0,
+            10_000.0,
+            20,
+            TrialRule::B1,
+            None,
+            Some(100.0),
+            None,
+            StepInit::default(),
+            None,
+            &mut sec,
+        )?;
+        assert!(!step.converged);
+        // 21 trials (0..=max_iterations) plus 1 post-loop evaluation at the best computed stage.
+        assert_eq!(sec.calls, 22);
         Ok(())
     }
 }

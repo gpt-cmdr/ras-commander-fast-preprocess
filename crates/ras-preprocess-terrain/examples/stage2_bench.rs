@@ -87,7 +87,7 @@ fn main() {
     }
     let options = match mode.as_str() {
         "native" => Stage2Options::default(),
-        // `default` is the former name of the corrected mode (scripts/ebfe_rust.py history).
+        // `default` is the former name of the corrected mode (BLE bench tooling history).
         "corrected" | "default" => Stage2Options::corrected(),
         m => panic!("unknown mode {m}"),
     };

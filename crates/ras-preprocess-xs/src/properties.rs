@@ -1,5 +1,5 @@
 use crate::Section;
-use crate::hydraulic::{PreparedSection, stamp_obstructions};
+use crate::hydraulic::{PreparedSection, bed_at, crest, stamp_obstructions};
 use crate::pilot::pilot_top;
 
 /// The native missing value.
@@ -125,13 +125,7 @@ pub fn overbank_storage_elevation(section: &Section) -> Option<f32> {
     if left_empty && right_empty {
         return Some(MISSING_VALUE);
     }
-    let profile = if section.obstructions.is_empty() {
-        levee_profile(section)
-    } else {
-        stamp_obstructions(points, &section.obstructions)
-            .ok()?
-            .unwrap_or_else(|| levee_profile(section))
-    };
+    let profile = overbank_profile(section)?;
     let left_points = if left_empty {
         &profile[..0]
     } else {
@@ -151,6 +145,59 @@ pub fn overbank_storage_elevation(section: &Section) -> Option<f32> {
         .reduce(f32::min)
 }
 
+fn overbank_profile(section: &Section) -> Option<Vec<[f32; 2]>> {
+    if section.obstructions.is_empty() {
+        return Some(levee_profile(section));
+    }
+    Some(
+        stamp_obstructions(&section.points, &section.obstructions)
+            .ok()?
+            .unwrap_or_else(|| levee_profile(section)),
+    )
+}
+
+/// Lowest overbank elevation that can convey when the ineffective blocks
+/// are permanent. Ground behind a block can first convey at its crest.
+fn overbank_conveyance_floor(section: &Section) -> Option<f32> {
+    let profile = overbank_profile(section)?;
+    let first = profile.first()?[0];
+    let last = profile.last()?[0];
+    let [left, right] = section.banks;
+    let mut minimum = f32::INFINITY;
+    for (low, high) in [(first, left.min(last)), (right.max(first), last)] {
+        if low >= high {
+            continue;
+        }
+        let mut cuts = vec![low, high];
+        cuts.extend(
+            profile
+                .iter()
+                .map(|p| p[0])
+                .filter(|&x| low < x && x < high),
+        );
+        cuts.extend(
+            section
+                .ineffective
+                .iter()
+                .flat_map(|block| [block.left, block.right])
+                .filter(|&x| low < x && x < high),
+        );
+        cuts.sort_by(f32::total_cmp);
+        cuts.dedup();
+        for pair in cuts.windows(2) {
+            let [start, end] = [pair[0], pair[1]];
+            let ground = bed_at(&profile, start, true).min(bed_at(&profile, end, false));
+            let floor = section
+                .ineffective
+                .iter()
+                .find(|block| block.left <= start && end <= block.right)
+                .map_or(ground, |block| ground.max(crest(block)));
+            minimum = minimum.min(floor);
+        }
+    }
+    (minimum < f32::MAX).then_some(minimum)
+}
+
 /// Storage threshold properties for supported cross sections.
 pub fn storage_properties(section: &Section) -> Option<[f32; 2]> {
     if !section.unsupported.is_empty() {
@@ -163,9 +210,18 @@ pub fn storage_properties(section: &Section) -> Option<[f32; 2]> {
     // are the HTAB evaluation elevations; for a pilot section the pilot top
     // comes first (Canal 605250 stores 19.01).
     let mut elv = store + 0.01;
-    for elevation in crate::flow_waters(section).ok()? {
+    for (index, elevation) in crate::flow_waters(section).ok()?.into_iter().enumerate() {
         let row = prepared.at(elevation);
         if row[7] > 0.0 || row[9] > 0.0 {
+            // With no preceding dry row, the first possible conveyance
+            // comes from the effective overbank floor.
+            if index == 0
+                && !section.ineffective.is_empty()
+                && section.ineffective.iter().all(|block| block.permanent)
+                && let Some(floor) = overbank_conveyance_floor(section)
+            {
+                elv = floor + 0.01;
+            }
             break;
         }
         elv = elevation;
@@ -304,6 +360,29 @@ mod tests {
         s.grid.start = -17.2;
         assert_eq!(s.grid_start(), zmn + 0.05);
         assert_eq!(s.elevations().unwrap()[0], -17.37);
+    }
+
+    #[test]
+    fn first_wet_row_uses_exposed_ground_or_the_permanent_crest() {
+        let mut s = section(
+            &[[0.0, 1.0], [5.0, 3.0], [10.0, 0.0], [20.0, 4.0]],
+            [5.0, 20.0],
+        );
+        s.grid.start = 5.0;
+        s.ineffective.push(IneffectiveBlock {
+            left: 0.0,
+            right: 2.5,
+            elevation: 2.5,
+            permanent: true,
+        });
+        assert_eq!(storage_properties(&s), Some([2.0 + 0.01, 1.0]));
+
+        s.ineffective[0].elevation = 1.5;
+        assert_eq!(storage_properties(&s), Some([1.5 + 0.01, 1.0]));
+
+        s.ineffective[0].elevation = 2.5;
+        s.grid.start = 1.0;
+        assert_eq!(storage_properties(&s), Some([2.0, 1.0]));
     }
 
     #[test]

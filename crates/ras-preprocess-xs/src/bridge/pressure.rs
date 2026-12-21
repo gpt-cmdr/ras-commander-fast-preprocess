@@ -23,6 +23,16 @@ pub struct Span {
     pub crest_right: f32,
 }
 
+/// Roadway weir crest shape.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum WeirShape {
+    #[default]
+    BroadCrested,
+    Ogee {
+        design_head: f32,
+    },
+}
+
 /// The roadway of one face.
 #[derive(Clone, Debug)]
 pub struct Roadway {
@@ -30,6 +40,7 @@ pub struct Roadway {
     /// Face bank stations for the subsection split.
     pub banks: [f32; 2],
     pub coefficient: f32,
+    pub shape: WeirShape,
     /// Set for a culvert roadway: the weir integrates the section
     /// evaluator's intervals of this internal section.
     pub section: Option<WeirSection>,
@@ -48,6 +59,7 @@ pub struct WeirSection {
     pub blocks: Vec<crate::IneffectiveBlock>,
     /// Each permanent block's crest cuts above its crest.
     moved: Vec<Option<[f32; 2]>>,
+    levees: [Option<crate::Levee>; 2],
     /// Weir-record word 9, the submergence exponent (3.0 on every traced
     /// culvert); applied when `1 < p < 1e38`.
     pub submergence_power: f32,
@@ -90,22 +102,49 @@ impl WeirSection {
             manning_cuts,
             blocks: blocks.to_vec(),
             moved,
+            levees: [None; 2],
             submergence_power,
         }
+    }
+
+    pub(super) fn with_levees(mut self, levees: [Option<crate::Levee>; 2]) -> Self {
+        if let [first, .., last] = self.points.as_slice() {
+            // An authored roadway crest is required to restrict roadway flow.
+            // Station-only levees keep their ground-profile treatment.
+            self.levees = levees.map(|entry| {
+                entry.filter(|l| {
+                    l.elevation.is_finite() && first[0] <= l.station && l.station <= last[0]
+                })
+            });
+        }
+        self
     }
 
     /// The weir's intervals at energy `e`: `(left, right,
     /// crest)`, with `crest` the over-crest floor of a permanent block.
     /// Inactive intervals are dropped.
     pub fn intervals(&self, e: f32) -> Vec<(f32, f32, Option<f32>)> {
+        self.intervals_with_cutoff(e, None)
+    }
+
+    pub fn intervals_with_cutoff(
+        &self,
+        e: f32,
+        released_upto: Option<f32>,
+    ) -> Vec<(f32, f32, Option<f32>)> {
         let p = &self.points;
+        let [left_limit, right_limit] = self
+            .levees
+            .map(|entry| entry.filter(|l| e <= l.elevation).map(|l| l.station));
         let mut cuts: Vec<f32> = self.manning_cuts.clone();
         for (block, moved) in self.blocks.iter().zip(&self.moved) {
+            let forced_released =
+                !block.permanent && released_upto.is_some_and(|c| block.elevation <= c);
             if block.elevation.is_nan() {
                 if block.permanent {
                     cuts.extend([block.left, block.right]);
                 }
-            } else if e <= block.elevation {
+            } else if !forced_released && e <= block.elevation {
                 cuts.extend([block.left, block.right]);
             } else if let Some(stations) = moved {
                 cuts.extend(stations);
@@ -137,6 +176,15 @@ impl WeirSection {
                     clip(b, a)
                 };
             }
+            if let Some(limit) = left_limit {
+                left = left.max(limit);
+            }
+            if let Some(limit) = right_limit {
+                right = right.min(limit);
+            }
+            if right < left {
+                continue;
+            }
             let mut start = left;
             for &x in cuts.iter().filter(|&&x| left < x && x < right) {
                 out.push((start, x));
@@ -148,6 +196,9 @@ impl WeirSection {
             .filter_map(|(l, r)| {
                 let mid = (l + r) * 0.5;
                 match crate::hydraulic::owning_block(&self.blocks, mid) {
+                    Some(b) if !b.permanent && released_upto.is_some_and(|c| b.elevation <= c) => {
+                        Some((l, r, None))
+                    }
                     Some(b) if e <= crate::hydraulic::crest(b) => None,
                     Some(b) if b.permanent => Some((l, r, Some(b.elevation))),
                     _ => Some((l, r, None)),
@@ -189,35 +240,107 @@ fn ip(x1: f32, y1: f32, x2: f32, y2: f32, x: f32) -> f32 {
     ((y2 - y1) * (x2 - x)) / (x1 - x2) + y2
 }
 
-/// Submergence factor and adjusted stage ratio.
-fn submergence(z: f32, head: f32, receiving_energy: f32, receiving_stage: f32) -> (f32, f32) {
-    let r_e = ((receiving_energy - z) / head).min(1.0);
-    let mut r_s = ((receiving_stage - z) / head).min(1.0);
-    for threshold in [0.95f32, 0.97, 0.99] {
-        if r_e > threshold {
-            r_s = ip(threshold, r_s, 1.0, r_e, r_e);
+const OGEE_SUB_X: [f32; 8] = [0.0, 0.052, 0.086, 0.23, 0.34, 0.495, 0.705, 0.85];
+const OGEE_SUB_PCT: [f32; 8] = [100.0, 60.0, 40.0, 10.0, 6.0, 3.0, 1.0, 0.0];
+const OGEE_HR_X: [f32; 8] = [0.0, 0.04, 0.16, 0.31, 0.61, 1.0, 1.35, 1.6];
+const OGEE_HR_Y: [f32; 8] = [0.785, 0.80, 0.84, 0.88, 0.94, 1.0, 1.04, 1.07];
+
+fn ogee_head_multiplier(head: f32, design_head: f32) -> f32 {
+    if design_head < 0.01 {
+        return 1.0;
+    }
+    let r = head / design_head;
+    if r > 1.6 {
+        return 1.07;
+    }
+    for i in 0..7 {
+        if r <= OGEE_HR_X[i + 1] {
+            return super::table::ip(
+                OGEE_HR_X[i],
+                OGEE_HR_Y[i],
+                OGEE_HR_X[i + 1],
+                OGEE_HR_Y[i + 1],
+                r,
+            );
         }
     }
-    let r_s = r_s.clamp(0.0, 1.0);
-    let factor = if r_s < 0.76 {
-        1.0
-    } else if r_s >= 1.0 || (r_s - 1.0).abs() <= 0.0001 {
-        0.0
-    } else {
-        let i = SUBMERGENCE
-            .windows(2)
-            .position(|w| r_s <= w[1].0)
-            .unwrap_or(SUBMERGENCE.len() - 2);
-        let ((x0, f0), (x1, f1)) = (SUBMERGENCE[i], SUBMERGENCE[i + 1]);
-        (f1 - f0) * ((r_s - x0) / (x1 - x0)) + f0
-    };
-    (factor, r_s)
+    1.07
+}
+
+fn submergence_preamble(
+    z: f32,
+    head: f32,
+    receiving_energy: f32,
+    receiving_stage: f32,
+) -> (f32, f32, f32) {
+    let r_e = ((receiving_energy - z) / head).min(1.0);
+    let mut r_s_raw = ((receiving_stage - z) / head).min(1.0);
+    for threshold in [0.95f32, 0.97, 0.99] {
+        if r_e > threshold {
+            r_s_raw = ip(threshold, r_s_raw, 1.0, r_e, r_e);
+        }
+    }
+    (r_e, r_s_raw, r_s_raw.clamp(0.0, 1.0))
+}
+
+/// Submergence factor, adjusted stage ratio, and Ogee head-ratio multiplier.
+fn submergence_for_shape(
+    shape: WeirShape,
+    z: f32,
+    head: f32,
+    receiving_energy: f32,
+    receiving_stage: f32,
+) -> (f32, f32, f32) {
+    let (r_e, r_s_raw, r_s) = submergence_preamble(z, head, receiving_energy, receiving_stage);
+    match shape {
+        WeirShape::BroadCrested => {
+            let factor = if r_s < 0.76 {
+                1.0
+            } else if r_s >= 1.0 || (r_s - 1.0).abs() <= 0.0001 {
+                0.0
+            } else {
+                let i = SUBMERGENCE
+                    .windows(2)
+                    .position(|w| r_s <= w[1].0)
+                    .unwrap_or(SUBMERGENCE.len() - 2);
+                let ((x0, f0), (x1, f1)) = (SUBMERGENCE[i], SUBMERGENCE[i + 1]);
+                (f1 - f0) * ((r_s - x0) / (x1 - x0)) + f0
+            };
+            (factor, r_s, 1.0)
+        }
+        WeirShape::Ogee { design_head } => {
+            let energy = z + head;
+            let mut x = if r_e > 0.95 {
+                1.0 - r_s_raw
+            } else {
+                (energy - receiving_stage) / head
+            };
+            x = x.max(0.0001);
+            let xc = 0.85f32.min(x);
+            let mut pct = 0.0f32;
+            for i in 0..7 {
+                if xc <= OGEE_SUB_X[i + 1] {
+                    let t = (xc - OGEE_SUB_X[i]) / (OGEE_SUB_X[i + 1] - OGEE_SUB_X[i]);
+                    pct = OGEE_SUB_PCT[i] - (OGEE_SUB_PCT[i] - OGEE_SUB_PCT[i + 1]) * t;
+                    break;
+                }
+            }
+            let s = (100.0 - pct) * 0.01;
+            let o = ogee_head_multiplier(head, design_head);
+            (s, r_s, o)
+        }
+    }
 }
 
 impl Roadway {
+    pub fn with_shape(mut self, shape: WeirShape) -> Self {
+        self.shape = shape;
+        self
+    }
+
     /// Spans from the face's ground and deck: breaks at the supplied stations,
     /// the deck stations, the ground ends and where the ground crosses the
-    /// deck. Crest = max(deck, ground) at each end.
+    /// deck. Crest = max(deck, ground) at each end, preserving vertical steps.
     pub fn build(
         ground: &[[f32; 2]],
         breakpoints: &[[f32; 2]],
@@ -226,20 +349,41 @@ impl Roadway {
         coefficient: f32,
     ) -> Self {
         let (first, last) = (ground[0][0], ground[ground.len() - 1][0]);
-        let at = |profile: &[[f32; 2]], x: f32| -> f32 {
-            let i = profile.partition_point(|p| p[0] < x);
-            match (profile.get(i.wrapping_sub(1)), profile.get(i)) {
-                (_, Some(b)) if b[0] == x => b[1],
-                // Computed profile values pass through the 8-character
-                // `.x01` text.
-                (Some(a), Some(b)) => {
-                    super::geometry::text8(a[1] + (x - a[0]) * (b[1] - a[1]) / (b[0] - a[0]))
+        let at_limit = |profile: &[[f32; 2]], x: f32, from_left: bool, clamp_ends: bool| -> f32 {
+            if profile.is_empty() {
+                return f32::NEG_INFINITY;
+            }
+            if !clamp_ends {
+                let (lo, hi) = (profile[0][0], profile[profile.len() - 1][0]);
+                if x < lo || x > hi || (x == lo && from_left) || (x == hi && !from_left) {
+                    return f32::NEG_INFINITY;
                 }
-                (_, Some(b)) => b[1],
-                (Some(a), None) => a[1],
-                (None, None) => f32::NAN,
+            }
+            if from_left {
+                let i = profile.partition_point(|p| p[0] < x);
+                match (profile.get(i.wrapping_sub(1)), profile.get(i)) {
+                    (_, Some(b)) if b[0] == x => b[1],
+                    (Some(a), Some(b)) => {
+                        super::geometry::text8(a[1] + (x - a[0]) * (b[1] - a[1]) / (b[0] - a[0]))
+                    }
+                    (_, Some(b)) => b[1],
+                    (Some(a), None) => a[1],
+                    (None, None) => f32::NAN,
+                }
+            } else {
+                let i = profile.partition_point(|p| p[0] <= x);
+                match (profile.get(i.wrapping_sub(1)), profile.get(i)) {
+                    (Some(a), _) if a[0] == x => a[1],
+                    (Some(a), Some(b)) => {
+                        super::geometry::text8(a[1] + (x - a[0]) * (b[1] - a[1]) / (b[0] - a[0]))
+                    }
+                    (Some(a), None) => a[1],
+                    (None, Some(b)) => b[1],
+                    (None, None) => f32::NAN,
+                }
             }
         };
+        let at = |profile: &[[f32; 2]], x: f32| -> f32 { at_limit(profile, x, true, true) };
         let mut stations: Vec<f32> = breakpoints.iter().map(|p| p[0]).collect();
         stations.extend(deck.iter().map(|p| p[0]));
         stations.push(first);
@@ -296,20 +440,24 @@ impl Roadway {
         stations.retain(|x| *x >= first && *x <= last);
         stations.sort_by(f32::total_cmp);
         stations.dedup();
-        let crest = |x: f32| at(deck, x).max(at(ground, x));
+        let crest_right_of =
+            |x: f32| at_limit(deck, x, false, false).max(at_limit(ground, x, false, true));
+        let crest_left_of =
+            |x: f32| at_limit(deck, x, true, false).max(at_limit(ground, x, true, true));
         let spans = stations
             .windows(2)
             .map(|w| Span {
                 left: w[0],
                 right: w[1],
-                crest_left: crest(w[0]),
-                crest_right: crest(w[1]),
+                crest_left: crest_right_of(w[0]),
+                crest_right: crest_left_of(w[1]),
             })
             .collect();
         Self {
             spans,
             banks,
             coefficient,
+            shape: WeirShape::BroadCrested,
             section: None,
         }
     }
@@ -323,6 +471,7 @@ impl Roadway {
         lid: &[[f32; 2]],
     ) -> Option<Self> {
         let mut roadway = Self::build(ground, lid, deck, self.banks, self.coefficient);
+        roadway.shape = self.shape;
         if roadway.spans == self.spans {
             return None;
         }
@@ -334,12 +483,15 @@ impl Roadway {
                 }
                 points.push([span.right, span.crest_right]);
             }
-            roadway.section = Some(WeirSection::with_cuts(
-                points,
-                section.manning_cuts.clone(),
-                &section.blocks,
-                section.submergence_power,
-            ));
+            roadway.section = Some(
+                WeirSection::with_cuts(
+                    points,
+                    section.manning_cuts.clone(),
+                    &section.blocks,
+                    section.submergence_power,
+                )
+                .with_levees(section.levees),
+            );
         }
         Some(roadway)
     }
@@ -364,6 +516,7 @@ impl Roadway {
             spans,
             banks,
             coefficient,
+            shape: WeirShape::BroadCrested,
             section: Some(section),
         }
     }
@@ -428,8 +581,26 @@ impl Roadway {
     /// Weir discharge at `energy`, with the receiving (downstream section)
     /// energy and stage.
     pub fn flow(&self, energy: f32, receiving_energy: f32, receiving_stage: f32) -> WeirFlow {
+        self.flow_with_cutoff(energy, receiving_energy, receiving_stage, None)
+    }
+
+    /// Weir discharge at `energy` with non-permanent ineffective blocks at or
+    /// below `released_upto` treated as released.
+    pub fn flow_with_cutoff(
+        &self,
+        energy: f32,
+        receiving_energy: f32,
+        receiving_stage: f32,
+        released_upto: Option<f32>,
+    ) -> WeirFlow {
         if let Some(section) = &self.section {
-            return self.section_flow(section, energy, receiving_energy, receiving_stage);
+            return self.section_flow(
+                section,
+                energy,
+                receiving_energy,
+                receiving_stage,
+                released_upto,
+            );
         }
         let mut split = [0.0f32; 3];
         let mut weighted = 0.0f32;
@@ -469,8 +640,8 @@ impl Roadway {
             if !(head > 0.0) {
                 continue;
             }
-            let (s, r_s) = submergence(z, head, receiving_energy, receiving_stage);
-            let o = 1.0f32;
+            let (s, r_s, o) =
+                submergence_for_shape(self.shape, z, head, receiving_energy, receiving_stage);
             let power = crate::native_powf(head, 1.5);
             let q = power * (((s * self.coefficient) * o) * length);
             let middle = (left + right) / 2.0;
@@ -502,12 +673,13 @@ impl Roadway {
         energy: f32,
         receiving_energy: f32,
         receiving_stage: f32,
+        released_upto: Option<f32>,
     ) -> WeirFlow {
         use crate::hydraulic::bed_at;
         let mut split = [0.0f32; 3];
         let mut weighted = 0.0f32;
         let p = section.submergence_power;
-        for (left, right, crest) in section.intervals(energy) {
+        for (left, right, crest) in section.intervals_with_cutoff(energy, released_upto) {
             let mut zl = bed_at(&section.points, left, true);
             let mut zr = bed_at(&section.points, right, false);
             if let Some(c) = crest {
@@ -520,11 +692,11 @@ impl Roadway {
             if !(head > 0.0) {
                 continue;
             }
-            let (mut s, r_s) = submergence(z, head, receiving_energy, receiving_stage);
+            let (mut s, r_s, o) =
+                submergence_for_shape(self.shape, z, head, receiving_energy, receiving_stage);
             if 1.0 < p && p < 1e38 {
                 s = crate::power::powf(s, p);
             }
-            let o = 1.0f32;
             let q = crate::power::powf(head, 1.5) * (((s * self.coefficient) * o) * length);
             let middle = (left + right) / 2.0;
             let zone = if middle < self.banks[0] {
@@ -642,23 +814,36 @@ pub struct SplitInit {
 }
 
 impl SplitInit {
-    /// Tighten the split bracket using the opening flow evaluated at
-    /// the roadway discharge corresponding to a break elevation.
+    /// Tighten a fresh split bracket at a single roadway break elevation.
+    #[cfg(test)]
     pub(super) fn at_roadway_break(opening: f32, break_energy: f32, opening_energy: f32) -> Self {
+        let mut init = Self::default();
+        init.tighten_at_break(opening, break_energy, opening_energy);
+        init
+    }
+
+    /// Cumulatively tighten the split bracket using the opening flow evaluated
+    /// at the roadway discharge corresponding to a break elevation.
+    pub(super) fn tighten_at_break(
+        &mut self,
+        opening: f32,
+        break_energy: f32,
+        opening_energy: f32,
+    ) {
         if opening_energy <= break_energy {
-            Self {
-                ql: Some(opening),
-                el: Some(opening_energy),
-                eu: Some(break_energy + 0.05),
-                ..Self::default()
-            }
+            self.ql = Some(self.ql.map_or(opening, |v| v.max(opening)));
+            self.el = Some(self.el.map_or(opening_energy, |v| v.max(opening_energy)));
+            self.eu = Some(
+                self.eu
+                    .map_or(break_energy + 0.05, |v| v.min(break_energy + 0.05)),
+            );
         } else {
-            Self {
-                qu: Some(opening),
-                el: Some(break_energy - 0.05),
-                eu: Some(opening_energy),
-                ..Self::default()
-            }
+            self.qu = Some(self.qu.map_or(opening, |v| v.min(opening)));
+            self.el = Some(
+                self.el
+                    .map_or(break_energy - 0.05, |v| v.max(break_energy - 0.05)),
+            );
+            self.eu = Some(self.eu.map_or(opening_energy, |v| v.min(opening_energy)));
         }
     }
 }
@@ -902,8 +1087,26 @@ pub fn pressure_weir_split(
             };
             let e = s.el * wl + s.eu * wu;
             let w = weir(e);
-            if w.total >= flow - s.ql {
+            let r = flow - w.total;
+            let exceeds_roadway_limit = w.total >= flow - s.ql;
+            if exceeds_roadway_limit || r <= 0.0 || r <= s.ql {
                 s.eu = keep_min(s.eu, e + 0.05);
+                // The two discharge checks use different subtractions. Near
+                // the bound they can classify the same trial differently.
+                if exceeds_roadway_limit {
+                    s.eu_streak += 1;
+                    s.el_streak = 0;
+                } else {
+                    s.el_streak += 1;
+                    s.eu_streak = 0;
+                }
+                split.trials.push(SplitTrial::Energy {
+                    energy: e,
+                    weir: w.total,
+                    opening_energy: f32::NAN,
+                });
+            } else if r >= s.qu {
+                s.el = keep_max(s.el, e - 0.05);
                 s.eu_streak += 1;
                 s.el_streak = 0;
                 split.trials.push(SplitTrial::Energy {
@@ -912,67 +1115,91 @@ pub fn pressure_weir_split(
                     opening_energy: f32::NAN,
                 });
             } else {
-                let r = flow - w.total;
-                if r >= s.qu {
-                    s.el = keep_max(s.el, e - 0.05);
+                let e_o = opening(r);
+                split.trials.push(SplitTrial::Energy {
+                    energy: e,
+                    weir: w.total,
+                    opening_energy: e_o,
+                });
+                if (e_o - e).abs() <= tol {
+                    split.bounds.push([s.ql, s.qu, s.el, s.eu]);
+                    split.converged = true;
+                    split.energy = e;
+                    split.opening = r;
+                    split.weir = w;
+                    return split;
+                }
+                if e_o > s.eu {
                     s.eu_streak += 1;
                     s.el_streak = 0;
-                    split.trials.push(SplitTrial::Energy {
-                        energy: e,
-                        weir: w.total,
-                        opening_energy: f32::NAN,
-                    });
+                }
+                if e_o < s.el {
+                    s.eu_streak = 0;
+                    s.el_streak += 1;
+                }
+                if e < e_o {
+                    s.eu = keep_min(s.eu, e_o);
+                    s.el = keep_max(s.el, e - 0.05);
+                    s.qu = keep_min(s.qu, r);
                 } else {
-                    let e_o = opening(r);
-                    split.trials.push(SplitTrial::Energy {
-                        energy: e,
-                        weir: w.total,
-                        opening_energy: e_o,
-                    });
-                    if (e_o - e).abs() <= tol {
-                        split.bounds.push([s.ql, s.qu, s.el, s.eu]);
-                        split.converged = true;
-                        split.energy = e;
-                        split.opening = r;
-                        split.weir = w;
-                        return split;
-                    }
-                    if e_o > s.eu {
-                        s.eu_streak += 1;
-                        s.el_streak = 0;
-                    }
-                    if e_o < s.el {
-                        s.eu_streak = 0;
-                        s.el_streak += 1;
-                    }
-                    if e < e_o {
-                        s.eu = keep_min(s.eu, e_o);
-                        s.el = keep_max(s.el, e - 0.05);
-                        s.qu = keep_min(s.qu, r);
-                    } else {
-                        s.eu = keep_min(s.eu, e + 0.05);
-                        s.el = keep_max(s.el, e_o);
-                        s.ql = keep_max(s.ql, r);
-                    }
+                    s.eu = keep_min(s.eu, e + 0.05);
+                    s.el = keep_max(s.el, e_o);
+                    s.ql = keep_max(s.ql, r);
                 }
             }
             split.bounds.push([s.ql, s.qu, s.el, s.eu]);
         }
         if k >= control.cap {
-            // At the cap, native takes one last opening trial at the
-            // midpoint of the opening bracket and accepts it.
-            let qo = (s.ql + s.qu) * 0.5;
-            let e_o = opening(qo);
-            let w = weir(e_o);
-            split.trials.push(SplitTrial::Opening {
-                flow: qo,
-                energy: e_o,
-                weir: w.total,
-            });
+            // Post-cap fallback: up to 3 weighted opening trials, straddle check
+            // around e_o +/- tol, and linear weir rescaling to match flow - qo.
+            let (mut ql, mut qu) = (s.ql, s.qu);
+            let (mut best_q, mut best_e, mut best_w) = (0.0f32, f32::NAN, WeirFlow::default());
+            let mut last_over = false;
+            for attempt in 0..3 {
+                let (wl, wu) = match (attempt, last_over) {
+                    (0, _) => (0.5f32, 0.5f32),
+                    (1, true) => (0.7, 0.3),
+                    (1, false) => (0.3, 0.7),
+                    (_, true) => (0.8, 0.2),
+                    (_, false) => (0.2, 0.8),
+                };
+                let qo = ql * wl + qu * wu;
+                let e_o = opening(qo);
+                let w = weir(e_o);
+                split.trials.push(SplitTrial::Opening {
+                    flow: qo,
+                    energy: e_o,
+                    weir: w.total,
+                });
+                let total = qo + w.total;
+                best_q = qo;
+                best_e = e_o;
+                best_w = w;
+                let w_lo = weir(e_o - tol).total;
+                let w_hi = weir(e_o + tol).total;
+                if (qo + w_lo <= flow && flow <= qo + w_hi)
+                    || (1.0 - total / flow).abs() <= 20.0 * control.flow_tol
+                {
+                    break;
+                }
+                last_over = total > flow;
+                if last_over {
+                    qu = qo;
+                } else {
+                    ql = qo;
+                }
+            }
+            if best_w.total > 0.0 {
+                let scale = (flow - best_q).max(0.0) / best_w.total;
+                best_w.total *= scale;
+                for q in &mut best_w.split {
+                    *q *= scale;
+                }
+            }
             split.converged = true;
-            split.energy = e_o;
-            split.opening = qo;
-            split.weir = w;
+            split.energy = best_e;
+            split.opening = best_q;
+            split.weir = best_w;
             return split;
         }
         if k + 5 >= control.cap {
@@ -1182,6 +1409,7 @@ mod tests {
                 .collect(),
             banks: [450.0, 647.0],
             coefficient: 2.6,
+            shape: WeirShape::BroadCrested,
             section: None,
         }
     }
@@ -1208,6 +1436,59 @@ mod tests {
         let deck = [[1723.0f32, 216.93], [1824.0, 216.93]];
         let road = Roadway::build(&ground, &[], &deck, [0.0, 0.0], 2.6);
         assert_eq!(road.spans[0].right.to_bits(), 1813.89905f32.to_bits());
+    }
+
+    #[test]
+    fn roadway_keeps_rising_and_falling_deck_end_steps() {
+        let rising = Roadway::build(
+            &[[0.0, 60.0], [1500.0, 69.87482], [2000.0, 70.0]],
+            &[],
+            &[[1500.0, 70.0], [2000.0, 75.0]],
+            [0.0, 2000.0],
+            2.6,
+        );
+        assert_eq!(rising.spans[0].right, 1500.0);
+        assert_eq!(rising.spans[0].crest_right, 69.87482);
+        assert_eq!(rising.spans[1].crest_left, 70.0);
+
+        let falling = Roadway::build(
+            &[[0.0, 80.0], [1200.0, 82.99425], [1400.0, 82.0]],
+            &[],
+            &[[0.0, 84.0], [1200.0, 84.0]],
+            [0.0, 1400.0],
+            2.6,
+        );
+        assert_eq!(falling.spans[0].right, 1200.0);
+        assert_eq!(falling.spans[0].crest_right, 84.0);
+        assert_eq!(falling.spans[1].crest_left, 82.99425);
+    }
+
+    #[test]
+    fn levee_limits_the_wetted_roadway_through_its_crest() {
+        let section = WeirSection::new(vec![[0.0, 1.0], [10.0, 1.0]], &[], [0.0, 10.0], &[], 1.0)
+            .with_levees([
+                Some(crate::Levee {
+                    station: 3.0,
+                    elevation: 5.0,
+                }),
+                None,
+            ]);
+        assert_eq!(section.intervals(5.0), [(3.0, 10.0, None)]);
+        assert_eq!(section.intervals(5.0_f32.next_up()), [(0.0, 10.0, None)]);
+    }
+
+    #[test]
+    fn ogee_roadway_applies_the_head_multiplier_to_discharge() {
+        let ground = [[0.0, 0.0], [10.0, 0.0]];
+        let deck = [[0.0, 100.0], [10.0, 100.0]];
+        let road = Roadway::build(&ground, &[], &deck, [0.0, 10.0], 3.0);
+        let ogee = road
+            .clone()
+            .with_shape(WeirShape::Ogee { design_head: 5.0 });
+        let near_design = ogee.flow(105.0, 99.0, 99.0);
+        assert_eq!(near_design, road.flow(105.0, 99.0, 99.0));
+        let high = ogee.flow(108.0, 99.0, 99.0);
+        assert!((high.total / road.flow(108.0, 99.0, 99.0).total - 1.07).abs() < 0.00001);
     }
 
     #[test]
@@ -1661,5 +1942,133 @@ pub(super) fn sluice_stage_with_area(
                 failed: true,
             };
         }
+    }
+}
+
+#[cfg(test)]
+mod split_tests {
+    use super::{
+        Roadway, SplitControl, SplitInit, WeirFlow, WeirSection, WeirShape, pressure_weir_split,
+        submergence_for_shape,
+    };
+
+    #[test]
+    fn split_init_tighten_merges_two_breaks_cumulatively() {
+        let mut init = SplitInit::default();
+        init.tighten_at_break(400.0, 15.0, 14.5);
+        assert_eq!(init.ql, Some(400.0));
+        assert_eq!(init.el, Some(14.5));
+        assert_eq!(init.eu, Some(15.05));
+        init.tighten_at_break(600.0, 16.0, 16.8);
+        assert_eq!(init.ql, Some(400.0));
+        assert_eq!(init.qu, Some(600.0));
+        assert_eq!(init.el, Some(15.95));
+        assert_eq!(init.eu, Some(15.05));
+    }
+
+    #[test]
+    fn weir_section_cutoff_releases_non_permanent_blocks_at_or_below_cutoff() {
+        let sec = WeirSection::new(
+            vec![[0.0, 12.0], [10.0, 10.0], [20.0, 10.0], [30.0, 12.0]],
+            &[[0.0, 0.04]],
+            [5.0, 25.0],
+            &[crate::IneffectiveBlock {
+                left: 0.0,
+                right: 10.0,
+                elevation: 15.5,
+                permanent: false,
+            }],
+            1.0,
+        );
+        let active = sec.intervals_with_cutoff(15.0, None);
+        let released = sec.intervals_with_cutoff(15.0, Some(15.5));
+        let active_len: f32 = active.iter().map(|(l, r, _)| r - l).sum();
+        let released_len: f32 = released.iter().map(|(l, r, _)| r - l).sum();
+        assert!(released_len > active_len);
+    }
+
+    #[test]
+    fn rounded_opening_flow_sets_the_next_energy_trial_weights() {
+        use super::SplitTrial;
+
+        let split = pressure_weir_split(
+            100.0,
+            20.0,
+            10.0,
+            10.0,
+            SplitControl {
+                tol: 0.01,
+                flow_tol: 0.001,
+                cap: 7,
+            },
+            None,
+            SplitInit {
+                ql: Some(90.0),
+                ..SplitInit::default()
+            },
+            |_| 100.0,
+            |_| WeirFlow {
+                total: 10.0_f32.next_down(),
+                ..WeirFlow::default()
+            },
+        );
+        let SplitTrial::Energy { energy, .. } = split.trials[8] else {
+            panic!("expected the second energy trial");
+        };
+        let [_, _, lower, upper] = split.bounds[7];
+        assert_eq!(energy, 0.35 * lower + 0.65 * upper);
+    }
+
+    #[test]
+    fn post_cap_fallback_rescales_weir_flow_to_mass_balance() {
+        let flow = 100.0_f32;
+        let split = pressure_weir_split(
+            flow,
+            20.0,
+            10.0,
+            10.0,
+            SplitControl {
+                tol: 0.01,
+                flow_tol: 0.0001,
+                cap: 1,
+            },
+            None,
+            SplitInit::default(),
+            |q| 10.0 + 0.1 * q,
+            |e| WeirFlow {
+                total: (e - 10.0).max(0.0) * 5.0,
+                split: [0.0, (e - 10.0).max(0.0) * 5.0, 0.0],
+                submergence: 0.0,
+            },
+        );
+        assert!(split.converged);
+        assert!((split.opening + split.weir.total - flow).abs() < 1e-4);
+    }
+
+    #[test]
+    fn roadway_build_preserves_vertical_deck_end_steps() {
+        let ground = [[0.0, 60.0], [1500.0, 69.87482], [2000.0, 70.0]];
+        let deck = [[1500.0, 70.0], [2000.0, 75.0]];
+        let roadway = Roadway::build(&ground, &[[0.0, 0.04]], &deck, [0.0, 2000.0], 2.6);
+        assert_eq!(roadway.spans.len(), 2);
+        assert_eq!(roadway.spans[0].right, 1500.0);
+        assert_eq!(roadway.spans[0].crest_right, 69.87482);
+        assert_eq!(roadway.spans[1].left, 1500.0);
+        assert_eq!(roadway.spans[1].crest_left, 70.0);
+    }
+
+    #[test]
+    fn ogee_submergence_and_head_ratio_tables_match_knots() {
+        let shape = WeirShape::Ogee { design_head: 5.0 };
+        let (s_free, _, o_design) = submergence_for_shape(shape, 100.0, 5.0, 90.0, 90.0);
+        assert_eq!(s_free, 1.0);
+        assert_eq!(o_design, 1.0);
+        let (_, _, o_hi) = submergence_for_shape(shape, 100.0, 10.0, 90.0, 90.0);
+        assert_eq!(o_hi, 1.07);
+        let (_, _, o_zero_dh) =
+            submergence_for_shape(WeirShape::Ogee { design_head: 0.0 }, 100.0, 5.0, 90.0, 90.0);
+        assert_eq!(o_zero_dh, 1.0);
+        let (s_mid, _, _) = submergence_for_shape(shape, 100.0, 10.0, 107.7, 107.7);
+        assert!((s_mid - 0.90).abs() < 1e-5);
     }
 }

@@ -81,6 +81,127 @@ impl SourceGrid {
         (row >= 0 && row < self.rows && col >= 0 && col < self.cols).then_some((row, col))
     }
 
+    /// Tile-local pixel lookup matching the native base-level GeoTIFF sampler:
+    /// bins `(x, y)` into its tile and floors row/column relative to that tile's
+    /// upper-left corner.
+    #[inline]
+    pub fn point_pixel_tiled(
+        &self,
+        x: f64,
+        y: f64,
+        tile_cols: usize,
+        tile_rows: usize,
+    ) -> Option<(i64, i64)> {
+        if tile_cols == 0 || tile_rows == 0 {
+            return self.point_pixel(x, y);
+        }
+        let tile_w = tile_cols as f64 * self.cell_size;
+        let tile_h = tile_rows as f64 * self.cell_size;
+        let tx = ((x - self.min_x) / tile_w).floor();
+        let ty = ((self.max_y - y) / tile_h).floor();
+        if !(0.0 <= tx
+            && tx < (self.cols as usize).div_ceil(tile_cols) as f64
+            && 0.0 <= ty
+            && ty < (self.rows as usize).div_ceil(tile_rows) as f64)
+        {
+            return None;
+        }
+        let (tx, ty) = (tx as i64, ty as i64);
+        let tile_min_x = self.min_x + (tx as f64) * tile_w;
+        let tile_max_y = self.max_y - (ty as f64) * tile_h;
+        let local_col = ((x - tile_min_x) / self.cell_size).floor();
+        let local_row = ((tile_max_y - y) / self.cell_size).floor();
+        if local_col.is_nan() || local_row.is_nan() {
+            return None;
+        }
+        let col = tx * (tile_cols as i64) + (local_col as i64);
+        let row = ty * (tile_rows as i64) + (local_row as i64);
+        (row >= 0 && row < self.rows && col >= 0 && col < self.cols).then_some((row, col))
+    }
+
+    /// Reconstruct the batch tile sub-grid over the tiles intersecting `points`, matching the
+    /// native GeoTIFF batch sampler's partial-pixel tile range and shared max rounded bin scale.
+    pub fn batch_tile_grid(
+        &self,
+        points: &[[f64; 2]],
+        tile_cols: usize,
+        tile_rows: usize,
+    ) -> Option<BatchTileGrid> {
+        if points.is_empty() || tile_cols == 0 || tile_rows == 0 || self.cols <= 0 || self.rows <= 0
+        {
+            return None;
+        }
+        let (mut bx0, mut bx1) = (f64::INFINITY, f64::NEG_INFINITY);
+        let (mut by0, mut by1) = (f64::INFINITY, f64::NEG_INFINITY);
+        let mut any = false;
+        for &[x, y] in points {
+            if !x.is_nan() && !y.is_nan() {
+                bx0 = bx0.min(x);
+                bx1 = bx1.max(x);
+                by0 = by0.min(y);
+                by1 = by1.max(y);
+                any = true;
+            }
+        }
+        if !any {
+            return None;
+        }
+        let blocks_x = (self.cols as usize).div_ceil(tile_cols) as i64;
+        let blocks_y = (self.rows as usize).div_ceil(tile_rows) as i64;
+        let tile_w = tile_cols as f64 * self.cell_size;
+        let tile_h = tile_rows as f64 * self.cell_size;
+        let padded_max_x = self.min_x + (blocks_x as f64) * tile_w;
+        let padded_min_y = self.max_y - (blocks_y as f64) * tile_h;
+        // Native RowsInRange/ColsInRange precondition: reject batches that do not strictly
+        // overlap the padded tile extent (including batches touching only the top or left edge).
+        if bx1 <= self.min_x || bx0 >= padded_max_x || by0 >= self.max_y || by1 <= padded_min_y {
+            return None;
+        }
+        let range = |lo: f64, hi: f64, n: i64, eps: f64| -> Option<(i64, i64)> {
+            let first = lo.floor();
+            let mut last = hi.floor();
+            if last > first && hi - last < eps {
+                last -= 1.0;
+            }
+            // Intersect the extent with the raster before converting tile indices.
+            let first = first.max(0.0);
+            let last = last.min((n - 1) as f64);
+            (first <= last).then_some((first as i64, last as i64))
+        };
+        let (tx_min, tx_max) = range(
+            (bx0 - self.min_x) / tile_w,
+            (bx1 - self.min_x) / tile_w,
+            blocks_x,
+            tile_w / 1e7,
+        )?;
+        let (ty_min, ty_max) = range(
+            (self.max_y - by1) / tile_h,
+            (self.max_y - by0) / tile_h,
+            blocks_y,
+            tile_h / 1e7,
+        )?;
+        // Preserve native multiplication order: world tile span first, then tile index.
+        let grid_min_x = self.min_x + (tx_min as f64) * tile_w;
+        let grid_max_x = self.min_x + ((tx_max + 1) as f64) * tile_w;
+        let grid_max_y = self.max_y - (ty_min as f64) * tile_h;
+        let grid_min_y = self.max_y - ((ty_max + 1) as f64) * tile_h;
+        let bin_w = (grid_max_x - grid_min_x) / ((tx_max - tx_min + 1) as f64);
+        let bin_h = (grid_max_y - grid_min_y) / ((ty_max - ty_min + 1) as f64);
+        let bin_size = bin_w.max(bin_h);
+        Some(BatchTileGrid {
+            source: *self,
+            tile_cols: tile_cols as i64,
+            tile_rows: tile_rows as i64,
+            tx_min,
+            tx_max,
+            ty_min,
+            ty_max,
+            grid_min_x,
+            grid_max_y,
+            bin_size,
+        })
+    }
+
     /// The source pixel a nearest-neighbour resample reads for a destination pixel centre:
     /// only centres inside the source extent are read; the index is clamped to the grid.
     #[inline]
@@ -107,6 +228,61 @@ impl SourceGrid {
     }
 }
 
+/// Batch tile grid over the tiles intersecting a point batch, using the shared maximum
+/// rounded-world-bounds tile bin scale across both axes.
+#[derive(Clone, Copy, Debug)]
+pub struct BatchTileGrid {
+    source: SourceGrid,
+    tile_cols: i64,
+    tile_rows: i64,
+    tx_min: i64,
+    tx_max: i64,
+    ty_min: i64,
+    ty_max: i64,
+    grid_min_x: f64,
+    grid_max_y: f64,
+    bin_size: f64,
+}
+
+impl BatchTileGrid {
+    #[inline]
+    pub fn point_pixel(&self, x: f64, y: f64) -> Option<(i64, i64)> {
+        if !x.is_finite() || !y.is_finite() {
+            return None;
+        }
+        let rel_tx = ((x - self.grid_min_x) / self.bin_size).floor();
+        let rel_ty = ((self.grid_max_y - y) / self.bin_size).floor();
+        if !(0.0 <= rel_tx
+            && rel_tx <= (self.tx_max - self.tx_min) as f64
+            && 0.0 <= rel_ty
+            && rel_ty <= (self.ty_max - self.ty_min) as f64)
+        {
+            return None;
+        }
+        let tx = self.tx_min + rel_tx as i64;
+        let ty = self.ty_min + rel_ty as i64;
+        let tile_w = self.tile_cols as f64 * self.source.cell_size;
+        let tile_h = self.tile_rows as f64 * self.source.cell_size;
+        let tile_min_x = self.source.min_x + (tx as f64) * tile_w;
+        let tile_max_y = self.source.max_y - (ty as f64) * tile_h;
+        let local_col = ((x - tile_min_x) / self.source.cell_size).floor();
+        let local_row = ((tile_max_y - y) / self.source.cell_size).floor();
+        if !local_col.is_finite() || !local_row.is_finite() {
+            return None;
+        }
+        let local_col = local_col as i64;
+        let local_row = local_row as i64;
+        let tile_w_px = self.tile_cols.min(self.source.cols - tx * self.tile_cols);
+        let tile_h_px = self.tile_rows.min(self.source.rows - ty * self.tile_rows);
+        if local_col < 0 || local_col >= tile_w_px || local_row < 0 || local_row >= tile_h_px {
+            return None;
+        }
+        let col = tx * self.tile_cols + local_col;
+        let row = ty * self.tile_rows + local_row;
+        Some((row, col))
+    }
+}
+
 /// A polygon of one or more rings for point containment.
 ///
 /// [`RegionPolygon::new`] keeps the stored rings and tests containment by the even-odd rule.
@@ -116,10 +292,11 @@ impl SourceGrid {
 /// containment TIN ([`DevTin`]), so holes and the loop the bridge edges enclose count as inside.
 ///
 /// A point exactly on the ring is inside or outside depending on which adjacent triangle the
-/// point-location walk reaches first, so on the walk's start. Native remembers the last triangle
-/// found; regions (tested by serial kernels) do the same, in Rust's sampling order, and match
-/// native on 4 of the 5 informative Bald Eagle g03 faces that lie on the `Main Channel n` ring
-/// (a start at triangle 0 matches 3).
+/// point-location walk reaches first, so on the walk's start. Both calibration regions and
+/// classification polygons remember the last triangle found across sequential queries; calibration
+/// regions query the containment TIN directly (using the TIN's super-polygon bounds), whereas
+/// classification-polygon batch queries gate each walk on the polygon's own axis-aligned bounding
+/// box via [`RegionPolygon::contains_in_bounds`].
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct RegionPolygon {
     pub rings: Vec<Vec<[f64; 2]>>,
@@ -150,9 +327,9 @@ impl Clone for WalkStart {
     }
 }
 
-/// The remembered walk starts of one geometry's calibration-region TINs, by key. Native caches
-/// each family's resampler, and with it every region's containment TIN and its remembered
-/// start, on the geometry, so the start carries from one 2D area to the next.
+/// The remembered walk starts of one geometry's containment TINs (calibration regions and
+/// classification polygons), by key, so the walk start carries across face/cell passes,
+/// shared association layers, and multiple 2D areas.
 #[derive(Debug, Default)]
 pub struct WalkMemory(std::sync::Mutex<HashMap<String, Arc<AtomicI32>>>);
 
@@ -199,7 +376,7 @@ impl RegionPolygon {
     }
 
     /// [`RegionPolygon::native`] with every walk starting at triangle 0, for callers that test
-    /// points in parallel (land-cover classification polygons).
+    /// points in parallel (e.g., region cell membership).
     pub fn native_unordered(parts: &[Vec<[f64; 2]>]) -> Self {
         Self {
             carry_walk: false,
@@ -241,6 +418,17 @@ impl RegionPolygon {
             return inside;
         }
         self.contains_even_odd(x, y)
+    }
+
+    /// Whether `(x, y)` lies inside the polygon's half-open axis-aligned bounding box
+    /// `[min_x, max_x) x (min_y, max_y]` and inside the polygon. Points outside return
+    /// `false` without entering the containment TIN or updating the remembered walk start.
+    #[inline]
+    pub fn contains_in_bounds(&self, x: f64, y: f64) -> bool {
+        if !(x >= self.min_x && x < self.max_x && y > self.min_y && y <= self.max_y) {
+            return false;
+        }
+        self.contains(x, y)
     }
 
     pub(crate) fn bounds(&self) -> [f64; 4] {
@@ -516,6 +704,27 @@ impl Classification {
         self.index_by_name.get(&name_key(name)).copied()
     }
 
+    /// Ordinal case-insensitive lookup without trimming trailing whitespace (matches native
+    /// calibration dictionary keys at the decoded string boundary).
+    pub fn index_of_name_exact(&self, name: &str) -> Option<usize> {
+        fn fold(c: char) -> char {
+            let mut upper = c.to_uppercase();
+            let first = upper.next().unwrap_or(c);
+            // Ordinal comparison does not expand characters or apply Turkic casing.
+            if upper.next().is_some() || matches!(c, '\u{0131}' | '\u{017f}') {
+                c
+            } else {
+                first
+            }
+        }
+
+        self.names.iter().position(|n| {
+            n.eq_ignore_ascii_case(name)
+                || (!n.is_ascii() || !name.is_ascii())
+                    && n.chars().map(fold).eq(name.chars().map(fold))
+        })
+    }
+
     pub fn id_of_name(&self, name: &str) -> Option<i32> {
         self.index_of_name(name).map(|i| self.ids[i])
     }
@@ -567,6 +776,22 @@ impl ClassLayer {
             }
         }
         raster_id
+    }
+
+    /// Apply classification-polygon overrides to a batch of point samples in place.
+    ///
+    /// Polygons are evaluated from lowest to highest priority (stored feature order) so
+    /// higher-priority polygons overwrite earlier matches. Each polygon walks points in input
+    /// order while gating walk updates with its own axis-aligned bounding box.
+    pub fn apply_polygons_batch(&self, raster_ids: &mut [i32], points: &[[f64; 2]]) {
+        debug_assert_eq!(raster_ids.len(), points.len());
+        for (poly, id) in self.polygons.iter().rev() {
+            for (slot, &[x, y]) in raster_ids.iter_mut().zip(points) {
+                if poly.contains_in_bounds(x, y) {
+                    *slot = *id;
+                }
+            }
+        }
     }
 }
 
@@ -628,7 +853,7 @@ impl MergedClassifier {
     }
 
     /// A virtual layer over one dependency: the class is the dependency's own class ID
-    /// (`merge(a, _) = a`; LWI ELC's soils-only infiltration layer, native 7.0.1).
+    /// (`merge(a, _) = a`; ELC's soils-only infiltration layer, native 7.0.1).
     pub fn single(a: &Classification) -> Self {
         let a_index: HashMap<i32, i32> = a.ids.iter().map(|id| (*id, *id)).collect();
         let b_index = HashMap::new();
@@ -682,9 +907,9 @@ impl ParameterTable {
     ) -> Self {
         let mut values = vec![vec![f32::NAN; classification.len()]; names.len()];
         let by_name: HashMap<String, &Vec<f32>> =
-            rows.iter().map(|(n, v)| (name_key(n), v)).collect();
+            rows.iter().map(|(n, v)| (n.to_lowercase(), v)).collect();
         for (ci, cname) in classification.names.iter().enumerate() {
-            if let Some(v) = by_name.get(&name_key(cname)) {
+            if let Some(v) = by_name.get(&cname.to_lowercase()) {
                 for (p, col) in values.iter_mut().enumerate() {
                     col[ci] = v.get(p).copied().unwrap_or(f32::NAN);
                 }
@@ -740,19 +965,92 @@ impl ManningsTable {
                 per_class: vec![None; classification.len()],
             })
             .collect();
+        // Remap raw base rows onto the classifier first (last-row-wins, exact ordinal
+        // case-insensitive key without trimming, plus blank-name fallback for NoData when no
+        // explicit NoData row supersedes it), then apply the face-varied override filter.
+        let mut last_base: Vec<Option<f32>> = vec![None; classification.len()];
+        let mut blank_nodata_base: Option<f32> = None;
         for (name, b, per_region) in calibration {
-            let Some(ci) = classification.index_of_name(name) else {
-                continue;
-            };
-            if is_valid_override(*b) {
-                base[ci] = *b;
-            }
-            for (r, v) in per_region.iter().enumerate() {
-                if let Some(region) = regions.get_mut(r)
-                    && is_valid_override(*v)
-                {
-                    region.per_class[ci] = Some(*v);
+            if let Some(ci) = classification.index_of_name_exact(name) {
+                last_base[ci] = Some(*b);
+                for (r, v) in per_region.iter().enumerate() {
+                    if let Some(region) = regions.get_mut(r) {
+                        region.per_class[ci] = is_valid_override(*v).then_some(*v);
+                    }
                 }
+            } else if name.is_empty() {
+                blank_nodata_base = Some(*b);
+            }
+        }
+        if let Some(nd_ci) = classification.nodata_index()
+            && last_base[nd_ci].is_none()
+        {
+            last_base[nd_ci] = blank_nodata_base;
+        }
+        for (ci, maybe_b) in last_base.into_iter().enumerate() {
+            if let Some(b) = maybe_b
+                && is_valid_override(b)
+            {
+                base[ci] = b;
+            }
+        }
+        Self {
+            classification,
+            base,
+            regions,
+        }
+    }
+
+    /// Build the Stage 2 single-n lookup table using the native single-n calibration
+    /// filters: remap raw rows onto the classifier (last-row-wins, exact ordinal
+    /// case-insensitive key without trimming, plus blank-name fallback for NoData) before
+    /// stripping `NaN`, `-9999`, and `f32::MAX` (base overrides accept zero and negative
+    /// non-sentinels and replace only classes with an existing layer variable entry;
+    /// regional overrides also strip `0.0`).
+    pub fn new_single_n(
+        classification: Classification,
+        layer_n: Vec<f32>,
+        layer_has_entry: &[bool],
+        calibration: &[(String, f32, Vec<f32>)],
+        region_polygons: Vec<RegionPolygon>,
+        region_scalar_n: Vec<f32>,
+    ) -> Self {
+        let mut base = layer_n;
+        base.resize(classification.len(), f32::NAN);
+        let mut regions: Vec<ManningsRegion> = region_polygons
+            .into_iter()
+            .enumerate()
+            .map(|(i, polygon)| ManningsRegion {
+                polygon,
+                scalar_n: region_scalar_n.get(i).copied().unwrap_or(f32::NAN),
+                per_class: vec![None; classification.len()],
+            })
+            .collect();
+        let mut last_base: Vec<Option<f32>> = vec![None; classification.len()];
+        let mut blank_nodata_base: Option<f32> = None;
+        for (name, b, per_region) in calibration {
+            if let Some(ci) = classification.index_of_name_exact(name) {
+                last_base[ci] = Some(*b);
+                for (r, v) in per_region.iter().enumerate() {
+                    if let Some(region) = regions.get_mut(r) {
+                        region.per_class[ci] = (is_valid_value(*v) && *v != 0.0).then_some(*v);
+                    }
+                }
+            } else if name.is_empty() {
+                blank_nodata_base = Some(*b);
+            }
+        }
+        if let Some(nd_ci) = classification.nodata_index()
+            && last_base[nd_ci].is_none()
+        {
+            last_base[nd_ci] = blank_nodata_base;
+        }
+        for (ci, maybe_b) in last_base.into_iter().enumerate() {
+            if let Some(b) = maybe_b
+                && layer_has_entry.get(ci).copied().unwrap_or(false)
+                && is_valid_value(b)
+            {
+                base[ci] = b;
             }
         }
         Self {
@@ -808,10 +1106,10 @@ impl ManningsTable {
     }
 }
 
-/// Midpoint of the straight face chord (the native routine.MidPoint()`).
+/// Midpoint of the straight face chord, `a + 0.5 * (b - a)` (native segment midpoint form).
 #[inline]
 pub fn face_chord_midpoint(a: [f64; 2], b: [f64; 2]) -> [f64; 2] {
-    [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5]
+    [a[0] + 0.5 * (b[0] - a[0]), a[1] + 0.5 * (b[1] - a[1])]
 }
 
 /// Face single-n and cell-center n of the native routine.
@@ -903,7 +1201,7 @@ mod tests {
         assert_eq!(m.merge(7, 7), 0);
     }
 
-    /// One virtual dependency (LWI ELC soils-only infiltration): the class is the dependency's ID.
+    /// One virtual dependency (ELC soils-only infiltration): the class is the dependency's ID.
     #[test]
     fn single_dependency_merge_is_the_dependency_id() {
         let soils = Classification::new([
@@ -950,5 +1248,540 @@ mod tests {
         assert_eq!(t.point_n(52, 5.0, 5.0), 0.05);
         assert_eq!(t.point_n(99, 5.0, 5.0), NO_DATA);
         assert_eq!(t.table_n(52, Some(0)), 0.05);
+    }
+
+    #[test]
+    fn classification_batch_respects_mbr_gate_and_lowest_to_highest_priority() {
+        let lower = RegionPolygon::native(&[vec![
+            [0.0, 0.0],
+            [10.0, 0.0],
+            [10.0, 10.0],
+            [0.0, 10.0],
+            [0.0, 0.0],
+        ]]);
+        let higher = RegionPolygon::native(&[vec![
+            [2.0, 2.0],
+            [8.0, 2.0],
+            [8.0, 8.0],
+            [2.0, 8.0],
+            [2.0, 2.0],
+        ]]);
+        let start_before = lower.walk.0.load(Ordering::Relaxed);
+        // Outside half-open MBR [0, 10) x (0, 10]: must return false without moving walk start.
+        assert!(!lower.contains_in_bounds(12.0, 5.0));
+        assert!(!lower.contains_in_bounds(10.0, 5.0));
+        assert!(!lower.contains_in_bounds(5.0, 0.0));
+        assert_eq!(lower.walk.0.load(Ordering::Relaxed), start_before);
+
+        // ClassLayer stores highest-priority first; batch evaluation iterates in reverse
+        // (lowest to highest) so higher overwrites lower in the overlap region.
+        let layer = ClassLayer {
+            classification: Classification::new([
+                (0, "NoData".into()),
+                (1, "Lower".into()),
+                (2, "Higher".into()),
+            ]),
+            polygons: vec![(higher, 2), (lower, 1)],
+        };
+        let pts = [[12.0, 5.0], [1.0, 5.0], [5.0, 5.0]];
+        let mut ids = vec![0, 0, 0];
+        layer.apply_polygons_batch(&mut ids, &pts);
+        assert_eq!(ids, vec![0, 1, 2]);
+    }
+
+    #[test]
+    fn point_pixel_tiled_floors_relative_to_tile_origin() {
+        let g = SourceGrid {
+            min_x: 1_000_000.0,
+            max_y: 100.0,
+            cell_size: 0.1,
+            cols: 1000,
+            rows: 1000,
+        };
+        assert_eq!(g.point_pixel(1_000_026.1, 99.95), Some((0, 260)));
+        assert_eq!(
+            g.point_pixel_tiled(1_000_026.1, 99.95, 256, 256),
+            Some((0, 261))
+        );
+
+        // Batch tile grid uses rounded world bounds of the intersecting tiles:
+        // at easting 1,000,025.6 across a 2-tile batch, selects col 256 (vs single-point 255).
+        let seam = SourceGrid {
+            min_x: 1_000_000.0,
+            max_y: 1_000_000.0,
+            cell_size: 0.1,
+            cols: 512,
+            rows: 256,
+        };
+        let pts = [
+            [1_000_001.0, 999_999.0],
+            [1_000_025.6, 999_999.0],
+            [1_000_030.0, 999_999.0],
+        ];
+        assert_eq!(
+            seam.point_pixel_tiled(pts[1][0], pts[1][1], 256, 256),
+            Some((10, 255))
+        );
+        let batch = seam.batch_tile_grid(&pts, 256, 256).unwrap();
+        assert_eq!(batch.point_pixel(pts[1][0], pts[1][1]), Some((10, 256)));
+
+        // Finding 1a: partial-pixel epsilon drops tile 1 when fractional coverage < tile_w / 1e7.
+        let eps_grid = SourceGrid {
+            min_x: 0.0,
+            max_y: 256.0,
+            cell_size: 1.0,
+            cols: 512,
+            rows: 256,
+        };
+        let eps_pts = [[1.0, 255.0], [256.001, 255.0]];
+        let eps_batch = eps_grid.batch_tile_grid(&eps_pts, 256, 256).unwrap();
+        assert_eq!(eps_batch.point_pixel(256.001, 255.0), None);
+
+        // Finding 1b: full point union includes padded tile 1 beyond valid raster width (cols=257).
+        let pad_grid = SourceGrid {
+            min_x: 1_000_000.0,
+            max_y: 1_000_000.0,
+            cell_size: 0.1,
+            cols: 257,
+            rows: 256,
+        };
+        let pad_batch = pad_grid.batch_tile_grid(&pts, 256, 256).unwrap();
+        assert_eq!(pad_batch.point_pixel(pts[1][0], pts[1][1]), Some((10, 256)));
+
+        // Finding 2: shared max(bin_w, bin_h) scale selects col 255 when max_y = 0.0.
+        let shared_grid = SourceGrid {
+            min_x: 1_000_000.0,
+            max_y: 0.0,
+            cell_size: 0.1,
+            cols: 512,
+            rows: 256,
+        };
+        let shared_pts = [
+            [1_000_001.0, -1.0],
+            [1_000_025.6, -1.0],
+            [1_000_030.0, -1.0],
+        ];
+        let shared_batch = shared_grid.batch_tile_grid(&shared_pts, 256, 256).unwrap();
+        assert_eq!(shared_batch.point_pixel(1_000_025.6, -1.0), Some((10, 255)));
+
+        // Finding 3: out-of-range local_col = 256 inside tile 5 yields None (no spill to tile 6).
+        let local_grid = SourceGrid {
+            min_x: 1_000_000.0,
+            max_y: 1_000_000.0,
+            cell_size: 0.123,
+            cols: 1792,
+            rows: 256,
+        };
+        let local_pts = [
+            [1_000_007.872, 999_999.0],
+            [1_000_188.928, 999_999.0],
+            [1_000_212.544, 999_999.0],
+        ];
+        let local_batch = local_grid.batch_tile_grid(&local_pts, 256, 256).unwrap();
+        assert_eq!(local_batch.point_pixel(1_000_188.928, 999_999.0), None);
+        // Non-finite query coordinates return None safely without integer overflow.
+        assert_eq!(local_batch.point_pixel(f64::INFINITY, 999_999.0), None);
+
+        // Recheck #4 Finding 1: batches touching only the top or left border return None;
+        // mixed interior+border batches still overlap and sample.
+        let border_grid = SourceGrid {
+            min_x: 0.0,
+            max_y: 256.0,
+            cell_size: 1.0,
+            cols: 256,
+            rows: 256,
+        };
+        assert!(
+            border_grid
+                .batch_tile_grid(&[[10.0, 256.0]], 256, 256)
+                .is_none()
+        );
+        assert!(
+            border_grid
+                .batch_tile_grid(&[[0.0, 250.0]], 256, 256)
+                .is_none()
+        );
+        let mixed = border_grid
+            .batch_tile_grid(&[[0.0, 250.0], [10.0, 250.0]], 256, 256)
+            .unwrap();
+        assert_eq!(mixed.point_pixel(0.0, 250.0), Some((6, 0)));
+
+        // Recheck #4 Finding 2: world tile span multiplied by tile index selects col 144.
+        let origin_grid = SourceGrid {
+            min_x: 0.0,
+            max_y: 100.0,
+            cell_size: 0.1,
+            cols: 192,
+            rows: 48,
+        };
+        let pt = [14.500000000000002, 98.95];
+        let origin_batch = origin_grid.batch_tile_grid(&[pt], 48, 48).unwrap();
+        assert_eq!(origin_batch.point_pixel(pt[0], pt[1]), Some((10, 144)));
+    }
+
+    #[test]
+    fn duplicate_calibration_rows_last_wins_before_filtering() {
+        let c = Classification::new([(0, "NoData".into()), (1, "Channel".into())]);
+        let cal = [
+            ("Channel".into(), 0.06, vec![0.09]),
+            ("Channel".into(), NO_DATA, vec![NO_DATA]),
+        ];
+        let single = ManningsTable::new_single_n(
+            c.clone(),
+            vec![0.035, 0.04],
+            &[true, true],
+            &cal,
+            vec![square(0.0, 0.0, 10.0)],
+            vec![f32::NAN],
+        );
+        assert_eq!(single.point_n(1, 5.0, 5.0), 0.04);
+
+        // Recheck #4 Finding 6: face-varied also remaps duplicates last-row-wins before
+        // filtering, so a trailing sentinel (NO_DATA or f32::MAX) clears an earlier base row.
+        let face_varied = ManningsTable::new(
+            c.clone(),
+            vec![0.035, 0.04],
+            &[
+                ("Channel".into(), 0.08, vec![0.09]),
+                ("Channel".into(), f32::MAX, vec![NO_DATA]),
+            ],
+            vec![square(0.0, 0.0, 10.0)],
+            vec![f32::NAN],
+        );
+        assert_eq!(face_varied.point_n(1, 5.0, 5.0), 0.04);
+
+        // Recheck #4 Finding 6: blank row name falls back to NoData unless explicit NoData wins.
+        let blank_nd = ManningsTable::new(
+            c.clone(),
+            vec![0.04, 0.05],
+            &[("".into(), 0.06, vec![])],
+            vec![],
+            vec![],
+        );
+        assert_eq!(blank_nd.base_n(0), 0.06);
+        let explicit_nd = ManningsTable::new(
+            c.clone(),
+            vec![0.04, 0.05],
+            &[("".into(), 0.06, vec![]), ("NoData".into(), 0.07, vec![])],
+            vec![],
+            vec![],
+        );
+        assert_eq!(explicit_nd.base_n(0), 0.07);
+
+        // Recheck #4 Finding 7: trailing whitespace in decoded calibration names stays distinct.
+        let spaced = ManningsTable::new_single_n(
+            c,
+            vec![0.035, 0.04],
+            &[true, true],
+            &[("Channel ".into(), 0.08, vec![0.07])],
+            vec![square(0.0, 0.0, 10.0)],
+            vec![f32::NAN],
+        );
+        assert_eq!(spaced.point_n(1, 5.0, 5.0), 0.04);
+    }
+
+    #[test]
+    fn single_n_calibration_filters_match_native_sentinels() {
+        let c = Classification::new([
+            (0, "NoData".into()),
+            (1, "Channel".into()),
+            (2, "MissingLayer".into()),
+        ]);
+        let t = ManningsTable::new_single_n(
+            c,
+            vec![0.035, 0.04, f32::NAN],
+            &[true, true, false],
+            &[
+                ("Channel".into(), 0.0, vec![-0.02, 0.05]),
+                ("MissingLayer".into(), 0.08, vec![0.0, 0.09]),
+            ],
+            vec![square(0.0, 0.0, 10.0), square(0.0, 0.0, 10.0)],
+            vec![f32::NAN, f32::NAN],
+        );
+        // Zero base override replaces existing layer entry in single-n mode.
+        assert_eq!(t.point_n(1, 50.0, 5.0), 0.0);
+        // Missing layer variable entry is not inserted by a base override.
+        assert_eq!(t.point_n(2, 50.0, 5.0), NO_DATA);
+        // Non-zero negative regional override wins at the first containing region.
+        assert_eq!(t.point_n(1, 5.0, 5.0), -0.02);
+        // Zero regional override is skipped so the second containing region applies.
+        assert_eq!(t.point_n(2, 5.0, 5.0), 0.09);
+    }
+}
+
+#[cfg(test)]
+mod classification_boundary_tests {
+    use super::*;
+
+    const GRID: SourceGrid = SourceGrid {
+        min_x: 0.,
+        max_y: 64.,
+        cell_size: 1.,
+        cols: 64,
+        rows: 64,
+    };
+
+    #[test]
+    fn infinite_batch_extent_keeps_boundary_tiles_and_nan_pairs_are_ignored() {
+        let seam = [[8., 56.], [16., 56.]];
+        let finite = GRID.batch_tile_grid(&seam, 16, 16).unwrap();
+        assert_eq!(finite.point_pixel(16., 56.), None);
+        let nan = GRID
+            .batch_tile_grid(&[seam[0], seam[1], [f64::INFINITY, f64::NAN]], 16, 16)
+            .unwrap();
+        assert_eq!(nan.point_pixel(16., 56.), None);
+        let extended = GRID
+            .batch_tile_grid(&[seam[0], seam[1], [f64::INFINITY, 56.]], 16, 16)
+            .unwrap();
+        assert_eq!(extended.point_pixel(16., 56.), Some((8, 16)));
+        assert_eq!(extended.point_pixel(f64::INFINITY, 56.), None);
+        assert_eq!(GRID.point_pixel_tiled(f64::INFINITY, 56., 16, 16), None);
+        assert_eq!(GRID.point_pixel_tiled(f64::MAX, 56., 16, 16), None);
+    }
+
+    #[test]
+    fn infinite_extent_clips_on_each_axis() {
+        let points = [
+            [40., 24.],
+            [f64::NEG_INFINITY, 24.],
+            [40., f64::INFINITY],
+            [40., f64::NEG_INFINITY],
+        ];
+        let batch = GRID.batch_tile_grid(&points, 16, 16).unwrap();
+        assert_eq!(
+            (batch.tx_min, batch.tx_max, batch.ty_min, batch.ty_max),
+            (0, 2, 0, 3)
+        );
+        assert_eq!(batch.point_pixel(40., 24.), Some((40, 40)));
+        for [x, y] in &points[1..] {
+            assert_eq!(batch.point_pixel(*x, *y), None);
+        }
+        let all_infinite = [
+            [f64::NEG_INFINITY, f64::INFINITY],
+            [f64::INFINITY, f64::NEG_INFINITY],
+        ];
+        let batch = GRID.batch_tile_grid(&all_infinite, 16, 16).unwrap();
+        assert_eq!(
+            (batch.tx_min, batch.tx_max, batch.ty_min, batch.ty_max),
+            (0, 3, 0, 3)
+        );
+        assert!(
+            all_infinite
+                .iter()
+                .all(|p| batch.point_pixel(p[0], p[1]).is_none())
+        );
+    }
+
+    #[test]
+    fn batch_fringe_and_domain_clipping() {
+        let grid = SourceGrid {
+            min_x: 0.,
+            max_y: 0.,
+            cell_size: 1.,
+            cols: 64,
+            rows: 64,
+        };
+        for (edge, inner) in [
+            ([64., -8.], [64_f64.next_down(), -8.]),
+            ([8., -64.], [8., (-64_f64).next_up()]),
+        ] {
+            assert!(grid.batch_tile_grid(&[edge], 16, 16).is_none());
+            assert!(
+                grid.batch_tile_grid(&[inner], 16, 16)
+                    .unwrap()
+                    .point_pixel(inner[0], inner[1])
+                    .is_some()
+            );
+        }
+        let points = [[-1., 56.], [8., 56.], [63., 56.], [65., 56.]];
+        let batch = GRID.batch_tile_grid(&points, 16, 16).unwrap();
+        assert_eq!((batch.tx_min, batch.tx_max), (0, 3));
+        assert_eq!(
+            points.map(|p| batch.point_pixel(p[0], p[1])),
+            [None, Some((8, 8)), Some((8, 63)), None],
+        );
+        let fringe = SourceGrid {
+            cols: 17,
+            rows: 17,
+            ..GRID
+        };
+        let batch = fringe
+            .batch_tile_grid(&[[16.5, 47.5], [16.5, 46.5], [17.5, 47.5]], 16, 16)
+            .unwrap();
+        assert_eq!(batch.point_pixel(16.5, 47.5), Some((16, 16)));
+        assert_eq!(batch.point_pixel(16.5, 46.5), None);
+        assert_eq!(batch.point_pixel(17.5, 47.5), None);
+    }
+
+    #[test]
+    fn batch_partial_pixel_cutoff_and_singleton_seam() {
+        let grid = SourceGrid { max_y: 0., ..GRID };
+        let cutoff = 16. * (1. + 16. / 1e7);
+        for (far, last) in [
+            (f64::next_down(cutoff), 0),
+            (cutoff, 1),
+            (f64::next_up(cutoff), 1),
+        ] {
+            let east = grid
+                .batch_tile_grid(&[[8., -8.], [far, -8.]], 16, 16)
+                .unwrap();
+            assert_eq!(east.tx_max, last);
+            let south = grid
+                .batch_tile_grid(&[[8., -8.], [8., -far]], 16, 16)
+                .unwrap();
+            assert_eq!(south.ty_max, last);
+        }
+        let point = [16., 56.];
+        let singleton = GRID.batch_tile_grid(&[point], 16, 16).unwrap();
+        assert_eq!(singleton.point_pixel(point[0], point[1]), Some((8, 16)));
+        let batch = GRID.batch_tile_grid(&[[8., 56.], point], 16, 16).unwrap();
+        assert_eq!(batch.point_pixel(point[0], point[1]), None);
+    }
+
+    #[test]
+    fn point_pixels_respect_pixel_edges_and_tile_local_bounds() {
+        let batch = GRID
+            .batch_tile_grid(&[[8., 56.], [48., 24.]], 16, 16)
+            .unwrap();
+        assert_eq!(
+            batch.point_pixel(9_f64.next_down(), 55_f64.next_up()),
+            Some((8, 8))
+        );
+        assert_eq!(batch.point_pixel(9., 55.), Some((9, 9)));
+        assert_eq!(
+            batch.point_pixel(9_f64.next_up(), 55_f64.next_down()),
+            Some((9, 9))
+        );
+        let small_bins = BatchTileGrid {
+            bin_size: 15.,
+            ..batch
+        };
+        let large_bins = BatchTileGrid {
+            bin_size: 17.,
+            ..batch
+        };
+        assert_eq!(small_bins.point_pixel(15., 56.), None);
+        assert_eq!(small_bins.point_pixel(8., 49.), None);
+        assert_eq!(large_bins.point_pixel(16., 56.), None);
+        assert_eq!(large_bins.point_pixel(8., 48.), None);
+        assert_eq!(batch.point_pixel(16., 48.), Some((16, 16)));
+    }
+
+    #[test]
+    fn nearest_pixel_includes_source_edges_and_excludes_outer_neighbors() {
+        let grid = SourceGrid {
+            min_x: 1.,
+            max_y: 65.,
+            ..GRID
+        };
+        assert_eq!(grid.nearest_pixel(1., 65.), Some((0, 0)));
+        assert_eq!(grid.nearest_pixel(65., 1.), Some((63, 63)));
+        assert_eq!(grid.nearest_col(1_f64.next_down()), None);
+        assert_eq!(grid.nearest_col(65_f64.next_up()), None);
+        assert_eq!(grid.nearest_row(65_f64.next_up()), None);
+        assert_eq!(grid.nearest_row(1_f64.next_down()), None);
+    }
+
+    fn square() -> RegionPolygon {
+        RegionPolygon::native(&[vec![[0., 0.], [10., 0.], [10., 10.], [0., 10.], [0., 0.]]])
+    }
+
+    #[test]
+    fn calibration_joins_ordinal_unicode_and_ascii_class_keys() {
+        let cls = Classification::new([(1, "É".into()), (2, "Case".into()), (3, "ss".into())]);
+        let table = ManningsTable::new_single_n(
+            cls,
+            vec![0.04; 3],
+            &[true; 3],
+            &[
+                ("é".into(), 0.08, vec![]),
+                ("CASE".into(), 0.09, vec![]),
+                ("ß".into(), 0.1, vec![]),
+            ],
+            vec![],
+            vec![],
+        );
+        assert_eq!(table.base, [0.08, 0.09, 0.04]);
+    }
+
+    #[test]
+    fn variables_join_preserves_decoded_trailing_whitespace() {
+        let cls = Classification::new([(1, "Forest".into())]);
+        let columns = vec!["ManningsN".into()];
+        let space =
+            ParameterTable::from_rows(&cls, columns.clone(), &[("Forest ".into(), vec![0.08])]);
+        assert!(space.values[0][0].is_nan());
+        let exact = ParameterTable::from_rows(&cls, columns, &[("forest".into(), vec![0.08])]);
+        assert_eq!(exact.values[0][0], 0.08);
+    }
+
+    #[test]
+    fn blank_calibration_row_aliases_nodata_base_only() {
+        let cls = Classification::new([(0, "NoData".into())]);
+        for (key, inside) in [("", 0.02), ("NoData", 0.08)] {
+            let table = ManningsTable::new_single_n(
+                cls.clone(),
+                vec![0.04],
+                &[true],
+                &[(key.into(), 0.02, vec![0.08])],
+                vec![square()],
+                vec![f32::NAN],
+            );
+            assert_eq!(table.point_n(0, 5., 5.), inside);
+            assert_eq!(table.point_n(0, 20., 20.), 0.02);
+        }
+    }
+
+    #[test]
+    fn varied_calibration_can_supply_a_missing_layer_class_and_unknown_ids_stay_missing() {
+        for zero_class in [false, true] {
+            let mut classes = vec![(5, "Woods".into()), (7, "Bog".into())];
+            let mut layer = vec![0.04, f32::NAN];
+            if zero_class {
+                classes.push((0, "NoData".into()));
+                layer.push(0.03);
+            }
+            let cls = Classification::new(classes);
+            let overrides = [("Bog".into(), 0.08, vec![])];
+            let varied = ManningsTable::new(cls.clone(), layer.clone(), &overrides, vec![], vec![]);
+            let single = ManningsTable::new_single_n(
+                cls,
+                layer,
+                &[true, false, true],
+                &overrides,
+                vec![],
+                vec![],
+            );
+            assert_eq!(varied.point_n(7, 0., 0.), 0.08);
+            assert_eq!(single.point_n(7, 0., 0.), NO_DATA);
+            assert_eq!(varied.point_n(i32::MIN, 0., 0.), NO_DATA);
+            assert_eq!(
+                varied.point_n(0, 0., 0.),
+                if zero_class { 0.03 } else { NO_DATA }
+            );
+        }
+    }
+
+    #[test]
+    fn ineligible_region_does_not_advance_its_walk_or_block_an_eligible_region() {
+        let cls = Classification::new([(1, "Woods".into()), (2, "Soil".into())]);
+        let mut priority = square();
+        let seed = Arc::new(AtomicI32::new(-1));
+        priority.share_walk(seed.clone());
+        let table = ManningsTable::new_single_n(
+            cls,
+            vec![0.04; 2],
+            &[true; 2],
+            &[
+                ("Woods".into(), 0.04, vec![0.06, 0.09]),
+                ("Soil".into(), 0.04, vec![0., 0.08]),
+            ],
+            vec![priority, square()],
+            vec![f32::NAN; 2],
+        );
+        assert_eq!(table.point_n(2, 5., 5.), 0.08);
+        assert_eq!(seed.load(Ordering::Relaxed), -1);
+        assert_eq!(table.point_n(1, 5., 5.), 0.06);
+        assert_ne!(seed.load(Ordering::Relaxed), -1);
     }
 }

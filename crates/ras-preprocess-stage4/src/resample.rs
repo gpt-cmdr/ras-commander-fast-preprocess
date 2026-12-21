@@ -79,7 +79,7 @@ pub const NATIVE_SEGMENT_HASH_TYPE_ID: u32 = 9;
 ///
 /// t = 9 is the smallest t with which every order-sensitive stitch-TIN cell of every native
 /// 7.0.1 preprocessor oracle is bitwise (workstream Q): Scott AFB cell 7808 (t in 0–15, 32–47,
-/// …) and LWI Vermilion cells 106323, 142576, 149088, 269708, 272827, 272989 (t in 9, 10, 15,
+/// …) and Vermilion cells 106323, 142576, 149088, 269708, 272827, 272989 (t in 9, 10, 15,
 /// 27, 28, 40, …). The earlier K(7), fast-map's measurement in a RAS Mapper *export* process,
 /// fits Scott AFB but leaves Vermilion's cells 106323, 149088, 269708 and 272827 off by up to
 /// 10.5 ft³. Below 4,096 the two oracles admit 257 values of t; 9, 10 and 15 are the ones
@@ -487,7 +487,7 @@ mod tests {
         assert_eq!(NATIVE_SEGMENT_HASH_MIX, 321_882_902);
         // K(7), fast-map's export-process value, kept for reference.
         assert_eq!(segment_hash_type_constant(7) as u32, 0xBE59_B3D8);
-        // K(175), fitted on the FEMA eBFE San Gabriel LBSG_505 g06 3-TIFF mosaic (issue #1).
+        // K(175), fitted on the FEMA BLE San Gabriel LBSG_505 g06 3-TIFF mosaic (issue #1).
         assert_eq!(segment_hash_type_constant(175) as u32, 0x9484_5430);
         assert_eq!(
             ResampleOptions::with_stitch_type_id(175).segment_hash_mix,

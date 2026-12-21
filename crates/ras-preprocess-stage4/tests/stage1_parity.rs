@@ -47,8 +47,8 @@ const FIXTURES: &[Fixture] = &[
         units: Units::UsCustomary,
     },
     Fixture {
-        name: "cummins_ebfe_701",
-        path: "fixtures-c/cummins_ebfe_701/Cummins2D.g01.hdf",
+        name: "cummins_ble_701",
+        path: "fixtures-c/cummins_ble_701/Cummins2D.g01.hdf",
         producer: "RasMapper recompute (pythonnet)",
         sort: SortAlgorithm::LegacyQuickSort,
         units: Units::UsCustomary,
@@ -220,7 +220,7 @@ fn stage1_native_parity() {
     let mut ran = 0;
     let mut failed = Vec::new();
     for fx in FIXTURES {
-        let path = root.join(fx.path);
+        let path = root.join(fixture_policy::stored_path(fx.path));
         if !selected(fx.name) {
             continue;
         }
@@ -245,7 +245,7 @@ fn stage1_thread_count_invariance() {
         .iter()
         .filter(|f| ["ether_hollow_701", "bald_eagle_701", "weise_701_archive"].contains(&f.name))
     {
-        let g_path = root.join(fx.path);
+        let g_path = root.join(fixture_policy::stored_path(fx.path));
         if !selected(fx.name) {
             continue;
         }

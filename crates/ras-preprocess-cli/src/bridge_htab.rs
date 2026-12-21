@@ -21,6 +21,7 @@ fn generated(
     requested: u32,
     submerged: Option<&HtabRequest>,
     correct_codes: bool,
+    carried_receiving: &mut Option<f32>,
 ) -> Value {
     let started = Instant::now();
     let mut solver = match BridgeSolver::new(bridge, false) {
@@ -28,7 +29,8 @@ fn generated(
         Err(e) => return json!({"error": format!("{e:#}")}),
     };
     solver.correct_transition_codes = correct_codes;
-    // Testing aid: the stale receiving energy of the NaN-Qmax start.
+    solver.stale_receiving = *carried_receiving;
+    // Testing aid: explicit env override for single-bridge isolation debugging.
     if let Ok(v) = std::env::var(format!(
         "B1_STALE_{}",
         bridge
@@ -105,6 +107,7 @@ fn generated(
             Err(e) => json!({"error": format!("{e:#}"), "rust_seconds": seconds}),
         }
     });
+    *carried_receiving = solver.stale_receiving;
     let n = native.len().min(curve.flow.len());
     let mut pattern = String::new();
     let (mut q_ok, mut hw_ok, mut max_hw, mut max_q) = (0, 0, 0.0f64, 0.0f64);
@@ -222,8 +225,7 @@ fn bits(values: &[f32]) -> Vec<u32> {
     values.iter().map(|v| v.to_bits()).collect()
 }
 
-/// Headwater on the native free-flow discharges. Stops at the first solve
-/// outside the open-channel energy scope.
+/// Headwater on the native free-flow discharges, including high-flow method selection.
 fn free_flow(
     bridge: &BridgeGeometry,
     flows: &[f32],
@@ -246,12 +248,13 @@ fn free_flow_methods(
     solver.seed_previous(seed);
     let mut stages = Vec::with_capacity(flows.len());
     for &flow in flows {
-        match solver.solve(flow, None) {
-            Ok(headwater) => {
-                stages.push(headwater.stage);
-                detail.push(json!({"q": flow, "method": format!("{:?}", headwater.method),
-                    "tailwater": headwater.tailwater, "energy": headwater.energy_stage,
-                    "yarnell": headwater.yarnell_stage, "momentum": headwater.momentum_stage, "momentum_error": headwater.momentum_error}));
+        match solver.call(flow, None) {
+            Ok(call) => {
+                stages.push(call.headwater);
+                detail.push(json!({"q": flow, "method": format!("{:?}", call.method),
+                    "tailwater": call.low.tailwater,
+                            "rust_headwater": call.headwater, "energy": call.low.energy_stage,
+                    "yarnell": call.low.yarnell_stage, "momentum": call.low.momentum_stage, "momentum_error": call.low.momentum_error}));
             }
             Err(e) => return Ok((stages, Some(format!("Q {flow}: {e:#}")), detail)),
         }
@@ -298,6 +301,7 @@ fn compare_structure(
     args: &Args,
     request: Option<&HtabRequest>,
     authored_friction: Option<&str>,
+    carried_receiving: &mut Option<f32>,
 ) -> Result<Value> {
     let file = hdf.file();
     let group = file.group(&format!("{TABLES}/{name}"))?;
@@ -335,7 +339,11 @@ fn compare_structure(
     };
     let methods = bridge.methods;
     let momentum = methods.momentum_cd.is_some() && methods.selected == 1;
-    if !methods.energy && !momentum && !(methods.yarnell_k.is_some() && methods.selected == 2) {
+    if !methods.energy
+        && !momentum
+        && !methods.wspro
+        && !(methods.yarnell_k.is_some() && methods.selected == 2)
+    {
         return Ok(
             json!({"status": "refused", "reason": "no implemented low-flow method", "native": native}),
         );
@@ -364,6 +372,7 @@ fn compare_structure(
             r.free_flow_points,
             args.submerged.then_some(r),
             args.correct_transition_method_code,
+            carried_receiving,
         )
     });
     let seed =
@@ -455,26 +464,31 @@ pub fn run(args: &Args) -> Result<()> {
     };
     let requests = ras_commander_fast_preprocess_xs::bridge::htab_requests(&hdf)?;
     let mut structures = serde_json::Map::new();
+    let mut carried_receiving: Option<f32> = None;
     for request in requests.iter().filter(|request| request.kind == "Bridge") {
-        if !names.contains(&request.name) {
+        let name = &request.name;
+        if !names.contains(name) {
             let reason = "missing native bridge property table";
             if args.brief {
-                println!("{}: refused {reason}", request.name);
+                println!("{name}: refused {reason}");
             } else {
-                structures.insert(
-                    request.name.clone(),
-                    json!({"status": "refused", "reason": reason}),
-                );
+                structures.insert(name.clone(), json!({"status": "refused", "reason": reason}));
             }
+            continue;
         }
-    }
-    for name in names {
-        let Some(i) = bridges.iter().position(|(id, _)| *id == name) else {
+        let Some(i) = bridges.iter().position(|(id, _)| id == name) else {
             continue;
         };
         let (_, bridge) = bridges.swap_remove(i);
-        let request = requests.iter().find(|r| r.name == name);
-        let result = compare_structure(&hdf, &name, bridge, args, request, plan_friction)?;
+        let result = compare_structure(
+            &hdf,
+            name,
+            bridge,
+            args,
+            Some(request),
+            plan_friction,
+            &mut carried_receiving,
+        )?;
         if args.brief && args.generate {
             let g = &result["generated"];
             println!(
@@ -540,7 +554,77 @@ pub fn run(args: &Args) -> Result<()> {
 }
 
 #[cfg(test)]
+#[path = "../../../test-support/fixture_policy.rs"]
+mod fixture_policy;
+
+#[cfg(test)]
 mod tests {
+    #[test]
+    fn fixed_discharge_diagnostic_reports_pressure_weir_transition() -> anyhow::Result<()> {
+        use ras_commander_fast_preprocess_xs::bridge::MethodCode;
+
+        let file = std::env::var_os("RAS_PREPROCESS_BRIDGE_FIXTURES")
+            .map(std::path::PathBuf::from)
+            .map(|root| root.join("beaver-pressure-weir").join("beaver.g01.hdf"));
+        let Some(file) = file.filter(|path| path.is_file()) else {
+            super::fixture_policy::missing(format_args!("pressure-weir bridge HTAB fixture"));
+            return Ok(());
+        };
+        let hdf = super::GeometryHdf::open(&file)?;
+        let (name, bridge) = super::read_bridges(&hdf, super::Friction::AverageConveyance)?
+            .into_iter()
+            .find(|(_, record)| {
+                record
+                    .as_ref()
+                    .is_ok_and(|bridge| !bridge.methods.high_energy)
+            })
+            .expect("pressure-weir bridge");
+        let bridge = bridge?;
+        let base = format!("{}/{name}", super::TABLES);
+        let info = hdf
+            .file()
+            .dataset(&format!("{base}/Info"))?
+            .read_array::<i32>()?
+            .into_raw_vec_and_offset()
+            .0;
+        let values = hdf
+            .file()
+            .dataset(&format!("{base}/Values"))?
+            .read_array::<f32>()?
+            .into_raw_vec_and_offset()
+            .0;
+        let curves = super::property_curves(&info, &values)?;
+        let flow: Vec<_> = curves[0][1..curves[0].len() - 1]
+            .iter()
+            .map(|point| point[0])
+            .collect();
+
+        let mut solver = super::BridgeSolver::new(&bridge, false)?;
+        let expected = flow
+            .iter()
+            .map(|&q| solver.call(q, None))
+            .collect::<anyhow::Result<Vec<_>>>()?;
+        let transition = expected
+            .windows(2)
+            .position(|pair| {
+                pair[0].method == MethodCode::StandardStep
+                    && matches!(
+                        pair[1].method,
+                        MethodCode::Pressure | MethodCode::PressureWeir
+                    )
+            })
+            .expect("fixture crosses from Standard Step to pressure flow");
+
+        let (stages, stop, detail) = super::free_flow_methods(&bridge, &flow, false, None)?;
+        assert!(stop.is_none());
+        for i in [transition, transition + 1] {
+            assert_eq!(detail[i]["method"], format!("{:?}", expected[i].method));
+            assert_eq!(stages[i].to_bits(), expected[i].headwater.to_bits());
+            assert!((stages[i] - curves[0][i + 1][1]).abs() <= 0.01);
+        }
+        Ok(())
+    }
+
     use super::{authored_friction, packed_info_matches, property_curves};
 
     #[test]

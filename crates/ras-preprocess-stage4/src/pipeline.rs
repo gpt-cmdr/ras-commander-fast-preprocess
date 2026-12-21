@@ -348,16 +348,19 @@ pub fn facepoints_elevation(area: &Area2D) -> Option<Vec<f32>> {
 pub fn params_of(area: &Area2D) -> Result<Stage4Params, Stage4Error> {
     let r = area.record.as_ref();
     let a = &area.attributes;
+    let default_vol = if area.root.is_us_customary() != Some(false) {
+        0.01f32
+    } else {
+        0.003f32
+    };
     let vol = r
         .and_then(|r| r.cell_vol_tol)
         .or(a.cell_volume_tolerance)
-        .ok_or_else(|| Stage4Error::Input(format!("{}: no Cell Volume Tolerance", area.name)))?;
+        .unwrap_or(default_vol);
     let frac = r
         .and_then(|r| r.cell_min_area_fraction)
         .or(a.cell_minimum_area_fraction)
-        .ok_or_else(|| {
-            Stage4Error::Input(format!("{}: no Cell Minimum Area Fraction", area.name))
-        })?;
+        .unwrap_or(0.01f32);
     if vol < 0.0 || vol.is_nan() || !(0.0..=1.0).contains(&frac) {
         return Err(Stage4Error::Input(format!(
             "{}: invalid tolerances (Cell Volume Tolerance {vol}, Cell Minimum Area Fraction {frac})",

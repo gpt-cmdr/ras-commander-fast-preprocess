@@ -2,7 +2,7 @@
 //!
 //! Each test is skipped, with a message, when its fixture is not on this host. Override paths
 //! with `RAS_PREPROCESS_ETHER_HOLLOW_G01` / `RAS_PREPROCESS_CUMMINS_G01`; the Cummins default is
-//! resolved from `RAS_COMMANDER_EBFE_ROOT` (falling back to a local work folder).
+//! resolved from `RAS_COMMANDER_BLE_ROOT` (falling back to a local work folder).
 
 #[path = "../../../test-support/fixture_policy.rs"]
 mod fixture_policy;
@@ -22,7 +22,7 @@ fn ether_hollow() -> Option<PathBuf> {
 }
 
 fn cummins() -> Option<PathBuf> {
-    let root = std::env::var_os("RAS_COMMANDER_EBFE_ROOT")
+    let root = std::env::var_os("RAS_COMMANDER_BLE_ROOT")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(r"<fixture root: set the environment variable>"));
     fixture(

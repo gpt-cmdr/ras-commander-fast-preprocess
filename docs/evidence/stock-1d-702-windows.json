@@ -144,7 +144,7 @@
       "native_runtime_sha256": "1681d635f2fb681a17b24d26e2237dcd70ed58a88458c5e3bd87d84defe0bac5",
       "native_hdf_sha256": "370eb6efb25372b701e9cf19fdd9786e008eb5b4b1404f129f7b754b1c017dc0",
       "rust_result": "refused \u2014 production scope guard",
-      "refusal_reason": "sa-connections: connection Clv Bayou-Ramden is evaluated through a rating family, which the engine does not compute",
+      "refusal_reason": "sa-connections: connection [SA/SA connection] is evaluated through a rating family, which the engine does not compute",
       "windows_vs_wine": {
         "wine_hdf_sha256": "78940bb587a4420551f15467637bc0d643fd293205b64e1e78dfff2fba58a771",
         "wine_job_id": "82494",

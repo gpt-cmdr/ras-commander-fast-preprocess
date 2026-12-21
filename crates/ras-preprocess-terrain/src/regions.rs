@@ -217,6 +217,7 @@ fn compute_regions(
             .as_ref()
             .and_then(|r| r.cell_count)
             .map(|c| c as usize)
+            .or_else(|| a.infer_real_cell_count())
             .unwrap_or(a.cells_center_coordinate.len());
         area_data.push(a_with_real(a, real));
     }

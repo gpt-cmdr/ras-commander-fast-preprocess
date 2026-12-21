@@ -459,14 +459,7 @@ impl<'a> SliceEvaluator<'a> {
             } else {
                 0.0
             };
-            // A zone conveying no more than 0.001 receives no discharge.
-            let q = if zone_k[zone] <= MIN_SLICE_VALUE {
-                0.0
-            } else if slice_zone_k[zone] > 0.0 {
-                (k / slice_zone_k[zone]) * q_zone
-            } else {
-                0.0
-            };
+            let q = slice_discharge_fraction(k, slice_zone_k[zone], q_zone);
             row.velocity_factor[i] = q / a;
             if p > 0.0 && k * k > 0.0 {
                 row.shear_factor[i] = (((q * q) * WATER_UNIT_WEIGHT) * (a / p)) / (k * k);
@@ -476,10 +469,34 @@ impl<'a> SliceEvaluator<'a> {
     }
 }
 
+// The grouped conveyance of the zone apportions discharge among its slices.
+// Apply the flow cutoff to the sum of the slice conveyances before dividing.
+fn slice_discharge_fraction(k: f32, slice_zone_k: f32, q_zone: f32) -> f32 {
+    if slice_zone_k > MIN_SLICE_VALUE {
+        (k / slice_zone_k) * q_zone
+    } else {
+        0.0
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::{ElevationGrid, IneffectiveBlock};
+
+    #[test]
+    fn discharge_cutoff_uses_the_sum_of_the_slice_conveyances() {
+        let cutoff = MIN_SLICE_VALUE;
+        assert_eq!(
+            slice_discharge_fraction(cutoff.next_down(), cutoff.next_down(), 0.5),
+            0.0
+        );
+        assert_eq!(slice_discharge_fraction(cutoff, cutoff, 0.5), 0.0);
+        assert_eq!(
+            slice_discharge_fraction(cutoff.next_up(), cutoff.next_up(), 0.5),
+            0.5
+        );
+    }
 
     fn evaluator_section() -> Section {
         Section {

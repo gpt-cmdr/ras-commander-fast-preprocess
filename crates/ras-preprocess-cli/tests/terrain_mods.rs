@@ -134,8 +134,9 @@ fn bent_ground_line_bitwise() {
 //   (both are affected by the 7.0.1 ground-line system defect: their bitwise tests use the
 //   native 7.0.2 oracles of workstream V below);
 // - `p7t`: a slope-2 parallelogram (the Clipper buffer of the polygon footprint);
-// - `t_safb_r0t`, `t_upgu_r0t`, `t_ve_r0t`: Scott AFB, Upper Guadalupe and LWI Vermilion layers
-//   transplanted onto Muncie (tolerance 0); `t_elc`: LWI ELC layers (default tolerance).
+// - `t_safb_r0t`, `t_ug_r0t`, `t_ve_r0t`: Scott AFB, Upper Guadalupe and regional-watershed
+//   Vermilion layers transplanted onto Muncie (tolerance 0); `t_elc`: regional-watershed ELC
+//   layers (default tolerance).
 
 fn oracle_l(case: &str) -> Option<PathBuf> {
     oracle_in(
@@ -147,7 +148,10 @@ fn oracle_l(case: &str) -> Option<PathBuf> {
 
 fn oracle_in(var: &str, default: &str, case: &str) -> Option<PathBuf> {
     let root = PathBuf::from(std::env::var(var).unwrap_or_else(|_| default.into()));
-    let p = root.join(case).join("src").join("Muncie.g02.oracle.hdf");
+    let p = root
+        .join(fixture_policy::stored_path(case))
+        .join("src")
+        .join("Muncie.g02.oracle.hdf");
     if !p.exists() {
         fixture_policy::missing(format_args!("{case} not found under {}", root.display()));
         return None;
@@ -360,7 +364,7 @@ fn v_notice_fires_on_affected_cases() {
 /// No notice on geometry whose ground lines have no multi-member `System Name` system.
 #[test]
 fn v_notice_absent_without_system_name_groups() {
-    for c in ["p7t", "t_safb_r0t", "t_upgu_r0t", "t_ve_r0t", "t_elc"] {
+    for c in ["p7t", "t_safb_r0t", "t_ug_r0t", "t_ve_r0t", "t_elc"] {
         let Some(path) = oracle_l(c) else { continue };
         let (v, stderr) = run_compare(c, &path, "8");
         assert_eq!(notices(&v, &stderr), (vec![], 0), "{c}: {stderr}");
@@ -376,7 +380,7 @@ fn l_polygon_buffer_bitwise() {
 fn l_transplanted_real_layers_bitwise() {
     // The real models' layers have no `System Name` systems: the 7.0.2 fix changes nothing and
     // the native 7.0.1 oracles still hold.
-    for c in ["t_safb_r0t", "t_upgu_r0t", "t_ve_r0t", "t_elc"] {
+    for c in ["t_safb_r0t", "t_ug_r0t", "t_ve_r0t", "t_elc"] {
         assert_l_bitwise(c, "8");
     }
 }

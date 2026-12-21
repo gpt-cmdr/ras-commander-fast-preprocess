@@ -10,8 +10,9 @@ const TWO_THIRDS: f32 = 2.0 / 3.0;
 const FIVE_THIRDS: f32 = 5.0 / 3.0;
 const THREE_HALVES: f32 = 1.5;
 const COMPOSITE_CHANNEL_SLOPE: f32 = 5.0;
-const WET_ELEVATION_TOLERANCE: f32 = 0.0001;
+pub(crate) const WET_ELEVATION_TOLERANCE: f32 = 0.0001;
 const MIN_STORED_CONVEYANCE: f32 = 0.0001;
+const MIN_STORED_OVERBANK_AREA: f32 = 0.0001;
 
 #[derive(Clone, Copy, Debug)]
 pub struct ElevationGrid {
@@ -593,7 +594,11 @@ fn ground_elevation_at(points: &[[f32; 2]], station: f32) -> f32 {
         .elevation
 }
 
-fn has_composite_channel(points: &[[f32; 2]], banks: [f32; 2], manning: &[[f32; 2]]) -> bool {
+pub(crate) fn has_composite_channel(
+    points: &[[f32; 2]],
+    banks: [f32; 2],
+    manning: &[[f32; 2]],
+) -> bool {
     let [left, right] = banks;
     let mut stations = Vec::with_capacity(manning.len() + 2);
     stations.push(left);
@@ -645,6 +650,7 @@ impl<'a> PreparedSection<'a> {
             "invalid Manning's n stations or values"
         );
         // A NaN (blank) crest is admitted and behaves as an infinite crest.
+        // Intentional conservative guard: requires positive-width, finite blocks (`left < right`).
         ensure!(
             section.ineffective.iter().all(|p| p.left.is_finite()
                 && p.right.is_finite()
@@ -653,6 +659,8 @@ impl<'a> PreparedSection<'a> {
             "invalid ineffective-flow limits"
         );
 
+        // Intentional conservative guard: refuses equal left/right levee stations until
+        // confirmed against native fixtures (`>=` vs native data check's `>`).
         ensure!(
             section.levees.iter().flatten().all(|levee| {
                 points[0][0] <= levee.station && levee.station <= points[points.len() - 1][0]
@@ -1188,13 +1196,7 @@ impl<'a> PreparedSection<'a> {
         });
         // The packed values omit negligible effective flow. The underlying
         // geometry and conveyance still contribute to the velocity coefficients.
-        for zone in 0..3 {
-            if row[7 + zone] <= MIN_STORED_CONVEYANCE {
-                row[1 + zone] = 0.0;
-                row[7 + zone] = 0.0;
-                row[10 + zone] = 0.0;
-            }
-        }
+        omit_negligible_effective_flow(&mut row);
         row
     }
 
@@ -1215,9 +1217,38 @@ impl<'a> PreparedSection<'a> {
         };
         let mut cuts: Vec<f32> = self.section.banks.to_vec();
         cuts.extend(self.section.manning.iter().skip(1).map(|p| p[0]));
+        for b in &self.section.ineffective {
+            if b.permanent
+                || b.elevation.is_nan()
+                || water.partial_cmp(&b.elevation) != Some(std::cmp::Ordering::Greater)
+            {
+                cuts.push(b.left);
+                cuts.push(b.right);
+            }
+        }
+        for o in &self.section.obstructions {
+            cuts.push(o.left);
+            cuts.push(o.right);
+        }
         cuts.sort_by(f32::total_cmp);
         cuts.dedup();
+        let blocked = |mid: f32| {
+            self.section.ineffective.iter().any(|b| {
+                (b.permanent
+                    || b.elevation.is_nan()
+                    || water.partial_cmp(&b.elevation) != Some(std::cmp::Ordering::Greater))
+                    && b.left <= mid
+                    && mid <= b.right
+            }) || self
+                .section
+                .obstructions
+                .iter()
+                .any(|o| o.left <= mid && mid <= o.right && water <= o.elevation)
+        };
         for ([mid, area, perimeter], width) in crate::lid::lid_intervals(&edges, &cuts) {
+            if blocked(mid) {
+                continue;
+            }
             match intervals.iter_mut().find(|i| i.is_wet() && i.right >= mid) {
                 Some(interval) => {
                     interval.gross.area -= area;
@@ -1445,6 +1476,18 @@ impl<'a> PreparedSection<'a> {
             row[22] = area * beta / (total_k * total_k);
         }
         row
+    }
+}
+
+fn omit_negligible_effective_flow(row: &mut [f32; VALUE_COLUMNS]) {
+    for zone in 0..3 {
+        if row[7 + zone] <= MIN_STORED_CONVEYANCE
+            || (zone != CHANNEL && row[1 + zone] <= MIN_STORED_OVERBANK_AREA)
+        {
+            row[1 + zone] = 0.0;
+            row[7 + zone] = 0.0;
+            row[10 + zone] = 0.0;
+        }
     }
 }
 
@@ -1780,7 +1823,20 @@ fn stamp_obstruction(
                 push_dedup(&mut profile, [b.station, be]);
             }
         } else {
-            let x = a.crossing(b, be);
+            // Locate the crest on the original terrain edge before clipping it
+            // to the obstruction stations. Interpolating the clipped edge
+            // rounds its endpoint elevation before the crossing calculation.
+            let parent_a = if idx == 0 && !at_left && points[left][0] > block.left {
+                Point::from(points[left - 1])
+            } else {
+                a
+            };
+            let parent_b = if idx + 1 == n_segs && !at_right && points[right - 1][0] < block.right {
+                Point::from(points[right])
+            } else {
+                b
+            };
+            let x = parent_a.crossing(parent_b, be);
             if emit_a {
                 push_dedup(&mut profile, [a.station, a.elevation.max(be)]);
             }
@@ -1810,13 +1866,27 @@ pub(crate) fn stamp_obstructions(
     if blocks.is_empty() {
         return Ok(None);
     }
-    ensure!(
-        blocks.windows(2).all(|pair| pair[0].right <= pair[1].left),
-        "unsupported blocked-obstruction limits"
-    );
     let first = points[0][0];
     let last = points[points.len() - 1][0];
-    let covers_whole_span = blocks[0].left == first
+    // Intentional conservative guard: requires finite elevation and positive-width blocks
+    // (`left < right`) within the cross-section span.
+    for b in blocks {
+        ensure!(
+            b.elevation.is_finite() && first <= b.left && b.left < b.right && b.right <= last,
+            "unsupported blocked-obstruction limits"
+        );
+    }
+    // Native geometry data check refuses overlapping blocked obstructions; sorted,
+    // disjoint or abutting blocks are the only valid input.
+    ensure!(
+        blocks.windows(2).all(|pair| pair[0].right <= pair[1].left),
+        "overlapping blocked obstructions are a HEC-RAS data error"
+    );
+    // Intentional conservative fail-closed coverage guard: refuse any obstruction union
+    // covering the entire cross-section span (including abutting buried blocks) until native
+    // HEC-RAS 7.0.2 HTAB outputs are qualified for full-span unions.
+    let covers_whole_span = !blocks.is_empty()
+        && blocks[0].left == first
         && blocks[blocks.len() - 1].right == last
         && blocks.windows(2).all(|pair| pair[0].right == pair[1].left);
     ensure!(!covers_whole_span, "unsupported blocked-obstruction limits");
@@ -1833,6 +1903,84 @@ mod tests {
 
     use super::*;
     use crate::{IneffectiveBlock, Levee, Section};
+
+    #[test]
+    fn obstruction_crest_is_located_before_clipping_a_terrain_edge() {
+        let terrain = [
+            [172.4, 199.92],
+            [174.4, 199.76],
+            [278.4, 199.91],
+            [280.0, 200.27],
+        ];
+        let block = crate::ObstructionBlock {
+            left: 174.08,
+            right: 278.87,
+            elevation: 199.99,
+        };
+        let stamped = stamp_obstruction(&terrain, &block).unwrap();
+        assert!(stamped.contains(&[f32::from_bits(0x438b60b6), block.elevation]));
+        assert!(!stamped.contains(&[f32::from_bits(0x438b60b7), block.elevation]));
+
+        // The block ends below the crossing, so it keeps the vertical step.
+        let block = crate::ObstructionBlock {
+            right: 278.7,
+            ..block
+        };
+        let stamped = stamp_obstruction(&terrain, &block).unwrap();
+        assert!(stamped.contains(&[block.right, block.elevation]));
+        assert!(
+            stamped
+                .iter()
+                .any(|&[x, z]| x == block.right && z < block.elevation)
+        );
+    }
+
+    #[test]
+    fn interior_obstruction_raises_the_floor_when_it_covers_the_lowest_bed() {
+        let mut xs = section(
+            &[[0.0, 4.0], [2.0, 1.0], [4.0, 3.0], [6.0, 4.0]],
+            [0.0, 6.0],
+        );
+        xs.obstructions.push(crate::ObstructionBlock {
+            left: 1.0,
+            right: 3.0,
+            elevation: 2.0,
+        });
+        assert_eq!(xs.profile_minimum(), 1.0);
+        assert_eq!(xs.invert(), 2.0);
+        assert_eq!(xs.elevations().unwrap()[0], 2.0);
+    }
+
+    #[test]
+    fn shared_edge_of_two_ineffective_blocks_cannot_set_the_starting_elevation() {
+        let mut xs = section(
+            &[
+                [0.0, 5.0],
+                [2.0, 0.0],
+                [4.0, 1.0],
+                [6.0, 0.0],
+                [8.0, 3.0],
+                [10.0, 4.0],
+            ],
+            [0.0, 10.0],
+        );
+        xs.ineffective = vec![
+            IneffectiveBlock {
+                left: 0.0,
+                right: 4.0,
+                elevation: 5.0,
+                permanent: true,
+            },
+            IneffectiveBlock {
+                left: 4.0,
+                right: 8.0,
+                elevation: 5.0,
+                permanent: true,
+            },
+        ];
+        assert_eq!(xs.invert(), 0.0);
+        assert_eq!(xs.effective_minimum(), 3.0);
+    }
 
     fn section(points: &[[f32; 2]], banks: [f32; 2]) -> Section {
         Section {
@@ -1858,6 +2006,31 @@ mod tests {
             rs: String::new(),
             inline_auxiliary: false,
             lid: None,
+        }
+    }
+
+    #[test]
+    fn packing_omits_only_negligible_effective_overbank_fields() {
+        let area = MIN_STORED_OVERBANK_AREA;
+        for (effective, packed) in [
+            (area.next_down(), 0.0),
+            (area, 0.0),
+            (area.next_up(), area.next_up()),
+        ] {
+            let mut row = [0.0; VALUE_COLUMNS];
+            row[1..4].fill(effective);
+            row[4..7].fill(1.0);
+            row[7..10].fill(2.0);
+            row[10..13].fill(3.0);
+            row[20] = 4.0;
+            omit_negligible_effective_flow(&mut row);
+            assert_eq!([row[1], row[2], row[3]], [packed, effective, packed]);
+            assert_eq!(&row[4..7], &[1.0; 3]);
+            assert_eq!(row[20], 4.0);
+            if packed == 0.0 {
+                assert_eq!([row[7], row[8], row[9]], [0.0, 2.0, 0.0]);
+                assert_eq!([row[10], row[11], row[12]], [0.0, 3.0, 0.0]);
+            }
         }
     }
 
@@ -2831,5 +3004,344 @@ mod tests {
         assert_ne!(before.to_bits(), after.to_bits());
         assert_eq!(stored[11].to_bits(), before.to_bits());
         assert_eq!(bridge[11].to_bits(), after.to_bits());
+    }
+
+    #[test]
+    fn stamp_obstructions_supports_multiple_and_overlapping_blocks() {
+        let points = [[0.0, 100.0], [10.0, 80.0], [90.0, 80.0], [100.0, 100.0]];
+        let three = [
+            crate::ObstructionBlock {
+                left: 10.0,
+                right: 20.0,
+                elevation: 85.0,
+            },
+            crate::ObstructionBlock {
+                left: 30.0,
+                right: 40.0,
+                elevation: 86.0,
+            },
+            crate::ObstructionBlock {
+                left: 50.0,
+                right: 60.0,
+                elevation: 84.0,
+            },
+        ];
+        assert!(stamp_obstructions(&points, &three).unwrap().is_some());
+
+        let overlapping = [
+            crate::ObstructionBlock {
+                left: 10.0,
+                right: 30.0,
+                elevation: 85.0,
+            },
+            crate::ObstructionBlock {
+                left: 20.0,
+                right: 40.0,
+                elevation: 88.0,
+            },
+        ];
+        assert!(stamp_obstructions(&points, &overlapping).is_err());
+
+        let full_union = [
+            crate::ObstructionBlock {
+                left: 0.0,
+                right: 60.0,
+                elevation: 85.0,
+            },
+            crate::ObstructionBlock {
+                left: 40.0,
+                right: 100.0,
+                elevation: 88.0,
+            },
+        ];
+        assert!(stamp_obstructions(&points, &full_union).is_err());
+    }
+
+    #[test]
+    fn census_rounded_profile_and_blank_field_boundaries() {
+        let mut s = section(
+            &[[0., 10.], [20., 6.], [50., 2.], [80., 6.], [100., 10.]],
+            [20., 80.],
+        );
+        assert!(PreparedSection::new(&s).is_ok());
+        let assert_profile = |s: &Section| {
+            assert_eq!(
+                PreparedSection::new(s).err().unwrap().to_string(),
+                "invalid station/elevation profile"
+            );
+        };
+        let ground = s.points.clone();
+        s.points.splice(2..3, [[40., 10.], [39., 9.]]);
+        assert_profile(&s);
+        for value in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            for field in 0..2 {
+                s.points.clone_from(&ground);
+                s.points[2][field] = value;
+                assert_profile(&s);
+            }
+        }
+        assert_eq!(crate::x_text(0.).as_deref(), Some("0"));
+        assert_eq!(crate::x_text(-0.).as_deref(), Some("0"));
+        assert_eq!(crate::x_round_trip(f32::MAX), None);
+        for blank in [[f32::MAX, 2.], [50., f32::MAX]] {
+            assert!(
+                blank
+                    .into_iter()
+                    .any(|v| crate::x_text(v).is_some_and(|t| t.trim().is_empty()))
+            );
+        }
+        let mut boundary = ground;
+        boundary.splice(1..1, [[0.0012345, 9.], [0.00123456, 8.]]);
+        s.points = boundary
+            .iter()
+            .map(|p| p.map(crate::text::x_value))
+            .collect();
+        assert!(boundary[1][0] < boundary[2][0]);
+        assert!(s.points[1][0] > s.points[2][0]);
+        assert_profile(&s);
+    }
+
+    #[test]
+    fn legacy_horizontal_manning_pair_preserves_htab_bits() {
+        use crate::geometry::prepare_manning_rows;
+
+        let mut s = section(
+            &[[0., 10.], [20., 6.], [50., 2.], [80., 6.], [100., 10.]],
+            [20., 80.],
+        );
+        let first = [0., 0.05];
+        let next = [80., 0.06];
+        s.manning = vec![first, next];
+        let elevations = [2., 3., 4., 5., 6., 7., 8., 9., 10., 11.];
+        let bits = |s: &Section| {
+            let prepared = PreparedSection::new(s).unwrap();
+            elevations.map(|water| prepared.at(water).map(f32::to_bits))
+        };
+        let expected = bits(&s);
+        let rows = [first, [40., f32::NAN], [60., -9999.], next];
+        let (manning, omitted) = prepare_manning_rows(&rows, &rows, &s.points, "Horiz Mann n");
+        assert!(omitted);
+        assert_eq!(manning, [first, next]);
+        s.manning = manning;
+        assert_eq!(bits(&s), expected);
+
+        let (manning, omitted) = prepare_manning_rows(&rows, &rows, &s.points, "Basic Mann n");
+        assert!(!omitted);
+        s.manning = manning;
+        assert!(PreparedSection::new(&s).is_err());
+    }
+
+    #[test]
+    fn legacy_horizontal_manning_pair_requires_ordered_rows_and_positive_predecessor() {
+        use crate::geometry::prepare_manning_rows;
+
+        let mut s = section(
+            &[[0., 10.], [20., 6.], [50., 2.], [80., 6.], [100., 10.]],
+            [20., 80.],
+        );
+        let first = [0., 0.05];
+        let blank = [40., f32::NAN];
+        let marker = [60., -9999.];
+        let next = [80., 0.06];
+        for rows in [
+            vec![first, marker, next],
+            vec![first, [40., -0.03], next],
+            vec![first, [40., 0.], next],
+            vec![first, blank, next],
+            vec![first, marker, blank, next],
+            vec![first, blank, [60., (-9999.0f32).next_down()], next],
+            vec![first, [40., -9999.], [60., f32::NAN], next],
+            vec![[0., 0.], blank, marker, next],
+        ] {
+            let rounded = rows
+                .iter()
+                .map(|row| row.map(crate::text::x_value))
+                .collect::<Vec<_>>();
+            let (manning, omitted) =
+                prepare_manning_rows(&rows, &rounded, &s.points, "Horiz Mann n");
+            assert!(!omitted, "{rows:?}");
+            s.manning = manning;
+            assert_eq!(
+                PreparedSection::new(&s).err().unwrap().to_string(),
+                "invalid Manning's n stations or values"
+            );
+        }
+    }
+
+    #[test]
+    fn census_roughness_validates_active_slots_and_preserves_duplicate_order() {
+        let mut s = section(
+            &[[0., 10.], [20., 6.], [50., 2.], [80., 6.], [100., 10.]],
+            [20., 80.],
+        );
+        let base = [[0., 0.05], [20., 0.035], [80., 0.06]];
+        for (i, _) in base.iter().enumerate() {
+            for n in [f32::NAN, 0., -0.01, -9999.] {
+                s.manning = base.to_vec();
+                s.manning[i][1] = n;
+                assert_eq!(
+                    PreparedSection::new(&s).err().unwrap().to_string(),
+                    "invalid Manning's n stations or values"
+                );
+            }
+        }
+        s.manning = base.to_vec();
+        assert!(PreparedSection::new(&s).is_ok());
+        s.manning = vec![[0., 0.05], [f32::NAN, 0.04], [80., 0.06]];
+        assert!(PreparedSection::new(&s).is_err());
+        s.manning = vec![[0., 0.05], [40., f32::NAN], [80., 0.06]];
+        assert!(PreparedSection::new(&s).is_err());
+        s.manning = vec![[0., 0.05], [40., 0.04], [40., 0.08], [80., 0.06]];
+        let one = PreparedSection::new(&s).unwrap().at(10.);
+        s.manning.swap(1, 2);
+        let two = PreparedSection::new(&s).unwrap().at(10.);
+        assert_ne!(one[8].to_bits(), two[8].to_bits());
+    }
+
+    #[test]
+    fn census_ineffective_width_crest_and_profile_extent() {
+        let mut s = section(
+            &[[0., 10.], [20., 6.], [50., 2.], [80., 6.], [100., 10.]],
+            [20., 80.],
+        );
+        let block = |left, right, elevation, permanent| IneffectiveBlock {
+            left,
+            right,
+            elevation,
+            permanent,
+        };
+        let base = PreparedSection::new(&s).unwrap().at(9.);
+        for (left, right) in [(-10., 10.), (90., 110.), (110., 120.)] {
+            s.ineffective = vec![block(left, right, 8., false)];
+            assert!(PreparedSection::new(&s).is_ok());
+            assert_eq!(PreparedSection::new(&s).unwrap().at(9.), base);
+        }
+        for (a, b) in [(40., 40.), (41., 40.)] {
+            s.ineffective = vec![block(a, b, 8., false)];
+            assert!(PreparedSection::new(&s).is_err());
+        }
+        s.ineffective = vec![block(40., 41., 8., false)];
+        assert!(PreparedSection::new(&s).is_ok());
+        let waters = [8.0_f32.next_down(), 8., 8.0_f32.next_up()];
+        let observations = |s: &Section| {
+            let p = PreparedSection::new(s).unwrap();
+            waters.map(|water| p.at(water))
+        };
+        s.ineffective = vec![block(10., 35., 8., false)];
+        let normal = observations(&s);
+        s.ineffective[0].permanent = true;
+        let permanent = observations(&s);
+        assert_eq!(permanent[..2], normal[..2]);
+        s.ineffective[0].permanent = false;
+        s.ineffective[0].elevation = f32::NAN;
+        assert_eq!(observations(&s)[1], normal[1]);
+        assert_ne!(observations(&s)[2], normal[2]);
+        for crest in [f32::INFINITY, f32::NEG_INFINITY] {
+            s.ineffective[0].elevation = crest;
+            assert!(PreparedSection::new(&s).is_err());
+        }
+    }
+
+    #[test]
+    fn census_stamped_obstruction_and_levee_controls() {
+        let ground = [[0., 10.], [20., 6.], [50., 2.], [80., 6.], [100., 10.]];
+        let mut s = section(&ground, [20., 80.]);
+        assert_eq!(stamp_obstructions(&ground, &[]).unwrap(), None);
+        let obstacle = |left, right, elevation| crate::ObstructionBlock {
+            left,
+            right,
+            elevation,
+        };
+        let original = PreparedSection::new(&s).unwrap().at(9.);
+        for z in [-1., 2., 6., 12.] {
+            s.obstructions = vec![obstacle(30., 70., z)];
+            let prepared = PreparedSection::new(&s).unwrap();
+            let row = prepared.at(9.);
+            if z <= 2. {
+                assert_eq!(row, original);
+            } else {
+                assert_ne!(row, original);
+                for station in [30., 70.] {
+                    assert!(prepared.profile_points.contains(&[station, z]));
+                }
+            }
+        }
+        for station in [0., 10., 90., 100.] {
+            let levee = Some(Levee {
+                station,
+                elevation: 11.,
+            });
+            s.levees = if station < 50. {
+                [levee, None]
+            } else {
+                [None, levee]
+            };
+            let prepared = PreparedSection::new(&s).unwrap();
+            assert!(
+                prepared
+                    .levee_walls
+                    .iter()
+                    .any(|wall| wall.is_some_and(|(l, _)| l.station == station))
+            );
+            assert!(prepared.profile_points.contains(&[30., 12.]));
+        }
+        s.obstructions.clear();
+        let equal = Some(Levee {
+            station: 50.,
+            elevation: 11.,
+        });
+        s.levees = [equal; 2];
+        assert!(PreparedSection::new(&s).is_err());
+    }
+
+    #[test]
+    fn census_pilot_and_ordinary_tables_enforce_authored_profile_refusals() {
+        let mut s = section(
+            &[[0., 10.], [20., 6.], [50., 2.], [80., 6.], [100., 10.]],
+            [20., 80.],
+        );
+        let pilot = crate::Pilot {
+            invert: 1.,
+            width: 2.,
+            mann: 0.03,
+        };
+        s.pilot = Some(pilot);
+        assert!(crate::cross_section_rows(&s).is_ok());
+        for variant in [
+            crate::Pilot { width: 0., ..pilot },
+            crate::Pilot { mann: 0., ..pilot },
+            crate::Pilot {
+                invert: f32::NAN,
+                ..pilot
+            },
+        ] {
+            s.pilot = Some(variant);
+            assert!(crate::cross_section_rows(&s).is_err());
+        }
+        s.unsupported
+            .push("consecutive duplicate station-elevation points are a HEC-RAS data error");
+        s.points.insert(2, s.points[2]);
+        for pilot in [None, Some(pilot)] {
+            s.pilot = pilot;
+            assert!(
+                crate::cross_section_rows(&s)
+                    .unwrap_err()
+                    .to_string()
+                    .contains("duplicate")
+            );
+        }
+        s.pilot = None;
+        s.lid = Some(crate::Lid {
+            low: vec![[0., 11.], [100., 11.]],
+            high: vec![[0., 12.], [100., 12.]],
+            slot: false,
+            piece: None,
+        });
+        assert!(
+            crate::cross_section_rows(&s)
+                .unwrap_err()
+                .to_string()
+                .contains("duplicate")
+        );
     }
 }

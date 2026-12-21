@@ -5,10 +5,10 @@
 > reference core count exists, the cell explicitly reads `unmeasured`.
 
 This page covers **public models only** (HEC-RAS 7.0 example corpus, public USGS ScienceBase
-models, and public Louisiana Watershed Initiative / USGS 2D models). Non-public or restricted
+models, and public regional-watershed and USGS 2D models). Non-public or restricted
 models are omitted from the tables below. Where a non-public reference is recorded in the
 frozen-geometry ledger ([docs/evidence/stock-702-windows-ledger.json](evidence/stock-702-windows-ledger.json)),
-it appears there only as non-sensitive metadata and SHA-256 hashes (for example, the `Amite_WA3`
+it appears there only as non-sensitive metadata and SHA-256 hashes (for example, the `BLE_A3`
 `g01` 7.0.2 reference on `win702-b` was replayed on both **Linux `x86_64`** and **Windows `x86_64`**
 against the 1-core Windows HEC-RAS 7.0.2 output: `12/12` emitted 2D datasets bitwise, `max ULP = 0`,
 receipts `d014062e` and `2457ade1`).
@@ -21,7 +21,7 @@ receipts `d014062e` and `2457ade1`).
 | `RC020-70-WIN` | Full 70-row frozen-geometry ledger (`69` public stock HEC 7.0 + `1` ledger ref: `53` bitwise, `17` refused, `0` changed vs `0ab5254d`) | `ras-preprocess 0.2.0` (`f4e50a5b`, CI zip `a36ef997` / wheel `cf795ea9`) | Windows `x86_64` (Windows 11) | Windows HEC-RAS 7.0.2 (`win702-a`, `win702-b`) | `2457ade1a0d0fd18741d83363eb798bbfa4524b22354e2f2fe2aa2294fd08197` |
 | `FP0a-69` | Baseline 69-geometry stock HEC 7.0 corpus (`52` bitwise, `3,123/3,123` emitted datasets, `17` refused) | `ras-preprocess 0ab5254d` (`e6885d16`) | Windows `x86_64` | Windows HEC-RAS 7.0.2 (`win702-a`) | `7daecb377d832387da391b68d058eb1daa6f48bd00dca14f11b85fa09462ab24` |
 | `FP68-74` | Unified 74-case 1D full-HDF audit (`59` bitwise, `15` refused, `0` silent mismatches; includes 10 additional stock 1D plans and 12 public USGS ScienceBase plans) | `ras-preprocess bedb8cb7` (`261e6406`) | Windows `x86_64` | Windows HEC-RAS 7.0.2 (1-core captures for additional stock & ScienceBase plans) | `ea0aa30fd2b0cd651e349d048347ddd00848f2ce7e0fccc03e11ee81b62451d0` |
-| `ELC-33` | LWI East Louisiana Coastal `g03` mixed SA + 2D replay (`33/33` datasets bitwise on 7.0.1 and 7.0.2, including 12 storage-area association datasets + polygon areas) | `ras-preprocess aedce977` (`e8cfea0b`) | Windows `x86_64` | Windows HEC-RAS 7.0.1 & 7.0.2 Mapper | `974fd9c4b7bb2efbd6120e530bc899135fc8a6ac8589badf857140c406838f9d` |
+| `ELC-33` | Regional-watershed East Coastal `g03` mixed SA + 2D replay (`33/33` datasets bitwise on 7.0.1 and 7.0.2, including 12 storage-area association datasets + polygon areas) | `ras-preprocess aedce977` (`e8cfea0b`) | Windows `x86_64` | Windows HEC-RAS 7.0.1 & 7.0.2 Mapper | `974fd9c4b7bb2efbd6120e530bc899135fc8a6ac8589badf857140c406838f9d` |
 
 **Tier definitions:**
 - `bitwise`: every emitted geometry preprocessor dataset (and full written-back `.g##.hdf` where noted) matches native HEC-RAS byte-for-byte (`max ULP = 0`).
@@ -33,9 +33,9 @@ receipts `d014062e` and `2457ade1`).
 
 | Component class | HEC-RAS version | Tier | Reference core count | Evidence SHA | Notes |
 |---|---|---|---|---|---|
-| 2D flow areas (Stages 1–4, qualified Phase 1–3 terrain modifications, calibration regions) | 7.0.1, 7.0.2 | `bitwise` | `unmeasured` (stock Mapper) / `1` (1-core captures) | `d014062e` (`RC020-70-LNX`), `2457ade1` (`RC020-70-WIN`), `7daecb37` (`FP0a-69`) | Qualified scope; LWI Vermilion `L-1` long-face race is `L2` ([native-defects.md](native-defects.md)). |
+| 2D flow areas (Stages 1–4, qualified Phase 1–3 terrain modifications, calibration regions) | 7.0.1, 7.0.2 | `bitwise` | `unmeasured` (stock Mapper) / `1` (1-core captures) | `d014062e` (`RC020-70-LNX`), `2457ade1` (`RC020-70-WIN`), `7daecb37` (`FP0a-69`) | Qualified scope; regional-watershed Vermilion `L-1` long-face race is `L2` ([native-defects.md](native-defects.md)). |
 | 2D/2D connections (weir and bridge-opening modes; stored tables retained, `structures` verification) | 7.0.1, 7.0.2 | `bitwise` | `unmeasured` | `d014062e` (`RC020-70-LNX`), `2457ade1` (`RC020-70-WIN`), `974fd9c4` (`ELC-33`) | Hydraulic rating families kept as stored; 2D bridge geometry profile reconstruction deferred. |
-| Mixed Storage Area + 2D (including qualified 7.0.2 SA association tables and single SA-to-2D weir) | 7.0.1, 7.0.2 | `bitwise` | `unmeasured` | `d014062e` (`RC020-70-LNX`), `2457ade1` (`RC020-70-WIN`), `974fd9c4` (`ELC-33`) | `BaldEagleCrkMulti2D g01/g12/g13` and `LWI ELC g03` (`33/33`). |
+| Mixed Storage Area + 2D (including qualified 7.0.2 SA association tables and single SA-to-2D weir) | 7.0.1, 7.0.2 | `bitwise` | `unmeasured` | `d014062e` (`RC020-70-LNX`), `2457ade1` (`RC020-70-WIN`), `974fd9c4` (`ELC-33`) | `BaldEagleCrkMulti2D g01/g12/g13` and `regional-watershed ELC g03` (`33/33`). |
 | Mixed single-reach 1D/2D with weir-only laterals | 7.0.2 | `bitwise` | `unmeasured` | `d014062e` (`RC020-70-LNX`), `2457ade1` (`RC020-70-WIN`) | `Muncie g02/g04`. Mixed geometries with bridges (`BaldEagleCrkMulti2D g06/g08/g10`) remain refused. |
 | 1D reaches, cross sections (closed lids, pilot channels, Mode 0/1 obstructions <= 2 blocks, `5H:1V` composite channel `n_c`), junctions, storage areas, lateral structures, inline weirs/gates/unrated culverts, qualified 1D pumps, qualified ungaged inflows, L40 SA breach | 7.0.2 | `bitwise` | `unmeasured` (stock `FP0a`) / `1` (1-core `FP68-74`) | `d014062e` (`RC020-70-LNX`), `2457ade1` (`RC020-70-WIN`), `ea0aa30f` (`FP68-74`) | Replayed on both Linux `x86_64` and Windows `x86_64` against Windows 7.0.2 references. |
 | 1D SA/SA connections (unrated, broad-crested weir-only rating families, level single-box culvert rating family) | 7.0.2 | `bitwise` | `unmeasured` / `1` | `d014062e` (`RC020-70-LNX`), `2457ade1` (`RC020-70-WIN`), `ea0aa30f` (`FP68-74`) | `Beaver_LS_SAConn`, `Manning'snCalibra`, `PumpRule`, `OrleansEx`. |
@@ -185,8 +185,8 @@ explicitly marked `unmeasured`.
 
 | Class or model | Geometry | HEC-RAS version | Tier | Reference core count | Replay platform | Evidence SHA | Notes |
 |---|---|---|---|---|---|---|---|
-| LWI East Louisiana Coastal (`RM-03`, `EC_ELouisianaCoastal`) | `g03` | `7.0.1`, `7.0.2` | `bitwise` | `unmeasured` | Windows `x86_64` | `974fd9c4` / `2cbdabc1` | `33/33` datasets bitwise on both 7.0.1 and 7.0.2 (`20` 2D + `12` SA associations + polygon areas); see [elc-sa-associations-replay.json](evidence/elc-sa-associations-replay.json). |
-| LWI Vermilion (`RM-04`, `VE_VermilionRiver`) | `g09` | `7.0.1`, `7.0.2` | `L2` | `unmeasured` | Windows `x86_64` | `unmeasured` (summary in [validation.md §3.4](validation.md#34-lwi-vermilion)) | `18/20` bundle datasets bitwise; `6` long faces (> 1,000 pts) vary in native due to `L-1` long-face integration race ([native-defects.md](native-defects.md)). |
+| Regional-watershed East Coastal (`RM-03`, `EC_ECoastal`) | `g03` | `7.0.1`, `7.0.2` | `bitwise` | `unmeasured` | Windows `x86_64` | `974fd9c4` / `2cbdabc1` | `33/33` datasets bitwise on both 7.0.1 and 7.0.2 (`20` 2D + `12` SA associations + polygon areas); see [elc-sa-associations-replay.json](evidence/elc-sa-associations-replay.json). |
+| Regional-watershed Vermilion (`RM-04`, `VE_VermilionRiver`) | `g09` | `7.0.1`, `7.0.2` | `L2` | `unmeasured` | Windows `x86_64` | `unmeasured` (summary in [validation.md §3.4](validation.md#34-regional-watershed-vermilion)) | `18/20` bundle datasets bitwise; `6` long faces (> 1,000 pts) vary in native due to `L-1` long-face integration race ([native-defects.md](native-defects.md)). |
 | USGS Scott AFB (`RM-01`, `SAFB_RAS2D`) | `g01` | `7.0.1`, `7.0.2` | `bitwise` | `unmeasured` | Windows `x86_64` | `unmeasured` (summary in [validation.md §3.1](validation.md#31-scott-afb-usgs-safb)) | `12/12` bundle datasets bitwise on 7.0.2; all stages bitwise on 7.0.1. |
 
 ## 6. Deferred unproven items (not admitted in `0.2.0`)
@@ -200,7 +200,7 @@ are explicitly excluded from `0.2.0` equivalence claims (see [known-gaps.md](kno
   `Canal g01`, `Rio Grande de Manati` (`MN01`–`MN09`), and `Kentwood` multiple openings stay refused.
 - **`Kalamazoo g03` 8-face Manning's n tie-break:** 8 faces differ from deterministic native 7.0.2; deferred to the next release.
 - **Stored-mesh 5.x/6.x to 7.0.2 structure/weir recomputation:** 2D flow-area property tables on
-  refreshed 7.0.2 references match bitwise (`12/12` on `Amite_WA3 g01`, replayed on both Linux
+  refreshed 7.0.2 references match bitwise (`12/12` on `BLE_A3 g01`, replayed on both Linux
   `x86_64` receipt `d014062e` and Windows `x86_64` receipt `2457ade1` against 1-core Windows
   7.0.2); stored-mesh structure and weir recomputation from 5.x/6.x source meshes remains outside
   `0.2.0` scope.

@@ -6,6 +6,53 @@ behaviour or the command-line interface.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-21 (experimental)
+
+Third public release — **experimental and not for regulatory use**.
+
+RAS Commander and `ras-commander-fast-preprocess` are independent open source work. They are
+not affiliated with, endorsed by, or supported by the U.S. Army Corps of Engineers Hydrologic
+Engineering Center (HEC).
+
+### Added
+
+- **1D bridge hydraulics (HEC-RAS 7.0.2):** WSPRO low-flow solver with the FHWA/USGS tables,
+  momentum and Yarnell alignment, high-flow pressure-weir and submergence handling, disconnected
+  spans, widening pier caps, compound roof tables, end-wall wetting, bank, roughness and levee
+  features, and floating debris. [docs/known-gaps.md](docs/known-gaps.md) and
+  [docs/validation.md](docs/validation.md) record which layouts production admits; every other
+  bridge layout stays refused fail-closed.
+- **Mixed 1D/2D production write-back:** production `all` admits the completed HEC-RAS 7.0.2
+  Bald Eagle `g08` C2 layout (US customary units: single reach and mesh, one inline structure,
+  one storage area reached by two weir-only laterals, one sloped-deck energy bridge). At
+  RS 103051, 161 of 162 full-HDF datasets match native bitwise; the remaining difference is
+  documented and accepted in [docs/known-gaps.md](docs/known-gaps.md).
+- Admission of the legacy horizontal Manning roughness sentinel.
+
+### Fixed
+
+- Culvert, cross-section, Stage 2, and pipe-network parity: data checks on the authored binary32
+  values, obstruction crest crossings on the original terrain edges, raster map and TIFF NoData
+  handling, composite land cover regions, conduit de-duplication, and pump cell extremes.
+
+### Changed
+
+- The published repository is a clean-room snapshot. Non-public validation cases carry generic
+  labels in the documentation and tests (tests resolve stored fixture names through
+  `test-support/fixture_policy.rs`), and internal evidence, oracle manifests, reports, and
+  qualification tooling are no longer part of the published tree; the validation and
+  equivalence records keep their summaries and SHA-256 fingerprints.
+- The environment variable that points the fixture-backed HDF tests at the BLE model root is now
+  `RAS_COMMANDER_BLE_ROOT`.
+- Two logo PNGs and one land-cover GeoTIFF test fixture tile are losslessly re-encoded (decoded
+  pixels unchanged).
+
+### Refused scope (exit code 3, no files written)
+
+All unqualified component classes remain refused before writing anything; see
+[docs/known-gaps.md](docs/known-gaps.md) for the refused classes and the items deferred to a
+later release.
+
 ## [0.2.0] - 2026-12-11 (experimental)
 
 Second public release — **experimental and not for regulatory use**.

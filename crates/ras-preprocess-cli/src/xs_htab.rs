@@ -27,6 +27,9 @@ pub struct Args {
     /// Compare individual computed values with the native HTAB datasets (7.0.1 or 7.0.2).
     #[arg(long)]
     pub compare: bool,
+    /// Include the sections with omitted legacy horizontal roughness rows in the comparison report.
+    #[arg(long, requires = "compare", conflicts_with = "out")]
+    compare_missing_roughness: bool,
     /// Native power-routine class: `host` follows the HEC-RAS 7.0.2 CPU
     /// dispatch on this machine, `l9` is the AVX2/FMA class and `legacy` is
     /// the class of hosts without usable AVX2 and FMA.
@@ -144,6 +147,22 @@ fn text_geometry_path(args: &Args) -> Option<PathBuf> {
         .or_else(|| sibling_text_geometry(&args.hdf))
 }
 
+#[cfg(test)]
+mod comparison_roughness_tests {
+    use super::*;
+
+    #[test]
+    fn roughness_comparison_cannot_write_a_bundle() {
+        let options = ["xs-htab", "geometry.g01.hdf", "--compare-missing-roughness"];
+        assert!(Args::try_parse_from(options).is_err());
+        assert!(Args::try_parse_from(options.into_iter().chain(["--compare"])).is_ok());
+        assert!(
+            Args::try_parse_from(options.into_iter().chain(["--compare", "--out", "bundle"]))
+                .is_err()
+        );
+    }
+}
+
 pub fn run(args: &Args) -> Result<()> {
     ensure!(
         args.compare || args.out.is_some(),
@@ -180,7 +199,8 @@ pub fn run(args: &Args) -> Result<()> {
             return Ok(());
         }
     }
-    let mut geometry = ras_commander_fast_preprocess_xs::read_geometry(&hdf)?;
+    let (mut geometry, normalized_roughness) =
+        ras_commander_fast_preprocess_xs::read_geometry_with_roughness_omissions(&hdf)?;
     let file = hdf.file();
     let mut products = BTreeMap::new();
     let connectivity_report =
@@ -356,12 +376,15 @@ pub fn run(args: &Args) -> Result<()> {
             }
         }
     }
-    let report = json!({
+    let mut report = json!({
         "stage": "xs-htab", "status": "unqualified", "file_version": attrs.file_version,
         "input": args.hdf, "power_body": args.power_body.name(), "section_count": geometry.sections.len(),
         "unsupported_geometry": geometry.unsupported, "connectivity": connectivity_report,
         "notices": [], "corrections": [], "datasets": products, "sections": section_reports,
     });
+    if args.compare_missing_roughness {
+        report["comparison_missing_roughness_sections"] = json!(normalized_roughness);
+    }
     println!("{}", serde_json::to_string_pretty(&report)?);
     Ok(())
 }
@@ -514,11 +537,11 @@ fn collect_storage_ratings(
     let mut reasons = Vec::new();
     let mut requests: Vec<ras_commander_fast_preprocess_xs::culvert::StorageRatingRequest> =
         Vec::new();
-    for (index, row) in rows
-        .iter()
-        .enumerate()
-        .filter(|(_, row)| structure_text(row, "Type") == "Connection")
-    {
+    for (index, row) in rows.iter().enumerate().filter(|(_, row)| {
+        structure_text(row, "Type") == "Connection"
+            && structure_text(row, "US Type") == "SA"
+            && structure_text(row, "DS Type") == "SA"
+    }) {
         let integer = |name: &str| row.get(name).and_then(AttrValue::as_i64).unwrap_or(0);
         // Native evaluates a Weir/Gate/Culverts connection with Use RC Family through a
         // rating family (Structures/Property Tables), culverts or not.
@@ -552,10 +575,20 @@ pub(crate) fn inline_refusals(
     inline_count: u64,
     rows: &[BTreeMap<String, AttrValue>],
 ) -> Result<Vec<String>> {
+    inline_refusals_with_policy(hdf, inline_count, rows, &[], false)
+}
+
+pub(crate) fn inline_refusals_with_policy(
+    hdf: &GeometryHdf,
+    inline_count: u64,
+    rows: &[BTreeMap<String, AttrValue>],
+    qualified_rating_groups: &[String],
+    allow_mixed_inline: bool,
+) -> Result<Vec<String>> {
     let mut reasons = inline_row_refusals(inline_count, rows);
     if inline_count > 0 {
         let has_2d = hdf.area_names().is_ok_and(|areas| !areas.is_empty());
-        if has_2d {
+        if has_2d && !allow_mixed_inline {
             reasons.push(
                 "inline-structures: mixed 1D/2D geometries require native preprocessing".into(),
             );
@@ -563,9 +596,10 @@ pub(crate) fn inline_refusals(
         if let Ok(group) = hdf.file().group(STRUCTURE_TABLES) {
             let (groups, datasets) = group.member_names()?;
             let (_, qualified_storage) = collect_storage_ratings(hdf, rows, has_2d);
-            let unexpected_group = groups
-                .iter()
-                .any(|g| !qualified_storage.iter().any(|r| r.name == *g));
+            let unexpected_group = groups.iter().any(|g| {
+                !qualified_storage.iter().any(|r| r.name == *g)
+                    && !qualified_rating_groups.iter().any(|name| name == g)
+            });
             if unexpected_group || !datasets.is_empty() {
                 reasons.push("inline-structures: existing structure rating tables require native preprocessing".into());
             }
@@ -596,8 +630,9 @@ fn inline_row_refusals(inline_count: u64, rows: &[BTreeMap<String, AttrValue>]) 
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum MixedMode {
+pub(crate) enum MixedMode<'a> {
     Qualified,
+    QualifiedBridge(&'a str),
     Comparison,
 }
 
@@ -605,6 +640,7 @@ fn replay_structure_refusals(
     hdf: &GeometryHdf,
     rows: &[BTreeMap<String, AttrValue>],
     inline_count: u64,
+    qualified_bridge: Option<&str>,
 ) -> Result<Vec<String>> {
     let mut reasons = inline_row_refusals(inline_count, rows);
     for row in rows {
@@ -620,17 +656,22 @@ fn replay_structure_refusals(
             ]
             .iter()
             .all(|field| row.get(*field).and_then(AttrValue::as_i64) == Some(0));
-        let supported = match kind {
-            "Bridge" | "Inline" => upstream == "XS" && downstream == "XS",
-            "Lateral" => weir_only && upstream == "XS" && matches!(downstream, "SA" | "2D"),
-            "Connection" => {
+        let supported = match (qualified_bridge, kind) {
+            (Some(bridge), "Bridge") => {
+                upstream == "XS" && downstream == "XS" && structure_text(row, "Groupname") == bridge
+            }
+            (Some(_), "Lateral") => weir_only && upstream == "XS" && downstream == "SA",
+            (Some(_), "Connection") => false,
+            (_, "Bridge" | "Inline") => upstream == "XS" && downstream == "XS",
+            (_, "Lateral") => weir_only && upstream == "XS" && matches!(downstream, "SA" | "2D"),
+            (_, "Connection") => {
                 weir_only && matches!(upstream, "SA" | "2D") && matches!(downstream, "SA" | "2D")
             }
             _ => false,
         };
         if !supported {
             reasons.push(format!(
-                "{}: structure layout is outside mixed river comparison",
+                "{}: structure layout is outside mixed river scope",
                 structure_text(row, "Groupname")
             ));
         }
@@ -639,10 +680,15 @@ fn replay_structure_refusals(
         let (groups, datasets) = group.member_names()?;
         if !datasets.is_empty()
             || groups.iter().any(|group| {
-                !rows.iter().any(|row| {
-                    structure_text(row, "Type") == "Bridge"
-                        && structure_text(row, "Groupname") == group
-                })
+                !qualified_bridge.map_or_else(
+                    || {
+                        rows.iter().any(|row| {
+                            structure_text(row, "Type") == "Bridge"
+                                && structure_text(row, "Groupname") == group
+                        })
+                    },
+                    |bridge| group == bridge,
+                )
             })
         {
             reasons.push(
@@ -656,7 +702,7 @@ fn replay_structure_refusals(
 /// Structure and storage-area products that a 1D bundle would otherwise leave stale.
 fn structure_refusals(
     hdf: &GeometryHdf,
-    mixed: Option<MixedMode>,
+    mixed: Option<MixedMode<'_>>,
     storage_associations_computed: bool,
 ) -> Result<(
     Vec<String>,
@@ -665,11 +711,12 @@ fn structure_refusals(
     let features = features::scan(hdf)?;
     let inline_count = features.count(Component::InlineStructures);
     let rows = structure_rows(hdf)?;
-    let replay = mixed == Some(MixedMode::Comparison);
-    let mut reasons = if replay {
-        replay_structure_refusals(hdf, &rows, inline_count)?
-    } else {
-        inline_refusals(hdf, inline_count, &rows)?
+    let mut reasons = match mixed {
+        Some(MixedMode::Comparison) => replay_structure_refusals(hdf, &rows, inline_count, None)?,
+        Some(MixedMode::QualifiedBridge(bridge)) => {
+            replay_structure_refusals(hdf, &rows, inline_count, Some(bridge))?
+        }
+        _ => inline_refusals(hdf, inline_count, &rows)?,
     };
     if features.count(Component::PumpStations) > 0
         && !hdf
@@ -756,7 +803,7 @@ pub(crate) fn compute_mixed(
     g_hdf: &std::path::Path,
     text_geometry: Option<PathBuf>,
     power_body: ras_commander_fast_preprocess_xs::PowerBody,
-    mode: MixedMode,
+    mode: MixedMode<'_>,
 ) -> Result<OneD> {
     compute_with_scope(
         hdf,
@@ -774,7 +821,7 @@ fn compute_with_scope(
     g_hdf: &std::path::Path,
     text_geometry: Option<PathBuf>,
     power_body: ras_commander_fast_preprocess_xs::PowerBody,
-    mixed: Option<MixedMode>,
+    mixed: Option<MixedMode<'_>>,
     ungaged_gages: &[[String; 3]],
     storage_associations_computed: bool,
 ) -> Result<OneD> {
@@ -822,8 +869,16 @@ fn compute_with_scope(
             xs::compile_topology_unchecked(&input, &layouts)?,
             xs::polygon_areas(hdf)?,
         )
-    } else if mixed == Some(MixedMode::Qualified) {
-        let topology = xs::compile_with_mesh_laterals(&input, &layouts)?;
+    } else if mixed.is_some() {
+        let topology = xs::compile_topology_with_policy(
+            &input,
+            &layouts,
+            xs::TopologyAdmission {
+                mesh_laterals: true,
+                reach_2d_endpoints: matches!(mixed, Some(MixedMode::QualifiedBridge(_))),
+                ..Default::default()
+            },
+        )?;
         let reasons: Vec<_> = xs::compare_topology(hdf, &topology)?
             .into_iter()
             .filter(|(_, status)| status != "bitwise")
@@ -832,7 +887,7 @@ fn compute_with_scope(
         if !reasons.is_empty() {
             return Err(xs::Refused { reasons }.into());
         }
-        (topology, None)
+        (topology, xs::polygon_areas(hdf)?)
     } else {
         (
             xs::compile_topology(&input, &layouts)?,
@@ -852,7 +907,7 @@ fn compute_with_scope(
         for table in tables
             .datasets
             .iter()
-            .filter(|_| mixed == Some(MixedMode::Qualified))
+            .filter(|_| mixed != Some(MixedMode::Comparison))
         {
             if !table_matches(hdf, table)? {
                 return Err(xs::Refused {
@@ -955,14 +1010,14 @@ impl OneD {
     /// Write the bundle (`manifest.json` plus one raw little-endian file per dataset) for
     /// `scripts/xs_tables/write_back.py`, and return a summary for reports.
     pub fn write(&self, out: &std::path::Path, qualification_replay: bool) -> Result<Value> {
-        self.write_with_bridge(out, qualification_replay, None)
+        self.write_with_bridges(out, qualification_replay, &[])
     }
 
-    pub fn write_with_bridge(
+    pub fn write_with_bridges(
         &self,
         out: &std::path::Path,
         qualification_replay: bool,
-        bridge: Option<&crate::qualified_bridges::QualifiedBridge>,
+        bridges: &[crate::qualified_bridges::QualifiedBridge],
     ) -> Result<Value> {
         std::fs::create_dir_all(out).with_context(|| format!("creating {}", out.display()))?;
         let mut entries = Vec::new();
@@ -1029,7 +1084,7 @@ impl OneD {
             "connectivity": connectivity,
             "engine_version": env!("CARGO_PKG_VERSION"),
             "geometry_hdf": self.geometry_hdf.display().to_string(),
-            "source_inputs": bridge.map_or(&self.source_inputs, |bridge| bridge.inputs()),
+            "source_inputs": bridges.first().map_or(&self.source_inputs, |bridge| bridge.inputs()),
             "text_geometry": self.text_geometry.as_ref().map(|p| p.display().to_string()),
             "file_version": FILE_VERSION,
             "power_body": self.power_body.name(),
@@ -1051,8 +1106,16 @@ impl OneD {
         if qualification_replay {
             manifest["qualification_replay"] = json!(true);
         }
-        if let Some(bridge) = bridge {
-            manifest["bridge"] = bridge.write_bundle(out, &self.topology)?;
+        if bridges.len() == 1 {
+            let entry = bridges[0].write_bundle(out, &self.topology, "bridge")?;
+            manifest["bridge"] = entry.clone();
+            manifest["bridges"] = json!([entry]);
+        } else if !bridges.is_empty() {
+            let mut entries = Vec::with_capacity(bridges.len());
+            for (idx, bridge) in bridges.iter().enumerate() {
+                entries.push(bridge.write_bundle(out, &self.topology, &format!("bridge-{idx}"))?);
+            }
+            manifest["bridges"] = json!(entries);
         }
         std::fs::write(
             out.join("manifest.json"),

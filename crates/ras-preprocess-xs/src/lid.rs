@@ -372,3 +372,25 @@ mod tests {
         assert!(elevation <= 2.0600004);
     }
 }
+
+#[cfg(test)]
+mod census_tests {
+    use super::*;
+
+    #[test]
+    fn interior_soffit_clearance_is_strict_but_endpoint_contact_is_allowed() {
+        let ground = [[0., 10.], [20., 6.], [50., 2.], [80., 6.], [100., 10.]];
+        let lid = |z| Lid {
+            low: vec![[0., 10.], [50., z], [100., 10.]],
+            high: vec![[0., 11.], [100., 11.]],
+            slot: false,
+            piece: None,
+        };
+        assert!(closed_lid(&ground, &lid(2.)).is_some());
+        assert!(closed_lid(&ground, &lid(2.0_f32.next_down())).is_some());
+        assert_eq!(closed_lid(&ground, &lid(2.0_f32.next_up())), None);
+        let mut partial = lid(3.);
+        partial.low[0][0] = 1.;
+        assert!(closed_lid(&ground, &partial).is_some());
+    }
+}

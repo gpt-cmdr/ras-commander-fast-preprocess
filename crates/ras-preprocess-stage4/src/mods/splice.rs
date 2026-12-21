@@ -229,7 +229,7 @@ pub fn merge_take_hl(a: &[Point], b: &[Point], higher: bool) -> Vec<Point> {
                 // Native calls the merge action with the winning candidate as A.
                 // - The envelope switched since the previous points (c0t face 5029): re-inject.
                 // - From the crossing state, the winner re-injects first when its previous point is
-                //   not on the winning side of the other profile's current segment (LWI ELC face
+                //   not on the winning side of the other profile's current segment (ELC face
                 //   49594: the terrain end after a levee crossing re-injects against the last
                 //   sub-profile segment, accepted by the 0.01 box next to the terrain vertex).
                 let reinject = ia > 0

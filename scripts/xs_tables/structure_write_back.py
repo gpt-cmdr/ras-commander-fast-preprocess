@@ -146,17 +146,25 @@ def write(f: h5py.File, manifest: dict, structures) -> None:
     families = f.require_group(TABLES)
     absent = set(structures) - set(families.keys())
     if absent:
-        _check(len(structures) == 1 and not len(families),
-               "creating a rating table requires one culvert and no other rating families")
+        node2nrc = f.get("Geometry/GeomPreprocess/NODE2ICS/NODE2NRC")
         authored = {r["Groupname"].decode().strip(): r for r in f[f"{STRUCTURES}/Attributes"][()]}
-        name = next(iter(absent))
-        row = authored[name]
-        g = families.create_group(name)
-        g.attrs.create("Edited Date/Time", row["Last Edited"], dtype=row.dtype["Last Edited"])
-        g.attrs.create("Encroachment", np.bytes_("False"))
-        g.attrs.create("IB Curve Number", np.int32(1))
-        g.attrs.create("SSN ID", np.int32(row["SNN ID"]))
-        families.attrs.modify("NRCF", np.int32(1))
+        for name in sorted(absent):
+            row = authored[name]
+            snn = int(row["SNN ID"])
+            if node2nrc is not None:
+                _check(1 <= snn <= len(node2nrc) and int(node2nrc[snn - 1]) > 0,
+                       f"{name}: missing NODE2NRC rating-family index for SNN ID {snn}")
+                ib_curve_num = int(node2nrc[snn - 1])
+            else:
+                _check(len(structures) == 1 and not len(families),
+                       "creating a rating table without NODE2NRC requires one culvert and no other families")
+                ib_curve_num = 1
+            g = families.create_group(name)
+            g.attrs.create("Edited Date/Time", row["Last Edited"], dtype=row.dtype["Last Edited"])
+            g.attrs.create("Encroachment", np.bytes_("False"))
+            g.attrs.create("IB Curve Number", np.int32(ib_curve_num))
+            g.attrs.create("SSN ID", np.int32(snn))
+        families.attrs["NRCF"] = np.int32(len(families))
     for name, (info, values, spec) in structures.items():
         g = families[name]
         for leaf, a in (("Info", info.astype("<i4")), ("Values", values.astype("<f4"))):

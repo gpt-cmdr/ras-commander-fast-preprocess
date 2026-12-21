@@ -31,7 +31,7 @@ pub struct RangeTrial {
     pub stage: f32,
     /// Upstream energy of the selected method.
     pub energy: f32,
-    /// Pressure-method energy, when pressure flow was computed.
+    /// Pressure-method energy, only when pressure flow ran and succeeded.
     pub pressure_energy: Option<f32>,
     /// Lower envelope of the method results, when defined.
     pub envelope: Option<f32>,
@@ -123,6 +123,10 @@ pub struct RangeRecord {
     pub low_chord: Block,
     /// Energy of the block-1 result, for the "no transition" test.
     headwater_energy: f32,
+    /// Stage of the block-1 result, for the Block-3 "absent" test.
+    headwater_stage: f32,
+    /// True when low-chord criteria uses EG (`!high_energy && eg_criteria > 0.5`).
+    low_chord_uses_eg: bool,
 }
 
 impl RangeRecord {
@@ -131,18 +135,39 @@ impl RangeRecord {
         headwater_max: f32,
         high_chord: f32,
         low_chord: f32,
+        low_chord_uses_eg: bool,
     ) -> Self {
+        let mut transition = Block::new(high_chord);
+        if high_chord >= headwater_max {
+            transition.done = true;
+            transition.absent = true;
+        }
+        let mut low_chord_block = Block::new(low_chord);
+        if low_chord >= headwater_max {
+            low_chord_block.done = true;
+        }
         Self {
             maximum_flow,
             headwater: Block::new(headwater_max),
-            transition: Block::new(high_chord),
-            low_chord: Block::new(low_chord),
+            transition,
+            low_chord: low_chord_block,
             headwater_energy: f32::NAN,
+            headwater_stage: f32::NAN,
+            low_chord_uses_eg,
         }
     }
 
-    /// Native classifier, run after every trial solve.
+    /// Classifier, run after every trial solve.
     pub fn classify(&mut self, trial: RangeTrial) {
+        self.classify_inner(trial, false);
+    }
+
+    /// Classifier forcing Block 3 updates during the low-chord refinement pass.
+    pub fn classify_force_low(&mut self, trial: RangeTrial) {
+        self.classify_inner(trial, true);
+    }
+
+    fn classify_inner(&mut self, trial: RangeTrial, force_low_chord: bool) {
         let block = &mut self.headwater;
         if !block.done {
             if let Some(qmax) = self.maximum_flow
@@ -152,10 +177,12 @@ impl RangeRecord {
                 block.done = true;
                 block.best = ((trial.stage - block.target).abs(), trial.flow);
                 self.headwater_energy = trial.energy;
+                self.headwater_stage = trial.stage;
             } else {
                 block.update(trial.stage, trial.flow, true);
                 if block.done {
                     self.headwater_energy = trial.energy;
+                    self.headwater_stage = trial.stage;
                 }
             }
         }
@@ -168,10 +195,68 @@ impl RangeRecord {
                 self.transition.update(value, trial.flow, false);
             }
         }
-        if !self.low_chord.done {
-            let value = trial.envelope.unwrap_or(trial.stage);
-            self.low_chord.update(value, trial.flow, false);
+        if !self.low_chord.done || force_low_chord {
+            let cap = if self.low_chord_uses_eg {
+                self.headwater_energy
+            } else {
+                self.headwater_stage
+            };
+            if !force_low_chord && self.headwater.done && self.low_chord.target >= cap {
+                self.low_chord.done = true;
+                self.low_chord.absent = true;
+            } else {
+                let value = self.low_chord_level(trial);
+                self.low_chord.update(value, trial.flow, false);
+            }
         }
+    }
+
+    /// Refine the low-chord bracket when the blend search has yet to converge.
+    pub(super) fn refine_low_chord(
+        &mut self,
+        mut solve: impl FnMut(f32) -> Result<RangeTrial>,
+    ) -> Result<()> {
+        if self.low_chord.done
+            || self.low_chord.absent
+            || self.low_chord.above.1 >= 1e38
+            || self.low_chord.below.1 <= 0.01
+        {
+            return Ok(());
+        }
+        let (mut high_streak, mut low_streak) = (0, 0);
+        for _ in 0..5 {
+            let (below, above) = (self.low_chord.below.1, self.low_chord.above.1);
+            if (1.0 - below / above).abs() <= RATIO_TOLERANCE {
+                break;
+            }
+
+            let (wb, wa) = match (high_streak, low_streak) {
+                (2.., _) => (0.8, 0.2),
+                (1, _) => (0.65, 0.35),
+                (0, 1) => (0.35, 0.65),
+                (0, 2..) => (0.2, 0.8),
+                _ => (0.5, 0.5),
+            };
+            let trial = solve(below * wb + above * wa)?;
+            let level = self.low_chord_level(trial);
+            self.classify_force_low(trial);
+            if level > self.low_chord.target {
+                high_streak += 1;
+                low_streak = 0;
+            } else {
+                low_streak += 1;
+                high_streak = 0;
+            }
+        }
+        Ok(())
+    }
+
+    fn low_chord_level(&self, trial: RangeTrial) -> f32 {
+        trial.envelope.unwrap_or(if self.low_chord_uses_eg {
+            trial.energy
+        } else {
+            trial.stage
+        })
     }
 
     /// Refine the initial bracket for an automatically determined maximum
@@ -297,7 +382,7 @@ mod tests {
 
     #[test]
     fn headwater_bracket_uses_independent_stage_and_flow_bounds() {
-        let mut record = RangeRecord::new(None, 90.0, 85.0, 80.0);
+        let mut record = RangeRecord::new(None, 90.0, 85.0, 80.0, false);
         for (stage, flow) in [
             (88.0, 1_000.0),
             (87.0, 1_200.0),
@@ -319,7 +404,7 @@ mod tests {
 
     #[test]
     fn trial_below_prescribed_discharge_keeps_headwater_search_open() {
-        let mut record = RangeRecord::new(Some(1_400.0), 90.0, 85.0, 80.0);
+        let mut record = RangeRecord::new(Some(1_400.0), 90.0, 85.0, 80.0, false);
         record.classify(RangeTrial {
             flow: 1_400.0,
             stage: 94.0,
@@ -341,7 +426,7 @@ mod tests {
 
     #[test]
     fn automatic_headwater_seed_brackets_from_the_midpoint() -> Result<()> {
-        let mut record = RangeRecord::new(None, 90.0, 82.0, 79.0);
+        let mut record = RangeRecord::new(None, 90.0, 82.0, 79.0, false);
         record.headwater.below = (89.0, 6_000.0);
         record.headwater.above = (92.0, 10_000.0);
         let mut calls = Vec::new();
@@ -360,5 +445,75 @@ mod tests {
         assert_eq!(record.maximum(), 7_200.0);
         assert!(record.headwater.done);
         Ok(())
+    }
+
+    #[test]
+    fn low_chord_absent_when_headwater_never_reaches_low_chord() {
+        let mut record = RangeRecord::new(Some(1_000.0), 90.0, 85.0, 80.0, false);
+        record.classify(RangeTrial {
+            flow: 1_000.0,
+            stage: 75.0,
+            energy: 76.0,
+            pressure_energy: None,
+            envelope: Some(75.0),
+        });
+        assert!(record.headwater.done);
+        assert!(record.transition.done && record.transition.absent);
+        assert!(record.low_chord.done && record.low_chord.absent);
+    }
+
+    #[test]
+    fn low_chord_refinement_uses_energy_and_checks_the_entry_flag() -> anyhow::Result<()> {
+        let mut range = RangeRecord::new(None, 100.0, 90.0, 80.0, true);
+        let trial = |flow, energy| RangeTrial {
+            flow,
+            stage: 70.0,
+            energy,
+            pressure_energy: None,
+            envelope: None,
+        };
+        range.classify(trial(250.0, 79.0));
+        range.classify(trial(750.0, 81.0));
+        assert!(!range.low_chord.done);
+        let mut calls = Vec::new();
+        range.refine_low_chord(|flow| {
+            calls.push(flow);
+            Ok(trial(flow, 80.0 + (flow - 300.0) / 10_000.0))
+        })?;
+        assert_eq!(calls.len(), 5);
+        assert_eq!(&calls[..2], &[500.0, 337.5]);
+        assert!(range.low_chord.above.1 < 337.5);
+        assert!(range.low_chord.below.1 > 250.0);
+        assert!(range.low_chord.done);
+        range.refine_low_chord(|_| panic!("refinement already converged"))?;
+        Ok(())
+    }
+
+    #[test]
+    fn classify_force_low_updates_completed_low_chord_block() {
+        let mut record = RangeRecord::new(None, 90.0, 85.0, 80.0, true);
+        record.classify(RangeTrial {
+            flow: 500.0,
+            stage: 79.8,
+            energy: 79.9,
+            pressure_energy: None,
+            envelope: Some(79.9),
+        });
+        record.classify(RangeTrial {
+            flow: 600.0,
+            stage: 80.1,
+            energy: 80.2,
+            pressure_energy: None,
+            envelope: Some(80.2),
+        });
+        assert!(record.low_chord.done);
+        record.classify_force_low(RangeTrial {
+            flow: 530.0,
+            stage: 79.95,
+            energy: 80.01,
+            pressure_energy: None,
+            envelope: Some(80.01),
+        });
+        assert_eq!(record.low_flow(), 530.0);
     }
 }

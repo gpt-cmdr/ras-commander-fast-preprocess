@@ -97,7 +97,7 @@ fn offset(line: &[Point; 2], distance: f64, left: bool) -> [Point; 2] {
     } else if dy == 0.0 {
         (0.0, sign(dx))
     } else {
-        let length = dx.hypot(dy);
+        let length = (dx * dx + dy * dy).powf(std::hint::black_box(0.5));
         (-dy / length, dx / length)
     };
     let s = if left { distance } else { -distance };
@@ -458,7 +458,7 @@ fn bridge(
                 let h2 = profile_value(profile(down), s2 as f32);
                 if both {
                     ((f64::from(h1) * d2 + f64::from(h2) * d1) / (d1 + d2)) as f32
-                } else if d1 <= d2 {
+                } else if d1 < d2 {
                     h1
                 } else {
                     h2

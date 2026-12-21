@@ -162,6 +162,9 @@ impl Factory {
             }
             let nx = tr.n[k];
             if prev == nx {
+                if self.spokes.is_some() {
+                    return t.min(prev);
+                }
                 self.wt = t;
                 return t;
             }
@@ -169,7 +172,9 @@ impl Factory {
             t = nx;
             num += 1;
             if t == NONE || num == n {
-                self.wt = t;
+                if self.spokes.is_none() {
+                    self.wt = t;
+                }
                 return NONE;
             }
         }
@@ -908,7 +913,6 @@ pub struct DevTin {
     deleted: Vec<bool>,
     /// Perimeter flags per triangle edge (bit k: edge k), kept for diagnostics.
     perim: Vec<u8>,
-    off: (f64, f64),
     /// Extent of the clean TIN (its live triangles' vertices): `min x, max x, min y, max y`.
     extent: [f64; 4],
     /// Extent of the whole TIN (super polygon included), in original coordinates.
@@ -939,14 +943,27 @@ impl DevTin {
             mn_y = mn_y.min(p[1]);
             mx_y = mx_y.max(p[1]);
         }
-        // Signed shoelace area of the implicitly closed ring.
-        let mut area = 0.0;
+        // Signed trapezoid area of the implicitly closed ring (matches native binary64 rounding).
+        let mut area = 0.0f64;
         for i in 0..ring.len() {
             let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
-            area += a[0] * b[1] - b[0] * a[1];
+            area += (b[0] - a[0]) * (a[1] + b[1]);
         }
         let tol = (area * 0.5).abs().sqrt() / 1e6;
-        let (mut f, off) = octagon(tol, mx_x, mn_x, mx_y, mn_y);
+        let mut e = widen((mx_x, mn_x, mx_y, mn_y), tol * 10.0, tol * 10.0);
+        let (dx, dy) = (e.0 - e.1, e.2 - e.3);
+        if dx > dy {
+            let nn = dx * 0.125;
+            if dy < nn {
+                e = widen(e, 0.0, nn);
+            }
+        } else {
+            let nn = dy * 0.125;
+            if dx < nn {
+                e = widen(e, nn, 0.0);
+            }
+        }
+        let (mut f, off) = octagon(tol, e.0, e.1, e.2, e.3);
         f.spokes = Some(crate::tin_rules::split_spoke_rule());
         for p in ring {
             f.insert(p[0] + off.0, p[1] + off.1, f64::NAN, f64::NAN)?;
@@ -979,6 +996,9 @@ impl DevTin {
                 }
             }
         }
+        // Native restores triangulation vertices to world coordinates before sampling.
+        let x: Vec<f64> = f.x.iter().map(|&v| v - off.0).collect();
+        let y: Vec<f64> = f.y.iter().map(|&v| v - off.1).collect();
         let mut extent = [
             f64::INFINITY,
             f64::NEG_INFINITY,
@@ -987,12 +1007,12 @@ impl DevTin {
         ];
         for t in f.t.iter().filter(|t| t.f & DEL == 0) {
             for &p in &t.v {
-                let (x, y) = (f.x[p as usize] - off.0, f.y[p as usize] - off.1);
+                let (px, py) = (x[p as usize], y[p as usize]);
                 extent = [
-                    extent[0].min(x),
-                    extent[1].max(x),
-                    extent[2].min(y),
-                    extent[3].max(y),
+                    extent[0].min(px),
+                    extent[1].max(px),
+                    extent[2].min(py),
+                    extent[3].max(py),
                 ];
             }
         }
@@ -1004,12 +1024,12 @@ impl DevTin {
         ];
         for t in &f.t {
             for &p in &t.v {
-                let (x, y) = (f.x[p as usize] - off.0, f.y[p as usize] - off.1);
+                let (px, py) = (x[p as usize], y[p as usize]);
                 tin_extent = [
-                    tin_extent[0].min(x),
-                    tin_extent[1].max(x),
-                    tin_extent[2].min(y),
-                    tin_extent[3].max(y),
+                    tin_extent[0].min(px),
+                    tin_extent[1].max(px),
+                    tin_extent[2].min(py),
+                    tin_extent[3].max(py),
                 ];
             }
         }
@@ -1019,9 +1039,8 @@ impl DevTin {
             n: f.t.iter().map(|t| t.n).collect(),
             deleted: f.t.iter().map(|t| t.f & DEL != 0).collect(),
             perim: f.t.iter().map(|t| ((t.f >> 3) & 7) as u8).collect(),
-            x: f.x,
-            y: f.y,
-            off,
+            x,
+            y,
             extent,
         })
     }
@@ -1037,9 +1056,8 @@ impl DevTin {
 
     /// The native remembered walk from `start` (reset to 0 when out of range) towards (`x`,
     /// `y`) in original coordinates: step across the edge of minimum cross product, stop when
-    /// it is `>= 0`, return the current triangle on a two-cycle.
+    /// it is `>= 0`, return the smaller of the two triangle indices on a two-cycle.
     pub fn locate(&self, start: i32, x: f64, y: f64) -> Located {
-        let (x, y) = (x + self.off.0, y + self.off.1);
         let n = self.v.len() as i64;
         let mut t = start.max(0);
         if t as i64 > n - 1 {
@@ -1070,7 +1088,7 @@ impl DevTin {
             let nx = self.n[t as usize][k];
             if prev == nx {
                 return Located {
-                    triangle: t,
+                    triangle: t.min(prev),
                     two_cycle: true,
                 };
             }
@@ -1091,15 +1109,15 @@ impl DevTin {
         x >= self.extent[0] && x <= self.extent[1] && y >= self.extent[2] && y <= self.extent[3]
     }
 
-    /// `Contains`: the TIN extent check, then the walk from `*start` (updated to the triangle
-    /// found on a successful location, as native's remembered start), then "triangle not
-    /// deleted" (on a two-cycle, of the triangle the walk stopped in).
+    /// `Contains`: the half-open TIN extent check, then the walk from `*start` (updated to
+    /// the triangle found on a successful location, as native's remembered start), then
+    /// "triangle not deleted" (on a two-cycle, of the smaller of the two triangle indices).
     pub fn contains_from(&self, start: &mut i32, x: f64, y: f64) -> bool {
         // The extent test is the whole TIN's (super polygon included), not the clean TIN's:
         // points between the two still walk and move the remembered start. With the clean
         // extent, Bald Eagle g03 face 53034 (on the `Main Channel n` ring) differs (workstream S).
         let e = self.tin_extent;
-        if !(x >= e[0] && x <= e[1] && y >= e[2] && y <= e[3]) {
+        if !(x >= e[0] && x < e[1] && y > e[2] && y <= e[3]) {
             return false;
         }
         let l = self.locate(*start, x, y);
@@ -1115,7 +1133,7 @@ impl DevTin {
     /// edges and on failed walks, where the starting triangle can affect containment.
     pub(crate) fn contains_with_seed(&self, start: &mut i32, x: f64, y: f64) -> bool {
         let e = self.tin_extent;
-        if !(x >= e[0] && x <= e[1] && y >= e[2] && y <= e[3]) {
+        if !(x >= e[0] && x < e[1] && y > e[2] && y <= e[3]) {
             return false;
         }
         let found = self.locate(*start, x, y);
@@ -1123,12 +1141,11 @@ impl DevTin {
             return self.contains_from(&mut 0, x, y);
         }
         *start = found.triangle;
-        let (qx, qy) = (x + self.off.0, y + self.off.1);
         let p = self.v[found.triangle as usize].map(|i| (self.x[i as usize], self.y[i as usize]));
         for i in 0..3 {
             let ((ax, ay), (bx, by)) = (p[i], p[(i + 1) % 3]);
             let (dx, dy) = (bx - ax, by - ay);
-            let (a, b) = (dx * (qy - ay), dy * (qx - ax));
+            let (a, b) = (dx * (y - ay), dy * (x - ax));
             // Include roundoff in the cross product evaluated from either end of the edge.
             let edge_scale = dx.abs().max(dy.abs());
             if (a - b).abs() <= 16.0 * f64::EPSILON * (a.abs() + b.abs() + edge_scale * edge_scale)
@@ -1176,10 +1193,7 @@ impl DevTin {
             let (t, e) = from[end as usize];
             let v = self.v[t as usize];
             let (a, b) = (v[e] as usize, v[(e + 1) % 3] as usize);
-            path.push((
-                [self.x[a] - self.off.0, self.y[a] - self.off.1],
-                [self.x[b] - self.off.0, self.y[b] - self.off.1],
-            ));
+            path.push(([self.x[a], self.y[a]], [self.x[b], self.y[b]]));
             end = t;
         }
         path.reverse();
@@ -1196,10 +1210,7 @@ impl DevTin {
                 if self.perim[t] & (1 << e) != 0
                     && (nb == NONE || (nb as usize) > t || self.perim[nb as usize] == 0)
                 {
-                    out.push((
-                        [self.x[a] - self.off.0, self.y[a] - self.off.1],
-                        [self.x[b] - self.off.0, self.y[b] - self.off.1],
-                    ));
+                    out.push(([self.x[a], self.y[a]], [self.x[b], self.y[b]]));
                 }
             }
         }
@@ -1208,7 +1219,6 @@ impl DevTin {
 
     /// The triangle that truly contains the point, by exhaustive search (diagnostics only).
     pub fn brute_locate(&self, x: f64, y: f64) -> i32 {
-        let (x, y) = (x + self.off.0, y + self.off.1);
         for (t, v) in self.v.iter().enumerate() {
             let p = v.map(|i| (self.x[i as usize], self.y[i as usize]));
             if cross(p[0].0, p[0].1, p[1].0, p[1].1, x, y) >= 0.0
@@ -1340,6 +1350,171 @@ mod tests {
                     );
                 }
             }
+        }
+    }
+
+    #[test]
+    fn containment_tin_widens_bounds_and_restores_world_coordinates() {
+        // A 100 x 1 ft strip widens its shorter Y dimension to 12.5 ft (1:8 aspect)
+        // before placing the octagonal super polygon, giving Y super extent [-15.75, 16.75].
+        let strip = [[0.0, 0.0], [100.0, 0.0], [100.0, 1.0], [0.0, 1.0]];
+        let tin = DevTin::new(&strip).unwrap();
+        assert!((tin.tin_extent[2] - (-15.75)).abs() < 1e-12);
+        assert!((tin.tin_extent[3] - 16.75).abs() < 1e-12);
+        // Query at (50, -12) is inside the widened super extent and enters the walk
+        // (updating the remembered seed even though the located triangle is deleted).
+        let mut start = -1;
+        assert!(!tin.contains_from(&mut start, 50.0, -12.0));
+        assert!(start >= 0);
+
+        // Vertices are restored to world coordinates so east-offset queries evaluate
+        // edge cross products directly in world coordinates.
+        let shifted = [
+            [1_000_000.0, 0.0],
+            [1_000_010.0, 0.0],
+            [1_000_010.0, 10.0],
+            [1_000_000.0, 10.0],
+        ];
+        let shifted_tin = DevTin::new(&shifted).unwrap();
+        assert!(
+            shifted_tin
+                .x
+                .iter()
+                .any(|&v| (v - 1_000_000.0).abs() < 1e-9)
+        );
+        let mut s = 0;
+        assert!(shifted_tin.contains_from(&mut s, 1_000_005.0, 5.0));
+
+        // Signed trapezoid area keeps full precision for small polygons at large world offsets
+        // (0.01 x 0.01 ft square at 1,000,000 ft gives area 1e-4 ft^2 -> tol 1e-8 ft).
+        let tiny = [
+            [1_000_000.0, 1_000_000.0],
+            [1_000_000.01, 1_000_000.0],
+            [1_000_000.01, 1_000_000.01],
+            [1_000_000.0, 1_000_000.01],
+        ];
+        let mut area = 0.0f64;
+        for i in 0..tiny.len() {
+            let (a, b) = (tiny[i], tiny[(i + 1) % tiny.len()]);
+            area += (b[0] - a[0]) * (a[1] + b[1]);
+        }
+        let tol = (area * 0.5).abs().sqrt() / 1e6;
+        assert!((tol - 1.0e-8).abs() < 1.0e-15, "tol={tol:e}");
+    }
+
+    #[test]
+    fn stage2_factory_walk_two_cycle_returns_min_and_preserves_seed() {
+        let mut f = Factory::new(1e-6);
+        f.spokes = Some(crate::tin_rules::SplitSpokeRule::Native);
+        // Opposing edge A-B at P yields negative binary64 cross products on both sides.
+        let a = (22.793065828096896, 33.340587862609446);
+        let b = (58.32305851408398, 91.7460276398919);
+        let p = (40.55806217109044, 62.54330775125068);
+        let left_v = (0.0, 100.0);
+        let right_v = (100.0, 0.0);
+        for &(x, y) in &[a, b, left_v, right_v] {
+            f.add_point(x, y, 0.0, 0.0);
+        }
+        let dummy = Tri {
+            v: [0, 1, 2],
+            n: [NONE, NONE, NONE],
+            f: 0,
+        };
+        // Place the two CCW opposing triangles at indices 3 and 5.
+        f.t = vec![dummy; 6];
+        f.t[3] = Tri {
+            v: [0, 1, 2],
+            n: [5, NONE, NONE],
+            f: 0,
+        };
+        f.t[5] = Tri {
+            v: [1, 0, 3],
+            n: [3, NONE, NONE],
+            f: 0,
+        };
+        f.wt = 3;
+        assert_eq!(f.find(p.0, p.1), 3);
+        assert_eq!(f.wt, 3);
+
+        // Recheck #4 Finding 3: failed Stage 2 construction walk preserves wt rather than
+        // storing NONE (-1), so a subsequent shared-edge query starts from the preserved seed.
+        let mut g = Factory::new(1e-6);
+        g.spokes = Some(crate::tin_rules::SplitSpokeRule::Native);
+        for &(x, y) in &[(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)] {
+            g.add_point(x, y, 0.0, 0.0);
+        }
+        g.t = vec![
+            Tri {
+                v: [0, 1, 2],
+                n: [NONE, NONE, 1],
+                f: 0,
+            },
+            Tri {
+                v: [0, 2, 3],
+                n: [0, NONE, NONE],
+                f: 0,
+            },
+        ];
+        g.wt = 1;
+        assert_eq!(g.find(3.0, -0.25), NONE);
+        assert_eq!(g.wt, 1);
+        assert_eq!(g.find(0.5, 0.5), 1);
+    }
+}
+
+#[cfg(test)]
+mod seed_boundary_tests {
+    use super::*;
+
+    fn two_triangles() -> DevTin {
+        DevTin {
+            x: vec![0., 1., 1., 0.],
+            y: vec![0., 0., 1., 1.],
+            v: vec![[0, 1, 2], [0, 2, 3]],
+            n: vec![[NONE, NONE, 1], [0, NONE, NONE]],
+            deleted: vec![false, true],
+            perim: vec![0, 0],
+            extent: [0., 1., 0., 1.],
+            tin_extent: [0., 1., 0., 1.],
+        }
+    }
+
+    #[test]
+    fn out_of_range_seeds_restart_but_deleted_triangles_are_remembered() {
+        let tin = two_triangles();
+        for mut seed in [-1, 2, i32::MAX] {
+            assert!(tin.contains_from(&mut seed, 0.5, 0.5));
+            assert_eq!(seed, 0);
+        }
+        let mut seed = 0;
+        assert!(!tin.contains_from(&mut seed, 0.25, 0.75));
+        assert_eq!(seed, 1);
+        assert!(!tin.contains_from(&mut seed, 0.5, 0.5));
+        assert_eq!(seed, 1);
+    }
+
+    #[test]
+    fn fewer_than_three_points_cannot_build_a_containment_tin() {
+        assert!(DevTin::new(&[[0., 0.], [1., 0.]]).is_err());
+        assert!(DevTin::new(&[[0., 0.], [1., 0.], [1., 1.]]).is_ok());
+    }
+}
+
+#[cfg(test)]
+mod orientation_boundary_tests {
+    use super::*;
+
+    #[test]
+    fn tiny_offset_square_contains_its_center_in_both_orientations() {
+        let (a, b) = (1_000_000., 1_000_000.01);
+        let mut ring = [[a, a], [b, a], [b, b], [a, b]];
+        let first = DevTin::new(&ring).unwrap();
+        ring.reverse();
+        let second = DevTin::new(&ring).unwrap();
+        let center = 0.5 * (a + b);
+        for tin in [first, second] {
+            assert!(tin.contains_from(&mut 0, center, center));
+            assert!(!tin.contains_from(&mut 0, a - 1., center));
         }
     }
 }

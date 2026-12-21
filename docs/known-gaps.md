@@ -1,6 +1,6 @@
 # Known gaps
 
-ras-commander-fast-preprocess 0.2.0 is an **experimental** release. It ships only the
+ras-commander-fast-preprocess 0.3.0 is an **experimental** release. It ships only the
 component classes whose products have been shown equal to native HEC-RAS output (see the
 [equivalence record](equivalence.md) and [validation record](validation.md)). Every other class is **refused**: `stage1`, `stage4` and
 `all` stop with exit code 3 and a `refused` record **before they write anything**, and the
@@ -42,7 +42,7 @@ A geometry that holds one of these is refused as a whole, before anything is wri
 | Simplified Physical Breach at other storage-area connections | The qualified L40 layout has an SA/SA connection whose downstream storage area also receives a lateral structure from the first cross section of a reach with an external head. Other storage-area breach layouts still need native preprocessing. |
 | Unsteady Encroachments (`Unsteady Encroach Base Plan File=` / `Unsteady Encroach RS=`) | Refused at `1d-plan-geometry-refused` before anything is written (and at bridge qualification). An unencroached base plan carrying only disabled steady encroachment cards (`Encroach Param=-1` with no method-1 bridge node) is not falsely refused as encroached. |
 | Cross sections with partial lids, or a lid soffit touching the ground | Closed lids are bitwise; these forms are not reproduced. |
-| Multi-block (`> 2` blocks) or overlapping obstruction layouts, or obstructions overlapping levees/ineffective blocks | Normal (mode 0) and multiple (mode 1) blocked obstructions up to two non-overlapping or abutting blocks (including boundary, higher-ground, and buried blocks, and levees outside the blocks) are bitwise. Other obstruction layouts still require native preprocessing. |
+| Multi-block (`> 2` blocks), full-span abutting, or overlapping obstruction layouts, or obstructions overlapping levees/ineffective blocks | Normal (mode 0) blocked obstructions with strictly separated inner limits (`left.right < right.left`) and multiple (mode 1) blocked obstructions up to two non-overlapping or abutting blocks whose union does not cover the full cross-section span (including boundary, higher-ground, and buried blocks, and levees outside the blocks) are bitwise. Normal-mode blocks that meet or overlap are refused as a HEC-RAS data error. Layouts with `3..=20` multiple blocks (native GUI editor cap: 20), full-span abutting unions, and other obstruction layouts remain fail-closed until qualified against native HEC-RAS 7.0.2 results. |
 | Cross sections with invalid Manning's n stations or values on active intervals | The 1D table preprocessor refuses these inputs. Unused endpoint placeholders in legacy horizontal roughness tables are supported. See [1D pump stations and legacy roughness](validation.md#1d-pump-stations-and-legacy-roughness). |
 | Inline structures without a supported crest profile or a unique pair of adjacent bounding sections | The engine cannot build the auxiliary HTAB or place the split cells. A two-point ground end face clipped by the crest at a shared endpoint, a crest touching the top of a vertical ground face, and identical interior vertical steps shared by ground and crest are supported. Interior vertical faces strictly straddling the other profile or mismatched vertical faces at one station still require native preprocessing. |
 | A junction whose endpoint order is unknown (no plain-text `.g##` beside the HDF) | The endpoint order comes from the plain-text geometry. |
@@ -58,6 +58,17 @@ A geometry that holds one of these is refused as a whole, before anything is wri
 | Multi-part polygons with `Use ShapeFile Z Elevations` (native throws `IndexOutOfRangeException`) or terrain-sampled `Generate Boundary Elevations`; single-part shape-file-Z polygons missing finite Z coordinates when `Generate Boundary Elevations = 0`; named ground-line systems whose layer has control points; boundary elevations sampled from the terrain under HEC-RAS 6.6 | Not reproduced. Each refused layer is named in the message. |
 | A non-circular ellipse whose face crossing has a zero binary32 discriminant | Native HEC-RAS throws and writes no tables; the engine reports an error. |
 | Stage 2 layers that cannot be resolved (missing association file and no `External Dependencies` copy) | Native HEC-RAS writes no tables in that case. |
+
+### Cross-section data checks and production limits
+
+| Input | Production disposition |
+|---|---|
+| Horizontal Manning's n | The authored check limits the table to 20 usable positive rows. Unused zero terminal placeholders are excluded before the hydraulic row limit. The reader omits a legacy blank coefficient followed by \`-9999.0\` at strictly increasing stations after a valid positive row. Active invalid roughness, including an unpaired \`-9999.0\`, remains refused. |
+| Friction height and vertical-variation roughness | These modes remain outside production scope. Authored checks cover usable friction-height rows and the first station, plus missing axes and coefficients in vertical tables. The unsteady-plan diagnostic applies to flow-axis vertical variation. |
+| Levees and ineffective flow | Reversed authored active levees receive a data error. Equal active levee stations, zero-width or reversed Multiple ineffective intervals, and missing ineffective mode still require native preprocessing. |
+| Blocked obstructions | More than 20 Multiple blocks exceeds the editor cap. Three through 20 Multiple blocks remain outside production coverage, as do full-span single blocks or unions, zero-width or reversed blocks, coexistence with ineffective flow, and missing obstruction mode. |
+| Encroachment | Malformed active cards and unresolved river, reach, or station receive distinct diagnostics. Active unsteady plans and saved encroachment datasets continue to require native preprocessing, including fixed limits and other active methods. |
+| Ice and partial lids | Ice inputs and partial lidded sections remain outside production scope. |
 
 ### Deferred terrain-modification qualification
 
@@ -75,7 +86,7 @@ optional external CLI fixture bundle was absent from this host.
 | Phase 3 stacks | A mixed stack or multiple features in either Phase 3 layer is refused. The 37 multi-layer geometries found in the 32-HDF audit use Phase 1/2 forms. The retained 7.0.2 Floodway controls reverse the priorities of cached encroachment and a constant polygon, changing ten property-table datasets while retaining identical face coordinates and connectivity. | Reuse the retained priority reversal. Capture overlapping stacks containing legacy levees, followed by tied and missing priorities and within-layer overlaps. |
 | Polygon elevation flags | Multipart stored or constant elevations have coverage. Multipart terrain-sampled boundary elevations and multipart ShapeFile Z are refused. Single-part ShapeFile Z requires finite Z where Z supplies the perimeter profile. Overlength perimeter profiles and HEC-RAS 6.6 terrain-sampled boundary profiles are outside qualification. | Multipart terrain sampling with islands and holes, ShapeFile Z with both boundary flag settings, single-part missing/NaN Z and both XYZ and XYZM encodings with both boundary flag settings. The known multipart ShapeFile Z failure calls for a failure witness. An overlength perimeter profile requires its own failure or normalization witness. |
 | Named ground-line systems with control points | The layer is refused if it has both named systems and control points. The two control-point layers in the feature audit have blank system names. | Single and joined named systems, snapping ties, junction control points, and a following unnamed feature on the same layer. |
-| Clone terrain | The reader follows the clone's external links and applies the clone's own modifications. DMF2 has 7.0.1 parity with a native station-tie discrepancy between runs. Bosque `ElevRectangles` has link-resolution coverage. An unreadable target or an old `/Terrain` modification subgroup without a raster `File` remains an error. | Full paired Bosque and DMF2 7.0.2 replays, with repeated DMF2 captures to assess the station tie. A native witness for the legacy subgroup layout would establish its semantics. |
+| Clone terrain | The reader follows the clone's external links and applies the clone's own modifications. TXB2 has 7.0.1 parity with a native station-tie discrepancy between runs. Bosque `ElevRectangles` has link-resolution coverage. An unreadable target or an old `/Terrain` modification subgroup without a raster `File` remains an error. | Full paired Bosque and TXB2 7.0.2 replays, with repeated TXB2 captures to assess the station tie. A native witness for the legacy subgroup layout would establish its semantics. |
 | Other layer layouts | Unknown types and modern ground-line subtypes, multipart ground-line features, finite reach with missing top width, invalid attributes or point ranges, and unsupported TIN topology fail at admission. | Valid authored examples for unknown supported layouts and native validation output for incomplete or malformed inputs. |
 | Results-driven encroachment | The retained Floodway oracle covers a single cached `SetIfHigher` TIN with unavailable results references. Live or inaccessible result sources and other cached layouts are refused. | Results-present refresh before and after changing results and comparison with a stale cache. |
 
@@ -103,8 +114,8 @@ admitted or claimed at parity in `0.2.0`:
   - `Rio Grande de Manati` (`MN01`/`MN02`/`MN03`/`MN06`/`MN07`/`MN09`: compound soffits and pier caps; refused).
   - `Canal g01` (widening pier caps; refused).
   - `Kentwood` multiple openings (draft `#17`: zero-flow, grid, and tailwater tables bitwise, rating rows still open; refused).
-- **2D Manning's n tie-break (`Kalamazoo g03`):** 8 faces (`9609, 18485, 25705, 35434, 50978, 73449, 74114, 74126`) where deterministic native 7.0.2 resolves land-cover/Manning's n ties differently from the current implementation; deferred to the next version.
-- **Stored-mesh 5.x/6.x to 7.0.2 structure and weir recomputation:** 2D flow-area property tables on the refreshed `Amite_WA3 g01` 7.0.2 reference match `12/12` emitted datasets bitwise; native 7.0.2 stored-mesh structure/weir recomputation and cell minimum-elevation shifts from a 5.0.1 source mesh remain outside `0.2.0` scope.
+- **2D Manning's n tie-break (`Kalamazoo g03`):** the classification-polygon batch-overlay fix closes the 8-face (`9609, 18485, 25705, 35434, 50978, 73449, 74114, 74126`) tie-break against the delivered HEC-RAS 6.6 `g03` reference (`0/118,633` face differences); confirmation against a native HEC-RAS 7.0.2 `g03` reference remains open for the verification campaign.
+- **Stored-mesh 5.x/6.x to 7.0.2 structure and weir recomputation:** 2D flow-area property tables on the refreshed `BLE_A3 g01` 7.0.2 reference match `12/12` emitted datasets bitwise; native 7.0.2 stored-mesh structure/weir recomputation and cell minimum-elevation shifts from a 5.0.1 source mesh remain outside `0.2.0` scope.
 - **Internal 2D bridge rating profiles and standalone 2D pump cell tables:** internal 2D bridge geometry profile reconstruction (drafts `#38`, `#41`, no hydraulic rating solver yet) and standalone pipe-free 2D pump inlet/outlet cell tables (`pipes --pump-cells-only`, draft `#60`) are deferred to a later release.
 
 ## Not validated
@@ -121,11 +132,11 @@ Processed, but with limited or no native comparison:
   bundle uses `scripts/xs_tables/write_back.py`.
 
 - Manning's n region `Internal Cells` matches native 7.0.2 in the Muncie g04 fixture and the strict Bald Eagle baseline. Native 7.0.1 differs in within-bin row order on Bald Eagle g01, g02, g03, g09 and g13, and Muncie g04. Bin order and membership agree in each case. See the [Windows baseline](validation.md#windows-baseline-at-93bf5bf).
-- Muncie g02 and g04 pass the mixed-river `all` path and HEC-RAS 7.0.2 solver handoff. Stage-only commands and mixed 7.0.1 remain guarded. Bald Eagle g06, g08 and g10 reproduce the non-bridge preprocessing products in `all --compare --mixed-river-replay`, including the inline auxiliary sections on g06 and g08. Production write-back still requires their bridge rating families. See the [mixed-topology comparison](validation.md#mixed-topology-diagnostics).
-- The Lock Haven RS 103051 deck-only diagnostic reproduces the 7.0.2 free-flow discharge grid. Five of 51 generated headwaters differ by one binary32 step. Seven stored submerged curves differ in length, and nine differ in values at the same length. Differences in the meeting discharge and separation knots affect the packed `Info` and `Values`. The stock bridge's stepped piers and abutments remain refused. [Bridge validation](validation.md#unsteady-702-bridge-corpus).
+- Muncie g02 and g04 pass the mixed-river `all` path and HEC-RAS 7.0.2 solver handoff. Stage-only commands and mixed 7.0.1 remain guarded. Bald Eagle g06 and g10 still require native preprocessing. Their non-bridge products can be checked with `all --compare --mixed-river-replay`. See the [mixed-topology comparison](validation.md#mixed-topology-diagnostics).
+- Production `all` supports the completed HEC-RAS 7.0.2 Bald Eagle g08 C2 layout in US customary units. It requires a single river reach and mesh, one inline structure with auxiliary sections, one storage area reached by two weir-only laterals, and one sloped-deck energy bridge. At RS 103051 the user accepted a documented difference of 161/162 full-HDF datasets bitwise. Maximum differences are 0.004700 ft in free-flow headwater, 0.000488 ft in submerged headwater, and 33.281250 cfs in index-aligned submerged discharge. The HDF reopens after write-back. The difference remains reopenable for investigation. [Bald Eagle C2 validation](validation.md#bald-eagle-g08-c2-production-write-back).
 
 - Manning's n region `Internal Cells` uses the 7.0.2 order. For 7.0.1 the [region comparison](validation.md#calibration-region-comparison-and-write-back) checks exact membership and bin order while allowing row permutations within each bin. Native HEC-RAS 7.0.2 unconditionally recomputes and overwrites `Internal Cells`, `Internal Faces`, and `External Faces` during geometry completion in the Muncie g04 and Upper Guadalupe 3 canaries, even when the mesh property tables are current. Region parity applies to the staged `.g##.hdf` tables. The solver uses the regenerated membership.
-- LWI Vermilion has six differing long faces and five differing low-elevation centroids. The native-defect record describes the long-face integration race.
+- Regional-watershed Vermilion has six differing long faces and five differing low-elevation centroids. The native-defect record describes the long-face integration race.
 
 See [validation.md, section 8](validation.md#8-coverage-gaps) for the full list of coverage
 gaps and [native-defects.md](native-defects.md) for the native HEC-RAS defects the engine
@@ -239,3 +250,11 @@ sloped soffit `650.21 -> 648.1 ft` and `Use High Standard Step = 1`):
 | 40 | 677.853638 | 18 / 18 | 0.000061 / 1 | One-ULP headwater residual on the same discharge grid. |
 | 41 | 679.518250 | 18 / 18 | 0.000061 / 1 | One-ULP headwater residual on the same discharge grid. |
 | 44 | 684.512207 | 19 / 19 | 0.000061 / 1 | One-ULP headwater residual on the same discharge grid. |
+
+## Pre-existing stored-fixture test baseline items
+
+Two stored-fixture integration tests fail on the unpatched `dev` baseline (`0e289ba4`) when `RAS_PREPROCESS_REQUIRE_FIXTURES=1` is set and are tracked explicitly so they cannot mask new regressions:
+
+1. **`legacy_levee_without_companion_bitwise` (`crates/ras-preprocess-cli/tests/terrain_mods.rs`):** Requires optional environment variable `RAS_PREPROCESS_LEVEE1_FIXTURE` (`Example2DFloodway.g01.hdf` without a companion `.levee1.json`), which is not staged in the shared stored-fixture tree. Panics with `FIXTURE_MISSING` under `RAS_PREPROCESS_REQUIRE_FIXTURES=1`.
+2. **`qmax_whole_families` (`crates/ras-preprocess-xs/tests/native_culvert.rs`):** Asserts pre-replacement row counts (`qmax-beaver`: `777` vs replaced 7.0.2 native `773`) and awaits the dedicated culvert `qmax` fixture-replacement and authored `max_flow` guard follow-up PR.
+

@@ -89,7 +89,8 @@ pub fn check_geometry(hdf: &GeometryHdf) -> Result<()> {
 fn matches_structure_rating_row(row: &BTreeMap<String, AttrValue>, name: &str) -> bool {
     let text = |field| row.get(field).and_then(AttrValue::as_str).map(str::trim);
     let integer = |field| row.get(field).and_then(AttrValue::as_i64);
-    let is_culvert = text("Groupname") == Some(name) && text("Type") == Some("Culvert");
+    let is_crossing =
+        text("Groupname") == Some(name) && matches!(text("Type"), Some("Culvert" | "Bridge"));
     let is_storage_connection = text("Connection") == Some(name)
         && text("Type") == Some("Connection")
         && text("Mode") == Some("Weir/Gate/Culverts")
@@ -99,7 +100,7 @@ fn matches_structure_rating_row(row: &BTreeMap<String, AttrValue>, name: &str) -
             .zip(text("DS SA/2D"))
             .is_some_and(|(us, ds)| !us.is_empty() && !ds.is_empty() && us != ds)
         && integer("Use RC Family") == Some(1);
-    is_culvert || is_storage_connection
+    is_crossing || is_storage_connection
 }
 
 fn structure_rating_group_exists(hdf: &GeometryHdf, name: &str) -> Result<bool> {
@@ -934,33 +935,33 @@ mod tests {
             ("Mode", AttrValue::Text("Weir/Gate/Culverts".into())),
             ("US Type", AttrValue::Text("SA".into())),
             ("DS Type", AttrValue::Text("SA".into())),
-            ("US SA/2D", AttrValue::Text("Bayou".into())),
+            ("US SA/2D", AttrValue::Text("Marsh".into())),
             ("DS SA/2D", AttrValue::Text("Ramden".into())),
             ("Use RC Family", AttrValue::I64(1)),
             (
                 "Groupname",
-                AttrValue::Text("Bayou to Ramden, Clv Bayou-Ramden".into()),
+                AttrValue::Text("Marsh to Ramden, Clv Marsh-Ramden".into()),
             ),
-            ("Connection", AttrValue::Text("Clv Bayou-Ramden".into())),
+            ("Connection", AttrValue::Text("Clv Marsh-Ramden".into())),
         ]);
-        assert!(matches_structure_rating_row(&sa_conn, "Clv Bayou-Ramden"));
+        assert!(matches_structure_rating_row(&sa_conn, "Clv Marsh-Ramden"));
         assert!(!matches_structure_rating_row(
             &sa_conn,
-            "Bayou to Ramden, Clv Bayou-Ramden"
+            "Marsh to Ramden, Clv Marsh-Ramden"
         ));
 
         let mut no_family = sa_conn.clone();
         no_family.insert("Use RC Family".into(), AttrValue::I64(0));
         assert!(!matches_structure_rating_row(
             &no_family,
-            "Clv Bayou-Ramden"
+            "Clv Marsh-Ramden"
         ));
 
         let mut two_d_conn = sa_conn.clone();
         two_d_conn.insert("DS Type".into(), AttrValue::Text("2D".into()));
         assert!(!matches_structure_rating_row(
             &two_d_conn,
-            "Clv Bayou-Ramden"
+            "Clv Marsh-Ramden"
         ));
 
         let bridge = row(&[
@@ -970,7 +971,7 @@ mod tests {
                 AttrValue::Text("Beaver Creek, Kentwood (5.4)".into()),
             ),
         ]);
-        assert!(!matches_structure_rating_row(
+        assert!(matches_structure_rating_row(
             &bridge,
             "Beaver Creek, Kentwood (5.4)"
         ));

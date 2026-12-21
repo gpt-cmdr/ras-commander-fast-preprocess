@@ -10,7 +10,7 @@ are welcome within that rule.
   change before you send a large pull request.
 - Bug reports are most useful with the engine version, the command line, the JSON report, and
   the HEC-RAS version that produced the input geometry.
-- Use public models only (HEC-RAS example projects, FEMA BLE/eBFE, USGS releases) in issues,
+- Use public models only (HEC-RAS example projects, FEMA BLE, USGS releases) in issues,
   tests and evidence. Never commit client or confidential model data.
 
 ## Development

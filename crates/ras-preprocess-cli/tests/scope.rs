@@ -1217,7 +1217,7 @@ fn real_2d_geometries_are_not_refused() {
 
 /// The real 2D and mixed SA + 2D models of the validation record are in scope: their 2D/2D
 /// connections (Scott AFB 37, Vermilion 615, Bald Eagle g01/g02/g03/g09/g11/g13) and storage
-/// areas / SA/2D connections (Bald Eagle g01/g12/g13) are qualified, and the eBFE, Weise,
+/// areas / SA/2D connections (Bald Eagle g01/g12/g13) are qualified, and the BLE, Weise,
 /// Chippewa and Ether Hollow models have no component. Their bitwise results are covered by
 /// the existing parity tests, which run unchanged.
 #[test]
@@ -1231,9 +1231,9 @@ fn validated_2d_models_are_not_refused() {
         r"be-g12\src\BaldEagleDamBrk.g12.oracle.hdf",
         r"be-g13\src\BaldEagleDamBrk.g13.oracle.hdf",
         r"usgs-safb\src\SAFB_RAS2D.g01.L.oracle.hdf",
-        r"ebfe-upgu3\src\UPGU3.g01.L.oracle.hdf",
-        r"ebfe-cummins10m\src\Cummins2D.g01.oracle.hdf",
-        r"ebfe-maurepas\src\Lake_Maurepas.g01.oracle.hdf",
+        r"ble-ug3\src\UG3.g01.L.oracle.hdf",
+        r"ble-cummins10m\src\Cummins2D.g01.oracle.hdf",
+        r"ble-maurepas\src\Lake_Maurepas.g01.oracle.hdf",
         r"weise-g08\src\Weise.g08.oracle.hdf",
         r"chippewa-g01\src\Chippewa_2D.g01.oracle.hdf",
     ];
@@ -2212,11 +2212,90 @@ fn unverified_culvert_layout_refuses_production_output() {
     }
 }
 
+fn mixed_bridge_fixture() -> Option<PathBuf> {
+    let path = std::env::var_os("RAS_PREPROCESS_MIXED_BRIDGE_FIXTURE")
+        .map(PathBuf::from)
+        .filter(|path| path.is_file())
+        .or_else(|| {
+            std::env::var_os("RAS_PREPROCESS_BRIDGE_FIXTURES")
+                .map(|root| {
+                    PathBuf::from(root)
+                        .join("be-g08-stock-702")
+                        .join("BaldEagleDamBrk.g08.hdf")
+                })
+                .filter(|path| path.is_file())
+        });
+    if path.is_none() {
+        fixture_policy::missing(format_args!("RAS_PREPROCESS_MIXED_BRIDGE_FIXTURE missing"));
+    }
+    path
+}
+
+#[test]
+fn mixed_bridge_702_writes_production_bundle() {
+    let Some(path) = mixed_bridge_fixture() else {
+        return;
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let bundle = dir.path().join("bundle");
+    let result = bin()
+        .arg("all")
+        .arg(&path)
+        .arg("--out")
+        .arg(&bundle)
+        .args(["--compare", "--threads", "2"])
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "{}\n{}",
+        String::from_utf8_lossy(&result.stdout),
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let report = json(&result);
+    assert!(report["refused"].is_null());
+    assert_eq!(report["bridge"]["free_flow_points"], 51);
+    assert_eq!(report["bridge"]["submerged_curves"], 50);
+    assert_eq!(report["bridge"]["rows"], 876);
+    assert!(bundle.join("1d/manifest.json").is_file());
+    assert!(bundle.join("structures/manifest.json").is_file());
+}
+
+#[test]
+fn mixed_bridge_rejects_unqualified_plan_friction() {
+    let Some(source) = mixed_bridge_fixture() else {
+        return;
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("test.g01.hdf");
+    std::fs::copy(source, &path).unwrap();
+    let plan = dir.path().join("test.p01");
+    std::fs::write(
+        &plan,
+        "Geom File=g01\nFlow File=u01\nUnsteady Bridges Friction Slope Method=2\n",
+    )
+    .unwrap();
+    let bundle = dir.path().join("bundle");
+    let result = bin()
+        .arg("all")
+        .arg(&path)
+        .arg("--plan")
+        .arg(&plan)
+        .arg("--out")
+        .arg(&bundle)
+        .output()
+        .unwrap();
+    assert_eq!(result.status.code(), Some(EXIT_REFUSED));
+    let report = json(&result);
+    assert_eq!(report["refused"]["reason"], "1d-bridges-refused");
+    assert!(!bundle.exists());
+}
+
 /// The deck-only Bald Eagle sloped-soffit bridge fixture (`Use High Standard Step = 1`,
 /// sloped soffit, mixed 1D/2D geometry) must be refused on the production `all` path
 /// with nothing written, while `bridge-htab` remains available as a diagnostic comparison.
 #[test]
-fn be_bar_deck_only_is_refused_in_production_and_diagnostic_in_bridge_htab() {
+fn diagnostic_deck_only_fixture_remains_refused_in_production() {
     let Some(root) = std::env::var_os("RAS_PREPROCESS_BRIDGE_FIXTURES").map(PathBuf::from) else {
         fixture_policy::missing(format_args!("RAS_PREPROCESS_BRIDGE_FIXTURES not set"));
         return;

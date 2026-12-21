@@ -461,8 +461,30 @@ fn free_outflow_lateral_refuses_unserialized_cross_section_cards() {
 #[test]
 fn straight_strip_refuses_banks_on_the_same_side_of_the_center_crossing() {
     let original = authored_reach();
-    for banks in ["1250,1500", "500,750"] {
-        let geometry = original.replace("Bank Sta=400,1600", &format!("Bank Sta={banks}"));
+    let base_se = "#Sta/Elev=4\n       0      10     400       0    1600       0    2000      10";
+    let roughness = |left, right| {
+        format!(
+            "#Mann=3,0,0\n{:>8}{:>8}{:>8}{left:>8}{:>8}{:>8}{right:>8}{:>8}{:>8}",
+            0, "0.035", 0, "0.03", 0, "0.035", 0,
+        )
+    };
+    for (left, right, se) in [
+        (
+            1250,
+            1500,
+            "#Sta/Elev=6\n       0      10     400       0    1250       0    1500       0    1600       0    2000      10",
+        ),
+        (
+            500,
+            750,
+            "#Sta/Elev=6\n       0      10     400       0     500       0     750       0    1600       0    2000      10",
+        ),
+    ] {
+        // Keep roughness aligned with the authored banks so the strip check runs.
+        let geometry = original
+            .replace(base_se, se)
+            .replace(&roughness(400, 1600), &roughness(left, right))
+            .replace("Bank Sta=400,1600", &format!("Bank Sta={left},{right}"));
         let input = Inputs::new(&geometry);
         let result = input.build().output().unwrap();
         input.assert_refused(result, "ordered left bank, center crossing, and right bank");

@@ -46,8 +46,11 @@ pub const PLACEHOLDER_PINS: [(&str, u64); 4] = [
 
 /// The expected IBC node of a structure: (APART, CIBCTYP, IBCTYP), or `None` for no node.
 pub fn expected_ibc(s: &crate::input::Structure) -> Option<(&'static str, &'static str, i64)> {
-    if s.is_2d_bridge() {
+    if s.is_rated_2d_bridge() {
         return Some(("2D Bridge", "B2", 32));
+    }
+    if s.is_direct_2d_bridge() {
+        return None;
     }
     if s.kind != "Connection" {
         return None;
@@ -178,7 +181,7 @@ pub(crate) fn check_against(authored: &Hdf5File, file: &Hdf5File, input: &Input)
     let bridges = input
         .structures
         .iter()
-        .filter(|s| s.is_2d_bridge())
+        .filter(|s| s.is_rated_2d_bridge())
         .collect::<Vec<_>>();
     let pt = "Geometry/Structures/Property Tables";
     let (nrcf, groups) = match file.group(pt) {

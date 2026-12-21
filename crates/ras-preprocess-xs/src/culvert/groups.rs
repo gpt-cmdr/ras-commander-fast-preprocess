@@ -282,6 +282,76 @@ mod tests {
     }
 
     #[test]
+    fn split_elevations_skips_group_zero_and_returns_optional_second_trial() {
+        let mut g = study_groups(2);
+        // Group 0 floor = 100.0, group 1 floor = 103.0.
+        // At Ed = 101.0, only group 0 satisfies floor + 0.5 < Ed (100.5 < 101.0),
+        // so base must take max(Ed + 0.1, z_min + 1.0) = 101.1 rather than Ed = 101.0.
+        // Because z_max (103.0) <= base + 2.0 (103.1), there is no second trial.
+        g[0].run.inlet_invert = 100.0;
+        g[0].run.outlet_invert = 99.5;
+        g[1].run.inlet_invert = 103.0;
+        g[1].run.outlet_invert = 102.5;
+        assert_eq!(split_elevations(&g, 101.0), (104.0, None));
+        assert_eq!(split_elevation(&g, 101.0), 104.0);
+
+        // Raising group 1 floor to 104.0 puts z_max (104.0) > base + 2.0 (103.1),
+        // so the solver also retains base (101.1) as the second trial.
+        g[1].run.inlet_invert = 104.0;
+        assert_eq!(split_elevations(&g, 101.0), (105.0, Some(101.1)));
+    }
+
+    #[test]
+    fn initial_split_uses_higher_invert_for_adverse_slope_cutoff() {
+        crate::set_power_body(crate::PowerBody::L9);
+        let box_group = Group {
+            run: BarrelRun {
+                barrel: Barrel::new(Shape::Box, 4.0, 6.0).unwrap(),
+                inlet_invert: 100.0,
+                outlet_invert: 106.5,
+                length: 40.0,
+                roughness: 0.013,
+                bottom_roughness: None,
+                entrance_loss: 0.5,
+                exit_loss: 1.0,
+                tolerance: 0.01,
+                full_friction: crate::culvert::FULL_FRICTION,
+            },
+            barrels: 1,
+            coefficients: coefficients(8, 1, &[]).unwrap().0,
+            forced_control: None,
+        };
+        let circ_group = Group {
+            run: BarrelRun {
+                barrel: Barrel::new(Shape::Circular, 4.0, 4.0).unwrap(),
+                inlet_invert: 99.0,
+                outlet_invert: 99.0,
+                length: 40.0,
+                roughness: 0.013,
+                bottom_roughness: None,
+                entrance_loss: 0.5,
+                exit_loss: 1.0,
+                tolerance: 0.01,
+                full_friction: crate::culvert::FULL_FRICTION,
+            },
+            barrels: 1,
+            coefficients: coefficients(1, 1, &[]).unwrap().0,
+            forced_control: None,
+        };
+        let groups = [box_group, circ_group];
+        // At z = 102.0 the adverse-slope box group (outlet invert 106.5) is dry,
+        // so all flow goes to the circular group.
+        assert_eq!(initial_split(&groups, 100.0, 102.0, false), [0.0, 100.0]);
+        // When both groups are dry, the restart elevation uses the higher invert + rise
+        // (106.5 + 4.0 = 110.5), wetting both groups on the retry pass.
+        let dry_restart = initial_split(&groups, 100.0, 98.0, false);
+        assert!(
+            dry_restart[0] > 0.0 && dry_restart[1] > 0.0,
+            "{dry_restart:?}"
+        );
+    }
+
+    #[test]
     fn identical_barrels_use_one_per_barrel_solve() {
         let mut group = Group {
             run: BarrelRun {
@@ -356,22 +426,29 @@ pub fn group_estimate(group: &Group, z: f32, submerged: bool) -> (f32, f32) {
     }
 }
 
-/// Initial trial elevation of the group solver.
-pub fn split_elevation(groups: &[Group], downstream_energy: f32) -> f32 {
+/// Initial trial elevation(s) of the group solver: the primary trial
+/// `max(base, z_max + 1.0)` and the optional second trial `base` when
+/// `z_max > base + 2.0`. Only groups from index 1 onward trigger the
+/// downstream-energy branch (`z_f + 0.5 < downstream_energy`).
+pub fn split_elevations(groups: &[Group], downstream_energy: f32) -> (f32, Option<f32>) {
     let inverts = groups
         .iter()
         .map(|g| g.run.inlet_invert.max(g.run.outlet_invert));
     let z_min = inverts.clone().fold(f32::INFINITY, f32::min);
     let z_max = inverts.clone().fold(f32::NEG_INFINITY, f32::max);
-    let mut z = if inverts.clone().any(|zi| zi + 0.5 < downstream_energy) {
+    let base = if inverts.skip(1).any(|zi| zi + 0.5 < downstream_energy) {
         downstream_energy
     } else {
         (downstream_energy + 0.1).max(z_min + 1.0)
     };
-    if z < z_max + 1.0 {
-        z = z_max + 1.0;
-    }
-    z
+    let first = base.max(z_max + 1.0);
+    let second = (z_max > base + 2.0).then_some(base);
+    (first, second)
+}
+
+/// Primary initial trial elevation of the group solver.
+pub fn split_elevation(groups: &[Group], downstream_energy: f32) -> f32 {
+    split_elevations(groups, downstream_energy).0
 }
 
 /// Initial split: group discharges at trial elevation
@@ -385,8 +462,9 @@ pub fn initial_split(groups: &[Group], flow: f32, z: f32, count_barrels: bool) -
         let mut crown = f32::NEG_INFINITY;
         for (j, g) in groups.iter().enumerate() {
             let rise = g.run.barrel.rise();
-            crown = crown.max(rise + g.run.inlet_invert);
-            if z <= g.run.inlet_invert {
+            let floor = g.run.inlet_invert.max(g.run.outlet_invert);
+            crown = crown.max(rise + floor);
+            if z <= floor {
                 continue;
             }
             let submerged = !(z < g.run.inlet_invert + rise);

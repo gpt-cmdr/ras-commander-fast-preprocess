@@ -285,8 +285,8 @@ pub fn solve_groups(
     // statistics, balance and the best allocation.
     let record = |q: &[f32], e: &[f32], best: &mut (f32, Vec<f32>)| -> (Stats, bool) {
         let s = stats(q, e);
-        // A dry group below the mean participating energy makes the split unbalanced.
-        let balanced = !(0..n).any(|j| e[j] >= LIMIT && z_f[j] < s.mean);
+        // A dry group below the maximum participating energy makes the split unbalanced.
+        let balanced = !(0..n).any(|j| e[j] >= LIMIT && z_f[j] < s.max);
         let spread = (s.max - s.min).abs();
         if balanced && spread < best.0 {
             *best = (spread, q.to_vec());
@@ -302,17 +302,11 @@ pub fn solve_groups(
     };
 
     // 1. Initial allocation: one or two trial elevations.
-    let z_min = z_f.iter().copied().fold(f32::INFINITY, f32::min);
-    let z_max = z_f.iter().copied().fold(f32::NEG_INFINITY, f32::max);
-    let ed = problem.downstream_energy;
-    let original = if z_f.iter().any(|&z| z + 0.5 < ed) {
-        ed
-    } else {
-        (ed + 0.1).max(z_min + 1.0)
-    };
-    let mut trials = vec![original.max(z_max + 1.0)];
-    if original < z_max - 2.0 {
-        trials.push(original);
+    let (first_trial, second_trial) =
+        super::groups::split_elevations(groups, problem.downstream_energy);
+    let mut trials = vec![first_trial];
+    if let Some(second) = second_trial {
+        trials.push(second);
     }
     let mut q = Vec::new();
     let mut e = Vec::new();
@@ -659,5 +653,32 @@ mod tests {
         assert_eq!(history.at(3.005), (30.0, 4.0, 2.0));
         assert_eq!(history.at(2.0), (20.0, SENTINEL, 1.0));
         assert_eq!(history.last, 3);
+    }
+
+    #[test]
+    fn dry_group_between_mean_and_max_marks_split_unbalanced() {
+        let q = [10.0f32, 10.0, 0.0];
+        let e = [100.0f32, 110.0, SENTINEL];
+        let z_f = [95.0f32, 95.0, 107.0];
+        let s = stats(&q, &e);
+        assert!(z_f[2] > s.mean && z_f[2] < s.max);
+        let balanced = !(0..3).any(|j| e[j] >= LIMIT && z_f[j] < s.max);
+        assert!(!balanced);
+    }
+
+    #[test]
+    fn initial_split_skips_group_zero_and_uses_additive_two_ft_threshold() {
+        // Group 0 satisfies z + 0.5 < ed, but group 1 does not.
+        let z_f = [90.0f32, 95.0];
+        let ed = 92.0f32;
+        let z_min = z_f.iter().copied().fold(f32::INFINITY, f32::min);
+        let z_max = z_f.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+        let original = if z_f.iter().skip(1).any(|&z| z + 0.5 < ed) {
+            ed
+        } else {
+            (ed + 0.1).max(z_min + 1.0)
+        };
+        assert_eq!(original, 92.1);
+        assert!(z_max > original + 2.0);
     }
 }

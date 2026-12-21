@@ -157,8 +157,9 @@ impl OffsetLine {
         let distances = sides.each_ref().map(|side| {
             let mut distances = vec![0.0];
             for pair in side.windows(2) {
-                let [a, b] = [pair[0], pair[1]].map(|[x, y, _]| [x, y]);
-                distances.push(distances.last().unwrap() + distance(a, b));
+                let dx = pair[1][0] - pair[0][0];
+                let dy = pair[1][1] - pair[0][1];
+                distances.push(distances.last().unwrap() + offset::pow_length(dx, dy));
             }
             distances
         });
@@ -167,9 +168,22 @@ impl OffsetLine {
 
     fn colinear(link: &Link) -> Result<[Vec<Vertex>; 2]> {
         let half = link.width() / 2.0;
+        let mut pts = Vec::with_capacity(link.points.len());
+        for &p in &link.points {
+            if pts.last().is_none_or(|&q: &Point| {
+                offset::pow_length(p[0] - q[0], p[1] - q[1]) >= f64::from(0.001f32)
+            }) {
+                pts.push(p);
+            }
+        }
+        ensure!(
+            pts.len() >= 2,
+            "conduit {:?} collapsed to fewer than 2 points after deduplication",
+            link.name
+        );
         let mut stations = vec![0.0];
-        let mut directions = Vec::with_capacity(link.points.len() - 1);
-        for pair in link.points.windows(2) {
+        let mut directions = Vec::with_capacity(pts.len().saturating_sub(1));
+        for pair in pts.windows(2) {
             let len = offset::pow_length(pair[1][0] - pair[0][0], pair[1][1] - pair[0][1]);
             stations.push(stations.last().unwrap() + len);
             directions.push([
@@ -179,7 +193,7 @@ impl OffsetLine {
         }
         let mut sides = [Vec::new(), Vec::new()];
         for (side, offset) in sides.iter_mut().zip([half, -half]) {
-            for (index, (&point, &station)) in link.points.iter().zip(&stations).enumerate() {
+            for (index, (&point, &station)) in pts.iter().zip(&stations).enumerate() {
                 let a = directions[index.saturating_sub(1)];
                 let b = directions[index.min(directions.len() - 1)];
                 let dot = a[0] * b[0] + a[1] * b[1];
@@ -197,8 +211,8 @@ impl OffsetLine {
                 }
                 let inside = offset * cross > 0.0;
                 let sign = if inside { 1.0 } else { -1.0 };
-                let previous = link.points[index - 1];
-                let next = link.points[index + 1];
+                let previous = pts[index - 1];
+                let next = pts[index + 1];
                 let displaced =
                     |p: Point, n: Point, sign: f64| [p[0] + sign * n[0], p[1] + sign * n[1]];
                 let pa = displaced(previous, na, sign);
@@ -224,27 +238,25 @@ impl OffsetLine {
                         at_fraction(displaced(previous, na, 1.0), displaced(point, na, 1.0), t);
                     let outgoing =
                         at_fraction(displaced(point, nb, 1.0), displaced(next, nb, 1.0), u);
-                    let angle = cross.atan2(dot);
-                    let mut segments = 1;
-                    while (angle / (2.0 * f64::from(segments))).cos() < 0.95 {
-                        segments *= 2;
-                    }
                     let start = displaced(point, na, 1.0);
                     let finish = displaced(point, nb, 1.0);
                     let mut arc = vec![incoming, start];
-                    append_arc(&mut arc, point, half, start, finish, segments);
+                    subdivide_arc_by_chord_ratio(&mut arc, point, half, start, finish, 0.95, 0.0);
+                    arc.push(finish);
                     arc.push(outgoing);
-                    let length: f64 = arc.windows(2).map(|p| distance(p[0], p[1])).sum();
+                    let length: f64 = arc
+                        .windows(2)
+                        .map(|p| offset::pow_length(p[1][0] - p[0][0], p[1][1] - p[0][1]))
+                        .sum();
                     let slope = (m1 - m0) / length;
                     let mut along = 0.0;
                     side.push([incoming[0], incoming[1], m0]);
-                    for (i, segment) in arc.windows(2).enumerate() {
-                        along += distance(segment[0], segment[1]);
-                        let m = if i == arc.len() - 2 {
-                            m1
-                        } else {
-                            m0 + slope * along
-                        };
+                    for segment in arc.windows(2) {
+                        along += offset::pow_length(
+                            segment[1][0] - segment[0][0],
+                            segment[1][1] - segment[0][1],
+                        );
+                        let m = m0 + along * slope;
                         side.push([segment[1][0], segment[1][1], m]);
                     }
                 }
@@ -270,7 +282,7 @@ impl OffsetLine {
         let line = &sides[side];
         let distances = &distances[side];
         let length = *distances.last().unwrap();
-        if station <= length {
+        if station < length {
             return (interpolate(line, station), station);
         }
         // The native station lookup falls back to along-percent sampling when
@@ -350,25 +362,33 @@ fn lerp<const N: usize>(a: [f64; N], b: [f64; N], t: f64) -> [f64; N] {
     std::array::from_fn(|i| a[i] + (b[i] - a[i]) * t)
 }
 
-fn append_arc(
-    points: &mut Vec<Point>,
+/// Recursively bisect an outside-bend arc whenever the chord midpoint's radial distance
+/// divided by `radius` falls below `tol` (0.95), projecting the midpoint radially by `1.0 / ratio`.
+/// Stops when `ratio <= 0.0` or when `ratio` repeats `prev_ratio` (rounding-limited arc).
+fn subdivide_arc_by_chord_ratio(
+    out: &mut Vec<Point>,
     center: Point,
     radius: f64,
     start: Point,
-    finish: Point,
-    segments: u32,
+    end: Point,
+    tol: f64,
+    prev_ratio: f64,
 ) {
-    if segments == 1 {
-        points.push(finish);
-        return;
+    let mid = [
+        start[0] + 0.5 * (end[0] - start[0]),
+        start[1] + 0.5 * (end[1] - start[1]),
+    ];
+    let dx = mid[0] - center[0];
+    let dy = mid[1] - center[1];
+    let dist = offset::pow_length(dx, dy);
+    let ratio = dist / radius;
+    if ratio < tol && ratio > 0.0 && ratio != prev_ratio {
+        let scale = 1.0 / ratio;
+        let pushed = [center[0] + dx * scale, center[1] + dy * scale];
+        subdivide_arc_by_chord_ratio(out, center, radius, start, pushed, tol, ratio);
+        out.push(pushed);
+        subdivide_arc_by_chord_ratio(out, center, radius, pushed, end, tol, ratio);
     }
-    // Bisect using the stored coordinates. Rounding at the world origin
-    // affects the next subdivision and the eventual chord lengths.
-    let radial: Point = std::array::from_fn(|i| (start[i] + finish[i]) * 0.5 - center[i]);
-    let length = distance([0.0, 0.0], radial);
-    let midpoint = std::array::from_fn(|i| center[i] + radius * (radial[i] / length));
-    append_arc(points, center, radius, start, midpoint, segments / 2);
-    append_arc(points, center, radius, midpoint, finish, segments / 2);
 }
 
 fn interpolate(line: &[Vertex], station: f64) -> Vertex {
@@ -595,4 +615,22 @@ pub fn polygon_area(ring: &[Vertex]) -> f64 {
         })
         .sum::<f64>()
         / 2.0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn subdivide_arc_stops_when_chord_ratio_repeats() {
+        let center = [0.0, 0.0];
+        let radius = 10.0;
+        let start = [10.0, 0.0];
+        let end = [0.0, 10.0];
+        let mid = [5.0, 5.0];
+        let ratio = offset::pow_length(mid[0], mid[1]) / radius;
+        let mut out = Vec::new();
+        subdivide_arc_by_chord_ratio(&mut out, center, radius, start, end, 0.95, ratio);
+        assert!(out.is_empty());
+    }
 }

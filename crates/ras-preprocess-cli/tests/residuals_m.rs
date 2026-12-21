@@ -3,9 +3,10 @@
 //!
 //! Oracles: under `FAST_PREPROCESS_ORACLE_ROOT` (default a local work folder;
 //! the older `RAS_PREPROCESS_RESIDUALS_ROOT` is still read when it is unset),
-//! the workstream L oracles `ebfe-upgu3/src/UPGU3.g01.L.oracle.hdf` and
-//! `usgs-safb/src/SAFB_RAS2D.g01.L.oracle.hdf` (their sha256 are in
-//! `evidence/residuals-m/oracles.json`). The tests skip when an oracle is absent.
+//! the workstream L oracles `ble-ug3/src/UG3.g01.L.oracle.hdf` and
+//! `usgs-safb/src/SAFB_RAS2D.g01.L.oracle.hdf` (case names as in
+//! `test-support/fixture_policy.rs::stored_path`; their sha256 are kept with the internal
+//! evidence). The tests skip when an oracle is absent.
 //! - Upper Guadalupe 3, Stage 1: every face and face point bitwise (faces 567582: tile order;
 //!   618300: a repeated channel point does not settle the merge state).
 //! - Scott AFB, all stages: every dataset bitwise (face 26934: the G.2 re-injection test; cell
@@ -36,7 +37,7 @@ fn run(args: &[&str], path: &PathBuf) -> serde_json::Value {
 
 #[test]
 fn upper_guadalupe_stage1_is_bitwise() {
-    let Some(path) = oracle(r"ebfe-upgu3\src\UPGU3.g01.L.oracle.hdf") else {
+    let Some(path) = oracle(r"ble-ug3\src\UG3.g01.L.oracle.hdf") else {
         return;
     };
     let v = run(&["stage1", "--compare", "--threads", "8"], &path);
