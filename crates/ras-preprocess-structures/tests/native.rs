@@ -164,3 +164,124 @@ fn inventory_rules_hold() {
         }
     }
 }
+
+/// Native run-file ground, soffit and pier profiles for both faces of all seven
+/// Bald Eagle g03 bridges. The pairs use fixed-width eight-character fields.
+#[test]
+fn bridge_face_profiles_match_native_run_file() {
+    let Some(root) = std::env::var_os("RAS_PREPROCESS_STRUCT_FIXTURES") else {
+        fixture_policy::missing(format_args!("set RAS_PREPROCESS_STRUCT_FIXTURES"));
+        return;
+    };
+    let case = PathBuf::from(root).join("bald-p05");
+    let path = case.join("bridge-input.g03.hdf");
+    let xfile = case.join("native.x03");
+    for file in [&path, &xfile] {
+        if !file.is_file() {
+            fixture_policy::missing(format_args!("{} not found", file.display()));
+            return;
+        }
+    }
+    let native = std::fs::read_to_string(xfile).unwrap();
+    let lines = native.lines().collect::<Vec<_>>();
+    assert_eq!(lines[0], "HEC-RAS 7.0.2 October 2026");
+    let file = Hdf5File::open(&path).unwrap();
+    let report = ras_commander_fast_preprocess_structures::rating_geometry::report(&file).unwrap();
+    let bridges = report.as_array().unwrap();
+    assert_eq!(bridges.len(), 7);
+    let pier_records = ras_commander_fast_preprocess_structures::input::records(
+        &file,
+        "Geometry/Structures/Pier Attributes",
+    )
+    .unwrap();
+    let mut start = 0;
+    let mut counts = [0; 3];
+    for bridge in bridges {
+        let name = bridge["name"].as_str().unwrap();
+        let offset = lines[start..]
+            .iter()
+            .position(|line| line.starts_with("Conn  32") && line[63..].trim() == name)
+            .unwrap();
+        start += offset;
+        let bridge_data = start
+            + lines[start..]
+                .iter()
+                .position(|line| *line == "Bridge Data")
+                .unwrap();
+        let downstream_approach = bridge_data
+            + lines[bridge_data..]
+                .iter()
+                .position(|line| *line == "DS XS")
+                .unwrap();
+        let sections = lines[bridge_data..downstream_approach]
+            .iter()
+            .enumerate()
+            .filter(|(_, line)| line.split_whitespace().eq(["1", "F"]))
+            .map(|(i, _)| bridge_data + i)
+            .collect::<Vec<_>>();
+        assert_eq!(sections.len(), 2, "{name}");
+        let faces = bridge["faces"].as_array().unwrap();
+        for (section, face) in sections.into_iter().zip(faces) {
+            assert!(face["refused"].is_null(), "{name}: {face}");
+            let (floor, after_floor) = run_file_pairs(&lines, section + 1);
+            let roof_gaps: usize = lines[after_floor + 7].trim().parse().unwrap();
+            let next = after_floor + 8 + (2 * roof_gaps).div_ceil(10);
+            let id = bridge["structure"].as_i64().unwrap();
+            let has_piers = pier_records
+                .iter()
+                .any(|row| row.get("Structure ID").and_then(|v| v.as_i64()) == Some(id));
+            let (piered, next) = if has_piers || roof_gaps > 0 {
+                let (pairs, at) = run_file_pairs(&lines, next);
+                let limits: usize = lines[at].trim().parse().unwrap();
+                (pairs, at + 1 + (2 * limits).div_ceil(10))
+            } else {
+                (floor.clone(), next)
+            };
+            let (soffit, _) = run_file_pairs(&lines, next);
+            for (i, (key, expected)) in [
+                ("floor", floor),
+                ("soffit", soffit),
+                ("piered_floor", piered),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let calculated: Vec<[f32; 2]> = serde_json::from_value(face[key].clone()).unwrap();
+                let bits = |points: &[[f32; 2]]| {
+                    points
+                        .iter()
+                        .map(|p| p.map(f32::to_bits))
+                        .collect::<Vec<_>>()
+                };
+                assert_eq!(
+                    bits(&calculated),
+                    bits(&expected),
+                    "{name}, {}: {key}",
+                    face["side"]
+                );
+                counts[i] += expected.len();
+            }
+        }
+        start = downstream_approach;
+    }
+    assert_eq!(counts, [686, 40, 827]);
+}
+
+fn run_file_pairs(lines: &[&str], count_line: usize) -> (Vec<[f32; 2]>, usize) {
+    let count = lines[count_line].trim().parse::<usize>().unwrap();
+    let end = count_line + 1 + count.div_ceil(5);
+    let words = lines[count_line + 1..end]
+        .iter()
+        .flat_map(|line| {
+            line.as_bytes().as_chunks::<8>().0.iter().map(|field| {
+                std::str::from_utf8(field)
+                    .unwrap()
+                    .trim()
+                    .parse::<f32>()
+                    .unwrap()
+            })
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(words.len(), count * 2);
+    (words.as_chunks::<2>().0.to_vec(), end)
+}
