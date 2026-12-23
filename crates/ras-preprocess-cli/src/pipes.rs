@@ -55,7 +55,16 @@ pub struct Args {
     /// Independently completed geometry to compare. Defaults to the input file.
     #[arg(long, value_name = "G.HDF")]
     compare_to: Option<PathBuf>,
-    /// Write regenerated pipe products to a new bundle directory.
+    /// Regenerate pump inlet and outlet cell tables without requiring a pipe network.
+    #[arg(
+        long,
+        conflicts_with_all = [
+            "terrain", "correct_conspan_height", "correct_junction_invert",
+            "correct_link_drop", "correct_culvert_volume", "correct_node_terrain_mods",
+        ]
+    )]
+    pump_cells_only: bool,
+    /// Write regenerated products to a new bundle directory.
     #[arg(long, value_name = "DIR")]
     out: Option<PathBuf>,
     /// Terrain HDF to sample when the geometry's terrain is stored elsewhere.
@@ -68,6 +77,9 @@ pub struct Args {
 pub fn run(args: &Args, common: &crate::Common) -> Result<()> {
     let geom = GeometryHdf::open(&args.geometry)?;
     let version = crate::version::check(&geom, common.require_supported_version)?;
+    if args.pump_cells_only {
+        return run_pump_cells(args, &geom, &version);
+    }
     let scope = crate::scope::enforce(
         &geom,
         &args.geometry,
@@ -133,6 +145,52 @@ pub fn run(args: &Args, common: &crate::Common) -> Result<()> {
     } else {
         ensure!(args.out.is_none(), "no authored pipe conduits to write");
         report["pipe_networks"] = json!([]);
+    }
+    println!("{}", serde_json::to_string_pretty(&report)?);
+    Ok(())
+}
+
+fn run_pump_cells(
+    args: &Args,
+    geom: &GeometryHdf,
+    version: &crate::version::VersionCheck,
+) -> Result<()> {
+    let expected = crate::version::SUPPORTED_FILE_VERSIONS[1];
+    ensure!(
+        version.file_version.as_deref() == Some(expected),
+        "pump cell regeneration requires a HEC-RAS 7.0.2 geometry"
+    );
+    let oracle = args
+        .compare_to
+        .as_ref()
+        .map(GeometryHdf::open)
+        .transpose()?;
+    let native = oracle.as_ref().unwrap_or(geom);
+    ensure!(
+        native.root_attributes()?.file_version.as_deref() == Some(expected),
+        "pump cell comparison requires a HEC-RAS 7.0.2 reference"
+    );
+    let cells = pumps::build(geom)?
+        .filter(|cells| !cells.is_empty())
+        .context("the geometry has no pump cell tables to generate")?;
+    let mut report = json!({
+        "geometry": args.geometry,
+        "compare_to": args.compare_to,
+        "pump_cells": compare_pump_cells(native, &cells)?,
+    });
+    version.record(&mut report);
+    if let Some(path) = &args.out {
+        let source = std::path::absolute(&args.geometry)?;
+        std::fs::create_dir(path)?;
+        let manifest = json!({
+            "geometry": source,
+            "pump_cells_only": true,
+            "pump_cells": write_products(path, "pump-cells", &cells)?,
+        });
+        std::fs::write(
+            path.join("manifest.json"),
+            serde_json::to_vec_pretty(&manifest)?,
+        )?;
     }
     println!("{}", serde_json::to_string_pretty(&report)?);
     Ok(())
