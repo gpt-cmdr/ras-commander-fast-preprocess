@@ -16,6 +16,21 @@ scope check, and an update of this page and the validation record.
 validation only. With it the engine processes the 2D tables of such a geometry and still writes
 no table for the unqualified component.
 
+## HEC-RAS 6.6 Legacy Model Support
+
+The exact 6.6 label admits qualified 2D property tables on an existing native geometry.
+`--allow-unqualified-component` cannot lift 6.6 component refusals. Keep native 6.6 for
+1D rivers, pipe networks, storage-area associations, regeneration of structures or connection
+products, and initial mesh-to-HDF construction. The 6.6 writer preserves the existing
+attributes and requires a matching 2D bundle and a native layout without 7.x profiles.
+
+For modified terrain, `all --out` checks the stored native face and cell products even when
+`--compare` is absent. Missing or differing reference products cause exit 3 before publication.
+MIDG02 and UPGU3 still differ on 795 and 1,674 face curves respectively. UPGU3 also differs on
+19 cell curves. Use `all --compare` without `--out` to inspect the
+[residuals](validation.md#hec-ras-66-legacy-model-support). A 6.6 source-to-solver run still
+needs a native precompute handoff.
+
 ## Refused component classes
 
 | Class (component id) | Refused where | Reason |
@@ -27,7 +42,7 @@ no table for the unqualified component.
 | Other structure types (`other-structures`) | Every geometry | Not implemented or compared. |
 | River reaches, cross sections, junctions (`river-reaches`, `cross-sections`, `junctions`) | Outside the qualified HEC-RAS 7.0.2 river layouts | `all` supports 1D-only geometry and a completed mixed geometry with one reach, one mesh, cross sections and weir-only laterals to the mesh. Mixed junctions and direct reach-to-mesh endpoints remain in diagnostic scope. |
 | Lateral structures (`lateral-structures`) | Outside the qualified HEC-RAS 7.0.2 river layouts | The mixed writer requires bitwise agreement between the generated and stored default weir maps. |
-| Storage areas, SA connections (`storage-areas`, `sa-connections`) | Outside a 1D-only HEC-RAS 7.0.2 geometry with cross sections, or a mixed Storage Area + 2D geometry without 1D river components | A storage-area-only geometry (no cross sections and no 2D flow areas) and mixed 1D/2D geometries with river reaches remain refused. Mixed SA + 2D geometries (HEC-RAS 7.0.1 and 7.0.2) compute the 2D tables and `Geometry/Storage Areas/Polygon Area`, keeping authored `Volume Elevation` curves, `Default Weir Connectivity`, and `GeomPreprocess` as stored. |
+| Storage areas, SA connections (`storage-areas`, `sa-connections`) | Outside a 1D-only HEC-RAS 7.0.2 geometry with cross sections, or a mixed Storage Area + 2D geometry without 1D river components | A storage-area-only geometry (no cross sections and no 2D flow areas) and mixed 1D/2D geometries with river reaches remain refused. Mixed SA + 2D geometries (qualified HEC-RAS 6.6, 7.0.1 and 7.0.2 layouts) compute the 2D tables and `Geometry/Storage Areas/Polygon Area`, keeping authored `Volume Elevation` curves, `Default Weir Connectivity` where present, and `GeomPreprocess` as stored. |
 | SA connections with a rating family, culverts, or bridge mode | Layouts outside the qualified 7.0.2 box culvert, broad-crested SA/SA weir, and storage-to-2D weir forms | In 1D US-customary geometry, the engine generates rating families for qualified broad-crested weir-only SA/SA connections (single or multiple, including alongside unrated inline structures) and for a SA/SA connection with a level single box barrel, uniform roughness, and a level broad-crested crest. Mixed SA + 2D geometry supports the [single storage-to-2D weir form](validation.md#storage-connection-and-internal-2d-bridge-rating-families) with retained unrated solver connectivity. Other culvert or rating-family layouts and storage connections in bridge mode require native preprocessing. |
 | Pump stations (`pump-stations`) | Outside qualified HEC-RAS 7.0.2 pipe or 1D-only geometry | The 1D scope covers one pump station with a cross-section outlet and a storage-area or same-reach cross-section inlet. Pipe endpoints and nonzero river-station offsets require separate qualification. [Validation](validation.md#1d-pump-stations-and-legacy-roughness) |
 | Pipe networks, conduits, nodes (`pipe-networks`, `pipe-conduits`, `pipe-nodes`) | Any geometry not labelled `HEC-RAS 7.0.2 October 2026` | The stored pipe layout changes between HEC-RAS releases; only 7.0.2 is compared. `--allow-unqualified-component` does not lift this refusal. Re-save the project in HEC-RAS 7.0.2 first. |
@@ -122,11 +137,9 @@ admitted or claimed at parity in `0.2.0`:
 
 Processed, but with limited or no native comparison:
 
-- HEC-RAS versions other than 7.0.1 (2D) and 7.0.2. Geometry with another `File Version`
-  label is processed with a warning; `--require-supported-version` turns the warning into an
-  error.
-- Plan computes from written tables: only a few 7.0.1 and 7.0.2 plans have been run (see the
-  validation record, section 8).
+- HEC-RAS 6.4.x and earlier are refused regardless of flags. Other labels outside qualified
+  6.6, 7.0.1 and 7.0.2 receive a warning by default and fail with `--require-supported-version`.
+- Solver verification covers selected plans, including three [6.6 handoffs](validation.md#hec-ras-66-legacy-model-support).
 - `write-back-1d` requires a completed 7.0.2 geometry with existing datasets and matching
   solver connectivity. Reconstructing a stripped geometry or writing a plan HDF from a 1D
   bundle uses `scripts/xs_tables/write_back.py`.

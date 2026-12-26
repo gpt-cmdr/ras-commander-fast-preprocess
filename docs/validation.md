@@ -6,6 +6,51 @@ RAS Commander and this engine are independent open source work. They are not aff
 
 **State of the engine at the time of writing:** branch `feat/rust-preprocessor-stages-1-4` at `511fcb9` (workstream X, 2026-11-29), updated for the D-4 one-mask rule, `ga-full` and the X case count of the same day, for the geometry scope check, for the local-disk D-5 default (2026-11-30), and for workstream R2 (2026-12-01, branch `feat/2d-residuals`; status): ELC face 49594 closed, the D-4 rule at every worker count, roughness-region membership, and the D-2 correction. Numbers are copied from the records named in each row. Where records disagree, or a record is missing says so.
 
+## HEC-RAS 6.6 Legacy Model Support
+
+On 2026-12-26 we replayed native 6.6 references with `all --require-supported-version --compare`.
+Bald Eagle and the four regional cases used retained RAS Commander plan-compute geometries.
+Chippewa used the geometry embedded in the retained native p02 pre-solve HDF. The table counts
+each run separately. Bald Eagle p03 and p06 both select g09. Each match requires identical
+shape, dtype and value bytes. Geometry products include land-cover region datasets and the
+storage polygon area. A dash means there was no such output.
+
+| Native 6.6 reference | 2D datasets matched | Geometry datasets matched | Write-back |
+|---|---:|---:|---|
+| Bald Eagle p03 g09 | 17/17 | 8/8 | exact |
+| Bald Eagle p06 g09 | 17/17 | 8/8 | exact |
+| Bald Eagle p18 g11, two connected areas | 18/18 | — | exact |
+| Bald Eagle p19 g12, storage + 2D | 9/9 | 1/1 | exact |
+| Chippewa_2D p02 | 11/11 | — | exact |
+| WA3 g01 | 9/9 | — | exact |
+| WA5 g01 | 9/9 | — | exact |
+| MIDG02 g01 | 10/14 | 8/8 | refused |
+| UPGU3 g01 | 8/14 | 8/8 | refused |
+
+The seven exact replays matched 90/90 area datasets and 17/17 geometry datasets. The staged
+writes preserved the complete inventory of attributes, dataset shapes and types, including the
+6.6 version, geometry and raster times. Native 6.6 has no `Faces Profile Info`, `Faces Profile
+Values` or `FacePoints Elevation` targets. Stage 1 still runs and supplies downstream stages.
+The comparison reports `not-stored` with zero faces compared against 6.6. All 24 intermediate
+arrays from the seven exact cases matched paired 7.x controls. `Faces NormalUnitVector and Length`
+is a retained mesh input. The engine also preserves native infiltration properties and connection
+records. All recomputed Manning's n and infiltration products matched, including both Texas cases.
+
+Both Texas cases have channel modifications. MIDG02 matched 1,107,070 of 1,107,865 face curves
+and all 510,312 cell curves. Two face minima and 725 low-elevation centroids differed. UPGU3
+matched 635,794 of 637,468 face curves and 295,092 of 295,111 cell curves. Differences included
+25 face minima, 1,590 centroids and 19 cell minima. Counts align each curve by its own start and
+length. Separate native 6.6 versus 7.0.2 comparisons also differed on these models (797 and
+1,673 face curves respectively). The cause remains open. `all --compare` exposes the differences.
+For modified 6.6 terrain `all --out` requires exact native Stage 3 and 4 products or exits 3.
+
+Three Rust solver replays used the rewritten datasets in native precompute handoffs. Bald Eagle
+p19 and Chippewa used retained pre-solve inputs. Bald Eagle p18 used a native result with its
+results stripped. All three passed the fast-unsteady L2 comparison against native 6.6 with zero
+cells above 0.01 ft and a maximum absolute water-surface difference of 0.00006104 ft. None
+passed bitwise L1. These checks still depend on native precompute. Regression controls matched
+all 79 products from Chippewa 7.0.1 and Bald Eagle p06, p18 and p19 on 7.0.2.
+
 ## Contents
 
 1. [Summary](#1-summary)
@@ -919,7 +964,7 @@ What has **not** been validated against native output:
 **Geometry scope.** Mixed river geometries outside the qualified 7.0.2 single-reach and single-mesh layout and pre-7.0.2 1D tables are unqualified, as are inline structures with culverts, HTAB overrides or rating families, bridges outside the [flat-soffit scope](#flat-soffit-bridge-preprocessing), unqualified culverts and multiple openings, SA connections with culverts, `Use RC Family` rating families, or bridge modes, storage-area association tables outside the [qualified layout](#33-regional-watershed-east-coastal-rw-elc-g03), storage-area-only geometries without cross sections or 2D flow areas, pump stations outside qualified 7.0.2 pipe and 1D-only layouts, pipe networks in 7.0.1 or 6.x layouts, pumps with a 2D-area end but no stored centerline, and pipe-node sampling on ground-line or ellipse terrain modifications. The engine refuses these outside the qualified [storage-to-storage box culvert](#storage-to-storage-box-culvert-rating-family) and [single storage-to-2D weir](#storage-connection-and-internal-2d-bridge-rating-families) forms. The stage-C pump records (`GeomPreprocess`) are verified but not written. Scope detection uses HDF tables or, where supported, plain-text records; its detection is checked against HEC-RAS 6.2 to 7.0.1 example geometry HDFs, the plain-text fallback only against synthetic text. Pipe networks have no plain-text form, so a pipe network is not detected in an HDF without its tables.
 
 **Versions.**
-- HEC-RAS versions other than 7.0.1 and 7.0.2. The 6.6 lane was dropped by maintainer decision (2026-11-28); 6.6 geometry HDFs store no face profiles, so Stage 1 cannot be compared there. Geometry with another `File Version` is processed with a warning.
+- [Legacy 6.6](#hec-ras-66-legacy-model-support) covers qualified 2D tables. Native 6.6 omits Stage 1 profiles. HEC-RAS 6.4.x and earlier are refused. See [version compatibility](usage.md#hec-ras-version-compatibility) for other labels.
 - 7.0.1 natives of the Muncie W cases (`w_rot`, `w_edge`, `w_multi`); 7.0.1/7.0.2 identity on the rotated-ellipse W-1 path is now directly verified on the public `Chippewa_2D` CI fixture (7 W-1 faces, 28/28 2D datasets identical between 7.0.1 and 7.0.2) in addition to `l1`/`l1t`.
 - 7.0.2 runs of the Stage 2 fixtures other than `both` and the K cases, beyond the later gap sweep.
 
