@@ -63,18 +63,25 @@ river/lateral components; `Bald Eagle g01` is now scope-accepted under mixed SA 
 
 ## HEC-RAS 6.6 Legacy Model Support
 
-Use a completed geometry labelled `HEC-RAS 6.6 September 2024` and its original terrain and
-classification inputs. Run `ras-preprocess all model.g01.hdf --require-supported-version --compare`
-first. Add `--out tables` to produce a bundle for `scripts/hdf_writeback.py` on a staged copy.
-The engine computes the profiles used by later stages. Native 6.6 omits those intermediate
-datasets, so their comparison reports `not-stored` and the bundle preserves the 6.6 layout.
+Use `build-hdf --target-ras-version 6.6` to build an English-unit geometry from authored
+text, a validated mesh-only handoff and the associated terrain and classification layers.
+The output carries `HEC-RAS 6.6 September 2024`. The default target remains 7.0.2.
 
-The scope includes the verified Bald Eagle storage-area and 2D/2D layouts. Existing connection
-products are retained. Modified terrain must reproduce the stored native face and cell tables
-bit for bit before `all --out` can publish a bundle. See the [validation results](docs/validation.md#hec-ras-66-legacy-model-support)
-for two refused regional models. Use native preprocessing for 6.6 river reaches, structures
-that need regeneration, pipe networks and new geometry creation. `build-hdf` requires 7.0.2.
-Inputs labelled 6.4.x or earlier are refused, including 6.3 and 6.3.1.
+```text
+ras-preprocess build-hdf --target-ras-version 6.6 --prj Model.prj --geom Model.g01 --rasmap Model.rasmap --mesh-hdf Model.g01.mesh.hdf --out-hdf Model.g01.hdf
+```
+
+For an existing 6.6 geometry, use `ras-preprocess all Model.g01.hdf --require-supported-version --compare`.
+Add `--out tables` to prepare a bundle for `scripts/hdf_writeback.py` on a staged copy.
+The 6.6 writer computes intermediate face profiles in memory and omits them from the file.
+Their direct comparison reports `not-stored`. Modified terrain requires exact agreement
+with stored native face and cell tables before publication.
+
+[Qualification and mesh preparation](docs/validation.md#hec-ras-66-legacy-model-support)
+cover four cold builds, including the perimeter reader needed for Bald Eagle. Existing
+geometry replay covers additional regional models. The [limits](docs/known-gaps.md#hec-ras-66-legacy-model-support)
+include 1D river networks, pipes, unqualified connection layouts and modified terrain on a
+new mesh. Geometry files labelled 6.4.1, 6.3 or earlier remain refused.
 
 ## What is refused
 

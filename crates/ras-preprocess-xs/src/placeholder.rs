@@ -16,6 +16,16 @@ const FLOW_FACTOR: f32 = 0.028316846;
 /// solver for all-2D geometry. Metric exports convert the generated English
 /// tables after computing them.
 pub fn pure_2d_tables(metric: bool) -> Result<Tables> {
+    placeholder_tables(metric, false)
+}
+
+/// The 6.6 English-unit placeholder has a zero-depth pilot and a real reach
+/// cell. Only the normalized factors and station/water-surface grids persist.
+pub fn pure_2d_legacy_66_tables() -> Result<Tables> {
+    placeholder_tables(false, true)
+}
+
+fn placeholder_tables(metric: bool, legacy: bool) -> Result<Tables> {
     let (start, increment, count) = if metric {
         (0.15, 0.30, 33)
     } else {
@@ -40,7 +50,13 @@ pub fn pure_2d_tables(metric: bool) -> Result<Tables> {
         obstructions: vec![],
         unsupported: vec![],
         manning_irregular: None,
-        pilot: None,
+        // The generated pilot is flush with the bed. Its width and roughness
+        // never contribute a slot term. Use the rectangular channel's values.
+        pilot: legacy.then_some(crate::Pilot {
+            invert: 0.0,
+            width: 100.0,
+            mann: 0.03,
+        }),
         inline_auxiliary: false,
         lid: None,
         walls_above_both_ends: false,
@@ -53,6 +69,14 @@ pub fn pure_2d_tables(metric: bool) -> Result<Tables> {
         inline: vec![],
     };
     let mut result = tables(&geometry, None)?;
+    if legacy {
+        result.datasets.retain(|t| {
+            !matches!(
+                t.path.strip_prefix(FLOW_DISTRIBUTION),
+                Some("/Area" | "/Conveyance" | "/Top Width" | "/Wetted Perimeter")
+            )
+        });
+    }
     let metric_factors = if metric {
         let raw = |name: &str| -> Result<Vec<f32>> {
             let path = format!("{FLOW_DISTRIBUTION}/{name}");
@@ -86,7 +110,7 @@ pub fn pure_2d_tables(metric: bool) -> Result<Tables> {
         None
     };
     for table in &mut result.datasets {
-        if table.path.strip_prefix(PROPERTY_TABLES) == Some("/Cell Info") {
+        if !legacy && table.path.strip_prefix(PROPERTY_TABLES) == Some("/Cell Info") {
             table.shape = vec![0, 2];
             table.values = Values::I32(Vec::new());
         }
@@ -124,7 +148,7 @@ pub fn pure_2d_tables(metric: bool) -> Result<Tables> {
                     _ => {}
                 }
             }
-        } else if table.path.strip_prefix(PROPERTY_TABLES) == Some("/Cell Value") {
+        } else if !legacy && table.path.strip_prefix(PROPERTY_TABLES) == Some("/Cell Value") {
             table.shape = vec![1, 3];
             *values = vec![0.0; 3];
         } else if metric && table.path.strip_prefix(PROPERTY_TABLES) == Some("/XSEC Value") {
@@ -149,5 +173,37 @@ pub fn pure_2d_tables(metric: bool) -> Result<Tables> {
 fn scale(values: &mut [f32], factor: f32) {
     for value in values {
         *value *= factor;
+    }
+}
+
+#[cfg(test)]
+mod release_layout_tests {
+    use super::*;
+
+    #[test]
+    fn legacy_66_has_a_flush_pilot_and_reach_cell() -> Result<()> {
+        let old = pure_2d_legacy_66_tables()?;
+        let modern = pure_2d_tables(false)?;
+        for (key, legacy_shape, modern_shape) in [
+            ("XSEC Value", [46, 23], [44, 23]),
+            ("Cell Info", [1, 2], [0, 2]),
+            ("Cell Value", [22, 3], [1, 3]),
+        ] {
+            let name = format!("{PROPERTY_TABLES}/{key}");
+            assert_eq!(old.get(&name).unwrap().shape, legacy_shape);
+            assert_eq!(modern.get(&name).unwrap().shape, modern_shape);
+        }
+        let flow = format!("{FLOW_DISTRIBUTION}/Water Surface");
+        assert_eq!(old.get(&flow).unwrap().shape, [45, 3]);
+        let Values::F32(values) = &old.get(&flow).unwrap().values else {
+            panic!("expected water surfaces");
+        };
+        assert_eq!(&values[..6], &[0.01, 0., 100., 0.5, 0., 100.]);
+        for key in ["Area", "Top Width", "Wetted Perimeter", "Conveyance"] {
+            let name = format!("{FLOW_DISTRIBUTION}/{key}");
+            assert!(old.get(&name).is_none());
+            assert!(modern.get(&name).is_some());
+        }
+        Ok(())
     }
 }

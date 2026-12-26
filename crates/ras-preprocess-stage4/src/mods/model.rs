@@ -28,7 +28,7 @@ use super::ellipse::{EllipseCrossingRule, EllipseShape};
 use super::fm::{self, ControlPoint, ElevationType, GroundLine, GroundLineSubtype, LengthUnits};
 use super::gdip::GdiMatrix;
 use super::order::PolygonIndex;
-use super::splice::{FaceProfile, replace_subsection};
+use super::splice::{FaceProfile, replace_for_release};
 use super::tin;
 use super::tincut::TinCut;
 use crate::terrain::TerrainError;
@@ -100,6 +100,10 @@ pub struct GroundLineFeature {
     pub window: [f64; 4],
     pub tin: TinCut,
     pub footprint: Option<Rings>,
+    /// Only legacy channels cut into the terrain use the 6.6 envelope rules.
+    pub legacy_channel: bool,
+    /// Generated endpoint profiles stay undensified for 6.6 faces only.
+    pub face_tin: Option<TinCut>,
 }
 
 #[derive(Debug, Clone)]
@@ -964,6 +968,8 @@ impl RawModifications {
             window: footprint.bbox,
             tin,
             footprint: Some(footprint),
+            legacy_channel: false,
+            face_tin: None,
         }))
     }
 
@@ -1340,6 +1346,14 @@ impl RawModifications {
         &self,
         sampler: Option<&dyn TerrainSampler>,
     ) -> Result<Modifications, TerrainError> {
+        self.build_for_release(sampler, false)
+    }
+
+    pub(crate) fn build_for_release(
+        &self,
+        sampler: Option<&dyn TerrainSampler>,
+        legacy_66: bool,
+    ) -> Result<Modifications, TerrainError> {
         let units = self.units;
         let si = units == LengthUnits::Meters;
         let mut out = Modifications::default();
@@ -1464,6 +1478,10 @@ impl RawModifications {
                     let mut skipped_7_0_1 = 0usize;
                     let mut feats = Vec::new();
                     for (fi, f) in features.iter().enumerate() {
+                        let legacy_channel = legacy_66
+                            && *subtype == GroundLineSubtype::Channel
+                            && f.elevation_type == ElevationType::SetIfLower;
+                        let mut face_tin = None;
                         let (tin, reach, points) = match system_of[fi] {
                             None => {
                                 let default = if f.profile.is_empty() && cps.is_empty() {
@@ -1493,6 +1511,17 @@ impl RawModifications {
                                 } else {
                                     None
                                 };
+                                if legacy_channel && default.is_some() {
+                                    face_tin = fm::ground_line_tin_for_release(
+                                        f,
+                                        *subtype,
+                                        units,
+                                        cps,
+                                        default.as_deref(),
+                                        true,
+                                    )
+                                    .and_then(TinCut::new);
+                                }
                                 (
                                     fm::ground_line_tin(
                                         f,
@@ -1572,6 +1601,8 @@ impl RawModifications {
                             window,
                             tin,
                             footprint,
+                            legacy_channel,
+                            face_tin,
                         });
                     }
                     if skipped_7_0_1 > 0 {
@@ -2135,7 +2166,8 @@ impl Modifications {
                               iv: &[[f64; 2]],
                               sub: &[Point],
                               et: ElevationType,
-                              fidx: usize| {
+                              fidx: usize,
+                              legacy: bool| {
                 for s in iv {
                     if !sorted {
                         pf.sort(algo);
@@ -2156,7 +2188,8 @@ impl Modifications {
                             pf.pts.iter().map(|p| (p.x, p.y)).collect::<Vec<_>>()
                         );
                     }
-                    replace_subsection(pf, s[0] as f32, s[1] as f32, sub, et, algo);
+
+                    replace_for_release(pf, s[0] as f32, s[1] as f32, sub, et, algo, legacy);
                     if debug {
                         eprintln!(
                             "   after  {:?}",
@@ -2173,7 +2206,7 @@ impl Modifications {
                                     fidx: usize| {
                 for s in iv {
                     let sub = [Point::new(s[0] as f32, val), Point::new(s[1] as f32, val)];
-                    splice(pf, std::slice::from_ref(s), &sub, et, fidx);
+                    splice(pf, std::slice::from_ref(s), &sub, et, fidx, false);
                 }
             };
             match &layer.kind {
@@ -2191,7 +2224,7 @@ impl Modifications {
                         let Some(sub) = f.tin.face_profile(pts, algo) else {
                             continue;
                         };
-                        splice(pf, &iv, &sub, f.et, f.index);
+                        splice(pf, &iv, &sub, f.et, f.index, false);
                     }
                 }
                 LayerKind::GroundLines(fs) => {
@@ -2201,10 +2234,11 @@ impl Modifications {
                         if iv.is_empty() {
                             continue;
                         }
-                        let Some(sub) = f.tin.face_profile(pts, algo) else {
+                        let tin = f.face_tin.as_ref().unwrap_or(&f.tin);
+                        let Some(sub) = tin.face_profile(pts, algo) else {
                             continue;
                         };
-                        splice(pf, &iv, &sub, f.et, f.index);
+                        splice(pf, &iv, &sub, f.et, f.index, f.legacy_channel);
                     }
                 }
                 LayerKind::Ellipses(fs) => {

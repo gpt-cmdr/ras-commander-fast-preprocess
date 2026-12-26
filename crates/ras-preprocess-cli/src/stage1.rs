@@ -199,7 +199,9 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
         let terrain = scope.terrain_result(
             Terrain::open_with(
                 &terrain_hdf,
-                corrections.terrain_options(args.cache_mib << 20),
+                corrections
+                    .terrain_options(args.cache_mib << 20)
+                    .with_legacy_66(version.legacy_2d()),
             )
             .with_context(|| format!("opening terrain {}", terrain_hdf.display())),
             &args.g_hdf,

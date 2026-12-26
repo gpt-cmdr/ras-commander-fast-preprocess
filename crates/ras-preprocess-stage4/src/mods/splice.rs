@@ -79,7 +79,14 @@ pub fn query(p: &[Point], x: f32) -> f32 {
 }
 
 /// the native routine.
-fn inject_between(pf: &mut FaceProfile, s: f32, e: f32, remove: bool, algo: SortAlgorithm) {
+fn inject_between(
+    pf: &mut FaceProfile,
+    s: f32,
+    e: f32,
+    remove: bool,
+    algo: SortAlgorithm,
+    legacy_66: bool,
+) {
     let n = pf.pts.len();
     let length = if n > 0 {
         pf.pts[n - 1].x - pf.pts[0].x
@@ -92,16 +99,24 @@ fn inject_between(pf: &mut FaceProfile, s: f32, e: f32, remove: bool, algo: Sort
     if at_end {
         i_e = n;
     }
-    let qs = (i_s > 0).then(|| query(&pf.pts, s));
-    let qe = (!at_end && i_e < n).then(|| query(&pf.pts, e));
+    // 6.6 samples the terrain one thousandth of the profile span outside the
+    // channel. 7.x samples at the crossing and moves only the station by G6.
+    let (left, right) = if legacy_66 {
+        let pad = length / 1000.0;
+        (s - pad, e + pad)
+    } else {
+        (s - g6(s), e + g6(e))
+    };
+    let qs = (i_s > 0).then(|| query(&pf.pts, if legacy_66 { left } else { s }));
+    let qe = (!at_end && i_e < n).then(|| query(&pf.pts, if legacy_66 { right } else { e }));
     if remove && i_e > i_s {
         pf.pts.drain(i_s..i_e);
     }
     if let Some(v) = qs {
-        pf.push(Point::new(s - g6(s), v));
+        pf.push(Point::new(left, v));
     }
     if let Some(v) = qe {
-        pf.push(Point::new(e + g6(e), v));
+        pf.push(Point::new(right, v));
     }
     pf.sort(algo);
 }
@@ -166,6 +181,10 @@ enum MergeState {
 /// - A repeated point needs no special case: its zero-length segment injects nothing and does
 ///   not intersect (Upper Guadalupe face 618300, Scott AFB face 26934).
 pub fn merge_take_hl(a: &[Point], b: &[Point], higher: bool) -> Vec<Point> {
+    merge_for_release(a, b, higher, false)
+}
+
+fn merge_for_release(a: &[Point], b: &[Point], higher: bool, legacy_66: bool) -> Vec<Point> {
     if b.len() < 2 {
         return a.to_vec();
     }
@@ -176,6 +195,9 @@ pub fn merge_take_hl(a: &[Point], b: &[Point], higher: bool) -> Vec<Point> {
     let mut idx = [0usize, 0usize];
     let mut side: [Option<bool>; 2] = [None, None];
     let mut state = MergeState::Open;
+    // In 6.6 a repeated station common to both profiles does not establish
+    // a new winning segment. Wait until a distinct point wins again.
+    let mut active = true;
     let mut last_crossing: Option<Point> = None;
     let mut last_on: Option<(Point, usize)> = None;
     let mut on_from: Option<usize> = None;
@@ -188,6 +210,7 @@ pub fn merge_take_hl(a: &[Point], b: &[Point], higher: bool) -> Vec<Point> {
             // point's profile was on top before the run (transplanted Upper Guadalupe faces 1966
             // and 4730: yes; c0t face 3783: the terrain was on top, no).
             if let Some((o, ox)) = last_on.take()
+                && active
                 && on_from == Some(ox)
             {
                 insert_sorted(&mut out, o);
@@ -211,7 +234,9 @@ pub fn merge_take_hl(a: &[Point], b: &[Point], higher: bool) -> Vec<Point> {
                 } else {
                     o
                 };
-                insert_sorted(&mut out, at);
+                if active {
+                    insert_sorted(&mut out, at);
+                }
             }
             // An equal-station point identical to the last one added is not added again: a
             // terrain station duplicated where a modification point falls twice keeps one copy
@@ -258,6 +283,8 @@ pub fn merge_take_hl(a: &[Point], b: &[Point], higher: bool) -> Vec<Point> {
                 if out.last() != Some(&p) {
                     out.push(p);
                 }
+                active =
+                    !(legacy_66 && ia > 0 && ib > 0 && a[ia - 1].x == pa.x && b[ib - 1].x == pb.x);
                 side = [Some(a_wins), Some(!a_wins)];
                 state = MergeState::Top(if a_wins { 0 } else { 1 });
             }
@@ -305,7 +332,7 @@ pub fn merge_take_hl(a: &[Point], b: &[Point], higher: bool) -> Vec<Point> {
             // otherwise its last point (Upper Guadalupe 130927, transplants 1363, 1864, 1870).
             let now = if w { x } else { y };
             if let Some((o, ox)) = last_on.take() {
-                let at = if ox == 0 && now == 1 {
+                let at = if legacy_66 || (ox == 0 && now == 1) {
                     first_on.unwrap_or(o)
                 } else {
                     o
@@ -319,6 +346,7 @@ pub fn merge_take_hl(a: &[Point], b: &[Point], higher: bool) -> Vec<Point> {
                 state = MergeState::Top(y);
             }
             side[x] = Some(w);
+            active |= w;
             continue;
         }
         let inject = |out: &mut Vec<Point>, last: &mut Option<Point>| {
@@ -333,6 +361,11 @@ pub fn merge_take_hl(a: &[Point], b: &[Point], higher: bool) -> Vec<Point> {
             let Some(c) = inject_point(t0, t1, s0, s1) else {
                 return;
             };
+            // A losing candidate only closes an existing winning segment
+            // in 6.6. A preceding crossing alone cannot start one.
+            if legacy_66 && !w && (!active || out.last() != Some(&xs[ix - 1])) {
+                return;
+            }
             *last = Some(c);
             if trace() {
                 eprintln!("      inject {:?} from {x} at {:?}", (c.x, c.y), (p.x, p.y));
@@ -382,6 +415,7 @@ pub fn merge_take_hl(a: &[Point], b: &[Point], higher: bool) -> Vec<Point> {
             }
         }
         side[x] = Some(w);
+        active |= w;
     }
     out
 }
@@ -493,6 +527,18 @@ pub fn replace_subsection(
     et: ElevationType,
     algo: SortAlgorithm,
 ) {
+    replace_for_release(pf, s, e, sub, et, algo, false);
+}
+
+pub(super) fn replace_for_release(
+    pf: &mut FaceProfile,
+    s: f32,
+    e: f32,
+    sub: &[Point],
+    et: ElevationType,
+    algo: SortAlgorithm,
+    legacy_66: bool,
+) {
     let (s, e) = if s > e { (e, s) } else { (s, e) };
     if s == e || sub.is_empty() {
         return;
@@ -514,13 +560,14 @@ pub fn replace_subsection(
                 *pf = FaceProfile::new(p, 0);
                 return;
             }
-            inject_between(pf, s, e, true, algo);
+            inject_between(pf, s, e, true, algo, false);
             pf.extend(&p);
             pf.sort(algo);
         }
         ElevationType::SetIfHigher | ElevationType::SetIfLower => {
-            inject_between(pf, s, e, false, algo);
-            let merged = merge_take_hl(&pf.pts, &p, et == ElevationType::SetIfHigher);
+            inject_between(pf, s, e, false, algo, legacy_66);
+            let merged =
+                merge_for_release(&pf.pts, &p, et == ElevationType::SetIfHigher, legacy_66);
             let cap = pf.cap;
             *pf = FaceProfile::new(merged, 0);
             pf.cap = pf.cap.max(cap);
@@ -538,6 +585,59 @@ pub fn replace_subsection(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn legacy_66_samples_on_the_far_side_of_both_banks() {
+        let points = vec![Point::new(0.0, 0.0), Point::new(100.0, 100.0)];
+        let mut modern = FaceProfile::new(points.clone(), 4);
+        let mut legacy = FaceProfile::new(points, 4);
+        inject_between(
+            &mut legacy,
+            20.0,
+            60.0,
+            false,
+            SortAlgorithm::Introsort,
+            true,
+        );
+        inject_between(
+            &mut modern,
+            20.0,
+            60.0,
+            false,
+            SortAlgorithm::Introsort,
+            false,
+        );
+        assert_eq!(legacy.pts[1], Point::new(19.9, 19.9));
+        assert_eq!(legacy.pts[2], Point::new(60.1, 60.1));
+        assert_eq!(modern.pts[1], Point::new(20.0 - g6(20.0), 20.0));
+        assert_eq!(modern.pts[2], Point::new(60.0 + g6(60.0), 60.0));
+    }
+
+    #[test]
+    fn legacy_66_repeated_shared_station_does_not_start_a_segment() {
+        let p = Point::new;
+        let terrain = [p(0.0, 5.0), p(2.0, 5.0), p(2.0, 5.0), p(10.0, 5.0)];
+        let sub = [p(0.0, 3.0), p(2.0, 3.0), p(2.0, 3.0), p(8.0, 7.0)];
+        let crossing = p(5.0, 5.0);
+        assert!(merge_take_hl(&terrain, &sub, false).contains(&crossing));
+        assert!(!merge_for_release(&terrain, &sub, false, true).contains(&crossing));
+        let single = [terrain[0], terrain[1], terrain[3]];
+        let channel = [sub[0], sub[1], sub[3]];
+        assert!(merge_for_release(&single, &channel, false, true).contains(&crossing));
+    }
+
+    #[test]
+    fn legacy_66_coincident_run_keeps_the_first_contact() {
+        let p = Point::new;
+        let terrain = [p(0.0, 5.0), p(4.0, 5.0), p(6.0, 4.0), p(10.0, 4.0)];
+        let sub = [p(0.0, 3.0), p(2.0, 5.0), p(10.0, 5.0)];
+        let merged = merge_for_release(&terrain, &sub, false, true);
+        assert!(merged.contains(&sub[1]));
+        assert!(!merged.contains(&terrain[1]));
+        let modern = merge_take_hl(&terrain, &sub, false);
+        assert!(modern.contains(&terrain[1]));
+        assert!(!modern.contains(&sub[1]));
+    }
 
     #[test]
     fn sixth_digit() {

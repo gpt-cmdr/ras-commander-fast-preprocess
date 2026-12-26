@@ -8,6 +8,47 @@ RAS Commander and this engine are independent open source work. They are not aff
 
 ## HEC-RAS 6.6 Legacy Model Support
 
+### Building a new geometry
+
+These tests started with authored project, geometry and Mapper text, terrain and material
+layers and a generated mesh. Neither Rust stage read a completed geometry or plan HDF.
+The handoff uses the 7.0.2 topology schema regardless of the requested output version.
+`--target-ras-version 6.6` selects the 6.6 writer. Each comparison walks both geometry
+inventories and checks shape, element type and the uncompressed bytes of each linked
+dataset once.
+
+| Case | Geometry datasets exact | Of those, under 2D Flow Areas | Attributes equal |
+|---|---:|---:|---:|
+| Bald Eagle p06 g09 | 117/117 | 40/40 | 200/222 |
+| Bald Eagle p18 g11 | 140/140 | 56/56 | 280/295 |
+| Bald Eagle p19 g12 | 118/118 | 31/31 | 185/195 |
+| Chippewa p02 g01 | 87/87 | 33/33 | 156/178 |
+| Total | 462/462 | 160/160 | 821/890 |
+
+All four builds have the native 6.6 dataset inventory. Attribute differences include
+processing and local file times and the producer attribute. Chippewa also carries
+project-relative layer paths and an equivalent projection encoding. Its published
+`Features/Profile Lines.prj` supplied WKT1 for preprocessing. The mesh step used the
+equivalent WKT2 and all 21 topology arrays were preserved. The native comparison used
+the geometry in the p02 pre-solve HDF. File hashes differ because metadata and storage can vary.
+
+Bald Eagle needs a specific upstream reader change. Stock fast-mesh 0.2.0 read one
+perimeter coordinate one binary64 step low, affecting derived mesh arrays. To reproduce
+the qualified runs, unpack [fast-mesh 0.2.0](https://crates.io/crates/ras-commander-fast-mesh/0.2.0)
+in a temporary directory, apply [the perimeter patch](legacy-mesh-0.2.0.patch) from the
+crate root with `git apply`, and copy
+[the decimal parser](../crates/ras-preprocess-hdf/src/hec702_text_double.rs) into that
+crate as `src/legacy_perimeter_decimal.rs`. Build that local copy with `cargo build --release --locked`.
+The patch changes only `Storage Area Surface Line` parsing. Chippewa used the unmodified
+mesh release. The adapter is separate from the installed preprocessing CLI.
+
+Select the authored infiltration and percent-impervious layers for Bald Eagle g09
+(`--infiltration Infiltration --percent-impervious LandCover`) and the sediment material
+layer for Chippewa (`--sediment-bed "Sediment Materials"`). Use a fresh destination and
+keep the original projected US survey feet. See [regional restrictions](known-gaps.md#hec-ras-66-legacy-model-support).
+
+### Replaying an existing geometry
+
 On 2026-12-26 we replayed native 6.6 references with `all --require-supported-version --compare`.
 Bald Eagle and the four regional cases used retained RAS Commander plan-compute geometries.
 Chippewa used the geometry embedded in the retained native p02 pre-solve HDF. The table counts
@@ -24,32 +65,43 @@ storage polygon area. A dash means there was no such output.
 | Chippewa_2D p02 | 11/11 | — | exact |
 | WA3 g01 | 9/9 | — | exact |
 | WA5 g01 | 9/9 | — | exact |
-| MIDG02 g01 | 10/14 | 8/8 | refused |
-| UPGU3 g01 | 8/14 | 8/8 | refused |
+| MIDG02 g01 | 14/14 | 8/8 | exact |
+| UPGU3 g01 | 14/14 | 8/8 | exact |
 
-The seven exact replays matched 90/90 area datasets and 17/17 geometry datasets. The staged
-writes preserved the complete inventory of attributes, dataset shapes and types, including the
-6.6 version, geometry and raster times. Native 6.6 has no `Faces Profile Info`, `Faces Profile
-Values` or `FacePoints Elevation` targets. Stage 1 still runs and supplies downstream stages.
-The comparison reports `not-stored` with zero faces compared against 6.6. All 24 intermediate
-arrays from the seven exact cases matched paired 7.x controls. `Faces NormalUnitVector and Length`
-is a retained mesh input. The engine also preserves native infiltration properties and connection
-records. All recomputed Manning's n and infiltration products matched, including both Texas cases.
+Nine replays matched all 118 area datasets and 33 geometry datasets. The staged writes
+preserved the complete attribute inventory, dataset shapes and types. The 6.6 writer
+omits `Faces Profile Info`, `Faces Profile Values` and `FacePoints Elevation`.
+Stage 1 still supplies downstream stages. A direct 6.6 comparison reports `not-stored`.
+`Faces NormalUnitVector and Length` is a mesh input. Existing infiltration properties
+and connection records are retained. All computed Manning's n and infiltration arrays
+matched, including curve numbers, abstraction ratios and minimum infiltration rates.
 
-Both Texas cases have channel modifications. MIDG02 matched 1,107,070 of 1,107,865 face curves
-and all 510,312 cell curves. Two face minima and 725 low-elevation centroids differed. UPGU3
-matched 635,794 of 637,468 face curves and 295,092 of 295,111 cell curves. Differences included
-25 face minima, 1,590 centroids and 19 cell minima. Counts align each curve by its own start and
-length. Separate native 6.6 versus 7.0.2 comparisons also differed on these models (797 and
-1,673 face curves respectively). The cause remains open. `all --compare` exposes the differences.
-For modified 6.6 terrain `all --out` requires exact native Stage 3 and 4 products or exits 3.
+The first implementation differed on 795 MIDG02 face curves and 1,674 UPGU3 face
+curves. UPGU3 also had 19 different cell curves. The 6.6 path now separates the channel
+profile used for face intersections from surface sampling. It handles displaced bank
+transitions, two-endpoint channels without extra 100 ft stations and coincident
+crossings. When a face intersects multiple terrain tiles, 6.6 merges fragments in
+reverse discovery order. This controls the order of tied endpoints before sorting.
+The 7.x path keeps its original order and sampling rules.
 
-Three Rust solver replays used the rewritten datasets in native precompute handoffs. Bald Eagle
-p19 and Chippewa used retained pre-solve inputs. Bald Eagle p18 used a native result with its
-results stripped. All three passed the fast-unsteady L2 comparison against native 6.6 with zero
-cells above 0.01 ft and a maximum absolute water-surface difference of 0.00006104 ft. None
-passed bitwise L1. These checks still depend on native precompute. Regression controls matched
-all 79 products from Chippewa 7.0.1 and Bald Eagle p06, p18 and p19 on 7.0.2.
+| Channel modifications on the original mesh | Face curves exact | Cell curves exact |
+|---|---:|---:|
+| MIDG02 | 1,107,865/1,107,865 | 510,312/510,312 |
+| UPGU3 | 637,468/637,468 | 295,111/295,111 |
+
+The publication guard is still active. Modified terrain requires exact stored Stage 3
+and 4 products before `all --out` can write a bundle. Intermediate profile arrays
+can differ from a 7.x control on these terrains. Only values stored in 6.6 contribute
+to the 6.6 table totals above. The 7.x regression replays matched all 79 products
+from Chippewa 7.0.1 and Bald Eagle p06, p18 and p19 on 7.0.2.
+
+### Downstream check
+
+The four public cold geometries also passed a one-core source-to-solver check with
+fast-precompute and fast-unsteady `9385d935`. All four received L2. Across the
+four checks, zero of 26,284 physical cells exceeded 0.01 ft. The maximum water-surface
+difference was 0.00012207 ft on p06. These are water-surface comparisons. They do
+not imply bitwise solver parity or support for every requested auxiliary output.
 
 ## Contents
 

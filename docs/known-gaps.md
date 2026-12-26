@@ -18,18 +18,26 @@ no table for the unqualified component.
 
 ## HEC-RAS 6.6 Legacy Model Support
 
-The exact 6.6 label admits qualified 2D property tables on an existing native geometry.
-`--allow-unqualified-component` cannot lift 6.6 component refusals. Keep native 6.6 for
-1D rivers, pipe networks, storage-area associations, regeneration of structures or connection
-products, and initial mesh-to-HDF construction. The 6.6 writer preserves the existing
-attributes and requires a matching 2D bundle and a native layout without 7.x profiles.
+Use the exact September 2024 release label. `--allow-unqualified-component` cannot lift
+6.6 component refusals. Legacy support excludes 1D rivers and pipe networks. Only the
+tested storage and connection layouts have been verified. A pre-existing 6.6 geometry
+must have the original 6.6 layout, without the three 7.x intermediate profile datasets.
 
-For modified terrain, `all --out` checks the stored native face and cell products even when
-`--compare` is absent. Missing or differing reference products cause exit 3 before publication.
-MIDG02 and UPGU3 still differ on 795 and 1,674 face curves respectively. UPGU3 also differs on
-19 cell curves. Use `all --compare` without `--out` to inspect the
-[residuals](validation.md#hec-ras-66-legacy-model-support). A 6.6 source-to-solver run still
-needs a native precompute handoff.
+Cold `build-hdf` accepts US Customary projects with an independent mesh and explicit
+`--target-ras-version 6.6`. It needs the source terrain and material layers. The cold
+route currently refuses the multiple-connection layouts in WA3 and WA5. The WA3 archive
+also omits the external projection file named by RAS Mapper. Restoring the projected
+CRS from the terrain did not resolve that connection limitation. A stock fast-mesh
+0.2.0 run differed from native on 4 of 21 WA3 and 15 of 21 WA5 topology arrays.
+
+For modified terrain, `all --out` checks the stored native face and cell products even
+when `--compare` is absent. Missing or differing reference products cause exit 3 before
+publication. This excludes cold MIDG02 and UPGU3 builds. Their new meshes also differed
+on 5 and 6 of the 21 topology arrays, respectively. Use an existing geometry with the
+correct terrain bindings for those replays. See the [measured results](validation.md#hec-ras-66-legacy-model-support).
+
+A matching geometry alone does not establish plan, sidecar or solver support. Those
+engines have independent version and feature checks.
 
 ## Refused component classes
 

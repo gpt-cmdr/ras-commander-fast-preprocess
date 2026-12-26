@@ -99,9 +99,16 @@ pub struct TerrainOptions {
     /// Stage 1 face crossings of rotated non-circular ellipse modifications: native HEC-RAS
     /// (default) or corrected (defect W-1, `docs/native-defects.md`).
     pub ellipse_crossings: crate::mods::EllipseCrossingRule,
+    /// Use 6.6 channel interpolation for an explicitly qualified legacy geometry.
+    pub legacy_66: bool,
 }
 
 impl TerrainOptions {
+    pub fn with_legacy_66(mut self, enabled: bool) -> Self {
+        self.legacy_66 = enabled;
+        self
+    }
+
     pub fn new(cache_bytes: u64) -> Self {
         Self {
             cache_bytes,
@@ -110,6 +117,7 @@ impl TerrainOptions {
             tiff_io: TiffIo::Buffered(256 << 10),
             hdf_chunk_cache_bytes: 256 << 20,
             ellipse_crossings: crate::mods::EllipseCrossingRule::Native,
+            legacy_66: false,
         }
     }
 
@@ -819,9 +827,9 @@ impl Terrain {
                         "{label}: terrain sampler for modifications: {e}"
                     ))
                 })?;
-                raw.build(Some(&sampler))?
+                raw.build_for_release(Some(&sampler), terrain.options.legacy_66)?
             } else {
-                raw.build(None)?
+                raw.build_for_release(None, terrain.options.legacy_66)?
             };
             let mut built = built;
             built.ellipse_crossings = terrain.options.ellipse_crossings;

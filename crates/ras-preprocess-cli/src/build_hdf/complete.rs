@@ -49,6 +49,14 @@ fn build(args: &Args, common: &Common, zone: &TimeZone) -> Result<File> {
     // Classify the exact authored text that will be compiled.
     let text = authored_text(&args.geom)?;
     let scope = authored_scope(&text)?;
+    if args.target_ras_version == super::Target::Legacy66
+        && !matches!(scope, Scope::Mesh | Scope::Storage2d)
+    {
+        return Err(refusal(
+            "HEC-RAS 6.6 cold builds support only qualified 2D geometry without river reaches"
+                .into(),
+        ));
+    }
     let now = Timestamp::now();
     let timestamp = completion_time(args.timestamp.as_deref(), now)
         .map_err(|error| refusal(format!("{error:#}")))?;
@@ -300,15 +308,17 @@ pub(super) fn append_metadata(
             BUILD_HDF_PRODUCER_VALUE,
         ));
     }
+    let legacy = ras_commander_fast_preprocess_stage4::scaffold::is_legacy_66(file);
     let upper_timestamp = timestamp.to_ascii_uppercase();
     let mut groups = Vec::new();
     for (path, attrs) in &mut file.group_attrs {
         if path == "Geometry" {
             attrs.push(Attr::text("Geometry Time", timestamp));
             attrs.push(Attr::text("Complete Geometry", "True"));
-            if attrs
-                .iter()
-                .any(|a| a.name == "Sediment Bed Material Filename")
+            if !legacy
+                && attrs
+                    .iter()
+                    .any(|a| a.name == "Sediment Bed Material Filename")
                 && !attrs.iter().any(|a| a.name == "Soil Filename")
             {
                 for field in ["File Date", "Filename", "Layername"] {
@@ -338,7 +348,9 @@ pub(super) fn append_metadata(
                 "Infiltration Override Table Hash",
                 "Percent Impervious Override Table Hash",
             ] {
-                attrs.push(empty_hash(key));
+                if !legacy || key != "Percent Impervious Override Table Hash" {
+                    attrs.push(empty_hash(key));
+                }
             }
         }
         if path == "Geometry" || area_index.is_some() {
@@ -1001,6 +1013,30 @@ mod tests {
         assert!(error.downcast_ref::<crate::scope::Refused>().is_some());
         assert!(error.to_string().contains("RiverReaches"));
         assert_eq!(std::fs::read_dir(dir.path())?.count(), 1);
+        Ok(())
+    }
+
+    #[test]
+    fn legacy_66_refuses_a_qualified_702_river_before_preparation() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let geom = dir.path().join("Model.g01");
+        let river = "River Reach=River,Reach\nType RM Length L Ch R =1,100,10,10,10\nType RM Length L Ch R =1,0,0,0,0\n";
+        assert_eq!(authored_scope(river)?, Scope::River);
+        std::fs::write(&geom, river)?;
+        let mut args = super::super::tests::build_args(dir.path(), geom);
+        args.target_ras_version = super::super::Target::Legacy66;
+        let common = Common {
+            storage_association_replay: false,
+            require_supported_version: true,
+            allow_unqualified: vec![],
+            allow_unqualified_from_env: false,
+        };
+        let Err(error) = build(&args, &common, &TimeZone::UTC) else {
+            panic!("accepted an unqualified 6.6 river");
+        };
+        assert!(error.downcast_ref::<crate::scope::Refused>().is_some());
+        assert!(error.to_string().contains("HEC-RAS 6.6"));
+        assert!(!args.out_hdf.exists());
         Ok(())
     }
 
