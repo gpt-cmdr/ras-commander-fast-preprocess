@@ -117,8 +117,10 @@ fn main() -> anyhow::Result<()> {
         if let Some((ci, _, Some(r), _, _, _, tw)) = first
             && std::env::var_os("C1_PROBE").is_some()
         {
+            // SAFETY: single-threaded diagnostic example; no concurrent environment readers.
             unsafe { std::env::set_var("C1_DEBUG_LF", "1") };
             let p = solve_crossing(&c, &ds, &us, r[0], (ci > 0).then_some(tw))?;
+            // SAFETY: single-threaded diagnostic example; no concurrent environment readers.
             unsafe { std::env::remove_var("C1_DEBUG_LF") };
             println!("probe tw {tw} {:?}", p);
             let g = &c.groups[0];

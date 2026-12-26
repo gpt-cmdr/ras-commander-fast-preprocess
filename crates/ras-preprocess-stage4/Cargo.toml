@@ -22,7 +22,7 @@ rayon.workspace = true
 thiserror.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-flate2 = "1"
+flate2.workspace = true
 # Stage 1 (workstream D): direct TIFF tile decode, as ras-preprocess-terrain does for classifications.
 tiff = "0.11"
 # Optional memory-mapped TIFF reads in the fast tile decoder (workstream H; already in the lockfile).
@@ -30,3 +30,6 @@ memmap2 = "0.9"
 
 [dev-dependencies]
 rayon.workspace = true
+
+[lints]
+workspace = true

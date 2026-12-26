@@ -19,6 +19,7 @@ fn main() -> anyhow::Result<()> {
     let find = |id: &str| geometry.sections.iter().find(|s| s.id == id).unwrap();
     let ds = SectionHydraulics::new(find(&c.downstream_section))?;
     let us = SectionHydraulics::new(find(&c.upstream_section))?;
+    // SAFETY: single-threaded diagnostic example; no concurrent environment readers.
     unsafe { std::env::set_var("C1_DEBUG_LF", "1") };
     let p = solve_crossing(&c, &ds, &us, q, tw)?;
     println!("{:?}", p);
