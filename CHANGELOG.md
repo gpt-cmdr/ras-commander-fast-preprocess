@@ -6,6 +6,12 @@ behaviour or the command-line interface.
 
 ## [Unreleased]
 
+### Fixed
+
+- Terrain modifications: a control-point layer whose points all sit within a tiny area no longer
+  exhausts memory. The control-point quadtree stores only the bins that contain points. Results
+  for ordinary layers do not change.
+
 ## [0.3.0] - 2026-12-21 (experimental)
 
 Third public release — **experimental and not for regulatory use**.
