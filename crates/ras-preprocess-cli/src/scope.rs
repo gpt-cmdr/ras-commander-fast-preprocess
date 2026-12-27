@@ -957,7 +957,8 @@ impl Scope {
         let features = features::scan(g)?;
         let file_version = g.root_attributes()?.file_version;
         // A diagnostic component override cannot qualify legacy 1D or structure layouts.
-        let legacy = file_version.as_deref() == Some(V66);
+        // The version check accepts a padded label, so this must recognize one too.
+        let legacy = VersionCheck::classify(g.path(), file_version.as_deref()).legacy_2d();
         let allow = if legacy { &[][..] } else { allow };
         let area_count = flow_area_count(g)?;
         let has_2d_areas = area_count != 0;

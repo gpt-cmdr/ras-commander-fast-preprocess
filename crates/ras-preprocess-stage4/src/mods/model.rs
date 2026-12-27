@@ -1400,6 +1400,12 @@ impl RawModifications {
                                     l.name
                                 )));
                             }
+                            if legacy_66 {
+                                return Err(TerrainError::UnsupportedModification(format!(
+                                    "terrain modification layer {:?} polygon {k}: boundary elevations sampled from the terrain are not qualified for HEC-RAS 6.6",
+                                    l.name
+                                )));
+                            }
                             // Boundary elevations sampled from the terrain along the perimeter:
                             // the Stage 1 sampler at tolerance 0.01, without modifications.
                             let Some(s) = sampler else {
@@ -2439,5 +2445,77 @@ mod tests {
             }
             other => panic!("expected UnsupportedModification, got {other:?}"),
         }
+    }
+
+    /// Counts how often a build asks for a terrain profile.
+    struct FlatTerrain(std::sync::atomic::AtomicUsize);
+
+    impl TerrainSampler for FlatTerrain {
+        fn point_elevation(&self, _x: f64, _y: f64) -> f32 {
+            5.0
+        }
+        fn polyline_profile(&self, points: &[[f64; 2]], _tolerance: f32) -> Vec<Point> {
+            self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let mut at = 0.0;
+            let mut out = vec![Point { x: 0.0, y: 5.0 }];
+            for pair in points.windows(2) {
+                at += (pair[1][0] - pair[0][0]).hypot(pair[1][1] - pair[0][1]);
+                out.push(Point {
+                    x: at as f32,
+                    y: 5.0,
+                });
+            }
+            out
+        }
+    }
+
+    #[test]
+    fn terrain_sampled_polygon_boundary_is_refused_for_66_before_sampling() {
+        let layer = |profile: Vec<[f64; 2]>| RawModifications {
+            layers: vec![RawLayer {
+                name: "Pond".into(),
+                priority: Some(0),
+                kind: RawKind::Polygons {
+                    features: vec![(
+                        fm::Polygon {
+                            elevation_type: ElevationType::SetValue,
+                            elevation: 100.0,
+                            rings: vec![vec![
+                                [0.0, 0.0],
+                                [10.0, 0.0],
+                                [10.0, 10.0],
+                                [0.0, 10.0],
+                                [0.0, 0.0],
+                            ]],
+                            generate_boundary: true,
+                            use_shape_z: false,
+                            profile,
+                            vertex_z: Vec::new(),
+                            elev_pt_tolerance: 20.0,
+                        },
+                        true,
+                    )],
+                    cps: Vec::new(),
+                },
+            }],
+            units: LengthUnits::Feet,
+        };
+        let sampled = |s: &FlatTerrain| s.0.load(std::sync::atomic::Ordering::Relaxed);
+        let terrain = FlatTerrain(Default::default());
+        match layer(Vec::new()).build_for_release(Some(&terrain), true) {
+            Err(TerrainError::UnsupportedModification(m)) => {
+                assert!(m.contains("Pond") && m.contains("HEC-RAS 6.6"), "{m}");
+            }
+            other => panic!("expected UnsupportedModification, got {other:?}"),
+        }
+        assert_eq!(sampled(&terrain), 0);
+        // 7.x still samples, and a stored profile needs no sampling in either release.
+        layer(Vec::new())
+            .build_for_release(Some(&terrain), false)
+            .unwrap();
+        assert_eq!(sampled(&terrain), 1);
+        let stored = layer(vec![[0.0, 5.0], [40.0, 5.0]]);
+        stored.build_for_release(Some(&terrain), true).unwrap();
+        assert_eq!(sampled(&terrain), 1);
     }
 }

@@ -2348,6 +2348,13 @@ fn diagnostic_deck_only_fixture_remains_refused_in_production() {
 
 #[test]
 fn legacy_66_refuses_river_tables_even_with_diagnostic_override() {
+    // The version check accepts a padded label, so the scope check must too.
+    for label in ["HEC-RAS 6.6 September 2024", " HEC-RAS 6.6 September 2024 "] {
+        legacy_66_river_refusal(label);
+    }
+}
+
+fn legacy_66_river_refusal(label: &str) {
     let dir = tempfile::tempdir().unwrap();
     let path = synthetic_labelled(
         dir.path(),
@@ -2355,7 +2362,7 @@ fn legacy_66_refuses_river_tables_even_with_diagnostic_override() {
             ("Geometry/River Centerlines/Attributes", 1),
             ("Geometry/Cross Sections/Attributes", 3),
         ],
-        "HEC-RAS 6.6 September 2024",
+        label,
     );
     for command in ["stage1", "stage4", "all"] {
         for allow in [false, true] {
