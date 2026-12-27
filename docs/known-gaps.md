@@ -36,6 +36,11 @@ publication. This excludes cold MIDG02 and UPGU3 builds. Their new meshes also d
 on 5 and 6 of the 21 topology arrays, respectively. Use an existing geometry with the
 correct terrain bindings for those replays. See the [measured results](validation.md#hec-ras-66-legacy-model-support).
 
+Two native 6.6 runs of UPGU3 differed on one face despite matching stored mesh
+coordinates and indexes. Only the original run matched the computed curve at that
+face. The guard refused the other run. Use `all --compare` without `--out` to
+inspect such differences before attempting publication.
+
 A matching geometry alone does not establish plan, sidecar or solver support. Those
 engines have independent version and feature checks.
 

@@ -32,6 +32,13 @@ project-relative layer paths and an equivalent projection encoding. Its publishe
 equivalent WKT2 and all 21 topology arrays were preserved. The native comparison used
 the geometry in the p02 pre-solve HDF. File hashes differ because metadata and storage can vary.
 
+For an independent load test, RAS Commander prepared each project with native 6.6
+using the cold file as its only compiled geometry. Native preparation rewrote the
+geometry file but preserved the fast-preprocess producer marker in all four temporary
+plan HDFs. All 462 embedded geometry datasets matched the submitted cold geometry.
+The stock-mesh p19 diagnostic retained 117 of 118, with a difference in
+`2D Flow Areas/Polygon Points`.
+
 Bald Eagle needs a specific upstream reader change. Stock fast-mesh 0.2.0 read one
 perimeter coordinate one binary64 step low, affecting derived mesh arrays. To reproduce
 the qualified runs, unpack [fast-mesh 0.2.0](https://crates.io/crates/ras-commander-fast-mesh/0.2.0)
@@ -88,6 +95,14 @@ The 7.x path keeps its original order and sampling rules.
 |---|---:|---:|
 | MIDG02 | 1,107,865/1,107,865 | 510,312/510,312 |
 | UPGU3 | 637,468/637,468 | 295,111/295,111 |
+
+Additional native 6.6 runs changed the p18 cell numbering and eight MIDG02
+perimeter values. Using the refreshed inputs reproduced 18/18 and 22/22 products,
+respectively. The UPGU3 repeat had the same mesh but changed one low elevation
+centroid and four entries in two rows of the area-elevation curve for face 567591
+(zero-based). The Rust computation matched the original run. Against the repeat it
+matched 637,467/637,468 faces and all 295,111 cells. Publication stopped with exit 3.
+These additional runs are separate from the nine original replays above.
 
 The publication guard is still active. Modified terrain requires exact stored Stage 3
 and 4 products before `all --out` can write a bundle. Intermediate profile arrays
