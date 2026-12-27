@@ -6,6 +6,15 @@ behaviour or the command-line interface.
 
 ## [Unreleased]
 
+### Changed
+
+- `hdf5-reader` (and `hdf5-core`) moves from 0.12.1 to 0.13.1, the version
+  ras-commander-fast-hdf 0.5.3 pins, so a build that holds both compiles one copy of the reader.
+  The reader now uses `lru` 0.19, which removes `lru` 0.16.4 (RUSTSEC-2026-0253) from the graph.
+  The 0.13.1 reader refuses malformed dataspaces, undersized or out-of-file contiguous and compact
+  storage, and overlapping B-tree and symbol-table nodes. Preprocessed tables on the local
+  HEC-RAS geometries are unchanged.
+
 ## [0.3.0] - 2026-12-21 (experimental)
 
 Third public release — **experimental and not for regulatory use**.
