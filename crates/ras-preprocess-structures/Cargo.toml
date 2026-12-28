@@ -17,3 +17,6 @@ anyhow.workspace = true
 hdf5-reader.workspace = true
 ras-commander-fast-preprocess-hdf.workspace = true
 serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -120,9 +120,9 @@ impl Library {
             .lock()
             .map_err(|_| anyhow::anyhow!("HDF5 write lock poisoned"))?;
         let path = CString::new(stage.to_str().context("HDF5 staging path is not UTF-8")?)?;
+        let (mut major, mut minor, mut patch) = (0, 0, 0);
         // SAFETY: the library ABI was checked by the caller, path is terminated
         // and open handles are confined to this scope. All HDF5 calls are serialized.
-        let (mut major, mut minor, mut patch) = (0, 0, 0);
         let file = unsafe {
             ensure!(
                 (self.version)(&mut major, &mut minor, &mut patch) >= 0,

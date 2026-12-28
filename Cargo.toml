@@ -23,6 +23,8 @@ terrio = { version = "0.11.0", default-features = false, features = ["geotiff"] 
 # The HDF5 reader the other RAS Commander engines (fast-hdf, fast-unsteady) pin, so one
 # dependency graph builds one reader.
 hdf5-reader = { version = "=0.13.1", default-features = false }
+# Pure-Rust DEFLATE backend (`zlib-rs` selected over `miniz_oxide` when both are enabled).
+flate2 = { version = "1", default-features = false, features = ["rust_backend", "zlib-rs"] }
 rayon = "1.10"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -41,3 +43,19 @@ debug = false
 
 [profile.dev]
 debug = 1
+
+[profile.release]
+overflow-checks = true
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+missing_unsafe_on_extern = "deny"
+redundant_lifetimes = "warn"
+unexpected_cfgs = "warn"
+
+[workspace.lints.clippy]
+undocumented_unsafe_blocks = "deny"
+manual_div_ceil = "warn"
+# Guard against accidental FMA / mul_add introduction in parity crates:
+imprecise_flops = "allow"
+suboptimal_flops = "allow"
