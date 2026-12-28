@@ -15,8 +15,8 @@
 //!   processor count whose D-4 result is reproduced, and a notice says when D-4 makes HEC-RAS's
 //!   own result depend on them. The former `all --mode
 //!   native|corrected` is a hidden alias.
-//! - An input whose root `File Version` is not `HEC-RAS 7.0.1 June 2026` or
-//!   `HEC-RAS 7.0.2 October 2026` is processed with a warning (`version_warning` in the JSON
+//! - Outside 6.6 (qualified 2D), `HEC-RAS 7.0.1 June 2026` or
+//!   `HEC-RAS 7.0.2 October 2026`, newer labels get a warning (`version_warning` in the JSON
 //!   report); `--require-supported-version` (hidden alias `--require-701`) makes it an error.
 //! - Qualified scope ([`scope::QUALIFIED`]): 2D flow areas and 2D/2D connections; river
 //!   reaches, cross sections, junctions, inline weirs and gated spillways, storage areas, lateral structures and SA/SA connections
@@ -66,8 +66,8 @@ struct Cli {
     stages: Option<String>,
 
     /// Refuse (non-zero exit, nothing written) an input geometry HDF whose root `File Version`
-    /// is not exactly `HEC-RAS 7.0.1 June 2026` or `HEC-RAS 7.0.2 October 2026`. Without it such
-    /// an input is processed with a warning.
+    /// is outside `HEC-RAS 6.6 September 2024` (2D), `HEC-RAS 7.0.1 June 2026` or `HEC-RAS 7.0.2 October 2026`. Without it such
+    /// an input gets a warning. HEC-RAS 6.4.x and earlier are always refused.
     #[arg(
         long = "require-supported-version",
         alias = "require-701",

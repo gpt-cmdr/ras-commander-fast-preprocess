@@ -654,6 +654,17 @@ pub fn ground_line_tin(
     cps: &[ControlPoint],
     default_profile: Option<&[(f32, f32)]>,
 ) -> Option<CleanTin> {
+    ground_line_tin_for_release(f, subtype, units, cps, default_profile, false)
+}
+
+pub(super) fn ground_line_tin_for_release(
+    f: &GroundLine,
+    subtype: GroundLineSubtype,
+    units: LengthUnits,
+    cps: &[ControlPoint],
+    default_profile: Option<&[(f32, f32)]>,
+    legacy_66: bool,
+) -> Option<CleanTin> {
     let reach = f.max_reach as f32;
     let top = f.top_width as f32;
     // RAS Mapper's `<= 0` skips; a NaN Max Reach draws nothing (measured).
@@ -671,6 +682,9 @@ pub fn ground_line_tin(
     // at its end points. Native 7.0.1 densifies this profile
     // like a stored one (case c0t: the ribbon diagonal follows the 100 ft split).
     let prof = match default_profile {
+        // Only generated endpoint pairs bypass densification in 6.6. Authored
+        // profiles keep their normal stationing, including the 100 ft splits.
+        Some(p) if legacy_66 => p.to_vec(),
         Some(p) => {
             let stored: Vec<[f64; 2]> = p.iter().map(|q| [q.0 as f64, q.1 as f64]).collect();
             levee_profile(&stored, &line, total, units.profile_spacing(), None)
@@ -2439,6 +2453,44 @@ mod profile_filter_tests {
         ];
         assert_eq!(profile_filter(&p, 0.01), p);
     }
+}
+
+#[cfg(test)]
+#[test]
+fn legacy_66_only_omits_splits_for_generated_channel_profiles() {
+    let f = GroundLine {
+        elevation_type: ElevationType::SetIfLower,
+        top_width: 4.0,
+        left_slope: 3.0,
+        right_slope: 3.0,
+        max_reach: 20.0,
+        points: vec![[0.0, 0.0], [250.0, 0.0]],
+        profile: vec![[0.0, 10.0], [250.0, 12.0]],
+        system_name: String::new(),
+        transition_percent: 0.0,
+        elev_pt_tolerance: 0.0,
+    };
+    let endpoints = [(0.0, 10.0), (250.0, 12.0)];
+    let stations = |legacy, default| {
+        let tin = ground_line_tin_for_release(
+            &f,
+            GroundLineSubtype::Channel,
+            LengthUnits::Feet,
+            &[],
+            default,
+            legacy,
+        )
+        .unwrap();
+        let mut xs: Vec<_> = tin.points.iter().map(|p| p[0]).collect();
+        xs.sort_by(f64::total_cmp);
+        xs.dedup();
+        xs
+    };
+    assert_eq!(stations(true, Some(&endpoints)), [0.0, 250.0]);
+    let modern = stations(false, Some(&endpoints));
+    assert!(modern.len() > 2);
+    assert_eq!(stations(true, None), modern);
+    assert_eq!(stations(false, None), modern);
 }
 
 #[cfg(test)]

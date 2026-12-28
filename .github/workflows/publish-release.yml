@@ -11,7 +11,7 @@ name: Publish Verified Release
 # to PyPI (never rebuilding), publishes workspace crates in dependency order to crates.io from the
 # verified tag commit, and un-drafts the GitHub prerelease.
 #
-# Every job runs on CLB's self-hosted Linux runner using curl/python3 (no gh CLI or Docker).
+# Runners as in ci.yml. The jobs use curl and python3 only.
 
 on:
   workflow_dispatch:
@@ -51,7 +51,7 @@ env:
 jobs:
   verify-draft:
     name: verify draft release assets
-    runs-on: [self-hosted, Linux, X64, clb-ci-linux]
+    runs-on: ${{ github.repository == 'gpt-cmdr/ras-commander-fast-preprocess' && 'ubuntu-latest' || fromJSON('["self-hosted", "Linux", "X64", "clb-ci-linux"]') }}
     timeout-minutes: 20
     # GitHub hides draft releases from read-only tokens.
     permissions:
@@ -213,7 +213,7 @@ jobs:
     name: PyPI (from verified draft)
     needs: verify-draft
     if: ${{ inputs.publish_pypi && vars.PUBLISH_PYPI == 'true' }}
-    runs-on: [self-hosted, Linux, X64, clb-ci-linux]
+    runs-on: ${{ github.repository == 'gpt-cmdr/ras-commander-fast-preprocess' && 'ubuntu-latest' || fromJSON('["self-hosted", "Linux", "X64", "clb-ci-linux"]') }}
     timeout-minutes: 20
     environment: pypi
     steps:
@@ -244,7 +244,7 @@ jobs:
     name: crates.io (from verified tag)
     needs: verify-draft
     if: ${{ inputs.publish_crates && vars.PUBLISH_CRATES == 'true' }}
-    runs-on: [self-hosted, Linux, X64, clb-ci-linux]
+    runs-on: ${{ github.repository == 'gpt-cmdr/ras-commander-fast-preprocess' && 'ubuntu-latest' || fromJSON('["self-hosted", "Linux", "X64", "clb-ci-linux"]') }}
     timeout-minutes: 90
     environment: crates-io
     steps:
@@ -297,7 +297,7 @@ jobs:
     name: Publish GitHub Prerelease (un-draft)
     needs: [verify-draft, pypi, crates]
     if: ${{ always() && needs.verify-draft.result == 'success' && (needs.pypi.result == 'success' || needs.pypi.result == 'skipped') && (needs.crates.result == 'success' || needs.crates.result == 'skipped') && inputs.undraft_release }}
-    runs-on: [self-hosted, Linux, X64, clb-ci-linux]
+    runs-on: ${{ github.repository == 'gpt-cmdr/ras-commander-fast-preprocess' && 'ubuntu-latest' || fromJSON('["self-hosted", "Linux", "X64", "clb-ci-linux"]') }}
     timeout-minutes: 10
     permissions:
       contents: write

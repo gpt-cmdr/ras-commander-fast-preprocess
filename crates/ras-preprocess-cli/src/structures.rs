@@ -55,6 +55,17 @@ pub fn run(args: &Args, common: &crate::Common) -> Result<()> {
     if args.culvert_cells {
         return run_culvert_cells(args, &geom, native, version.file_version.as_deref(), report);
     }
+    if version.legacy_2d() {
+        let message = "HEC-RAS 6.6 retains connection products. Structure regeneration requires native preprocessing.";
+        report["status"] = json!("refused");
+        report["wrote"] = json!(false);
+        report["refused"] = json!({"reason": "structure-file-version", "message": message});
+        return Err(crate::scope::Refused {
+            report,
+            message: message.into(),
+        }
+        .into());
+    }
     let scope = crate::scope::Scope::of(&geom, &common.allow_unqualified)?;
     scope.record(&args.geometry, &mut report);
     let Some(outcome) = ras_commander_fast_preprocess_structures::run(geom.file(), native.file())?
@@ -91,7 +102,7 @@ fn run_culvert_cells(
 ) -> Result<()> {
     let products = (|| {
         ensure!(
-            version == Some(crate::version::SUPPORTED_FILE_VERSIONS[1]),
+            version == Some(crate::version::V702),
             "culvert cells require HEC-RAS 7.0.2"
         );
         culvert::explicit_barrel_cells(geom.file())
@@ -192,7 +203,7 @@ fn emit_bundle<'a>(
     let manifest = json!({
         "geometry": geometry,
         "group": group,
-        "file_version": crate::version::SUPPORTED_FILE_VERSIONS[1],
+        "file_version": crate::version::V702,
         "datasets": datasets,
         "skipped": skipped,
         "family_of_curves": {"status": "refused", "reason": ras_commander_fast_preprocess_structures::HTAB_REFUSAL},

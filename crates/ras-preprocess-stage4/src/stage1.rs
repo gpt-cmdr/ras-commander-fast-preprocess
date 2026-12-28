@@ -6,7 +6,7 @@
 //! 1. For each terrain source in resample order, at level 0:
 //!    a. walk every face segment (clipped to the render-block tile grid) over that grid and
 //!       record `(face, segment, start station)` for every tile with data; the tiles are then
-//!       taken in ascending tile index (workstream M), each with its entries in face order;
+//!       taken in release-specific order, each with its entries in face order;
 //!    b. per tile, sample each recorded segment on the tile's render blocks
 //!       ([`sample_segment_on_tile`]), sort the piece by station and thin it with the face
 //!       profile tolerance;
@@ -15,7 +15,7 @@
 //! 3. Per face: sort, add missing end stations, sort, thin ([`finish_profile`]).
 //!
 //! Rust runs step 1b in parallel over tiles and step 3 in parallel over faces. The pieces are
-//! appended in the order a single native thread would append them (ascending tile index,
+//! appended in the order a single native thread would append them (release-specific tile order,
 //! then segment order), so the output does not depend on the thread count. Native merges
 //! per-thread piece lists in thread order, so with several native workers a tie between equal
 //! stations can resolve differently there.
@@ -477,7 +477,7 @@ fn add_range_capacity(cap: usize, size: usize, count: usize) -> usize {
 
 /// The segments binned to one source's level-0 tiles (native step 1a).
 pub struct SourceBins {
-    /// Touched tile indices in ascending order; position = slot.
+    /// Touched tile indices in merge order. Position = slot.
     order: Vec<usize>,
     /// Per slot: the `(face, segment, start station)` entries in binning order.
     lists: Vec<Vec<Entry>>,
@@ -508,6 +508,28 @@ impl SourceBins {
 
 /// One tile's sampled pieces, `(face, piece)` in the tile's entry order.
 pub type TilePieces = Vec<(u32, Vec<Point>)>;
+
+/// The order of the render blocks matters when an endpoint and a fan edge
+/// have the same station. The final unstable sort can retain either elevation.
+/// A stack of first-touched tiles reproduces the 6.6 multi-tile ties. Keep
+/// the 7.x order by tile index, independent of the worker completion order.
+fn tile_permutation(order: &[usize], legacy_66: bool) -> Vec<usize> {
+    let mut perm: Vec<usize> = (0..order.len()).collect();
+    if legacy_66 {
+        perm.reverse();
+    } else {
+        perm.sort_unstable_by_key(|&k| order[k]);
+    }
+    perm
+}
+
+#[test]
+fn legacy_66_reverses_first_touch_before_merging_tile_profiles() {
+    let tiles = [3, 5, 1, 7];
+    assert_eq!(tile_permutation(&tiles, true), [3, 2, 1, 0]);
+    assert_eq!(tile_permutation(&tiles, false), [2, 0, 1, 3]);
+    assert!(tile_permutation(&[], true).is_empty());
+}
 
 /// Stage 1 of one area split into its phases, so that the per-tile sampling can be scheduled
 /// by the caller ([`run_area_stage1`] runs it source by source; `ras-preprocess all`
@@ -605,13 +627,12 @@ impl<'a> Stage1Plan<'a> {
                     start += seg_len[f][i];
                 }
             }
-            // Native appends the tiles' pieces in ascending tile index, not in first-touch order
+            // Native 7.x appends the tiles' pieces in ascending tile index, not in first-touch order
             // (workstream M): Upper Guadalupe face 567582 spans tiles 22244 then 22083 and is
             // bitwise only with 22083 first; the order decides the final sort's tie between a
             // segment end point and a fan-edge crossing at the same station. Within a tile the
             // entries keep face and segment order.
-            let mut perm: Vec<usize> = (0..order.len()).collect();
-            perm.sort_unstable_by_key(|&k| order[k]);
+            let perm = tile_permutation(&order, terrain.options.legacy_66);
             let mut taken: Vec<Option<Vec<Entry>>> = lists.into_iter().map(Some).collect();
             let lists: Vec<Vec<Entry>> = perm
                 .iter()
@@ -1117,9 +1138,7 @@ impl<'a> UnmodifiedSampler<'a> {
                 }
                 start += seg_len[i];
             }
-            // Ascending tile index, as in [`Stage1Plan::new`].
-            let mut ks: Vec<usize> = (0..order.len()).collect();
-            ks.sort_unstable_by_key(|&k| order[k]);
+            let ks = tile_permutation(&order, self.terrain.options.legacy_66);
             let mut add: Vec<Point> = Vec::new();
             for k in ks {
                 let tile = order[k];

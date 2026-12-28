@@ -41,8 +41,8 @@ refresh them.
 ## Pull requests
 
 - Keep each pull request to one topic, with tests.
-- CI runs `cargo fmt --check`, clippy and the fixture-free tests on Windows and Linux. Pull
-  requests from forks do not run on the project's self-hosted runners; a maintainer runs the
+- CI runs `cargo fmt --check`, clippy and the fixture-free tests on GitHub-hosted Windows
+  and Linux runners. Pull requests from forks do not run; a maintainer runs the
   checks from a branch in this repository.
 - By contributing you agree that your contribution is licensed under the MIT License of this
   repository.

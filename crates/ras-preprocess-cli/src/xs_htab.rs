@@ -132,8 +132,10 @@ fn check_file_version(file_version: Option<&str>, writes_bundle: bool) -> Result
         );
     } else {
         ensure!(
-            file_version
-                .is_some_and(|label| crate::version::SUPPORTED_FILE_VERSIONS.contains(&label)),
+            matches!(
+                file_version,
+                Some(crate::version::V701 | crate::version::V702)
+            ),
             "xs-htab comparison requires HEC-RAS 7.0.1 or 7.0.2; found {file_version:?}"
         );
     }

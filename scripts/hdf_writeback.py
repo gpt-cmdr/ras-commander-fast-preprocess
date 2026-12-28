@@ -1,4 +1,4 @@
-"""Guarded write-back of Rust Stage 2, 3 and 4 products into a staged HEC-RAS 7.0.1/7.0.2 ``.g##.hdf``.
+"""Guarded write-back of Rust Stage 2, 3 and 4 products into a staged HEC-RAS 6.6 (2D), 7.0.1 or 7.0.2 ``.g##.hdf``.
 
 The bundle comes from ``ras-preprocess all --out <bundle>`` or
 ``cargo run --release -p ras-commander-fast-preprocess-stage4 --example emit_products``
@@ -58,7 +58,9 @@ import h5py
 import numpy as np
 
 FILE_VERSION = "HEC-RAS 7.0.1 June 2026"
+LEGACY_66 = "HEC-RAS 6.6 September 2024"
 SUPPORTED_FILE_VERSIONS = {
+    LEGACY_66,
     FILE_VERSION,
     "HEC-RAS 7.0.2 October 2026",
 }
@@ -747,6 +749,19 @@ def write_back(
                 fv == "HEC-RAS 6.5 February 2024" and has_storage_associations and not one_d
                 and f.attrs.get("Units System") in (b"US Customary", "US Customary")
             )
+            if fv == LEGACY_66:
+                _check(manifest.get("file_version") == fv and bool(by_area),
+                       "HEC-RAS 6.6 requires a matching 2D bundle")
+                _check(not (manifest.get("one_d") or manifest.get("pipe_bundle")
+                            or manifest.get("unqualified_components_allowed") or has_storage_associations),
+                       "HEC-RAS 6.6 write-back only supports qualified 2D products")
+                # A 7.x Mapper recompute can retain an older root label. Never leave
+                # stale profiles in a file that actually uses the newer layout.
+                for area in by_area:
+                    group = f[f"Geometry/2D Flow Areas/{area}"]
+                    _check(not any(name in group for name in (
+                        "Faces Profile Info", "Faces Profile Values", "FacePoints Elevation"
+                    )), f"{area}: HEC-RAS 6.6 write-back requires the native 6.6 layout")
             if fv not in SUPPORTED_FILE_VERSIONS and not legacy_storage_layout:
                 raise ValueError(f"root File Version {fv!r} not in {sorted(SUPPORTED_FILE_VERSIONS)!r}")
             if "file_version" in manifest and manifest["file_version"] != fv:

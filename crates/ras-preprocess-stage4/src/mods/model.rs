@@ -28,7 +28,7 @@ use super::ellipse::{EllipseCrossingRule, EllipseShape};
 use super::fm::{self, ControlPoint, ElevationType, GroundLine, GroundLineSubtype, LengthUnits};
 use super::gdip::GdiMatrix;
 use super::order::PolygonIndex;
-use super::splice::{FaceProfile, replace_subsection};
+use super::splice::{FaceProfile, replace_for_release};
 use super::tin;
 use super::tincut::TinCut;
 use crate::terrain::TerrainError;
@@ -100,6 +100,10 @@ pub struct GroundLineFeature {
     pub window: [f64; 4],
     pub tin: TinCut,
     pub footprint: Option<Rings>,
+    /// Only legacy channels cut into the terrain use the 6.6 envelope rules.
+    pub legacy_channel: bool,
+    /// Generated endpoint profiles stay undensified for 6.6 faces only.
+    pub face_tin: Option<TinCut>,
 }
 
 #[derive(Debug, Clone)]
@@ -964,6 +968,8 @@ impl RawModifications {
             window: footprint.bbox,
             tin,
             footprint: Some(footprint),
+            legacy_channel: false,
+            face_tin: None,
         }))
     }
 
@@ -1340,6 +1346,14 @@ impl RawModifications {
         &self,
         sampler: Option<&dyn TerrainSampler>,
     ) -> Result<Modifications, TerrainError> {
+        self.build_for_release(sampler, false)
+    }
+
+    pub(crate) fn build_for_release(
+        &self,
+        sampler: Option<&dyn TerrainSampler>,
+        legacy_66: bool,
+    ) -> Result<Modifications, TerrainError> {
         let units = self.units;
         let si = units == LengthUnits::Meters;
         let mut out = Modifications::default();
@@ -1383,6 +1397,12 @@ impl RawModifications {
                             if f.rings.len() != 1 {
                                 return Err(TerrainError::UnsupportedModification(format!(
                                     "terrain modification layer {:?} polygon {k}: multi-part polygons sampling boundary elevations from the terrain are not supported",
+                                    l.name
+                                )));
+                            }
+                            if legacy_66 {
+                                return Err(TerrainError::UnsupportedModification(format!(
+                                    "terrain modification layer {:?} polygon {k}: boundary elevations sampled from the terrain are not qualified for HEC-RAS 6.6",
                                     l.name
                                 )));
                             }
@@ -1464,6 +1484,10 @@ impl RawModifications {
                     let mut skipped_7_0_1 = 0usize;
                     let mut feats = Vec::new();
                     for (fi, f) in features.iter().enumerate() {
+                        let legacy_channel = legacy_66
+                            && *subtype == GroundLineSubtype::Channel
+                            && f.elevation_type == ElevationType::SetIfLower;
+                        let mut face_tin = None;
                         let (tin, reach, points) = match system_of[fi] {
                             None => {
                                 let default = if f.profile.is_empty() && cps.is_empty() {
@@ -1493,6 +1517,17 @@ impl RawModifications {
                                 } else {
                                     None
                                 };
+                                if legacy_channel && default.is_some() {
+                                    face_tin = fm::ground_line_tin_for_release(
+                                        f,
+                                        *subtype,
+                                        units,
+                                        cps,
+                                        default.as_deref(),
+                                        true,
+                                    )
+                                    .and_then(TinCut::new);
+                                }
                                 (
                                     fm::ground_line_tin(
                                         f,
@@ -1572,6 +1607,8 @@ impl RawModifications {
                             window,
                             tin,
                             footprint,
+                            legacy_channel,
+                            face_tin,
                         });
                     }
                     if skipped_7_0_1 > 0 {
@@ -2135,7 +2172,8 @@ impl Modifications {
                               iv: &[[f64; 2]],
                               sub: &[Point],
                               et: ElevationType,
-                              fidx: usize| {
+                              fidx: usize,
+                              legacy: bool| {
                 for s in iv {
                     if !sorted {
                         pf.sort(algo);
@@ -2156,7 +2194,8 @@ impl Modifications {
                             pf.pts.iter().map(|p| (p.x, p.y)).collect::<Vec<_>>()
                         );
                     }
-                    replace_subsection(pf, s[0] as f32, s[1] as f32, sub, et, algo);
+
+                    replace_for_release(pf, s[0] as f32, s[1] as f32, sub, et, algo, legacy);
                     if debug {
                         eprintln!(
                             "   after  {:?}",
@@ -2173,7 +2212,7 @@ impl Modifications {
                                     fidx: usize| {
                 for s in iv {
                     let sub = [Point::new(s[0] as f32, val), Point::new(s[1] as f32, val)];
-                    splice(pf, std::slice::from_ref(s), &sub, et, fidx);
+                    splice(pf, std::slice::from_ref(s), &sub, et, fidx, false);
                 }
             };
             match &layer.kind {
@@ -2191,7 +2230,7 @@ impl Modifications {
                         let Some(sub) = f.tin.face_profile(pts, algo) else {
                             continue;
                         };
-                        splice(pf, &iv, &sub, f.et, f.index);
+                        splice(pf, &iv, &sub, f.et, f.index, false);
                     }
                 }
                 LayerKind::GroundLines(fs) => {
@@ -2201,10 +2240,11 @@ impl Modifications {
                         if iv.is_empty() {
                             continue;
                         }
-                        let Some(sub) = f.tin.face_profile(pts, algo) else {
+                        let tin = f.face_tin.as_ref().unwrap_or(&f.tin);
+                        let Some(sub) = tin.face_profile(pts, algo) else {
                             continue;
                         };
-                        splice(pf, &iv, &sub, f.et, f.index);
+                        splice(pf, &iv, &sub, f.et, f.index, f.legacy_channel);
                     }
                 }
                 LayerKind::Ellipses(fs) => {
@@ -2405,5 +2445,77 @@ mod tests {
             }
             other => panic!("expected UnsupportedModification, got {other:?}"),
         }
+    }
+
+    /// Counts how often a build asks for a terrain profile.
+    struct FlatTerrain(std::sync::atomic::AtomicUsize);
+
+    impl TerrainSampler for FlatTerrain {
+        fn point_elevation(&self, _x: f64, _y: f64) -> f32 {
+            5.0
+        }
+        fn polyline_profile(&self, points: &[[f64; 2]], _tolerance: f32) -> Vec<Point> {
+            self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let mut at = 0.0;
+            let mut out = vec![Point { x: 0.0, y: 5.0 }];
+            for pair in points.windows(2) {
+                at += (pair[1][0] - pair[0][0]).hypot(pair[1][1] - pair[0][1]);
+                out.push(Point {
+                    x: at as f32,
+                    y: 5.0,
+                });
+            }
+            out
+        }
+    }
+
+    #[test]
+    fn terrain_sampled_polygon_boundary_is_refused_for_66_before_sampling() {
+        let layer = |profile: Vec<[f64; 2]>| RawModifications {
+            layers: vec![RawLayer {
+                name: "Pond".into(),
+                priority: Some(0),
+                kind: RawKind::Polygons {
+                    features: vec![(
+                        fm::Polygon {
+                            elevation_type: ElevationType::SetValue,
+                            elevation: 100.0,
+                            rings: vec![vec![
+                                [0.0, 0.0],
+                                [10.0, 0.0],
+                                [10.0, 10.0],
+                                [0.0, 10.0],
+                                [0.0, 0.0],
+                            ]],
+                            generate_boundary: true,
+                            use_shape_z: false,
+                            profile,
+                            vertex_z: Vec::new(),
+                            elev_pt_tolerance: 20.0,
+                        },
+                        true,
+                    )],
+                    cps: Vec::new(),
+                },
+            }],
+            units: LengthUnits::Feet,
+        };
+        let sampled = |s: &FlatTerrain| s.0.load(std::sync::atomic::Ordering::Relaxed);
+        let terrain = FlatTerrain(Default::default());
+        match layer(Vec::new()).build_for_release(Some(&terrain), true) {
+            Err(TerrainError::UnsupportedModification(m)) => {
+                assert!(m.contains("Pond") && m.contains("HEC-RAS 6.6"), "{m}");
+            }
+            other => panic!("expected UnsupportedModification, got {other:?}"),
+        }
+        assert_eq!(sampled(&terrain), 0);
+        // 7.x still samples, and a stored profile needs no sampling in either release.
+        layer(Vec::new())
+            .build_for_release(Some(&terrain), false)
+            .unwrap();
+        assert_eq!(sampled(&terrain), 1);
+        let stored = layer(vec![[0.0, 5.0], [40.0, 5.0]]);
+        stored.build_for_release(Some(&terrain), true).unwrap();
+        assert_eq!(sampled(&terrain), 1);
     }
 }

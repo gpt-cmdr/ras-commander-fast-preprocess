@@ -16,6 +16,7 @@ use ras_commander_fast_preprocess_stage4::parity::compare;
 use ras_commander_fast_preprocess_stage4::resample::{
     NATIVE_SEGMENT_HASH_TYPE_ID, ResampleOptions,
 };
+use ras_commander_fast_preprocess_stage4::terrain::TerrainOptions;
 use ras_commander_fast_preprocess_stage4::{DEFAULT_CACHE_BYTES, Terrain, run_area_with};
 
 #[derive(ClapArgs, Debug)]
@@ -106,8 +107,11 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
         let terrain_hdf = resolve_terrain_hdf(&args.g_hdf, &tf)?;
         let open = Instant::now();
         let terrain = scope.terrain_result(
-            Terrain::open(&terrain_hdf, args.cache_mib << 20)
-                .with_context(|| format!("opening terrain {}", terrain_hdf.display())),
+            Terrain::open_with(
+                &terrain_hdf,
+                TerrainOptions::from_env(args.cache_mib << 20).with_legacy_66(version.legacy_2d()),
+            )
+            .with_context(|| format!("opening terrain {}", terrain_hdf.display())),
             &args.g_hdf,
             "stage4",
             &version,

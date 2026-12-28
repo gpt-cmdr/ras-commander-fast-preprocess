@@ -4,9 +4,9 @@
 //! and the calibration region `Internal Cells` table. A notice reports when the ground-line
 //! rule changes the result ([`crate::notices`]). A 7.0.1 region comparison allows a permutation
 //! within each bin. An input whose root `File Version` is not exactly one of
-//! [`SUPPORTED_FILE_VERSIONS`] (including a missing or empty label) is processed with a warning
+//! [`SUPPORTED_FILE_VERSIONS`] (including a missing or empty label) normally gets a warning
 //! on stderr and a `version_warning` in the JSON report; `--require-supported-version` (hidden
-//! alias `--require-701`) makes it an error instead, before anything is written.
+//! alias `--require-701`) makes it an error. HEC-RAS 6.4.x and older are always refused.
 //!
 //! The label records the HEC-RAS version that created or last fully rewrote the file. A RAS Mapper
 //! property-table recompute does not update it, so a 7.0.1- or 7.0.2-preprocessed file can still
@@ -20,10 +20,26 @@ use anyhow::bail;
 use ras_commander_fast_preprocess_hdf::GeometryHdf;
 use serde_json::{Value, json};
 
-/// The root `File Version` labels the engine is qualified against: the labels native HEC-RAS
-/// 7.0.1 and 7.0.2 write.
-pub const SUPPORTED_FILE_VERSIONS: [&str; 2] =
-    ["HEC-RAS 7.0.1 June 2026", "HEC-RAS 7.0.2 October 2026"];
+pub const V66: &str = "HEC-RAS 6.6 September 2024";
+pub const V701: &str = "HEC-RAS 7.0.1 June 2026";
+pub const V702: &str = "HEC-RAS 7.0.2 October 2026";
+
+/// Labels qualified for the 2D property-table engine. Other components have narrower gates.
+pub const SUPPORTED_FILE_VERSIONS: [&str; 3] = [V66, V701, V702];
+
+/// Older releases with known defects must fail even without strict version checking.
+fn obsolete(label: &str) -> bool {
+    let Some(release) = label
+        .strip_prefix("HEC-RAS ")
+        .and_then(|s| s.split_whitespace().next())
+    else {
+        return false;
+    };
+    let mut parts = release.split('.');
+    let major = parts.next().and_then(|s| s.parse::<u32>().ok());
+    let minor = parts.next().and_then(|s| s.parse::<u32>().ok());
+    matches!((major, minor), (Some(0..=5), _) | (Some(6), Some(0..=4)))
+}
 
 /// The outcome of the check, recorded in the JSON report.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -46,7 +62,7 @@ impl VersionCheck {
         let warning = match file_version.as_deref() {
             Some(v) if SUPPORTED_FILE_VERSIONS.contains(&v) => None,
             other => Some(format!(
-                "{}: {}; this engine reproduces HEC-RAS 7.0.1 and 7.0.2 geometry preprocessing \
+                "{}: {}; this engine reproduces HEC-RAS 7.0.1 and 7.0.2 geometry preprocessing and qualified 6.6 2D tables \
                  (following 7.0.2 where it fixed a 7.0.1 defect), and its results may differ \
                  from the native preprocessing of other HEC-RAS versions (the label records the version \
                  that created the file, not necessarily the last preprocessor; \
@@ -59,6 +75,10 @@ impl VersionCheck {
             file_version,
             warning,
         }
+    }
+
+    pub fn legacy_2d(&self) -> bool {
+        self.file_version.as_deref() == Some(V66)
     }
 
     /// Add `file_version` and `version_warning` to a JSON report object.
@@ -87,9 +107,16 @@ pub fn check(g: &GeometryHdf, require_supported: bool) -> anyhow::Result<Version
     let root = g.root_attributes()?;
     let c = VersionCheck::classify(g.path(), root.file_version.as_deref());
     if c.warning.is_some() {
+        if !require_supported && c.file_version.as_deref().is_some_and(obsolete) {
+            bail!(
+                "{}: {}. HEC-RAS 6.4.x and earlier are unsupported (nothing was written)",
+                g.path().display(),
+                describe(c.file_version.as_deref())
+            );
+        }
         if require_supported {
             bail!(
-                "{}: {}; --require-supported-version accepts only HEC-RAS 7.0.1 and 7.0.2 \
+                "{}: {}; --require-supported-version accepts only HEC-RAS 6.6 (2D), 7.0.1 and 7.0.2 \
                  geometry (nothing was written)",
                 g.path().display(),
                 describe(c.file_version.as_deref()),
@@ -144,7 +171,9 @@ mod tests {
     fn other_versions_warn() {
         for v in [
             "HEC-RAS 7.0 April 2026",
-            "HEC-RAS 6.6 September 2024",
+            "HEC-RAS 6.6 September 2025",
+            "HEC-RAS 6.4.1 June 2023",
+            "HEC-RAS 6.3.1 September 2022",
             "HEC-RAS 7.0.2 2027",
             "HEC-RAS 7.0.3 January 2027",
             "hec-ras 7.0.1 june 2026",
@@ -176,7 +205,8 @@ mod tests {
         let mut r = json!({"geometry": "x"});
         classify(Some("HEC-RAS 6.6 September 2024")).record(&mut r);
         assert_eq!(r["file_version"], "HEC-RAS 6.6 September 2024");
-        assert!(r["version_warning"].is_string());
+        assert!(r["version_warning"].is_null());
+        assert!(classify(Some(" HEC-RAS 6.6 September 2024\0")).legacy_2d());
         assert!(
             r.get("target_ras_version").is_none() && r.get("ground_line_system_rule").is_none()
         );

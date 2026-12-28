@@ -82,6 +82,37 @@ pub fn compile(
     mesh: &MeshHdf,
     projection: Option<&str>,
 ) -> io::Result<File> {
+    compile_for_release(project, geometry, mesh, projection, false)
+}
+
+const LEGACY_66: &str = "HEC-RAS 6.6 September 2024";
+
+/// Compile a 6.6 scaffold over the same validated bare topology. Mesh metadata
+/// describes the producer of the topology, never the target geometry format.
+pub fn compile_legacy_66(
+    project: &Project,
+    geometry: &Geometry,
+    mesh: &MeshHdf,
+    projection: Option<&str>,
+) -> io::Result<File> {
+    compile_for_release(project, geometry, mesh, projection, true)
+}
+
+/// Connection records and solver placeholders must use the scaffold's release.
+pub fn is_legacy_66(file: &File) -> bool {
+    file.attrs.iter().any(|attr| {
+        attr.name == "File Version" &&
+            matches!(&attr.values, crate::h5write::Values::Bytes(value) if value == LEGACY_66.as_bytes())
+    })
+}
+
+fn compile_for_release(
+    project: &Project,
+    geometry: &Geometry,
+    mesh: &MeshHdf,
+    projection: Option<&str>,
+    legacy: bool,
+) -> io::Result<File> {
     let names: Vec<_> = geometry
         .areas
         .iter()
@@ -100,7 +131,10 @@ pub fn compile(
     let mut file = mesh_file(mesh, &names)?;
     file.attrs = vec![
         Attr::text("File Type", "HEC-RAS Results"),
-        Attr::text("File Version", FILE_VERSION),
+        Attr::text(
+            "File Version",
+            if legacy { LEGACY_66 } else { FILE_VERSION },
+        ),
         Attr::text("Units System", project.units.hdf_name()),
     ];
     if let Some(wkt) = projection {
@@ -111,7 +145,14 @@ pub fn compile(
         GEOMETRY.to_string(),
         vec![
             Attr::text("Title", &geometry.title),
-            Attr::text("Version", "1.0.22 (07Apr2026)"),
+            Attr::text(
+                "Version",
+                if legacy {
+                    "1.0.20 (20Sep2024)"
+                } else {
+                    "1.0.22 (07Apr2026)"
+                },
+            ),
             Attr::text("SI Units", "False"),
             Attr::numbers(
                 "Extents",
@@ -227,9 +268,14 @@ pub fn compile(
     ));
     if !geometry.breaklines.is_empty() {
         let path = "Geometry/2D Flow Area Break Lines";
+        let name_width = breakline_name_width(
+            legacy,
+            geometry.breaklines.iter().map(|line| line.name.len()),
+        );
+        let width = u32::try_from(name_width).map_err(invalid)?;
         let mut rows = Vec::new();
         for line in &geometry.breaklines {
-            text_field(&mut rows, &line.name, 32)?;
+            text_field(&mut rows, &line.name, name_width)?;
             rows.extend(line.near_spacing.to_le_bytes());
             rows.extend(line.far_spacing.to_le_bytes());
             rows.extend(line.near_repeats.to_le_bytes());
@@ -238,7 +284,7 @@ pub fn compile(
         file.datasets.push(compound(
             &format!("{path}/Attributes"),
             &[
-                ("Name", 32, H5Type::Str { len: 32 }),
+                ("Name", width, H5Type::Str { len: width }),
                 ("Cell Spacing Near", 4, F32),
                 ("Cell Spacing Far", 4, F32),
                 ("Near Repeats", 4, I32),
@@ -345,11 +391,19 @@ pub fn compile(
             count,
             faces,
         ));
+        // The 6.6 importer computes stations on the snapped perimeter. For
+        // the qualified 5.06/5.07 text layouts it still writes the original
+        // display polyline. The 5.03 import also writes the inserted nodes.
+        let polylines = if legacy && matches!(geometry.program_version.as_str(), "5.06" | "5.07") {
+            geometry.boundary_lines.as_slice()
+        } else {
+            boundary_lines
+        };
         lines(
             &mut file,
             path,
             "Polyline",
-            boundary_lines.iter().map(|line| line.points.as_slice()),
+            polylines.iter().map(|line| line.points.as_slice()),
         )?;
     }
     Ok(file)
@@ -365,6 +419,16 @@ fn scalar(name: &str, dtype: H5Type, data: &[u8]) -> Attr {
         dtype,
         shape: None,
         values: Values::Bytes(data.to_vec()),
+    }
+}
+
+// In 6.6 the compound reserves at least 32 bytes and widens to the
+// longest authored breakline name. Each record shares the same stride.
+fn breakline_name_width(legacy: bool, lengths: impl Iterator<Item = usize>) -> usize {
+    if legacy {
+        lengths.fold(32, usize::max)
+    } else {
+        32
     }
 }
 
@@ -515,6 +579,13 @@ fn ratio_for_attributes(ratio: f64) -> Option<f32> {
 #[cfg(test)]
 mod review_tests {
     use super::*;
+
+    #[test]
+    fn legacy_breakline_names_expand_without_truncation_or_changing_702() {
+        assert_eq!(breakline_name_width(true, [1, 31].into_iter()), 32);
+        assert_eq!(breakline_name_width(true, [42, 18, 39].into_iter()), 42);
+        assert_eq!(breakline_name_width(false, [42, 18, 39].into_iter()), 32);
+    }
 
     #[test]
     fn accepts_native_face_length_ratio_clamps_and_widened_default() {
