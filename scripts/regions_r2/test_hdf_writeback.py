@@ -100,6 +100,37 @@ class RegionWritebackTest(unittest.TestCase):
             attrs_type = f[f"{LAND_COVER_GROUP}/Attributes"].id.get_type()
             self.assertEqual(attrs_type.get_member_type(0).get_strpad(), h5py.h5t.STR_NULLTERM)
 
+    def test_legacy_66_requires_matching_2d_bundle_and_native_layout(self):
+        legacy = "HEC-RAS 6.6 September 2024"
+        with h5py.File(self.target, "r+") as f:
+            f.attrs["File Version"] = np.bytes_(legacy)
+        self.make_bundle()
+        path = self.bundle / "manifest.json"
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        manifest["areas"] = [{"area": "AREA"}]
+        values = np.array([0.03, 0.03], dtype="<f4")
+        values.tofile(self.bundle / "n.bin")
+        manifest["datasets"] = [{
+            "area": "AREA", "dataset": "Cells Center Manning's n",
+            "dtype": "<f4", "shape": [2], "file": "n.bin",
+        }]
+
+        def refused(reason):
+            path.write_text(json.dumps(manifest), encoding="utf-8")
+            before = sha256(self.target)
+            with self.assertRaisesRegex(ValidationError, reason):
+                write_back(self.target, self.bundle)
+            self.assertEqual(sha256(self.target), before)
+
+        refused("matching 2D bundle")
+        manifest["file_version"] = legacy
+        manifest["pipe_bundle"] = "pipes"
+        refused("only supports qualified 2D")
+        del manifest["pipe_bundle"]
+        with h5py.File(self.target, "r+") as f:
+            f.create_dataset("Geometry/2D Flow Areas/AREA/Faces Profile Info", shape=(3, 2), dtype="<i4")
+        refused("requires the native 6.6 layout")
+
     def test_invalid_membership_leaves_target_unchanged(self):
         self.arrays["Internal Cells"]["Cell Index"][1] = 2
         self.make_bundle()

@@ -390,15 +390,15 @@ fn unsupported_terrain_modification_refuses_without_a_bundle() {
     assert!(!bundle.exists());
 }
 
-const NOT_701: &str = "HEC-RAS 6.6 September 2024";
+const UNSUPPORTED: &str = "HEC-RAS 6.5 February 2024";
 
 /// An unsupported input is processed with one warning naming the file and its label, and the
 /// JSON report records `file_version` and `version_warning`. The removed `target_ras_version`
 /// and `ground_line_system_rule` fields are absent; this geometry has no terrain modifications,
 /// so `notices` is an empty array and no notice is printed.
 #[test]
-fn non_701_input_warns() {
-    let (dir, path) = synthetic_geometry("warn", Some(NOT_701));
+fn unsupported_input_warns() {
+    let (dir, path) = synthetic_geometry("warn", Some(UNSUPPORTED));
     let out = bin()
         .arg("inspect")
         .arg(&path)
@@ -410,7 +410,7 @@ fn non_701_input_warns() {
     let warnings: Vec<&str> = stderr.lines().filter(|l| l.contains("warning")).collect();
     assert_eq!(warnings.len(), 1, "{stderr}");
     assert!(
-        warnings[0].contains("Synthetic.g01.hdf") && warnings[0].contains(NOT_701),
+        warnings[0].contains("Synthetic.g01.hdf") && warnings[0].contains(UNSUPPORTED),
         "{stderr}"
     );
     assert!(
@@ -419,8 +419,8 @@ fn non_701_input_warns() {
         "{stderr}"
     );
     let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
-    assert_eq!(v["file_version"], NOT_701);
-    assert!(v["version_warning"].as_str().unwrap().contains(NOT_701));
+    assert_eq!(v["file_version"], UNSUPPORTED);
+    assert!(v["version_warning"].as_str().unwrap().contains(UNSUPPORTED));
     assert!(v.get("target_ras_version").is_none() && v.get("ground_line_system_rule").is_none());
 
     // `all --out` also records it in the bundle manifest.
@@ -436,11 +436,11 @@ fn non_701_input_warns() {
     assert!(out.status.success(), "{stderr}");
     assert!(!stderr.contains("notice"), "{stderr}");
     let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
-    assert_eq!(v["file_version"], NOT_701);
+    assert_eq!(v["file_version"], UNSUPPORTED);
     assert_eq!(v["notices"], serde_json::json!([]));
     let manifest: serde_json::Value =
         serde_json::from_slice(&std::fs::read(bundle.join("manifest.json")).unwrap()).unwrap();
-    assert_eq!(manifest["file_version"], NOT_701);
+    assert_eq!(manifest["file_version"], UNSUPPORTED);
     assert!(manifest["version_warning"].is_string());
     assert_eq!(manifest["notices"], serde_json::json!([]));
     assert!(
@@ -474,7 +474,14 @@ fn target_ras_version_flag_is_gone() {
 /// an error: non-zero exit, no report on stdout and no output written, for every subcommand.
 #[test]
 fn require_supported_version_refuses_unsupported_input() {
-    for (tag, label) in [("refuse", Some(NOT_701)), ("refuse-missing", None)] {
+    for (tag, label) in [
+        ("refuse", Some(UNSUPPORTED)),
+        ("refuse-missing", None),
+        ("refuse-641", Some("HEC-RAS 6.4.1 June 2023")),
+        ("refuse-63", Some("HEC-RAS 6.3 August 2022")),
+        ("refuse-631", Some("HEC-RAS 6.3.1 September 2022")),
+        ("refuse-66-unknown", Some("HEC-RAS 6.6 January 2025")),
+    ] {
         let (dir, path) = synthetic_geometry(tag, label);
         let bundle = dir.join("bundle");
         let s1 = dir.join("s1.hdf");
@@ -558,11 +565,12 @@ fn missing_file_version_warns() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// 7.0.1 and 7.0.2 inputs give no warning and pass `--require-supported-version` (and the
+/// Qualified 2D labels give no warning and pass `--require-supported-version` (and the
 /// hidden `--require-701` alias).
 #[test]
-fn hec_ras_701_input_is_accepted() {
+fn supported_2d_labels_are_accepted() {
     for (tag, label) in [
+        ("66", "HEC-RAS 6.6 September 2024"),
         ("701", "HEC-RAS 7.0.1 June 2026"),
         ("702", "HEC-RAS 7.0.2 October 2026"),
     ] {
@@ -668,4 +676,74 @@ fn build_hdf_rejects_an_invalid_local_timezone_before_writing()
     assert!(reason.contains("invalid --local-tz"), "{reason}");
     assert_eq!(temp.path().read_dir()?.count(), 0);
     Ok(())
+}
+
+#[test]
+fn pre_65_geometry_is_refused_without_a_flag() {
+    for label in [
+        "HEC-RAS 6.4.1 June 2023",
+        "HEC-RAS 6.3 August 2022",
+        "HEC-RAS 5.0.7 March 2019",
+    ] {
+        let (dir, path) = synthetic_geometry("obsolete", Some(label));
+        let bundle = dir.join("bundle");
+        let out = bin()
+            .arg("all")
+            .arg(&path)
+            .arg("--out")
+            .arg(&bundle)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(1));
+        assert!(String::from_utf8_lossy(&out.stderr).contains(label));
+        assert!(!bundle.exists());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+}
+
+/// Optional retained 6.6 reference with terrain. Exercise a nonempty geometry
+/// through the production CLI without distributing a native project in CI.
+#[test]
+fn legacy_66_recomputes_all_stages_without_storing_profiles() {
+    let Some(path) = std::env::var_os("RAS_PREPROCESS_LEGACY_66_FIXTURE") else {
+        return;
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let bundle = dir.path().join("bundle");
+    let out = bin()
+        .args(["--require-supported-version", "all"])
+        .arg(path)
+        .args(["--compare", "--threads", "2", "--out"])
+        .arg(&bundle)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let report: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let areas = report["areas"].as_array().unwrap();
+    assert!(!areas.is_empty());
+    for area in areas {
+        let parity = &area["parity"];
+        assert_eq!(parity["stage1"]["status"], "not-stored");
+        assert!(parity["stage1"]["rust_points"].as_u64().unwrap() > 0);
+        assert_eq!(parity["stage2_cell_n"]["bitwise"], area["cells"]);
+        assert_eq!(parity["stage3"]["faces_bitwise"], area["faces"]);
+        assert_eq!(
+            parity["stage4"]["volume_all"]["bitwise_cells"],
+            area["cells"]
+        );
+    }
+    let manifest: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(bundle.join("manifest.json")).unwrap()).unwrap();
+    assert_eq!(manifest["file_version"], "HEC-RAS 6.6 September 2024");
+    assert!(manifest["version_warning"].is_null());
+    let tables = manifest["datasets"].as_array().unwrap();
+    assert!(!tables.is_empty());
+    assert!(tables.iter().all(|d| !matches!(
+        d["dataset"].as_str(),
+        Some("Faces Profile Info" | "Faces Profile Values" | "FacePoints Elevation")
+    )));
 }

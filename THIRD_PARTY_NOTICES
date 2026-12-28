@@ -141,8 +141,8 @@ other projects.
   hash32 0.3.1                 MIT OR Apache-2.0
   hashbrown 0.16.1             MIT OR Apache-2.0
   hashbrown 0.17.2             MIT OR Apache-2.0
-  hdf5-core 0.12.1             MIT OR Apache-2.0
-  hdf5-reader 0.12.1           MIT OR Apache-2.0
+  hdf5-core 0.13.1             MIT OR Apache-2.0
+  hdf5-reader 0.13.1           MIT OR Apache-2.0
   heapless 0.8.0               MIT OR Apache-2.0
   heapless 0.9.4               MIT OR Apache-2.0
   heck 0.5.0                   MIT OR Apache-2.0
@@ -180,7 +180,7 @@ other projects.
   linux-raw-sys 0.12.1         Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
   lock_api 0.4.14              MIT OR Apache-2.0
   log 0.4.35                   MIT OR Apache-2.0
-  lru 0.16.4                   MIT
+  lru 0.19.2                   MIT
   lz4_flex 0.11.7              MIT
   lz4_flex 0.13.2              MIT
   matrixmultiply 0.3.11        MIT/Apache-2.0

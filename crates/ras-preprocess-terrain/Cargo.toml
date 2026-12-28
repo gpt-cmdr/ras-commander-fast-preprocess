@@ -24,3 +24,6 @@ tiff = "0.11"
 
 [dev-dependencies]
 ras-commander-fast-preprocess-hdf.workspace = true
+
+[lints]
+workspace = true

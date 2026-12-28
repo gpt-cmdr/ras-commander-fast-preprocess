@@ -34,3 +34,6 @@ rayon = { workspace = true }
 [[example]]
 name = "stage3_bench"
 required-features = ["rayon"]
+
+[lints]
+workspace = true

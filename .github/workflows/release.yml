@@ -10,9 +10,9 @@ name: Release
 # then manually dispatch `.github/workflows/publish-release.yml` with the tag and the exact
 # SHA-256 of the draft release's `SHA256SUMS` asset.
 #
-# Every job runs on CLB's self-hosted runners; there is no GitHub-hosted job. The CLB Linux
-# runner has no gh CLI or Docker: the GitHub Release is created through the REST API with
-# curl, and Linux wheels are linked through zig against glibc 2.28.
+# Runners as in ci.yml; no Cargo cache is restored here. The GitHub Release is created through
+# the REST API with curl, and Linux wheels are linked through zig against glibc 2.28. The Linux
+# archive is linked on the runner itself, so its build stays on ubuntu-24.04.
 #
 # Before tagging, run the fixture-backed qualification suite on an allowed host
 # (RAS_PREPROCESS_REQUIRE_FIXTURES=1 cargo test --workspace --release) and record its
@@ -38,7 +38,7 @@ env:
 jobs:
   version:
     name: tag and versions agree
-    runs-on: [self-hosted, Linux, X64, clb-ci-linux]
+    runs-on: ${{ github.repository == 'gpt-cmdr/ras-commander-fast-preprocess' && 'ubuntu-latest' || fromJSON('["self-hosted", "Linux", "X64", "clb-ci-linux"]') }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
@@ -62,18 +62,20 @@ jobs:
   build:
     name: build (${{ matrix.platform }})
     needs: version
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ github.repository == 'gpt-cmdr/ras-commander-fast-preprocess' && matrix.hosted || fromJSON(matrix.self_hosted) }}
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
         include:
           - platform: windows-x86_64
-            runner: [self-hosted, Windows, X64, clb-ci-windows]
+            hosted: windows-latest
+            self_hosted: '["self-hosted", "Windows", "X64", "clb-ci-windows"]'
             target: x86_64-pc-windows-msvc
             exe: ras-preprocess.exe
           - platform: linux-x86_64
-            runner: [self-hosted, Linux, X64, clb-ci-linux]
+            hosted: ubuntu-24.04 # the archive needs the glibc of the machine that links it
+            self_hosted: '["self-hosted", "Linux", "X64", "clb-ci-linux"]'
             target: x86_64-unknown-linux-gnu
             exe: ras-preprocess
     steps:
@@ -148,7 +150,7 @@ jobs:
   sdist:
     name: source packages
     needs: version
-    runs-on: [self-hosted, Linux, X64, clb-ci-linux]
+    runs-on: ${{ github.repository == 'gpt-cmdr/ras-commander-fast-preprocess' && 'ubuntu-latest' || fromJSON('["self-hosted", "Linux", "X64", "clb-ci-linux"]') }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
@@ -168,7 +170,7 @@ jobs:
   github-release:
     name: Draft GitHub Prerelease
     needs: [build, sdist]
-    runs-on: [self-hosted, Linux, X64, clb-ci-linux]
+    runs-on: ${{ github.repository == 'gpt-cmdr/ras-commander-fast-preprocess' && 'ubuntu-latest' || fromJSON('["self-hosted", "Linux", "X64", "clb-ci-linux"]') }}
     timeout-minutes: 20
     permissions:
       contents: write

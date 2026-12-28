@@ -21,7 +21,16 @@ pub(super) fn append(
     metric: bool,
     storage_name: Option<&str>,
 ) -> Result<()> {
-    append_xs_tables(file, xs::pure_2d_tables(metric)?, metric);
+    let tables = if ras_commander_fast_preprocess_stage4::scaffold::is_legacy_66(file) {
+        ensure!(
+            !metric,
+            "HEC-RAS 6.6 placeholder requires US Customary geometry"
+        );
+        xs::pure_2d_legacy_66_tables()?
+    } else {
+        xs::pure_2d_tables(metric)?
+    };
+    append_xs_tables(file, tables, metric);
     let has_storage = storage_name.is_some();
     let basins = names.len() + usize::from(has_storage);
     let rows = 4 + i32::from(has_storage);

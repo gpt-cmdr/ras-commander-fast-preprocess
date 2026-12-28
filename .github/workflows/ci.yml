@@ -1,10 +1,9 @@
 name: CI
 
-# Every job runs on CLB's self-hosted runners (clb-ci-linux, clb-ci-windows); there is no
-# GitHub-hosted runner or fallback. Runner labels are literal (job-level arrays or literal
-# matrix rows), so the runner of every job is statically verifiable. Pull requests from
-# forks do not run: untrusted code never reaches a CLB runner, and a maintainer re-runs
-# such a change from a branch in this repository.
+# Every job runs on a GitHub-hosted runner in this public repository. In any other repository
+# (the private development one) the same file selects CLB's self-hosted runners, so a copy
+# never uses billed minutes. Pull requests from forks do not run; a maintainer re-runs such a
+# change from a branch in this repository.
 #
 # Engine CI budget: <= 5 min (target ~2 min) per PR.
 # - Docs-only PRs skip Cargo builds while still reporting every required check name green.
@@ -39,7 +38,7 @@ jobs:
   lint:
     name: fmt and clippy
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, Linux, X64, clb-ci-linux]
+    runs-on: ${{ github.repository == 'gpt-cmdr/ras-commander-fast-preprocess' && 'ubuntu-latest' || fromJSON('["self-hosted", "Linux", "X64", "clb-ci-linux"]') }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
@@ -73,6 +72,7 @@ jobs:
         with:
           shared-key: lint
           cache-on-failure: true
+          cache-bin: "false"
       - if: steps.filter.outputs.run_rust == 'true'
         run: cargo fmt --all --check
       - if: steps.filter.outputs.run_rust == 'true'
@@ -81,16 +81,18 @@ jobs:
   test:
     name: test (${{ matrix.os }})
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ github.repository == 'gpt-cmdr/ras-commander-fast-preprocess' && matrix.hosted || fromJSON(matrix.self_hosted) }}
     timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: linux
-            runner: [self-hosted, Linux, X64, clb-ci-linux]
+            hosted: ubuntu-latest
+            self_hosted: '["self-hosted", "Linux", "X64", "clb-ci-linux"]'
           - os: windows
-            runner: [self-hosted, Windows, X64, clb-ci-windows]
+            hosted: windows-latest
+            self_hosted: '["self-hosted", "Windows", "X64", "clb-ci-windows"]'
     steps:
       - uses: actions/checkout@v5
         with:
@@ -135,6 +137,7 @@ jobs:
         with:
           shared-key: test-${{ matrix.os }}
           cache-on-failure: true
+          cache-bin: "false"
       - name: Fixture-free tests
         if: steps.filter.outputs.run_rust == 'true'
         shell: bash
@@ -149,7 +152,7 @@ jobs:
   release-candidate-gate:
     name: release artifacts gate
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, Linux, X64, clb-ci-linux]
+    runs-on: ${{ github.repository == 'gpt-cmdr/ras-commander-fast-preprocess' && 'ubuntu-latest' || fromJSON('["self-hosted", "Linux", "X64", "clb-ci-linux"]') }}
     timeout-minutes: 10
     outputs:
       build_artifacts: ${{ steps.detect.outputs.build_artifacts }}
@@ -192,18 +195,20 @@ jobs:
     name: wheel smoke (${{ matrix.platform }})
     needs: [lint, test, release-candidate-gate]
     if: needs.release-candidate-gate.outputs.build_artifacts == 'true'
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ github.repository == 'gpt-cmdr/ras-commander-fast-preprocess' && matrix.hosted || fromJSON(matrix.self_hosted) }}
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
         include:
           - platform: windows-x86_64
-            runner: [self-hosted, Windows, X64, clb-ci-windows]
+            hosted: windows-latest
+            self_hosted: '["self-hosted", "Windows", "X64", "clb-ci-windows"]'
             target: x86_64-pc-windows-msvc
             exe: ras-preprocess.exe
           - platform: linux-x86_64
-            runner: [self-hosted, Linux, X64, clb-ci-linux]
+            hosted: ubuntu-24.04 # the archive needs the glibc of the machine that links it
+            self_hosted: '["self-hosted", "Linux", "X64", "clb-ci-linux"]'
             target: x86_64-unknown-linux-gnu
             exe: ras-preprocess
     steps:
@@ -229,6 +234,7 @@ jobs:
         with:
           shared-key: release-smoke-${{ matrix.platform }}
           cache-on-failure: true
+          cache-bin: "false"
       - name: Command-line archive
         shell: bash
         env:

@@ -38,6 +38,7 @@ evidence.
 
 | Component | HEC-RAS version | Evidence |
 |---|---|---|
+| Legacy 2D flow areas, all four stages, including retained 2D/2D connections and mixed storage + 2D | 6.6 | [Seven reference runs](docs/validation.md#hec-ras-66-legacy-model-support) matched every stored product. Modified terrain requires a native face and cell match before output. |
 | 2D flow areas, all four stages, with qualified terrain modifications | 7.0.1 and 7.0.2 | **Scope-accepted on `main` (23 models, no overrides — 20 pure-2D/pipe accepted in the published `0.1.0` package + 3 mixed SA + 2D models `BaldEagle g01/g12/g13` added on `main` via `#5`, not yet in published `0.1.0`):** 19 models verified bitwise across all validated 2D tables (16 in published `0.1.0` plus `BaldEagle g01/g12/g13` on `main`, spanning USGS, FEMA BLE, regional-watershed, and HEC examples up to 1.52 million cells, including `TXB3 g01` and 7.0.2-converted `Davis g02`); 1 model bitwise on one native 7.0.1 run with a 1-face native N-2 tie difference on a second native run (`TXB2 g01`); 1 model with open residuals (`regional-watershed Vermilion`: 6 L-1 long faces in `Faces Area Elevation` where Rust matches delivered 6.4.1, and 5 centroids); plus 2 in-scope FEMA BLE geometries whose public archives omit the original terrain/modifications and are not part of the bitwise parity claim (`LBSG_505 g06`, where a diagnostic 3-TIFF mosaic matches `295,311/295,350` cell-volume curves with `--stitch-tin-type-id 175` — 39 vertical equal-hash seam cells remaining — and `663,778/663,778` Stage 1 faces with `--sort legacy`; `LBSG_504 g05`, not run). **Regional-watershed East Coastal g03** also qualifies with storage-area associations. See the [RM-03 validation](docs/validation.md#33-regional-watershed-east-coastal-rw-elc-g03). **Refused by the scope guard, compared only under `--allow-unqualified-component` (5 models on `main`; 9 in published `0.1.0`):** `BaldEagle g06/g08/g10` and `Muncie g02/g04` (contain unqualified 1D river reaches/structures; 2D tables bitwise, with 7.0.1 `Muncie g04` region `Internal Cells` within-bin row order differing). **Controlled cases:** 83 cases across 9 workstreams (see per-workstream breakdown below). |
 | 2D/2D connections (weir and bridge-opening modes) | 7.0.1 and 7.0.2 | Native tables kept as stored; `2DBR *` and `Default Weir Connectivity` regenerated bitwise for comparison |
 | Mixed Storage Area + 2D geometries | 7.0.1 and 7.0.2 | 2D tables and `Geometry/Storage Areas/Polygon Area` on Bald Eagle g01, g12 and g13. Also regenerates storage-area Deficit & Constant infiltration and percent impervious for [RM-03](docs/validation.md#33-regional-watershed-east-coastal-rw-elc-g03). Retains authored volume-elevation curves and stored connection products. |
@@ -59,6 +60,28 @@ river/lateral components; `Bald Eagle g01` is now scope-accepted under mixed SA 
 - **T (2 cases, Bald Eagle g11 & g09, qualified):** Two-area roughness region on g11 (2D tables bitwise; region bins match in order and membership, with within-bin row order differing in 7.0.1); 120 ft coarse land cover `lc120` on g09 (bitwise with D-8).
 - **W (3 cases, Muncie g02 [override]):** Rotated ellipses (`w_rot`, `w_edge`, `w_multi`, 7.0.2; bitwise).
 - **R2 (3 cases, Bald Eagle g02 & g09 [qualified], Muncie g04 [override]):** `be-g02-clc` (bitwise across 1–16 workers), Muncie g04 7.0.2 regions (8/8 bitwise in both native 7.0.2 repeats, R2-1), and `be701-ga-starter` (D-2 default refusal + opt-in correction).
+
+## HEC-RAS 6.6 Legacy Model Support
+
+Use `build-hdf --target-ras-version 6.6` to build an English-unit geometry from authored
+text, a validated mesh-only handoff and the associated terrain and classification layers.
+The output carries `HEC-RAS 6.6 September 2024`. The default target remains 7.0.2.
+
+```text
+ras-preprocess build-hdf --target-ras-version 6.6 --prj Model.prj --geom Model.g01 --rasmap Model.rasmap --mesh-hdf Model.g01.mesh.hdf --out-hdf Model.g01.hdf
+```
+
+For an existing 6.6 geometry, use `ras-preprocess all Model.g01.hdf --require-supported-version --compare`.
+Add `--out tables` to prepare a bundle for `scripts/hdf_writeback.py` on a staged copy.
+The 6.6 writer computes intermediate face profiles in memory and omits them from the file.
+Their direct comparison reports `not-stored`. Modified terrain requires exact agreement
+with stored native face and cell tables before publication.
+
+[Qualification and mesh preparation](docs/validation.md#hec-ras-66-legacy-model-support)
+cover four cold builds, including the perimeter reader needed for Bald Eagle. Existing
+geometry replay covers additional regional models. The [limits](docs/known-gaps.md#hec-ras-66-legacy-model-support)
+include 1D river networks, pipes, unqualified connection layouts and modified terrain on a
+new mesh. Geometry files labelled 6.4.1, 6.3 or earlier remain refused.
 
 ## What is refused
 
@@ -191,7 +214,7 @@ subcommand, flag, report field and environment variable.
 The engine is verified by comparing its tables with the tables native HEC-RAS writes for the
 same geometry:
 
-1. Native HEC-RAS (7.0.1 or 7.0.2) preprocesses a public model, and the resulting geometry
+1. Native HEC-RAS (6.6 for legacy 2D, 7.0.1 or 7.0.2) preprocesses a public model, and the resulting geometry
    HDF is retained as a fixture.
 2. `ras-preprocess all --compare` (and the `pipes`, `structures` and `xs-htab` comparisons)
    recomputes every table from the geometry's inputs and compares it with the stored native
