@@ -25,10 +25,10 @@ must have the original 6.6 layout, without the three 7.x intermediate profile da
 
 Cold `build-hdf` accepts US Customary projects with an independent mesh and explicit
 `--target-ras-version 6.6`. It needs the source terrain and material layers. The cold
-route currently refuses the multiple-connection layouts in WA3 and WA5. The WA3 archive
+route currently refuses the multiple-connection layouts in both Amite projects. The WA3 archive
 also omits the external projection file named by RAS Mapper. Restoring the projected
 CRS from the terrain did not resolve that connection limitation. A stock fast-mesh
-0.2.0 run differed from native on 4 of 21 WA3 and 15 of 21 WA5 topology arrays.
+0.2.0 run differed from native on 4 of 21 topology arrays in WA3 and 15 of 21 in the second Amite project.
 
 For modified terrain, `all --out` checks the stored native face and cell products even
 when `--compare` is absent. Missing or differing reference products cause exit 3 before

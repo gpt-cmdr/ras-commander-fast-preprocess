@@ -71,7 +71,7 @@ storage polygon area. A dash means there was no such output.
 | Bald Eagle p19 g12, storage + 2D | 9/9 | 1/1 | exact |
 | Chippewa_2D p02 | 11/11 | — | exact |
 | WA3 g01 | 9/9 | — | exact |
-| WA5 g01 | 9/9 | — | exact |
+| Second Amite project g01 | 9/9 | — | exact |
 | MIDG02 g01 | 14/14 | 8/8 | exact |
 | UPGU3 g01 | 14/14 | 8/8 | exact |
 
