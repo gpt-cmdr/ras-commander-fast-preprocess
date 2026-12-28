@@ -2345,3 +2345,53 @@ fn diagnostic_deck_only_fixture_remains_refused_in_production() {
     assert_eq!(diag_json["status"], "unqualified");
     assert_eq!(diag_json["mode"], "diagnostic-comparison");
 }
+
+#[test]
+fn legacy_66_refuses_river_tables_even_with_diagnostic_override() {
+    // The version check accepts a padded label, so the scope check must too.
+    for label in ["HEC-RAS 6.6 September 2024", " HEC-RAS 6.6 September 2024 "] {
+        legacy_66_river_refusal(label);
+    }
+}
+
+fn legacy_66_river_refusal(label: &str) {
+    let dir = tempfile::tempdir().unwrap();
+    let path = synthetic_labelled(
+        dir.path(),
+        &[
+            ("Geometry/River Centerlines/Attributes", 1),
+            ("Geometry/Cross Sections/Attributes", 3),
+        ],
+        label,
+    );
+    for command in ["stage1", "stage4", "all"] {
+        for allow in [false, true] {
+            let mut cmd = bin();
+            if allow {
+                cmd.args(["--allow-unqualified-component", "all"]);
+            }
+            let dest = dir.path().join("out");
+            let out = cmd
+                .args(["--require-supported-version", command])
+                .arg(&path)
+                .arg("--out")
+                .arg(&dest)
+                .output()
+                .unwrap();
+            assert_eq!(
+                out.status.code(),
+                Some(EXIT_REFUSED),
+                "{}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+            let report = json(&out);
+            assert_eq!(report["wrote"], false);
+            assert!(report["version_warning"].is_null());
+            assert_eq!(
+                refused_ids(&report),
+                vec![("river-reaches".into(), 1), ("cross-sections".into(), 3)]
+            );
+            assert!(!dest.exists());
+        }
+    }
+}

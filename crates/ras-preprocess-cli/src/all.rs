@@ -39,7 +39,6 @@ use ras_commander_fast_preprocess_stage4::resample::{
 use ras_commander_fast_preprocess_stage4::stage1::{
     Stage1Params, StoredStitchTin, run_area_stage1,
 };
-use ras_commander_fast_preprocess_stage4::stage1_eval::compare_profiles;
 use ras_commander_fast_preprocess_stage4::sweep::run_area_stages_1_and_4_with;
 use ras_commander_fast_preprocess_stage4::{DEFAULT_CACHE_BYTES, Terrain, run_area_with};
 use ras_commander_fast_preprocess_terrain::stage2::{
@@ -618,7 +617,7 @@ fn run_impl(
             sec.insert(k.into(), json!(t.elapsed().as_secs_f64()));
             t = Instant::now();
         };
-        let parts = if args.compare {
+        let parts = if args.compare || (version.legacy_2d() && args.out.is_some()) {
             AreaParts::ALL
         } else {
             AreaParts::TOPOLOGY
@@ -651,7 +650,9 @@ fn run_impl(
         let terrain = scope.terrain_result(
             Terrain::open_with(
                 &terrain_hdf,
-                corrections.terrain_options(args.cache_mib << 20),
+                corrections
+                    .terrain_options(args.cache_mib << 20)
+                    .with_legacy_66(version.legacy_2d()),
             )
             .with_context(|| format!("opening terrain {}", terrain_hdf.display())),
             &args.g_hdf,
@@ -810,7 +811,7 @@ fn run_impl(
         if args.compare {
             parity.insert(
                 "stage1".into(),
-                serde_json::to_value(compare_profiles(&s1, &area, false, 5))?,
+                crate::stage1::profile_comparison(&version, &s1, &area, false, 5)?,
             );
             parity.insert(
                 "stage2_cell_n".into(),
@@ -846,20 +847,45 @@ fn run_impl(
                 "stage4".into(),
                 serde_json::to_value(compare_stage4(&s4, &area))?,
             );
-            area.faces_minimum_elevation = native_face_min;
             lap(&mut sec, "compare");
+        }
+        area.faces_minimum_elevation = native_face_min;
+
+        // 6.6 stores no face profiles. On modified terrain its downstream
+        // curves can differ from 7.x even with the same mesh and rasters.
+        // Never publish that replay until the native face and cell products
+        // agree. A comparison without --out remains available for diagnosis.
+        if version.legacy_2d()
+            && args.out.is_some()
+            && terrain.modifications.is_some()
+            && !legacy_terrain_matches(&area, &s3, &s4)
+        {
+            let error = ras_commander_fast_preprocess_stage4::terrain::TerrainError::UnsupportedModification(
+                format!("{name}: modified HEC-RAS 6.6 terrain requires bitwise agreement with stored native face and cell tables. Run all --compare without --out for diagnostics")
+            );
+            return scope.terrain_result(
+                Err(error.into()),
+                &args.g_hdf,
+                "all",
+                &version,
+                args.report.as_deref(),
+            );
         }
 
         if let Some(b) = bundle.as_mut() {
             let i = |v: &[[i32; 2]]| v.as_flattened().to_vec();
-            b.i32s(name, "Faces Profile Info", 1, &i(&s1.profile_info), 2)?;
-            b.f32s(
-                name,
-                "Faces Profile Values",
-                1,
-                s1.profile_values.as_flattened(),
-                2,
-            )?;
+            // The Stage 1 intermediates feed Stages 3 and 4 in both layouts.
+            // Only 7.x has targets for these three datasets in the geometry HDF.
+            if !version.legacy_2d() {
+                b.i32s(name, "Faces Profile Info", 1, &i(&s1.profile_info), 2)?;
+                b.f32s(
+                    name,
+                    "Faces Profile Values",
+                    1,
+                    s1.profile_values.as_flattened(),
+                    2,
+                )?;
+            }
             b.f32s(name, "Cells Center Manning's n", 2, &s2.cell_n, 1)?;
             let mut families = Vec::new();
             for fam in &s2.families {
@@ -915,7 +941,9 @@ fn run_impl(
             )?;
             b.f32s(name, "Cells Surface Area", 4, &s4.surface_area, 1)?;
             b.f32s(name, "Cells Minimum Elevation", 4, &s4.minimum_elevation, 1)?;
-            b.f32s(name, "FacePoints Elevation", 4, &s1.facepoints_elevation, 1)?;
+            if !version.legacy_2d() {
+                b.f32s(name, "FacePoints Elevation", 4, &s1.facepoints_elevation, 1)?;
+            }
             manifest_areas.push(json!({
                 "area": name,
                 "families": families,
@@ -967,7 +995,7 @@ fn run_impl(
     if let Some(r) = &regions {
         use ras_commander_fast_preprocess_terrain::regions::LandCoverRegions;
         let allow_within_bin_order = args.region_oracle_version.map_or(
-            version.file_version.as_deref() == Some(crate::version::SUPPORTED_FILE_VERSIONS[0]),
+            version.file_version.as_deref() == Some(crate::version::V701),
             |release| release == RegionOracleVersion::V701,
         );
         let mut parity = serde_json::Map::new();
@@ -1460,6 +1488,52 @@ fn compare_f64(rust: &[f64], native: Option<&[f64]>) -> Value {
         }
     }
     json!({"values": rust.len(), "bitwise": eq, "max_ulp": max_ulp, "max_abs": max_abs, "first_differing": first})
+}
+
+fn same_bits(values: &[f32], stored: Option<&[f32]>) -> bool {
+    stored.is_some_and(|other| {
+        values
+            .iter()
+            .map(|v| v.to_bits())
+            .eq(other.iter().map(|v| v.to_bits()))
+    })
+}
+
+fn legacy_terrain_matches(
+    area: &Area2D,
+    faces: &ras_commander_fast_preprocess_core::PackedFaceTables,
+    cells: &ras_commander_fast_preprocess_stage4::pipeline::AreaStage4,
+) -> bool {
+    area.faces_area_elevation.as_ref().is_some_and(|stored| {
+        faces.info == stored.info
+            && same_bits(
+                faces.values.as_flattened(),
+                Some(stored.values.as_flattened()),
+            )
+    }) && same_bits(
+        &faces.minimum_elevation,
+        area.faces_minimum_elevation.as_deref(),
+    ) && same_bits(
+        &faces.low_elevation_centroid,
+        area.faces_low_elevation_centroid.as_deref(),
+    ) && area.cells_volume_elevation.as_ref().is_some_and(|stored| {
+        cells.volume_info == stored.info
+            && same_bits(
+                cells.volume_values.as_flattened(),
+                Some(stored.values.as_flattened()),
+            )
+    }) && same_bits(
+        &cells.minimum_elevation,
+        area.cells_minimum_elevation.as_deref(),
+    ) && same_bits(&cells.surface_area, area.cells_surface_area.as_deref())
+}
+
+#[test]
+fn legacy_terrain_requires_matching_bits_and_lengths() {
+    assert!(same_bits(&[0.0, 1.0], Some(&[0.0, 1.0])));
+    assert!(!same_bits(&[0.0], Some(&[-0.0])));
+    assert!(!same_bits(&[0.0], Some(&[0.0, 1.0])));
+    assert!(!same_bits(&[], None));
 }
 
 /// Stage 3 against the stored native face tables: faces whose row count and every value are

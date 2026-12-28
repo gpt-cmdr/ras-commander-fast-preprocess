@@ -49,13 +49,14 @@ pub struct GateGroup {
 impl Connection {
     #[cfg(test)]
     pub(super) fn parse(lines: &[&str], heading: &str) -> Result<Self> {
-        Self::parse_with_storage(lines, heading, None)
+        Self::parse_with_storage(lines, heading, None, false)
     }
 
     pub(super) fn parse_with_storage(
         lines: &[&str],
         heading: &str,
         storage: Option<&str>,
+        legacy: bool,
     ) -> Result<Self> {
         let name = heading
             .split(',')
@@ -116,7 +117,8 @@ impl Connection {
         };
         let internal_weir = !has_storage && same_area;
         ensure!(
-            gate.is_none() == internal_weir,
+            gate.is_none() == internal_weir
+                || (legacy && storage.is_none() && same_area && !use_rc && gate.is_some()),
             "{name}: expected a single gated outlet or an ungated same-area weir"
         );
         let crest = fixed::<8>(lines, "Conn Weir SE=", 2)?
@@ -352,8 +354,8 @@ mod tests {
                 "Conn Use RC Family=True",
                 card,
             ];
-            let error =
-                Connection::parse_with_storage(&lines, "Levee", Some("Storage")).unwrap_err();
+            let error = Connection::parse_with_storage(&lines, "Levee", Some("Storage"), false)
+                .unwrap_err();
             assert!(error.to_string().contains(message), "{card}: {error}");
         }
     }

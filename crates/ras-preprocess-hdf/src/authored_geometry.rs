@@ -131,6 +131,21 @@ impl Geometry {
 
     /// Parse a geometry with one separately validated storage area.
     pub fn parse_with_storage(text: &str, units: Units, storage: Option<&str>) -> Result<Self> {
+        Self::parse_for_release(text, units, storage, false)
+    }
+
+    /// Read the 6.6 gated same-area weir layout in addition to ordinary
+    /// weir and storage connections. Keep the 7.x parser's scope separate.
+    pub fn parse_legacy_66(text: &str, units: Units, storage: Option<&str>) -> Result<Self> {
+        Self::parse_for_release(text, units, storage, true)
+    }
+
+    fn parse_for_release(
+        text: &str,
+        units: Units,
+        storage: Option<&str>,
+        legacy: bool,
+    ) -> Result<Self> {
         let lines: Vec<_> = text.lines().collect();
         let title = required(&lines, "Geom Title=")?.to_string();
         let [xmin, xmax, ymax, ymin] =
@@ -167,6 +182,7 @@ impl Geometry {
                     &section(&lines, i),
                     name,
                     storage,
+                    legacy,
                 )?);
             } else if let Some(name) = line.strip_prefix("BC Line Name=") {
                 boundary_lines.push(BoundaryLine::parse(&section(&lines, i), name)?);

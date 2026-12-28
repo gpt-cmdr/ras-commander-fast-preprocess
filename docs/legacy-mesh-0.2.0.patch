@@ -1,0 +1,52 @@
+--- a/src/gtext.rs
++++ b/src/gtext.rs
+@@ -303,7 +303,15 @@
+     line_no: usize,
+     limit: usize,
+     out: &mut Vec<f64>,
++    perimeter: bool,
+ ) -> Result<(), GtextError> {
++    let parse_decimal = |text: &str| {
++        if perimeter {
++            legacy_perimeter_decimal::parse_hec702_f64(text).ok()
++        } else {
++            parse_hec_f64(text)
++        }
++    };
+     let mut taken = 0usize;
+     if line.is_ascii() {
+         for chunk in line.as_bytes().chunks(FIELD_WIDTH) {
+@@ -316,7 +324,7 @@
+             if t.is_empty() {
+                 continue;
+             }
+-            let v = parse_hec_f64(t).ok_or_else(|| GtextError::BadNumber {
++            let v = parse_decimal(t).ok_or_else(|| GtextError::BadNumber {
+                 line: line_no,
+                 field: field.to_string(),
+             })?;
+@@ -334,7 +342,7 @@
+             if t.is_empty() {
+                 continue;
+             }
+-            let v = parse_hec_f64(t).ok_or_else(|| GtextError::BadNumber {
++            let v = parse_decimal(t).ok_or_else(|| GtextError::BadNumber {
+                 line: line_no,
+                 field: field.clone(),
+             })?;
+@@ -384,7 +392,7 @@
+             let mut buf = Vec::with_capacity(cap);
+             for offset in range {
+                 let idx = start + offset;
+-                parse_fixed_line(lines[idx], idx + 1, line_limits[offset], &mut buf)?;
++                parse_fixed_line(lines[idx], idx + 1, line_limits[offset], &mut buf, key == "Storage Area Surface Line")?;
+             }
+             Ok(buf)
+         });
+@@ -855,3 +863,6 @@
+         assert!(matches!(e1, GtextError::BadNumber { line: 1203, .. }));
+     }
+ }
++
++#[path = "legacy_perimeter_decimal.rs"]
++mod legacy_perimeter_decimal;

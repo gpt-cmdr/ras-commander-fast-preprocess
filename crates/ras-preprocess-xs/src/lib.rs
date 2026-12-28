@@ -39,7 +39,7 @@ pub use slices::{SliceEvaluator, SliceRow};
 mod native_trig;
 pub use native_trig::{native_acosf, native_asinf, native_cosf, native_sinf};
 mod placeholder;
-pub use placeholder::pure_2d_tables;
+pub use placeholder::{pure_2d_legacy_66_tables, pure_2d_tables};
 mod power;
 pub use power::{PowerBody, native_powf, power_body, powf_l9, powf_legacy, set_power_body};
 mod properties;

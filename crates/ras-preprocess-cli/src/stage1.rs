@@ -24,6 +24,26 @@ use ras_commander_fast_preprocess_stage4::stage1_eval::{
 };
 use ras_commander_fast_preprocess_stage4::{DEFAULT_CACHE_BYTES, Terrain};
 
+/// 6.6 computes profiles internally but does not persist them. Zero percent
+/// agreement would imply mismatches even though no native comparison exists.
+pub(crate) fn profile_comparison(
+    version: &crate::version::VersionCheck,
+    result: &ras_commander_fast_preprocess_stage4::stage1::AreaStage1,
+    area: &ras_commander_fast_preprocess_hdf::Area2D,
+    exclude_tin: bool,
+    diffs: usize,
+) -> serde_json::Result<serde_json::Value> {
+    if version.legacy_2d() && area.faces_profile.is_none() {
+        return Ok(serde_json::json!({
+            "status": "not-stored",
+            "faces": result.profile_info.len(),
+            "faces_compared": 0,
+            "rust_points": result.profile_values.len(),
+        }));
+    }
+    serde_json::to_value(compare_profiles(result, area, exclude_tin, diffs))
+}
+
 #[derive(Clone, Copy, Debug, ValueEnum)]
 pub enum Sort {
     Introsort,
@@ -179,7 +199,9 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
         let terrain = scope.terrain_result(
             Terrain::open_with(
                 &terrain_hdf,
-                corrections.terrain_options(args.cache_mib << 20),
+                corrections
+                    .terrain_options(args.cache_mib << 20)
+                    .with_legacy_66(version.legacy_2d()),
             )
             .with_context(|| format!("opening terrain {}", terrain_hdf.display())),
             &args.g_hdf,
@@ -225,8 +247,7 @@ pub fn run(args: &Args, common: &crate::Common) -> anyhow::Result<()> {
             "run": r.report,
         });
         if args.compare || args.chain_stage3 {
-            let parity = compare_profiles(&r, &area, true, args.diffs);
-            rep["parity"] = serde_json::to_value(&parity)?;
+            rep["parity"] = profile_comparison(&version, &r, &area, true, args.diffs)?;
         }
         if args.chain_stage3 {
             let (units, _) = resolve_units(args.units, true, area.root.is_us_customary());

@@ -38,7 +38,7 @@ use ras_commander_fast_preprocess_structures::{
 };
 use serde_json::{Value, json};
 
-use crate::version::VersionCheck;
+use crate::version::{V66, V702, VersionCheck};
 
 /// Read when `--allow-unqualified-component` is not given (validation scripts).
 pub const ALLOW_ENV: &str = "RAS_PREPROCESS_ALLOW_UNQUALIFIED_COMPONENTS";
@@ -90,7 +90,7 @@ pub const SA_2D_REASON: &str = "sa-2d-refused";
 ///   [`Scope::sa_2d_qualified`], issue #2): `all` computes the 2D tables and
 ///   `Geometry/Storage Areas/Polygon Area`, keeping authored `Volume Elevation` curves,
 ///   `Default Weir Connectivity`, and `GeomPreprocess` as stored. Validated bitwise on Bald Eagle
-///   g01, g12, and g13 in both HEC-RAS 7.0.1 and 7.0.2 (and the ELC 2D tables). Like pure 2D and
+///   g01, g12, and g13 in both HEC-RAS 7.0.1 and 7.0.2, and g12 in HEC-RAS 6.6. Like pure 2D and
 ///   `2d-connections`, root `File Version` warnings and strict `--require-supported-version`
 ///   enforcement are handled by [`crate::version`]. RAS Mapper recomputes can retain 6.x labels.
 ///   Completed US survey foot geometries can also regenerate Deficit & Constant infiltration
@@ -154,7 +154,7 @@ pub const XS_COMPONENTS: [Component; 7] = [
 ];
 
 /// The only `File Version` label in which the engine accepts 1D river components.
-pub const XS_FILE_VERSION: &str = "HEC-RAS 7.0.2 October 2026";
+pub const XS_FILE_VERSION: &str = V702;
 
 pub(crate) fn flow_area_count(g: &GeometryHdf) -> anyhow::Result<usize> {
     let group_count = match g.area_names() {
@@ -792,7 +792,7 @@ pub const PIPE_COMPONENTS: [Component; 3] = [
 ];
 
 /// The only `File Version` label in which the engine accepts pipe-network components.
-pub const PIPE_FILE_VERSION: &str = "HEC-RAS 7.0.2 October 2026";
+pub const PIPE_FILE_VERSION: &str = V702;
 
 /// The `refused` record's `reason` for a pipe network in a geometry not labelled 7.0.2.
 pub const PIPE_VERSION_REASON: &str = "pipe-network-file-version";
@@ -956,11 +956,15 @@ impl Scope {
     ) -> anyhow::Result<Self> {
         let features = features::scan(g)?;
         let file_version = g.root_attributes()?.file_version;
+        // A diagnostic component override cannot qualify legacy 1D or structure layouts.
+        // The version check accepts a padded label, so this must recognize one too.
+        let legacy = VersionCheck::classify(g.path(), file_version.as_deref()).legacy_2d();
+        let allow = if legacy { &[][..] } else { allow };
         let area_count = flow_area_count(g)?;
         let has_2d_areas = area_count != 0;
         let mixed_sa_2d = is_mixed_sa_2d(&features, has_2d_areas);
         // The 1D river components are qualified only in a 1D-only 7.0.2 geometry; pure SA + 2D
-        // geometries (no 1D river components) are qualified in both 7.0.1 and 7.0.2 subject to
+        // geometries (no 1D river components) are qualified in 6.6, 7.0.1 and 7.0.2 subject to
         // `sa_2d_refusals`.
         let mixed_bridge = accept_mixed
             && allow.is_empty()
@@ -998,6 +1002,14 @@ impl Scope {
                 one_d_sa,
                 storage_association_replay,
             ) {
+                Ok(products) if legacy && !products.datasets.is_empty() => {
+                    all_sa_2d_refusals.push(Sa2dRefusalItem {
+                        component: Component::StorageAreas,
+                        reason:
+                            "storage-area associations require native preprocessing in HEC-RAS 6.6"
+                                .into(),
+                    })
+                }
                 Ok(products) => storage_associations = products,
                 Err(error) => all_sa_2d_refusals.push(Sa2dRefusalItem {
                     component: Component::StorageAreas,
@@ -1172,7 +1184,17 @@ impl Scope {
             // conditional: see [`QUALIFIED`]).
             obj.insert(
                 "qualified_components".into(),
-                json!(QUALIFIED.iter().map(|c| c.id()).collect::<Vec<_>>()),
+                json!(
+                    QUALIFIED
+                        .iter()
+                        .filter(|&&c| {
+                            obj.get("file_version").and_then(Value::as_str) != Some(V66)
+                                || c == Component::TwoDConnections
+                                || SA_COMPONENTS.contains(&c)
+                        })
+                        .map(|c| c.id())
+                        .collect::<Vec<_>>()
+                ),
             );
             obj.insert("refused".into(), self.refusal(g_hdf).unwrap_or(Value::Null));
             obj.insert(

@@ -35,6 +35,16 @@ use serde_json::json;
 
 use crate::{Common, all, scope};
 
+/// The topology input is independent of the hydraulic output layout.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, clap::ValueEnum)]
+enum Target {
+    #[value(name = "6.6")]
+    Legacy66,
+    #[default]
+    #[value(name = "7.0.2")]
+    V702,
+}
+
 #[derive(Debug, ClapArgs)]
 pub struct Args {
     /// Authored HEC-RAS project file.
@@ -49,6 +59,9 @@ pub struct Args {
     /// HEC-RAS 7.0.2 mesh-only handoff. Required for 2D.
     #[arg(long)]
     mesh_hdf: Option<PathBuf>,
+    /// Target geometry format. 6.6 supports qualified US Customary 2D geometries only.
+    #[arg(long, value_enum, default_value = "7.0.2")]
+    target_ras_version: Target,
     /// New geometry HDF file.
     #[arg(long)]
     out_hdf: PathBuf,
@@ -155,9 +168,20 @@ fn prepare_geometry(
         .context("2D build-hdf requires --rasmap")?;
     let project = Project::read(&args.prj)?;
     project_geometry(&project, &args.geom)?;
+    let legacy = args.target_ras_version == Target::Legacy66;
+    if legacy {
+        ensure!(
+            project.units != ras_commander_fast_preprocess_hdf::authored_geometry::Units::Si,
+            "HEC-RAS 6.6 cold builds require US Customary units"
+        );
+    }
     let storage_name = storage_area.as_ref().map(|area| area.name.as_str());
-    let mut geometry = Geometry::parse_with_storage(authored, project.units, storage_name)
-        .with_context(|| format!("parsing {}", args.geom.display()))?;
+    let mut geometry = if legacy {
+        Geometry::parse_legacy_66(authored, project.units, storage_name)
+    } else {
+        Geometry::parse_with_storage(authored, project.units, storage_name)
+    }
+    .with_context(|| format!("parsing {}", args.geom.display()))?;
     let mapper = if mixed_river {
         MapperProject::read_mixed_river(rasmap)?
     } else {
@@ -208,7 +232,11 @@ fn prepare_geometry(
         .map(|a| a.name.clone())
         .collect::<Vec<_>>();
     let mesh = MeshHdf::open_native_702(mesh_hdf, &area_names)?;
-    let mut hdf = scaffold::compile(&project, &geometry, &mesh, mapper.projection.as_deref())?;
+    let mut hdf = if legacy {
+        scaffold::compile_legacy_66(&project, &geometry, &mesh, mapper.projection.as_deref())?
+    } else {
+        scaffold::compile(&project, &geometry, &mesh, mapper.projection.as_deref())?
+    };
     ensure!(
         storage_area.is_some() || geometry.connections.len() <= 1,
         "multiple connections require the qualified storage-area layout"
@@ -237,7 +265,9 @@ fn prepare_geometry(
             node,
             primary_storage.as_deref(),
         )?;
-        add_weir_connectivity(&mut hdf, &args.geom)?;
+        if !legacy {
+            add_weir_connectivity(&mut hdf, &args.geom)?;
+        }
     }
     add_bindings(&mut hdf, &mapper, args)?;
     let binding_hdf = project_hdf_path(args);
@@ -258,9 +288,11 @@ fn prepare_geometry(
             .context("authored calibration regions were not compiled")?;
         products::add_authored_regions(&mut hdf, &regions)?;
     }
-    let storage_base_table = primary_storage.is_some() && layer_classes.is_some();
+    // A bound 6.6 material layer includes its calibration table even when
+    // every class inherits its unmodified roughness from the layer.
+    let base_table = (legacy || primary_storage.is_some()) && layer_classes.is_some();
     if geometry.land_cover.regions.is_empty()
-        && (storage_base_table || !geometry.land_cover.base.is_empty())
+        && (base_table || !geometry.land_cover.base.is_empty())
     {
         let mut classes = if let Some(names) = &layer_classes {
             names.clone()
@@ -297,6 +329,13 @@ fn prepare_geometry(
 }
 
 fn lc_hashes(file: &File, geometry: &Geometry, classes: &[String]) -> Result<Vec<[u8; 32]>> {
+    // When upgrading 5.0x text, 6.6 hashes the class names with an
+    // unspecified base array even when the final calibration table contains
+    // saved values. This affects completion metadata, never Manning's n.
+    if scaffold::is_legacy_66(file) && geometry.program_version.starts_with("5.0") {
+        let hash = lc_hash::calibration_hash(file, &geometry.land_cover, classes, false)?;
+        return Ok(vec![hash; geometry.areas.len()]);
+    }
     let saved = lc_hash::calibration_hash(file, &geometry.land_cover, classes, true)?;
     if geometry.areas.len() == 1 {
         return Ok(vec![saved]);
@@ -607,6 +646,7 @@ mod tests {
             geom,
             rasmap: Some(dir.join("Model.rasmap")),
             mesh_hdf: Some(dir.join("Model.mesh.hdf")),
+            target_ras_version: Target::V702,
             out_hdf: dir.join("Model.g01.hdf"),
             terrain: None,
             land_cover: None,
@@ -792,5 +832,46 @@ mod tests {
         assert!(dates.get("Infiltration").is_some());
         assert!(dates.get("Percent Impervious").is_some());
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod target_tests {
+    use super::*;
+
+    #[derive(Parser)]
+    struct Command {
+        #[command(flatten)]
+        build: Args,
+    }
+
+    #[test]
+    fn build_target_defaults_to_702_and_requires_an_explicit_66() {
+        let parse = |extra: &[&str]| {
+            Command::try_parse_from(
+                [
+                    "build-hdf",
+                    "--prj",
+                    "P.prj",
+                    "--geom",
+                    "P.g01",
+                    "--out-hdf",
+                    "new.hdf",
+                ]
+                .into_iter()
+                .chain(extra.iter().copied()),
+            )
+        };
+        assert_eq!(parse(&[]).unwrap().build.target_ras_version, Target::V702);
+        assert_eq!(
+            parse(&["--target-ras-version", "6.6"])
+                .unwrap()
+                .build
+                .target_ras_version,
+            Target::Legacy66
+        );
+        for v in ["6.3", "6.4.1", "6.5", "6.6.1", "7.0.1"] {
+            assert!(parse(&["--target-ras-version", v]).is_err());
+        }
     }
 }

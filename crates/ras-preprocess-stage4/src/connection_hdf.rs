@@ -106,6 +106,7 @@ fn append_connection(
     profile_start: i32,
     profile_end: i32,
 ) -> io::Result<()> {
+    let legacy = crate::scaffold::is_legacy_66(file);
     let groupname = if conn.upstream == conn.downstream {
         format!("{}, {}", conn.upstream, conn.name)
     } else {
@@ -160,7 +161,7 @@ fn append_connection(
         ("Hagers Slope", F(NAN)),
         ("Hagers Angle", F(NAN)),
         ("Hagers Radius", F(NAN)),
-        ("Use WS for Weir Reference", B(true)),
+        ("Use WS for Weir Reference", B(!legacy)),
         ("Pilot Flow", F(NAN)),
         ("Culvert Groups", I(0)),
         ("Culverts Flap Gates", I(0)),
@@ -184,10 +185,31 @@ fn append_connection(
         ("Pier Skew", F(0.0)),
         ("BR Contraction", F(0.3)),
         ("BR Expansion", F(0.5)),
-        ("BR Opening K", F(0.08)),
-        ("BR Opening Elev", F(NAN)),
-        ("BR Overtopping K", F(0.25)),
-        ("BR Overtopping Elev", F(NAN)),
+        (if legacy { "BR Pier K" } else { "BR Opening K" }, F(0.08)),
+        (
+            if legacy {
+                "BR Pier Elev"
+            } else {
+                "BR Opening Elev"
+            },
+            F(NAN),
+        ),
+        (
+            if legacy {
+                "BR Struct K"
+            } else {
+                "BR Overtopping K"
+            },
+            F(0.25),
+        ),
+        (
+            if legacy {
+                "BR Struct Elev"
+            } else {
+                "BR Overtopping Elev"
+            },
+            F(NAN),
+        ),
         ("BR Struct Mann", F(0.016)),
         ("BR US Left Bank", F(NAN)),
         ("BR US Right Bank", F(NAN)),
@@ -213,7 +235,7 @@ fn append_connection(
         ("Default Centerline", B(false)),
     ];
     append_rows(file, records(&format!("{PATH}/Attributes"), &[&attrs])?);
-    let bridge_defaults = [
+    let mut bridge_defaults = vec![
         ("Structure ID", I(id)),
         ("Method", I(0)),
         ("Low Standard Step", B(true)),
@@ -252,6 +274,9 @@ fn append_connection(
         ("Submerged Inlet-Outlet Cd", F(0.8)),
         ("Low Cord Weir Check", F(NAN)),
     ];
+    if legacy {
+        bridge_defaults.retain(|(key, _)| *key != "Momentum General");
+    }
     append_rows(
         file,
         records(
@@ -371,7 +396,7 @@ fn append_gates(file: &mut File, conn: &Connection, gate: &GateGroup, id: i32) -
 }
 
 pub(crate) fn append_gate_records(file: &mut File, gate: &GateGroup, id: i32) -> io::Result<()> {
-    let gate_data = [
+    let mut gate_data = vec![
         ("Structure ID", I(id)),
         ("Name", S(&gate.name, 12)),
         ("Width", F(gate.width)),
@@ -400,6 +425,9 @@ pub(crate) fn append_gate_records(file: &mut File, gate: &GateGroup, id: i32) ->
             I(i32::try_from(gate.openings.len()).map_err(invalid)?),
         ),
     ];
+    if crate::scaffold::is_legacy_66(file) {
+        gate_data.retain(|(key, _)| *key != "Use Momentum");
+    }
     file.datasets.push(records(
         &format!("{PATH}/Gate Groups/Attributes"),
         &[&gate_data],
