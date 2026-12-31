@@ -6,6 +6,27 @@ behaviour or the command-line interface.
 
 ## [Unreleased]
 
+### Added
+
+- **2D internal and external boundary condition line typing in `build-hdf`:**
+  Classify 2D boundary condition lines against the 2D flow area perimeter as
+  `Internal` or `External`, emit native `Internal Cells`, `Internal Faces`, and
+  `External Faces` bindings (with CCW perimeter-station offset refinement), and
+  refuse fail-closed on perimeter crossings, reflex-vertex contacts, perimeter
+  or external face collisions on internal walks, and positive-length external
+  face overlaps.
+- **Automatic infiltration layer discovery and `--no-infiltration` in
+  `build-hdf`:** Auto-discover a single infiltration layer from `.rasmap` via
+  root HDF `LC Type` (ignoring plain `Soils` dependencies), emit a stderr
+  notice and `infiltration_auto_discovered` receipt entry when selected
+  automatically, support explicit `--no-infiltration` opt-out, and refuse
+  fail-closed on missing, corrupt, or ambiguous classification layers.
+- **Stale mesh and lock consistency checks in `build-hdf`:** Validate authored
+  `Storage Area 2D Points` against mesh `Cell Points`, refuse contradictory
+  duplicate `2D Locked=` entries, and accept older `fast-mesh 0.2.0` standalone
+  envelopes carrying `Locked = 1` paired with unlocked authored text (`Locked =
+  0`) when all other area attributes match identically.
+
 ### Changed
 
 - `hdf5-reader` (and `hdf5-core`) moves from 0.12.1 to 0.13.1, the version
@@ -17,6 +38,11 @@ behaviour or the command-line interface.
 
 ### Fixed
 
+- `build-hdf` now anchors relative CLI paths (`--prj`, `--geom`, `--rasmap`,
+  `--mesh-hdf`, `--out-hdf`) against the working directory so parent-relative
+  (`../`) references in `.rasmap` and layer HDFs resolve reliably, and rebases
+  relative `* Filename` bindings against `--out-hdf`'s parent directory when
+  `.rasmap` and `--out-hdf` live in different folders.
 - Terrain modifications: a control-point layer whose points all sit within a tiny area no longer
   exhausts memory. The control-point quadtree stores only the bins that contain points. Results
   for ordinary layers do not change.

@@ -2333,30 +2333,40 @@ clean-room unit regression suites:
   Cells`, `Internal Faces` (with `.NET` NaN `0xffc00000` stations), `External
   Faces` (including CCW perimeter-station offset rounding at facepoint
   endpoints), and polylines. Synthetic unit tests cover mixed internal/external
-  areas, bent and diagonal internal polylines, internal-only and external-only
-  table omission, adjacent external lines meeting at a shared facepoint or
-  mid-face, single wrap-around external lines, and fail-closed refusals for
-  perimeter crossings, reflex-vertex contacts, incomplete internal walks, and
-  positive-length external face overlaps.
-- **Automatic infiltration layer discovery:** On native HEC-RAS 7.0.2 2D SCS
-  Curve Number geometries built without `--infiltration`, `build-hdf`
-  auto-discovered the `.rasmap` infiltration layer via root `LC Type` while
-  excluding the plain `Soils` virtual dependency, matching all six
-  `Infiltration` datasets bitwise (`107/109` datasets bitwise on the
-  external-only capture and `109/111` on the internal-inflow capture). Unit
-  tests cover single-layer auto-discovery, broken-dataset refusal via root
-  `LC Type` inspection, missing custom-named classification refusal, plain
-  `Soils` exclusion, ambiguous multi-layer refusal, and explicit
-  `--infiltration` selection.
-- **Standalone `fast-mesh` `(1, 0)` `Locked` envelope agreement:** Validated on
-  a standalone `fast-mesh` envelope carrying `Locked = 1` paired with unlocked
-  authored `.g##` text (`Locked = 0`) against the native 7.0.2 reference:
-  `build-hdf` accepted the `(1, 0)` lock pair when all other 70 bytes of every
-  area attribute row matched identically, wrote `Locked = 0` matching native,
-  and preserved `107/109` bitwise dataset parity (`<= 2e-9 ft` on the two
-  text-parsed coordinate tables). Unit and CLI tests confirm that `(0, 1)`
-  (authored locked vs. unlocked envelope), `Locked > 1`, and any non-`Locked`
-  attribute mismatch remain refused fail-closed before writing.
+  areas, tight U-bend, short-excursion, bent, and diagonal internal polylines,
+  internal-only and external-only table omission, adjacent external lines
+  meeting at a shared facepoint or mid-face, single wrap-around external lines,
+  and fail-closed refusals for perimeter crossings, reflex-vertex contacts,
+  internal walks touching perimeter or external faces, incomplete internal
+  walks, and positive-length external face overlaps.
+- **Automatic infiltration layer discovery and `--no-infiltration`:** On native
+  HEC-RAS 7.0.2 2D SCS Curve Number geometries built without `--infiltration`,
+  `build-hdf` auto-discovered the `.rasmap` infiltration layer via root
+  `LC Type` while excluding the plain `Soils` virtual dependency, matching all
+  six `Infiltration` datasets bitwise (`107/109` datasets bitwise on the
+  external-only capture and `109/111` on the internal-inflow capture), emitting
+  a stderr notice, and recording `infiltration_auto_discovered` in the JSON
+  receipt. Unit and CLI tests cover single-layer auto-discovery, explicit
+  `--no-infiltration` opt-out (mutually exclusive with `--infiltration`),
+  broken-dataset and corrupt-HDF refusal via root `LC Type` inspection, missing
+  custom-named classification refusal, plain `Soils` exclusion, ambiguous
+  multi-layer refusal, and explicit `--infiltration` selection.
+- **Standalone `fast-mesh` `(1, 0)` `Locked` envelope agreement and stale-mesh
+  rejection:** Validated on a standalone `fast-mesh 0.2.0` envelope carrying
+  `Locked = 1` paired with unlocked authored `.g##` text (`Locked = 0`) against
+  the native 7.0.2 reference: `build-hdf` accepted the `(1, 0)` lock pair when
+  all other 70 bytes of every area attribute row matched identically, wrote
+  `Locked = 0` matching native, and preserved `107/109` bitwise dataset parity
+  (`<= 2e-9 ft` on the two text-parsed coordinate tables). Unit and CLI tests
+  confirm that `(0, 1)` (authored locked vs. unlocked envelope), contradictory
+  duplicate `2D Locked=` lines, `Locked > 1`, stale meshes whose `Cell Points`
+  differ from authored `Storage Area 2D Points`, and any non-`Locked` attribute
+  mismatch remain refused fail-closed before writing.
+- **Relative CLI paths and cross-directory `.rasmap` bindings:** Unit and CLI
+  tests verify bare relative CLI inputs resolving multi-level `../` references
+  in `.rasmap` and layer HDFs, plus rebasing relative raster `* Filename`
+  bindings when `--out-hdf` sits in a different directory than `.rasmap`
+  (refusing fail-closed across distinct filesystem roots).
 
 ### HEC-RAS 7.0.2 authored double conversion
 

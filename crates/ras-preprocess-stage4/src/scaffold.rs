@@ -74,6 +74,17 @@ fn perimeters_match(authored: &[[f64; 2]], mesh: &[[f64; 2]]) -> bool {
         })
 }
 
+fn cell_points_match(authored: &[[f64; 2]], mesh: &[[f64; 2]]) -> bool {
+    // Fixed-width 16-character coordinates in `.g##` text round cell seed points
+    // to ~14-15 significant digits (~1e-6 ft on 1e7 state-plane coordinates).
+    let same = |a: [f64; 2], b: [f64; 2]| {
+        a.into_iter()
+            .zip(b)
+            .all(|(x, y)| (x - y).abs() <= (1e-12 * x.abs().max(y.abs())).max(1e-6))
+    };
+    authored.len() == mesh.len() && authored.iter().zip(mesh).all(|(&a, &b)| same(a, b))
+}
+
 /// Compile core authored data over validated mesh arrays. Layer and hydraulic
 /// products are supplied by the caller before publishing a completed geometry.
 pub fn compile(
@@ -119,13 +130,24 @@ fn compile_for_release(
         .map(|area| area.name.clone())
         .collect();
     validate_area_order(&names, mesh.area_names())?;
-    for area in &geometry.areas {
+    for (index, area) in geometry.areas.iter().enumerate() {
         let perimeter = mesh.perimeter(&area.name).map_err(invalid)?;
         if !perimeters_match(&area.perimeter, &perimeter) {
             return Err(invalid(format!(
                 "{:?}: authored perimeter differs from the mesh",
                 area.name
             )));
+        }
+        if let Some(authored_points) = area.cell_points.as_deref() {
+            let mesh_points = mesh.cell_points(index).map_err(invalid)?;
+            if !cell_points_match(authored_points, &mesh_points) {
+                return Err(invalid(format!(
+                    "{:?}: authored Storage Area 2D Points ({} points) differ from mesh Cell Points ({} points)",
+                    area.name,
+                    authored_points.len(),
+                    mesh_points.len(),
+                )));
+            }
         }
     }
     let mut file = mesh_file(mesh, &names)?;
@@ -352,6 +374,8 @@ fn compile_for_release(
             std::collections::HashMap::new();
         type FaceCoverageMap = std::collections::HashMap<(usize, i32), Vec<(i32, f64, f64)>>;
         let mut used_external_faces: FaceCoverageMap = std::collections::HashMap::new();
+        let mut used_internal_faces: std::collections::HashMap<(usize, i32), String> =
+            std::collections::HashMap::new();
 
         for (id, line) in boundary_lines.iter().enumerate() {
             let index = names
@@ -411,6 +435,12 @@ fn compile_for_release(
                             line.name, row.face, line.area
                         )));
                     }
+                    if let Some(internal_name) = used_internal_faces.get(&(index, row.face)) {
+                        return Err(invalid(format!(
+                            "external boundary condition line {:?} shares face {} with internal boundary condition line {:?} in area {:?}",
+                            line.name, row.face, internal_name, line.area
+                        )));
+                    }
                     seen_face.push((line_id, u0, u1));
                 }
                 external_faces.extend(
@@ -424,7 +454,43 @@ fn compile_for_release(
                 internal_cells.extend([line_id, row.cell].into_iter().flat_map(i32::to_le_bytes));
                 internal_cells.extend([row.start, row.end].into_iter().flat_map(f32::to_le_bytes));
             }
+            let physical = mesh.physical_cells()[index];
+            let face_cells = area.faces_cell_indexes.as_deref().ok_or_else(|| {
+                invalid(format!(
+                    "missing Faces Cell Indexes for area {:?}",
+                    line.area
+                ))
+            })?;
             for row in compiled.internal_faces {
+                let Some(&[c0, c1]) = usize::try_from(row.face)
+                    .ok()
+                    .and_then(|fi| face_cells.get(fi))
+                else {
+                    return Err(invalid(format!(
+                        "internal boundary face {} out of range for area {:?}",
+                        row.face, line.area
+                    )));
+                };
+                if c0 < 0
+                    || (c0 as usize) >= physical
+                    || c1 < 0
+                    || (c1 as usize) >= physical
+                    || c0 == c1
+                {
+                    return Err(invalid(format!(
+                        "internal boundary condition line {:?} uses perimeter face {} in area {:?}",
+                        line.name, row.face, line.area
+                    )));
+                }
+                if used_external_faces.contains_key(&(index, row.face)) {
+                    return Err(invalid(format!(
+                        "internal boundary condition line {:?} shares face {} already bound to an external boundary condition line in area {:?}",
+                        line.name, row.face, line.area
+                    )));
+                }
+                used_internal_faces
+                    .entry((index, row.face))
+                    .or_insert_with(|| line.name.clone());
                 internal_faces.extend(
                     [line_id, row.face, row.first, row.last]
                         .into_iter()
@@ -570,9 +636,9 @@ fn validate_standalone_attributes(
         let auth_locked = auth_row[LOCKED_OFFSET];
         match (env_locked, auth_locked) {
             (0, 0) | (1, 1) => {}
-            // Standalone `fast-mesh` handoffs default to Locked=1 to protect the
-            // generated mesh from regeneration. When every other attribute matches
-            // identically, accept that harmless lock flag and honor authored Locked=0.
+            // Older `fast-mesh 0.2.0` standalone envelopes may carry Locked=1 to
+            // protect the generated mesh from regeneration. When every other attribute
+            // matches identically, accept that harmless lock flag and honor authored Locked=0.
             (1, 0) => {}
             (0, 1) => {
                 return Err(invalid(format!(
@@ -832,6 +898,7 @@ mod review_tests {
                     [0.0, 10.0],
                     [0.0, 0.0],
                 ],
+                cell_points: None,
                 spacing: [10.0, 10.0],
                 shift: [net_nan, net_nan],
                 tolerances: [0.01, 0.01, 0.01, 0.01, 0.02, 0.2],
@@ -1503,6 +1570,7 @@ Storage Area Surface Line= 5
                 name: "AreaA".to_string(),
                 perimeter_time: "01Jan2026 00:00:00".to_string(),
                 perimeter: perimeter.clone(),
+                cell_points: None,
                 spacing: [10.0, 10.0],
                 shift: [net_nan, net_nan],
                 tolerances: [0.01, 0.01, 0.01, 0.01, 0.02, 0.2],
@@ -1892,17 +1960,28 @@ Storage Area Surface Line= 5
             vec![(0, 3, 0.0, 5.0), (0, 4, 5.0, 15.0), (0, 5, 15.0, 20.0)]
         );
 
-        // Internal Faces: all rows belong to BC Line ID 0 and store .NET NaN (0xffc00000) stations.
+        // Internal Faces: verify exact face sequence [(BC Line ID, Face Index, FP Start, FP End)]
+        // and .NET NaN (0xffc00000) stations. On this 3x3 10-unit grid, (5,15)->(25,15) starts at
+        // nearest facepoint 4 (0,10) and walks interior horizontal faces 3 (4->5) and 4 (5->6).
         let ifaces = find_ds("Geometry/Boundary Condition Lines/Internal Faces").unwrap();
-        assert!(ifaces.shape.as_deref().unwrap()[0] >= 1);
-        for chunk in ifaces.data.as_chunks::<24>().0 {
-            let line_id = i32::from_le_bytes(chunk[0..4].try_into().unwrap());
-            let s0_bits = u32::from_le_bytes(chunk[16..20].try_into().unwrap());
-            let s1_bits = u32::from_le_bytes(chunk[20..24].try_into().unwrap());
-            assert_eq!(line_id, 0);
-            assert_eq!(s0_bits, 0xffc0_0000);
-            assert_eq!(s1_bits, 0xffc0_0000);
-        }
+        let parsed_ifaces: Vec<(i32, i32, i32, i32)> = ifaces
+            .data
+            .as_chunks::<24>()
+            .0
+            .iter()
+            .map(|chunk| {
+                let line_id = i32::from_le_bytes(chunk[0..4].try_into().unwrap());
+                let face = i32::from_le_bytes(chunk[4..8].try_into().unwrap());
+                let fp_start = i32::from_le_bytes(chunk[8..12].try_into().unwrap());
+                let fp_end = i32::from_le_bytes(chunk[12..16].try_into().unwrap());
+                let s0_bits = u32::from_le_bytes(chunk[16..20].try_into().unwrap());
+                let s1_bits = u32::from_le_bytes(chunk[20..24].try_into().unwrap());
+                assert_eq!(s0_bits, 0xffc0_0000);
+                assert_eq!(s1_bits, 0xffc0_0000);
+                (line_id, face, fp_start, fp_end)
+            })
+            .collect();
+        assert_eq!(parsed_ifaces, vec![(0, 3, 4, 5), (0, 4, 5, 6)]);
 
         // External Faces: all rows belong ONLY to BC Line ID 1 (zero rows for internal line 0).
         let efaces = find_ds("Geometry/Boundary Condition Lines/External Faces").unwrap();
@@ -1948,11 +2027,114 @@ Storage Area Surface Line= 5
             vec![(0, 3, 0.0, 4.0), (0, 4, 4.0, 16.0), (0, 7, 16.0, 22.0)]
         );
 
-        // Diagonal internal line crossing interior facepoints (10,10) and (20,20).
+        // Tight U-bend: matches native HEC-RAS 7.0.2 `FacesAlongPolyline`, whose start-to-end
+        // advancing walk takes the single connecting bottom edge (10,10)->(20,10) (face 4,
+        // fp 5->6) while `Internal Cells` traces the full U-bend [4, 7, 4].
+        geometry.boundary_lines = vec![BoundaryLine {
+            name: "TightUBend".into(),
+            area: "AreaA".into(),
+            points: vec![[10.1, 10.1], [11.0, 24.0], [19.0, 24.0], [19.9, 10.1]],
+        }];
+        let ubend = run_compile(&mesh_file, &project, &geometry, None).unwrap();
+        let ubend_cells: Vec<i32> = ubend
+            .datasets
+            .iter()
+            .find(|d| d.name == "Geometry/Boundary Condition Lines/Internal Cells")
+            .unwrap()
+            .data
+            .as_chunks::<16>()
+            .0
+            .iter()
+            .map(|c| i32::from_le_bytes(c[4..8].try_into().unwrap()))
+            .collect();
+        assert_eq!(ubend_cells, vec![4, 7, 4]);
+        let ubend_faces: Vec<(i32, i32, i32, i32)> = ubend
+            .datasets
+            .iter()
+            .find(|d| d.name == "Geometry/Boundary Condition Lines/Internal Faces")
+            .unwrap()
+            .data
+            .as_chunks::<24>()
+            .0
+            .iter()
+            .map(|c| {
+                (
+                    i32::from_le_bytes(c[0..4].try_into().unwrap()),
+                    i32::from_le_bytes(c[4..8].try_into().unwrap()),
+                    i32::from_le_bytes(c[8..12].try_into().unwrap()),
+                    i32::from_le_bytes(c[12..16].try_into().unwrap()),
+                )
+            })
+            .collect();
+        assert_eq!(ubend_faces, vec![(0, 4, 5, 6)]);
+
+        // Short excursion into an adjacent cell (shifted by (-20, -20) from
+        // [(22,39.9),(22.5,39.9),(23,40.5),(23.5,39.9),(38,39.9)] onto the 3x3 10-unit grid):
+        // must preserve the short excursion into cell 6 cleanly in Internal Cells.
+        geometry.boundary_lines = vec![BoundaryLine {
+            name: "ShortExcursion".into(),
+            area: "AreaA".into(),
+            points: vec![
+                [2.0, 19.9],
+                [2.5, 19.9],
+                [3.0, 20.5],
+                [3.5, 19.9],
+                [18.0, 19.9],
+            ],
+        }];
+        let exc = run_compile(&mesh_file, &project, &geometry, None).unwrap();
+        let exc_cells: Vec<(i32, f32, f32)> = exc
+            .datasets
+            .iter()
+            .find(|d| d.name == "Geometry/Boundary Condition Lines/Internal Cells")
+            .unwrap()
+            .data
+            .as_chunks::<16>()
+            .0
+            .iter()
+            .map(|c| {
+                (
+                    i32::from_le_bytes(c[4..8].try_into().unwrap()),
+                    f32::from_le_bytes(c[8..12].try_into().unwrap()),
+                    f32::from_le_bytes(c[12..16].try_into().unwrap()),
+                )
+            })
+            .collect();
+        assert_eq!(
+            exc_cells
+                .iter()
+                .map(|&(cell, _, _)| cell)
+                .collect::<Vec<_>>(),
+            vec![3, 6, 3, 4],
+            "short excursion into cell 6 must be preserved in Internal Cells"
+        );
+        assert!(exc_cells[1].2 > exc_cells[1].1);
+        let exc_faces: Vec<(i32, i32, i32, i32)> = exc
+            .datasets
+            .iter()
+            .find(|d| d.name == "Geometry/Boundary Condition Lines/Internal Faces")
+            .unwrap()
+            .data
+            .as_chunks::<24>()
+            .0
+            .iter()
+            .map(|c| {
+                (
+                    i32::from_le_bytes(c[0..4].try_into().unwrap()),
+                    i32::from_le_bytes(c[4..8].try_into().unwrap()),
+                    i32::from_le_bytes(c[8..12].try_into().unwrap()),
+                    i32::from_le_bytes(c[12..16].try_into().unwrap()),
+                )
+            })
+            .collect();
+        assert_eq!(exc_faces, vec![(0, 6, 8, 9), (0, 7, 9, 10)]);
+
+        // Diagonal internal line crossing interior facepoints (10,10) and (20,20) with
+        // strictly interior nearest start/end facepoints.
         geometry.boundary_lines = vec![BoundaryLine {
             name: "DiagInternal".into(),
             area: "AreaA".into(),
-            points: vec![[4.0, 4.0], [26.0, 26.0]],
+            points: vec![[6.0, 6.0], [24.0, 24.0]],
         }];
         let diag = run_compile(&mesh_file, &project, &geometry, None).unwrap();
         let diag_cells: Vec<i32> = diag
@@ -1967,6 +2149,39 @@ Storage Area Surface Line= 5
             .map(|c| i32::from_le_bytes(c[4..8].try_into().unwrap()))
             .collect();
         assert_eq!(diag_cells, vec![0, 4, 8]);
+
+        // Internal line near the perimeter whose face walk steps onto a perimeter face
+        // must refuse fail-closed (both alone and alongside an external BC line on that edge).
+        geometry.boundary_lines = vec![BoundaryLine {
+            name: "NearPerimInternal".into(),
+            area: "AreaA".into(),
+            points: vec![[1.0, 1.0], [29.0, 1.0]],
+        }];
+        let err = run_compile(&mesh_file, &project, &geometry, None).unwrap_err();
+        assert!(err.contains("perimeter face"), "unexpected err: {err}");
+
+        geometry.boundary_lines = vec![
+            BoundaryLine {
+                name: "BottomExternal".into(),
+                area: "AreaA".into(),
+                points: vec![[5.0, -1.0], [25.0, -1.0]],
+            },
+            BoundaryLine {
+                name: "NearPerimInternal".into(),
+                area: "AreaA".into(),
+                points: vec![[1.0, 1.0], [29.0, 1.0]],
+            },
+        ];
+        let err = run_compile(&mesh_file, &project, &geometry, None).unwrap_err();
+        assert!(err.contains("perimeter face"), "unexpected err: {err}");
+
+        geometry.boundary_lines = vec![BoundaryLine {
+            name: "DiagCornerPerim".into(),
+            area: "AreaA".into(),
+            points: vec![[4.0, 4.0], [26.0, 26.0]],
+        }];
+        let err = run_compile(&mesh_file, &project, &geometry, None).unwrap_err();
+        assert!(err.contains("perimeter face"), "unexpected err: {err}");
 
         // External-only geometry must not emit Internal Cells or Internal Faces.
         geometry.boundary_lines = vec![BoundaryLine {
@@ -2096,6 +2311,45 @@ Storage Area Surface Line= 5
         let err = run_compile(&mesh_file, &project, &geometry, None).unwrap_err();
         assert!(
             err.contains("spans zero internal faces"),
+            "unexpected err: {err}"
+        );
+    }
+
+    #[test]
+    fn compile_refuses_stale_mesh_cell_points_and_accepts_matching_cell_points() {
+        let (mesh_file, project, mut geometry) = sample_3x3_bare_mesh_and_authored();
+        let mut expected_centers = Vec::new();
+        for cy in 0..3 {
+            for cx in 0..3 {
+                expected_centers.push([10.0 * cx as f64 + 5.0, 10.0 * cy as f64 + 5.0]);
+            }
+        }
+
+        // Exact (and within fixed-width text rounding tolerance) Storage Area 2D Points succeed.
+        let mut rounded = expected_centers.clone();
+        rounded[0][0] += 5e-7;
+        geometry.areas[0].cell_points = Some(rounded);
+        run_compile(&mesh_file, &project, &geometry, None).unwrap();
+
+        // Moving one stored cell point in `.g##` by 30 ft while passing the stale mesh refuses.
+        let mut moved = expected_centers.clone();
+        moved[4][0] += 30.0;
+        geometry.areas[0].cell_points = Some(moved);
+        let err = run_compile(&mesh_file, &project, &geometry, None).unwrap_err();
+        assert!(
+            err.contains("Storage Area 2D Points") && err.contains("Cell Points"),
+            "unexpected err: {err}"
+        );
+
+        // Mismatched cell point count refuses fail-closed.
+        let mut truncated = expected_centers;
+        truncated.pop();
+        geometry.areas[0].cell_points = Some(truncated);
+        let err = run_compile(&mesh_file, &project, &geometry, None).unwrap_err();
+        assert!(
+            err.contains(
+                "Storage Area 2D Points (8 points) differ from mesh Cell Points (9 points)"
+            ),
             "unexpected err: {err}"
         );
     }

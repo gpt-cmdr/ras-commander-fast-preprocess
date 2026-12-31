@@ -231,7 +231,7 @@ pub fn internal_bindings(
         )));
     }
     let cells = internal_cells(line, area, physical, total_length)?;
-    let faces = internal_faces(line, area, fp_faces)?;
+    let faces = internal_faces(line, area, physical, fp_faces)?;
     Ok((total_length, cells, faces))
 }
 
@@ -530,16 +530,27 @@ fn nearest_facepoint(facepoints: &[Point], p: Point) -> io::Result<usize> {
 }
 
 /// Walk the mesh faces along an internal boundary condition line using the native
-/// same-mesh face walk (nearest face point to start -> advancing face-point steps
-/// nearest the polyline in stored `FacePoints Face and Orientation` order -> nearest
-/// face point to end).
+/// HEC-RAS 7.0.2 `FacesAlongPolyline` same-mesh walk: start at the nearest face point
+/// to the first vertex, step along incident faces in stored `FacePoints Face and
+/// Orientation` order to the advancing neighbor nearest the full polyline, and stop
+/// at the nearest face point to the last vertex. Because the native walk projects
+/// candidates against the whole polyline rather than segment-by-segment, a tight
+/// U-bend whose start and end snap to adjacent face points steps directly across
+/// that connecting edge (while wider bends follow the loop). Refuses fail-closed if
+/// any walked face is a perimeter face rather than an interior face between two
+/// physical cells.
 fn internal_faces(
     line: &BoundaryLine,
     area: &Area2D,
+    physical: usize,
     fp_faces: &PackedTable<i32, 2>,
 ) -> io::Result<Vec<FaceRow>> {
     let fps = &area.facepoints_coordinate;
     let face_fps = &area.faces_facepoint_indexes;
+    let face_cells = area
+        .faces_cell_indexes
+        .as_ref()
+        .ok_or_else(|| refuse("missing Faces Cell Indexes"))?;
     if fp_faces.len() != fps.len() {
         return Err(refuse(
             "FacePoints Face and Orientation Info length does not match FacePoints Coordinate",
@@ -578,6 +589,20 @@ fn internal_faces(
         let Some((face, other, pr)) = best else {
             break;
         };
+        let Some(&[c0, c1]) = face_cells.get(face) else {
+            return Err(refuse(&format!(
+                "internal boundary condition line {:?} face {face} out of range",
+                line.name
+            )));
+        };
+        let is_interior_face =
+            c0 >= 0 && (c0 as usize) < physical && c1 >= 0 && (c1 as usize) < physical && c0 != c1;
+        if !is_interior_face {
+            return Err(refuse(&format!(
+                "internal boundary condition line {:?} walks onto perimeter face {face}",
+                line.name
+            )));
+        }
         rows.push(FaceRow {
             face: i32::try_from(face).map_err(|_| refuse("face index overflow"))?,
             first: i32::try_from(current).map_err(|_| refuse("facepoint index overflow"))?,

@@ -239,6 +239,23 @@ impl MeshHdf {
     pub fn physical_cells(&self) -> &[usize] {
         &self.physical_cells
     }
+
+    /// Stored cell seed points (`Geometry/2D Flow Areas/Cell Points` sliced by
+    /// `Cell Info`) for the flow area at `area_index` in authored area order.
+    pub fn cell_points(&self, area_index: usize) -> Result<Vec<[f64; 2]>> {
+        let flow_areas = self.geometry.file().group(FLOW_AREAS_GROUP)?;
+        let info = ints(&flow_areas, CELL_INFO, Columns::Exactly(2))?;
+        let points = coords(&flow_areas, CELL_POINTS)?;
+        let pair = info
+            .as_chunks::<2>()
+            .0
+            .get(area_index)
+            .copied()
+            .with_context(|| format!("missing {CELL_INFO} row for area index {area_index}"))?;
+        let range = span(pair, points.len())
+            .with_context(|| format!("invalid {CELL_INFO} span for area index {area_index}"))?;
+        Ok(points[range].to_vec())
+    }
 }
 
 fn members(group: &Group, path: &str, groups: &[&str], datasets: &[&str]) -> Result<()> {

@@ -93,6 +93,7 @@ pub struct FlowArea {
     pub name: String,
     pub perimeter_time: String,
     pub perimeter: Vec<[f64; 2]>,
+    pub cell_points: Option<Vec<[f64; 2]>>,
     pub spacing: [f32; 2],
     pub shift: [f32; 2],
     pub tolerances: [f32; 6],
@@ -258,10 +259,12 @@ impl FlowArea {
             "invalid hydraulic controls in {name}"
         );
         let perimeter = coords(lines, "Storage Area Surface Line=", 3)?;
+        let cell_points = optional_coords(lines, "Storage Area 2D Points=")?;
         Ok(Self {
             name: name.to_string(),
             perimeter_time: required(lines, "Storage Area 2D PointsPerimeterTime=")?.to_string(),
             perimeter,
+            cell_points,
             spacing,
             shift,
             tolerances,
@@ -435,12 +438,22 @@ fn optional(lines: &[&str], key: &str, default: f32) -> Result<f32> {
 }
 
 fn flag(lines: &[&str], key: &str) -> Result<bool> {
-    let value = field(lines, key).unwrap_or("0");
-    match value.to_ascii_lowercase().as_str() {
-        "0" | "false" => Ok(false),
-        "-1" | "1" | "true" => Ok(true),
-        _ => anyhow::bail!("invalid Boolean {key}{value}"),
+    let mut parsed: Option<bool> = None;
+    for value in lines
+        .iter()
+        .filter_map(|line| line.strip_prefix(key).map(str::trim))
+    {
+        let current = match value.to_ascii_lowercase().as_str() {
+            "0" | "false" => false,
+            "-1" | "1" | "true" => true,
+            _ => anyhow::bail!("invalid Boolean {key}{value}"),
+        };
+        if let Some(previous) = parsed {
+            ensure!(previous == current, "contradictory duplicate {key} values");
+        }
+        parsed = Some(current);
     }
+    Ok(parsed.unwrap_or(false))
 }
 
 fn coords(lines: &[&str], key: &str, minimum: usize) -> Result<Vec<[f64; 2]>> {
@@ -456,6 +469,32 @@ fn coords(lines: &[&str], key: &str, minimum: usize) -> Result<Vec<[f64; 2]>> {
         count >= minimum && count <= lines.len().saturating_mul(2),
         "invalid {key} point count {count}"
     );
+    parse_coords_at(lines, row, key, count)
+}
+
+fn optional_coords(lines: &[&str], key: &str) -> Result<Option<Vec<[f64; 2]>>> {
+    let mut headers = lines
+        .iter()
+        .enumerate()
+        .filter_map(|(i, line)| line.strip_prefix(key).map(|count| (i, count.trim())));
+    let Some((row, count)) = headers.next() else {
+        return Ok(None);
+    };
+    ensure!(headers.next().is_none(), "duplicate {key} section");
+    let count: usize = count
+        .parse()
+        .with_context(|| format!("invalid {key} point count"))?;
+    if count == 0 {
+        return Ok(None);
+    }
+    ensure!(
+        count <= lines.len().saturating_mul(2),
+        "invalid {key} point count {count}"
+    );
+    Ok(Some(parse_coords_at(lines, row, key, count)?))
+}
+
+fn parse_coords_at(lines: &[&str], row: usize, key: &str, count: usize) -> Result<Vec<[f64; 2]>> {
     let mut points = Vec::with_capacity(count);
     for line in lines[row + 1..]
         .iter()
@@ -525,5 +564,69 @@ Storage Area Surface Line= 5
 
         let omitted = Geometry::parse(&minimal_2d_geometry_text(""), Units::UsCustomary).unwrap();
         assert!(!omitted.areas[0].locked);
+        assert!(omitted.areas[0].cell_points.is_none());
+    }
+
+    #[test]
+    fn flow_area_refuses_contradictory_or_invalid_duplicate_2d_locked() {
+        let same_unlocked = Geometry::parse(
+            &minimal_2d_geometry_text("2D Locked=0\n2D Locked=false"),
+            Units::UsCustomary,
+        )
+        .unwrap();
+        assert!(!same_unlocked.areas[0].locked);
+
+        let same_locked = Geometry::parse(
+            &minimal_2d_geometry_text("2D Locked=-1\n2D Locked=1"),
+            Units::UsCustomary,
+        )
+        .unwrap();
+        assert!(same_locked.areas[0].locked);
+
+        for bad in [
+            "2D Locked=0\n2D Locked=-1",
+            "2D Locked=-1\n2D Locked=0",
+            "2D Locked=0\n2D Locked=2",
+        ] {
+            let err = Geometry::parse(&minimal_2d_geometry_text(bad), Units::UsCustomary)
+                .unwrap_err()
+                .to_string();
+            assert!(
+                err.contains("2D Locked="),
+                "expected 2D Locked= error for {bad:?}, got {err}"
+            );
+        }
+    }
+
+    #[test]
+    fn flow_area_parses_optional_storage_area_2d_points() {
+        let with_points = Geometry::parse(
+            &minimal_2d_geometry_text(
+                "Storage Area 2D Points= 3 \n               5               5              15               5\n              25               5",
+            ),
+            Units::UsCustomary,
+        )
+        .unwrap();
+        assert_eq!(
+            with_points.areas[0].cell_points.as_deref(),
+            Some(&[[5.0, 5.0], [15.0, 5.0], [25.0, 5.0]][..])
+        );
+
+        let zero_points = Geometry::parse(
+            &minimal_2d_geometry_text("Storage Area 2D Points= 0"),
+            Units::UsCustomary,
+        )
+        .unwrap();
+        assert!(zero_points.areas[0].cell_points.is_none());
+
+        let dup_err = Geometry::parse(
+            &minimal_2d_geometry_text(
+                "Storage Area 2D Points= 1\n               5               5\nStorage Area 2D Points= 1\n               5               5",
+            ),
+            Units::UsCustomary,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(dup_err.contains("duplicate Storage Area 2D Points="));
     }
 }

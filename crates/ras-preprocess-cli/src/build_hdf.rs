@@ -72,8 +72,14 @@ pub struct Args {
     #[arg(long)]
     land_cover: Option<String>,
     /// Infiltration layer name or filename declared in the RAS Mapper project.
-    #[arg(long)]
+    /// When both `--infiltration` and `--no-infiltration` are omitted, a single
+    /// infiltration layer declared in `.rasmap` is auto-discovered automatically.
+    #[arg(long, conflicts_with = "no_infiltration")]
     infiltration: Option<String>,
+    /// Disable automatic infiltration layer discovery from `.rasmap` so a
+    /// geometry can be built without infiltration even when `.rasmap` declares one.
+    #[arg(long, conflicts_with = "infiltration")]
+    no_infiltration: bool,
     /// Percent-impervious layer name or filename declared in RAS Mapper.
     #[arg(long)]
     percent_impervious: Option<String>,
@@ -91,12 +97,19 @@ pub struct Args {
     timestamp: Option<String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct AutoDiscoveredInfiltration {
+    pub(super) name: String,
+    pub(super) filename: String,
+}
+
 /// A preview of the intermediate geometry always stays in memory.
 struct Input {
     hdf: File,
     calibration_hashes: Vec<[u8; 32]>,
     geometry: Geometry,
     units: ras_commander_fast_preprocess_hdf::authored_geometry::Units,
+    auto_discovered_infiltration: Option<AutoDiscoveredInfiltration>,
 }
 
 fn refusal(message: String) -> anyhow::Error {
@@ -297,17 +310,16 @@ fn prepare_geometry(
             add_weir_connectivity(&mut hdf, &args.geom)?;
         }
     }
-    add_bindings(&mut hdf, &mapper, args)?;
-    let binding_hdf = project_hdf_path(args);
+    let auto_discovered_infiltration = add_bindings(&mut hdf, &mapper, args)?;
     let layer_classes = bound_layer(&hdf, "Land Cover")
         .map(|reference| {
-            let path = resolve_reference(directory(&binding_hdf), reference)?;
+            let path = resolve_reference(directory(&args.out_hdf), reference)?;
             let layer = ras_commander_fast_preprocess_terrain::stage2::PlainLayer::open(&path)?;
             Ok::<_, anyhow::Error>(layer.layer.classification.names)
         })
         .transpose()?;
     if !geometry.land_cover.regions.is_empty() {
-        let source = GeometryHdf::from_bytes(&binding_hdf, &h5write::encode(&hdf))?;
+        let source = GeometryHdf::from_bytes(&args.out_hdf, &h5write::encode(&hdf))?;
         let regions =
             ras_commander_fast_preprocess_terrain::regions::compute_land_cover_regions_from_text(
                 &source,
@@ -353,6 +365,7 @@ fn prepare_geometry(
         calibration_hashes,
         geometry,
         units: project.units,
+        auto_discovered_infiltration,
     })
 }
 
@@ -425,21 +438,6 @@ fn explicit_layer<'a>(
     Ok(result)
 }
 
-/// Virtual HDF path in the project directory (`.rasmap` parent, falling back
-/// to `.prj` parent) so in-memory stage and timestamp readers resolve
-/// `.rasmap`-relative raster bindings even when `--out-hdf` writes elsewhere.
-fn project_hdf_path(args: &Args) -> PathBuf {
-    let base = args
-        .rasmap
-        .as_deref()
-        .map(directory)
-        .unwrap_or_else(|| directory(&args.prj));
-    match args.out_hdf.file_name() {
-        Some(name) => base.join(name),
-        None => base.join(&args.out_hdf),
-    }
-}
-
 /// Remove a Windows verbatim path prefix (`\\?\` or `\\?\UNC\`) so extended
 /// device syntax never leaks into stored HDF `* Filename` attributes.
 fn strip_verbatim_prefix(path: &str) -> std::borrow::Cow<'_, str> {
@@ -450,6 +448,147 @@ fn strip_verbatim_prefix(path: &str) -> std::borrow::Cow<'_, str> {
     } else {
         std::borrow::Cow::Borrowed(path)
     }
+}
+
+fn is_absolute_reference(raw: &str) -> bool {
+    let bytes = raw.as_bytes();
+    raw.starts_with('/')
+        || raw.starts_with(r"\\")
+        || (bytes.len() >= 3
+            && bytes[0].is_ascii_alphabetic()
+            && bytes[1] == b':'
+            && matches!(bytes[2], b'\\' | b'/'))
+}
+
+fn canonical_clean(path: &Path) -> Result<PathBuf> {
+    let canonical = std::fs::canonicalize(path)?;
+    match canonical.to_str() {
+        Some(text) => Ok(PathBuf::from(strip_verbatim_prefix(text).into_owned())),
+        None => Ok(canonical),
+    }
+}
+
+fn same_canonical_dir(left: &Path, right: &Path) -> bool {
+    #[cfg(windows)]
+    {
+        match (left.to_str(), right.to_str()) {
+            (Some(a), Some(b)) => a.eq_ignore_ascii_case(b),
+            _ => left == right,
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        left == right
+    }
+}
+
+fn component_eq(left: &std::path::Component<'_>, right: &std::path::Component<'_>) -> bool {
+    #[cfg(windows)]
+    {
+        match (left.as_os_str().to_str(), right.as_os_str().to_str()) {
+            (Some(a), Some(b)) => a.eq_ignore_ascii_case(b),
+            _ => left == right,
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        left == right
+    }
+}
+
+/// Compute a HEC-RAS backslash-separated relative path from `base_dir` to
+/// `target`. Returns `None` if the two paths live on different filesystem roots
+/// (e.g., distinct drive letters or UNC shares) or contain non-UTF-8 segments.
+fn relative_windows_path(base_dir: &Path, target: &Path) -> Option<String> {
+    use std::path::Component;
+
+    let base_parts: Vec<Component<'_>> = base_dir
+        .components()
+        .filter(|c| !matches!(c, Component::CurDir))
+        .collect();
+    let target_parts: Vec<Component<'_>> = target
+        .components()
+        .filter(|c| !matches!(c, Component::CurDir))
+        .collect();
+
+    let mut common = 0usize;
+    while common < base_parts.len()
+        && common < target_parts.len()
+        && component_eq(&base_parts[common], &target_parts[common])
+    {
+        common += 1;
+    }
+
+    // Any unmatched Prefix or RootDir means the two paths do not share a root.
+    let has_root_or_prefix =
+        |c: &Component<'_>| matches!(c, Component::Prefix(_) | Component::RootDir);
+    if base_parts[common..].iter().any(has_root_or_prefix)
+        || target_parts[common..].iter().any(has_root_or_prefix)
+    {
+        return None;
+    }
+
+    let mut segments: Vec<String> = Vec::new();
+    let mut went_up = false;
+    for comp in &base_parts[common..] {
+        match comp {
+            Component::Normal(_) => {
+                segments.push("..".to_string());
+                went_up = true;
+            }
+            Component::ParentDir => return None,
+            Component::CurDir | Component::RootDir | Component::Prefix(_) => {}
+        }
+    }
+    if !went_up {
+        segments.push(".".to_string());
+    }
+    for comp in &target_parts[common..] {
+        match comp {
+            Component::Normal(part) => segments.push(part.to_str()?.to_string()),
+            Component::ParentDir => segments.push("..".to_string()),
+            Component::CurDir | Component::RootDir | Component::Prefix(_) => {}
+        }
+    }
+    Some(segments.join(r"\"))
+}
+
+/// Choose the `* Filename` attribute stored inside `--out-hdf`.
+///
+/// - When `.rasmap` and `--out-hdf` share the same directory (or when `.rasmap`
+///   uses an absolute reference), keep the `.rasmap` spelling verbatim (minus any
+///   Windows `\\?\` verbatim prefix).
+/// - When `.rasmap` lives in a different directory than `--out-hdf`, rebase
+///   relative paths cleanly against `--out-hdf`'s parent directory so the written
+///   geometry HDF resolves every raster relative to itself, refusing fail-closed
+///   if the two directories do not share a filesystem root.
+fn stored_binding_reference(
+    label: &str,
+    raw_filename: &str,
+    map_dir: &Path,
+    out_dir: &Path,
+    resolved_source: &Path,
+) -> Result<String> {
+    let raw = strip_verbatim_prefix(raw_filename);
+    if is_absolute_reference(&raw) {
+        return Ok(raw.into_owned());
+    }
+    let canon_map = canonical_clean(map_dir)
+        .with_context(|| format!("resolving .rasmap directory {}", map_dir.display()))?;
+    let canon_out = canonical_clean(out_dir)
+        .with_context(|| format!("output directory {} does not exist", out_dir.display()))?;
+    if same_canonical_dir(&canon_map, &canon_out) {
+        return Ok(raw.into_owned());
+    }
+    let canon_source = canonical_clean(resolved_source)
+        .with_context(|| format!("resolving {label} file {}", resolved_source.display()))?;
+    relative_windows_path(&canon_out, &canon_source).with_context(|| {
+        format!(
+            "cannot rebase {label} relative path {raw:?} from {} to output directory {} on a different filesystem root; write --out-hdf on the same volume or use an absolute path in .rasmap",
+            canon_map.display(),
+            canon_out.display()
+        )
+    })
 }
 
 /// Read only a RAS Mapper classification layer's root `LC Type` attribute without
@@ -534,7 +673,11 @@ fn is_infiltration_candidate(map_dir: &Path, layer: &Layer) -> Result<bool> {
     );
 }
 
-fn add_bindings(hdf: &mut File, mapper: &MapperProject, args: &Args) -> Result<()> {
+fn add_bindings(
+    hdf: &mut File,
+    mapper: &MapperProject,
+    args: &Args,
+) -> Result<Option<AutoDiscoveredInfiltration>> {
     let terrains = mapper
         .layers
         .iter()
@@ -594,7 +737,10 @@ fn add_bindings(hdf: &mut File, mapper: &MapperProject, args: &Args) -> Result<(
             ));
         }
     }
-    let infiltration = if let Some(value) = args.infiltration.as_deref() {
+    let mut infiltration_auto_discovered = false;
+    let infiltration = if args.no_infiltration {
+        None
+    } else if let Some(value) = args.infiltration.as_deref() {
         Some(explicit_layer(
             mapper,
             "Infiltration",
@@ -621,14 +767,21 @@ fn add_bindings(hdf: &mut File, mapper: &MapperProject, args: &Args) -> Result<(
         }
         match candidates.as_slice() {
             [] => None,
-            [layer] => Some(*layer),
-            _ => anyhow::bail!("choose an unambiguous infiltration layer with --infiltration"),
+            [layer] => {
+                infiltration_auto_discovered = true;
+                Some(*layer)
+            }
+            _ => anyhow::bail!(
+                "choose an unambiguous infiltration layer with --infiltration (or pass --no-infiltration to omit)"
+            ),
         }
     };
     if let Some(layer) = infiltration {
         bindings.push(("Infiltration", layer));
     }
     bindings.extend(explicit_other_bindings);
+    let out_dir = directory(&args.out_hdf);
+    let mut auto_discovered_infiltration = None;
     for (label, layer) in bindings {
         let source = resolve_reference(map_dir, &layer.filename)?;
         ensure!(
@@ -685,9 +838,14 @@ fn add_bindings(hdf: &mut File, mapper: &MapperProject, args: &Args) -> Result<(
                 }
             }
         }
-        // Always store the `.rasmap`/project-relative binding (never an
-        // output-directory-dependent absolute path or Windows `\\?\` prefix).
-        let reference = strip_verbatim_prefix(&layer.filename);
+        let reference =
+            stored_binding_reference(label, &layer.filename, map_dir, out_dir, &source)?;
+        if label == "Infiltration" && infiltration_auto_discovered {
+            auto_discovered_infiltration = Some(AutoDiscoveredInfiltration {
+                name: layer.name.clone(),
+                filename: reference.clone(),
+            });
+        }
         for (path, attrs) in &mut hdf.group_attrs {
             if path == "Geometry" || path.starts_with("Geometry/2D Flow Areas/") {
                 attrs.push(Attr::text(&format!("{label} Filename"), &reference));
@@ -697,7 +855,7 @@ fn add_bindings(hdf: &mut File, mapper: &MapperProject, args: &Args) -> Result<(
             }
         }
     }
-    Ok(())
+    Ok(auto_discovered_infiltration)
 }
 
 #[derive(Parser)]
@@ -707,17 +865,16 @@ struct PipelineArgs {
 }
 
 fn stages(input: &Input, args: &Args, common: &Common, bundle: &Path) -> Result<()> {
-    let binding_hdf = project_hdf_path(args);
     let pipeline = PipelineArgs::try_parse_from([
         std::ffi::OsStr::new("all"),
-        binding_hdf.as_os_str(),
+        args.out_hdf.as_os_str(),
         std::ffi::OsStr::new("--text-geometry"),
         args.geom.as_os_str(),
         std::ffi::OsStr::new("--out"),
         bundle.as_os_str(),
     ])?;
     let bytes = h5write::encode(&input.hdf);
-    let geometry = GeometryHdf::from_bytes(&binding_hdf, &bytes)?;
+    let geometry = GeometryHdf::from_bytes(&args.out_hdf, &bytes)?;
     all::run_with_geometry(&pipeline.all, common, geometry, &input.geometry.land_cover)
 }
 
@@ -795,6 +952,7 @@ mod tests {
             terrain: None,
             land_cover: None,
             infiltration: None,
+            no_infiltration: false,
             percent_impervious: None,
             sediment_bed: None,
             soil: None,
@@ -845,7 +1003,7 @@ mod tests {
     }
 
     #[test]
-    fn add_bindings_keeps_rasmap_relative_paths_when_out_hdf_is_elsewhere() -> Result<()> {
+    fn add_bindings_rebases_rasmap_relative_paths_when_out_hdf_is_elsewhere() -> Result<()> {
         let root = tempfile::tempdir()?;
         let staged = root.path().join("staged");
         let out_dir = root.path().join("out");
@@ -909,7 +1067,8 @@ mod tests {
             ],
             ..File::default()
         };
-        add_bindings(&mut hdf, &mapper, &args)?;
+        let auto = add_bindings(&mut hdf, &mapper, &args)?;
+        assert_eq!(auto, None);
 
         let attr_str = |group: &str, name: &str| -> String {
             hdf.group_attrs
@@ -929,19 +1088,19 @@ mod tests {
         for group in ["Geometry", "Geometry/2D Flow Areas/Area1"] {
             assert_eq!(
                 attr_str(group, "Terrain Filename"),
-                r".\Terrain\Terrain50.hdf"
+                r"..\staged\Terrain\Terrain50.hdf"
             );
             assert_eq!(
                 attr_str(group, "Land Cover Filename"),
-                r".\Land Classification\LandCover.hdf"
+                r"..\staged\Land Classification\LandCover.hdf"
             );
             assert_eq!(
                 attr_str(group, "Infiltration Filename"),
-                r".\Soils Data\Infiltration.hdf"
+                r"..\staged\Soils Data\Infiltration.hdf"
             );
             assert_eq!(
                 attr_str(group, "Percent Impervious Filename"),
-                r".\Land Classification\LandCover.hdf"
+                r"..\staged\Land Classification\LandCover.hdf"
             );
         }
         assert_eq!(
@@ -949,14 +1108,14 @@ mod tests {
                 "Geometry/2D Flow Areas/Area1/Infiltration",
                 "Infiltration Filename"
             ),
-            r".\Soils Data\Infiltration.hdf"
+            r"..\staged\Soils Data\Infiltration.hdf"
         );
         assert_eq!(
             attr_str(
                 "Geometry/2D Flow Areas/Area1/Percent Impervious",
                 "Percent Impervious Filename"
             ),
-            r".\Land Classification\LandCover.hdf"
+            r"..\staged\Land Classification\LandCover.hdf"
         );
         for (_, attrs) in &hdf.group_attrs {
             for attr in attrs {
@@ -967,15 +1126,52 @@ mod tests {
                 }
             }
         }
-        // In-memory timestamp resolution against `project_hdf_path` finds the
-        // staged rasters even though `--out-hdf` sits in a sibling directory.
-        let binding_hdf = project_hdf_path(&args);
-        let dates = dates::RasterDates::read(&hdf, &binding_hdf, &TimeZone::UTC, false)?;
+        // Rebased relative paths resolve directly against `--out-hdf` itself.
+        assert!(resolve_reference(&out_dir, &attr_str("Geometry", "Terrain Filename"))?.is_file());
+        let dates = dates::RasterDates::read(&hdf, &args.out_hdf, &TimeZone::UTC, false)?;
         assert!(dates.get("Terrain").is_some());
         assert!(dates.get("Land Cover").is_some());
         assert!(dates.get("Infiltration").is_some());
         assert!(dates.get("Percent Impervious").is_some());
         Ok(())
+    }
+
+    #[test]
+    fn relative_windows_path_rebases_and_refuses_distinct_roots() {
+        assert_eq!(
+            relative_windows_path(
+                Path::new("/work/out"),
+                Path::new("/work/staged/Terrain/Terrain50.hdf"),
+            )
+            .as_deref(),
+            Some(r"..\staged\Terrain\Terrain50.hdf")
+        );
+        assert_eq!(
+            relative_windows_path(
+                Path::new("/work"),
+                Path::new("/work/staged/Terrain/Terrain50.hdf"),
+            )
+            .as_deref(),
+            Some(r".\staged\Terrain\Terrain50.hdf")
+        );
+        #[cfg(windows)]
+        {
+            assert_eq!(
+                relative_windows_path(
+                    Path::new(r"C:\work\out"),
+                    Path::new(r"D:\work\staged\Terrain\Terrain50.hdf"),
+                ),
+                None
+            );
+            assert_eq!(
+                relative_windows_path(
+                    Path::new(r"C:\work\out"),
+                    Path::new(r"c:\work\staged\Terrain\Terrain50.hdf"),
+                )
+                .as_deref(),
+                Some(r"..\staged\Terrain\Terrain50.hdf")
+            );
+        }
     }
 
     fn write_classification_hdf(path: &Path, lc_type: &str) -> Result<()> {
@@ -1055,7 +1251,14 @@ mod tests {
         };
 
         let mut hdf = empty_area_hdf();
-        add_bindings(&mut hdf, &mapper, &args)?;
+        let auto = add_bindings(&mut hdf, &mapper, &args)?;
+        assert_eq!(
+            auto,
+            Some(AutoDiscoveredInfiltration {
+                name: "SCS_CN".into(),
+                filename: r".\Land Classification\SCS_CN.hdf".into(),
+            })
+        );
         let attr_str = |group: &str, name: &str| -> Option<String> {
             hdf.group_attrs
                 .iter()
@@ -1082,6 +1285,14 @@ mod tests {
             Some(r".\Land Classification\SCS_CN.hdf")
         );
         assert_eq!(attr_str("Geometry", "Soil Filename"), None);
+
+        // `--no-infiltration` explicitly opts out of auto-discovery without error.
+        let mut opt_out_args = build_args(staged, staged.join("Model.g01"));
+        opt_out_args.no_infiltration = true;
+        let mut hdf_no_infil = empty_area_hdf();
+        let auto_opt_out = add_bindings(&mut hdf_no_infil, &mapper, &opt_out_args)?;
+        assert_eq!(auto_opt_out, None);
+        assert_eq!(bound_layer(&hdf_no_infil, "Infiltration"), None);
         Ok(())
     }
 
@@ -1159,15 +1370,22 @@ mod tests {
             "unexpected err: {err}"
         );
 
-        // Explicit --infiltration disambiguates cleanly.
+        // Explicit --infiltration disambiguates cleanly (not marked auto-discovered).
         let mut explicit_args = build_args(staged, staged.join("Model.g01"));
         explicit_args.infiltration = Some("InfilB".into());
         let mut hdf = empty_area_hdf();
-        add_bindings(&mut hdf, &ambig_mapper, &explicit_args)?;
+        assert_eq!(add_bindings(&mut hdf, &ambig_mapper, &explicit_args)?, None);
         assert_eq!(
             bound_layer(&hdf, "Infiltration"),
             Some(r".\Land Classification\InfilB.hdf")
         );
+
+        // Explicit --no-infiltration opts out cleanly even when multiple infiltration layers exist.
+        let mut opt_out_args = build_args(staged, staged.join("Model.g01"));
+        opt_out_args.no_infiltration = true;
+        let mut hdf = empty_area_hdf();
+        assert_eq!(add_bindings(&mut hdf, &ambig_mapper, &opt_out_args)?, None);
+        assert_eq!(bound_layer(&hdf, "Infiltration"), None);
         Ok(())
     }
 
@@ -1402,6 +1620,7 @@ mod tests {
             terrain: None,
             land_cover: None,
             infiltration: None,
+            no_infiltration: false,
             percent_impervious: None,
             sediment_bed: None,
             soil: None,
@@ -1443,7 +1662,14 @@ mod tests {
             geometry_files: Vec::new(),
         };
         let mut hdf = empty_area_hdf();
-        add_bindings(&mut hdf, &mapper, &anchored)?;
+        let auto = add_bindings(&mut hdf, &mapper, &anchored)?;
+        assert_eq!(
+            auto,
+            Some(AutoDiscoveredInfiltration {
+                name: "Infiltration".into(),
+                filename: r"..\..\..\full\Land Classification\Infiltration.hdf".into(),
+            })
+        );
         assert_eq!(
             bound_layer(&hdf, "Terrain"),
             Some(r"..\..\..\full\Terrain\Terrain50.hdf")
@@ -1456,8 +1682,7 @@ mod tests {
             bound_layer(&hdf, "Infiltration"),
             Some(r"..\..\..\full\Land Classification\Infiltration.hdf")
         );
-        let binding_hdf = project_hdf_path(&anchored);
-        let dates = dates::RasterDates::read(&hdf, &binding_hdf, &TimeZone::UTC, false)?;
+        let dates = dates::RasterDates::read(&hdf, &anchored.out_hdf, &TimeZone::UTC, false)?;
         assert!(dates.get("Terrain").is_some());
         assert!(dates.get("Land Cover").is_some());
         assert!(dates.get("Infiltration").is_some());
@@ -1493,6 +1718,12 @@ mod target_tests {
             )
         };
         assert_eq!(parse(&[]).unwrap().build.target_ras_version, Target::V702);
+        assert!(!parse(&[]).unwrap().build.no_infiltration);
+        assert!(parse(&["--no-infiltration"]).unwrap().build.no_infiltration);
+        assert!(
+            parse(&["--infiltration", "Infil", "--no-infiltration"]).is_err(),
+            "--infiltration and --no-infiltration must be mutually exclusive"
+        );
         assert_eq!(
             parse(&["--target-ras-version", "6.6"])
                 .unwrap()
