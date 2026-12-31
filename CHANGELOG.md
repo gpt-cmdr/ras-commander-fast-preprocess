@@ -6,8 +6,15 @@ behaviour or the command-line interface.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-31
+
+Experimental release; not for regulatory use.
+
 ### Added
 
+- **HEC-RAS 6.6 2D geometry:** `build-hdf --target-ras-version 6.6` builds cold 6.6 2D geometry, and
+  existing 6.6 geometry can be completed and checked. Forms that are not qualified for 6.6 are
+  refused; see [known gaps](docs/known-gaps.md#hec-ras-66-legacy-model-support).
 - **2D internal and external boundary condition line typing in `build-hdf`:**
   Classify 2D boundary condition lines against the 2D flow area perimeter as
   `Internal` or `External`, emit native `Internal Cells`, `Internal Faces`, and
@@ -15,6 +22,7 @@ behaviour or the command-line interface.
   refuse fail-closed on perimeter crossings, reflex-vertex contacts, perimeter
   or external face collisions on internal walks, and positive-length external
   face overlaps.
+  Known limit: an internal inflow line within about one cell of the 2D perimeter snaps to a perimeter face and is refused (exit 3).
 - **Automatic infiltration layer discovery and `--no-infiltration` in
   `build-hdf`:** Auto-discover a single infiltration layer from `.rasmap` via
   root HDF `LC Type` (ignoring plain `Soils` dependencies), emit a stderr
@@ -42,7 +50,8 @@ behaviour or the command-line interface.
   `--mesh-hdf`, `--out-hdf`) against the working directory so parent-relative
   (`../`) references in `.rasmap` and layer HDFs resolve reliably, and rebases
   relative `* Filename` bindings against `--out-hdf`'s parent directory when
-  `.rasmap` and `--out-hdf` live in different folders.
+  `.rasmap` and `--out-hdf` live in different folders. Before the file is published, each
+  written binding is checked to resolve back to its source file from the output folder.
 - Terrain modifications: a control-point layer whose points all sit within a tiny area no longer
   exhausts memory. The control-point quadtree stores only the bins that contain points. Results
   for ordinary layers do not change.
