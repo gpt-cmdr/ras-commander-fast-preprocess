@@ -74,7 +74,11 @@ fn chunk_dimensions(
             | "Table Info"
             | "User Defined Weir Connectivity",
         ]
-        | ["Geometry", "Boundary Condition Lines", "External Faces"]
+        | [
+            "Geometry",
+            "Boundary Condition Lines",
+            "External Faces" | "Internal Cells" | "Internal Faces",
+        ]
         | [
             "Geometry",
             "Cross Sections",
@@ -281,6 +285,29 @@ mod tests {
             let storage = chunk_dimensions(&table, None)?.context("missing cell-point layout")?;
             assert_eq!(storage.chunks, [expected, 2]);
             assert_eq!(storage.maximum, [rows, 2]);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn boundary_line_internal_tables_use_unlimited_deflated_chunks() -> Result<()> {
+        for (name, rows) in [
+            ("Geometry/Boundary Condition Lines/External Faces", 4),
+            ("Geometry/Boundary Condition Lines/Internal Cells", 12),
+            ("Geometry/Boundary Condition Lines/Internal Faces", 13),
+        ] {
+            let table = super::super::placeholder::raw(
+                name.to_string(),
+                H5Type::Int {
+                    size: 4,
+                    signed: true,
+                },
+                vec![rows],
+                Vec::new(),
+            );
+            let storage = chunk_dimensions(&table, None)?.context("missing boundary layout")?;
+            assert_eq!(storage.chunks, [rows], "{name}");
+            assert_eq!(storage.maximum, [UNLIMITED], "{name}");
         }
         Ok(())
     }

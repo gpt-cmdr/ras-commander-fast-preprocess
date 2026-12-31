@@ -206,6 +206,52 @@ unqualified connection layouts. `build-hdf` applies its scope checks
 even when an existing-HDF command supports the component. Scope refusals
 exit with code 3 and create no file.
 
+Within this 2D cold-build scope:
+
+- **2D boundary condition lines:** Each authored 2D boundary condition line is
+  classified against the 2D flow area perimeter as `External` or `Internal` and
+  writes `Geometry/Boundary Condition Lines/{Attributes, External Faces,
+  Internal Cells, Internal Faces}` (omitting empty face/cell tables). Internal
+  face walks match native HEC-RAS 7.0.2 `FacesAlongPolyline` (a greedy
+  start-to-end advancing face walk) while refusing fail-closed if any walked
+  internal face lands on a perimeter face or collides with an external boundary
+  condition face. Lines that cross or touch the perimeter while entering the
+  interior (including reflex-vertex contacts), degenerate or zero-length lines,
+  incomplete internal cell/face bindings, and distinct external lines whose
+  covered intervals overlap over positive length on the same face are refused
+  fail-closed.
+- **Infiltration layer discovery:** When both `--infiltration` and
+  `--no-infiltration` are omitted, `build-hdf` auto-discovers a single
+  infiltration layer declared in `.rasmap` by reading only the root `LC Type`
+  attribute (`Infiltration*`) and ignoring plain `Soils` virtual-dependency
+  layers; when auto-discovered, `build-hdf` emits a stderr notice and records
+  `infiltration_auto_discovered` in the JSON receipt. Pass `--no-infiltration`
+  (mutually exclusive with `--infiltration`) to opt out explicitly. Multiple
+  infiltration layers without `--infiltration`, corrupt selected infiltration
+  layers, and missing or unreadable declared classification layer files that
+  cannot be ruled out as plain `Soils` or an already-bound layer are refused
+  fail-closed.
+- **Standalone `fast-mesh` envelope agreement and staleness checks:** Older
+  `fast-mesh 0.2.0` standalone mesh envelopes may carry `Locked = 1` in
+  `Geometry/2D Flow Areas/Attributes`. When every other byte of every area
+  attribute row matches identically, `build-hdf` accepts an envelope/authored
+  `Locked` pair of `(1, 0)` and writes the authored `Locked = 0` to the output
+  geometry. An authored locked area paired with an unlocked envelope `(0, 1)`,
+  contradictory duplicate `2D Locked=` entries in `.g##`, invalid `Locked`
+  values (`> 1`), and any non-`Locked` attribute mismatch remain refused
+  fail-closed. When authored `.g##` includes `Storage Area 2D Points`,
+  `build-hdf` also validates point count and coordinates against mesh
+  `Cell Points` (within fixed-width text rounding tolerance) and refuses stale
+  meshes on mismatch; breakline-only edits in `.g##` that leave perimeter and
+  stored cell seed points unchanged are not covered by the cell-point staleness
+  check.
+- **Cross-directory `.rasmap` raster bindings:** When `--out-hdf` sits in a
+  different directory than `.rasmap`, relative raster references from `.rasmap`
+  are rebased cleanly against `--out-hdf`'s parent directory so the written HDF
+  resolves its layers relative to itself (refusing fail-closed if the two
+  directories sit on different filesystem roots). When `.rasmap` and `--out-hdf`
+  share a directory, relative references are stored verbatim.
+
 For carrier-free `build-hdf` raster file-date attributes, `Infiltration`,
 `Percent Impervious`, and `Soil` are native-attested at `<Area>` and
 `<Area>/<Layer>` only (`BaldEagleDamBrk.g09.hdf`). Their `/Geometry`-level

@@ -244,6 +244,20 @@ pub struct ClassificationLayerFile {
 }
 
 impl ClassificationLayerFile {
+    /// Read only the root `LC Type` attribute without decoding or validating any datasets.
+    pub fn read_lc_type(path: impl AsRef<Path>) -> Result<Option<String>> {
+        let path = path.as_ref();
+        let file = Hdf5File::open(path).map_err(|e| Error::hdf5(path.display().to_string(), e))?;
+        let root = file.root_group().map_err(|e| Error::hdf5("/", e))?;
+        let attrs = decode_attributes(&root.attributes().map_err(|e| Error::hdf5("/", e))?);
+        Ok(attrs
+            .get("LC Type")
+            .and_then(AttrValue::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned))
+    }
+
     pub fn open(path: impl AsRef<Path>) -> Result<Self> {
         let path = path.as_ref().to_path_buf();
         let file = Hdf5File::open(&path).map_err(|e| Error::hdf5(path.display().to_string(), e))?;
@@ -481,19 +495,40 @@ fn validate_variables_schema(table: &CompoundTable) -> Result<()> {
 }
 
 /// Resolve a HEC-RAS relative reference (`.\Soils Data\x.hdf`, `..\Land Classification\y.hdf`)
-/// against a folder.
+/// against a folder. When `dir` is relative and `reference` climbs via `..`, `dir` is anchored
+/// against the current working directory first.
 pub fn resolve_relative(dir: &Path, reference: &str) -> PathBuf {
     let r = reference.trim().replace('\\', "/");
     let p = Path::new(&r);
     if p.is_absolute() {
         return p.to_path_buf();
     }
-    let mut out = dir.to_path_buf();
+    let has_parent = r.split('/').any(|c| c == "..");
+    let mut out = if !dir.has_root() && has_parent {
+        std::env::current_dir()
+            .map(|cwd| {
+                if dir == Path::new(".") || dir.as_os_str().is_empty() {
+                    cwd
+                } else {
+                    cwd.join(dir)
+                }
+            })
+            .unwrap_or_else(|_| dir.to_path_buf())
+    } else {
+        dir.to_path_buf()
+    };
     for c in r.split('/') {
         match c {
             "" | "." => {}
             ".." => {
-                out.pop();
+                if matches!(
+                    out.components().next_back(),
+                    Some(std::path::Component::Normal(_))
+                ) {
+                    out.pop();
+                } else {
+                    out.push("..");
+                }
             }
             c => out.push(c),
         }

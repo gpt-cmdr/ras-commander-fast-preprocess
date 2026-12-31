@@ -130,10 +130,16 @@ ras-preprocess build-hdf --prj Project.prj --geom Project.g01 --rasmap Project.r
 ```
 
 Choose a declared Mapper layer by name or filename with `--terrain` or
-`--land-cover` when automatic selection is ambiguous. Supply optional
-classification layers explicitly. The command checks the authored geometry and
-mesh before computing, then creates the destination without replacing an
-existing file.
+`--land-cover` when automatic selection is ambiguous. When `--infiltration` and
+`--no-infiltration` are both omitted, `build-hdf` automatically selects the
+single infiltration layer declared in the project `.rasmap` even if this
+specific geometry does not use it (emitting a stderr notice and recording
+`infiltration_auto_discovered` in the JSON receipt); pass `--infiltration` to
+select one explicitly, `--no-infiltration` to omit infiltration, and explicit
+flags for other optional classification layers (`--percent-impervious`,
+`--sediment-bed`, `--soil`). The command checks the authored geometry and mesh
+before computing, then creates the destination without replacing an existing
+file.
 
 Terrain and land-cover file dates use the bound source files' modification
 times. The writer stores UTC on `/Geometry` and local time on each flow area.

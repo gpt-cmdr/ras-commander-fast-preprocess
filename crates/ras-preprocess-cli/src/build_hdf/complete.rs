@@ -17,35 +17,67 @@ use ras_commander_fast_preprocess_xs::PROPERTY_TABLES;
 
 use super::dates::{DATE_FORMAT, RASTER_LAYERS, RasterDates, local_zone};
 use super::{
-    Args, directory, mixed, one_d, placeholder, prepare_geometry, products, project_hdf_path,
-    refusal, stages, storage,
+    Args, AutoDiscoveredInfiltration, directory, mixed, one_d, placeholder, prepare_geometry,
+    products, refusal, stages, storage,
 };
 use crate::Common;
+
+struct BuiltGeometry {
+    file: File,
+    auto_discovered_infiltration: Option<AutoDiscoveredInfiltration>,
+}
 
 pub(super) fn run(args: &Args, common: &Common) -> Result<()> {
     let zone =
         local_zone(args.local_tz.as_deref()).map_err(|error| refusal(format!("{error:#}")))?;
+    let anchored = args
+        .anchored_to_cwd()
+        .map_err(|error| refusal(format!("{error:#}")))?;
     ensure!(
-        !args.out_hdf.exists(),
+        !anchored.out_hdf.exists(),
         "{} already exists",
         args.out_hdf.display()
     );
-    let candidate = build(args, common, &zone)?;
-    write_new(&args.out_hdf, &candidate)?;
-    println!("{}", success_receipt(&args.out_hdf, &zone));
+    let built = build(&anchored, common, &zone)?;
+    write_new(&anchored.out_hdf, &built.file)?;
+    if let Some(infil) = &built.auto_discovered_infiltration {
+        eprintln!(
+            "warning: auto-discovered infiltration layer {:?} ({}) from .rasmap; pass --infiltration {:?} to pin explicitly or --no-infiltration to omit",
+            infil.name, infil.filename, infil.name
+        );
+    }
+    println!(
+        "{}",
+        success_receipt(
+            &args.out_hdf,
+            &zone,
+            built.auto_discovered_infiltration.as_ref()
+        )
+    );
     Ok(())
 }
 
-fn success_receipt(path: &Path, zone: &TimeZone) -> serde_json::Value {
-    serde_json::json!({
+fn success_receipt(
+    path: &Path,
+    zone: &TimeZone,
+    auto_discovered_infiltration: Option<&AutoDiscoveredInfiltration>,
+) -> serde_json::Value {
+    let mut receipt = serde_json::json!({
         "status": "complete",
         "wrote": true,
         "geometry": path,
         "local_tz": zone.iana_name(),
-    })
+    });
+    if let Some(infil) = auto_discovered_infiltration {
+        receipt["infiltration_auto_discovered"] = serde_json::json!({
+            "name": infil.name,
+            "filename": infil.filename,
+        });
+    }
+    receipt
 }
 
-fn build(args: &Args, common: &Common, zone: &TimeZone) -> Result<File> {
+fn build(args: &Args, common: &Common, zone: &TimeZone) -> Result<BuiltGeometry> {
     // Classify the exact authored text that will be compiled.
     let text = authored_text(&args.geom)?;
     let scope = authored_scope(&text)?;
@@ -63,14 +95,26 @@ fn build(args: &Args, common: &Common, zone: &TimeZone) -> Result<File> {
     match scope {
         Scope::River => {
             return one_d::compile(args, &text, &timestamp)
+                .map(|file| BuiltGeometry {
+                    file,
+                    auto_discovered_infiltration: None,
+                })
                 .map_err(|error| refusal(format!("{error:#}")));
         }
         Scope::FreeLateralRiver => {
             return one_d::compile_free_lateral(args, &text, &timestamp)
+                .map(|file| BuiltGeometry {
+                    file,
+                    auto_discovered_infiltration: None,
+                })
                 .map_err(|error| refusal(format!("{error:#}")));
         }
         Scope::InlineRiver => {
             return one_d::compile_inline(args, &text, &timestamp)
+                .map(|file| BuiltGeometry {
+                    file,
+                    auto_discovered_infiltration: None,
+                })
                 .map_err(|error| refusal(format!("{error:#}")));
         }
         Scope::Mixed | Scope::Mesh | Scope::Storage2d => {}
@@ -100,8 +144,8 @@ fn build(args: &Args, common: &Common, zone: &TimeZone) -> Result<File> {
         Ok::<_, anyhow::Error>((input, storage_name))
     };
     let (input, storage_name) = assemble().map_err(|error| refusal(format!("{error:#}")))?;
-    let binding_hdf = project_hdf_path(args);
-    let raster_dates = RasterDates::read(&input.hdf, &binding_hdf, zone, args.timestamp.is_some())
+    let auto_discovered_infiltration = input.auto_discovered_infiltration.clone();
+    let raster_dates = RasterDates::read(&input.hdf, &args.out_hdf, zone, args.timestamp.is_some())
         .map_err(|error| refusal(format!("{error:#}")))?;
     let result = finish(
         args,
@@ -112,13 +156,18 @@ fn build(args: &Args, common: &Common, zone: &TimeZone) -> Result<File> {
         &timestamp,
         &raster_dates,
     );
-    result.map_err(|error| {
-        if river.is_some() && !error.is::<crate::scope::Refused>() {
-            refusal(format!("{error:#}"))
-        } else {
-            error
-        }
-    })
+    result
+        .map(|file| BuiltGeometry {
+            file,
+            auto_discovered_infiltration,
+        })
+        .map_err(|error| {
+            if river.is_some() && !error.is::<crate::scope::Refused>() {
+                refusal(format!("{error:#}"))
+            } else {
+                error
+            }
+        })
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -238,13 +287,7 @@ fn finish(
         .collect::<Vec<_>>();
     products::append(&mut input.hdf, &bundle, metric, &regions)?;
     if let Some((river, authored)) = river {
-        mixed::append(
-            &mut input.hdf,
-            &project_hdf_path(args),
-            &areas,
-            river,
-            authored,
-        )?;
+        mixed::append(&mut input.hdf, &args.out_hdf, &areas, river, authored)?;
     } else {
         placeholder::append(
             &mut input.hdf,
@@ -514,7 +557,25 @@ mod tests {
         ] {
             let zone = local_zone(Some(name))?;
             let output = directory.path().join("geometry.hdf");
-            assert_eq!(success_receipt(&output, &zone)["local_tz"], name);
+            assert_eq!(success_receipt(&output, &zone, None)["local_tz"], name);
+            assert!(
+                success_receipt(&output, &zone, None)
+                    .get("infiltration_auto_discovered")
+                    .is_none()
+            );
+            let with_auto = success_receipt(
+                &output,
+                &zone,
+                Some(&AutoDiscoveredInfiltration {
+                    name: "SCS_CN".into(),
+                    filename: r".\Land Classification\SCS_CN.hdf".into(),
+                }),
+            );
+            assert_eq!(with_auto["infiltration_auto_discovered"]["name"], "SCS_CN");
+            assert_eq!(
+                with_auto["infiltration_auto_discovered"]["filename"],
+                r".\Land Classification\SCS_CN.hdf"
+            );
             let bindings = || {
                 layers
                     .iter()

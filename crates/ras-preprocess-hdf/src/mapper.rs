@@ -47,7 +47,10 @@ impl MapperProject {
         let raw =
             fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
         let (projection_file, layers, geometry_files) = parse(&raw, scope)?;
-        let base = path.parent().unwrap_or_else(|| Path::new("."));
+        let base = path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
         let projection = projection_file
             .map(|reference| {
                 let projection_file = resolve_reference(base, &reference)?;
@@ -198,5 +201,43 @@ mod tests {
             let custom = project(&format!(r#"<Layer Type="{kind}" Filename="custom.shp"/>"#));
             assert!(parse(&custom, Scope::MixedRiver).is_err());
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn mapper_preserves_symlink_parent_traversal_for_projection_references() {
+        let dir = tempfile::tempdir().unwrap();
+        let other_top = dir.path().join("other").join("top");
+        let target_child = other_top.join("child");
+        let work = dir.path().join("work");
+        fs::create_dir_all(&target_child).unwrap();
+        fs::create_dir_all(&work).unwrap();
+        fs::write(dir.path().join("other").join("Projection.prj"), "WKT_OTHER").unwrap();
+        fs::write(other_top.join("Projection.prj"), "WKT_TOP").unwrap();
+        fs::write(work.join("Projection.prj"), "WKT_WRONG_WORK").unwrap();
+        fs::write(dir.path().join("Projection.prj"), "WKT_WRONG_ROOT").unwrap();
+
+        let link = work.join("link");
+        std::os::unix::fs::symlink(&target_child, &link).unwrap();
+
+        let write_rasmap = |proj_ref: &str| {
+            let rasmap = other_top.join("Model.rasmap");
+            fs::write(
+                &rasmap,
+                format!(
+                    r#"<RASMapper><RASProjectionFilename Filename="{proj_ref}"/><Geometries><Layer Type="RASGeometry" Filename=".\Model.g01.hdf"/></Geometries></RASMapper>"#
+                ),
+            )
+            .unwrap();
+        };
+
+        let via_symlink_parent = link.join("..").join("Model.rasmap");
+        write_rasmap("Projection.prj");
+        let m1 = MapperProject::read(&via_symlink_parent).unwrap();
+        assert_eq!(m1.projection.as_deref(), Some("WKT_TOP"));
+
+        write_rasmap(r"..\Projection.prj");
+        let m2 = MapperProject::read(&via_symlink_parent).unwrap();
+        assert_eq!(m2.projection.as_deref(), Some("WKT_OTHER"));
     }
 }
