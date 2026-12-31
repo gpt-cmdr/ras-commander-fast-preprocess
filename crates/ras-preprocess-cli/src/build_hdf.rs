@@ -45,7 +45,7 @@ enum Target {
     V702,
 }
 
-#[derive(Debug, ClapArgs)]
+#[derive(Debug, Clone, ClapArgs)]
 pub struct Args {
     /// Authored HEC-RAS project file.
     #[arg(long)]
@@ -116,6 +116,61 @@ fn directory(path: &Path) -> &Path {
     path.parent()
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or_else(|| Path::new("."))
+}
+
+/// Lexically collapse `.` and `..` path segments without touching the filesystem
+/// (and without introducing Windows `\\?\` verbatim prefixes).
+fn normalize_path(path: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
+    for component in path.components() {
+        match component {
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir => {
+                if matches!(
+                    out.components().next_back(),
+                    Some(std::path::Component::Normal(_))
+                ) {
+                    out.pop();
+                } else if !out.is_absolute() {
+                    out.push(component);
+                }
+            }
+            other => out.push(other),
+        }
+    }
+    if out.as_os_str().is_empty() {
+        PathBuf::from(".")
+    } else {
+        out
+    }
+}
+
+fn anchor_path(path: &Path, cwd: &Path) -> PathBuf {
+    if path.is_absolute() {
+        normalize_path(path)
+    } else {
+        normalize_path(&cwd.join(path))
+    }
+}
+
+impl Args {
+    /// Anchor relative input and output CLI paths against the current working
+    /// directory so parent-relative (`../`) references inside `.rasmap` and
+    /// layer HDFs resolve reliably even for bare filenames like `Model.rasmap`.
+    fn anchored_to_cwd(&self) -> Result<Self> {
+        let cwd = std::env::current_dir().context("reading current working directory")?;
+        Ok(self.anchored_with_cwd(&cwd))
+    }
+
+    fn anchored_with_cwd(&self, cwd: &Path) -> Self {
+        let mut anchored = self.clone();
+        anchored.prj = anchor_path(&self.prj, cwd);
+        anchored.geom = anchor_path(&self.geom, cwd);
+        anchored.rasmap = self.rasmap.as_deref().map(|p| anchor_path(p, cwd));
+        anchored.mesh_hdf = self.mesh_hdf.as_deref().map(|p| anchor_path(p, cwd));
+        anchored.out_hdf = anchor_path(&self.out_hdf, cwd);
+        anchored
+    }
 }
 
 fn project_geometry(project: &Project, geom: &Path) -> Result<()> {
@@ -1304,6 +1359,97 @@ mod tests {
             bound_layer(&hdf, "Infiltration"),
             Some(r".\Land Classification\SCS_CN.hdf")
         );
+        Ok(())
+    }
+
+    #[test]
+    fn anchored_relative_args_resolve_multi_parent_rasmap_references() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let shared = root.path().join("full");
+        let model_dir = root.path().join("runs").join("sub").join("case");
+        fs::create_dir_all(shared.join("Terrain"))?;
+        fs::create_dir_all(shared.join("Land Classification"))?;
+        fs::create_dir_all(&model_dir)?;
+
+        fs::write(shared.join("Terrain").join("Terrain50.hdf"), b"")?;
+        write_classification_hdf(
+            &shared.join("Land Classification").join("LandCover.hdf"),
+            "LandCover",
+        )?;
+        write_classification_hdf(
+            &shared.join("Land Classification").join("Infiltration.hdf"),
+            "InfiltrationSCSCurveNumber",
+        )?;
+
+        let relative_args = Args {
+            prj: PathBuf::from("Model.prj"),
+            geom: PathBuf::from("Model.g01"),
+            rasmap: Some(PathBuf::from("Model.rasmap")),
+            mesh_hdf: Some(PathBuf::from("mesh.hdf")),
+            target_ras_version: Target::V702,
+            out_hdf: PathBuf::from("Model.g01.hdf"),
+            terrain: None,
+            land_cover: None,
+            infiltration: None,
+            percent_impervious: None,
+            sediment_bed: None,
+            soil: None,
+            local_tz: None,
+            timestamp: None,
+        };
+        let anchored = relative_args.anchored_with_cwd(&model_dir);
+        assert_eq!(anchored.prj, model_dir.join("Model.prj"));
+        assert_eq!(anchored.geom, model_dir.join("Model.g01"));
+        assert_eq!(
+            anchored.rasmap.as_deref(),
+            Some(model_dir.join("Model.rasmap").as_path())
+        );
+        assert_eq!(
+            anchored.mesh_hdf.as_deref(),
+            Some(model_dir.join("mesh.hdf").as_path())
+        );
+        assert_eq!(anchored.out_hdf, model_dir.join("Model.g01.hdf"));
+
+        let mapper = MapperProject {
+            projection: None,
+            layers: vec![
+                Layer {
+                    kind: LayerKind::Terrain,
+                    name: "Terrain50".into(),
+                    filename: r"..\..\..\full\Terrain\Terrain50.hdf".into(),
+                },
+                Layer {
+                    kind: LayerKind::Classification,
+                    name: "LandCover".into(),
+                    filename: r"..\..\..\full\Land Classification\LandCover.hdf".into(),
+                },
+                Layer {
+                    kind: LayerKind::Classification,
+                    name: "Infiltration".into(),
+                    filename: r"..\..\..\full\Land Classification\Infiltration.hdf".into(),
+                },
+            ],
+            geometry_files: Vec::new(),
+        };
+        let mut hdf = empty_area_hdf();
+        add_bindings(&mut hdf, &mapper, &anchored)?;
+        assert_eq!(
+            bound_layer(&hdf, "Terrain"),
+            Some(r"..\..\..\full\Terrain\Terrain50.hdf")
+        );
+        assert_eq!(
+            bound_layer(&hdf, "Land Cover"),
+            Some(r"..\..\..\full\Land Classification\LandCover.hdf")
+        );
+        assert_eq!(
+            bound_layer(&hdf, "Infiltration"),
+            Some(r"..\..\..\full\Land Classification\Infiltration.hdf")
+        );
+        let binding_hdf = project_hdf_path(&anchored);
+        let dates = dates::RasterDates::read(&hdf, &binding_hdf, &TimeZone::UTC, false)?;
+        assert!(dates.get("Terrain").is_some());
+        assert!(dates.get("Land Cover").is_some());
+        assert!(dates.get("Infiltration").is_some());
         Ok(())
     }
 }

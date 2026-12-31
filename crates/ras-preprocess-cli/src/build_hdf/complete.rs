@@ -25,13 +25,16 @@ use crate::Common;
 pub(super) fn run(args: &Args, common: &Common) -> Result<()> {
     let zone =
         local_zone(args.local_tz.as_deref()).map_err(|error| refusal(format!("{error:#}")))?;
+    let anchored = args
+        .anchored_to_cwd()
+        .map_err(|error| refusal(format!("{error:#}")))?;
     ensure!(
-        !args.out_hdf.exists(),
+        !anchored.out_hdf.exists(),
         "{} already exists",
         args.out_hdf.display()
     );
-    let candidate = build(args, common, &zone)?;
-    write_new(&args.out_hdf, &candidate)?;
+    let candidate = build(&anchored, common, &zone)?;
+    write_new(&anchored.out_hdf, &candidate)?;
     println!("{}", success_receipt(&args.out_hdf, &zone));
     Ok(())
 }

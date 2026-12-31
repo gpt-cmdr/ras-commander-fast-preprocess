@@ -47,7 +47,10 @@ impl MapperProject {
         let raw =
             fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
         let (projection_file, layers, geometry_files) = parse(&raw, scope)?;
-        let base = path.parent().unwrap_or_else(|| Path::new("."));
+        let base = path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
         let projection = projection_file
             .map(|reference| {
                 let projection_file = resolve_reference(base, &reference)?;

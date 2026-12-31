@@ -679,6 +679,318 @@ fn build_hdf_rejects_an_invalid_local_timezone_before_writing()
 }
 
 #[test]
+fn build_hdf_resolves_parent_relative_rasmap_paths_from_bare_cli_filenames()
+-> Result<(), Box<dyn std::error::Error>> {
+    use ras_commander_fast_preprocess_stage4::h5write::{
+        self, Attr, Dataset, File, H5Type, Storage, Values,
+    };
+
+    let temp = tempfile::tempdir()?;
+    let shared = temp.path().join("full");
+    let model_dir = temp.path().join("runs").join("sub").join("case");
+    std::fs::create_dir_all(shared.join("Terrain"))?;
+    std::fs::create_dir_all(shared.join("Land Classification"))?;
+    std::fs::create_dir_all(&model_dir)?;
+
+    std::fs::write(
+        shared.join("Projection.prj"),
+        "PROJCS[\"Local\",GEOGCS[\"GCS\",DATUM[\"D\",SPHEROID[\"S\",6378137,298.257223563]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433]],PROJECTION[\"Transverse_Mercator\"],UNIT[\"US survey foot\",0.3048006096012192]]\n",
+    )?;
+    std::fs::write(
+        model_dir.join("Model.prj"),
+        "Proj Title=RelativePaths\nEnglish Units\nGeom File=g01\n",
+    )?;
+    std::fs::write(
+        model_dir.join("Model.g01"),
+        concat!(
+            "Geom Title=Square\n",
+            "Program Version=7.0.2\n",
+            "Viewing Rectangle= 0 , 10 , 10 , 0\n",
+            "Storage Area=AreaA          ,5,5\n",
+            "Storage Area Is2D=-1\n",
+            "Storage Area 2D PointsPerimeterTime=01Jan2026 00:00:00\n",
+            "Storage Area Point Generation Data= , , 10, 10\n",
+            "Storage Area Mannings=0.04\n",
+            "Storage Area Surface Line= 5\n",
+            "               0               0              10               0\n",
+            "              10              10               0              10\n",
+            "               0               0\n",
+        ),
+    )?;
+    std::fs::write(
+        model_dir.join("Model.rasmap"),
+        concat!(
+            "<RASMapper>\n",
+            "  <RASProjectionFilename Filename=\"..\\..\\..\\full\\Projection.prj\" />\n",
+            "  <Geometries>\n",
+            "    <Layer Name=\"Square\" Type=\"RASGeometry\" Filename=\".\\Model.g01.hdf\" />\n",
+            "  </Geometries>\n",
+            "  <MapLayers>\n",
+            "    <Layer Name=\"LandCover\" Type=\"LandCoverLayer\" Filename=\"..\\..\\..\\full\\Land Classification\\LandCover.hdf\" />\n",
+            "  </MapLayers>\n",
+            "  <Terrains>\n",
+            "    <Layer Name=\"Terrain50\" Type=\"TerrainLayer\" Filename=\"..\\..\\..\\full\\Terrain\\Terrain50.hdf\" />\n",
+            "  </Terrains>\n",
+            "</RASMapper>\n",
+        ),
+    )?;
+
+    // Write a minimal 1-cell bare mesh HDF beside Model.g01.
+    let f64_bytes = |xs: &[f64]| xs.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>();
+    let f32_bytes = |xs: &[f32]| xs.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>();
+    let i32_bytes = |xs: &[i32]| xs.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>();
+    let ds = |name: &str, dtype: H5Type, shape: Vec<u64>, data: Vec<u8>| Dataset {
+        name: name.to_string(),
+        dtype,
+        shape: Some(shape),
+        max_shape: None,
+        data,
+        fill: Vec::new(),
+        storage: Storage::default(),
+        attrs: Vec::new(),
+    };
+    let f64_t = H5Type::Float { size: 8 };
+    let f32_t = H5Type::Float { size: 4 };
+    let i32_t = H5Type::Int {
+        size: 4,
+        signed: true,
+    };
+    let scalar = |name: &str, dtype: H5Type, data: &[u8]| Attr {
+        name: name.to_string(),
+        dtype,
+        shape: None,
+        values: Values::Bytes(data.to_vec()),
+    };
+    let area = "Geometry/2D Flow Areas/AreaA";
+    let mesh_file = File {
+        group_attrs: vec![(
+            area.to_string(),
+            vec![
+                scalar("Cell Average Size", f32_t.clone(), &100.0_f32.to_le_bytes()),
+                scalar("Cell Maximum Index", i32_t.clone(), &0_i32.to_le_bytes()),
+                scalar("Cell Maximum Size", f32_t.clone(), &100.0_f32.to_le_bytes()),
+                scalar("Cell Minimum Size", f32_t.clone(), &100.0_f32.to_le_bytes()),
+                Attr::text("Data Date", "01Jan2026 00:00:00"),
+                Attr::numbers(
+                    "Extents",
+                    f64_t.clone(),
+                    4,
+                    f64_bytes(&[0.0, 10.0, 0.0, 10.0]),
+                ),
+                scalar(
+                    "Min Face Length Ratio",
+                    f64_t.clone(),
+                    &f64::from(0.05_f32).to_le_bytes(),
+                ),
+                Attr::text("Version", "1.0"),
+            ],
+        )],
+        datasets: vec![
+            ds(
+                "Geometry/2D Flow Areas/Cell Info",
+                i32_t.clone(),
+                vec![1, 2],
+                i32_bytes(&[0, 1]),
+            ),
+            ds(
+                "Geometry/2D Flow Areas/Cell Points",
+                f64_t.clone(),
+                vec![1, 2],
+                f64_bytes(&[5.0, 5.0]),
+            ),
+            ds(
+                "Geometry/2D Flow Areas/Polygon Info",
+                i32_t.clone(),
+                vec![1, 4],
+                i32_bytes(&[0, 5, 0, 1]),
+            ),
+            ds(
+                "Geometry/2D Flow Areas/Polygon Parts",
+                i32_t.clone(),
+                vec![1, 2],
+                i32_bytes(&[0, 5]),
+            ),
+            ds(
+                "Geometry/2D Flow Areas/Polygon Points",
+                f64_t.clone(),
+                vec![5, 2],
+                f64_bytes(&[0.0, 0.0, 0.0, 10.0, 10.0, 10.0, 10.0, 0.0, 0.0, 0.0]),
+            ),
+            ds(
+                &format!("{area}/Perimeter"),
+                f64_t.clone(),
+                vec![5, 2],
+                f64_bytes(&[0.0, 0.0, 10.0, 0.0, 10.0, 10.0, 0.0, 10.0, 0.0, 0.0]),
+            ),
+            ds(
+                &format!("{area}/Cells Center Coordinate"),
+                f64_t.clone(),
+                vec![5, 2],
+                f64_bytes(&[5.0, 5.0, 5.0, 0.0, 10.0, 5.0, 5.0, 10.0, 0.0, 5.0]),
+            ),
+            ds(
+                &format!("{area}/Cells Face and Orientation Info"),
+                i32_t.clone(),
+                vec![5, 2],
+                i32_bytes(&[0, 4, 4, 1, 5, 1, 6, 1, 7, 1]),
+            ),
+            ds(
+                &format!("{area}/Cells Face and Orientation Values"),
+                i32_t.clone(),
+                vec![8, 2],
+                i32_bytes(&[0, 1, 1, 1, 2, 1, 3, 1, 0, -1, 1, -1, 2, -1, 3, -1]),
+            ),
+            ds(
+                &format!("{area}/Cells FacePoint Indexes"),
+                i32_t.clone(),
+                vec![5, 4],
+                i32_bytes(&[
+                    0, 1, 2, 3, 1, 0, -1, -1, 2, 1, -1, -1, 3, 2, -1, -1, 0, 3, -1, -1,
+                ]),
+            ),
+            ds(
+                &format!("{area}/FacePoints Coordinate"),
+                f64_t.clone(),
+                vec![4, 2],
+                f64_bytes(&[0.0, 0.0, 10.0, 0.0, 10.0, 10.0, 0.0, 10.0]),
+            ),
+            ds(
+                &format!("{area}/Faces Cell Indexes"),
+                i32_t.clone(),
+                vec![4, 2],
+                i32_bytes(&[0, 1, 0, 2, 0, 3, 0, 4]),
+            ),
+            ds(
+                &format!("{area}/Faces FacePoint Indexes"),
+                i32_t.clone(),
+                vec![4, 2],
+                i32_bytes(&[0, 1, 1, 2, 2, 3, 3, 0]),
+            ),
+            ds(
+                &format!("{area}/Faces NormalUnitVector and Length"),
+                f32_t,
+                vec![4, 3],
+                f32_bytes(&[
+                    0.0, -1.0, 10.0, 1.0, 0.0, 10.0, 0.0, 1.0, 10.0, -1.0, 0.0, 10.0,
+                ]),
+            ),
+            ds(
+                &format!("{area}/Faces Perimeter Info"),
+                i32_t.clone(),
+                vec![4, 2],
+                i32_bytes(&[0; 8]),
+            ),
+            ds(
+                &format!("{area}/Faces Perimeter Values"),
+                f64_t,
+                vec![0, 0],
+                vec![],
+            ),
+            ds(
+                &format!("{area}/FacePoints Cell Info"),
+                i32_t.clone(),
+                vec![4, 2],
+                i32_bytes(&[0, 3, 3, 3, 6, 3, 9, 3]),
+            ),
+            ds(
+                &format!("{area}/FacePoints Cell Index Values"),
+                i32_t.clone(),
+                vec![12],
+                i32_bytes(&[0, 1, 4, 0, 1, 2, 0, 2, 3, 0, 3, 4]),
+            ),
+            ds(
+                &format!("{area}/FacePoints Face and Orientation Info"),
+                i32_t.clone(),
+                vec![4, 2],
+                i32_bytes(&[0, 2, 2, 2, 4, 2, 6, 2]),
+            ),
+            ds(
+                &format!("{area}/FacePoints Face and Orientation Values"),
+                i32_t.clone(),
+                vec![8, 2],
+                i32_bytes(&[0, 1, 3, -1, 0, -1, 1, 1, 1, -1, 2, 1, 2, -1, 3, 1]),
+            ),
+            ds(
+                &format!("{area}/FacePoints Is Perimeter"),
+                i32_t,
+                vec![4],
+                i32_bytes(&[-1, -1, -1, -1]),
+            ),
+        ],
+        ..File::default()
+    };
+    std::fs::write(model_dir.join("mesh.hdf"), h5write::encode(&mesh_file))?;
+
+    // With Terrain50.hdf absent, bare relative CLI filenames must still resolve
+    // `..\..\..\full\Projection.prj` and `..\..\..\full\Terrain\Terrain50.hdf`
+    // against the working directory (never `cannot resolve '...' relative to .`).
+    let result = bin()
+        .current_dir(&model_dir)
+        .args([
+            "build-hdf",
+            "--prj",
+            "Model.prj",
+            "--geom",
+            "Model.g01",
+            "--rasmap",
+            "Model.rasmap",
+            "--mesh-hdf",
+            "mesh.hdf",
+            "--out-hdf",
+            "Model.g01.hdf",
+            "--local-tz",
+            "UTC",
+        ])
+        .output()?;
+    assert_eq!(result.status.code(), Some(3));
+    let receipt: serde_json::Value = serde_json::from_slice(&result.stdout)?;
+    let reason = receipt["refused"]["reason"].as_str().unwrap();
+    assert!(
+        !reason.contains("cannot resolve"),
+        "unexpected relative-path resolution failure: {reason}"
+    );
+    assert!(
+        reason.contains("Terrain layer file is missing at") && reason.contains("Terrain50.hdf"),
+        "expected missing Terrain50.hdf after resolving ../../../full/, got: {reason}"
+    );
+
+    // Now create Terrain50.hdf and verify `Land Cover` at `..\..\..\full\Land Classification\LandCover.hdf`
+    // also resolves cleanly instead of failing on `..` relative to `.`.
+    std::fs::write(shared.join("Terrain").join("Terrain50.hdf"), b"")?;
+    let result2 = bin()
+        .current_dir(&model_dir)
+        .args([
+            "build-hdf",
+            "--prj",
+            "Model.prj",
+            "--geom",
+            "Model.g01",
+            "--rasmap",
+            "Model.rasmap",
+            "--mesh-hdf",
+            "mesh.hdf",
+            "--out-hdf",
+            "Model.g01.hdf",
+            "--local-tz",
+            "UTC",
+        ])
+        .output()?;
+    assert_eq!(result2.status.code(), Some(3));
+    let receipt2: serde_json::Value = serde_json::from_slice(&result2.stdout)?;
+    let reason2 = receipt2["refused"]["reason"].as_str().unwrap();
+    assert!(
+        !reason2.contains("cannot resolve"),
+        "unexpected relative-path resolution failure: {reason2}"
+    );
+    assert!(
+        reason2.contains("Land Cover layer file is missing at")
+            && reason2.contains("LandCover.hdf"),
+        "expected missing LandCover.hdf after resolving ../../../full/, got: {reason2}"
+    );
+    Ok(())
+}
+
+#[test]
 fn pre_65_geometry_is_refused_without_a_flag() {
     for label in [
         "HEC-RAS 6.4.1 June 2023",

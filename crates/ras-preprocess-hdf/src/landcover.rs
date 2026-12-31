@@ -495,14 +495,34 @@ fn validate_variables_schema(table: &CompoundTable) -> Result<()> {
 }
 
 /// Resolve a HEC-RAS relative reference (`.\Soils Data\x.hdf`, `..\Land Classification\y.hdf`)
-/// against a folder.
+/// against a folder. When `dir` is relative and `reference` climbs via `..`, `dir` is anchored
+/// against the current working directory first.
 pub fn resolve_relative(dir: &Path, reference: &str) -> PathBuf {
     let r = reference.trim().replace('\\', "/");
     let p = Path::new(&r);
     if p.is_absolute() {
         return p.to_path_buf();
     }
-    let mut out = dir.to_path_buf();
+    let has_parent = r.split('/').any(|c| c == "..");
+    let mut out = if !dir.has_root() && has_parent {
+        std::env::current_dir()
+            .map(|cwd| {
+                let mut anchored = cwd;
+                for c in dir.components() {
+                    match c {
+                        std::path::Component::CurDir => {}
+                        std::path::Component::ParentDir => {
+                            anchored.pop();
+                        }
+                        other => anchored.push(other),
+                    }
+                }
+                anchored
+            })
+            .unwrap_or_else(|_| dir.to_path_buf())
+    } else {
+        dir.to_path_buf()
+    };
     for c in r.split('/') {
         match c {
             "" | "." => {}
