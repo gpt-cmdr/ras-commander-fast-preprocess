@@ -8,7 +8,10 @@ use hdf5_reader::{
     group::Group,
 };
 
-use crate::{FLOW_AREAS_GROUP, GeometryHdf, one_d_writeback::FILE_VERSION, reader::names::*};
+use crate::{
+    FLOW_AREAS_GROUP, GeometryHdf, one_d_writeback::FILE_VERSION, packed::PackedTable,
+    reader::names::*,
+};
 
 const GEOMETRY: &str = "Geometry";
 const CELL_INFO: &str = "Cell Info";
@@ -212,6 +215,24 @@ impl MeshHdf {
     pub fn perimeter(&self, area: &str) -> Result<Vec<[f64; 2]>> {
         let group = self.geometry.file().group(FLOW_AREAS_GROUP)?.group(area)?;
         coords(&group, PERIMETER)
+    }
+
+    /// Facepoint-to-face incidence table (`FacePoints Face and Orientation Info/Values`)
+    /// in native stored order for an area of the validated mesh.
+    pub fn facepoints_face_and_orientation(&self, area: &str) -> Result<PackedTable<i32, 2>> {
+        let group = self.geometry.file().group(FLOW_AREAS_GROUP)?.group(area)?;
+        let info = ints(&group, FP_FACE_INFO, Columns::Exactly(2))?;
+        let values = ints(&group, FP_FACE_VALUES, Columns::Exactly(2))?;
+        let table = PackedTable {
+            info_path: format!("{FLOW_AREAS_GROUP}/{area}/{FP_FACE_INFO}"),
+            values_path: format!("{FLOW_AREAS_GROUP}/{area}/{FP_FACE_VALUES}"),
+            info: info.as_chunks::<2>().0.to_vec(),
+            values: values.as_chunks::<2>().0.to_vec(),
+            value_columns: Vec::new(),
+            value_units: Vec::new(),
+        };
+        table.validate()?;
+        Ok(table)
     }
 
     /// Physical cell counts in authored area order.

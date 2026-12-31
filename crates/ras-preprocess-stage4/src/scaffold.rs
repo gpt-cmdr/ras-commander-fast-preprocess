@@ -254,11 +254,7 @@ fn compile_for_release(
                 "mesh envelope Projection differs from authored Mapper projection",
             ));
         }
-        if envelope.attributes_raw != rows {
-            return Err(invalid(
-                "mesh envelope 2D Flow Areas/Attributes differs from authored geometry attributes",
-            ));
-        }
+        validate_standalone_attributes(&envelope.attributes_raw, &rows, &geometry.areas)?;
     }
     file.datasets.push(compound(
         FLOW_AREAS_TABLE,
@@ -323,7 +319,18 @@ fn compile_for_release(
                 if winding < 0.0 {
                     perimeter.reverse();
                 }
-                crate::boundary::import_legacy_line(line, &perimeter)
+                match crate::boundary::classify_boundary_line(line, &perimeter)? {
+                    crate::boundary::BoundaryKind::Internal => Ok(
+                        ras_commander_fast_preprocess_hdf::authored_geometry::BoundaryLine {
+                            name: line.name.clone(),
+                            area: line.area.clone(),
+                            points: line.points.clone(),
+                        },
+                    ),
+                    crate::boundary::BoundaryKind::External => {
+                        crate::boundary::import_legacy_line(line, &perimeter)
+                    }
+                }
             })
             .collect::<io::Result<_>>()?;
         imported.as_slice()
@@ -333,37 +340,82 @@ fn compile_for_release(
     if !boundary_lines.is_empty() {
         let path = "Geometry/Boundary Condition Lines";
         let mut rows = Vec::new();
-        let mut faces = Vec::new();
+        let mut external_faces = Vec::new();
+        let mut internal_cells = Vec::new();
+        let mut internal_faces = Vec::new();
+        type AreaBoundaryCacheEntry = (
+            ras_commander_fast_preprocess_hdf::Area2D,
+            Vec<[f64; 2]>,
+            ras_commander_fast_preprocess_hdf::PackedTable<i32, 2>,
+        );
+        let mut area_cache: std::collections::HashMap<usize, AreaBoundaryCacheEntry> =
+            std::collections::HashMap::new();
+        let mut used_external_faces: std::collections::HashMap<
+            usize,
+            std::collections::HashSet<i32>,
+        > = std::collections::HashMap::new();
+
         for (id, line) in boundary_lines.iter().enumerate() {
             let index = names
                 .iter()
                 .position(|name| name == &line.area)
                 .ok_or_else(|| invalid(format!("unknown boundary area {:?}", line.area)))?;
-            let area = mesh
-                .geometry()
-                .read_area_parts(
-                    Some(&line.area),
-                    ras_commander_fast_preprocess_hdf::AreaParts::TOPOLOGY,
-                )
-                .map_err(invalid)?;
-            let (length, boundary) =
-                crate::boundary::external_faces(line, &area, mesh.physical_cells()[index])?;
+            let (area, perimeter, fp_faces) = match area_cache.entry(index) {
+                std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
+                std::collections::hash_map::Entry::Vacant(entry) => {
+                    let area = mesh
+                        .geometry()
+                        .read_area_parts(
+                            Some(&line.area),
+                            ras_commander_fast_preprocess_hdf::AreaParts::TOPOLOGY,
+                        )
+                        .map_err(invalid)?;
+                    let perimeter = mesh.perimeter(&line.area).map_err(invalid)?;
+                    let fp_faces = mesh
+                        .facepoints_face_and_orientation(&line.area)
+                        .map_err(invalid)?;
+                    entry.insert((area, perimeter, fp_faces))
+                }
+            };
+            let compiled = crate::boundary::compile_boundary_line(
+                line,
+                perimeter,
+                area,
+                mesh.physical_cells()[index],
+                fp_faces,
+            )?;
+            let line_id = i32::try_from(id).map_err(invalid)?;
             text_field(&mut rows, &line.name, 32)?;
             text_field(&mut rows, &line.area, 16)?;
-            text_field(&mut rows, "External", 8)?;
-            rows.extend((length as f32).to_le_bytes());
-            for row in boundary {
-                faces.extend(
-                    [
-                        i32::try_from(id).map_err(invalid)?,
-                        row.face,
-                        row.first,
-                        row.last,
-                    ]
-                    .into_iter()
-                    .flat_map(i32::to_le_bytes),
+            text_field(&mut rows, compiled.kind.as_hdf_type(), 8)?;
+            rows.extend((compiled.length as f32).to_le_bytes());
+
+            let seen_ext = used_external_faces.entry(index).or_default();
+            for row in compiled.external_faces {
+                if !seen_ext.insert(row.face) {
+                    return Err(invalid(format!(
+                        "external boundary condition line {:?} overlaps face {} already bound to another external boundary condition line in area {:?}",
+                        line.name, row.face, line.area
+                    )));
+                }
+                external_faces.extend(
+                    [line_id, row.face, row.first, row.last]
+                        .into_iter()
+                        .flat_map(i32::to_le_bytes),
                 );
-                faces.extend([row.start, row.end].into_iter().flat_map(f32::to_le_bytes));
+                external_faces.extend([row.start, row.end].into_iter().flat_map(f32::to_le_bytes));
+            }
+            for row in compiled.internal_cells {
+                internal_cells.extend([line_id, row.cell].into_iter().flat_map(i32::to_le_bytes));
+                internal_cells.extend([row.start, row.end].into_iter().flat_map(f32::to_le_bytes));
+            }
+            for row in compiled.internal_faces {
+                internal_faces.extend(
+                    [line_id, row.face, row.first, row.last]
+                        .into_iter()
+                        .flat_map(i32::to_le_bytes),
+                );
+                internal_faces.extend([row.start, row.end].into_iter().flat_map(f32::to_le_bytes));
             }
         }
         file.datasets.push(compound(
@@ -377,20 +429,46 @@ fn compile_for_release(
             boundary_lines.len(),
             rows,
         ));
-        let count = faces.len() / 24;
-        file.datasets.push(compound(
-            &format!("{path}/External Faces"),
-            &[
-                ("BC Line ID", 4, I32),
-                ("Face Index", 4, I32),
-                ("FP Start Index", 4, I32),
-                ("FP End Index", 4, I32),
-                ("Station Start", 4, F32),
-                ("Station End", 4, F32),
-            ],
-            count,
-            faces,
-        ));
+        let face_fields = [
+            ("BC Line ID", 4, I32),
+            ("Face Index", 4, I32),
+            ("FP Start Index", 4, I32),
+            ("FP End Index", 4, I32),
+            ("Station Start", 4, F32),
+            ("Station End", 4, F32),
+        ];
+        if !external_faces.is_empty() {
+            let count = external_faces.len() / 24;
+            file.datasets.push(compound(
+                &format!("{path}/External Faces"),
+                &face_fields,
+                count,
+                external_faces,
+            ));
+        }
+        if !internal_cells.is_empty() {
+            let count = internal_cells.len() / 16;
+            file.datasets.push(compound(
+                &format!("{path}/Internal Cells"),
+                &[
+                    ("BC Line ID", 4, I32),
+                    ("Cell Index", 4, I32),
+                    ("Station Start", 4, F32),
+                    ("Station End", 4, F32),
+                ],
+                count,
+                internal_cells,
+            ));
+        }
+        if !internal_faces.is_empty() {
+            let count = internal_faces.len() / 24;
+            file.datasets.push(compound(
+                &format!("{path}/Internal Faces"),
+                &face_fields,
+                count,
+                internal_faces,
+            ));
+        }
         // The 6.6 importer computes stations on the snapped perimeter. For
         // the qualified 5.06/5.07 text layouts it still writes the original
         // display polyline. The 5.03 import also writes the inserted nodes.
@@ -411,6 +489,57 @@ fn compile_for_release(
 
 pub(crate) fn invalid(message: impl std::fmt::Display) -> io::Error {
     io::Error::new(ErrorKind::InvalidData, message.to_string())
+}
+
+fn validate_standalone_attributes(
+    envelope_raw: &[u8],
+    authored_raw: &[u8],
+    areas: &[ras_commander_fast_preprocess_hdf::authored_geometry::FlowArea],
+) -> io::Result<()> {
+    const ROW_BYTES: usize = 71;
+    const LOCKED_OFFSET: usize = 16;
+    if envelope_raw.len() != authored_raw.len() || envelope_raw.len() != areas.len() * ROW_BYTES {
+        return Err(invalid(
+            "mesh envelope 2D Flow Areas/Attributes differs from authored geometry attributes",
+        ));
+    }
+    for (area, (env_row, auth_row)) in areas.iter().zip(
+        envelope_raw
+            .as_chunks::<ROW_BYTES>()
+            .0
+            .iter()
+            .zip(authored_raw.as_chunks::<ROW_BYTES>().0.iter()),
+    ) {
+        let non_locked_matches = env_row[..LOCKED_OFFSET] == auth_row[..LOCKED_OFFSET]
+            && env_row[LOCKED_OFFSET + 1..] == auth_row[LOCKED_OFFSET + 1..];
+        if !non_locked_matches {
+            return Err(invalid(
+                "mesh envelope 2D Flow Areas/Attributes differs from authored geometry attributes",
+            ));
+        }
+        let env_locked = env_row[LOCKED_OFFSET];
+        let auth_locked = auth_row[LOCKED_OFFSET];
+        match (env_locked, auth_locked) {
+            (0, 0) | (1, 1) => {}
+            // Standalone `fast-mesh` handoffs default to Locked=1 to protect the
+            // generated mesh from regeneration. When every other attribute matches
+            // identically, accept that harmless lock flag and honor authored Locked=0.
+            (1, 0) => {}
+            (0, 1) => {
+                return Err(invalid(format!(
+                    "mesh envelope 2D Flow Areas/Attributes differs from authored geometry attributes: area {:?} is locked in authored geometry (2D Locked=-1) but unlocked in mesh envelope",
+                    area.name
+                )));
+            }
+            _ => {
+                return Err(invalid(format!(
+                    "mesh envelope 2D Flow Areas/Attributes has invalid Locked value {env_locked} for area {:?}",
+                    area.name
+                )));
+            }
+        }
+    }
+    Ok(())
 }
 
 fn scalar(name: &str, dtype: H5Type, data: &[u8]) -> Attr {
@@ -1210,14 +1339,45 @@ mod review_tests {
             .datasets
             .push(sample_attributes_dataset_with_locked("AreaA", 0.04, 1, 1));
 
-        // Unlocked authored text against a locked mesh envelope must still refuse.
-        let err = run_compile(&locked_mesh, &project, &geometry, Some(wkt)).unwrap_err();
+        // Unlocked authored text against a default-locked standalone fast-mesh envelope
+        // succeeds when all other attributes match, honoring authored Locked=0 in output.
+        let compiled_unlocked = run_compile(&locked_mesh, &project, &geometry, Some(wkt)).unwrap();
+        let attrs_ds = compiled_unlocked
+            .datasets
+            .iter()
+            .find(|d| d.name == FLOW_AREAS_TABLE)
+            .unwrap();
+        assert_eq!(attrs_ds.data[16], 0, "must honor authored Locked=0");
+
+        // Real attribute mismatch (Mann differs) on a locked mesh envelope must still refuse.
+        let mut bad_mann_mesh = sample_standalone_mesh_file(Some(wkt));
+        bad_mann_mesh
+            .datasets
+            .retain(|d| d.name != FLOW_AREAS_TABLE);
+        bad_mann_mesh
+            .datasets
+            .push(sample_attributes_dataset_with_locked("AreaA", 0.05, 1, 1));
+        let err = run_compile(&bad_mann_mesh, &project, &geometry, Some(wkt)).unwrap_err();
         assert!(
             err.contains("2D Flow Areas/Attributes differs from authored geometry attributes"),
             "unexpected err: {err}"
         );
 
-        // Authored text carrying `2D Locked=-1` matches the locked mesh envelope.
+        // Invalid Locked byte (>1) must refuse.
+        let mut bad_lock_mesh = sample_standalone_mesh_file(Some(wkt));
+        bad_lock_mesh
+            .datasets
+            .retain(|d| d.name != FLOW_AREAS_TABLE);
+        bad_lock_mesh
+            .datasets
+            .push(sample_attributes_dataset_with_locked("AreaA", 0.04, 1, 2));
+        let err = run_compile(&bad_lock_mesh, &project, &geometry, Some(wkt)).unwrap_err();
+        assert!(
+            err.contains("invalid Locked value"),
+            "unexpected err: {err}"
+        );
+
+        // Authored text carrying `2D Locked=-1` matches the locked mesh envelope and writes Locked=1.
         let parsed = ras_commander_fast_preprocess_hdf::authored_geometry::Geometry::parse(
             "\
 Geom Title=SampleGeom
@@ -1239,6 +1399,572 @@ Storage Area Surface Line= 5
         .unwrap();
         assert!(parsed.areas[0].locked);
         geometry.areas[0].locked = parsed.areas[0].locked;
-        run_compile(&locked_mesh, &project, &geometry, Some(wkt)).unwrap();
+        let compiled_locked = run_compile(&locked_mesh, &project, &geometry, Some(wkt)).unwrap();
+        let attrs_ds = compiled_locked
+            .datasets
+            .iter()
+            .find(|d| d.name == FLOW_AREAS_TABLE)
+            .unwrap();
+        assert_eq!(attrs_ds.data[16], 1, "must honor authored Locked=1");
+
+        // Authored `2D Locked=-1` against an unlocked mesh envelope must refuse.
+        let unlocked_mesh = sample_standalone_mesh_file(Some(wkt));
+        let err = run_compile(&unlocked_mesh, &project, &geometry, Some(wkt)).unwrap_err();
+        assert!(
+            err.contains("locked in authored geometry"),
+            "unexpected err: {err}"
+        );
+    }
+
+    fn sample_3x3_bare_mesh_and_authored() -> (File, Project, Geometry) {
+        use ras_commander_fast_preprocess_hdf::{
+            authored_geometry::{FlowArea, Units},
+            regions::TextLandCover,
+        };
+        use std::collections::BTreeSet;
+
+        let mut geometry_files = BTreeSet::new();
+        geometry_files.insert("g01".to_string());
+        let project = Project {
+            title: "Grid3x3".to_string(),
+            units: Units::UsCustomary,
+            geometry_files,
+        };
+        let net_nan = f32::from_bits(0xffc0_0000);
+        let perimeter = vec![
+            [0.0, 0.0],
+            [10.0, 0.0],
+            [20.0, 0.0],
+            [30.0, 0.0],
+            [30.0, 10.0],
+            [30.0, 20.0],
+            [30.0, 30.0],
+            [20.0, 30.0],
+            [10.0, 30.0],
+            [0.0, 30.0],
+            [0.0, 20.0],
+            [0.0, 10.0],
+            [0.0, 0.0],
+        ];
+        let geometry = Geometry {
+            title: "Grid3x3Geom".to_string(),
+            viewing_extents: [0.0, 30.0, 0.0, 30.0],
+            program_version: "7.0.2".to_string(),
+            areas: vec![FlowArea {
+                name: "AreaA".to_string(),
+                perimeter_time: "01Jan2026 00:00:00".to_string(),
+                perimeter: perimeter.clone(),
+                spacing: [10.0, 10.0],
+                shift: [net_nan, net_nan],
+                tolerances: [0.01, 0.01, 0.01, 0.01, 0.02, 0.2],
+                manning: 0.04,
+                multiple_face_manning: false,
+                composite_land_cover: false,
+                locked: false,
+            }],
+            breaklines: vec![],
+            boundary_lines: vec![],
+            connections: vec![],
+            land_cover: TextLandCover::default(),
+            components: vec![],
+        };
+
+        let fp_idx = |ix: usize, iy: usize| -> i32 { (iy * 4 + ix) as i32 };
+        let cell_idx = |cx: usize, cy: usize| -> i32 { (cy * 3 + cx) as i32 };
+
+        let mut fp_coords = Vec::new();
+        let mut fp_is_perim = Vec::new();
+        for iy in 0..=3 {
+            for ix in 0..=3 {
+                fp_coords.push([10.0 * ix as f64, 10.0 * iy as f64]);
+                fp_is_perim.push(if ix == 0 || ix == 3 || iy == 0 || iy == 3 {
+                    -1
+                } else {
+                    0
+                });
+            }
+        }
+
+        let mut cell_centers = Vec::new();
+        for cy in 0..3 {
+            for cx in 0..3 {
+                cell_centers.push([10.0 * cx as f64 + 5.0, 10.0 * cy as f64 + 5.0]);
+            }
+        }
+
+        let mut face_fps: Vec<[i32; 2]> = Vec::new();
+        let mut face_cells: Vec<[i32; 2]> = Vec::new();
+        let mut face_normals: Vec<[f32; 3]> = Vec::new();
+        let mut h_face = [[0usize; 3]; 4];
+        let mut v_face = [[0usize; 4]; 3];
+
+        // Horizontal faces.
+        for (iy, row) in h_face.iter_mut().enumerate() {
+            for (ix, slot) in row.iter_mut().enumerate() {
+                let f = face_fps.len();
+                *slot = f;
+                if iy == 0 {
+                    let ghost = cell_centers.len() as i32;
+                    cell_centers.push([10.0 * ix as f64 + 5.0, 0.0]);
+                    face_fps.push([fp_idx(ix, 0), fp_idx(ix + 1, 0)]);
+                    face_cells.push([cell_idx(ix, 0), ghost]);
+                    face_normals.push([0.0, -1.0, 10.0]);
+                } else if iy == 3 {
+                    let ghost = cell_centers.len() as i32;
+                    cell_centers.push([10.0 * ix as f64 + 5.0, 30.0]);
+                    face_fps.push([fp_idx(ix + 1, 3), fp_idx(ix, 3)]);
+                    face_cells.push([cell_idx(ix, 2), ghost]);
+                    face_normals.push([0.0, 1.0, 10.0]);
+                } else {
+                    face_fps.push([fp_idx(ix, iy), fp_idx(ix + 1, iy)]);
+                    face_cells.push([cell_idx(ix, iy), cell_idx(ix, iy - 1)]);
+                    face_normals.push([0.0, -1.0, 10.0]);
+                }
+            }
+        }
+        // Vertical faces.
+        for (iy, row) in v_face.iter_mut().enumerate() {
+            for (ix, slot) in row.iter_mut().enumerate() {
+                let f = face_fps.len();
+                *slot = f;
+                if ix == 0 {
+                    let ghost = cell_centers.len() as i32;
+                    cell_centers.push([0.0, 10.0 * iy as f64 + 5.0]);
+                    face_fps.push([fp_idx(0, iy + 1), fp_idx(0, iy)]);
+                    face_cells.push([cell_idx(0, iy), ghost]);
+                    face_normals.push([-1.0, 0.0, 10.0]);
+                } else if ix == 3 {
+                    let ghost = cell_centers.len() as i32;
+                    cell_centers.push([30.0, 10.0 * iy as f64 + 5.0]);
+                    face_fps.push([fp_idx(3, iy), fp_idx(3, iy + 1)]);
+                    face_cells.push([cell_idx(2, iy), ghost]);
+                    face_normals.push([1.0, 0.0, 10.0]);
+                } else {
+                    face_fps.push([fp_idx(ix, iy), fp_idx(ix, iy + 1)]);
+                    face_cells.push([cell_idx(ix - 1, iy), cell_idx(ix, iy)]);
+                    face_normals.push([1.0, 0.0, 10.0]);
+                }
+            }
+        }
+
+        let total_cells = cell_centers.len();
+        let mut cell_face_info = Vec::with_capacity(total_cells * 2);
+        let mut cell_face_vals = Vec::new();
+        let mut cell_fp_idx = Vec::with_capacity(total_cells * 4);
+        for cy in 0..3 {
+            for cx in 0..3 {
+                let start = (cell_face_vals.len() / 2) as i32;
+                let bot = h_face[cy][cx] as i32;
+                let right = v_face[cy][cx + 1] as i32;
+                let top = h_face[cy + 1][cx] as i32;
+                let left = v_face[cy][cx] as i32;
+                let top_orient = if cy == 2 { 1 } else { -1 };
+                let left_orient = if cx == 0 { 1 } else { -1 };
+                cell_face_vals.extend_from_slice(&[
+                    bot,
+                    1,
+                    right,
+                    1,
+                    top,
+                    top_orient,
+                    left,
+                    left_orient,
+                ]);
+                cell_face_info.extend_from_slice(&[start, 4]);
+                cell_fp_idx.extend_from_slice(&[
+                    fp_idx(cx, cy),
+                    fp_idx(cx + 1, cy),
+                    fp_idx(cx + 1, cy + 1),
+                    fp_idx(cx, cy + 1),
+                ]);
+            }
+        }
+        for ghost in 9..total_cells {
+            let f = face_cells
+                .iter()
+                .position(|&[_, r]| r as usize == ghost)
+                .unwrap();
+            let start = (cell_face_vals.len() / 2) as i32;
+            cell_face_vals.extend_from_slice(&[f as i32, -1]);
+            cell_face_info.extend_from_slice(&[start, 1]);
+            let [a, b] = face_fps[f];
+            cell_fp_idx.extend_from_slice(&[b, a, -1, -1]);
+        }
+
+        let mut fp_cell_info = Vec::new();
+        let mut fp_cell_vals = Vec::new();
+        let mut fp_face_info = Vec::new();
+        let mut fp_face_vals = Vec::new();
+        for fp in 0..fp_coords.len() {
+            let c_start = fp_cell_vals.len() as i32;
+            let mut seen_cells = Vec::new();
+            let f_start = (fp_face_vals.len() / 2) as i32;
+            for (f, &[a, b]) in face_fps.iter().enumerate() {
+                if a as usize == fp || b as usize == fp {
+                    let orient = if a as usize == fp { 1 } else { -1 };
+                    fp_face_vals.extend_from_slice(&[f as i32, orient]);
+                    for &c in &face_cells[f] {
+                        if !seen_cells.contains(&c) {
+                            seen_cells.push(c);
+                        }
+                    }
+                }
+            }
+            fp_cell_vals.extend_from_slice(&seen_cells);
+            fp_cell_info.extend_from_slice(&[c_start, seen_cells.len() as i32]);
+            let f_count = (fp_face_vals.len() / 2) as i32 - f_start;
+            fp_face_info.extend_from_slice(&[f_start, f_count]);
+        }
+
+        let cw_poly: Vec<[f64; 2]> = perimeter.iter().rev().copied().collect();
+        let area = format!("{FLOW_AREAS_GROUP}/AreaA");
+        let mut file = File::default();
+        file.group_attrs.push((
+            area.clone(),
+            vec![
+                scalar("Cell Average Size", F32, &100.0_f32.to_le_bytes()),
+                scalar("Cell Maximum Index", I32, &8_i32.to_le_bytes()),
+                scalar("Cell Maximum Size", F32, &100.0_f32.to_le_bytes()),
+                scalar("Cell Minimum Size", F32, &100.0_f32.to_le_bytes()),
+                Attr::text("Data Date", "01Jan2026 00:00:00"),
+                Attr::numbers("Extents", F64, 4, f64_bytes(&[0.0, 30.0, 0.0, 30.0])),
+                scalar(
+                    "Min Face Length Ratio",
+                    F64,
+                    &f64::from(0.05_f32).to_le_bytes(),
+                ),
+                Attr::text("Version", "1.0"),
+            ],
+        ));
+        file.datasets.extend([
+            dataset(
+                &format!("{FLOW_AREAS_GROUP}/Cell Info"),
+                I32,
+                vec![1, 2],
+                i32_bytes(&[0, 9]),
+                vec![],
+            ),
+            dataset(
+                &format!("{FLOW_AREAS_GROUP}/Cell Points"),
+                F64,
+                vec![9, 2],
+                f64_bytes(cell_centers[..9].as_flattened()),
+                vec![],
+            ),
+            dataset(
+                &format!("{FLOW_AREAS_GROUP}/Polygon Info"),
+                I32,
+                vec![1, 4],
+                i32_bytes(&[0, cw_poly.len() as i32, 0, 1]),
+                vec![],
+            ),
+            dataset(
+                &format!("{FLOW_AREAS_GROUP}/Polygon Parts"),
+                I32,
+                vec![1, 2],
+                i32_bytes(&[0, cw_poly.len() as i32]),
+                vec![],
+            ),
+            dataset(
+                &format!("{FLOW_AREAS_GROUP}/Polygon Points"),
+                F64,
+                vec![cw_poly.len() as u64, 2],
+                f64_bytes(cw_poly.as_flattened()),
+                vec![],
+            ),
+            dataset(
+                &format!("{area}/Perimeter"),
+                F64,
+                vec![perimeter.len() as u64, 2],
+                f64_bytes(perimeter.as_flattened()),
+                vec![],
+            ),
+            dataset(
+                &format!("{area}/Cells Center Coordinate"),
+                F64,
+                vec![total_cells as u64, 2],
+                f64_bytes(cell_centers.as_flattened()),
+                vec![],
+            ),
+            dataset(
+                &format!("{area}/Cells Face and Orientation Info"),
+                I32,
+                vec![total_cells as u64, 2],
+                i32_bytes(&cell_face_info),
+                vec![],
+            ),
+            dataset(
+                &format!("{area}/Cells Face and Orientation Values"),
+                I32,
+                vec![(cell_face_vals.len() / 2) as u64, 2],
+                i32_bytes(&cell_face_vals),
+                vec![],
+            ),
+            dataset(
+                &format!("{area}/Cells FacePoint Indexes"),
+                I32,
+                vec![total_cells as u64, 4],
+                i32_bytes(&cell_fp_idx),
+                vec![],
+            ),
+            dataset(
+                &format!("{area}/FacePoints Coordinate"),
+                F64,
+                vec![fp_coords.len() as u64, 2],
+                f64_bytes(fp_coords.as_flattened()),
+                vec![],
+            ),
+            dataset(
+                &format!("{area}/Faces Cell Indexes"),
+                I32,
+                vec![face_cells.len() as u64, 2],
+                i32_bytes(face_cells.as_flattened()),
+                vec![],
+            ),
+            dataset(
+                &format!("{area}/Faces FacePoint Indexes"),
+                I32,
+                vec![face_fps.len() as u64, 2],
+                i32_bytes(face_fps.as_flattened()),
+                vec![],
+            ),
+            dataset(
+                &format!("{area}/Faces NormalUnitVector and Length"),
+                F32,
+                vec![face_normals.len() as u64, 3],
+                f32_bytes(face_normals.as_flattened()),
+                vec![],
+            ),
+            dataset(
+                &format!("{area}/Faces Perimeter Info"),
+                I32,
+                vec![face_fps.len() as u64, 2],
+                i32_bytes(&vec![0; face_fps.len() * 2]),
+                vec![],
+            ),
+            dataset(
+                &format!("{area}/Faces Perimeter Values"),
+                F64,
+                vec![0, 0],
+                vec![],
+                vec![],
+            ),
+            dataset(
+                &format!("{area}/FacePoints Cell Info"),
+                I32,
+                vec![fp_coords.len() as u64, 2],
+                i32_bytes(&fp_cell_info),
+                vec![],
+            ),
+            dataset(
+                &format!("{area}/FacePoints Cell Index Values"),
+                I32,
+                vec![fp_cell_vals.len() as u64],
+                i32_bytes(&fp_cell_vals),
+                vec![],
+            ),
+            dataset(
+                &format!("{area}/FacePoints Face and Orientation Info"),
+                I32,
+                vec![fp_coords.len() as u64, 2],
+                i32_bytes(&fp_face_info),
+                vec![],
+            ),
+            dataset(
+                &format!("{area}/FacePoints Face and Orientation Values"),
+                I32,
+                vec![(fp_face_vals.len() / 2) as u64, 2],
+                i32_bytes(&fp_face_vals),
+                vec![],
+            ),
+            dataset(
+                &format!("{area}/FacePoints Is Perimeter"),
+                I32,
+                vec![fp_is_perim.len() as u64],
+                i32_bytes(&fp_is_perim),
+                vec![],
+            ),
+        ]);
+        (file, project, geometry)
+    }
+
+    #[test]
+    fn compile_classifies_internal_and_external_bc_lines_and_refuses_invalid_or_overlapping() {
+        use ras_commander_fast_preprocess_hdf::authored_geometry::BoundaryLine;
+
+        let (mesh_file, project, mut geometry) = sample_3x3_bare_mesh_and_authored();
+        // Line 0: internal inflow crossing middle row cells (3, 4, 5) from x=5 to x=25 at y=15.
+        // Line 1: external outlet along right perimeter x=30, y=5..25.
+        geometry.boundary_lines = vec![
+            BoundaryLine {
+                name: "InflowInternal".into(),
+                area: "AreaA".into(),
+                points: vec![[5.0, 15.0], [25.0, 15.0]],
+            },
+            BoundaryLine {
+                name: "OutletExternal".into(),
+                area: "AreaA".into(),
+                points: vec![[31.0, 5.0], [31.0, 25.0]],
+            },
+        ];
+
+        let compiled = run_compile(&mesh_file, &project, &geometry, None).unwrap();
+        let find_ds = |name: &str| compiled.datasets.iter().find(|d| d.name == name);
+
+        let attrs = find_ds("Geometry/Boundary Condition Lines/Attributes").unwrap();
+        assert_eq!(attrs.shape.as_deref(), Some(&[2u64][..]));
+        // Row stride is 32 + 16 + 8 + 4 = 60 bytes.
+        let row0 = &attrs.data[0..60];
+        let row1 = &attrs.data[60..120];
+        assert_eq!(&row0[48..56], b"Internal");
+        assert_eq!(f32::from_le_bytes(row0[56..60].try_into().unwrap()), 20.0);
+        assert_eq!(&row1[48..56], b"External");
+        assert_eq!(f32::from_le_bytes(row1[56..60].try_into().unwrap()), 20.0);
+
+        // Internal Cells: 3 rows for BC Line ID 0 (cells 3, 4, 5 with stations [0,5], [5,15], [15,20]).
+        let icells = find_ds("Geometry/Boundary Condition Lines/Internal Cells").unwrap();
+        assert_eq!(icells.shape.as_deref(), Some(&[3u64][..]));
+        let parsed_cells: Vec<(i32, i32, f32, f32)> = icells
+            .data
+            .as_chunks::<16>()
+            .0
+            .iter()
+            .map(|c| {
+                (
+                    i32::from_le_bytes(c[0..4].try_into().unwrap()),
+                    i32::from_le_bytes(c[4..8].try_into().unwrap()),
+                    f32::from_le_bytes(c[8..12].try_into().unwrap()),
+                    f32::from_le_bytes(c[12..16].try_into().unwrap()),
+                )
+            })
+            .collect();
+        assert_eq!(
+            parsed_cells,
+            vec![(0, 3, 0.0, 5.0), (0, 4, 5.0, 15.0), (0, 5, 15.0, 20.0)]
+        );
+
+        // Internal Faces: all rows belong to BC Line ID 0 and store .NET NaN (0xffc00000) stations.
+        let ifaces = find_ds("Geometry/Boundary Condition Lines/Internal Faces").unwrap();
+        assert!(ifaces.shape.as_deref().unwrap()[0] >= 1);
+        for chunk in ifaces.data.as_chunks::<24>().0 {
+            let line_id = i32::from_le_bytes(chunk[0..4].try_into().unwrap());
+            let s0_bits = u32::from_le_bytes(chunk[16..20].try_into().unwrap());
+            let s1_bits = u32::from_le_bytes(chunk[20..24].try_into().unwrap());
+            assert_eq!(line_id, 0);
+            assert_eq!(s0_bits, 0xffc0_0000);
+            assert_eq!(s1_bits, 0xffc0_0000);
+        }
+
+        // External Faces: all rows belong ONLY to BC Line ID 1 (zero rows for internal line 0).
+        let efaces = find_ds("Geometry/Boundary Condition Lines/External Faces").unwrap();
+        assert_eq!(efaces.shape.as_deref(), Some(&[3u64][..]));
+        for chunk in efaces.data.as_chunks::<24>().0 {
+            assert_eq!(i32::from_le_bytes(chunk[0..4].try_into().unwrap()), 1);
+        }
+
+        // Multi-segment bent internal line merges cell 4 across the bend at (16, 14).
+        geometry.boundary_lines = vec![BoundaryLine {
+            name: "BentInternal".into(),
+            area: "AreaA".into(),
+            points: vec![[6.0, 14.0], [16.0, 14.0], [16.0, 26.0]],
+        }];
+        let bent = run_compile(&mesh_file, &project, &geometry, None).unwrap();
+        assert!(
+            bent.datasets
+                .iter()
+                .all(|d| d.name != "Geometry/Boundary Condition Lines/External Faces"),
+            "internal-only geometry must not emit empty External Faces"
+        );
+        let icells = bent
+            .datasets
+            .iter()
+            .find(|d| d.name == "Geometry/Boundary Condition Lines/Internal Cells")
+            .unwrap();
+        let bent_cells: Vec<(i32, i32, f32, f32)> = icells
+            .data
+            .as_chunks::<16>()
+            .0
+            .iter()
+            .map(|c| {
+                (
+                    i32::from_le_bytes(c[0..4].try_into().unwrap()),
+                    i32::from_le_bytes(c[4..8].try_into().unwrap()),
+                    f32::from_le_bytes(c[8..12].try_into().unwrap()),
+                    f32::from_le_bytes(c[12..16].try_into().unwrap()),
+                )
+            })
+            .collect();
+        assert_eq!(
+            bent_cells,
+            vec![(0, 3, 0.0, 4.0), (0, 4, 4.0, 16.0), (0, 7, 16.0, 22.0)]
+        );
+
+        // Diagonal internal line crossing interior facepoints (10,10) and (20,20).
+        geometry.boundary_lines = vec![BoundaryLine {
+            name: "DiagInternal".into(),
+            area: "AreaA".into(),
+            points: vec![[4.0, 4.0], [26.0, 26.0]],
+        }];
+        let diag = run_compile(&mesh_file, &project, &geometry, None).unwrap();
+        let diag_cells: Vec<i32> = diag
+            .datasets
+            .iter()
+            .find(|d| d.name == "Geometry/Boundary Condition Lines/Internal Cells")
+            .unwrap()
+            .data
+            .as_chunks::<16>()
+            .0
+            .iter()
+            .map(|c| i32::from_le_bytes(c[4..8].try_into().unwrap()))
+            .collect();
+        assert_eq!(diag_cells, vec![0, 4, 8]);
+
+        // External-only geometry must not emit Internal Cells or Internal Faces.
+        geometry.boundary_lines = vec![BoundaryLine {
+            name: "OutletOnly".into(),
+            area: "AreaA".into(),
+            points: vec![[31.0, 5.0], [31.0, 25.0]],
+        }];
+        let ext_only = run_compile(&mesh_file, &project, &geometry, None).unwrap();
+        assert!(ext_only.datasets.iter().all(|d| d.name
+            != "Geometry/Boundary Condition Lines/Internal Cells"
+            && d.name != "Geometry/Boundary Condition Lines/Internal Faces"));
+
+        // Overlapping external lines must refuse fail-closed.
+        geometry.boundary_lines = vec![
+            BoundaryLine {
+                name: "ExtA".into(),
+                area: "AreaA".into(),
+                points: vec![[31.0, 5.0], [31.0, 25.0]],
+            },
+            BoundaryLine {
+                name: "ExtB".into(),
+                area: "AreaA".into(),
+                points: vec![[31.0, 15.0], [31.0, 28.0]],
+            },
+        ];
+        let err = run_compile(&mesh_file, &project, &geometry, None).unwrap_err();
+        assert!(err.contains("overlaps face"), "unexpected err: {err}");
+
+        // Perimeter-crossing BC line must refuse fail-closed (never silently typed External).
+        geometry.boundary_lines = vec![BoundaryLine {
+            name: "AmbiguousCross".into(),
+            area: "AreaA".into(),
+            points: vec![[-2.0, 15.0], [15.0, 15.0]],
+        }];
+        let err = run_compile(&mesh_file, &project, &geometry, None).unwrap_err();
+        assert!(err.contains("crosses"), "unexpected err: {err}");
+
+        // Single-cell internal line whose endpoints share a single nearest facepoint must refuse.
+        geometry.boundary_lines = vec![BoundaryLine {
+            name: "TooShortInternal".into(),
+            area: "AreaA".into(),
+            points: vec![[11.0, 11.0], [14.0, 14.0]],
+        }];
+        let err = run_compile(&mesh_file, &project, &geometry, None).unwrap_err();
+        assert!(
+            err.contains("spans zero internal faces"),
+            "unexpected err: {err}"
+        );
     }
 }

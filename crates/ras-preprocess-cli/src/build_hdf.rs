@@ -424,6 +424,31 @@ fn strip_verbatim_prefix(path: &str) -> std::borrow::Cow<'_, str> {
     }
 }
 
+/// Read a RAS Mapper classification layer's root `LC Type` attribute when readable.
+fn classification_lc_type(path: &Path) -> Option<String> {
+    let layer =
+        ras_commander_fast_preprocess_hdf::landcover::ClassificationLayerFile::open(path).ok()?;
+    let lc_type = layer.lc_type.trim();
+    (!lc_type.is_empty()).then(|| lc_type.to_owned())
+}
+
+/// Identify whether a RAS Mapper classification layer is an infiltration layer
+/// (by HDF `LC Type` when the file is readable, or by name/filename stem when
+/// the file is missing or omits `LC Type`).
+fn is_infiltration_candidate(map_dir: &Path, layer: &Layer) -> Result<bool> {
+    let source = resolve_reference(map_dir, &layer.filename)?;
+    if source.is_file()
+        && let Some(lc_type) = classification_lc_type(&source)
+    {
+        return Ok(lc_type.to_ascii_lowercase().starts_with("infiltration"));
+    }
+    let stem_matches = Path::new(&layer.filename.replace('\\', "/"))
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .is_some_and(|stem| stem.to_ascii_lowercase().contains("infiltration"));
+    Ok(layer.name.to_ascii_lowercase().contains("infiltration") || stem_matches)
+}
+
 fn add_bindings(hdf: &mut File, mapper: &MapperProject, args: &Args) -> Result<()> {
     let terrains = mapper
         .layers
@@ -443,10 +468,6 @@ fn add_bindings(hdf: &mut File, mapper: &MapperProject, args: &Args) -> Result<(
             .as_deref()
             .context("raster bindings require --rasmap")?,
     );
-    let classification = mapper
-        .layers
-        .iter()
-        .filter(|l| l.kind == LayerKind::Classification);
     let land_cover = if let Some(value) = args.land_cover.as_deref() {
         Some(explicit_layer(
             mapper,
@@ -455,12 +476,15 @@ fn add_bindings(hdf: &mut File, mapper: &MapperProject, args: &Args) -> Result<(
             value,
         )?)
     } else {
-        let candidates = classification
+        let candidates = mapper
+            .layers
+            .iter()
             .filter(|l| {
-                // Older RAS Mapper land-cover layers advertise their Manning parameter
-                // by name; other classified materials require explicit bindings.
-                l.name.eq_ignore_ascii_case("LandCover")
-                    || l.name.eq_ignore_ascii_case("Mannings_n")
+                l.kind == LayerKind::Classification
+                    // Older RAS Mapper land-cover layers advertise their Manning parameter
+                    // by name; other classified materials require explicit bindings.
+                    && (l.name.eq_ignore_ascii_case("LandCover")
+                        || l.name.eq_ignore_ascii_case("Mannings_n"))
             })
             .collect::<Vec<_>>();
         match candidates.as_slice() {
@@ -472,8 +496,34 @@ fn add_bindings(hdf: &mut File, mapper: &MapperProject, args: &Args) -> Result<(
     if let Some(layer) = land_cover {
         bindings.push(("Land Cover", layer));
     }
+    let infiltration = if let Some(value) = args.infiltration.as_deref() {
+        Some(explicit_layer(
+            mapper,
+            "Infiltration",
+            LayerKind::Classification,
+            value,
+        )?)
+    } else {
+        let mut candidates = Vec::new();
+        for layer in mapper
+            .layers
+            .iter()
+            .filter(|l| l.kind == LayerKind::Classification)
+        {
+            if is_infiltration_candidate(map_dir, layer)? {
+                candidates.push(layer);
+            }
+        }
+        match candidates.as_slice() {
+            [] => None,
+            [layer] => Some(*layer),
+            _ => anyhow::bail!("choose an unambiguous infiltration layer with --infiltration"),
+        }
+    };
+    if let Some(layer) = infiltration {
+        bindings.push(("Infiltration", layer));
+    }
     for (label, value) in [
-        ("Infiltration", args.infiltration.as_deref()),
         ("Percent Impervious", args.percent_impervious.as_deref()),
         ("Sediment Bed Material", args.sediment_bed.as_deref()),
         ("Soil", args.soil.as_deref()),
@@ -831,6 +881,243 @@ mod tests {
         assert!(dates.get("Land Cover").is_some());
         assert!(dates.get("Infiltration").is_some());
         assert!(dates.get("Percent Impervious").is_some());
+        Ok(())
+    }
+
+    fn write_classification_hdf(path: &Path, lc_type: &str) -> Result<()> {
+        let mut attrs = Vec::new();
+        if !lc_type.is_empty() {
+            attrs.push(Attr::text("LC Type", lc_type));
+        }
+        fs::write(
+            path,
+            h5write::encode(&File {
+                attrs,
+                group_attrs: vec![("".into(), vec![])],
+                ..File::default()
+            }),
+        )?;
+        Ok(())
+    }
+
+    fn empty_area_hdf() -> File {
+        File {
+            group_attrs: vec![
+                ("Geometry".into(), vec![]),
+                ("Geometry/2D Flow Areas/Area1".into(), vec![]),
+            ],
+            ..File::default()
+        }
+    }
+
+    #[test]
+    fn add_bindings_auto_discovers_single_infiltration_layer_and_ignores_plain_soils() -> Result<()>
+    {
+        let root = tempfile::tempdir()?;
+        let staged = root.path();
+        fs::create_dir_all(staged.join("Terrain"))?;
+        fs::create_dir_all(staged.join("Land Classification"))?;
+
+        fs::write(staged.join("Terrain").join("Terrain50.hdf"), b"")?;
+        write_classification_hdf(
+            &staged.join("Land Classification").join("LandCover.hdf"),
+            "LandCover",
+        )?;
+        write_classification_hdf(
+            &staged.join("Land Classification").join("Soils.hdf"),
+            "Soils",
+        )?;
+        write_classification_hdf(
+            &staged.join("Land Classification").join("SCS_CN.hdf"),
+            "InfiltrationSCSCurveNumber",
+        )?;
+
+        let args = build_args(staged, staged.join("Model.g01"));
+        let mapper = MapperProject {
+            projection: None,
+            layers: vec![
+                Layer {
+                    kind: LayerKind::Terrain,
+                    name: "Terrain50".into(),
+                    filename: r".\Terrain\Terrain50.hdf".into(),
+                },
+                Layer {
+                    kind: LayerKind::Classification,
+                    name: "LandCover".into(),
+                    filename: r".\Land Classification\LandCover.hdf".into(),
+                },
+                Layer {
+                    kind: LayerKind::Classification,
+                    name: "Soils".into(),
+                    filename: r".\Land Classification\Soils.hdf".into(),
+                },
+                Layer {
+                    kind: LayerKind::Classification,
+                    name: "SCS_CN".into(),
+                    filename: r".\Land Classification\SCS_CN.hdf".into(),
+                },
+            ],
+            geometry_files: Vec::new(),
+        };
+
+        let mut hdf = empty_area_hdf();
+        add_bindings(&mut hdf, &mapper, &args)?;
+        let attr_str = |group: &str, name: &str| -> Option<String> {
+            hdf.group_attrs
+                .iter()
+                .find(|(path, _)| path == group)?
+                .1
+                .iter()
+                .find_map(|a| match &a.values {
+                    h5write::Values::Bytes(b) if a.name == name => {
+                        Some(std::str::from_utf8(b).unwrap().to_string())
+                    }
+                    _ => None,
+                })
+        };
+        assert_eq!(
+            attr_str("Geometry", "Infiltration Filename").as_deref(),
+            Some(r".\Land Classification\SCS_CN.hdf")
+        );
+        assert_eq!(
+            attr_str("Geometry", "Infiltration Layername").as_deref(),
+            Some("SCS_CN")
+        );
+        assert_eq!(
+            attr_str("Geometry/2D Flow Areas/Area1", "Infiltration Filename").as_deref(),
+            Some(r".\Land Classification\SCS_CN.hdf")
+        );
+        assert_eq!(attr_str("Geometry", "Soil Filename"), None);
+        Ok(())
+    }
+
+    #[test]
+    fn add_bindings_refuses_missing_or_ambiguous_infiltration_without_flag() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let staged = root.path();
+        fs::create_dir_all(staged.join("Terrain"))?;
+        fs::create_dir_all(staged.join("Land Classification"))?;
+        fs::write(staged.join("Terrain").join("Terrain50.hdf"), b"")?;
+
+        // Missing referenced Infiltration.hdf must refuse instead of silently omitting.
+        let args = build_args(staged, staged.join("Model.g01"));
+        let missing_mapper = MapperProject {
+            projection: None,
+            layers: vec![
+                Layer {
+                    kind: LayerKind::Terrain,
+                    name: "Terrain50".into(),
+                    filename: r".\Terrain\Terrain50.hdf".into(),
+                },
+                Layer {
+                    kind: LayerKind::Classification,
+                    name: "Infiltration".into(),
+                    filename: r".\Land Classification\Infiltration.hdf".into(),
+                },
+            ],
+            geometry_files: Vec::new(),
+        };
+        let mut hdf = empty_area_hdf();
+        let err = add_bindings(&mut hdf, &missing_mapper, &args)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("Infiltration layer file is missing"),
+            "unexpected err: {err}"
+        );
+
+        // Multiple infiltration layers without --infiltration must refuse ambiguously.
+        write_classification_hdf(
+            &staged.join("Land Classification").join("InfilA.hdf"),
+            "InfiltrationSCSCurveNumber",
+        )?;
+        write_classification_hdf(
+            &staged.join("Land Classification").join("InfilB.hdf"),
+            "InfiltrationGreenAmpt",
+        )?;
+        let ambig_mapper = MapperProject {
+            projection: None,
+            layers: vec![
+                Layer {
+                    kind: LayerKind::Terrain,
+                    name: "Terrain50".into(),
+                    filename: r".\Terrain\Terrain50.hdf".into(),
+                },
+                Layer {
+                    kind: LayerKind::Classification,
+                    name: "InfilA".into(),
+                    filename: r".\Land Classification\InfilA.hdf".into(),
+                },
+                Layer {
+                    kind: LayerKind::Classification,
+                    name: "InfilB".into(),
+                    filename: r".\Land Classification\InfilB.hdf".into(),
+                },
+            ],
+            geometry_files: Vec::new(),
+        };
+        let mut hdf = empty_area_hdf();
+        let err = add_bindings(&mut hdf, &ambig_mapper, &args)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("choose an unambiguous infiltration layer with --infiltration"),
+            "unexpected err: {err}"
+        );
+
+        // Explicit --infiltration disambiguates cleanly.
+        let mut explicit_args = build_args(staged, staged.join("Model.g01"));
+        explicit_args.infiltration = Some("InfilB".into());
+        let mut hdf = empty_area_hdf();
+        add_bindings(&mut hdf, &ambig_mapper, &explicit_args)?;
+        assert_eq!(
+            bound_layer(&hdf, "Infiltration"),
+            Some(r".\Land Classification\InfilB.hdf")
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn add_bindings_omits_infiltration_when_mapper_declares_none() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let staged = root.path();
+        fs::create_dir_all(staged.join("Terrain"))?;
+        fs::create_dir_all(staged.join("Land Classification"))?;
+        fs::write(staged.join("Terrain").join("Terrain50.hdf"), b"")?;
+        write_classification_hdf(
+            &staged.join("Land Classification").join("LandCover.hdf"),
+            "LandCover",
+        )?;
+        write_classification_hdf(
+            &staged.join("Land Classification").join("Soils.hdf"),
+            "Soils",
+        )?;
+
+        let args = build_args(staged, staged.join("Model.g01"));
+        let mapper = MapperProject {
+            projection: None,
+            layers: vec![
+                Layer {
+                    kind: LayerKind::Terrain,
+                    name: "Terrain50".into(),
+                    filename: r".\Terrain\Terrain50.hdf".into(),
+                },
+                Layer {
+                    kind: LayerKind::Classification,
+                    name: "LandCover".into(),
+                    filename: r".\Land Classification\LandCover.hdf".into(),
+                },
+                Layer {
+                    kind: LayerKind::Classification,
+                    name: "Soils".into(),
+                    filename: r".\Land Classification\Soils.hdf".into(),
+                },
+            ],
+            geometry_files: Vec::new(),
+        };
+        let mut hdf = empty_area_hdf();
+        add_bindings(&mut hdf, &mapper, &args)?;
+        assert_eq!(bound_layer(&hdf, "Infiltration"), None);
         Ok(())
     }
 }
