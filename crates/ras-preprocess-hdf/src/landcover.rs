@@ -244,6 +244,20 @@ pub struct ClassificationLayerFile {
 }
 
 impl ClassificationLayerFile {
+    /// Read only the root `LC Type` attribute without decoding or validating any datasets.
+    pub fn read_lc_type(path: impl AsRef<Path>) -> Result<Option<String>> {
+        let path = path.as_ref();
+        let file = Hdf5File::open(path).map_err(|e| Error::hdf5(path.display().to_string(), e))?;
+        let root = file.root_group().map_err(|e| Error::hdf5("/", e))?;
+        let attrs = decode_attributes(&root.attributes().map_err(|e| Error::hdf5("/", e))?);
+        Ok(attrs
+            .get("LC Type")
+            .and_then(AttrValue::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned))
+    }
+
     pub fn open(path: impl AsRef<Path>) -> Result<Self> {
         let path = path.as_ref().to_path_buf();
         let file = Hdf5File::open(&path).map_err(|e| Error::hdf5(path.display().to_string(), e))?;

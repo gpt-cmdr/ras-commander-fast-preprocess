@@ -350,10 +350,8 @@ fn compile_for_release(
         );
         let mut area_cache: std::collections::HashMap<usize, AreaBoundaryCacheEntry> =
             std::collections::HashMap::new();
-        let mut used_external_faces: std::collections::HashMap<
-            usize,
-            std::collections::HashSet<i32>,
-        > = std::collections::HashMap::new();
+        type FaceCoverageMap = std::collections::HashMap<(usize, i32), Vec<(i32, f64, f64)>>;
+        let mut used_external_faces: FaceCoverageMap = std::collections::HashMap::new();
 
         for (id, line) in boundary_lines.iter().enumerate() {
             let index = names
@@ -390,13 +388,30 @@ fn compile_for_release(
             text_field(&mut rows, compiled.kind.as_hdf_type(), 8)?;
             rows.extend((compiled.length as f32).to_le_bytes());
 
-            let seen_ext = used_external_faces.entry(index).or_default();
             for row in compiled.external_faces {
-                if !seen_ext.insert(row.face) {
-                    return Err(invalid(format!(
-                        "external boundary condition line {:?} overlaps face {} already bound to another external boundary condition line in area {:?}",
-                        line.name, row.face, line.area
-                    )));
+                let face_fps = usize::try_from(row.face)
+                    .ok()
+                    .and_then(|fi| area.faces_facepoint_indexes.get(fi))
+                    .copied()
+                    .ok_or_else(|| {
+                        invalid(format!(
+                            "external boundary face {} out of range for area {:?}",
+                            row.face, line.area
+                        ))
+                    })?;
+                if let Some((u0, u1)) = covered_face_interval(&row, compiled.length, face_fps) {
+                    let face_len = row.station_end - row.station_start;
+                    let tol = 1e-9 * face_len.max(compiled.length).max(1.0);
+                    let seen_face = used_external_faces.entry((index, row.face)).or_default();
+                    if seen_face.iter().any(|&(other_id, o0, o1)| {
+                        other_id != line_id && u0.max(o0) + tol < u1.min(o1)
+                    }) {
+                        return Err(invalid(format!(
+                            "external boundary condition line {:?} overlaps face {} already bound to another external boundary condition line in area {:?}",
+                            line.name, row.face, line.area
+                        )));
+                    }
+                    seen_face.push((line_id, u0, u1));
                 }
                 external_faces.extend(
                     [line_id, row.face, row.first, row.last]
@@ -489,6 +504,40 @@ fn compile_for_release(
 
 pub(crate) fn invalid(message: impl std::fmt::Display) -> io::Error {
     io::Error::new(ErrorKind::InvalidData, message.to_string())
+}
+
+/// Convert an external boundary row's covered station span within `[0, line_len]`
+/// into the face's canonical `[0, face_len]` coordinate (`fp_a -> fp_b`). Returns
+/// `None` when the row covers zero positive length on the boundary line.
+fn covered_face_interval(
+    row: &crate::boundary::FaceRow,
+    line_len: f64,
+    face_fps: [i32; 2],
+) -> Option<(f64, f64)> {
+    let s0 = row.station_start;
+    let s1 = row.station_end;
+    let face_len = s1 - s0;
+    if !face_len.is_finite() || face_len <= 0.0 || !line_len.is_finite() || line_len <= 0.0 {
+        return None;
+    }
+    let tol = 1e-9 * face_len.max(line_len).max(1.0);
+    let c0 = s0.max(0.0);
+    let c1 = s1.min(line_len);
+    if c1 - c0 <= tol {
+        return None;
+    }
+    let (u0, u1) = if row.first == face_fps[0] && row.last == face_fps[1] {
+        (
+            (c0 - s0).clamp(0.0, face_len),
+            (c1 - s0).clamp(0.0, face_len),
+        )
+    } else {
+        (
+            (s1 - c1).clamp(0.0, face_len),
+            (s1 - c0).clamp(0.0, face_len),
+        )
+    };
+    (u1 - u0 > tol).then_some((u0, u1))
 }
 
 fn validate_standalone_attributes(
@@ -1930,7 +1979,75 @@ Storage Area Surface Line= 5
             != "Geometry/Boundary Condition Lines/Internal Cells"
             && d.name != "Geometry/Boundary Condition Lines/Internal Faces"));
 
-        // Overlapping external lines must refuse fail-closed.
+        // Two external lines meeting cleanly at a shared corner facepoint must be accepted
+        // even when one line emits a zero-covered-length endpoint row on the other's face.
+        geometry.boundary_lines = vec![
+            BoundaryLine {
+                name: "MeetRight".into(),
+                area: "AreaA".into(),
+                points: vec![[31.0, 5.0], [31.0, 30.0]],
+            },
+            BoundaryLine {
+                name: "MeetTop".into(),
+                area: "AreaA".into(),
+                points: vec![[30.0, 31.0], [15.0, 31.0]],
+            },
+        ];
+        let meeting = run_compile(&mesh_file, &project, &geometry, None).unwrap();
+        let meeting_attrs = meeting
+            .datasets
+            .iter()
+            .find(|d| d.name == "Geometry/Boundary Condition Lines/Attributes")
+            .unwrap();
+        assert_eq!(meeting_attrs.shape.as_deref(), Some(&[2u64][..]));
+
+        // Two external lines meeting mid-face in opposite directions with disjoint covered
+        // intervals on the shared face must be accepted.
+        geometry.boundary_lines = vec![
+            BoundaryLine {
+                name: "MidLower".into(),
+                area: "AreaA".into(),
+                points: vec![[31.0, 2.0], [31.0, 15.0]],
+            },
+            BoundaryLine {
+                name: "MidUpperRev".into(),
+                area: "AreaA".into(),
+                points: vec![[31.0, 28.0], [31.0, 15.0]],
+            },
+        ];
+        run_compile(&mesh_file, &project, &geometry, None).unwrap();
+
+        // A single wrap-around external line repeating its starting face at its end belongs
+        // to the same BC line and must be accepted.
+        geometry.boundary_lines = vec![BoundaryLine {
+            name: "WrapPerimeter".into(),
+            area: "AreaA".into(),
+            points: vec![
+                [6.0, -1.0],
+                [31.0, -1.0],
+                [31.0, 31.0],
+                [-1.0, 31.0],
+                [-1.0, -1.0],
+                [4.0, -1.0],
+            ],
+        }];
+        let wrapped = run_compile(&mesh_file, &project, &geometry, None).unwrap();
+        let wrap_efaces = wrapped
+            .datasets
+            .iter()
+            .find(|d| d.name == "Geometry/Boundary Condition Lines/External Faces")
+            .unwrap();
+        let wrap_face_ids: Vec<i32> = wrap_efaces
+            .data
+            .as_chunks::<24>()
+            .0
+            .iter()
+            .map(|c| i32::from_le_bytes(c[4..8].try_into().unwrap()))
+            .collect();
+        assert_eq!(wrap_face_ids.len(), 13);
+        assert_eq!(wrap_face_ids.first(), wrap_face_ids.last());
+
+        // Overlapping external lines must refuse fail-closed (both same and opposite directions).
         geometry.boundary_lines = vec![
             BoundaryLine {
                 name: "ExtA".into(),
@@ -1941,6 +2058,21 @@ Storage Area Surface Line= 5
                 name: "ExtB".into(),
                 area: "AreaA".into(),
                 points: vec![[31.0, 15.0], [31.0, 28.0]],
+            },
+        ];
+        let err = run_compile(&mesh_file, &project, &geometry, None).unwrap_err();
+        assert!(err.contains("overlaps face"), "unexpected err: {err}");
+
+        geometry.boundary_lines = vec![
+            BoundaryLine {
+                name: "ExtA".into(),
+                area: "AreaA".into(),
+                points: vec![[31.0, 5.0], [31.0, 25.0]],
+            },
+            BoundaryLine {
+                name: "ExtBRev".into(),
+                area: "AreaA".into(),
+                points: vec![[31.0, 28.0], [31.0, 15.0]],
             },
         ];
         let err = run_compile(&mesh_file, &project, &geometry, None).unwrap_err();

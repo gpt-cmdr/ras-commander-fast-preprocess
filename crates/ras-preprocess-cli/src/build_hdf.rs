@@ -424,29 +424,72 @@ fn strip_verbatim_prefix(path: &str) -> std::borrow::Cow<'_, str> {
     }
 }
 
-/// Read a RAS Mapper classification layer's root `LC Type` attribute when readable.
+/// Read only a RAS Mapper classification layer's root `LC Type` attribute without
+/// decoding or validating its datasets.
 fn classification_lc_type(path: &Path) -> Option<String> {
-    let layer =
-        ras_commander_fast_preprocess_hdf::landcover::ClassificationLayerFile::open(path).ok()?;
-    let lc_type = layer.lc_type.trim();
-    (!lc_type.is_empty()).then(|| lc_type.to_owned())
+    ras_commander_fast_preprocess_hdf::landcover::ClassificationLayerFile::read_lc_type(path)
+        .ok()
+        .flatten()
+}
+
+fn layer_filename_stem(layer: &Layer) -> &str {
+    let base = layer
+        .filename
+        .trim()
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or("");
+    Path::new(base)
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .map(str::trim)
+        .unwrap_or("")
+}
+
+fn has_infiltration_name(layer: &Layer) -> bool {
+    layer.name.to_ascii_lowercase().contains("infiltration")
+        || layer_filename_stem(layer)
+            .to_ascii_lowercase()
+            .contains("infiltration")
+}
+
+/// Plain `Soils` virtual-dependency layers are excluded when ruling out missing
+/// classification files during infiltration auto-discovery.
+fn is_plain_soils_layer(layer: &Layer) -> bool {
+    if has_infiltration_name(layer) {
+        return false;
+    }
+    let is_soils = |s: &str| {
+        let trimmed = s.trim();
+        trimmed.eq_ignore_ascii_case("soils") || trimmed.eq_ignore_ascii_case("soil")
+    };
+    is_soils(&layer.name) || is_soils(layer_filename_stem(layer))
 }
 
 /// Identify whether a RAS Mapper classification layer is an infiltration layer
-/// (by HDF `LC Type` when the file is readable, or by name/filename stem when
-/// the file is missing or omits `LC Type`).
+/// (by root HDF `LC Type` when the file is readable, or by name/filename stem when
+/// `LC Type` is absent or unreadable). Missing declared classification files that
+/// cannot be ruled out as plain `Soils` (and are not already selected for another
+/// binding) fail closed so custom-named infiltration layers are never silently skipped.
 fn is_infiltration_candidate(map_dir: &Path, layer: &Layer) -> Result<bool> {
     let source = resolve_reference(map_dir, &layer.filename)?;
-    if source.is_file()
-        && let Some(lc_type) = classification_lc_type(&source)
-    {
-        return Ok(lc_type.to_ascii_lowercase().starts_with("infiltration"));
+    if source.is_file() {
+        if let Some(lc_type) = classification_lc_type(&source) {
+            return Ok(lc_type.to_ascii_lowercase().starts_with("infiltration"));
+        }
+        return Ok(has_infiltration_name(layer));
     }
-    let stem_matches = Path::new(&layer.filename.replace('\\', "/"))
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .is_some_and(|stem| stem.to_ascii_lowercase().contains("infiltration"));
-    Ok(layer.name.to_ascii_lowercase().contains("infiltration") || stem_matches)
+    if has_infiltration_name(layer) {
+        return Ok(true);
+    }
+    if is_plain_soils_layer(layer) {
+        return Ok(false);
+    }
+    anyhow::bail!(
+        "Classification layer {:?} is missing at {}; cannot determine whether it is an infiltration layer without --infiltration",
+        layer.name,
+        source.display()
+    );
 }
 
 fn add_bindings(hdf: &mut File, mapper: &MapperProject, args: &Args) -> Result<()> {
@@ -496,6 +539,19 @@ fn add_bindings(hdf: &mut File, mapper: &MapperProject, args: &Args) -> Result<(
     if let Some(layer) = land_cover {
         bindings.push(("Land Cover", layer));
     }
+    let mut explicit_other_bindings = Vec::new();
+    for (label, value) in [
+        ("Percent Impervious", args.percent_impervious.as_deref()),
+        ("Sediment Bed Material", args.sediment_bed.as_deref()),
+        ("Soil", args.soil.as_deref()),
+    ] {
+        if let Some(value) = value {
+            explicit_other_bindings.push((
+                label,
+                explicit_layer(mapper, label, LayerKind::Classification, value)?,
+            ));
+        }
+    }
     let infiltration = if let Some(value) = args.infiltration.as_deref() {
         Some(explicit_layer(
             mapper,
@@ -510,6 +566,13 @@ fn add_bindings(hdf: &mut File, mapper: &MapperProject, args: &Args) -> Result<(
             .iter()
             .filter(|l| l.kind == LayerKind::Classification)
         {
+            if land_cover.is_some_and(|lc| std::ptr::eq(lc, layer))
+                || explicit_other_bindings
+                    .iter()
+                    .any(|(_, other)| std::ptr::eq(*other, layer))
+            {
+                continue;
+            }
             if is_infiltration_candidate(map_dir, layer)? {
                 candidates.push(layer);
             }
@@ -523,18 +586,7 @@ fn add_bindings(hdf: &mut File, mapper: &MapperProject, args: &Args) -> Result<(
     if let Some(layer) = infiltration {
         bindings.push(("Infiltration", layer));
     }
-    for (label, value) in [
-        ("Percent Impervious", args.percent_impervious.as_deref()),
-        ("Sediment Bed Material", args.sediment_bed.as_deref()),
-        ("Soil", args.soil.as_deref()),
-    ] {
-        if let Some(value) = value {
-            bindings.push((
-                label,
-                explicit_layer(mapper, label, LayerKind::Classification, value)?,
-            ));
-        }
-    }
+    bindings.extend(explicit_other_bindings);
     for (label, layer) in bindings {
         let source = resolve_reference(map_dir, &layer.filename)?;
         ensure!(
@@ -1118,6 +1170,140 @@ mod tests {
         let mut hdf = empty_area_hdf();
         add_bindings(&mut hdf, &mapper, &args)?;
         assert_eq!(bound_layer(&hdf, "Infiltration"), None);
+
+        // A missing plain Soils layer must still be excluded when no infiltration exists.
+        fs::remove_file(staged.join("Land Classification").join("Soils.hdf"))?;
+        let mut hdf = empty_area_hdf();
+        add_bindings(&mut hdf, &mapper, &args)?;
+        assert_eq!(bound_layer(&hdf, "Infiltration"), None);
+        Ok(())
+    }
+
+    #[test]
+    fn add_bindings_refuses_missing_non_infiltration_named_classification_and_broken_infiltration()
+    -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let staged = root.path();
+        fs::create_dir_all(staged.join("Terrain"))?;
+        fs::create_dir_all(staged.join("Land Classification"))?;
+        fs::write(staged.join("Terrain").join("Terrain50.hdf"), b"")?;
+        write_classification_hdf(
+            &staged.join("Land Classification").join("LandCover.hdf"),
+            "LandCover",
+        )?;
+
+        // Missing SCS_CN classification file (non-"infiltration" name, not plain Soils)
+        // must fail closed when --infiltration is omitted.
+        let args = build_args(staged, staged.join("Model.g01"));
+        let scs_mapper = MapperProject {
+            projection: None,
+            layers: vec![
+                Layer {
+                    kind: LayerKind::Terrain,
+                    name: "Terrain50".into(),
+                    filename: r".\Terrain\Terrain50.hdf".into(),
+                },
+                Layer {
+                    kind: LayerKind::Classification,
+                    name: "LandCover".into(),
+                    filename: r".\Land Classification\LandCover.hdf".into(),
+                },
+                Layer {
+                    kind: LayerKind::Classification,
+                    name: "Soils".into(),
+                    filename: r".\Land Classification\Soils.hdf".into(),
+                },
+                Layer {
+                    kind: LayerKind::Classification,
+                    name: "SCS_CN".into(),
+                    filename: r".\Land Classification\SCS_CN.hdf".into(),
+                },
+            ],
+            geometry_files: Vec::new(),
+        };
+        let mut hdf = empty_area_hdf();
+        let err = add_bindings(&mut hdf, &scs_mapper, &args)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("SCS_CN") && err.contains("missing"),
+            "unexpected err: {err}"
+        );
+
+        // Explicit --infiltration SCS_CN still refuses with the missing infiltration message.
+        let mut explicit_args = build_args(staged, staged.join("Model.g01"));
+        explicit_args.infiltration = Some("SCS_CN".into());
+        let mut hdf = empty_area_hdf();
+        let err = add_bindings(&mut hdf, &scs_mapper, &explicit_args)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("Infiltration layer file is missing"),
+            "unexpected err: {err}"
+        );
+
+        // Present SCS_CN with valid root LC Type = "InfiltrationSCSCurveNumber" but broken
+        // Variables schema must still be selected via root LC Type and refused by validation.
+        let broken_variables = placeholder::raw(
+            "Variables".into(),
+            h5write::H5Type::Compound {
+                size: 12,
+                fields: vec![
+                    h5write::Field {
+                        name: "Name".into(),
+                        offset: 0,
+                        dtype: h5write::H5Type::Str { len: 8 },
+                    },
+                    h5write::Field {
+                        name: "Curve Number".into(),
+                        offset: 8,
+                        dtype: h5write::H5Type::Int {
+                            size: 4,
+                            signed: true,
+                        },
+                    },
+                ],
+            },
+            vec![1],
+            vec![0; 12],
+        );
+        fs::write(
+            staged.join("Land Classification").join("SCS_CN.hdf"),
+            h5write::encode(&File {
+                attrs: vec![Attr::text("LC Type", "InfiltrationSCSCurveNumber")],
+                datasets: vec![broken_variables.clone()],
+                group_attrs: vec![("".into(), vec![])],
+            }),
+        )?;
+        let mut hdf = empty_area_hdf();
+        let err = add_bindings(&mut hdf, &scs_mapper, &args)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("Variables") && err.contains("Float32"),
+            "unexpected err: {err}"
+        );
+
+        // A broken unrelated Soils layer (root LC Type = "Soils") is NOT a candidate, so
+        // fixing SCS_CN lets auto-discovery succeed without refusing over Soils.
+        fs::write(
+            staged.join("Land Classification").join("Soils.hdf"),
+            h5write::encode(&File {
+                attrs: vec![Attr::text("LC Type", "Soils")],
+                datasets: vec![broken_variables],
+                group_attrs: vec![("".into(), vec![])],
+            }),
+        )?;
+        write_classification_hdf(
+            &staged.join("Land Classification").join("SCS_CN.hdf"),
+            "InfiltrationSCSCurveNumber",
+        )?;
+        let mut hdf = empty_area_hdf();
+        add_bindings(&mut hdf, &scs_mapper, &args)?;
+        assert_eq!(
+            bound_layer(&hdf, "Infiltration"),
+            Some(r".\Land Classification\SCS_CN.hdf")
+        );
         Ok(())
     }
 }

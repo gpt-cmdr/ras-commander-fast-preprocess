@@ -2317,6 +2317,47 @@ modification time of 26 December 2019 at 14:53:42 UTC. With
 `--local-tz America/Chicago` and a winter clock, both lateral `Last Edited`
 fields are capped to `26Dec2019 08:53:42`.
 
+### 2D internal/external boundary lines, infiltration auto-discovery, and standalone `Locked` envelopes
+
+Carrier-free 7.0.2 `build-hdf` qualification was extended with three 2D cold-build
+capabilities validated against native HEC-RAS 7.0.2 pre-solve captures alongside
+clean-room unit regression suites:
+
+- **Internal and external 2D boundary condition line classification and bindings:**
+  On a native HEC-RAS 7.0.2 2D geometry containing one internal inflow line and
+  one external outlet line (`111` total datasets), cold `build-hdf` matched
+  `109/111` datasets bitwise (the remaining two being the fixed-width
+  text-parsed breakline and Manning region coordinate tables at `<= 2e-9 ft`),
+  including byte-identical `Geometry/Boundary Condition Lines/Attributes`
+  (`Type` `Internal` and `External` plus exact binary32 lengths), `Internal
+  Cells`, `Internal Faces` (with `.NET` NaN `0xffc00000` stations), `External
+  Faces` (including CCW perimeter-station offset rounding at facepoint
+  endpoints), and polylines. Synthetic unit tests cover mixed internal/external
+  areas, bent and diagonal internal polylines, internal-only and external-only
+  table omission, adjacent external lines meeting at a shared facepoint or
+  mid-face, single wrap-around external lines, and fail-closed refusals for
+  perimeter crossings, reflex-vertex contacts, incomplete internal walks, and
+  positive-length external face overlaps.
+- **Automatic infiltration layer discovery:** On native HEC-RAS 7.0.2 2D SCS
+  Curve Number geometries built without `--infiltration`, `build-hdf`
+  auto-discovered the `.rasmap` infiltration layer via root `LC Type` while
+  excluding the plain `Soils` virtual dependency, matching all six
+  `Infiltration` datasets bitwise (`107/109` datasets bitwise on the
+  external-only capture and `109/111` on the internal-inflow capture). Unit
+  tests cover single-layer auto-discovery, broken-dataset refusal via root
+  `LC Type` inspection, missing custom-named classification refusal, plain
+  `Soils` exclusion, ambiguous multi-layer refusal, and explicit
+  `--infiltration` selection.
+- **Standalone `fast-mesh` `(1, 0)` `Locked` envelope agreement:** Validated on
+  a standalone `fast-mesh` envelope carrying `Locked = 1` paired with unlocked
+  authored `.g##` text (`Locked = 0`) against the native 7.0.2 reference:
+  `build-hdf` accepted the `(1, 0)` lock pair when all other 70 bytes of every
+  area attribute row matched identically, wrote `Locked = 0` matching native,
+  and preserved `107/109` bitwise dataset parity (`<= 2e-9 ft` on the two
+  text-parsed coordinate tables). Unit and CLI tests confirm that `(0, 1)`
+  (authored locked vs. unlocked envelope), `Locked > 1`, and any non-`Locked`
+  attribute mismatch remain refused fail-closed before writing.
+
 ### HEC-RAS 7.0.2 authored double conversion
 
 The standalone 7.0.2 writer uses the Windows x86 decimal conversion for

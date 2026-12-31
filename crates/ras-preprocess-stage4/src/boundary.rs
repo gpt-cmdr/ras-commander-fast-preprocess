@@ -32,6 +32,8 @@ pub struct FaceRow {
     pub last: i32,
     pub start: f32,
     pub end: f32,
+    pub(crate) station_start: f64,
+    pub(crate) station_end: f64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -184,6 +186,9 @@ pub fn classify_boundary_line(
             }
         }
         ts.sort_by(f64::total_cmp);
+        for &t in &ts {
+            record([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]);
+        }
         for pair in ts.windows(2) {
             if pair[1] - pair[0] <= 1e-12 {
                 continue;
@@ -579,6 +584,8 @@ fn internal_faces(
             last: i32::try_from(other).map_err(|_| refuse("facepoint index overflow"))?,
             start: NET_NAN,
             end: NET_NAN,
+            station_start: f64::NAN,
+            station_end: f64::NAN,
         });
         current = other;
         position = pr;
@@ -1044,6 +1051,8 @@ fn arc(
             last,
             start: station as f32,
             end: finish as f32,
+            station_start: station,
+            station_end: finish,
         });
         if index == end.edge && (index != start.edge || end.offset > start.offset || rows.len() > 1)
         {
@@ -1344,6 +1353,39 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(err.contains("crosses"), "unexpected err: {err}");
+
+        // Interior segment grazing a reflex perimeter vertex must refuse consistently,
+        // even when neither adjacent sub-interval midpoint lies on the perimeter.
+        let reflex = [
+            [0., 0.],
+            [30., 0.],
+            [30., 30.],
+            [20., 30.],
+            [15., 15.],
+            [10., 30.],
+            [0., 30.],
+            [0., 0.],
+        ];
+        let err = classify_boundary_line(&mk("ReflexTouch", vec![[5., 15.], [25., 15.]]), &reflex)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("touches"), "unexpected err: {err}");
+        assert_eq!(
+            classify_boundary_line(&mk("BelowReflex", vec![[5., 10.], [25., 10.]]), &reflex)
+                .unwrap(),
+            BoundaryKind::Internal
+        );
+        assert_eq!(
+            classify_boundary_line(
+                &mk(
+                    "ExteriorGrazeCorner",
+                    vec![[35., 25.], [30., 30.], [25., 35.]]
+                ),
+                &reflex,
+            )
+            .unwrap(),
+            BoundaryKind::External
+        );
 
         // Degenerate lines must refuse.
         assert!(

@@ -206,6 +206,32 @@ unqualified connection layouts. `build-hdf` applies its scope checks
 even when an existing-HDF command supports the component. Scope refusals
 exit with code 3 and create no file.
 
+Within this 2D cold-build scope:
+
+- **2D boundary condition lines:** Each authored 2D boundary condition line is
+  classified against the 2D flow area perimeter as `External` or `Internal` and
+  writes `Geometry/Boundary Condition Lines/{Attributes, External Faces,
+  Internal Cells, Internal Faces}` (omitting empty face/cell tables). Lines
+  that cross or touch the perimeter while entering the interior (including
+  reflex-vertex contacts), degenerate or zero-length lines, incomplete internal
+  cell/face bindings, and distinct external lines whose covered intervals
+  overlap over positive length on the same face are refused fail-closed.
+- **Infiltration layer discovery:** When `--infiltration` is omitted,
+  `build-hdf` auto-discovers a single infiltration layer declared in `.rasmap`
+  by reading only the root `LC Type` attribute (`Infiltration*`) and ignoring
+  plain `Soils` virtual-dependency layers. Multiple infiltration layers without
+  `--infiltration`, corrupt selected infiltration layers, and missing declared
+  classification layer files that cannot be ruled out as plain `Soils` or an
+  already-bound layer are refused fail-closed.
+- **Standalone `fast-mesh` `Locked` attribute agreement:** Standalone
+  `fast-mesh` mesh envelopes default to `Locked = 1` in
+  `Geometry/2D Flow Areas/Attributes`. When every other byte of every area
+  attribute row matches identically, `build-hdf` accepts an envelope/authored
+  `Locked` pair of `(1, 0)` and writes the authored `Locked = 0` to the output
+  geometry. An authored locked area paired with an unlocked envelope `(0, 1)`,
+  invalid `Locked` values (`> 1`), and any non-`Locked` attribute mismatch
+  remain refused fail-closed.
+
 For carrier-free `build-hdf` raster file-date attributes, `Infiltration`,
 `Percent Impervious`, and `Soil` are native-attested at `<Area>` and
 `<Area>/<Layer>` only (`BaldEagleDamBrk.g09.hdf`). Their `/Geometry`-level
