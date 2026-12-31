@@ -118,7 +118,7 @@ cargo install ras-commander-fast-preprocess-cli
 cargo build --release -p ras-commander-fast-preprocess-cli
 ```
 
-When built from source, the binary is `target/release/ras-preprocess` (`ras-preprocess.exe` on Windows). Prebuilt Windows and Linux binaries are also attached to each GitHub release. The workspace builds on `x86_64-pc-windows-msvc` and `x86_64-unknown-linux-gnu`, and both builds write identical tables.
+When built from source, the binary is `target/release/ras-preprocess` (`ras-preprocess.exe` on Windows). Prebuilt Windows and Linux binaries are also attached to each GitHub release. After 0.3.1 the Windows program is signed: Windows names the publisher **CLB Engineering Corporation**, and can still warn about a new version until enough people have used it. The workspace builds on `x86_64-pc-windows-msvc` and `x86_64-unknown-linux-gnu`, and both builds write identical tables.
 
 ## Build a standalone geometry HDF
 

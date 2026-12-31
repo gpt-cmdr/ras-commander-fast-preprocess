@@ -6,6 +6,10 @@ behaviour or the command-line interface.
 
 ## [Unreleased]
 
+### Added
+
+- The Windows programs in the zip and the wheel are signed by CLB Engineering Corporation.
+
 ## [0.3.1] - 2026-12-31
 
 Experimental release; not for regulatory use.
