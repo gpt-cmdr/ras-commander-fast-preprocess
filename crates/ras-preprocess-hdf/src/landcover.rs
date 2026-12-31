@@ -507,17 +507,11 @@ pub fn resolve_relative(dir: &Path, reference: &str) -> PathBuf {
     let mut out = if !dir.has_root() && has_parent {
         std::env::current_dir()
             .map(|cwd| {
-                let mut anchored = cwd;
-                for c in dir.components() {
-                    match c {
-                        std::path::Component::CurDir => {}
-                        std::path::Component::ParentDir => {
-                            anchored.pop();
-                        }
-                        other => anchored.push(other),
-                    }
+                if dir == Path::new(".") || dir.as_os_str().is_empty() {
+                    cwd
+                } else {
+                    cwd.join(dir)
                 }
-                anchored
             })
             .unwrap_or_else(|_| dir.to_path_buf())
     } else {
@@ -527,7 +521,14 @@ pub fn resolve_relative(dir: &Path, reference: &str) -> PathBuf {
         match c {
             "" | "." => {}
             ".." => {
-                out.pop();
+                if matches!(
+                    out.components().next_back(),
+                    Some(std::path::Component::Normal(_))
+                ) {
+                    out.pop();
+                } else {
+                    out.push("..");
+                }
             }
             c => out.push(c),
         }

@@ -23,9 +23,9 @@ pub struct TerrainSource {
 }
 
 /// Join a HEC-RAS relative reference (`.\Terrain\Terrain.hdf`) onto `base`, accepting either
-/// separator on every platform. When `base` is relative and `reference` climbs via `..`, `base`
-/// is first anchored against the current working directory so bare or shallow relative bases
-/// (such as `.` or empty) resolve ancestor directories cleanly instead of failing.
+/// separator on every platform. When `base` is unrooted and `reference` climbs via `..`, `base`
+/// is anchored against the current working directory first without collapsing existing `..`
+/// segments in `base` (so symlink + `..` traversal stays accurate for the OS).
 pub fn resolve_reference(base: &Path, reference: &str) -> Result<PathBuf> {
     let normalized = reference.trim().replace('\\', "/");
     let rel = Path::new(&normalized);
@@ -33,45 +33,27 @@ pub fn resolve_reference(base: &Path, reference: &str) -> Result<PathBuf> {
         return Ok(PathBuf::from(reference.trim()));
     }
     let has_parent = rel.components().any(|c| matches!(c, Component::ParentDir));
-    let mut out = PathBuf::new();
-    let push_base = |out: &mut PathBuf, p: &Path| -> Result<()> {
-        for c in p.components() {
-            match c {
-                Component::CurDir => {}
-                Component::ParentDir => {
-                    if matches!(out.components().next_back(), Some(Component::Normal(_))) {
-                        out.pop();
-                    } else if !out.is_absolute() {
-                        out.push(c);
-                    } else {
-                        return Err(Error::Unresolved {
-                            reference: reference.into(),
-                            base: base.into(),
-                        });
-                    }
-                }
-                Component::Normal(s) => out.push(s),
-                Component::RootDir | Component::Prefix(_) => out.push(c),
-            }
-        }
-        Ok(())
-    };
-    if !base.has_root() && has_parent {
+    let mut out = if !base.has_root() && has_parent {
         let cwd = std::env::current_dir().map_err(|_| Error::Unresolved {
             reference: reference.into(),
             base: base.into(),
         })?;
-        push_base(&mut out, &cwd)?;
-        push_base(&mut out, base)?;
+        if base.components().all(|c| matches!(c, Component::CurDir)) {
+            cwd
+        } else {
+            cwd.join(base)
+        }
     } else {
-        push_base(&mut out, base)?;
-    }
+        base.to_path_buf()
+    };
     for c in rel.components() {
         match c {
             Component::CurDir => {}
             Component::ParentDir => {
                 if matches!(out.components().next_back(), Some(Component::Normal(_))) {
                     out.pop();
+                } else if matches!(out.components().next_back(), Some(Component::ParentDir)) {
+                    out.push(Component::ParentDir);
                 } else {
                     return Err(Error::Unresolved {
                         reference: reference.into(),
@@ -152,5 +134,17 @@ mod tests {
         let nested =
             resolve_reference(Path::new("nested/dir"), r"..\..\..\shared\Terrain.hdf").unwrap();
         assert_eq!(nested, expected);
+    }
+
+    #[test]
+    fn preserves_existing_parent_components_in_base_for_symlink_traversal() {
+        let same_dir = resolve_reference(Path::new("/work/link/.."), "Projection.prj").unwrap();
+        assert_eq!(same_dir, Path::new("/work/link/..").join("Projection.prj"));
+        let parent_dir =
+            resolve_reference(Path::new("/work/link/.."), r"..\Projection.prj").unwrap();
+        assert_eq!(
+            parent_dir,
+            Path::new("/work/link/..").join("..").join("Projection.prj")
+        );
     }
 }

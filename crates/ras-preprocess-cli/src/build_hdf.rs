@@ -118,38 +118,11 @@ fn directory(path: &Path) -> &Path {
         .unwrap_or_else(|| Path::new("."))
 }
 
-/// Lexically collapse `.` and `..` path segments without touching the filesystem
-/// (and without introducing Windows `\\?\` verbatim prefixes).
-fn normalize_path(path: &Path) -> PathBuf {
-    let mut out = PathBuf::new();
-    for component in path.components() {
-        match component {
-            std::path::Component::CurDir => {}
-            std::path::Component::ParentDir => {
-                if matches!(
-                    out.components().next_back(),
-                    Some(std::path::Component::Normal(_))
-                ) {
-                    out.pop();
-                } else if !out.is_absolute() {
-                    out.push(component);
-                }
-            }
-            other => out.push(other),
-        }
-    }
-    if out.as_os_str().is_empty() {
-        PathBuf::from(".")
-    } else {
-        out
-    }
-}
-
 fn anchor_path(path: &Path, cwd: &Path) -> PathBuf {
     if path.is_absolute() {
-        normalize_path(path)
+        path.to_path_buf()
     } else {
-        normalize_path(&cwd.join(path))
+        cwd.join(path)
     }
 }
 
@@ -480,11 +453,11 @@ fn strip_verbatim_prefix(path: &str) -> std::borrow::Cow<'_, str> {
 }
 
 /// Read only a RAS Mapper classification layer's root `LC Type` attribute without
-/// decoding or validating its datasets.
-fn classification_lc_type(path: &Path) -> Option<String> {
+/// decoding or validating its datasets, keeping HDF read errors distinct from a
+/// valid file that omits `LC Type`.
+fn classification_lc_type(path: &Path) -> Result<Option<String>> {
     ras_commander_fast_preprocess_hdf::landcover::ClassificationLayerFile::read_lc_type(path)
-        .ok()
-        .flatten()
+        .map_err(Into::into)
 }
 
 fn layer_filename_stem(layer: &Layer) -> &str {
@@ -523,16 +496,30 @@ fn is_plain_soils_layer(layer: &Layer) -> bool {
 
 /// Identify whether a RAS Mapper classification layer is an infiltration layer
 /// (by root HDF `LC Type` when the file is readable, or by name/filename stem when
-/// `LC Type` is absent or unreadable). Missing declared classification files that
-/// cannot be ruled out as plain `Soils` (and are not already selected for another
+/// `LC Type` is absent). Missing or unreadable/corrupt declared classification files
+/// that cannot be ruled out as plain `Soils` (and are not already selected for another
 /// binding) fail closed so custom-named infiltration layers are never silently skipped.
 fn is_infiltration_candidate(map_dir: &Path, layer: &Layer) -> Result<bool> {
     let source = resolve_reference(map_dir, &layer.filename)?;
     if source.is_file() {
-        if let Some(lc_type) = classification_lc_type(&source) {
-            return Ok(lc_type.to_ascii_lowercase().starts_with("infiltration"));
-        }
-        return Ok(has_infiltration_name(layer));
+        return match classification_lc_type(&source) {
+            Ok(Some(lc_type)) => Ok(lc_type.to_ascii_lowercase().starts_with("infiltration")),
+            Ok(None) => Ok(has_infiltration_name(layer)),
+            Err(_) if is_plain_soils_layer(layer) => Ok(false),
+            Err(error) => {
+                if has_infiltration_name(layer) {
+                    Ok(true)
+                } else {
+                    Err(error).with_context(|| {
+                        format!(
+                            "reading classification layer {:?} at {}; cannot determine whether it is an infiltration layer without --infiltration",
+                            layer.name,
+                            source.display()
+                        )
+                    })
+                }
+            }
+        };
     }
     if has_infiltration_name(layer) {
         return Ok(true);
@@ -1348,6 +1335,30 @@ mod tests {
                 datasets: vec![broken_variables],
                 group_attrs: vec![("".into(), vec![])],
             }),
+        )?;
+        write_classification_hdf(
+            &staged.join("Land Classification").join("SCS_CN.hdf"),
+            "InfiltrationSCSCurveNumber",
+        )?;
+        // Corrupt/unreadable custom-named HDF (SCS_CN.hdf) must fail closed instead of
+        // silently falling back to filename heuristics and skipping infiltration.
+        fs::write(
+            staged.join("Land Classification").join("SCS_CN.hdf"),
+            b"not-an-hdf5-file",
+        )?;
+        let mut hdf = empty_area_hdf();
+        let err = add_bindings(&mut hdf, &scs_mapper, &args)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("SCS_CN"),
+            "expected corrupt SCS_CN refusal, got: {err}"
+        );
+
+        // A corrupt/unreadable plain Soils layer remains a non-candidate when SCS_CN is valid.
+        fs::write(
+            staged.join("Land Classification").join("Soils.hdf"),
+            b"not-an-hdf5-file",
         )?;
         write_classification_hdf(
             &staged.join("Land Classification").join("SCS_CN.hdf"),
