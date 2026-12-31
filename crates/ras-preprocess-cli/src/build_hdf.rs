@@ -73,7 +73,9 @@ pub struct Args {
     land_cover: Option<String>,
     /// Infiltration layer name or filename declared in the RAS Mapper project.
     /// When both `--infiltration` and `--no-infiltration` are omitted, a single
-    /// infiltration layer declared in `.rasmap` is auto-discovered automatically.
+    /// infiltration layer declared in the project `.rasmap` is auto-discovered
+    /// even if this specific geometry does not use it (pass `--no-infiltration`
+    /// to omit).
     #[arg(long, conflicts_with = "no_infiltration")]
     infiltration: Option<String>,
     /// Disable automatic infiltration layer discovery from `.rasmap` so a
@@ -468,7 +470,7 @@ fn canonical_clean(path: &Path) -> Result<PathBuf> {
     }
 }
 
-fn same_canonical_dir(left: &Path, right: &Path) -> bool {
+fn same_canonical_path(left: &Path, right: &Path) -> bool {
     #[cfg(windows)]
     {
         match (left.to_str(), right.to_str()) {
@@ -553,7 +555,9 @@ fn relative_windows_path(base_dir: &Path, target: &Path) -> Option<String> {
     Some(segments.join(r"\"))
 }
 
-/// Choose the `* Filename` attribute stored inside `--out-hdf`.
+/// Choose the `* Filename` attribute stored inside `--out-hdf`, then verify
+/// before writing that resolving that stored reference from `--out-hdf`'s
+/// parent directory as typed round-trips to the exact same canonical file.
 ///
 /// - When `.rasmap` and `--out-hdf` share the same directory (or when `.rasmap`
 ///   uses an absolute reference), keep the `.rasmap` spelling verbatim (minus any
@@ -561,7 +565,9 @@ fn relative_windows_path(base_dir: &Path, target: &Path) -> Option<String> {
 /// - When `.rasmap` lives in a different directory than `--out-hdf`, rebase
 ///   relative paths cleanly against `--out-hdf`'s parent directory so the written
 ///   geometry HDF resolves every raster relative to itself, refusing fail-closed
-///   if the two directories do not share a filesystem root.
+///   if the two directories do not share a filesystem root or if a symlinked /
+///   junctioned output directory would cause lexical `..` resolution to open a
+///   different or missing file.
 fn stored_binding_reference(
     label: &str,
     raw_filename: &str,
@@ -570,25 +576,43 @@ fn stored_binding_reference(
     resolved_source: &Path,
 ) -> Result<String> {
     let raw = strip_verbatim_prefix(raw_filename);
-    if is_absolute_reference(&raw) {
-        return Ok(raw.into_owned());
-    }
-    let canon_map = canonical_clean(map_dir)
-        .with_context(|| format!("resolving .rasmap directory {}", map_dir.display()))?;
-    let canon_out = canonical_clean(out_dir)
-        .with_context(|| format!("output directory {} does not exist", out_dir.display()))?;
-    if same_canonical_dir(&canon_map, &canon_out) {
-        return Ok(raw.into_owned());
-    }
     let canon_source = canonical_clean(resolved_source)
         .with_context(|| format!("resolving {label} file {}", resolved_source.display()))?;
-    relative_windows_path(&canon_out, &canon_source).with_context(|| {
+    let reference = if is_absolute_reference(&raw) {
+        raw.into_owned()
+    } else {
+        let canon_map = canonical_clean(map_dir)
+            .with_context(|| format!("resolving .rasmap directory {}", map_dir.display()))?;
+        let canon_out = canonical_clean(out_dir)
+            .with_context(|| format!("output directory {} does not exist", out_dir.display()))?;
+        if same_canonical_path(&canon_map, &canon_out) {
+            raw.into_owned()
+        } else {
+            relative_windows_path(&canon_out, &canon_source).with_context(|| {
+                format!(
+                    "cannot rebase {label} relative path {raw:?} from {} to output directory {} on a different filesystem root; write --out-hdf on the same volume or use an absolute path in .rasmap",
+                    canon_map.display(),
+                    canon_out.display()
+                )
+            })?
+        }
+    };
+    let round_trip = resolve_reference(out_dir, &reference)?;
+    let canon_round_trip = canonical_clean(&round_trip).with_context(|| {
         format!(
-            "cannot rebase {label} relative path {raw:?} from {} to output directory {} on a different filesystem root; write --out-hdf on the same volume or use an absolute path in .rasmap",
-            canon_map.display(),
-            canon_out.display()
+            "{label} binding {reference:?} does not resolve from output directory {} to {}",
+            out_dir.display(),
+            canon_source.display()
         )
-    })
+    })?;
+    ensure!(
+        same_canonical_path(&canon_round_trip, &canon_source),
+        "{label} binding {reference:?} resolves from output directory {} to {} instead of selected source {}",
+        out_dir.display(),
+        canon_round_trip.display(),
+        canon_source.display()
+    );
+    Ok(reference)
 }
 
 /// Read only a RAS Mapper classification layer's root `LC Type` attribute without
@@ -1172,6 +1196,83 @@ mod tests {
                 Some(r"..\staged\Terrain\Terrain50.hdf")
             );
         }
+    }
+
+    fn link_dir(target: &Path, link: &Path) -> Result<()> {
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(target, link)?;
+            Ok(())
+        }
+        #[cfg(windows)]
+        {
+            if std::os::windows::fs::symlink_dir(target, link).is_ok() {
+                return Ok(());
+            }
+            let status = std::process::Command::new("cmd")
+                .args(["/C", "mklink", "/J"])
+                .arg(link)
+                .arg(target)
+                .status()?;
+            ensure!(status.success(), "mklink /J failed");
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn add_bindings_refuses_symlink_or_junction_out_dir_that_mispoints_binding() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let data_dir = root.path().join("data");
+        let data_child = data_dir.join("child");
+        let work_dir = root.path().join("work");
+        let work_out = work_dir.join("out");
+
+        fs::create_dir_all(data_dir.join("Terrain"))?;
+        fs::create_dir_all(&data_child)?;
+        fs::create_dir_all(work_dir.join("Terrain"))?;
+
+        fs::write(data_dir.join("Terrain").join("T.hdf"), b"selected-terrain")?;
+        fs::write(work_dir.join("Terrain").join("T.hdf"), b"wrong-terrain")?;
+        link_dir(&data_child, &work_out)?;
+
+        let mut args = build_args(&data_dir, data_dir.join("Model.g01"));
+        args.out_hdf = work_out.join("Model.g01.hdf");
+        args.terrain = Some("T".into());
+        args.no_infiltration = true;
+
+        let mapper = MapperProject {
+            projection: None,
+            layers: vec![Layer {
+                kind: LayerKind::Terrain,
+                name: "T".into(),
+                filename: r".\Terrain\T.hdf".into(),
+            }],
+            geometry_files: Vec::new(),
+        };
+
+        // Rebasing against canonical `data/child` produces `..\Terrain\T.hdf`, which
+        // resolves lexically from `work/out` to `work/Terrain/T.hdf` (the wrong file).
+        // Pre-publish round-trip verification must refuse fail-closed.
+        let mut hdf = empty_area_hdf();
+        let err = add_bindings(&mut hdf, &mapper, &args)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("instead of selected source"),
+            "expected mispointed round-trip refusal, got: {err}"
+        );
+
+        // Removing `work/Terrain/T.hdf` must also refuse fail-closed (missing round-trip target).
+        fs::remove_file(work_dir.join("Terrain").join("T.hdf"))?;
+        let mut hdf2 = empty_area_hdf();
+        let err2 = add_bindings(&mut hdf2, &mapper, &args)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err2.contains("does not resolve from output directory"),
+            "expected unresolved round-trip refusal, got: {err2}"
+        );
+        Ok(())
     }
 
     fn write_classification_hdf(path: &Path, lc_type: &str) -> Result<()> {

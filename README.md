@@ -131,8 +131,9 @@ ras-preprocess build-hdf --prj Project.prj --geom Project.g01 --rasmap Project.r
 
 Choose a declared Mapper layer by name or filename with `--terrain` or
 `--land-cover` when automatic selection is ambiguous. When `--infiltration` and
-`--no-infiltration` are both omitted, a single infiltration layer declared in
-`.rasmap` is discovered automatically (emitting a stderr notice and recording
+`--no-infiltration` are both omitted, `build-hdf` automatically selects the
+single infiltration layer declared in the project `.rasmap` even if this
+specific geometry does not use it (emitting a stderr notice and recording
 `infiltration_auto_discovered` in the JSON receipt); pass `--infiltration` to
 select one explicitly, `--no-infiltration` to omit infiltration, and explicit
 flags for other optional classification layers (`--percent-impervious`,
